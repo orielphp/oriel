@@ -1,0 +1,201 @@
+---
+title: "Soft deletes"
+description: "Show, restore and permanently delete soft deleted records in a table: the trashed filter, the restore and force delete row actions, opening deleted records and the bulk counterparts."
+---
+
+A soft deleted record is still in the database, just hidden. Oriel gives a table the pieces that turn Laravel's `SoftDeletes` trait into something a reader can use: a filter that switches between live and deleted records, row actions that restore or permanently remove one record, and bulk versions of both. The model must already use `Illuminate\Database\Eloquent\SoftDeletes`. Oriel adds no column of its own.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Filters\TrashedFilter;
+
+Table::make('projects')
+    ->query(Project::query())
+    ->columns([
+        TextColumn::make('name')
+            ->sortable(),
+    ])
+    ->filters([
+        SelectFilter::make('status')
+            ->label('Status')
+            ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done']),
+        TrashedFilter::make(),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/soft-deletes/trashed-filter.png" alt="Open filters panel with a Status select and a Deleted records select reading Without deleted records" />
+  <img className="hidden dark:block" src="/images/tables/soft-deletes/trashed-filter-dark.png" alt="Open filters panel with a Status select and a Deleted records select reading Without deleted records" />
+</Frame>
+
+## Showing deleted records
+
+`TrashedFilter::make()` returns a ternary filter with three states: **Without deleted records** is the default, **With deleted records** shows everything and **Only deleted records** shows the trash.
+
+The default is a real query rather than an absent filter, so declaring the filter scopes the list to live records. Adding it to an existing table never starts showing deleted rows until a reader chooses to.
+
+Because it returns a [ternary filter](/tables/filters/overview#filtering-by-true-false-or-either), every setter on one still applies:
+
+```php
+use Oriel\Oriel\Schema\Filters\TrashedFilter;
+
+TrashedFilter::make()
+    ->label('Archive state')
+```
+
+The filter throws an `InvalidArgumentException` naming the model when the model does not use `SoftDeletes`.
+
+## Restoring and deleting rows
+
+`RestoreAction`, `ForceDeleteAction` and `DeleteAction` are the row action presets. Exactly one of them appears on a given row: Restore and Force delete on a deleted record, Delete on a live one. You supply the endpoint, and each preset carries its own label, color, request method and confirmation. The [prebuilt actions page](/actions/prebuilt) lists them.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
+use Oriel\Oriel\Schema\Components\RestoreAction;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->recordActions([
+        RestoreAction::make()->action('/projects/{key}/restore'),
+        ForceDeleteAction::make()->action('/projects/{key}/force'),
+        DeleteAction::make()->action('/projects/{key}'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'deleted_at' => null],
+    ])
+```
+
+A deleted row only appears while the trashed filter is set to show deleted records, so a table with these actions needs the filter beside them.
+
+## Hiding your own action per record
+
+`visibleForRecord()` and `hiddenForRecord()` take a closure that receives the record and is asked once per row. The presets use them, and any row action can. A `visible()` or `hidden()` closure that names `$record` does the same on a row action, as [row actions](/tables/actions/row#hiding-an-action-for-one-record) shows.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->recordActions([
+        Action::make('Publish')
+            ->key('publish')
+            ->action('/projects/{key}/publish')
+            ->visibleForRecord(fn (array $record): bool => $record['status'] === 'draft'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'status' => 'draft'],
+    ])
+```
+
+Two rules apply, and the builder throws an `InvalidArgumentException` for either:
+
+- An action that varies by record needs `key()`, because a row names the actions it hides.
+- Keys are unique across every row action in the table, including actions inside groups. The same preset cannot appear both inline and in a menu.
+
+A group hides itself on a row when every action inside it is hidden there, and a group with a per record member or condition needs a `key()` of its own.
+
+These two methods work on row actions only. An action in a modal, a page, a table's header or toolbar actions, a repeater or builder item, or a wizard control refuses them when it is built. Use `visible()` or `hidden()` there.
+
+## Opening deleted records
+
+A deleted record returns a 404 on view, edit, restore and force delete, because Laravel's soft delete scope is on the query that resolves the `{record}` route parameter. Opting in is one override on the resource:
+
+```php
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    protected static function recordRouteBindingWithoutScopes(): array
+    {
+        return [SoftDeletingScope::class];
+    }
+}
+```
+
+It changes how a record is found, never what the table lists. A scope the table declares, such as the trashed filter's default, still holds for the record routes. A relation manager has the same override, covered with [relation managers](/resources/relation-managers). [Resources](/resources/overview#understanding-which-records-a-route-can-reach) explains which records a route can reach.
+
+### Using the resource endpoints
+
+Registering a resource's routes adds two endpoints beside `destroy`:
+
+| Method | Path | Route name |
+| --- | --- | --- |
+| `PUT` | `{slug}/{record}/restore` | `{slug}.restore` |
+| `DELETE` | `{slug}/{record}/force` | `{slug}.forceDelete` |
+
+Both throw on a model that does not use `SoftDeletes`. Leave one unbound with `routes(except: ['restore', 'forceDelete'])`.
+
+## Acting on a selection
+
+`RestoreBulkAction`, `ForceDeleteBulkAction` and `DeleteBulkAction` are the selection versions, and they go in `toolbarActions()`. [Bulk actions](/tables/actions/bulk) covers selecting records and handling the request.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\RestoreBulkAction;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->toolbarActions([
+        RestoreBulkAction::make()->action('/projects/bulk-restore'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo'],
+    ])
+```
+
+A toolbar action is drawn once for the whole table, so a bulk action has no per record predicate. To show one only while the trash is on screen, give it a `visible()` closure that reads the request.
+
+Do not append the table's query string to the endpoint. The renderer merges the page's query string onto every bulk request, so a bare `/projects/bulk-restore` arrives with the trashed filter state on it, and a second copy corrupts the filter value. A parameter you put on the endpoint yourself, such as `?reason=audit`, is kept and wins over an inherited one of the same name.
+
+### Reporting what a bulk operation did
+
+Oriel does not send a bulk action's notification, because the route you own decides the outcome. `BulkProcessingReport::for()` takes the size of the selection, `reportFailure()` counts each record you could not process, and `notify()` sends a success, a warning that names both counts or a failure. The [prebuilt actions page](/actions/prebuilt#reporting-what-a-bulk-operation-did) shows a complete route.
+
+For your own wording, read `status()`, a `BulkProcessingStatus` of `Success`, `Partial` or `Failure`, or pass titles to `notify()`.
+
+A key with no row behind it never reaches your handler, so the report describes the selection that survived rather than the one claimed. A per record failure has to be one your operation refuses: `restore()` on a record that was never deleted saves and returns `true`, so guard it yourself.
+
+## Method reference
+
+### Filter
+
+- `TrashedFilter::make(string $name = 'trashed')` A ternary filter for live, deleted or all records. It takes every `TernaryFilter` method.
+
+### Row actions
+
+- `Action::visibleForRecord(Closure $callback)` Shows the action on rows where the closure returns `true`.
+- `Action::hiddenForRecord(Closure $callback)` Hides the action on rows where the closure returns `true`.
+- `Action::key(string $key)` Names the action, required when it varies by record.
+- `RestoreAction::make()` Restores a deleted record.
+- `ForceDeleteAction::make()` Permanently deletes a deleted record.
+- `DeleteAction::make()` Soft deletes a live record.
+
+### Bulk actions
+
+- `RestoreBulkAction::make()` Restores the selected records.
+- `ForceDeleteBulkAction::make()` Permanently deletes the selected records.
+- `DeleteBulkAction::make()` Soft deletes the selected records.
+
+### BulkProcessingReport
+
+- `BulkProcessingReport::for(int $total)` Starts a report for a selection of that size.
+- `reportFailure(int $records = 1)` Counts records that could not be processed.
+- `status()` Returns the `BulkProcessingStatus`.
+- `notify(?string $success = null, ?string $partial = null, ?string $failure = null)` Sends the outcome notification.
+- `total()`, `failed()` and `succeeded()` Return the counts.

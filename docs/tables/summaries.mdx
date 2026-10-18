@@ -1,0 +1,205 @@
+---
+title: "Summaries"
+description: "Show totals, averages, counts and ranges in a table footer: summarizers, the page and total rows, formatting, custom summarizers, group summaries and what a summary costs."
+---
+
+A column can carry summaries, drawn in a footer beneath the table. Four summarizers ship (`Sum`, `Average`, `Count` and `Range`), and `Summarizer::make()->using()` covers anything they cannot express.
+
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Average;
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')
+            ->label('Project'),
+        TextColumn::make('budget')
+            ->label('Budget')
+            ->money('USD')
+            ->alignEnd()
+            ->sortable()
+            ->summarize([
+                Sum::make()->label('Total')->money('USD'),
+                Average::make()->label('Average')->money('USD'),
+            ]),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'budget' => 120000],
+        ['_key' => '2', 'name' => 'Gemini', 'budget' => 80000],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/summaries/overview.png" alt="Budget column with a footer showing the total and the average budget" />
+  <img className="hidden dark:block" src="/images/tables/summaries/overview-dark.png" alt="Budget column with a footer showing the total and the average budget" />
+</Frame>
+
+`summarize()` takes one summarizer or an array of them. Several on one column stack inside that column's footer cell, each under its `label()`.
+
+## Choosing a summarizer
+
+`Sum` totals the column and `Average` takes its mean. Both skip empty and non numeric values, and an average over nothing leaves the cell empty. `Count` counts the records that have a value, so a `null` does not count while `0` does. `Range` shows the lowest and the highest value as one pair, and a single value when both ends are equal.
+
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Count;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('due_date')
+    ->label('Due')
+    ->date()
+    ->summarize(Count::make()->label('Dated'))
+```
+
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Range;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('budget')
+    ->label('Budget')
+    ->summarize(Range::make()->label('Range')->money('USD'))
+```
+
+A summarizer without a `label()` draws its value alone.
+
+## Understanding the page and total rows
+
+A summary has up to two rows. **This page** covers the rows on the current page, and changes as the reader pages. **Total** covers every record that matches the search and filters. The page row appears only when the results span more than one page, because on a single page the two rows would repeat each other.
+
+Call `summaries()` to turn a row off.
+
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->summaries(page: false)
+    ->columns([
+        TextColumn::make('name'),
+        TextColumn::make('budget')
+            ->summarize(Sum::make()),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'budget' => 120000],
+    ])
+```
+
+Search and filters narrow a summary the way they narrow the rows: a table filtered to active projects totals active projects. A table fed by `records()` never reads the request, so its footer has a Total row over every row you declared.
+
+## Formatting a summary
+
+A summarizer formats itself, independently of its column. `numeric()` and `money()` are on every summarizer, with `prefix()` and `suffix()`. `Sum` and `Average` are numeric by default; `Count` and `Range` are not, so a row count has no thousands separator.
+
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('budget')
+    ->numeric()
+    ->summarize(Sum::make()->money('USD'))
+```
+
+The cells read `12,000` and the footer reads `$24,000.00`. The column's `formatStateUsing()` closure never runs on a summary, since a summary has no record to hand it.
+
+## Writing a custom summarizer
+
+`using()` computes a value no built in summarizer can. The closure receives an Eloquent builder as `$query` on a `query()` table and a `Collection` of the row arrays as `$records` on a `records()` table.
+
+```php
+use Illuminate\Support\Collection;
+use Oriel\Oriel\Schema\Columns\Summarizers\Summarizer;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('budget')
+    ->summarize(
+        Summarizer::make()
+            ->label('Highest')
+            // or ->using(fn (Collection $records): mixed => $records->max('budget'))
+            ->using(fn ($query) => $query->max('budget')),
+    )
+```
+
+## Summarizing each group
+
+A [grouped table](/tables/grouping) adds a summary row to every group, headed with the group's title. The summarizers are the ones you declared on the columns. With `groupsOnly()` the table shows a summary row per group and no records, which makes a report.
+
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Average;
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Table::make('project-report')
+    ->columns([
+        TextColumn::make('name')
+            ->label('Project')
+            ->searchable()
+            ->sortable(),
+        TextColumn::make('budget')
+            ->label('Budget')
+            ->money('USD')
+            ->alignEnd()
+            ->sortable()
+            ->summarize([
+                Sum::make()->label('Total')->money('USD'),
+                Average::make()->label('Average')->money('USD'),
+            ]),
+    ])
+    ->groups([
+        Group::make('status'),
+        Group::make('owner.name')->label('Owner'),
+    ])
+    ->defaultGroup('status')
+    ->groupsOnly()
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'status' => 'active', 'budget' => 120000, 'owner' => ['name' => 'Ada Lovelace']],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/summaries/groups.png" alt="Table with one row per status group, each showing the total and average budget" />
+  <img className="hidden dark:block" src="/images/tables/summaries/groups-dark.png" alt="Table with one row per status group, each showing the total and average budget" />
+</Frame>
+
+## Understanding what a summary costs
+
+A summarized table runs two extra aggregate queries per render, one for the page row and one for the total. The count is the same however many summarizers you declare, because every built in summarizer folds into one select. A `using()` summarizer cannot fold, so each one adds a query per row. A grouped table adds one more query in total, whatever the number of groups. A table with no summarizer runs none of this.
+
+## Understanding what a summary does not reflect
+
+- An inline edit from an [editable column](/tables/columns/editable) does not refresh the footer. It keeps its value until the reader next navigates.
+- The footer is as fresh as the response that carried it.
+- Hiding a column in the [column manager](/tables/columns/manager) hides its summary, but the server still aggregated it.
+
+## Limitations
+
+The first column of a table cannot carry a summarizer, because its footer cell holds the row's heading ("This page", "Total"). `summarize()` on it throws as you build the table. If a reader drags a summarized column into first place, the heading and the value share its cell.
+
+A table that declares [layout columns](/tables/layout) has no columns to align a summary under, so a summarizer on one throws.
+
+## Method reference
+
+### Table
+
+- `summaries(Closure|bool $page = true, Closure|bool $all = true)` Turns the page row or the total row off.
+
+### Columns
+
+- `summarize(Summarizer|array $summarizers)` Adds footer summaries to a column. Listed on [the columns overview](/tables/columns/overview#method-reference).
+
+### Summarizers
+
+- `Sum::make()` Totals the column.
+- `Average::make()` Takes the mean of the column.
+- `Count::make()` Counts the records with a value.
+- `Range::make()` Shows the lowest and the highest value.
+- `Summarizer::make()` Creates a summarizer you give a `using()` closure.
+- `label(string $label)` Heading shown beside the value.
+- `using(Closure $using)` Computes the value yourself.
+- `numeric(?int $decimalPlaces = null, ?string $locale = null)` Formats as a number.
+- `money(string $currency = 'USD', int $divideBy = 0, ?string $locale = null, ?int $decimalPlaces = null)` Formats as currency; `divideBy` converts minor units.
+- `prefix(?string $prefix)` Text before the value.
+- `suffix(?string $suffix)` Text after the value.

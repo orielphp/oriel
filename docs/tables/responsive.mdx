@@ -1,0 +1,186 @@
+---
+title: "Responsive tables"
+description: "Make one table answer a phone and a desktop: hide columns at a breakpoint, stack rows into label and value pairs on small screens and arrange layout column records as a grid of cards."
+---
+
+A table that reads well at 1280 pixels rarely reads well at 390. Three methods let one table answer both: a column can leave the screen at a breakpoint, a row can stack into labelled pairs on a phone, and a list of records can arrange itself into a grid of cards. The reader's screen decides when each applies, so the server sends the same table to every device.
+
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('responsive-projects')
+    ->stackedOnMobile()
+    ->selectable()
+    ->columns([
+        TextColumn::make('code')
+            ->label('Code')
+            ->hiddenFrom('md'),
+        TextColumn::make('name')
+            ->label('Project')
+            ->searchable()
+            ->sortable(),
+        TextColumn::make('status')
+            ->label('Status')
+            ->badge()
+            ->visibleFrom('sm'),
+        TextColumn::make('due_date')
+            ->label('Due')
+            ->date()
+            ->sortable()
+            ->visibleFrom('md'),
+        TextColumn::make('budget')
+            ->label('Budget')
+            ->sortable()
+            ->visibleFrom('lg')
+            ->summarize(Sum::make()->label('Total')),
+        TextColumn::make('description')
+            ->label('Description')
+            ->limit(32)
+            ->toggleable()
+            ->visibleFrom('xl'),
+    ])
+    ->records([
+        ['_key' => '1', 'code' => 'APO-1', 'name' => 'Apollo', 'status' => 'active', 'due_date' => '2026-12-01', 'budget' => 120000, 'description' => 'Lunar landing programme'],
+        ['_key' => '2', 'code' => 'GEM-2', 'name' => 'Gemini', 'status' => 'done', 'due_date' => '2026-06-15', 'budget' => 80000, 'description' => 'Two person orbital flights'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/responsive/overview.png" alt="Projects table at desktop width with the code column hidden and the status, due date, budget and description columns drawn" />
+  <img className="hidden dark:block" src="/images/tables/responsive/overview-dark.png" alt="Projects table at desktop width with the code column hidden and the status, due date, budget and description columns drawn" />
+</Frame>
+
+## Hiding a column at a breakpoint
+
+`hiddenFrom()` hides a column from a breakpoint upward, and `visibleFrom()` hides it until a breakpoint. The breakpoints are Tailwind's defaults: `sm` at 640 pixels, `md` at 768, `lg` at 1024, `xl` at 1280 and `2xl` at 1536.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')
+            ->label('Name')
+            ->searchable()
+            ->sortable(),
+        TextColumn::make('email')
+            ->label('Email')
+            ->visibleFrom('md'),
+        TextColumn::make('joined')
+            ->label('Joined')
+            ->visibleFrom('lg'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'joined' => '2026-03-02'],
+    ])
+```
+
+On a phone this table draws the name. The email arrives at `md` and the joined date at `lg`. `hiddenFrom('md')` works the other way: the column is there on a phone and gone from `md` upward, which suits a compact summary that a wider table replaces with detail.
+
+Both methods accept a closure and `null`. Any value other than the five breakpoints throws an `InvalidArgumentException`. A column that leaves before it arrives, such as `visibleFrom('xl')` with `hiddenFrom('md')`, is never drawn.
+
+### Understanding what the screen does not change
+
+The server never sees the screen, so a column that is off the screen is still part of the table for everything the server decides. This is the difference from `hidden()`, which removes the column from the request entirely.
+
+- The column can still be sorted by and searched, and a sort the reader chose on a wider screen stays applied after the screen narrows.
+- Its [summaries](/tables/summaries) are still computed, and it is still included in an export.
+- A column search that the screen has taken off still narrows the rows, so its input returns above the table while it holds a term.
+- The row link moves to the next column that is drawn, so a row never links from a cell nobody can see.
+- It beats the [column manager](/tables/columns/manager): a column the reader switched on stays off until the screen returns. The screen's choice is never stored in the reader's preference or in a saved view.
+
+[Layout columns](/tables/layout) accept both methods, on a column inside a container or on the container, and a container that hides takes everything under it.
+
+## Stacking rows on a phone
+
+`stackedOnMobile()` turns every row into a block of label and value pairs below the `sm` breakpoint, and leaves the table alone from `sm` upward. With no header row on a phone, its two controls, the select all checkbox and the sort choice, move into a block above the rows.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('orders')
+    ->stackedOnMobile()
+    ->columns([
+        TextColumn::make('number')
+            ->label('Order')
+            ->sortable(),
+        TextColumn::make('customer')
+            ->label('Customer'),
+        TextColumn::make('total')
+            ->label('Total'),
+    ])
+    ->records([
+        ['_key' => '1', 'number' => '#1042', 'customer' => 'Grace Hopper', 'total' => '$120.00'],
+    ])
+```
+
+It combines with `hiddenFrom()` and `visibleFrom()`: a stacked row shows the pairs for the columns the screen leaves. Summary rows stack too, each total under the label of its column, and a group header becomes a row holding its checkbox and its title.
+
+A table that declares layout columns is already a list of blocks, so `stackedOnMobile()` throws there.
+
+## Arranging records as a grid of cards
+
+`contentGrid()` arranges the records of a table with [layout columns](/tables/layout) as cards in a grid instead of a divided list. It takes a map of breakpoints to column counts from 1 to 12, as [`Grid`](/schemas/grid) does.
+
+```php
+use Oriel\Oriel\Schema\Columns\Layout\Split;
+use Oriel\Oriel\Schema\Columns\Layout\Stack;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('responsive-cards')
+    ->contentGrid(['md' => 2, 'xl' => 3])
+    ->columns([
+        Split::make([
+            Stack::make([
+                TextColumn::make('name')
+                    ->label('Project')
+                    ->weight('bold')
+                    ->searchable(),
+                TextColumn::make('code')
+                    ->label('Code'),
+            ])->space(1),
+            Stack::make([
+                TextColumn::make('status')
+                    ->label('Status')
+                    ->badge(),
+                TextColumn::make('due_date')
+                    ->label('Due')
+                    ->date(),
+            ])
+                ->alignEnd()
+                ->space(2)
+                ->grow(false)
+                ->visibleFrom('lg'),
+        ])->from('sm'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'code' => 'APO-1', 'status' => 'active', 'due_date' => '2026-12-01'],
+        ['_key' => '2', 'name' => 'Gemini', 'code' => 'GEM-2', 'status' => 'done', 'due_date' => '2026-06-15'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/responsive/cards.png" alt="Projects drawn as cards in a three column grid, each with a name and code and a trailing status and due date" />
+  <img className="hidden dark:block" src="/images/tables/responsive/cards-dark.png" alt="Projects drawn as cards in a three column grid, each with a name and code and a trailing status and due date" />
+</Frame>
+
+The grid has one column below `md`, two from `md` and three from `xl`. A bare number applies from `lg` upward. On a table with no layout columns there is no record list to arrange, so the call throws.
+
+## Method reference
+
+### Table
+
+- `stackedOnMobile(Closure|bool $condition = true)` Stacks each row into label and value pairs below `sm`.
+- `contentGrid(Closure|array|null $grid)` Arranges layout column records as a grid of cards.
+
+### Columns and layout containers
+
+- `hiddenFrom(Closure|string|null $breakpoint)` Hides the column from a breakpoint upward.
+- `visibleFrom(Closure|string|null $breakpoint)` Hides the column below a breakpoint.
+
+Both are on [the columns overview](/tables/columns/overview#method-reference) and on every layout container, listed with [table layout](/tables/layout#method-reference).

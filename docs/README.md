@@ -65,6 +65,15 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Query builder](tables/filters/query-builder.mdx)
 - [Row actions](tables/actions/row.mdx)
 - [Bulk actions](tables/actions/bulk.mdx)
+- [Column manager](tables/columns/manager.mdx)
+- [Summaries](tables/summaries.mdx)
+- [Grouping rows](tables/grouping.mdx)
+- [Table layout](tables/layout.mdx)
+- [Responsive tables](tables/responsive.mdx)
+- [Reordering records](tables/reordering.mdx)
+- [Soft deletes](tables/soft-deletes.mdx)
+- [Custom data](tables/custom-data.mdx)
+- [Deferred loading](tables/deferred-loading.mdx)
 - [Infolists](infolists/overview.mdx)
 - [Text entry](infolists/text-entry.mdx)
 - [Other entries](infolists/entries.mdx)
@@ -86,6 +95,7 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Relation managers](resources/relation-managers.mdx)
 - [Attaching and associating](resources/relation-managers/attaching.mdx)
 - [Reactivity](advanced/reactivity.mdx)
+- [Saved views](advanced/saved-views.mdx)
 - [The wire protocol](advanced/wire-protocol.mdx)
 
 ## Getting started
@@ -104,18 +114,6 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 ## Forms
 
 
-## Tables
-
-- [Tables getting started](10-tables/01-getting-started.md)
-- [Column manager](10-tables/06-column-manager.md)
-- [Summaries](10-tables/07-summaries.md)
-- [Layout columns](10-tables/08-layout-columns.md)
-- [Record reordering](10-tables/10-record-reordering.md)
-- [Grouping records](10-tables/11-grouping.md)
-- [Saved views](10-tables/12-saved-views.md)
-- [Soft deletes](10-tables/13-soft-deletes.md)
-- [Custom data](10-tables/14-custom-data.md)
-- [Responsive tables](10-tables/15-responsive-tables.md)
 
 ## Interaction
 

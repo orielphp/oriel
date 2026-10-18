@@ -265,4 +265,4 @@ When the screens you are wiring are a model's List, Create, and Edit, reach for 
 
 Design rationale: [ADR-0021 Pages and partial reloads](adr/0021-pages.md).
 
-Related pages: [Rendering schemas](03-rendering-schemas.md), [Resources](resources/overview.mdx), [Relation managers](resources/relation-managers.mdx), [Tables getting started](10-tables/01-getting-started.md), [Modals and effects](actions/modals.mdx).
+Related pages: [Rendering schemas](03-rendering-schemas.md), [Resources](resources/overview.mdx), [Relation managers](resources/relation-managers.mdx), [Tables getting started](tables/overview.mdx), [Modals and effects](actions/modals.mdx).

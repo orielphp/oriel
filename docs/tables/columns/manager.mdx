@@ -1,0 +1,252 @@
+---
+title: "Column manager"
+description: "Let readers hide table columns and drag the rest into the order they prefer: toggleable columns, reorderable columns, fixed columns, the Apply button, the modal layout and where the preference is stored."
+---
+
+The column manager lets a reader hide the columns they do not need and drag the ones they keep into the order they prefer. The table remembers both in the reader's browser. You opt columns in with `toggleable()` and the table in with `reorderableColumns()`, and a table that opts into neither draws no manager chrome.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->reorderableColumns()
+    ->columns([
+        TextColumn::make('name')
+            ->sortable(),
+        TextColumn::make('role')
+            ->badge()
+            ->toggleable(),
+        IconColumn::make('subscribed')
+            ->toggleable(isToggledHiddenByDefault: true),
+        TextColumn::make('created_at')
+            ->label('Registered')
+            ->since()
+            ->sortable(),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'admin', 'subscribed' => true, 'created_at' => '2026-03-02 09:00:00'],
+        ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'member', 'subscribed' => false, 'created_at' => '2026-04-11 14:30:00'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/columns/manager/overview.png" alt="Column manager dropdown listing Role and Subscribed with an Apply button, open beside the table toolbar" />
+  <img className="hidden dark:block" src="/images/tables/columns/manager/overview-dark.png" alt="Column manager dropdown listing Role and Subscribed with an Apply button, open beside the table toolbar" />
+</Frame>
+
+## Letting a reader hide a column
+
+Mark a column `toggleable()` to list it in the manager. A button at the end of the table toolbar opens the list, with one checkbox per toggleable column. A table with no toggleable column has no button.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('email')
+    ->toggleable()
+```
+
+To start a column hidden, pass `isToggledHiddenByDefault: true` or call `toggledHiddenByDefault()`. The column stays out of the table and its header until the reader ticks it in the manager.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+
+IconColumn::make('subscribed')
+    ->toggleable(isToggledHiddenByDefault: true)
+```
+
+A reader who has already saved a preference for the table keeps it: their choice wins over the default you declare.
+
+## Letting a reader reorder the columns
+
+`reorderableColumns()` lets the reader move columns. Every column then carries a drag grip in its header, and the new order is remembered. A table that never calls it draws no grips.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->reorderableColumns()
+    ->columns([
+        ImageColumn::make('avatar')
+            ->circular()
+            ->alt(fn (array $record): string => $record['name'])
+            ->fixed(),
+        TextColumn::make('name')
+            ->sortable(),
+        TextColumn::make('email'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'avatar' => 'https://example.com/ada.png'],
+    ])
+```
+
+
+`fixed()` pins a column. Fixed columns sit at the start edge in the order you declared them, carry no grip and cannot be dropped onto, so the columns that remain reorderable form one run beside them. The selection checkbox and the row actions are never part of the reorder.
+
+Reordering needs no mouse. Focus a grip and press space or enter to lift the column, move it with the left and right arrow keys, then press space or enter to drop it or escape to cancel. The arrows move within the reorderable run and never step onto a fixed column. Each step is announced to screen readers through a live region.
+
+### Pinning a column type by default
+
+To pin every column of one type, register `fixed()` once with `configureUsing()` in a service provider. A column that calls `fixed(false)` returns to the reorderable run.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+public function boot(): void
+{
+    ImageColumn::configureUsing(fn (ImageColumn $column) => $column->fixed());
+}
+```
+
+### Moving column groups
+
+A table with [column groups](/tables/columns/groups) reorders at the group level too. The group heading carries its own grip and works the same way, with the same keys. The group moves as one block with its members in their own order, and nothing can drag a column out of its group or into another. A group whose members are all `fixed()` is pinned and has no grip.
+
+In the manager, a group is one entry with its toggleable members listed beneath it. Its checkbox switches every member together, and reads as mixed while some are on and some are off. A group with no toggleable member has no entry.
+
+## Applying the changes together
+
+The manager stages what the reader picks and applies it when they press Apply. Closing the manager without pressing Apply discards the staged changes, and Reset to default applies at once. Call `deferColumnManager(false)` to apply each toggle on the click instead.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')
+            ->label('Project'),
+        TextColumn::make('budget')
+            ->label('Budget')
+            ->toggleable(),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'budget' => 120000],
+    ])
+    ->deferColumnManager(false)
+```
+
+## Drawing the manager as a modal
+
+`columnManagerLayout()` replaces the dropdown with a modal, which has room for a long list. `columnManagerColumns()` then lays the list out in more than one column. It takes a number from 1 to 12 or a map of breakpoints to numbers, as [`Grid`](/schemas/grid) does. It needs the modal layout: with the dropdown it throws an `InvalidArgumentException` as you build the table.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\ColumnManagerTrigger;
+use Oriel\Oriel\Schema\Enums\ColumnManagerLayout;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')
+            ->label('Project')
+            ->searchable()
+            ->sortable(),
+        TextColumn::make('due_date')
+            ->label('Due')
+            ->date()
+            ->sortable()
+            ->toggleable(isToggledHiddenByDefault: true),
+        TextColumn::make('owner.name')
+            ->label('Owner')
+            ->sortable()
+            ->toggleable(isToggledHiddenByDefault: true),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'due_date' => '2026-12-01', 'owner' => ['name' => 'Ada Lovelace']],
+    ])
+    ->columnManagerLayout(ColumnManagerLayout::Modal)
+    ->columnManagerColumns(2)
+    ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger
+        ->label('Choose columns'))
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/columns/manager/modal.png" alt="Column manager modal listing the toggleable project columns in two columns with Apply and Reset to default buttons" />
+  <img className="hidden dark:block" src="/images/tables/columns/manager/modal-dark.png" alt="Column manager modal listing the toggleable project columns in two columns with Apply and Reset to default buttons" />
+</Frame>
+
+## Renaming the trigger
+
+`columnManagerTriggerAction()` receives the trigger, an icon button labelled "Columns", and returns it changed. It honours `label()`, which names the button for screen readers and titles the modal, and `icon()`, which takes a [Lucide](https://lucide.dev/icons) icon name. A closure that returns anything other than the trigger it was given throws as you build the table.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\ColumnManagerTrigger;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')
+            ->label('Project'),
+        TextColumn::make('budget')
+            ->label('Budget')
+            ->toggleable(),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'budget' => 120000],
+    ])
+    ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger
+        ->label('Choose columns')
+        ->icon('columns-3'))
+```
+
+## Moving the reset
+
+The dropdown puts Reset to default at the top of the list. `columnManagerResetActionPosition()` with `ColumnManagerResetPosition::Footer` moves it beneath the toggles, next to Apply. The modal always puts its reset in the footer after Apply, so naming a position on the modal layout throws.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\ColumnManagerResetPosition;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')
+            ->label('Project'),
+        TextColumn::make('budget')
+            ->label('Budget')
+            ->toggleable(),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'budget' => 120000],
+    ])
+    ->columnManagerResetActionPosition(ColumnManagerResetPosition::Footer)
+```
+
+## Understanding where the preference lives
+
+The reader's order and visibility are stored in their browser's `localStorage`, per table. They are not in the URL, the session or on the server, so a shared link never carries them, and they never change what your table definition declares for other readers. The sort, search, filters and page stay in the query string as before. To give readers a shareable arrangement, use [saved views](/advanced/saved-views).
+
+The storage key is built from the page path, the table's id and the column keys, so a table that gains or loses a column starts again from your defaults. Reset to default clears the stored preference.
+
+## Understanding what the screen takes away
+
+A column that [leaves the screen at a breakpoint](/tables/responsive) with `hiddenFrom()` or `visibleFrom()` beats the manager. The manager keeps listing the column and keeps the reader's choice, but a column the reader switched on stays off while the screen is too narrow or too wide for it. It also drops out of the reorder run, so the arrow keys count only the columns that are drawn, and it keeps its slot for when it returns.
+
+What the screen did is never stored. The same table opened on a phone and on a desktop does not overwrite one preference with the other.
+
+## Limitations
+
+A table that declares layout columns draws no header or manager, so `toggleable()`, `fixed()` and `reorderableColumns()` throw there. See [table layout](/tables/layout).
+
+## Method reference
+
+### Table
+
+- `reorderableColumns(Closure|bool $condition = true)` Lets readers drag columns into a new order.
+- `deferColumnManager(Closure|bool $condition = true)` Stages toggles behind an Apply button. On by default.
+- `columnManagerLayout(ColumnManagerLayout|Closure $layout)` Draws the manager as a `Dropdown` (default) or a `Modal`.
+- `columnManagerColumns(Closure|array|int $columns)` Number of columns in the list. Modal layout only.
+- `columnManagerResetActionPosition(ColumnManagerResetPosition|Closure|null $position)` Puts the reset in the `Header` (default) or the `Footer`. Dropdown layout only.
+- `columnManagerTriggerAction(?Closure $callback)` Changes the trigger's label and icon.
+
+### Trigger
+
+- `ColumnManagerTrigger::label(string $label)` Names the trigger and titles the modal.
+- `ColumnManagerTrigger::icon(string $icon)` Sets the trigger's icon.
+
+Column methods for the manager (`toggleable()`, `toggledHiddenByDefault()` and `fixed()`) are on [the columns overview](/tables/columns/overview#method-reference).
