@@ -8,7 +8,7 @@ The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in 
 
 To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
 
-Batches 1, 5, 2, 7 and 8 are finished: forty four pages are live in `docs.json` (introduction, the layout components, the forms, the tables core and interaction, and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5, 2, 7, 8 and 10 are finished: fifty two pages are live in `docs.json` (introduction, layout, forms, tables, actions, notifications and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -115,12 +115,12 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `actions/overview` | Actions: URL or handler, color, icon, badge, confirmation, authorization, keyboard shortcuts, arguments | 06-actions | `/oriel-actions` | M | 10 |
-| `actions/modals` | Modal forms and content, slide-overs, footer, dismissal, prefill | 14-modals-and-effects | `/oriel-actions` | M | 10 |
-| `actions/groups` | Action groups and submenus | 06-actions | `/oriel-users` | S | 10 |
-| `actions/multi-step-and-nested` | Multi-step modals, chained and nested actions | 14-modals-and-effects | `/oriel-actions`, `/oriel-parent-data` | S | 10 |
-| `actions/effects` | Close, open and refresh effects, events | 14-modals-and-effects | none | S | 10 |
-| `actions/prebuilt` | Create, edit, delete, replicate and restore actions | 06-actions, 16-resources | `/oriel-projects` | S | 10 |
+| `actions/overview` | Actions: URL or handler, color, icon, badge, confirmation, authorization, keyboard shortcuts, arguments | 06-actions | `/oriel-actions` | M | done |
+| `actions/modals` | Modal forms and content, slide-overs, footer, dismissal, prefill | 14-modals-and-effects | `/oriel-actions` | M | done |
+| `actions/groups` | Action groups and submenus | 06-actions | `/oriel-users` | S | done |
+| `actions/multi-step-and-nested` | Multi-step modals, chained and nested actions | 14-modals-and-effects | `/oriel-actions`, `/oriel-parent-data` | S | done |
+| `actions/effects` | Close, open and refresh effects, events | 14-modals-and-effects | none | S | done |
+| `actions/prebuilt` | Create, edit, delete, replicate and restore actions | 06-actions, 16-resources | `/oriel-projects` | S | done |
 
 ### Resources
 
@@ -154,8 +154,8 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `notifications/overview` | Sending toasts: status, body, icon, actions, duration, placement | 07-notifications | `/oriel-actions`; MISSING 2 | M | 10 |
-| `notifications/database` | Database notifications and the reader table | 07-notifications | `/oriel-notifications` | S | 10 |
+| `notifications/overview` | Sending toasts: status, body, icon, actions, duration, placement | 07-notifications | `/oriel-actions`; MISSING 2 | M | done |
+| `notifications/database` | Database notifications and the reader table | 07-notifications | `/oriel-notifications` | S | done |
 
 ### Advanced
 
@@ -243,7 +243,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 2 (done) | Choice and structured fields (8) | 1 M, 5 S, 2 XS | Completes the common fields. |
 | 7 (done) | Tables core: overview, sorting and pagination, columns overview, text, icon, image, color, relationships (8) | 3 M, 4 S, 1 XS | The second most used surface. |
 | 8 (done) | Table interaction: editable columns, column groups, search, filters, filter layout, query builder, row and bulk actions (8) | 4 M, 4 S | Completes tables for real use. |
-| 10 | Actions and notifications (8) | 3 M, 5 S | Needed before resources. |
+| 10 (done) | Actions and notifications (8) | 3 M, 5 S | Needed before resources. |
 | 11 | Resources and relation managers (8) | 3 M, 5 S | Ties forms, tables and actions together. |
 | 3 | Rich fields (8) | 2 M, 3 S, 3 XS | Heavier fields, fewer users. |
 | 4 | Repeater, builder, modal table select, relationships, saving in place, reactivity (6) | 3 M, 3 S | Depends on the forms overview and validation. |
@@ -264,5 +264,7 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 - `05-forms/19-color-picker.md` describes swatch and picker panels. The field renders the browser's own color input beside a text input.
 - `TagsInput` accepts the six affix setters and the PHP tests list it as an affix consumer, but `OrielTagsInput.vue` draws none of them, so an affix on a tags input is silently dropped. The tags input page leaves the affixes out until the renderer draws them or the setters go.
 - `tests/TableRowChromeTest.php` names a test "leaves a per-action setter free to override" for `modifyUngroupedRecordActionsUsing()`, but it asserts only the modifier's color. Running the code shows the modifier runs after the action is built and overrides the action's own setters; the row actions page states the real order, and the test's name overstates what it checks.
+- `07-notifications.md` (now deleted) left a comment pointer in the playground's `app/Support/DemoNotifiable.php`; the playground was read only for this work, so that comment still names the old page.
+- The legacy actions and modals pages described an action icon, size and tooltip, a modal icon and alignment, and a cancel label on form modals. None exists in the code; the site pages leave them out.
 - `10-tables/03-searching-and-filtering.md` said the filter form's reset clears filters only. It also clears the search and the per column searches; only the chip row's clear all is filters only.
 - `05-forms/02-text-input.md` says `required()` and `maxLength()` are visual or browser only. Under schema composition they are rule sources (`05-forms/07-validation.md`). The site page states both.

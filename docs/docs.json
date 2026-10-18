@@ -100,6 +100,24 @@
                 ]
             },
             {
+                "group": "Actions",
+                "pages": [
+                    "actions/overview",
+                    "actions/modals",
+                    "actions/groups",
+                    "actions/multi-step-and-nested",
+                    "actions/effects",
+                    "actions/prebuilt"
+                ]
+            },
+            {
+                "group": "Notifications",
+                "pages": [
+                    "notifications/overview",
+                    "notifications/database"
+                ]
+            },
+            {
                 "group": "Advanced",
                 "pages": [
                     "advanced/wire-protocol"

@@ -1,0 +1,274 @@
+---
+title: "Notifications"
+sidebarTitle: "Overview"
+description: "Send toast notifications from a controller or handler: title, body, status, icon, actions, duration, replacing a toast by id, toaster placement, and what delivery needs from your session."
+---
+
+A notification is a short toast message you raise from the server to report the outcome of a request, such as "Message sent". You send it while handling the request, and it appears in the browser on the response that follows.
+
+```php
+use Oriel\Oriel\Notifications\Notification;
+
+Notification::make()
+    ->title('Test notification sent')
+    ->body('This is a demo notification raised by an action.')
+    ->success()
+    ->send();
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/notifications/overview/toast.png" alt="Success toast titled Test notification sent with a body line" />
+  <img className="hidden dark:block" src="/images/notifications/overview/toast-dark.png" alt="Success toast titled Test notification sent with a body line" />
+</Frame>
+
+`send()` ends the chain. It queues the notification for the next response, so call it after you have finished the work you are reporting on. A notification is not part of the component tree, so you never add it to a schema.
+
+## Sending a notification from a route
+
+Raise the notification in the same route that does the work, then redirect back. Forms and actions both report their result this way.
+
+```php
+use Illuminate\Http\RedirectResponse;
+use Oriel\Oriel\Notifications\Notification;
+
+public function notify(): RedirectResponse
+{
+    Notification::make()
+        ->title('Test notification sent')
+        ->success()
+        ->send();
+
+    return back();
+}
+```
+
+A live validation request returns before your handler runs, so validating a field as the reader types never raises a stray notification.
+
+## Setting the title and body
+
+`title()` sets the primary line of the toast, and every notification needs one. `body()` adds an optional second line with more detail.
+
+```php
+use Oriel\Oriel\Notifications\Notification;
+
+Notification::make()
+    ->title('Message sent')
+    ->body('Thanks! We will reply within a day.')
+    ->send();
+```
+
+## Choosing a status
+
+Four methods set the status, which colors the toast and picks its icon: `success()`, `warning()`, `danger()` and `info()`. A notification with no status is neutral. The negative status is `danger()`, matching the color palette, not `error()`.
+
+```php
+use Oriel\Oriel\Notifications\Notification;
+
+Notification::make()
+    ->title('Heads up')
+    ->body('This is an informational notification raised by a success-colored action.')
+    ->info()
+    ->send();
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/notifications/overview/status.png" alt="Info toast titled Heads up with a body line" />
+  <img className="hidden dark:block" src="/images/notifications/overview/status-dark.png" alt="Info toast titled Heads up with a body line" />
+</Frame>
+
+## Setting the duration
+
+`duration()` sets how long the toast stays on screen, in milliseconds. When you omit it, the toaster uses its own default. `seconds()` is the same setting in seconds.
+
+```php
+use Oriel\Oriel\Notifications\Notification;
+
+Notification::make()
+    ->title('Saved')
+    ->duration(3000)
+    ->send();
+```
+
+## Keeping a toast until it is dismissed
+
+`persistent()` keeps the toast on screen until the reader closes it. Use it for a notification the reader has to read carefully or act on, especially one with actions.
+
+```php
+use Oriel\Oriel\Notifications\Notification;
+
+Notification::make()
+    ->title('Import still running')
+    ->body('This stays until you dismiss it.')
+    ->persistent()
+    ->send();
+```
+
+`persistent()` and `duration()` set the same value, so the last call wins. `persistent(false)` restores the toaster's default.
+
+## Adding an icon
+
+`icon()` names an icon for the toast, and `iconColor()` colors it. Both are optional, because a notification with a status already shows that status's icon. Set `icon()` for a different icon, and `iconColor()` for a color other than the status color.
+
+```php
+use Oriel\Oriel\Notifications\Notification;
+
+Notification::make()
+    ->title('Import still running')
+    ->body('This stays until you dismiss it.')
+    ->icon('circle-alert')
+    ->iconColor('info')
+    ->persistent()
+    ->send();
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/notifications/overview/icon.png" alt="Persistent toast with a circle-alert icon in the info color" />
+  <img className="hidden dark:block" src="/images/notifications/overview/icon-dark.png" alt="Persistent toast with a circle-alert icon in the info color" />
+</Frame>
+
+The renderer resolves icon names from a registry, so only registered names draw. An unknown name renders no icon rather than failing. Register an icon the renderer does not ship once, where you mount the toaster.
+
+```ts
+import { registerIcons } from '@oriel/vue3';
+import { Rocket } from '@lucide/vue';
+
+registerIcons({ rocket: Rocket });
+```
+
+Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
+
+## Adding actions
+
+`actions()` puts up to two buttons on the toast. Each is an ordinary [action](/actions/overview), so it can navigate with `url()`, post with `action()`, take a color and ask for confirmation.
+
+```php
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Action;
+
+Notification::make()
+    ->title('Project archived')
+    ->body('It has left the active list.')
+    ->warning()
+    ->persistent()
+    ->actions([
+        Action::make('View projects')->url(route('projects.index', absolute: false)),
+        Action::make('Undo')
+            ->action(route('oriel-actions.notify', absolute: false))
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading('Undo the archive?')
+            ->modalDescription('The project returns to the active list.')
+            ->modalSubmitActionLabel('Undo it')
+            ->modalCancelActionLabel('Leave it archived'),
+    ])
+    ->send();
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/notifications/overview/actions.png" alt="Persistent warning toast with View projects and Undo actions" />
+  <img className="hidden dark:block" src="/images/notifications/overview/actions-dark.png" alt="Persistent warning toast with View projects and Undo actions" />
+</Frame>
+
+Firing an action closes its toast, so the notification your handler raises in response arrives on its own. A confirming action closes the toast only once the reader confirms.
+
+A toast action cannot open a modal form, and `actions()` throws if you pass one. Raise an [open modal effect](/actions/effects) from the handler instead. Actions draw as links by default; call `button()` on an action for the solid style.
+
+<Warning>
+Toasts sit outside the tab order, so a keyboard user may never reach a toast action. Whatever a toast action does must also be reachable from a page. An "Undo" in a toast is a shortcut, never the only way to undo.
+</Warning>
+
+## Replacing a toast by id
+
+`Notification::make()` takes an optional id. Without one, each notification gets its own id and its own toast. With one, a later notification under the same id replaces the toast on screen instead of stacking a second, which suits reporting progress on one thing.
+
+```php
+use Oriel\Oriel\Notifications\Notification;
+
+Notification::make('import-progress')->title('Import: 1 of 2 files')->info()->send();
+Notification::make('import-progress')->title('Import: 2 of 2 files done')->success()->send();
+```
+
+One toast appears, showing the second message. Sending an identical notification twice under one id changes nothing on screen, so a re-render cannot restart a toast's timer.
+
+Keep ids specific to the thing you report. Two unrelated features that both use `'saved'` overwrite each other.
+
+You can also close a toast from the server by its id. Send a persistent notification under an id you chose, then return a close notification effect from a later handler. The [effects page](/actions/effects) covers it.
+
+## Mounting the toaster
+
+Toasts render in `OrielToaster`, which you mount once in a layout that persists across visits. [Getting started](/introduction/getting-started) shows the setup. The toaster reads notifications from the page props on its own, and shows each one once, even across a redirect.
+
+```vue
+<script setup lang="ts">
+import { OrielToaster } from '@oriel/vue3';
+import { useAppearance } from '@/composables/useAppearance';
+
+const { resolvedAppearance } = useAppearance();
+</script>
+
+<template>
+    <slot />
+
+    <OrielToaster :theme="resolvedAppearance" />
+</template>
+```
+
+`theme` accepts `light`, `dark` or `system`. The toaster's styles come with the `@oriel/vue3/oriel.css` import.
+
+## Placing the toasts
+
+Two optional props place the toaster. `alignment` accepts `start`, `left`, `center`, `end` or `right` and defaults to `right`. `start` is the same as `left`, and `end` is the same as `right`. `verticalAlignment` accepts `start`, `center` or `end` and defaults to `start`, the top of the screen. `end` is the bottom, and `center` is the middle of the viewport.
+
+```vue
+<OrielToaster :theme="resolvedAppearance" alignment="start" vertical-alignment="end" />
+```
+
+Because placement is a prop on the component, you can set it once in the layout, or pass different values from a page that wants its toasts elsewhere.
+
+## Delivering notifications
+
+`send()` appends the notification to Laravel's session flash, which Oriel shares with every Inertia response. A flash lasts for one response, so a notification arrives on exactly the response after you send it. It survives a partial reload, so a notification raised just before a table sort is shown rather than lost.
+
+A request that does not navigate, such as an inline cell edit, has no Inertia response to carry the flash. Its notifications come back in the response body instead, and the toaster shows them the same way.
+
+<Warning>
+Notifications need a session driver that persists between requests: `file`, `cookie`, `database` or `redis`. The `array` driver appears to work in tests and silently drops every notification in production. If notifications vanish in a deployed application, check the driver first.
+</Warning>
+
+Flash lasts one response, not one `send()`. If a client makes two POST requests without following either redirect, both notifications flash into the same session, and the next response the client follows carries both. Two toasts arriving together is Laravel's flash lifecycle, not a duplicate.
+
+## Reporting failed background requests
+
+A modal's prefill fetch, a live validating field and an inline cell edit are not page visits. When one fails, the renderer raises a toast of its own for the failures the reader can act on:
+
+- A 401 or 419 means the session expired, and the toast tells the reader to reload.
+- A 429 means the request was throttled, and the toast tells the reader to wait. Nothing retries automatically.
+- A 403 means the reader may not make the change, and the toast says so.
+
+A validation error, a server error and a dead network are handled by each surface in its own way and raise no toast. Rate limiting is your application's job, because the routes are yours.
+
+## Method reference
+
+### Building a notification
+
+- `make(?string $id = null)` Starts a notification, optionally under a fixed id.
+- `id(string $id)` Sets the id a later notification can replace.
+- `title(string $title)` Sets the primary line.
+- `body(?string $body)` Sets the second line.
+- `success()` Sets the success status.
+- `warning()` Sets the warning status.
+- `danger()` Sets the danger status.
+- `info()` Sets the info status.
+- `icon(string $icon)` Names a registered icon.
+- `iconColor(string $iconColor)` Colors the icon.
+- `actions(array $actions)` Adds up to two action buttons.
+- `duration(?int $duration)` Sets how long the toast stays, in milliseconds.
+- `seconds(float $seconds)` Sets the duration in seconds.
+- `persistent(bool $condition = true)` Keeps the toast until it is dismissed.
+
+### Sending
+
+- `send()` Queues the notification for the next response.
+- `sendToDatabase(Model|Authenticatable|Collection|array $recipients)` Stores the notification for one or more recipients. See [database notifications](/notifications/database).
+- `downloads(array $downloads)` Attaches label and url pairs, which a stored notification keeps as data.
+- `configureUsing(Closure $callback)` Registers a default applied to every new notification.

@@ -86,4 +86,4 @@ Callout::make('Check the delivery window')
 
 Design rationale: [ADR-0086 Container chrome](../adr/0086-the-container-chrome.md).
 
-Related pages: [Section](../schemas/section.mdx), [Text](../schemas/text-heading-badge.mdx), [Badge](../schemas/text-heading-badge.mdx), [Notifications](../07-notifications.md).
+Related pages: [Section](../schemas/section.mdx), [Text](../schemas/text-heading-badge.mdx), [Badge](../schemas/text-heading-badge.mdx), [Notifications](../notifications/overview.mdx).

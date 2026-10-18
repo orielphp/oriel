@@ -2,7 +2,7 @@
 
 A relation manager shows one record's children as a table, on the parent's own page, with its own create, edit and delete. A project's tasks, an order's line items, a post's comments.
 
-It is a class that composes two things you already have: a [Table](10-tables/01-getting-started.md) scoped to the relation, and the [modal actions](14-modals-and-effects.md) that mutate it. What it adds on top is the part that is easy to get wrong on your own, and it is a security boundary: every child is reached through its parent, so a child id belonging to somebody else's parent is a 404 rather than a leak.
+It is a class that composes two things you already have: a [Table](10-tables/01-getting-started.md) scoped to the relation, and the [modal actions](actions/modals.mdx) that mutate it. What it adds on top is the part that is easy to get wrong on your own, and it is a security boundary: every child is reached through its parent, so a child id belonging to somebody else's parent is a 404 rather than a leak.
 
 Design rationale: [ADR-0037 Relation managers and table query string identity](adr/0037-relation-managers.md).
 
@@ -223,7 +223,7 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-`getUrl()` binds the parent and leaves the child as the `{key}` placeholder that a row action substitutes per row. An [export action](23-exports.md) posts to `getUrl($resource, 'export', $parent)`, or with the bulk action's key as a fourth argument, and exports this parent's rows. An [import action](24-imports.md) posts to `getUrl($resource, 'import', $parent)`, with its upload and example routes beneath. Everything else is the ordinary [action](06-actions.md) and [bulk action](tables/actions/bulk.mdx) machinery: a create or edit action carries a `schema()` and opens a modal, a delete carries `requiresConfirmation()`, and a bulk delete posts the usual selection envelope, resolved against this relation.
+`getUrl()` binds the parent and leaves the child as the `{key}` placeholder that a row action substitutes per row. An [export action](23-exports.md) posts to `getUrl($resource, 'export', $parent)`, or with the bulk action's key as a fourth argument, and exports this parent's rows. An [import action](24-imports.md) posts to `getUrl($resource, 'import', $parent)`, with its upload and example routes beneath. Everything else is the ordinary [action](actions/overview.mdx) and [bulk action](tables/actions/bulk.mdx) machinery: a create or edit action carries a `schema()` and opens a modal, a delete carries `requiresConfirmation()`, and a bulk delete posts the usual selection envelope, resolved against this relation.
 
 The attach, detach, associate and dissociate actions are built for you rather than by hand, because each one needs a route and a picker the manager already knows about. See [attaching and detaching](#attaching-and-detaching) below.
 
@@ -329,7 +329,7 @@ class CollaboratorsRelationManager extends RelationManager
 }
 ```
 
-`attachAction()` and `associateAction()` draw Filament's second footer button, "Attach & attach another", by default, as Filament does; pass `another: false` to hide it. It submits the same picker to the same route with `another` in its sealed arguments, keeps the modal open and resets it, through the [second submit](14-modals-and-effects.md) every modal can have.
+`attachAction()` and `associateAction()` draw Filament's second footer button, "Attach & attach another", by default, as Filament does; pass `another: false` to hide it. It submits the same picker to the same route with `another` in its sealed arguments, keeps the modal open and resets it, through the [second submit](actions/modals.mdx) every modal can have.
 
 Four things are worth knowing about that.
 
@@ -498,4 +498,4 @@ protected function regions(): array
 
 Naming the region through `getQueryStringIdentifier()` rather than the literal `'tasks'` is worth the extra characters: the region name and the table's state namespace must match, and deriving both from one method means they cannot drift.
 
-Related pages: [Resources](16-resources.md), [Pages](15-pages.md), [Tables getting started](10-tables/01-getting-started.md), [Bulk actions](tables/actions/bulk.mdx), [Modals and effects](14-modals-and-effects.md).
+Related pages: [Resources](16-resources.md), [Pages](15-pages.md), [Tables getting started](10-tables/01-getting-started.md), [Bulk actions](tables/actions/bulk.mdx), [Modals and effects](actions/modals.mdx).

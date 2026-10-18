@@ -272,7 +272,7 @@ Form::make(route('accounts.store'))
     ->schema([TextInput::make('name')->label('Name')])
 ```
 
-A form inside an action's modal reacts too, through the same page endpoint, once the action has a `key()`. What its closures can see, and why it never disturbs the page's own forms, is covered in [modals and effects](../14-modals-and-effects.md#fields-that-react-inside-the-modal).
+A form inside an action's modal reacts too, through the same page endpoint, once the action has a `key()`. What its closures can see, and why it never disturbs the page's own forms, is covered in [modals and effects](../actions/modals.mdx).
 
 Design rationale: [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md), and [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md), which introduced these closures before there was any state for them to read.
 
