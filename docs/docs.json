@@ -118,6 +118,24 @@
                 ]
             },
             {
+                "group": "Resources",
+                "pages": [
+                    "resources/overview",
+                    "resources/listing",
+                    "resources/creating-and-editing",
+                    "resources/viewing",
+                    "resources/authorization-and-tenancy",
+                    "resources/nested",
+                    {
+                        "group": "Relation managers",
+                        "pages": [
+                            "resources/relation-managers",
+                            "resources/relation-managers/attaching"
+                        ]
+                    }
+                ]
+            },
+            {
                 "group": "Advanced",
                 "pages": [
                     "advanced/wire-protocol"

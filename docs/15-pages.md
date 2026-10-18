@@ -238,7 +238,7 @@ Flex::make([
 ])->from('sm')
 ```
 
-Two details carry the layout. The actions sit in their own `Flex` with `grow(false)`: every child of a `Flex` fills the free space by default, so without it the title and the actions split the row in half and the button paints in the middle of the page rather than at its edge. And the actions stay one row on a phone because they are grouped, where a flat list of actions would stack one per line. The resource pages build exactly this row for you ([Resources](16-resources.md#the-page-header-and-widgets)).
+Two details carry the layout. The actions sit in their own `Flex` with `grow(false)`: every child of a `Flex` fills the free space by default, so without it the title and the actions split the row in half and the button paints in the middle of the page rather than at its edge. And the actions stay one row on a phone because they are grouped, where a flat list of actions would stack one per line. The resource pages build exactly this row for you ([Resources](resources/overview.mdx)).
 
 One difference from Filament is measured and deliberate. Filament centres its actions against a two line title from `sm` upward, and `Flex` has no cross axis alignment per breakpoint, so here they sit level with the heading's top edge: about 20px higher than Filament beside a heading and subheading, and about 4px higher beside a heading alone. Asking for `verticalAlignment('center')` would centre them on wide screens and also push them to the middle of the column on a phone, which is the worse trade.
 
@@ -261,8 +261,8 @@ A band like this re-renders with the page when a table in `content()` changes it
 
 A page removes the render boilerplate and nothing more. It does not provide navigation, menus, panels or breadcrumbs beyond a raw extra prop, and those stay with your own layout: they are application shell, which Oriel does not draw ([ADR-0052](adr/0052-global-search-and-the-registry.md)). Where you need a page Oriel does not model, reach for a hand wired controller (see [Rendering schemas](03-rendering-schemas.md)), which stays a fully supported path.
 
-When the screens you are wiring are a model's List, Create, and Edit, reach for a [Resource](16-resources.md) instead of three hand built pages: a Resource is pages, composed, and it closes the record binding gap a bare page has (a page's `__invoke(Request)` leaves no room for a bound model, so a Resource's edit page resolves its record from the route parameter for you).
+When the screens you are wiring are a model's List, Create, and Edit, reach for a [Resource](resources/overview.mdx) instead of three hand built pages: a Resource is pages, composed, and it closes the record binding gap a bare page has (a page's `__invoke(Request)` leaves no room for a bound model, so a Resource's edit page resolves its record from the route parameter for you).
 
 Design rationale: [ADR-0021 Pages and partial reloads](adr/0021-pages.md).
 
-Related pages: [Rendering schemas](03-rendering-schemas.md), [Resources](16-resources.md), [Relation managers](18-relation-managers.md), [Tables getting started](10-tables/01-getting-started.md), [Modals and effects](actions/modals.mdx).
+Related pages: [Rendering schemas](03-rendering-schemas.md), [Resources](resources/overview.mdx), [Relation managers](resources/relation-managers.mdx), [Tables getting started](10-tables/01-getting-started.md), [Modals and effects](actions/modals.mdx).

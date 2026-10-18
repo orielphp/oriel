@@ -1,0 +1,235 @@
+---
+title: "Nested resources"
+description: "Put a resource under a parent record's URL, with every read and write scoped to that parent: declaring the parent, registering routes, building urls, authorization and the limits."
+---
+
+A nested resource lives under another resource's record. Its pages sit under the parent's URL, such as `/projects/7/work-items`, and every list, lookup and write is scoped to that one parent. Reach for it when a record only makes sense inside its parent, such as a project's tasks.
+
+```php app/Resources/ProjectWorkItemResource.php
+namespace App\Resources;
+
+use App\Http\Requests\StoreProjectWorkItemRequest;
+use App\Http\Requests\UpdateProjectWorkItemRequest;
+use App\Models\Task;
+use Oriel\Oriel\Resources\Pages\CreateRecord;
+use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Pages\ViewRecord;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\IconColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Table;
+
+class ProjectWorkItemResource extends Resource
+{
+    protected static ?string $model = Task::class;
+
+    protected static ?string $slug = 'project-work-items';
+
+    protected static ?string $parentResource = ProjectResource::class;
+
+    protected static ?string $parentRelationship = 'tasks';
+
+    protected static ?string $inverseRelationship = 'project';
+
+    protected static ?string $storeRequest = StoreProjectWorkItemRequest::class;
+
+    protected static ?string $updateRequest = UpdateProjectWorkItemRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    protected static ?string $modelLabel = 'work item';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('title')->required(),
+            Toggle::make('done'),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(Task::query())
+            ->defaultSort('title')
+            ->columns([
+                TextColumn::make('title')->sortable(),
+                IconColumn::make('done')->boolean(),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListRecords::class,
+            'create' => CreateRecord::class,
+            'view' => ViewRecord::class,
+            'edit' => EditRecord::class,
+        ];
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/nested/list.png" alt="Work items page heading with the parent project's name beneath it" />
+  <img className="hidden dark:block" src="/images/resources/nested/list-dark.png" alt="Work items page heading with the parent project's name beneath it" />
+</Frame>
+
+Everything else about the resource is as on [the resource overview](/resources/overview): one form serves create and edit, and the store and update requests are required.
+
+## Declaring the parent
+
+Three static properties describe the nesting.
+
+- `$parentResource` is the resource the records live under. Declaring it is what makes the resource nested.
+- `$parentRelationship` is the relationship on the parent model that holds the children. It defaults to the plural camel case of the child model's basename, such as `tasks` for `Task`.
+- `$inverseRelationship` is the `BelongsTo` or `MorphTo` on the child model that points back at the parent. It defaults to the camel case of the parent model's basename, such as `project` for `Project`.
+
+The parent relationship must be a `HasMany` or `MorphMany` whose foreign key is the inverse relationship's foreign key. Registration throws when the relationships are missing, of the wrong type or do not match, so a mistake surfaces at boot and not at the first request.
+
+## Registering the routes
+
+A nested resource registers its own routes. Call `routes()` from a routes file, inside the middleware group that should guard the pages.
+
+```php routes/web.php
+use App\Resources\ProjectWorkItemResource;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth'])->group(function (): void {
+    ProjectWorkItemResource::routes('projects/{project}/work-items');
+});
+```
+
+The route parameter that names the parent is the inverse relationship's name, singular and snake case, so `{project}` here. `{record}` stays the child's own key.
+
+Without a prefix the routes sit under the parent's own prefix, then the parent parameter, then the child's slug. Pass the prefix whenever the parent is registered under a path that is not its slug. It must contain the parent parameter, or registration throws.
+
+Route names follow the resource's slug, as on any resource: `project-work-items.index`, `project-work-items.edit` and so on. The parent parameter is also refused when it would be one of the reserved names `record`, `resource`, `field`, `action`, `child`, `exportAction` or `importAction`. Name the inverse relationship differently in that case.
+
+## Building urls
+
+`getUrl()` takes the parent parameter from its arguments, or from the current request when you are already on a route that carries it.
+
+```php
+use App\Models\Project;
+use App\Models\Task;
+use App\Resources\ProjectWorkItemResource;
+
+$project = Project::findOrFail(7);
+$task = Task::findOrFail(12);
+
+$index = ProjectWorkItemResource::getUrl('index', ['project' => $project]);
+$edit = ProjectWorkItemResource::getUrl('edit', ['project' => $project, 'record' => $task]);
+
+return redirect($edit);
+```
+
+Outside a nested route, with no parent in the arguments, `getUrl()` throws rather than build an unscoped url. `routeUrl()` takes the same arguments plus an optional parent model for any named route.
+
+`getTable()` takes the parent the same way: `ProjectWorkItemResource::getTable($project)`. Inside a nested route, `getTable()` with no argument reads the parent from the request.
+
+`ProjectWorkItemResource::getParentRecord()` returns the parent the current route names, or `null` outside a nested route. Read it in `form()`, `table()` or a closure when a field depends on the parent.
+
+## Authorizing the parent
+
+Every page and route of a nested resource resolves the parent first, through the parent resource's own record lookup, before it reads anything of the child.
+
+- A parent that does not exist, or that the parent resource scopes out, answers 404.
+- A parent the viewer cannot `view` or `update` according to the parent model's policy answers 403. With no policy, nothing refuses.
+- A child that sits under another parent answers 404 on every route, the same as one that does not exist.
+
+Override `authorizeAsParent()` on the parent resource to answer differently, or leave its body empty to opt out.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    // ...
+
+    public static function authorizeAsParent(Model $parent): void
+    {
+        abort_unless(request()->user()?->can('manageWork', $parent), 403);
+    }
+}
+```
+
+A write asks the parent's `update` ability before the child's own ability, then the child's. The child's [authorization](/resources/authorization-and-tenancy) hook cannot drop the parent's check. Override `authorizeMutation()` on the parent resource to change that ask for its children.
+
+## Scoping reads and writes
+
+The nested table's query is scoped to the parent. The list, the record lookup, record navigation, bulk selection, saved views and an export all read it, so one scope covers them.
+
+The table must be fed by `query()`. A table fed by `records()` has no query to scope and throws.
+
+A create goes through the parent's relationship, so the foreign key is the route's parent, whatever the form posts. An update drops the inverse relationship's keys, so a record cannot be moved to another parent through its own page. An overridden `handleRecordUpdate()` must keep dropping them, as the default does.
+
+## Naming the parent under the heading
+
+A nested resource's pages draw the parent's record title under the heading, since Oriel draws no breadcrumb. The title comes from the parent resource's `$recordTitleAttribute`, or its model label when it declares none.
+
+To replace it, set `$subheading` on the page class.
+
+## Nesting more than one level
+
+A resource nested under a nested resource takes one route parameter per level, such as `projects/{project}/tasks/{task}/subtasks`.
+
+Every ancestor is resolved through its own scoped lookup and must allow `view` or `update`. A wrong grandparent or parent answers 404, and a refused one 403, before the child is read. The writes ask the direct parent's `update`.
+
+`getUrl()` fills the ancestor parameters from the direct parent's own inverse relationships, so passing the direct parent is enough. A chain that repeats a route parameter name, or loops back on itself, throws when it registers.
+
+## Placing a relation manager on a nested resource
+
+A [relation manager](/resources/relation-managers) can sit on a nested resource's edit page. Register it with the child resource and a prefix that carries every ancestor parameter, as the playground does:
+
+```php routes/web.php
+use App\Resources\ProjectWorkItemResource;
+use App\Resources\RelationManagers\WorkItemLabelsRelationManager;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth'])->group(function (): void {
+    ProjectWorkItemResource::routes('projects/{project}/work-items');
+    WorkItemLabelsRelationManager::routes(ProjectWorkItemResource::class, 'projects/{project}/work-items');
+});
+```
+
+The manager follows the same chain: a wrong parent is a 404 and a refused one a 403.
+
+## Knowing the limits
+
+- A nested resource has no import routes. An importer writes rows with no parent to scope them, so it could update another parent's child. Export is a read and still works.
+- A form field or relation container that saves through the inverse relationship, or another relationship on the same foreign key, throws when the form is built. Leave the parent out of a nested form, because the route names it.
+- A nested resource is left out of global search.
+- Navigation items and breadcrumbs are not drawn. Build links to the nested pages with `getUrl()`.
+
+## Reference
+
+### Properties
+
+- `protected static ?string $parentResource` The resource the records live under.
+- `protected static ?string $parentRelationship` The relationship on the parent model that holds the children.
+- `protected static ?string $inverseRelationship` The `BelongsTo` or `MorphTo` on the child model that points at the parent.
+
+### Methods
+
+- `isNested(): bool` Whether the resource declares a parent.
+- `getParentResource(): string` The parent resource class.
+- `getParentRelationshipName(): string` The parent relationship name, with its default applied.
+- `getInverseRelationshipName(): string` The inverse relationship name, with its default applied.
+- `getParentRouteParameterName(): string` The route parameter that names the parent.
+- `getParentRecord(): ?Model` The parent the current route names.
+- `getRoutePrefix(): string` The default route prefix, the parent's prefix, the parent parameter and the slug.
+- `routes(?string $prefix = null, array $except = []): void` Registers the routes. The prefix must contain the parent parameter.
+- `getUrl(string $page = 'index', array $parameters = []): string` A page url, taking the parent from the arguments or the request.
+- `routeUrl(string $name, array $parameters = [], ?Model $parent = null): string` A named route url, taking the parent as an argument too.
+- `getTable(?Model $parent = null): Table` The list table scoped to the parent.
+- `authorizeAsParent(Model $parent): void` Called on the parent resource to decide who may reach its children. Defaults to `view` or `update`.
+
+The remaining properties and methods are in [the resource reference](/resources/overview#reference).

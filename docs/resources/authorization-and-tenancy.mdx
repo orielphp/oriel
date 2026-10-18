@@ -1,0 +1,268 @@
+---
+title: "Authorization and tenancy"
+description: "How a resource asks the model's policy before it writes, what answers 404 and 403, how to hide buttons the viewer may not use, and how to scope a resource to a tenant."
+---
+
+A resource asks your model's policy before every write it handles, so a refused request writes nothing. Reads, buttons and tenant scoping are yours to declare with ordinary Laravel pieces: middleware, policies and global scopes.
+
+```php app/Policies/ProjectPolicy.php
+namespace App\Policies;
+
+use App\Models\Project;
+use App\Models\User;
+
+class ProjectPolicy
+{
+    public function update(User $user, Project $project): bool
+    {
+        return $user->is($project->owner);
+    }
+
+    public function delete(User $user, Project $project): bool
+    {
+        return $user->is($project->owner);
+    }
+}
+```
+
+With this policy registered, `ProjectResource` refuses an update or a delete from anyone who does not own the project. It still allows a create, because the policy declares no `create` method.
+
+## Asking the policy before a write
+
+The write routes a resource binds ask the model's policy for one ability each, with the record where there is one.
+
+| Route | Policy method | Arguments |
+| --- | --- | --- |
+| `store` | `create` | the user |
+| `update` | `update` | the user and the record |
+| `destroy` | `delete` | the user and the record |
+| `restore` | `restore` | the user and the record |
+| `forceDelete` | `forceDelete` | the user and the record |
+
+The check goes through Laravel's `Gate` for the default guard, so a policy method that needs a signed in user refuses a guest. Declare the user parameter as nullable to let a guest through.
+
+A denied `store` or `update` is refused before the form request validates, a Precognition request included, so a refused viewer learns nothing from validation errors.
+
+## Understanding the default when no policy exists
+
+A model with no policy, or a policy that does not declare the method, allows the request. An application that never wrote a policy keeps working, and one that did starts being asked.
+
+A `Gate::before()` callback still applies in that case. When it returns `false` or a denying `Response`, the write is refused. When it returns `null` or `true`, the request goes ahead.
+
+## Choosing between 404 and 403
+
+The record is resolved before the policy is asked. A row outside the resource's scope answers 404 whatever the policy says, and a row inside it answers 403 when the policy refuses.
+
+The scope is the list table's query, so a row the list hides cannot be opened, updated or deleted by guessing its id. A table whose query uses `limit()` or `offset()` cannot scope a lookup and throws; override `recordRouteBindingQuery()` to say which records may be reached.
+
+## Answering differently or opting out
+
+Override `authorizeMutation()` on the resource to change what is asked. `$ability` is one of `create`, `update`, `delete`, `restore` or `forceDelete`, and `$record` is `null` for `create`.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\PolicyCheck;
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    // ...
+
+    public static function authorizeMutation(string $ability, ?Model $record = null): void
+    {
+        if ($ability === 'forceDelete') {
+            throw new AuthorizationException('Projects are never destroyed.');
+        }
+
+        parent::authorizeMutation($ability, $record);
+    }
+}
+```
+
+An empty body opts the resource out of the check entirely. Relation managers have the same hook on their own class, covered under [relation managers](/resources/relation-managers).
+
+## Hiding buttons the viewer may not use
+
+The policy check protects the routes, not the buttons. A button the policy would refuse still renders until you hide it with `visible()` or `hidden()`.
+
+`PolicyCheck::allows()` asks a policy the way the write routes do, including the default when no policy exists, so the button and the route always agree.
+
+```php app/Resources/Pages/ListProjects.php
+namespace App\Resources\Pages;
+
+use App\Models\Project;
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\PolicyCheck;
+use Oriel\Oriel\Schema\Components\Action;
+
+class ListProjects extends ListRecords
+{
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('New project')
+                ->url(ProjectResource::getUrl('create'))
+                ->visible(fn (): bool => PolicyCheck::allows('create', Project::class)),
+        ];
+    }
+}
+```
+
+A row action hides per record when its closure names `$record`. See [row actions](/tables/actions/row) for the per record rules.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use App\Models\Project;
+use Oriel\Oriel\Resources\PolicyCheck;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\Table;
+
+class ProjectResource extends Resource
+{
+    // ...
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(Project::query())
+            ->columns([
+                TextColumn::make('name'),
+            ])
+            ->recordActions([
+                DeleteAction::make()
+                    ->action(str_replace('__KEY__', '{key}', static::routeUrl('destroy', ['record' => '__KEY__'])))
+                    ->visible(fn (Project $record): bool => PolicyCheck::allows('delete', $record)),
+            ]);
+    }
+}
+```
+
+Hiding is cosmetic. The route still checks the policy, so a hidden button never makes a refused request safe or unsafe.
+
+## Guarding pages and routes
+
+A resource has no policy check on its read routes. The list, view, edit and create pages, the reactive re-evaluation routes and the options route answer anyone who reaches them.
+
+Guard them where you register the resource, with middleware on the route group. Call `routes()` from a routes file, not a service provider, so the registration survives `route:cache`.
+
+```php routes/web.php
+use App\Models\Project;
+use App\Resources\ProjectResource;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', 'can:viewAny,'.Project::class])->group(function (): void {
+    ProjectResource::routes();
+});
+```
+
+To drop a page entirely, leave it out of `getPages()`. A resource with only `index` registers no create, edit or view routes and none of their write routes.
+
+## Knowing what the policy check does not cover
+
+These stay yours to authorize, because Oriel cannot see what they do:
+
+- inline editable table columns
+- a row action that posts to your own controller
+- reordering rows
+- a form that saves without navigating with `saveUsing()`, which must declare `authorizeSaveUsing()` or `saveWithoutAuthorization()` or it refuses to serialize
+
+Inside a page or handler, authorize as you would anywhere in Laravel: `$this->authorize()`, a policy check in a form request, or `can` middleware on the route.
+
+Global search reaches across every registered resource, so `canGloballySearch()` on a resource is its coarse gate and fails closed when you set it.
+
+## Scoping a resource to a tenant
+
+Oriel has no tenancy feature of its own, and a tenant switcher is part of your layout. Tenancy is three ordinary Laravel pieces: a middleware that resolves the current tenant, a global scope on the model that filters by it, and a tenant column set on create.
+
+Scope the model, which is the part that keeps one tenant's rows away from another:
+
+```php app/Models/Project.php
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+class Project extends Model
+{
+    protected static function booted(): void
+    {
+        static::addGlobalScope('tenant', function (Builder $query): void {
+            $query->where('team_id', request()->attributes->get('tenant')?->getKey());
+        });
+    }
+}
+```
+
+Because the scope lives on the model, every Oriel surface inherits it: the list table, its bulk selection, record lookups, a relation manager's parent query and global search results are all ordinary model queries.
+
+The middleware sets the tenant on the request before the resource's routes run. Read it from a route parameter, the subdomain or the session.
+
+```php routes/web.php
+use App\Http\Middleware\ResolveTenant;
+use App\Resources\ProjectResource;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', ResolveTenant::class])->group(function (): void {
+    ProjectResource::routes();
+});
+```
+
+A row from another tenant is outside the resource's scope, so the edit, update and delete routes answer 404 for it, not 403.
+
+## Scoping through the table query
+
+When only one resource needs the filter, put it on the list table's query instead. Record lookups and global search read the table's query, so one declaration scopes the list, the edit, view and delete routes and the search.
+
+Set the tenant column when a record is created, with `mutateFormDataBeforeCreate()`.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use App\Models\Project;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+class ProjectResource extends Resource
+{
+    // ...
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(Project::query()->where('team_id', request()->user()->team_id))
+            ->columns([
+                TextColumn::make('name'),
+            ]);
+    }
+
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        return [...$data, 'team_id' => request()->user()->team_id];
+    }
+}
+```
+
+A relation manager reads its rows through the parent's relationship, not the resource's table, so scope those models with a global scope.
+
+## Reference
+
+### Authorization
+
+- `authorizeMutation(string $ability, ?Model $record = null): void` Asks the policy before a write. Override to answer differently or opt out.
+- `PolicyCheck::authorize(string $ability, Model|string $subject): void` Throws `AuthorizationException` when the policy refuses.
+- `PolicyCheck::allows(string $ability, Model|string $subject): bool` Returns whether the policy allows the ability, with the same default as the write routes.
+
+### Record lookup
+
+- `resolveRecord(int|string $key): Model` Resolves the `{record}` route parameter or fails with 404.
+- `recordRouteBindingQuery(): Builder` The query a lookup runs against. Defaults to the list table's query.
+
+The remaining properties and methods are in [the resource reference](/resources/overview#reference).

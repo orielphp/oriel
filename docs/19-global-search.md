@@ -6,7 +6,7 @@ Filament puts this behind a Panel. Oriel has no Panel (see [Extending](09-extend
 
 ## Making a resource searchable
 
-A resource joins global search by declaring the attributes the term runs against. That declaration is the opt-in: a resource with no searchable attributes never appears in results, and never runs a query. The one default is the record title: a resource that declares `$recordTitleAttribute` (see [The record title](16-resources.md#the-record-title)) searches that attribute and titles each result with `getRecordTitle()` until it declares attributes or a result title of its own.
+A resource joins global search by declaring the attributes the term runs against. That declaration is the opt-in: a resource with no searchable attributes never appears in results, and never runs a query. The one default is the record title: a resource that declares `$recordTitleAttribute` (see [The record title](resources/overview.mdx)) searches that attribute and titles each result with `getRecordTitle()` until it declares attributes or a result title of its own.
 
 ```php
 use Illuminate\Database\Eloquent\Model;

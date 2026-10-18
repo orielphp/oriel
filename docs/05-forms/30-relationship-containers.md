@@ -34,7 +34,7 @@ $member->update($form->withoutRelationships($validated));
 $form->saveRelationships($member, $validated);
 ```
 
-The related record is found through the relation on the server, never from anything the browser sends, so nothing in the request can point the save at another member's team. Only the fields the containers draw are written, so a key your request's rules let through that no field inside draws never reaches the related record. A [resource](../16-resources.md) edit or create page does both for you, and so does a relation manager for the containers its `form()` declares, prefilling them in its edit modal too.
+The related record is found through the relation on the server, never from anything the browser sends, so nothing in the request can point the save at another member's team. Only the fields the containers draw are written, so a key your request's rules let through that no field inside draws never reaches the related record. A [resource](../resources/overview.mdx) edit or create page does both for you, and so does a relation manager for the containers its `form()` declares, prefilling them in its edit modal too.
 
 Which containers and fields the reader could see is judged against the state you pass, so pass what the request validated.
 
@@ -86,4 +86,4 @@ A [Key value](../forms/key-value.mdx) field, or an application field that holds 
 
 Design rationale: [ADR-0104 Container relationship()](../adr/0104-container-relationship.md), on the verdict of [ADR-0100](../adr/0100-the-page-header-doctrine-sitting.md) D5, and the app-called seam of [ADR-0067](../adr/0067-repeater-relationship-and-order-column.md).
 
-Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Resources](../16-resources.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Resources](../resources/overview.mdx).

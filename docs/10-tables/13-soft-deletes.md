@@ -118,7 +118,7 @@ This is opt-in rather than automatic, matching Filament, which generates the sam
 
 It changes only record resolution, never the table's query. Record resolution starts from that query, so a scope the table declares also holds for the record routes. The trashed filter scopes that, and its default keeps the list live-only.
 
-A relation manager has the same seam, `recordRouteBindingWithoutScopes()`, and it covers both of that class's resolution paths at once. It also has the four endpoints and the four actions: see [restoring and force deleting](../18-relation-managers.md#restoring-and-force-deleting).
+A relation manager has the same seam, `recordRouteBindingWithoutScopes()`, and it covers both of that class's resolution paths at once. It also has the four endpoints and the four actions: see [restoring and force deleting](../resources/relation-managers.mdx).
 
 ### The endpoints
 

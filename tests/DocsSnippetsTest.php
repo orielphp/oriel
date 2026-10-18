@@ -124,9 +124,6 @@ function docSnippetSkips(): array
         '10-tables/13-soft-deletes.md#2e0ce46b35' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:11
         '10-tables/13-soft-deletes.md#4f73b091b1' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:41
         '10-tables/13-soft-deletes.md#c7c3d9baee' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:120
-        '16-resources.md#79b520256d' => 'missing-context:table-no-columns', // 16-resources.md:171
-        '16-resources.md#088abc9cb4' => 'missing-context:table-no-columns', // 16-resources.md:221
-        '18-relation-managers.md#49277600a9' => 'missing-context:table-no-datasource', // 18-relation-managers.md:186
     ];
 }
 

@@ -1,0 +1,375 @@
+---
+title: "Resources"
+sidebarTitle: "Overview"
+description: "Serve a model's list, create, edit and view pages from one resource class: declaring it, registering its routes, linking to its pages, validating with form requests, labels, record titles and the pages it serves."
+---
+
+A resource is one class that serves a model's list, create, edit and view pages. You declare the model, a form, a table and the two form requests that validate writes, and Oriel provides the routes, the pages, the record lookup, the prefilled edit form and the notifications and redirects around saving.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use App\Http\Requests\StoreProjectRequest;
+use App\Http\Requests\UpdateProjectRequest;
+use App\Models\Project;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Table;
+
+class ProjectResource extends Resource
+{
+    protected static ?string $model = Project::class;
+
+    protected static ?string $storeRequest = StoreProjectRequest::class;
+
+    protected static ?string $updateRequest = UpdateProjectRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('name')->label('Name')->required(),
+            Select::make('status')
+                ->label('Status')
+                ->options(['planned' => 'Planned', 'active' => 'Active'])
+                ->default('planned'),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(Project::query())
+            ->columns([
+                TextColumn::make('name')->searchable()->sortable(),
+                TextColumn::make('status')->badge(),
+            ]);
+    }
+}
+```
+
+## Creating a resource
+
+A resource extends `Oriel\Oriel\Resources\Resource`. There is no command that generates one: the class above is the whole starting point, and the `$model` property, `form()` and `table()` are the only required members.
+
+`$model` names the Eloquent model, and a resource without it throws a `RuntimeException`. `form()` receives a form that the page has already configured, with its action, method and submit label set, so you only declare the fields and layout. The same `form()` serves both the create and the edit page: the edit page fills it from the record, so there is no second form to keep in sync. [Forms](/forms/overview) covers the fields.
+
+`table()` receives a table whose id is the resource's slug. You set its data source and columns as on any other table. [Tables](/tables/overview) covers what it accepts.
+
+`infolist()` is optional and defines what the view page shows. Without it, the view page renders an empty container. Infolists are covered on the viewing page, [Viewing records](/resources/viewing).
+
+## Registering the routes
+
+Call `routes()` from a routes file, inside the middleware group that should own these screens. Authentication and every other route level concern stay ordinary Laravel.
+
+```php routes/web.php
+use App\Resources\ProjectResource;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth'])->group(function () {
+    ProjectResource::routes();
+});
+```
+
+Register resources from a routes file, never from a service provider's `boot()`. Registration has to run when `route:cache` does, and a provider's `boot()` is skipped once the route cache is active.
+
+`routes()` registers one set of named routes per declared page. The names are `{slug}.index`, `{slug}.create`, `{slug}.store`, `{slug}.view`, `{slug}.edit`, `{slug}.update` and `{slug}.destroy`, with `{slug}.restore` and `{slug}.forceDelete` beside them. The paths sit under the slug, and `{record}` is the model's key:
+
+| Route name | Method and path |
+| --- | --- |
+| `projects.index` | `GET /projects` |
+| `projects.create` | `GET /projects/create` |
+| `projects.store` | `POST /projects` |
+| `projects.view` | `GET /projects/{record}` |
+| `projects.edit` | `GET /projects/{record}/edit` |
+| `projects.update` | `PUT /projects/{record}` |
+| `projects.destroy` | `DELETE /projects/{record}` |
+
+The slug derives from the class name: `ProjectResource` becomes `projects`. Set `protected static ?string $slug` to change it. Pass a prefix to `routes()` to change the path without changing the names:
+
+```php
+use App\Resources\ProjectResource;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth'])->group(function () {
+    ProjectResource::routes('admin/projects');
+});
+```
+
+The parameter names `record` and `resource` are reserved on resource routes.
+
+The mutation routes are bound whether or not an action points at them, because the action that reaches a route lives on a table or page the resource cannot see. A resource that draws no delete, restore or force delete action can leave those routes unbound with `except`. It accepts `destroy`, `restore` and `forceDelete`, and any other name throws an `InvalidArgumentException`.
+
+```php
+use App\Resources\ProjectResource;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth'])->group(function () {
+    ProjectResource::routes(except: ['destroy', 'restore', 'forceDelete']);
+});
+```
+
+Registration fails fast when a bound route has no request class. `routes()` throws a `RuntimeException` when the resource declares a create page without `$storeRequest`, or an edit page without `$updateRequest`.
+
+## Linking to a resource's pages
+
+`getUrl()` returns a page's relative url, so nothing hardcodes a path. It takes the page name (`index`, `create`, `view` or `edit`) and the route parameters. The default page is `index`.
+
+```php
+use App\Resources\ProjectResource;
+
+$index = ProjectResource::getUrl();
+$create = ProjectResource::getUrl('create');
+$edit = ProjectResource::getUrl('edit', ['record' => $project]);
+
+return redirect($edit);
+```
+
+Asking for a page the resource does not declare throws an `InvalidArgumentException` that lists the pages it does. `routeUrl()` does the same for any named route of the resource, such as `store` or `update`.
+
+## Validating with form requests
+
+Validation stays in ordinary form requests. `$storeRequest` guards the store route and `$updateRequest` guards the update route. Oriel resolves your class through the container, which runs `authorize()` and `rules()` exactly as controller injection does.
+
+A failed request takes Laravel's standard redirect back with the error bag, and each error lands under its field by name. [Validation](/forms/validation) shows a `SchemaFormRequest`, which derives its rules from the form. Build the form through `prepareForm()` so the request validates the schema the page renders:
+
+```php app/Http/Requests/StoreProjectRequest.php
+namespace App\Http\Requests;
+
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Http\SchemaFormRequest;
+use Oriel\Oriel\Schema\Components\Form;
+
+class StoreProjectRequest extends SchemaFormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return ProjectResource::prepareForm(ProjectResource::form(Form::make()));
+    }
+}
+```
+
+A field marked `live()` validates on blur against the same store or update route. That request judges only the field that changed and writes nothing.
+
+An index-only resource, described below, requires neither request class.
+
+## Running under an operation
+
+The create page renders the form under the `create` operation. The edit page renders it under `edit`, together with the record it edits. `visibleOn()`, `hiddenOn()` and the `$operation` and `$record` closure parameters answer from that. A password field you show only while creating a record is `visibleOn('create')`. [Schemas](/schemas/overview#showing-components-by-operation) covers the operation helpers.
+
+A form request that composes its rules from the form validates against the same operation and record. A create only field is therefore excluded on update, and `Rule::unique(...)->ignore($record)` sees the record being saved.
+
+## Setting labels and the slug
+
+Every piece of text a resource shows derives from the model. `getModelLabel()` is the lowercased headline of the model's name (`Project` becomes `project`), and `getPluralModelLabel()` pluralizes it. The page titles follow: the list page is `Projects`, the create page `Create project` and the edit page `Edit project`.
+
+Set `$modelLabel`, `$pluralModelLabel` or `$slug` to override any of them.
+
+```php
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    protected static ?string $modelLabel = 'initiative';
+
+    protected static ?string $pluralModelLabel = 'initiatives';
+
+    protected static ?string $slug = 'initiatives';
+}
+```
+
+The form's submit button reads `Create` on the create page and `Save changes` on the edit page. Call `submitLabel()` inside `form()` to change it.
+
+## Naming a record
+
+`$recordTitleAttribute` names the attribute that identifies a record. `getRecordTitle()` returns its value, and falls back to the model label when there is no record, no attribute, or nothing readable in the attribute.
+
+```php
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    protected static ?string $recordTitleAttribute = 'name';
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/overview/record-title.png" alt="Edit page heading reading Edit followed by the project's name" />
+  <img className="hidden dark:block" src="/images/resources/overview/record-title-dark.png" alt="Edit page heading reading Edit followed by the project's name" />
+</Frame>
+
+The edit and view pages use the title in the browser title and the heading, so they read `Edit Renderer audit` instead of `Edit project`. Global search uses the attribute as its default searchable attribute and the title as its default result title. Without a record title, the pages keep the lowercase model label.
+
+Override `getRecordTitle()` to compose a title from more than one column. Oriel draws no breadcrumbs. A table action whose modal heading should name the record can call `ProjectResource::getRecordTitle($record)` itself.
+
+## Choosing the pages
+
+`getPages()` names the page class that serves each screen, keyed by `index`, `create`, `view` and `edit`. The generic page classes (`ListRecords`, `CreateRecord`, `ViewRecord` and `EditRecord`, in `Oriel\Oriel\Resources\Pages`) serve any resource. Subclass one when a page needs different content, header actions or widgets, and point `getPages()` at your class.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use App\Resources\Pages\ListProjects;
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    public static function getPages(): array
+    {
+        return [
+            ...parent::getPages(),
+            'index' => ListProjects::class,
+        ];
+    }
+}
+```
+
+`getPages()` must keep `index`, because a resource without a list page has nothing to register. [Listing records](/resources/listing) shows a list page subclass, and [Creating and editing records](/resources/creating-and-editing) covers the others. `hasPage()` tells you whether a resource declared a page.
+
+## Editing in modals
+
+A resource that edits in modals on the list page, instead of navigating to create and edit screens, keeps only the index page.
+
+```php app/Resources/UserResource.php
+namespace App\Resources;
+
+use App\Resources\Pages\ListUsers;
+use Oriel\Oriel\Resources\Resource;
+
+class UserResource extends Resource
+{
+    public static function getPages(): array
+    {
+        return ['index' => ListUsers::class];
+    }
+}
+```
+
+`routes()` then registers only the index route, and requires neither `$storeRequest` nor `$updateRequest`. The list page skips its two defaults, since there is no view or edit page for rows to link to and no create page for a header action to reach. Your `table()` declares its own `recordUrl()`, row actions and header or toolbar actions, and their modal forms post to ordinary Laravel routes that you register and handle yourself. [Row actions](/tables/actions/row) and [Modals](/actions/modals) cover those pieces.
+
+`form()` is unused on an index-only resource, but it is still abstract, so return the form unchanged.
+
+## Sharing the table with other routes
+
+`getTable()` returns the resource's configured list table: your `table()` applied to a fresh builder. A bulk endpoint can re-resolve "select all matching" through the same definition the page rendered, so the two cannot drift. [Bulk actions](/tables/actions/bulk) covers the pattern.
+
+```php
+use App\Resources\UserResource;
+use Illuminate\Http\Request;
+
+public function deactivateBulk(Request $request)
+{
+    $query = UserResource::getTable()->filteredQuery($request);
+
+    // act on the resolved set
+}
+```
+
+## Understanding which records a route can reach
+
+A `{record}` route resolves through the list table's own query, scopes included, so a record the list hides is a 404 on view, edit and delete rather than something a reader can open by guessing its id. Filters, search and sort are the reader's browsing and do not narrow it.
+
+If the table limits its query with `limit()` or `offset()`, the lookup refuses with a `LogicException`. Override `recordRouteBindingQuery()` to say which records may be reached instead.
+
+Soft deleted records are opt in. Override `recordRouteBindingWithoutScopes()` to return the scopes to drop during the lookup, such as `SoftDeletingScope::class`. Without it, a trashed record is a 404 on view, edit, restore and force delete alike.
+
+Override `resolveRecord()` to find records by a column other than the key.
+
+## Reference
+
+### Properties
+
+- `protected static ?string $model` The Eloquent model the resource serves. Required.
+- `protected static ?string $slug` Names the routes and the default path prefix. Derived from the class name.
+- `protected static ?string $modelLabel` The singular label, lowercase by default.
+- `protected static ?string $pluralModelLabel` The plural label.
+- `protected static ?string $recordTitleAttribute` The attribute that names a record.
+- `protected static ?string $storeRequest` The form request class guarding the store route.
+- `protected static ?string $updateRequest` The form request class guarding the update route.
+- `protected static ?string $parentResource` The resource this one is nested under. See [Nested resources](/resources/nested).
+- `protected static ?string $parentRelationship` The relationship on the parent model that holds this resource's records.
+- `protected static ?string $inverseRelationship` The `BelongsTo` or `MorphTo` on this model that points at the parent.
+- `protected static bool $isGloballySearchable` Set to `false` to keep the resource out of global search.
+- `protected static int $globalSearchResultsLimit` The most results the resource contributes to global search. Defaults to `50`.
+- `protected static ?int $globalSearchSort` Orders the resource's group among the others in global search.
+
+### Definition
+
+- `form(Form $form): Form` Declares the form that serves the create and edit pages.
+- `table(Table $table): Table` Declares the list page's table.
+- `infolist(Infolist $infolist): Infolist` Declares the view page's infolist. Optional.
+- `getPages(): array` Maps page names to page classes. Must keep `index`.
+- `hasPage(string $page): bool` Whether the resource declares the page.
+- `getTable(?Model $parent = null): Table` The configured list table. A nested resource needs its parent.
+- `prepareForm(Form $form): Form` Readies an authored form for rendering and validation. Use it in a `SchemaFormRequest`.
+- `authorForm(Form $form): Form` Runs `form()` and applies the checks a nested resource owes it.
+
+### Routes and urls
+
+- `routes(?string $prefix = null, array $except = []): void` Registers the resource's routes. `except` accepts `destroy`, `restore` and `forceDelete`.
+- `getUrl(string $page = 'index', array $parameters = []): string` The relative url of a page.
+- `routeUrl(string $name, array $parameters = [], ?Model $parent = null): string` The relative url of any named route of the resource.
+- `getRoutePrefix(): string` The path the routes sit under by default.
+- `getSlug(): string` The slug.
+
+### Labels and titles
+
+- `getModelLabel(): string` The singular label.
+- `getPluralModelLabel(): string` The plural label.
+- `getRecordTitleAttribute(): ?string` The attribute that names a record.
+- `hasRecordTitle(): bool` Whether a record title attribute is declared.
+- `getRecordTitle(?Model $record): string` What a record is called, falling back to the model label.
+- `getStoreRequest(): string` The store form request class.
+- `getUpdateRequest(): string` The update form request class.
+
+### Records and queries
+
+- `resolveRecord(int|string $key): Model` Finds the record a `{record}` route names, or throws a 404.
+- `recordRouteBindingQuery(): Builder` The query `resolveRecord()` runs against. Protected.
+- `recordRouteBindingWithoutScopes(): array` Global scopes to drop during the lookup. Protected.
+
+### Saving records
+
+- `mutateFormDataBeforeFill(array $data): array` Changes the data before the edit form is filled.
+- `mutateFormDataBeforeCreate(array $data): array` Changes the validated data before a record is created.
+- `mutateFormDataBeforeSave(array $data): array` Changes the validated data before a record is updated.
+- `handleRecordCreation(array $data): Model` Creates the record.
+- `handleRecordUpdate(Model $record, array $data): Model` Updates the record.
+
+[Creating and editing records](/resources/creating-and-editing) covers when each runs.
+
+### Authorization
+
+- `authorizeMutation(string $ability, ?Model $record = null): void` The policy check before each write.
+- `authorizeAsParent(Model $parent): void` What a reader needs on a record to reach its nested resources.
+
+[Authorization and tenancy](/resources/authorization-and-tenancy) covers both.
+
+### Nested resources
+
+- `isNested(): bool` Whether the resource declares a parent.
+- `getParentResource(): string` The parent resource class.
+- `getParentRelationshipName(): string` The relationship on the parent model.
+- `getInverseRelationshipName(): string` The relationship on this model that points at the parent.
+- `getParentRouteParameterName(): string` The route parameter that carries the parent's key.
+- `getParentRecord(): ?Model` The parent record the current route names.
+
+### Global search
+
+- `canGloballySearch(): bool` Whether the resource takes part in global search.
+- `getGloballySearchableAttributes(): array` The attributes a search runs against.
+- `getGlobalSearchEloquentQuery(): Builder` The query global search runs.
+- `modifyGlobalSearchQuery(Builder $query, string $search): void` Narrows the search query.
+- `getGlobalSearchResultTitle(Model $record): string` A result's title.
+- `getGlobalSearchResultDetails(Model $record): array` The label and value pairs shown under a result.
+- `getGlobalSearchResultUrl(Model $record): ?string` Where a result links.
+- `getGlobalSearchResultActions(Model $record): array` Actions on a result.
+- `getGlobalSearchResultsLimit(): int` The most results the resource contributes.
+- `getGlobalSearchSort(): ?int` The resource's group position.

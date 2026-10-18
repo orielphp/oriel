@@ -1,0 +1,314 @@
+---
+title: "Viewing records"
+description: "Show a record read only on the resource view page: its infolist, header actions, stats, record navigation between neighbours, and the page class you can customize."
+---
+
+The view page shows one record without a form. You declare what it shows in the resource's `infolist()` method, and Oriel draws it under the record's title with an Edit action beside the heading.
+
+```php
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+public static function infolist(Infolist $infolist): Infolist
+{
+    return $infolist->schema([
+        Section::make('Overview')
+            ->description('What the project is and where it stands')
+            ->schema([
+                TextEntry::make('name'),
+                TextEntry::make('status')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'done' => 'success',
+                        'active' => 'info',
+                        default => 'gray',
+                    }),
+                TextEntry::make('due_date')
+                    ->label('Due')
+                    ->date()
+                    ->placeholder('No due date'),
+                TextEntry::make('description')
+                    ->placeholder('No description yet')
+                    ->wrap(),
+            ]),
+    ]);
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/viewing/infolist.png" alt="View page showing the Overview section with name, status badge, due date and description entries" />
+  <img className="hidden dark:block" src="/images/resources/viewing/infolist-dark.png" alt="View page showing the Overview section with name, status badge, due date and description entries" />
+</Frame>
+
+The view page lives at the bare `/{record}` path and its route is named `{slug}.view`. Entries read the record by name, and dot paths such as `owner.name` follow relationships. The entry types and layout are covered on the infolists pages.
+
+`infolist()` is optional. A resource that never overrides it draws an empty container on the view page instead of failing, which keeps an index only resource valid.
+
+## Linking to the view page from the list
+
+When a resource registers both a view page and an edit page, list rows link to the view page. If it registers only one, rows link to that one. Set `recordUrl()` on the table to send rows somewhere else. An explicit `recordUrl()` always wins.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->records([
+        ['_key' => '1', 'name' => 'Alpha'],
+    ])
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->recordUrl('/projects/{key}/edit')
+```
+
+## Adding header actions
+
+The view page's header row holds the heading with the actions beside it. Its default action is Edit, drawn only when the resource registers an edit page. Override `getHeaderActions()` on a page subclass to change them, and spread `parent::getHeaderActions()` to keep Edit.
+
+```php app/Resources/Pages/ViewProject.php
+namespace App\Resources\Pages;
+
+use App\Resources\ProjectWorkItemResource;
+use Oriel\Oriel\Resources\Pages\ViewRecord;
+use Oriel\Oriel\Schema\Components\Action;
+
+class ViewProject extends ViewRecord
+{
+    protected function getHeaderActions(): array
+    {
+        return [
+            ...parent::getHeaderActions(),
+            Action::make('Work items')
+                ->url(ProjectWorkItemResource::getUrl('index', ['project' => $this->getRecord()])),
+        ];
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/viewing/header-actions.png" alt="View page header with the project heading and the Work items and Edit buttons" />
+  <img className="hidden dark:block" src="/images/resources/viewing/header-actions-dark.png" alt="View page header with the project heading and the Work items and Edit buttons" />
+</Frame>
+
+Header actions receive the page's record. An action that is hidden takes no space, and a header with no visible actions draws only the heading. Use `visible()` or `hidden()` for conditions. A per record condition such as `hiddenForRecord()` is refused in a header, because only a table row asks it. See [actions](/actions/overview) for what an action can do.
+
+## Showing stats on the page
+
+Override `getHeaderWidgets()` to draw components in a band between the header and the infolist, and `getFooterWidgets()` for a band after it. Both default to none. The widgets sit in a grid of two columns, which `getHeaderWidgetsColumns()` and `getFooterWidgetsColumns()` change. A band with nothing visible in it is not drawn.
+
+```php app/Resources/Pages/ViewProject.php
+namespace App\Resources\Pages;
+
+use Oriel\Oriel\Resources\Pages\ViewRecord;
+use Oriel\Oriel\Schema\Components\Stat;
+
+class ViewProject extends ViewRecord
+{
+    protected function getHeaderWidgets(): array
+    {
+        $project = $this->getRecord();
+
+        return [
+            Stat::make('Tasks', fn (): int => $project->tasks()->count()),
+            Stat::make('Open tasks', fn (): int => $project->tasks()->where('done', false)->count()),
+            Stat::make('Collaborators', fn (): int => $project->collaborators()->count()),
+        ];
+    }
+
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 3;
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/viewing/stats.png" alt="View page header widgets showing three stats: Tasks, Open tasks and Collaborators" />
+  <img className="hidden dark:block" src="/images/resources/viewing/stats-dark.png" alt="View page header widgets showing three stats: Tasks, Open tasks and Collaborators" />
+</Frame>
+
+`getRecord()` returns the record the page shows, which is how a widget reads it. Any component can sit in a band, so a chart or a table works as well as a stat. Widgets are described on their own page later.
+
+## Moving between records
+
+`RecordNavigation` draws Previous and Next links with the reader's position, such as "3 of 40". It resolves them from the list table's own filtered, sorted set, so a reader who opened a record from a filtered list moves through that list and not the whole table.
+
+It takes the table that defines the set, the key of the current record, and a url for a neighbour. Place it in `content()`. This example moves the heading above it, so the navigation sits under the title.
+
+```php app/Resources/Pages/ViewProject.php
+namespace App\Resources\Pages;
+
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Resources\Pages\ViewRecord;
+use Oriel\Oriel\Schema\Components\RecordNavigation;
+
+class ViewProject extends ViewRecord
+{
+    protected function content(): array
+    {
+        $base = parent::content();
+        $header = array_shift($base);
+
+        return [
+            $header,
+            RecordNavigation::make()
+                ->table(ProjectResource::getTable())
+                ->record((string) $this->getRecord()->getKey())
+                ->url(fn (string $key): string => ProjectResource::getUrl('view', ['record' => $key])),
+            ...$base,
+        ];
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/viewing/record-navigation.png" alt="Record navigation showing a Previous record button, the reader's position, and a Next record button" />
+  <img className="hidden dark:block" src="/images/resources/viewing/record-navigation-dark.png" alt="Record navigation showing a Previous record button, the reader's position, and a Next record button" />
+</Frame>
+
+The `url()` literal may contain `{key}`, or you may pass a closure that receives the neighbour's key. The same node works on the edit page. Point its url at the `edit` page there.
+
+### Carrying the list's state
+
+The view page can only find the reader's set if the list hands it over. Call `recordUrlCarriesState()` on the list table, and each row's link carries the table's own query string.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->records([
+        ['_key' => '1', 'name' => 'Alpha'],
+    ])
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->recordUrlCarriesState()
+```
+
+Nothing is stored. The url is the state, so a record link is shareable and does not expire. The neighbour links carry it forward on every step.
+
+What rides in the url is everything that decides which records are in the set and in what order: the sort, the grouping, the search, the per column searches and the filters. `page` and `per_page` do not ride, because a neighbour spans every page.
+
+### Keeping the position honest
+
+Neighbours are worked out from where the current record sits now, not from where the reader started.
+
+- A record inserted or deleted elsewhere moves the position readout. Next never skips a record or returns the one you left.
+- Sorting the list again gives the neighbours of the new order.
+- A record that has left the set, because it was filtered out or deleted, draws no neighbours and says it is no longer in the list the reader came from.
+
+The first record's Previous and the last record's Next are drawn disabled. Navigation does not wrap around.
+
+### Needing a total order
+
+Two rows that tie have no defined neighbour, and a database may return them in either order. `defaultKeySort` adds the model's key behind whatever order applies, and it is on unless you turn it off. If you turn it off, name the row key in `defaultSort()` yourself, or navigation refuses with an exception rather than guessing.
+
+### Resolving the set yourself
+
+The two methods behind the node are public, so you can ask the same questions without drawing anything.
+
+```php
+$keys = $table->orderedKeys($request);
+$where = $table->recordNeighbours($request, $currentKey);
+```
+
+`orderedKeys()` returns every matching key in order. `recordNeighbours()` returns the previous key, the next key, the position and the total, or `null` when the key is not in the set. A table fed by `records()` navigates in the order of its array and ignores the request.
+
+## Showing relation managers read only
+
+Inside `content()`, `relationTable()` returns a relation manager's table for the page's record, drawn read only: it takes away reordering and adds no write actions of its own. The manager's write routes stay reachable from its edit page. See [relation managers](/resources/relation-managers) for declaring one.
+
+```php app/Resources/Pages/ViewProject.php
+namespace App\Resources\Pages;
+
+use App\Resources\RelationManagers\TasksRelationManager;
+use Oriel\Oriel\Resources\Pages\ViewRecord;
+use Oriel\Oriel\Schema\Components\Section;
+
+class ViewProject extends ViewRecord
+{
+    protected function content(): array
+    {
+        return [
+            ...parent::content(),
+            Section::make('Tasks')
+                ->description('Read only here; manage them alongside the form')
+                ->schema([
+                    $this->relationTable(TasksRelationManager::class),
+                ]),
+        ];
+    }
+}
+```
+
+## Customizing the page class
+
+`getPages()` names the class that serves the view page. Subclass `ViewRecord` (under `Oriel\Oriel\Resources\Pages`) and point `getPages()` at it. Spread the parent's pages to keep the others.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use App\Resources\Pages\ViewProject;
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    public static function getPages(): array
+    {
+        return [
+            ...parent::getPages(),
+            'view' => ViewProject::class,
+        ];
+    }
+}
+```
+
+The title reads "View" followed by the record's title. Set `$recordTitleAttribute` on the resource to name the attribute that holds it. Without it the page reads "View project", using the model label.
+
+Override `$heading` or `getHeading()` to change the `h1`, and `$subheading` or `getSubheading()` to add text under it. Setting `$heading` alone leaves the browser title unchanged. Override `content()` to rearrange the page. It returns the header row first, then the header widget band if there is one, then the infolist, then the footer band. The same hooks apply on [the create and edit pages](/resources/creating-and-editing). Omit `view` from `getPages()` and the resource has no view page.
+
+## Reference
+
+The rest of the `Resource` reference is on [the resources overview](/resources/overview#reference).
+
+### Resource methods
+
+- `infolist(Infolist $infolist): Infolist` Declares the view page's entries. Optional.
+- `getPages(): array` The page class for each of `index`, `create`, `view` and `edit`.
+- `getUrl(string $page = 'index', array $parameters = []): string` The path of a page, such as `getUrl('view', ['record' => $record])`.
+- `getRecordTitle(?Model $record): string` The record's title, or the model label.
+
+### Page properties and methods
+
+- `protected static ?string $title` The page title, used for the browser title and, by default, the `h1`.
+- `protected ?string $heading` The `h1` text.
+- `protected ?string $subheading` Text under the heading.
+- `getHeading(): string` The `h1` text.
+- `getSubheading(): ?string` Text under the heading.
+- `getRecord(): Model` The record the page shows.
+- `getRecordTitle(): string` The record's title, or the model label.
+- `getHeaderActions(): array` Actions beside the heading. Edit by default.
+- `getHeaderWidgets(): array` Components in the band after the header.
+- `getHeaderWidgetsColumns(): int|array` Columns of the header band. Default 2.
+- `getFooterWidgets(): array` Components in the band after the infolist.
+- `getFooterWidgetsColumns(): int|array` Columns of the footer band. Default 2.
+- `protected relationTable(string $manager): Table` A relation manager's table for the record, drawn read only.
+- `content(): array` The page's components.
+
+### RecordNavigation
+
+- `RecordNavigation::make()` Creates the navigation node.
+- `table(Table $table)` The table whose filtered, ordered set the reader moves through.
+- `record(string $key)` The key of the current record.
+- `url(string|Closure $url)` Where a neighbour opens. A literal may contain `{key}`; a closure receives the key.
+
+### Table
+
+- `recordUrl(string|Closure|null $url, bool|Closure|null $shouldOpenInNewTab = null)` Sets where a row links, overriding the default.
+- `recordUrlCarriesState(bool|Closure $condition = true)` Carries the table's query string on each row's link.
+- `defaultKeySort(bool|Closure $condition = true)` Appends the model key to the sort so the order is total. On by default.
+- `orderedKeys(Request $request): array` Every matching key in the resolved order.
+- `recordNeighbours(Request $request, string $key): ?array` The previous key, next key, position and total.
