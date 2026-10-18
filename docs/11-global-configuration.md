@@ -56,4 +56,4 @@ A configuration closure runs in PHP while a component is being built, and it is 
 
 Design rationale: [ADR-0013 Global configuration](adr/0013-global-configuration.md).
 
-Related pages: [Tables getting started](10-tables/01-getting-started.md), [Localization](12-localization.md).
+Related pages: [Tables getting started](tables/overview.mdx), [Localization](12-localization.md).

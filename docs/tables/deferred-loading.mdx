@@ -1,0 +1,113 @@
+---
+title: "Deferred loading"
+description: "Let a table paint its header and toolbar at once and fetch its rows on a second request, so a slow query no longer holds up the page."
+---
+
+`deferLoading()` makes a table's rows arrive after everything else on the page has painted. It suits a table whose own query is the slow part of an otherwise fast page.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('projects')
+    ->heading('Projects')
+    ->query(Project::query())
+    ->columns([
+        TextColumn::make('name')
+            ->label('Project')
+            ->sortable()
+            ->searchable(),
+        TextColumn::make('status')
+            ->label('Status')
+            ->sortable()
+            ->badge(),
+        TextColumn::make('budget')
+            ->label('Budget')
+            ->sortable(),
+        ToggleColumn::make('is_featured')
+            ->label('Featured')
+            ->name('is_featured')
+            ->alignCenter()
+            ->updateStateUsing('/oriel-projects/{key}/cell', 'patch'),
+    ])
+    ->filters([
+        SelectFilter::make('status')
+            ->label('Status')
+            ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done']),
+    ])
+    ->toolbarActions([
+        BulkAction::make('Mark reviewed')->action('/projects/reviewed'),
+    ])
+    ->paginationPageOptions([5, 10])
+    ->deferLoading()
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/deferred-loading/loaded.png" alt="Projects table with search box, filters and column headers above project rows with status badges, budgets and a Featured toggle" />
+  <img className="hidden dark:block" src="/images/tables/deferred-loading/loaded-dark.png" alt="Projects table with search box, filters and column headers above project rows with status badges, budgets and a Featured toggle" />
+</Frame>
+
+Deferral applies when a page serializes the table, so it works on a table placed in a page or a region. A table serialized on its own, outside a page, ships its rows at once.
+
+## Painting the table before its rows
+
+On every full response the table sends its heading, its toolbar (the search box, the filters trigger, saved views and the column manager), its header row and the reader's current sort, search, filters and grouping. It withholds its rows, its pagination, its group runs, its summaries and its poll. None of the table's own query, search or filter closures run.
+
+The renderer paints skeleton rows under the real header row while it waits. The table is marked `aria-busy`, and a polite live region announces "Loading..." for a reader who cannot see the shimmer. It then fetches the rows through the same request a sort would make, so a sort, search or filter the reader applies before the rows arrive simply fills the table rather than waiting for a separate load.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/deferred-loading/loading.png" alt="Projects table showing its header row and toolbar above placeholder skeleton rows while the records load" />
+  <img className="hidden dark:block" src="/images/tables/deferred-loading/loading-dark.png" alt="Projects table showing its header row and toolbar above placeholder skeleton rows while the records load" />
+</Frame>
+
+A full response is a first load, an arrival from another page of the app, or the redirect after a same page action. The table withholds its rows again on each of them, so it briefly shows its skeleton again after a bulk action.
+
+## Deferring only under a condition
+
+`deferLoading()` accepts a closure that returns a boolean, so you can defer a table only when you decide it is worth it.
+
+```php
+use App\Models\Order;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('orders')
+    ->query(Order::query())
+    ->columns([
+        TextColumn::make('reference')
+            ->label('Reference')
+            ->sortable(),
+    ])
+    ->deferLoading(fn (): bool => request()->boolean('full_history'))
+```
+
+## Deferring a table fed by a closure
+
+A table fed by a [closure](/tables/custom-data) defers too. The first response carries no rows, and your closure runs on the follow up request, so a slow API call no longer holds up the page.
+
+A table fed by a `records()` array throws an `InvalidArgumentException` when it serializes, because its rows exist before the page is built and deferring them would withhold no work. Feed the table with `query()` or a closure, or drop `deferLoading()`.
+
+## Placing a deferred table
+
+A deferred table is addressed by its id, the string passed to `Table::make()`. Two deferred nodes on one page that share a key throw a `LogicException` when the page serializes, even when a condition would hide one of them.
+
+A deferred table may sit in a form, in a section's footer or in a region that is not deferred. A table in a region must set `queryStringIdentifier()` to the region's name. A deferred table in a region polls only after its rows have arrived, and its timer starts then, with nothing to configure. Regions are covered with pages and regions.
+
+A deferred table is not supported in these places, and each throws a `LogicException` when the page serializes:
+
+- Inside a deferred region, which already defers the same work. Drop one of the two.
+- Inside the content of a deferred section, fieldset, grid, flex row or tab. A named slot such as a section's footer is sent at once, so a table there may defer.
+
+Deferring a container rather than a table works through each container's own `deferLoading()` method. Those are covered with deferred regions and with [sections](/schemas/section).
+
+## Method reference
+
+### Deferral
+
+- `deferLoading(Closure|bool $condition = true)` Withholds the table's rows from the first response and fetches them on a second request. A closure decides per request.
+- `queryStringIdentifier(?string $identifier)` Namespaces the table's query string. A table in a region sets it to the region's name.
+- `pollingInterval(Closure|string|null $interval)` Refreshes the table on a timer, which starts once a deferred table's rows arrive.

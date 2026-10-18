@@ -94,7 +94,8 @@
                             "tables/columns/color",
                             "tables/columns/relationships",
                             "tables/columns/editable",
-                            "tables/columns/groups"
+                            "tables/columns/groups",
+                            "tables/columns/manager"
                         ]
                     },
                     "tables/search",
@@ -112,7 +113,15 @@
                             "tables/actions/row",
                             "tables/actions/bulk"
                         ]
-                    }
+                    },
+                    "tables/summaries",
+                    "tables/grouping",
+                    "tables/layout",
+                    "tables/responsive",
+                    "tables/reordering",
+                    "tables/soft-deletes",
+                    "tables/custom-data",
+                    "tables/deferred-loading"
                 ]
             },
             {
@@ -164,6 +173,7 @@
                 "group": "Advanced",
                 "pages": [
                     "advanced/reactivity",
+                    "advanced/saved-views",
                     "advanced/wire-protocol"
                 ]
             }

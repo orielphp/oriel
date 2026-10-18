@@ -98,23 +98,6 @@ function docSnippetSkips(): array
         'forms/select.mdx#a3fa80da2e' => 'missing-context:model-relationship', // forms/select.mdx:455
         'forms/select.mdx#b396884a5a' => 'missing-context:model-relationship', // forms/select.mdx:506
         'forms/select.mdx#20031a13d1' => 'missing-context:model-relationship', // forms/select.mdx:523
-        '10-tables/01-getting-started.md#0b36371dac' => 'missing-context:table-no-columns', // 10-tables/01-getting-started.md:444
-        '10-tables/06-column-manager.md#51fdc5b448' => 'missing-context:table-no-datasource', // 10-tables/06-column-manager.md:31
-        '10-tables/06-column-manager.md#611b18623b' => 'missing-context:table-no-datasource', // 10-tables/06-column-manager.md:74
-        '10-tables/06-column-manager.md#29c88d259e' => 'missing-context:table-no-datasource', // 10-tables/06-column-manager.md:92
-        '10-tables/06-column-manager.md#1c9040dce8' => 'missing-context:table-no-datasource', // 10-tables/06-column-manager.md:112
-        '10-tables/07-summaries.md#67b269763c' => 'missing-context:table-no-datasource', // 10-tables/07-summaries.md:34
-        '10-tables/10-record-reordering.md#dca5fa2c7c' => 'missing-context:table-no-columns', // 10-tables/10-record-reordering.md:112
-        '10-tables/10-record-reordering.md#7af4303bf5' => 'missing-context:table-no-columns', // 10-tables/10-record-reordering.md:146
-        '10-tables/11-grouping.md#0d4609fff3' => 'missing-context:table-no-columns', // 10-tables/11-grouping.md:72
-        '10-tables/11-grouping.md#020b87f4d7' => 'missing-context:table-no-columns', // 10-tables/11-grouping.md:123
-        '10-tables/11-grouping.md#989716eea3' => 'missing-context:table-no-columns', // 10-tables/11-grouping.md:142
-        '10-tables/12-saved-views.md#efa02db2a7' => 'missing-context:table-no-datasource', // 10-tables/12-saved-views.md:11
-        '10-tables/12-saved-views.md#52cc2bfe9e' => 'missing-context:table-no-columns', // 10-tables/12-saved-views.md:89
-        '10-tables/12-saved-views.md#b19baaccc5' => 'missing-context:table-no-columns', // 10-tables/12-saved-views.md:128
-        '10-tables/13-soft-deletes.md#2e0ce46b35' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:11
-        '10-tables/13-soft-deletes.md#4f73b091b1' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:41
-        '10-tables/13-soft-deletes.md#c7c3d9baee' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:120
     ];
 }
 
@@ -167,10 +150,6 @@ function docSnippetSkipExpectations(): array
 function docSnippetNoComponentReasons(): array
 {
     return [
-        '10-tables/01-getting-started.md#30ab47d365' => 'no-component:deferred-registration', // 10-tables/01-getting-started.md:499 (Table::configureUsing)
-        '10-tables/11-grouping.md#fb01c5cc0d' => 'no-component:config-object', // 10-tables/11-grouping.md:51 (Group)
-        '10-tables/11-grouping.md#ee7108ff62' => 'no-component:config-object', // 10-tables/11-grouping.md:91 (Group)
-        '10-tables/11-grouping.md#ed52be364f' => 'no-component:config-object', // 10-tables/11-grouping.md:107 (Group)
         '21-deferred-regions.md#2726b6221a' => 'no-component:config-object', // 21-deferred-regions.md:18 (DeferredRegion)
         '21-deferred-regions.md#b4e079a5e6' => 'no-component:config-object', // 21-deferred-regions.md:37 (DeferredRegion)
         '24-imports.md#c158305d1c' => 'no-component:config-object', // 24-imports.md:46 (ImportColumn)

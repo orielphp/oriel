@@ -1,0 +1,271 @@
+---
+title: "Table layout"
+description: "Turn a table into a list of record blocks with the Split, Stack, Grid and Panel layout columns: growing, nesting, collapsible panels, sorting without a header and row links."
+---
+
+Layout columns turn a table into a list of records. Each row becomes a block you compose yourself: a title over its detail on the left, a status and a timestamp trailing on the right, and a panel of extra fields that opens on demand. This suits an inbox, a feed or an activity log, and any list that must stay readable on a phone. It does not suit a spreadsheet.
+
+```php
+use Oriel\Oriel\Schema\Columns\Layout\Split;
+use Oriel\Oriel\Schema\Columns\Layout\Stack;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('notifications')
+    ->columns([
+        Split::make([
+            Stack::make([
+                TextColumn::make('data.title')
+                    ->label('Notification')
+                    ->searchable(),
+                TextColumn::make('data.body')
+                    ->label('Detail')
+                    ->limit(60),
+            ])->space(1),
+            Stack::make([
+                TextColumn::make('read_at')
+                    ->label('Read')
+                    ->badge()
+                    ->color(fn (mixed $state): string => $state === null ? 'warning' : 'gray')
+                    ->formatStateUsing(fn (mixed $state): string => $state === null ? 'Unread' : 'Read')
+                    ->sortable(),
+                TextColumn::make('created_at')
+                    ->label('Received')
+                    ->since()
+                    ->sortable(),
+            ])
+                ->alignEnd()
+                ->space(1)
+                ->grow(false),
+        ])->from('sm'),
+    ])
+    ->records([
+        ['_key' => '1', 'data' => ['title' => 'Backup finished', 'body' => 'All volumes were copied.'], 'read_at' => null, 'created_at' => '2026-09-01 08:00:00'],
+        ['_key' => '2', 'data' => ['title' => 'Invoice paid', 'body' => 'Invoice 1042 was settled.'], 'read_at' => '2026-09-01 09:00:00', 'created_at' => '2026-08-31 17:30:00'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/layout/overview.png" alt="Notifications table drawn as a list of records, each with a title and detail on the left and a status badge and time on the right" />
+  <img className="hidden dark:block" src="/images/tables/layout/overview-dark.png" alt="Notifications table drawn as a list of records, each with a title and detail on the left and a status badge and time on the right" />
+</Frame>
+
+## Understanding layout mode
+
+Declaring a layout column anywhere in `columns()` puts the whole table in layout mode. The table draws no header row, no column manager and no summaries, and `toggleable()`, `fixed()`, `reorderableColumns()` and `summarize()` throw. Everything outside the table body stays: the toolbar, search, filters and their chips, the selection banner, bulk actions, row actions, pagination and the empty state.
+
+## Placing columns side by side
+
+`Split` lays its children out in a row. `from()` names the breakpoint where the row becomes horizontal; below it, the children stack. The breakpoints are `default`, `sm`, `md`, `lg`, `xl` and `2xl`, and any other value throws. Without `from()` the row is horizontal at every width.
+
+```php
+use Oriel\Oriel\Schema\Columns\Layout\Split;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+Split::make([
+    TextColumn::make('title'),
+    TextColumn::make('received'),
+])->from('md')
+```
+
+## Stacking columns
+
+`Stack` places its children one under another. `space()` sets the gap with `1`, `2` or `3`, and any other number throws. `alignment()` takes `start`, `center` or `end`, with `alignStart()`, `alignCenter()` and `alignEnd()` as shortcuts.
+
+```php
+use Oriel\Oriel\Schema\Columns\Layout\Stack;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+Stack::make([
+    TextColumn::make('title'),
+    TextColumn::make('body'),
+])
+    ->space(2)
+    ->alignStart()
+```
+
+A `Stack` keeps its alignment at every width. An `alignEnd()` block that reads correctly beside its siblings stays right aligned beneath them once the `Split` stacks on a narrow screen. Leave the alignment at its default if that bothers you.
+
+## Arranging columns in a grid
+
+`Grid` places its children in tracks. Unlike its siblings, `Grid::make()` takes the track count, a number from 1 to 12 or a map of breakpoints to numbers, and the children go in `schema()`.
+
+```php
+use Oriel\Oriel\Schema\Columns\Layout\Grid;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+Grid::make(['default' => 1, 'sm' => 2])
+    ->schema([
+        TextColumn::make('channel'),
+        TextColumn::make('reference'),
+    ])
+```
+
+A bare number applies from `lg` upward, as it does for the [schema `Grid`](/schemas/grid).
+
+## Boxing columns in a panel
+
+`Panel` draws a bordered, padded box around its children. It separates a row's secondary content from its primary content without any styling of your own.
+
+```php
+use Oriel\Oriel\Schema\Columns\Layout\Panel;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+Panel::make([
+    TextColumn::make('reference'),
+])
+```
+
+## Keeping a column at its natural width
+
+Inside a `Split`, each child fills the free space beside its siblings. Call `grow(false)` on the child that should keep its natural width. Without it the two stacks in the example above would split the row evenly, and the trailing block would float in dead space. It works on containers and on plain columns, and does nothing outside a `Split`.
+
+```php
+use Oriel\Oriel\Schema\Columns\Layout\Split;
+use Oriel\Oriel\Schema\Columns\Layout\Stack;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+Split::make([
+    Stack::make([
+        TextColumn::make('title'),
+        TextColumn::make('body'),
+    ]),
+    Stack::make([
+        TextColumn::make('status'),
+        TextColumn::make('received'),
+    ])
+        ->alignEnd()
+        ->grow(false),
+])->from('sm')
+```
+
+## Nesting containers
+
+Containers nest to any depth and mix with plain columns. A column nested four levels down is searchable, sortable and drawn like a top level one.
+
+```php
+use Oriel\Oriel\Schema\Columns\Layout\Panel;
+use Oriel\Oriel\Schema\Columns\Layout\Split;
+use Oriel\Oriel\Schema\Columns\Layout\Stack;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('inbox')
+    ->columns([
+        Split::make([
+            Stack::make([
+                TextColumn::make('title')
+                    ->searchable(),
+                TextColumn::make('body')
+                    ->limit(60),
+            ])->space(1),
+            Stack::make([
+                TextColumn::make('read_at')
+                    ->badge()
+                    ->sortable(),
+                TextColumn::make('created_at')
+                    ->sortable(),
+            ])
+                ->alignEnd()
+                ->grow(false),
+        ])->from('sm'),
+        Panel::make([
+            TextColumn::make('reference'),
+        ])->collapsed(),
+    ])
+    ->records([
+        ['_key' => '1', 'title' => 'Backup finished', 'body' => 'All volumes.', 'read_at' => null, 'created_at' => '2h', 'reference' => 'BKP-1042'],
+    ])
+```
+
+## Disclosing part of the row
+
+`collapsible()` puts a disclosure button on each row and hides that container's content behind it. `collapsed()` does the same and starts it closed. Any container can be collapsible.
+
+```php
+use Oriel\Oriel\Schema\Columns\Layout\Grid;
+use Oriel\Oriel\Schema\Columns\Layout\Panel;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+Panel::make([
+    Grid::make(['default' => 1, 'sm' => 2])
+        ->schema([
+            TextColumn::make('data.status')
+                ->label('Status')
+                ->badge()
+                ->formatStateUsing(fn (?string $state): ?string => $state === null ? null : ucfirst($state)),
+            TextColumn::make('id')
+                ->label('Reference')
+                ->formatStateUsing(fn (string $state): string => 'Reference '.$state),
+        ]),
+])->collapsed()
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/layout/collapsible.png" alt="First notification row with its collapsed panel opened to show a status badge and a reference" />
+  <img className="hidden dark:block" src="/images/tables/layout/collapsible-dark.png" alt="First notification row with its collapsed panel opened to show a status badge and a reference" />
+</Frame>
+
+A table supports one collapsible container. Marking a second throws an `InvalidArgumentException`.
+
+## Sorting without a header
+
+With no header row, sorting moves to a "Sort by" control and a direction toggle above the list. It lists every `sortable()` column in the tree and appears only when at least one column is sortable. Sorting still follows the same query string state as a headed table.
+
+## Linking the row
+
+When the table sets `recordUrl()`, the link does not wrap the whole block. It goes on the first eligible text column in document order, wherever that column sits in the tree. A column is not eligible when it has its own `url()` or `action()`, calls `disabledClick()`, is an [editable column](/tables/columns/editable) or is a copyable swatch, since each would put a link or a control inside the link. When no text column is eligible the first eligible column of any type carries it, and when nothing is eligible the row has no link. The selection checkbox and the row actions sit outside the link.
+
+## Limitations
+
+These throw an `InvalidArgumentException` as you build the table, rather than being dropped.
+
+- A summarizer, `toggleable()` or `fixed()` on any column, or `reorderableColumns()` on the table.
+- `striped()` and `groups()` on the table, and a column group beside layout columns.
+- `stackedOnMobile()`, since a layout table is already a list of blocks.
+- A second collapsible container.
+- An empty container.
+- The same column key twice anywhere in the tree, because a row holds one value per key.
+- A row action position that needs table cells. See [row actions](/tables/actions/row).
+
+## Choosing layout columns
+
+Use layout columns when the rows are things a person reads rather than values they compare: notifications, comments, audit entries, messages. A `Split` that stacks below `sm` stays readable on a phone where a headed table with six columns does not.
+
+Keep a headed table when the reader needs to scan one attribute down a column, compare rows, total anything or choose which columns to see. Layout mode gives those up. To arrange the blocks as cards, see [responsive tables](/tables/responsive#arranging-records-as-a-grid-of-cards).
+
+## Method reference
+
+### Split
+
+- `Split::make(array $schema)` Creates a row of columns and containers.
+- `from(string $breakpoint)` Breakpoint where the row becomes horizontal.
+
+### Stack
+
+- `Stack::make(array $schema)` Creates a vertical stack.
+- `space(int $space)` Gap between children: `1`, `2` or `3`.
+- `alignment(Alignment|string $alignment)` Cross axis alignment: `start`, `center` or `end`.
+- `alignStart()` Aligns children to the start.
+- `alignCenter()` Centers children.
+- `alignEnd()` Aligns children to the end.
+
+### Grid
+
+- `Grid::make(array|int $columns = 2)` Creates a grid with a track count or a breakpoint map.
+- `columns(array|int $columns)` Sets the track count.
+- `schema(array $schema)` Sets the children.
+
+### Panel
+
+- `Panel::make(array $schema)` Creates a bordered, padded box.
+
+### Every container
+
+- `collapsible(Closure|bool $condition = true)` Hides the content behind a disclosure button.
+- `collapsed(Closure|bool $condition = true)` Does the same and starts closed.
+- `grow(Closure|bool $condition = true)` Fills the free space beside siblings in a `Split`. On by default.
+- `hiddenFrom(Closure|string|null $breakpoint)` Hides the container from a breakpoint upward.
+- `visibleFrom(Closure|string|null $breakpoint)` Hides the container below a breakpoint.
+
+Table methods for arranging the blocks are on [the responsive tables page](/tables/responsive#method-reference).

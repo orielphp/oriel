@@ -116,6 +116,9 @@ const entry = (label) => (page) => page.locator('dl[data-slot="entry"]').filter(
 const repeatable = (label) => (page) => page.locator('[data-slot^="repeatable-entry"][role="group"], [data-slot="repeatable-entry-table"]').filter({
     has: page.locator(':scope > [data-slot="repeatable-entry-label"]', { hasText: new RegExp(`^\\s*${label}\\s*$`) }),
 });
+// The innermost box holding a table's toolbar and its rows, for layout mode tables that draw no
+// table element.
+const tableCard = (page) => page.locator('div').filter({ has: page.locator('[data-slot="table-toolbar-actions"]') }).filter({ has: page.locator('[data-slot="table-row-link"]') }).last();
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({
     has: page.locator('h1, h2, h3, h4', { hasText: new RegExp(`^\\s*${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }),
 });
@@ -1679,6 +1682,160 @@ const shots = [
         target: entry('Checklist payload'),
         width: 720,
     },
+    {
+        file: 'tables/soft-deletes/trashed-filter',
+        path: '/oriel-projects',
+        target: (page) => [page.locator('[data-slot="table-filters-trigger"]'), dialog(page)],
+        steps: async (page) => {
+            await page.locator('[data-slot="table-filters-trigger"]').click();
+            await dialog(page).waitFor();
+        },
+    },
+    {
+        file: 'tables/custom-data/catalogue',
+        path: '/oriel-custom-data',
+        target: async (page) => (await Promise.all(['Title', 'Author', 'Genre', 'Year'].map((label) => column(tableIn('Library catalogue'), label, { rows: 5 })(page)))).flat(),
+    },
+    {
+        file: 'tables/deferred-loading/loaded',
+        path: '/oriel-defer-loading',
+        target: (page) => [firstTable(page).locator('[data-slot="table-header"]'), ...[0, 1, 2].map((row) => firstTable(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row))],
+        steps: async (page) => {
+            await firstTable(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').first().waitFor();
+        },
+    },
+    {
+        file: 'tables/deferred-loading/loading',
+        path: '/oriel-defer-loading',
+        waitUntil: 'load',
+        beforeGoto: async (page) => {
+            await page.route('**/*', (route) => (route.request().headers()['x-oriel-loaded'] ? undefined : route.continue()));
+        },
+        target: (page) => page.locator('[aria-busy="true"]').filter({ has: page.locator('[data-slot="table-header"]') }).first(),
+        steps: async (page) => {
+            await page.locator('[aria-busy="true"]').filter({ has: page.locator('[data-slot="table-header"]') }).first().waitFor();
+        },
+    },
+    {
+        file: 'advanced/saved-views/picker',
+        path: '/oriel-users?sort=name&as=owner@example.com',
+        anchor: firstTable,
+        target: (page) => [page.locator('[data-slot="table-saved-views-trigger"]'), page.locator('[data-slot="table-saved-views"]').filter({ visible: true })],
+        steps: async (page) => {
+            await page.locator('[data-slot="table-saved-views-trigger"]').click();
+            await page.locator('[data-slot="table-saved-views"]').filter({ visible: true }).waitFor();
+        },
+    },
+    {
+        file: 'advanced/saved-views/save-dialog',
+        path: '/oriel-users?sort=name&as=owner@example.com',
+        anchor: firstTable,
+        target: (page) => page.locator('[data-slot="table-saved-view-dialog"]').filter({ visible: true }),
+        steps: async (page) => {
+            await page.locator('[data-slot="table-saved-views-trigger"]').click();
+            await page.locator('[data-slot="table-saved-views-save"]').click();
+            await page.locator('[data-slot="table-saved-view-dialog"]').filter({ visible: true }).waitFor();
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'advanced/saved-views/skipped',
+        path: '/oriel-users?sort=name&as=owner@example.com',
+        anchor: firstTable,
+        target: (page) => page.locator('[data-slot="table-saved-view-notice"]'),
+        width: 720,
+        pinAfterSteps: true,
+        steps: async (page) => {
+            await page.locator('[data-slot="table-saved-views-trigger"]').click();
+            await page.locator('[data-slot="table-saved-view"]', { hasText: 'Legacy scoring view' }).click();
+            await page.locator('[data-slot="table-saved-view-notice"]').waitFor();
+            await page.waitForLoadState('networkidle');
+        },
+    },
+    {
+        file: 'tables/grouping/select-group',
+        path: '/oriel-group-report',
+        anchor: tableIn('Archive whole groups'),
+        target: tableIn('Archive whole groups'),
+        steps: async (page) => {
+            await tableIn('Archive whole groups')(page).locator('[data-slot="table-group-select"]').first().click();
+        },
+    },
+    {
+        file: 'tables/grouping/groups-only',
+        path: '/oriel-group-report',
+        target: tableIn('Budget by group'),
+    },
+    {
+        file: 'tables/reordering/toggle',
+        path: '/oriel-projects/2/edit',
+        target: (page) => page.locator('[data-slot="table-reorder-toggle"]'),
+    },
+    {
+        file: 'tables/reordering/reordering',
+        path: '/oriel-projects/2/edit?tasks[reordering]=1',
+        target: (page) => {
+            const table = tableIn('Tasks')(page);
+            const rows = [table.locator('[data-slot="table-header"] [data-slot="table-row"]').first(), ...[0, 1, 2].map((row) => table.locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row))];
+
+            return rows.flatMap((row) => [row.locator(':scope > *').nth(0), row.locator(':scope > *').nth(1)]);
+        },
+    },
+    {
+        file: 'tables/columns/manager/overview',
+        path: '/oriel-users?sort=name',
+        anchor: firstTable,
+        target: (page) => [page.locator('[data-slot="table-column-manager-trigger"]'), page.locator('[data-slot="table-column-manager"]').filter({ visible: true })],
+        steps: async (page) => {
+            await page.locator('[data-slot="table-column-manager-trigger"]').click();
+            await page.locator('[data-slot="table-column-manager"]').filter({ visible: true }).waitFor();
+        },
+    },
+    {
+        file: 'tables/columns/manager/modal',
+        path: '/oriel-projects',
+        anchor: firstTable,
+        target: (page) => page.locator('[data-slot="table-column-manager"]').filter({ visible: true }),
+        steps: async (page) => {
+            await page.locator('[data-slot="table-column-manager-trigger"]').click();
+            await page.locator('[data-slot="table-column-manager"]').filter({ visible: true }).waitFor();
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'tables/summaries/overview',
+        path: '/oriel-projects',
+        target: column(firstTable, 'Budget', { rows: 10, footer: true }),
+    },
+    {
+        file: 'tables/summaries/groups',
+        path: '/oriel-group-report',
+        target: tableIn('Budget by group'),
+    },
+    {
+        file: 'tables/layout/overview',
+        path: '/oriel-notifications',
+        target: tableCard,
+    },
+    {
+        file: 'tables/layout/collapsible',
+        path: '/oriel-notifications',
+        target: (page) => page.locator('[data-slot="table-layout-row"]').first(),
+        steps: async (page) => {
+            await page.locator('[data-slot="table-layout-row"]').first().locator('[data-slot="table-row-details-toggle"]').click();
+            await page.locator('[data-slot="table-layout-row"]').first().getByText('Reference').waitFor();
+        },
+    },
+    {
+        file: 'tables/responsive/overview',
+        path: '/oriel-responsive',
+        target: tableCard,
+    },
+    {
+        file: 'tables/responsive/cards',
+        path: '/oriel-responsive-cards',
+        target: tableCard,
+    },
 ];
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -1757,7 +1914,13 @@ async function main() {
         for (const shot of selected) for (const { theme, context } of themes) {
             const page = await context.newPage();
 
-            await page.goto(base + shot.path, { waitUntil: 'networkidle' });
+            // beforeGoto: set up request routing before the page loads, such as holding a request
+            // to capture the state the page shows while it waits.
+            if (shot.beforeGoto) {
+                await shot.beforeGoto(page);
+            }
+
+            await page.goto(base + shot.path, { waitUntil: shot.waitUntil ?? 'networkidle' });
             await page.addStyleTag({
                 content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; caret-color: transparent !important; }',
             });
@@ -1809,7 +1972,9 @@ async function main() {
                 content: 'body * { visibility: hidden !important; } [data-docs-shot], [data-docs-shot] * { visibility: visible !important; }',
             });
             await page.evaluate(() => document.fonts.ready);
-            await page.waitForLoadState('networkidle');
+            if (shot.waitUntil !== 'load') {
+                await page.waitForLoadState('networkidle');
+            }
 
             // Measured through the marker: hiding the rest of the page can hide what a locator
             // filtered on, such as the heading of the section a target sits in.

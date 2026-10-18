@@ -8,7 +8,7 @@ The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in 
 
 To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
 
-Batches 1, 5, 2, 7, 8, 10, 11, 3, 4 and 6 are finished: eighty one pages are live in `docs.json` (introduction, layout and display, every form field, tables, infolists, actions, notifications, resources, reactivity and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5, 2, 7, 8, 10, 11, 3, 4, 6 and 9 are finished: ninety one pages are live in `docs.json` (introduction, layout and display, every form field, all of tables, infolists, actions, notifications, resources, reactivity, saved views and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -92,15 +92,15 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `tables/filters/query-builder` | Query builder constraints and groups | 10-tables/09-query-builder | `/oriel-query-builder` | M | done |
 | `tables/actions/row` | Row actions, record URLs | 10-tables/04-row-actions | `/oriel-users` | S | done |
 | `tables/actions/bulk` | Bulk actions, selection, select all matching, handling the request | 10-tables/05-bulk-actions | `/oriel-users` | M | done |
-| `tables/columns/manager` | Column manager, toggling and reordering columns | 10-tables/06-column-manager | `/oriel-users` | S | 9 |
-| `tables/summaries` | Column summaries | 10-tables/07-summaries | `/oriel-group-report` | S | 9 |
-| `tables/layout` | Split, stack and panel layouts | 10-tables/08-layout-columns | `/oriel-responsive-cards`, `/oriel-notifications` | S | 9 |
-| `tables/responsive` | Responsive collapse | 10-tables/15-responsive-tables | `/oriel-responsive` | XS | 9 |
-| `tables/grouping` | Grouping rows, collapsible groups, group summaries | 10-tables/11-grouping | `/oriel-group-report` | M | 9 |
-| `tables/reordering` | Reordering records | 10-tables/10-record-reordering | `/oriel-users` | S | 9 |
-| `tables/soft-deletes` | Trashed filter and soft delete actions | 10-tables/13-soft-deletes | `/oriel-projects` | S | 9 |
-| `tables/custom-data` | Tables over a closure instead of a query | 10-tables/14-custom-data | `/oriel-custom-data` | S | 9 |
-| `tables/deferred-loading` | Loading records after first paint | 21-deferred-regions (deferLoading part) | `/oriel-defer-loading` | S | 9 |
+| `tables/columns/manager` | Column manager, toggling and reordering columns | 10-tables/06-column-manager | `/oriel-users` | S | done |
+| `tables/summaries` | Column summaries | 10-tables/07-summaries | `/oriel-group-report` | S | done |
+| `tables/layout` | Split, stack and panel layouts | 10-tables/08-layout-columns | `/oriel-responsive-cards`, `/oriel-notifications` | S | done |
+| `tables/responsive` | Responsive collapse | 10-tables/15-responsive-tables | `/oriel-responsive` | XS | done |
+| `tables/grouping` | Grouping rows, collapsible groups, group summaries | 10-tables/11-grouping | `/oriel-group-report` | M | done |
+| `tables/reordering` | Reordering records | 10-tables/10-record-reordering | `/oriel-users` | S | done |
+| `tables/soft-deletes` | Trashed filter and soft delete actions | 10-tables/13-soft-deletes | `/oriel-projects` | S | done |
+| `tables/custom-data` | Tables over a closure instead of a query | 10-tables/14-custom-data | `/oriel-custom-data` | S | done |
+| `tables/deferred-loading` | Loading records after first paint | 21-deferred-regions (deferLoading part) | `/oriel-defer-loading` | S | done |
 
 ### Infolists
 
@@ -164,7 +164,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `advanced/closures` | Where closures are accepted and what they receive | 13-closures | none | S | 13 |
 | `advanced/reactivity` | live(), dependent fields, afterStateUpdated, conditional rules | 05-forms/16-reactivity | `/oriel-reactive` | M | done |
 | `advanced/deferred-regions` | Deferring parts of a page | 21-deferred-regions | `/oriel-deferred` | S | 13 |
-| `advanced/saved-views` | Saved table views | 10-tables/12-saved-views | `/oriel-users` | S | 9 |
+| `advanced/saved-views` | Saved table views | 10-tables/12-saved-views | `/oriel-users` | S | done |
 | `advanced/imports` | Importing records | 24-imports | `/oriel-projects`; MISSING 8 | S | 13 |
 | `advanced/exports` | Exporting records | 23-exports | `/oriel-projects`; MISSING 8 | S | 13 |
 | `advanced/global-search` | Global search setup, field, results and result actions | 19-global-search | any page (header search) | M | 12 |
@@ -248,14 +248,14 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 3 (done) | Rich fields (8) | 2 M, 3 S, 3 XS | Heavier fields, fewer users. |
 | 4 (done) | Repeater, builder, modal table select, relationships, saving in place, reactivity (6) | 3 M, 3 S | Depends on the forms overview and validation. |
 | 6 (done) | Display primitives and infolists (7) | 4 S, 3 XS | Small pages, fast batch. |
-| 9 | Table depth and saved views (10) | 1 M, 8 S, 1 XS | Less common table features. |
+| 9 (done) | Table depth and saved views (10) | 1 M, 8 S, 1 XS | Less common table features. |
 | 12 | Pages, regions, widgets, global search (6) | 1 M, 5 S | Shell level features. |
 | 13 | Advanced (10) | 1 M, 7 S, 2 XS | Reference material for experienced users. |
 | 14 | Release notes (1) | S | Waits for the tag. |
 
 Each batch regenerates its screenshots through the pipeline, files any missing demo it needs, and runs `docs/bin/check`.
 
-A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12) and `10-tables/01-getting-started.md` (deferred loading, batch 9). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
+A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
 
 ## Defects found in the reference pages
 

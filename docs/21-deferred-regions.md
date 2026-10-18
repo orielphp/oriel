@@ -107,7 +107,7 @@ The accessible busy state is a port rather than an improvement. v5's own placeho
 
 ## Deferring without a region
 
-A table or a display container can defer its own loading without belonging to a named region at all. `Table::deferLoading()`, documented in [Deferring the loading of records](10-tables/01-getting-started.md#deferring-the-loading-of-records), and `deferLoading()` on [Section](schemas/section.mdx), [Fieldset](schemas/fieldset.mdx), [Grid](schemas/grid.mdx), [Flex](schemas/flex.mdx), and a [Tabs](schemas/tabs.mdx) tab, withhold one node's own expensive part rather than a whole named slice of the page. This section covers the mechanism underneath all of them, which a region shares.
+A table or a display container can defer its own loading without belonging to a named region at all. `Table::deferLoading()`, documented in [Deferring the loading of records](tables/overview.mdx), and `deferLoading()` on [Section](schemas/section.mdx), [Fieldset](schemas/fieldset.mdx), [Grid](schemas/grid.mdx), [Flex](schemas/flex.mdx), and a [Tabs](schemas/tabs.mdx) tab, withhold one node's own expensive part rather than a whole named slice of the page. This section covers the mechanism underneath all of them, which a region shares.
 
 ### How it works
 
@@ -162,4 +162,4 @@ Five choices depart from v5's own `deferLoading()` and `Schema::deferLoading()`,
 
 Design rationale: [ADR-0070 Deferred, lazy, and polled regions](adr/0070-deferred-lazy-and-polled-regions.md), [ADR-0099 Deferring without a region](adr/0099-deferring-without-a-region.md), [ADR-0103 Deferring inside a form](adr/0103-deferring-inside-a-form.md), and [ADR-0120 The small tails](adr/0120-the-small-tails.md) for a wizard step.
 
-Related pages: [Tables getting started](10-tables/01-getting-started.md#deferring-the-loading-of-records), [Section](schemas/section.mdx), [Fieldset](schemas/fieldset.mdx), [Grid](schemas/grid.mdx), [Tabs](schemas/tabs.mdx), [Wizard](schemas/wizard.mdx), [Flex](schemas/flex.mdx), [Pages](15-pages.md).
+Related pages: [Tables getting started](tables/overview.mdx), [Section](schemas/section.mdx), [Fieldset](schemas/fieldset.mdx), [Grid](schemas/grid.mdx), [Tabs](schemas/tabs.mdx), [Wizard](schemas/wizard.mdx), [Flex](schemas/flex.mdx), [Pages](15-pages.md).
