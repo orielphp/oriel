@@ -1,0 +1,100 @@
+---
+title: "Radio"
+description: "A group of radio buttons for choosing exactly one option, with option descriptions, an inline layout and a yes or no shorthand."
+---
+
+The radio group presents a fixed list of options as round buttons and lets the user pick exactly one. The value in form state and in the request your server receives is a single scalar, the value of the chosen option.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+
+Radio::make('plan')
+    ->label('Plan')
+    ->options(['free' => 'Free', 'pro' => 'Pro'])
+```
+
+The argument to `make()` is the field's name, the key the value is submitted under and the key your form request validates. Labels, helper text and the other options every field shares are covered in [the forms overview](/forms/overview).
+
+## Defining the options
+
+You may pass `options()` the same shapes a [select](/forms/select#defining-the-options) accepts: a map of value to label, a plain list of strings, a list of `value` and `label` pairs, or a closure returning any of them.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+
+Radio::make('size')
+    ->options(['sm' => 'Small', 'md' => 'Medium', 'lg' => 'Large'])
+```
+
+The values you declare become an implicit `in` rule, so a value nobody was offered fails validation without you writing the list twice.
+
+## Describing each option
+
+You may draw a line of text under an option's label using `descriptions()`, an array keyed by option value.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+
+Radio::make('contact_preference')
+    ->label('Preferred contact')
+    ->options(['email' => 'Email', 'phone' => 'Phone', 'none' => 'Do not contact'])
+    ->descriptions([
+        'none' => 'We will keep your profile but never reach out.',
+    ])
+    ->default('email')
+```
+
+<Frame>
+  <img src="/images/forms/radio/descriptions.png" alt="Radio group labelled Preferred contact with Email selected and a description under Do not contact" />
+</Frame>
+
+## Setting an initial selection
+
+You may select an option before the user touches the field using `default()`. The value must match one of the option values. Without it, no option is selected.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+
+Radio::make('plan')
+    ->options(['free' => 'Free', 'pro' => 'Pro'])
+    ->default('free')
+```
+
+## Laying the options out inline
+
+The options are stacked by default. You may place them side by side using `inline()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+
+Radio::make('plan')
+    ->options(['free' => 'Free', 'pro' => 'Pro'])
+    ->inline()
+```
+
+## Using the yes or no shorthand
+
+You may use `boolean()` for a two option yes or no group. It declares the options `1` and `0`, labelled with the localized "Yes" and "No". Pass a true label and a false label to replace them.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+
+Radio::make('newsletter')
+    ->label('Receive our newsletter?')
+    ->boolean('Yes please', 'No thanks')
+```
+
+<Warning>
+The values are the integers `1` and `0`, and no `in` rule is derived for them. Validate the field with `boolean` in your form request, not `in:`.
+</Warning>
+
+## Method reference
+
+- `options(array|Closure $options)` The options to choose from.
+- `default(string|int|float|Closure $default)` The option value selected initially.
+- `descriptions(array|Closure $descriptions)` A line under each option, keyed by option value.
+- `inline(bool|Closure $inline = true)` Place the options side by side.
+- `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null)` Offer `1` and `0` labelled Yes and No, or with your labels.
+- `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes added to each radio input.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

@@ -6,7 +6,7 @@ The plan for Oriel's Mintlify site: the navigation tree, the screenshot pipeline
 
 The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in folders that mirror the navigation (`forms/text-input.mdx`), images under `docs/images/`. `.mintignore` excludes every `.md` file, `adr/`, `bin/` and the generated parity HTML, so the legacy pages, the instruments and the decision records are never published, indexed or reachable by URL. Mintlify serves `llms.txt` and its MCP server from the published pages automatically.
 
-Batches 1 and 5 are finished: twenty pages are live in `docs.json` (introduction, the forms core, the layout components and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5 and 2 are finished: twenty eight pages are live in `docs.json` (introduction, the layout components, the forms core and the choice and structured fields, and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -48,14 +48,14 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `forms/checkbox` | Checkbox | 05-forms/05-checkbox | `/oriel-form` | XS | done |
 | `forms/toggle` | Toggle with icons and colors | 05-forms/06-toggle | `/oriel-form` | XS | done |
 | `forms/validation` | Form requests, composing rules from the schema, live validation, errors | 05-forms/07-validation | `/oriel-form` (empty submit) | M | done |
-| `forms/checkbox-list` | Checkbox list, columns, searchable, bulk toggle | 05-forms/10-checkbox-list | `/oriel-profile` | S | 2 |
-| `forms/radio` | Radio, inline, descriptions | 05-forms/09-radio | `/oriel-profile` | S | 2 |
-| `forms/toggle-buttons` | Toggle buttons, icons, colors, multiple | 05-forms/28-toggle-buttons | `/oriel-profile` | S | 2 |
-| `forms/tags-input` | Tags input, suggestions, separator | 05-forms/11-tags-input | `/oriel-profile` | S | 2 |
-| `forms/key-value` | Key value editor | 05-forms/12-key-value | `/oriel-profile` | S | 2 |
-| `forms/date-time-pickers` | Date, date-time and time pickers, native or calendar, formats | 05-forms/08, 17, 18 | `/oriel-form` (call_at, follow_up_at open, reminder_at) | M | 2 |
-| `forms/color-picker` | Color picker | 05-forms/19-color-picker | `/oriel-form` | XS | 2 |
-| `forms/hidden` | Hidden field | 05-forms/20-hidden | none | XS | 2 |
+| `forms/checkbox-list` | Checkbox list, columns, searchable, bulk toggle | 05-forms/10-checkbox-list | `/oriel-profile` | S | done |
+| `forms/radio` | Radio, inline, descriptions | 05-forms/09-radio | `/oriel-profile` | S | done |
+| `forms/toggle-buttons` | Toggle buttons, icons, colors, multiple | 05-forms/28-toggle-buttons | `/oriel-profile` | S | done |
+| `forms/tags-input` | Tags input, suggestions, separator | 05-forms/11-tags-input | `/oriel-profile` | S | done |
+| `forms/key-value` | Key value editor | 05-forms/12-key-value | `/oriel-profile` | S | done |
+| `forms/date-time-pickers` | Date, date-time and time pickers, native or calendar, formats | 05-forms/08, 17, 18 | `/oriel-form` (call_at, follow_up_at open, reminder_at) | M | done |
+| `forms/color-picker` | Color picker | 05-forms/19-color-picker | `/oriel-form` | XS | done |
+| `forms/hidden` | Hidden field | 05-forms/20-hidden | none | XS | done |
 | `forms/file-upload` | File upload, the upload endpoint, images, editor, reordering | 05-forms/13-file-upload | `/oriel-gallery` | M | 3 |
 | `forms/rich-editor` | Rich editor, toolbar, attachments, merge tags, safe display | 05-forms/22-rich-editor | `/oriel-rich-tail` | M | 3 |
 | `forms/markdown-editor` | Markdown editor, preview, attachments | 05-forms/21-markdown-editor | `/oriel-projects/create`; MISSING 6 | S | 3 |
@@ -190,6 +190,8 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 - Browser: the playground's own Playwright (no new dependency), Chromium, a fixed 1280 by 900 window, device scale 2, light color scheme, reduced motion, the `appearance=light` cookie and local storage key, animations and transitions zeroed, the caret hidden, fonts awaited.
 - Framing: each shot names a playground path, a target element and optional steps. The script marks the target, makes everything else on the page invisible, optionally pins the target's width (560 for fields, 720 for sections) so text stays near its real size in the docs column, and clips to the target plus 24 pixels.
 - Output: `docs/images/<page path>/<state>.png`, committed. Same page, same bytes: three consecutive runs produced identical hashes.
+- Clock: the browser clock is pinned to 2026-10-15 10:00, so a calendar opens on the same month with the same day marked on every run.
+- Hiding: a shot may name parts inside its target to remove (`hide`), such as a playground field's helper text the documented snippet does not declare.
 - Determinism limits: relative dates (`since()`, `diffForHumans()`) and `now()` based seed values on `/oriel-users`, `/oriel-projects/{record}` and `/oriel-notifications` drift with the clock, and the dashboard stats poll. Shots of those pages need a mask option (blank the element before capture) or MISSING 9. None of the current shots touch them.
 - Dark variants: a shot may set the color scheme to dark only on the theming page.
 - Built assets: the playground's `public/build` is used as is. After a renderer change, rebuild the playground before regenerating.
@@ -235,7 +237,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 |---|---|---|---|
 | 1 (done) | Overview, forms overview, validation, textarea, select, checkbox, toggle, plus the wire protocol appendix (8) | 3 M, 2 S, 3 XS | The first things a new user writes. The forms overview takes the field basics every field page then links to. |
 | 5 (done) | Layout: schemas overview, section, grid, flex, fieldset, tabs, wizard, fused group, stack, text heading badge (10) | 1 M, 7 S, 2 XS | Every later example nests in these. |
-| 2 | Choice and structured fields (8) | 1 M, 5 S, 2 XS | Completes the common fields. |
+| 2 (done) | Choice and structured fields (8) | 1 M, 5 S, 2 XS | Completes the common fields. |
 | 7 | Tables core: overview, sorting and pagination, columns overview, text, icon, image, color, relationships (8) | 3 M, 4 S, 1 XS | The second most used surface. |
 | 8 | Table interaction: editable columns, column groups, search, filters, filter layout, query builder, row and bulk actions (8) | 4 M, 4 S | Completes tables for real use. |
 | 10 | Actions and notifications (8) | 3 M, 5 S | Needed before resources. |
@@ -255,4 +257,7 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 ## Defects found in the reference pages
 
 - `03-rendering-schemas.md` says production renders nothing for an unknown component type. The renderer draws a short notice (`OrielNodeRenderer.ts`). The site page states the current behaviour.
+- `05-forms/14-repeater.md` says an untouched key value map inside a repeater row submits an empty string. That defect was fixed; it now submits `{}`. The key value page states the current behaviour.
+- `05-forms/19-color-picker.md` describes swatch and picker panels. The field renders the browser's own color input beside a text input.
+- `TagsInput` accepts the six affix setters and the PHP tests list it as an affix consumer, but `OrielTagsInput.vue` draws none of them, so an affix on a tags input is silently dropped. The tags input page leaves the affixes out until the renderer draws them or the setters go.
 - `05-forms/02-text-input.md` says `required()` and `maxLength()` are visual or browser only. Under schema composition they are rule sources (`05-forms/07-validation.md`). The site page states both.

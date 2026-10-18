@@ -82,7 +82,7 @@ v5's `mutateRelationshipDataBeforeFillUsing()`, `mutateRelationshipDataBeforeCre
 
 ## A relation container or a field with a structured value
 
-A [Key value](12-key-value.md) field, or an application field that holds an address as one object, stores that value in a column of the form's own record: one name, one value, saved with the record. A relation container's fields are separate fields, each with its own rules, and they are saved to a different record through the relation.
+A [Key value](../forms/key-value.mdx) field, or an application field that holds an address as one object, stores that value in a column of the form's own record: one name, one value, saved with the record. A relation container's fields are separate fields, each with its own rules, and they are saved to a different record through the relation.
 
 Design rationale: [ADR-0104 Container relationship()](../adr/0104-container-relationship.md), on the verdict of [ADR-0100](../adr/0100-the-page-header-doctrine-sitting.md) D5, and the app-called seam of [ADR-0067](../adr/0067-repeater-relationship-and-order-column.md).
 

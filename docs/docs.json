@@ -52,6 +52,14 @@
                     "forms/select",
                     "forms/checkbox",
                     "forms/toggle",
+                    "forms/checkbox-list",
+                    "forms/radio",
+                    "forms/toggle-buttons",
+                    "forms/tags-input",
+                    "forms/key-value",
+                    "forms/date-time-pickers",
+                    "forms/color-picker",
+                    "forms/hidden",
                     "forms/validation"
                 ]
             },
