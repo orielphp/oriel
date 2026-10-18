@@ -1,0 +1,358 @@
+---
+title: "Columns"
+sidebarTitle: "Overview"
+description: "The options every table column shares: the key it reads, labels, sorting and search flags, visibility, width, alignment, wrapping, tooltips, cell links and actions, and extra attributes."
+---
+
+A column describes one field of a table row: the key it reads from each row, the header above it and how the cell looks. You pass columns to a table using `columns()`, and each column type adds its own options on top of the ones on this page.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')
+            ->searchable()
+            ->sortable(),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo'],
+        ['_key' => '2', 'name' => 'Borealis'],
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/columns/overview/name-column.png" alt="Table column showing project names with a sortable header" />
+</Frame>
+
+## Choosing a column type
+
+Every column extends one base class, so everything on this page works on every type. Pick the type that matches how the value should look.
+
+- [Text column](/tables/columns/text) shows a value as text, with formatting, badges and copy buttons.
+- [Icon column](/tables/columns/icon) shows an icon per row, such as a check or a cross for a boolean.
+- [Image column](/tables/columns/image) shows an image or a stack of images per row.
+- [Color column](/tables/columns/color) shows a swatch for a color value.
+
+Editable columns (toggle, checkbox, select and text input) write a change straight from the cell, and column groups put one heading over several columns. Both have their own pages. Layout columns arrange several values inside one cell and are covered with the table's layout options.
+
+## Reading a value from the record
+
+The argument to `make()` is the key the column reads from each row. With a `query()` source it names a model attribute. With a `records()` source it names an array key.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('email')
+```
+
+A key may also be a dot path into a cast JSON attribute or a relationship, such as `owner.name`. [Relationships and aggregates](/tables/columns/relationships) covers paths and the columns that count or total related rows.
+
+## Setting a header label
+
+The header shows a label derived from the key: sentence case, with dashes and underscores turned into spaces. `email_verified_at` reads "Email verified at" and `createdAt` reads "Created at". You may set the text yourself using `label()`.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('email')
+    ->label('Email address')
+```
+
+The derived label for a dot path comes from the segment before the last dot, so `data.title` reads "Data". Label path columns yourself.
+
+## Making a column sortable
+
+You may let the reader sort by a column from its header using `sortable()`. It also allows that column as a sort target in the URL: a column you do not mark sortable draws a plain header and can never be sorted, even by editing the address.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('name')
+    ->label('Name')
+    ->sortable()
+```
+
+Default sorts, ordering rules and the sort control are covered in [sorting and pagination](/tables/sorting-and-pagination).
+
+## Making a column searchable
+
+You may include a column in the table's search using `searchable()`. It shows the search box and allows the column as a search target.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('email')
+    ->searchable()
+```
+
+`searchable()` also takes the targets to search instead of the column's own key, a closure that replaces the search clause, and `isIndividual` and `isGlobal` flags that give the column its own search box or keep it out of the global term. Searching has its own page, which covers all of these.
+
+## Letting the reader hide a column
+
+You may let the reader show or hide a column from the column manager using `toggleable()`. Pass `isToggledHiddenByDefault: true` to start the column hidden, so the reader reveals it when they need it.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('due_date')
+    ->label('Due')
+    ->toggleable(isToggledHiddenByDefault: true)
+```
+
+`toggledHiddenByDefault()` sets the same flag on its own. The choice lives in the reader's browser, and a hidden column is still read and serialized by the server. If the reader has saved a preference for the table, their choice wins over the default.
+
+## Hiding a column yourself
+
+You may take a column out of the table for the current request using `hidden()`, and put it back using `visible()`. Pass a closure to decide from the request.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('id')
+    ->label('Internal ID')
+    ->visible(fn (): bool => request()->boolean('internal'))
+```
+
+This is not the same as `toggleable()`. A toggleable column is on the page and the reader can flip it back. A hidden column is not there at all: it has no header, cannot be sorted, searched or summarized, and nothing the reader sends can bring it back. Use `hidden()` when the column is not the reader's to see, and `toggleable()` when it is theirs to put away.
+
+Both conditions resolve once per request, with no record, because a column is declared once for the whole table. When both are set, `hidden()` wins.
+
+## Hiding a column on some screen sizes
+
+You may hide a column from a breakpoint upward using `hiddenFrom()`, or until a breakpoint using `visibleFrom()`. The breakpoints are `sm`, `md`, `lg`, `xl` and `2xl`, and any other value throws.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('code')->label('Code')->hiddenFrom('md');
+TextColumn::make('due_date')->label('Due')->date()->visibleFrom('md');
+```
+
+The reader's screen decides, so the server still sorts, searches, summarizes and exports a column the screen does not draw.
+
+## Setting a column width
+
+You may set the width of a column using `width()`. The value is a CSS length applied to the header cell, so any unit works, and the other columns share what is left.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('reference')
+    ->label('Reference')
+    ->width('12rem')
+```
+
+## Wrapping text
+
+Headers and cell values stay on one line by default. You may let a long header wrap using `wrapHeader()`, and let long cell values wrap using `wrap()`. The two are independent, so a column can wrap its header without wrapping its data, or the other way round.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('metadata.retainer_cents')
+    ->label('Retainer (EUR)')
+    ->money('EUR', divideBy: 100)
+    ->width('7rem')
+    ->wrapHeader()
+    ->alignEnd()
+```
+
+<Frame>
+  <img src="/images/tables/columns/overview/width-and-wrapped-header.png" alt="Table column with a seven rem width, a wrapped header and right aligned values" />
+</Frame>
+
+## Aligning a column
+
+You may align a column's header and cells using `alignment()`, or the shorthands `alignStart()`, `alignCenter()` and `alignEnd()`. The default is `start`. The method accepts an `Alignment` enum case or its string value, and the renderer draws `start`, `center` and `end`.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Enums\Alignment;
+
+TextColumn::make('budget')
+    ->label('Budget')
+    ->money('USD')
+    ->alignment(Alignment::End)
+    ->sortable()
+```
+
+The alignment applies to the whole column and resolves once, so a closure here cannot read a row.
+
+### Aligning cells vertically
+
+When a row is taller than its content, `verticalAlignment()` decides where a cell's content sits. Use `start`, `center` or `end`, or the shorthands `verticallyAlignStart()`, `verticallyAlignCenter()` and `verticallyAlignEnd()`. The default is `center`.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('region')
+    ->label('Region')
+    ->verticallyAlignStart()
+```
+
+Set it on a table whose rows vary in height, where a short value floating in the middle of a tall row reads as belonging to neither neighbor.
+
+## Adding tooltips
+
+`tooltip()` explains the value in a cell on hover. Pass a string for one tooltip on every cell, or a closure to build one per row.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('status')
+    ->tooltip(fn (mixed $state): string => match ($state) {
+        'active' => 'In flight right now',
+        'done' => 'Finished and closed out',
+        default => 'Not started yet',
+    })
+```
+
+`headerTooltip()` explains the column itself on hover over its header. Use it where a short header needs a longer definition behind it.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('mrr')
+    ->label('MRR')
+    ->headerTooltip('Monthly recurring revenue, net of discounts')
+```
+
+## Linking a cell
+
+You may turn a cell into a link using `url()`. It takes a string or a closure that receives the row's `$record`, and `{key}` in a string stands for the row's key. A closure that returns `null` leaves that row's cell unlinked. Pass `true` as the second argument, or call `openUrlInNewTab()`, to open the link in a new tab.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('name')
+    ->url('/projects/{key}', shouldOpenInNewTab: true);
+
+TextColumn::make('owner.name')
+    ->label('Owner')
+    ->url(fn ($record): ?string => $record->owner === null
+        ? null
+        : '/users/'.$record->owner->id);
+```
+
+When the table also has a `recordUrl()` row link, a cell link wins for its column and the row link moves to the next column that has nothing interactive in it. If no such column remains, the table draws no row link and clicking elsewhere in the row still navigates.
+
+### Triggering an action from a cell
+
+You may make a cell trigger an action instead using `action()`. The cell shows its own value, and the action's label becomes the button's accessible name. A cell action gets confirmation dialogs and modals like any other action.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+
+TextColumn::make('archived_at')
+    ->label('Archive')
+    ->formatStateUsing(fn (mixed $state): string => $state === null ? 'Archive' : 'Archived')
+    ->action(
+        Action::make('Archive this project')
+            ->action('/projects/{key}/archive')
+            ->color('danger')
+            ->requiresConfirmation(),
+    )
+```
+
+<Frame>
+  <img src="/images/tables/columns/overview/cell-action.png" alt="Table column whose cells are buttons that archive a project" />
+</Frame>
+
+A cell has a link or an action, never both: setting the second throws.
+
+### Making a cell unclickable
+
+You may remove a cell's click using `disabledClick()`. It removes the column's own `url()` or `action()` and the table's `recordUrl()` link from that column, so the cell is plain content while the rest of the row keeps its link. The row link moves to the next column that can carry it.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('balance')
+    ->label('Balance')
+    ->disabledClick()
+```
+
+## Adding extra attributes
+
+You may add HTML attributes to a column's header cell using `extraHeaderAttributes()` and to its body cells using `extraCellAttributes()`. Both reach the element exactly as written.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('email')
+    ->extraHeaderAttributes(['data-column' => 'email'])
+    ->extraCellAttributes(['data-kind' => 'email'])
+```
+
+A second call replaces the first. Pass `merge: true` to add a layer whose keys win over the layers beneath it. A closure receives the column and resolves once, when the table serializes, so it cannot ask for the record. Attribute names must be real HTML attribute names, and a table of layout columns refuses both bags because it draws no header row and no table cells.
+
+<Warning>
+Attribute names and values are not filtered. Never build an attribute name from user input.
+</Warning>
+
+## Method reference
+
+Every column type accepts these methods. Each type also has its own `make(string $key)`, and `configureUsing(Closure $callback)` runs a callback on every new column of a class.
+
+### Key and label
+
+- `make(string $key)` Creates the column, reading `$key` from each row.
+- `label(string $label)` Sets the header text.
+- `formatStateUsing(Closure $callback)` Turns the raw value into the displayed one. It receives `$state`, `$record` and `$column`, and the last formatter set wins. [The text column](/tables/columns/text) has the ready made formatters.
+- `jsonPath(bool $condition = true)` Declares that the head of a dot path is a JSON column behind a class cast.
+
+### Sorting, searching and summaries
+
+- `sortable(bool $condition = true, ?Closure $sortUsing = null)` Allows sorting from the header. `$sortUsing` returns a `SortExpression` that defines the order.
+- `searchable(Closure|array|string|bool $condition = true, ?Closure $query = null, bool $isIndividual = false, bool $isGlobal = true)` Includes the column in search.
+- `summarize(Summarizer|array $summarizers)` Adds footer summaries.
+
+### Visibility
+
+- `toggleable(Closure|bool $condition = true, Closure|bool $isToggledHiddenByDefault = false)` Lets the reader hide and show the column.
+- `toggledHiddenByDefault(Closure|bool $condition = true)` Starts a toggleable column hidden.
+- `hidden(Closure|bool $condition = true)` Removes the column from the table for this request.
+- `visible(Closure|bool $condition = true)` The inverse of `hidden()`.
+- `hiddenFrom(Closure|string|null $breakpoint)` Hides the column from a breakpoint upward.
+- `visibleFrom(Closure|string|null $breakpoint)` Hides the column below a breakpoint.
+- `fixed(Closure|bool $condition = true)` Pins the column in place when the table has `reorderableColumns()`.
+- `grow(Closure|bool $condition = true)` Lets the column fill free space beside its siblings inside a layout split. On by default.
+
+### Size and alignment
+
+- `width(Closure|string|null $width)` Sets a CSS width on the column.
+- `wrap(Closure|bool $condition = true)` Lets cell values wrap.
+- `wrapHeader(Closure|bool $condition = true)` Lets the header wrap.
+- `alignment(Alignment|Closure|string|null $alignment)` Aligns the header and cells.
+- `alignStart()` Aligns to the start.
+- `alignCenter()` Centers.
+- `alignEnd()` Aligns to the end.
+- `verticalAlignment(Closure|string $alignment)` Sets where cell content sits vertically.
+- `verticallyAlignStart()` Aligns content to the top.
+- `verticallyAlignCenter()` Centers content vertically.
+- `verticallyAlignEnd()` Aligns content to the bottom.
+
+### Cells
+
+- `tooltip(Closure|string|null $tooltip)` Shows a tooltip on a cell.
+- `headerTooltip(Closure|string|null $tooltip)` Shows a tooltip on the header.
+- `url(Closure|string|null $url, Closure|bool $shouldOpenInNewTab = false)` Makes the cell a link.
+- `openUrlInNewTab(Closure|bool $condition = true)` Opens the cell link in a new tab.
+- `action(Action $action)` Makes the cell trigger an action.
+- `disabledClick(Closure|bool $condition = true)` Removes the cell's link, action and row link.
+- `extraHeaderAttributes(Closure|array $attributes, bool $merge = false)` Adds attributes to the header cell.
+- `extraCellAttributes(Closure|array $attributes, bool $merge = false)` Adds attributes to the body cells.
+
+### Relationship aggregates
+
+[Relationships and aggregates](/tables/columns/relationships) describes these.
+
+- `counts(Closure|array|string|null $relationships)` Counts related rows.
+- `exists(Closure|array|string|null $relationships)` Checks whether related rows exist.
+- `avg(Closure|array|string|null $relationship, Expression|Closure|string|null $column)` Averages a related column.
+- `max(Closure|array|string|null $relationship, Expression|Closure|string|null $column)` Takes the largest related value.
+- `min(Closure|array|string|null $relationship, Expression|Closure|string|null $column)` Takes the smallest related value.
+- `sum(Closure|array|string|null $relationship, Expression|Closure|string|null $column)` Totals a related column.

@@ -1,0 +1,68 @@
+---
+title: "Color column"
+description: "Show a color value as a swatch in a table, with an accessible name and optional copy to clipboard."
+---
+
+`ColorColumn` shows a color as a small swatch. The value is any CSS color, such as `#2563eb` or `rgb(37, 99, 235)`.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColorColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->records([
+        ['name' => 'Atlas', 'colour' => '#2563eb'],
+        ['name' => 'Beacon', 'colour' => '#f59e0b'],
+    ])
+    ->columns([
+        TextColumn::make('name'),
+        ColorColumn::make('colour')
+            ->label('Colour'),
+    ])
+```
+
+Every swatch has a thin outline, so a white color stays visible on a light table and a near black one in dark mode.
+
+## Naming the swatch
+
+A swatch has no text, so it carries an accessible name for screen readers: the color value by default. You may replace it using `alt()`, with a string for every row or a closure that reads the record.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\ColorColumn;
+
+ColorColumn::make('colour')
+    ->label('Colour')
+    ->alt(fn (mixed $state, Project $record): string => $record->name.' colour, '.$state)
+```
+
+## Copying the color
+
+You may make the swatch a button that copies the color value using `copyable()`. Set the confirmation that follows using `copyMessage()`.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\ColorColumn;
+
+ColorColumn::make('colour')
+    ->label('Colour')
+    ->alt(fn (mixed $state, Project $record): string => $record->name.' colour, '.$state)
+    ->copyable()
+    ->copyMessage('Copied the colour')
+```
+
+<Frame>
+  <img src="/images/tables/columns/color/copyable.png" alt="Color column showing swatches that copy their color value when clicked" />
+</Frame>
+
+The clipboard needs a secure context, so copying works over `https` and on `localhost`, and reports a failure otherwise. A copyable swatch is already a click target, so it cannot also have `url()` or `action()`, and it does not carry the table's row link. Setting both throws.
+
+## Method reference
+
+- `make(string $key)` Create a color column that reads the attribute or array key.
+- `alt(Closure|string|null $alt)` Accessible name of the swatch; the color value by default.
+- `copyable(Closure|bool $condition = true)` Copy the color value on click.
+- `copyMessage(Closure|string|null $message)` Confirmation shown after copying.
+
+Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).

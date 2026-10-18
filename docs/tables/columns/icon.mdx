@@ -1,0 +1,94 @@
+---
+title: "Icon column"
+description: "Show a boolean or a status as an icon in a table, with configurable icons, colors and sizes and an accessible label for screen readers."
+---
+
+`IconColumn` shows an icon for each row instead of text. By default it reads the value as a boolean, drawing a green check for a true value and a red cross for a false one.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->records([
+        ['name' => 'Ada Lovelace', 'subscribed' => true],
+        ['name' => 'Grace Hopper', 'subscribed' => false],
+    ])
+    ->columns([
+        TextColumn::make('name'),
+        IconColumn::make('subscribed'),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/columns/icon/boolean.png" alt="Icon column showing a green check and a red cross for subscribed users" />
+</Frame>
+
+Every icon carries a label for screen readers, so the state is announced instead of being conveyed by the icon alone. For a boolean column the label is `Yes` or `No`, translated into the application locale.
+
+## Changing the boolean icons and colors
+
+You may replace the icons using `trueIcon()` and `falseIcon()`, and their colors using `trueColor()` and `falseColor()`. The defaults are `circle-check` in `success` and `circle-x` in `danger`.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+
+IconColumn::make('is_verified')
+    ->trueIcon('check')
+    ->trueColor('info')
+    ->falseIcon('triangle-alert')
+    ->falseColor('warning')
+```
+
+Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
+
+## Choosing the icon from the value
+
+Pass a closure to `icon()` to pick the icon from the row's value instead. The closure receives the row's `$state`, `$record` and `$column`, and `color()` accepts a closure the same way. Setting `icon()` switches the column out of boolean mode, and `boolean()` switches it back.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+
+IconColumn::make('status')
+    ->icon(fn (string $state): string => $state === 'active' ? 'circle-check' : 'circle-alert')
+    ->color(fn (string $state): string => $state === 'active' ? 'success' : 'warning')
+```
+
+In this mode the screen reader label is the value itself, so `status` announces `active`. Without `color()`, the icon takes the default text color.
+
+## Sizing the icon
+
+You may set the size using `size()`. It takes an `IconSize` case or its string: `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. The default is `md`, and any other value throws.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+use Oriel\Oriel\Schema\Enums\IconSize;
+
+IconColumn::make('is_featured')
+    ->label('Featured')
+    ->boolean()
+    ->size(IconSize::Large)
+```
+
+<Frame>
+  <img src="/images/tables/columns/icon/size.png" alt="Icon column showing large check and cross icons" />
+</Frame>
+
+## Using icon names
+
+Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a small set (`circle-check`, `circle-x`, `circle-alert`, `triangle-alert`, `octagon-x`, `info`, `check`, `mail`, `calendar` and a few more). A name it does not know renders nothing and logs a warning in development, so register any others with `registerIcons()` when you set up the renderer.
+
+## Method reference
+
+- `make(string $key)` Create an icon column that reads the attribute or array key.
+- `boolean(bool $condition = true)` Read the value as a boolean; the default.
+- `trueIcon(string $icon)` Icon for a true value, `circle-check` by default.
+- `falseIcon(string $icon)` Icon for a false value, `circle-x` by default.
+- `trueColor(string $color)` Color for a true value, `success` by default.
+- `falseColor(string $color)` Color for a false value, `danger` by default.
+- `icon(Closure $icon)` Choose the icon from the row; leaves boolean mode.
+- `color(Closure|string|null $color)` Color of the icon outside boolean mode.
+- `size(IconSize|string|null $size)` Icon size, `md` by default.
+
+Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).

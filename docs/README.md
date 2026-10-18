@@ -33,6 +33,14 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Color picker](forms/color-picker.mdx)
 - [Hidden](forms/hidden.mdx)
 - [Validation](forms/validation.mdx)
+- [Tables](tables/overview.mdx)
+- [Sorting and pagination](tables/sorting-and-pagination.mdx)
+- [Columns](tables/columns/overview.mdx)
+- [Text column](tables/columns/text.mdx)
+- [Icon column](tables/columns/icon.mdx)
+- [Image column](tables/columns/image.mdx)
+- [Color column](tables/columns/color.mdx)
+- [Relationships and aggregates](tables/columns/relationships.mdx)
 - [The wire protocol](advanced/wire-protocol.mdx)
 
 ## Getting started

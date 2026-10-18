@@ -1,0 +1,348 @@
+---
+title: "Tables"
+sidebarTitle: "Overview"
+description: "Build a table in PHP from an Eloquent query or an array of rows: columns, a heading and header actions, the empty state, striped rows, row classes and the query string identity of each table on a page."
+---
+
+A table renders a list of records as rows and columns, with sorting, a pagination bar and a toolbar you add features to. You declare the columns and a data source in PHP and the renderer draws the rest.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->query(Project::query())
+    ->columns([
+        TextColumn::make('name')
+            ->label('Project')
+            ->sortable(),
+        TextColumn::make('status')
+            ->label('Status')
+            ->badge(),
+        TextColumn::make('budget')
+            ->label('Budget')
+            ->money('USD')
+            ->sortable(),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/overview/basic-table.png" alt="Table header with sortable Project and Budget columns and a Status column, above the first three project rows with status badges and budgets in dollars" />
+</Frame>
+
+The argument to `make()` is the table's id and must not be empty. The sort, the page and the page size live in the page URL, so a sorted, paged view is a link you can share.
+
+## Choosing a data source
+
+A table takes one data source. `query()` accepts an Eloquent query builder and is the usual choice: the table applies the sort, the search, the filters and the pagination to the builder, so only the current page of records is sent to the browser.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->query(Project::query())
+    ->columns([
+        TextColumn::make('name'),
+    ])
+```
+
+`records()` accepts an array of rows you already have. The table shows them on a single page, which suits a fixed list. Each row is an associative array keyed by your column keys.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('role')->label('Role'),
+    ])
+    ->records([
+        ['name' => 'Ada Lovelace', 'role' => 'Owner'],
+        ['name' => 'Grace Hopper', 'role' => 'Admin'],
+    ])
+```
+
+Given a closure instead of an array, `records()` becomes a custom data source: the table passes the closure the reader's sort, search, filters and page, and the closure returns that page from wherever your data lives.
+
+Setting both `query()` and `records()` throws an `InvalidArgumentException` as you build the table.
+
+## Narrowing the query
+
+`modifyQueryUsing()` adds a scope to the table's `query()`. The closure receives the builder as `$query` and narrows it in place. The table runs the scope wherever it reads its own query: the rows and their count, search, filters, summaries, selection, reordering, export and the lookup of a single row for a modal.
+
+```php
+use App\Models\Project;
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('active-projects')
+    ->query(Project::query())
+    ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'active'))
+    ->columns([
+        TextColumn::make('name')->searchable(),
+    ])
+```
+
+Calling it again adds a second scope that runs after the first. A closure may also ask for `$isResolvingRecord`, which is `true` while the table looks up one row by its key and `false` otherwise.
+
+The wheres a scope adds are wrapped in one `AND` group, so an `orWhere()` inside a scope only widens the scope and never the constraints around it. An ordering a scope adds is the table's base order, which [a sort replaces](/tables/sorting-and-pagination#understanding-the-base-query-order).
+
+The closure returns the builder it was given or nothing. Returning a different builder throws an `InvalidArgumentException` that names the closure. On a table fed by `records()` there is no query to narrow, so `modifyQueryUsing()` throws when the table is built. Apply the scope inside the `records()` closure instead.
+
+## Setting a heading and description
+
+A table can carry a heading, a description and a row of actions above everything else. Together they are the header region. The heading renders first, the description beneath it and the header actions beside them (or under them on a narrow screen). The toolbar with the search box and filters sits below the header region, and the rows below that.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->query(User::query())
+    ->heading('Workspace members')
+    ->description('Everyone who can sign in, with their role and status.')
+    ->headerActions([
+        Action::make('Invite member')
+            ->action(route('oriel-users.store', absolute: false))
+            ->modalHeading('Invite a member')
+            ->modalSubmitActionLabel('Send invite')
+            ->schema([
+                TextInput::make('name')->label('Name')->required(),
+                TextInput::make('email')->label('Email')->required(),
+                Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
+            ]),
+    ])
+    ->columns([
+        TextColumn::make('name'),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/overview/header.png" alt="Table header region with the heading Workspace members, a description and an Invite member button" />
+</Frame>
+
+Both the heading and the description accept a closure. A table that sets neither, and has no header actions, draws no header region. The region also draws on a table with no rows, above the empty state.
+
+### Choosing between header and toolbar actions
+
+`headerActions()` holds actions that read as the heading's own controls, such as Create or Invite. They act on the table as a whole and are always visible.
+
+`toolbarActions()` holds the actions that sit beside the search box and the filters, and it is where a bulk action goes. A bulk action appears only while rows are selected, and the header region never appears or disappears, so a bulk action in `headerActions()` throws an `InvalidArgumentException` that names `toolbarActions()`.
+
+A header action that needs the selection is a plain action that calls `accessSelectedRecords()`. It stays visible and is disabled while nothing is selected.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Archive selected')
+    ->action(route('oriel-projects.bulk-archive', absolute: false))
+    ->accessSelectedRecords()
+```
+
+### Placing the header actions
+
+By default the header actions sit at the trailing edge beside the heading on a wide screen and stack beneath it on a narrow one. You may keep them beneath the heading at every width by passing `HeaderActionsPosition::Bottom` as the second argument to `headerActions()`:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->headerActions([
+        Action::make('Invite member')->url('/members/invite'),
+    ], HeaderActionsPosition::Bottom)
+    ->records([])
+```
+
+You may pass the enum to `headerActionsPosition()` on its own as well. `HeaderActionsPosition::Adaptive` is the default behaviour.
+
+## Writing the empty state
+
+A table with no rows shows an empty state. `emptyStateHeading()` sets its heading and `emptyStateDescription()` the line beneath it.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->emptyStateHeading('No users yet')
+    ->emptyStateDescription('Seed the database to see the table in action.')
+    ->records([])
+```
+
+`emptyStateIcon()` draws an icon above the heading. There is no default icon, so a table shows none until you name one. `emptyStateActions()` places actions under the description, where the thing that fills an empty table belongs. They are ordinary `Action` components.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->emptyStateHeading('No members yet')
+    ->emptyStateIcon('inbox')
+    ->emptyStateActions([
+        Action::make('Invite a member')->url('/members/invite'),
+    ])
+    ->records([])
+```
+
+A table emptied by a search or a filter shows a different empty state, with a control that clears them. You cannot customise that one.
+
+## Adding columns to a declared set
+
+`columns()` replaces the whole set. `pushColumns()` appends to it, which suits a column that every table should carry.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->pushColumns([
+        TextColumn::make('due_date')->label('Due')->date('M j, Y'),
+    ])
+    ->records([])
+```
+
+To add a column to every table, call `pushColumns()` inside a `Table::configureUsing()` callback. The callback runs when `make()` is called, before the table's own `columns()`, and a later `columns()` call discards the pushed columns. A pushed column whose key matches a declared one throws, because a row holds one value per key. Each column's options are on [the columns overview](/tables/columns/overview).
+
+## Striping the rows
+
+`striped()` tints every second row, which makes a wide table easier to read. The first row is bare.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->query(Project::query())
+    ->striped()
+    ->columns([
+        TextColumn::make('name')->sortable()->searchable(),
+        TextColumn::make('status')->badge(),
+        TextColumn::make('budget')->sortable(),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/overview/striped.png" alt="Striped table of projects with every second row tinted" />
+</Frame>
+
+It accepts a closure, so you can stripe a table under a condition. When the table is grouped, the pattern restarts at each group header. Calling `striped()` on a table with layout columns throws an `InvalidArgumentException`, because layout columns draw no table rows.
+
+## Classing a row
+
+`recordClasses()` adds CSS classes to a row, decided per record. It accepts a string applied to every row, an array whose string keys are classes applied when their value is truthy, a closure returning either, or `null`.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->query(Project::query())
+    ->recordClasses(fn (Project $project): array => [
+        'font-medium' => $project->is_featured,
+        'opacity-70' => $project->status === 'done',
+    ])
+    ->columns([
+        TextColumn::make('name')->sortable()->searchable(),
+        TextColumn::make('status')->badge(),
+    ])
+```
+
+The closure receives the record, and the table resolves it to one class string on the server. The classes combine with the row's other styling: a striped row keeps its tint and a linked row keeps its pointer, and your classes are applied last.
+
+The class names must exist in your stylesheet. A class that appears only in PHP is invisible to Tailwind's content scan, so keep the names somewhere the scan reads or add them to your safelist.
+
+## Showing several tables on one page
+
+A table keeps its sort, search, filters, page and page size in the query string under bare keys such as `sort` and `page`. Two tables on one page would share them, so a page that serializes more than one table without an identity throws a `LogicException`. `queryStringIdentifier()` nests a table's state under its own name, so `?tasks[sort]=-due_date` sorts only the table named `tasks`.
+
+```php
+use App\Models\Project;
+use App\Models\Task;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->query(Project::query())
+    ->columns([
+        TextColumn::make('name'),
+    ]);
+
+Table::make('tasks')
+    ->queryStringIdentifier('tasks')
+    ->query(Task::query())
+    ->columns([
+        TextColumn::make('title'),
+    ]);
+```
+
+One table on a page may stay without an identity. Give every other one its own. An identifier must not be empty and must not contain brackets.
+
+## Acting on rows
+
+A table can carry actions as well as columns. A row action sits on each row and acts on that record. A toolbar action sits above the table: a bulk action acts on the selected rows, and a plain action such as a create button is always available. Both are registered with `toolbarActions()`.
+
+## Method reference
+
+### Data source
+
+- `make(?string $id = null)` Creates the table. The id is required.
+- `query(Builder $query)` Sets an Eloquent query as the data source.
+- `records(Closure|array $records)` Sets an array of rows, or a closure that returns a page of rows, as the data source.
+- `modifyQueryUsing(Closure $callback)` Adds a scope to the query.
+
+### Columns
+
+- `columns(array $columns)` Sets the table's columns, replacing any already declared.
+- `pushColumns(array $columns)` Appends columns to the declared set.
+
+### Header
+
+- `heading(Closure|string|null $heading)` Sets the table's heading.
+- `description(Closure|string|null $description)` Sets the line beneath the heading.
+- `headerActions(array $actions, HeaderActionsPosition|Closure|null $position = null)` Sets the actions beside the heading.
+- `headerActionsPosition(HeaderActionsPosition|Closure|null $position)` Sets where the header actions sit.
+
+### Empty state
+
+- `emptyStateHeading(Closure|string $heading)` Sets the empty state's heading.
+- `emptyStateDescription(Closure|string $description)` Sets the line beneath the empty state's heading.
+- `emptyStateIcon(Closure|string $icon)` Names the icon above the empty state's heading.
+- `emptyStateActions(array $actions)` Sets the actions under the empty state's description.
+
+### Rows
+
+- `striped(Closure|bool $condition = true)` Tints every second row.
+- `recordClasses(Closure|array|string|null $classes)` Adds CSS classes to a row.
+
+### Query string identity
+
+- `queryStringIdentifier(?string $identifier)` Nests the table's state in the query string under a name.
+
+Sorting and pagination methods are on [the sorting and pagination page](/tables/sorting-and-pagination#method-reference).
