@@ -103,7 +103,7 @@ use Oriel\Oriel\Imports\OrielImports;
 OrielImports::routes();
 ```
 
-The uploaded file is capped at 12 MB, the cap Filament inherits from Livewire. Change it with `oriel.imports.max_file_size`, in kilobytes. The upload route sits in your own middleware group, so put `throttle` there to bound how many files one reader parks, and schedule `oriel:prune-uploads` as [File upload](05-forms/13-file-upload.md) describes, since the package never schedules anything. A file that `maxRows()` refuses is deleted at once, as no retry could use it.
+The uploaded file is capped at 12 MB, the cap Filament inherits from Livewire. Change it with `oriel.imports.max_file_size`, in kilobytes. The upload route sits in your own middleware group, so put `throttle` there to bound how many files one reader parks, and schedule `oriel:prune-uploads` as [File upload](forms/file-upload.mdx) describes, since the package never schedules anything. A file that `maxRows()` refuses is deleted at once, as no retry could use it.
 
 ## When the import finishes
 

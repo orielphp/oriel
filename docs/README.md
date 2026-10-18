@@ -32,6 +32,14 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Date and time pickers](forms/date-time-pickers.mdx)
 - [Color picker](forms/color-picker.mdx)
 - [Hidden](forms/hidden.mdx)
+- [File upload](forms/file-upload.mdx)
+- [Rich editor](forms/rich-editor.mdx)
+- [Markdown editor](forms/markdown-editor.mdx)
+- [Slider](forms/slider.mdx)
+- [Country](forms/country.mdx)
+- [Currency](forms/currency.mdx)
+- [Phone](forms/phone.mdx)
+- [Morph-to select](forms/morph-to-select.mdx)
 - [Validation](forms/validation.mdx)
 - [Tables](tables/overview.mdx)
 - [Sorting and pagination](tables/sorting-and-pagination.mdx)
@@ -87,20 +95,12 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 ## Forms
 
 - [Select](05-forms/04-select.md)
-- [File upload](05-forms/13-file-upload.md)
 - [Repeater](05-forms/14-repeater.md)
 - [Builder](05-forms/15-builder.md)
 - [Reactivity](05-forms/16-reactivity.md)
-- [Markdown editor](05-forms/21-markdown-editor.md)
-- [Rich editor](05-forms/22-rich-editor.md)
 - [Saving without navigating](05-forms/23-saving-without-navigating.md)
-- [Country](05-forms/24-country.md)
-- [Currency](05-forms/25-currency.md)
-- [Phone](05-forms/26-phone.md)
 - [Field chrome: hints and extra content](05-forms/27-field-chrome.md)
-- [Morph-to select](05-forms/29-morph-to-select.md)
 - [Saving layout fields to a relationship](05-forms/30-relationship-containers.md)
-- [Slider](05-forms/31-slider.md)
 
 ## Tables
 

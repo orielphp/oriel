@@ -97,6 +97,7 @@ const openDialog = (label, after = async () => {}) => async (page) => {
     await page.evaluate(() => document.activeElement?.blur());
 };
 const stat = (label) => (page) => page.locator('[data-slot="stat"]').filter({ has: page.locator('[data-slot="stat-label"]', { hasText: label }) });
+const fieldset = (legend) => (page) => page.locator('fieldset').filter({ has: page.locator('legend', { hasText: legend }) });
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({
     has: page.locator('h1, h2, h3, h4', { hasText: new RegExp(`^\\s*${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }),
 });
@@ -1210,6 +1211,154 @@ const shots = [
             await listbox(page).waitFor({ state: 'hidden' });
             await page.evaluate(() => document.activeElement?.blur());
         },
+    },
+    {
+        file: 'forms/file-upload/contract',
+        path: '/oriel-gallery',
+        target: field('Contract'),
+        width: 560,
+    },
+    {
+        file: 'forms/file-upload/photos',
+        path: '/oriel-gallery',
+        target: field('Photos'),
+        width: 560,
+    },
+    {
+        file: 'forms/file-upload/avatar',
+        path: '/oriel-gallery',
+        target: field('Avatar'),
+        width: 560,
+    },
+    {
+        file: 'forms/file-upload/banner',
+        path: '/oriel-gallery',
+        target: field('Banner'),
+        width: 560,
+    },
+    {
+        file: 'forms/markdown-editor/plain',
+        path: '/oriel-projects/create',
+        target: field('Description'),
+    },
+    {
+        file: 'forms/markdown-editor/preview',
+        path: '/oriel-projects/create',
+        target: field('Description'),
+        steps: async (page) => {
+            await field('Description')(page).locator('.CodeMirror').click();
+            await page.keyboard.type('Try **bold** and a [link](https://laravel.com)');
+            await field('Description')(page).getByRole('tab', { name: 'Preview' }).or(field('Description')(page).getByRole('button', { name: 'Preview' })).first().click();
+            await field('Description')(page).locator('strong', { hasText: 'bold' }).waitFor();
+        },
+    },
+    {
+        file: 'forms/slider/plain',
+        path: '/oriel-slider',
+        target: field('Minimum rating'),
+        width: 560,
+    },
+    {
+        file: 'forms/slider/padding',
+        path: '/oriel-slider',
+        target: field('Distance from the centre'),
+        width: 560,
+    },
+    {
+        file: 'forms/slider/range',
+        path: '/oriel-slider',
+        target: field('Nightly budget'),
+        width: 560,
+    },
+    {
+        file: 'forms/slider/vertical',
+        path: '/oriel-slider',
+        target: field('Pool temperature'),
+        width: 560,
+    },
+    {
+        file: 'forms/rich-editor/plain',
+        path: '/oriel-projects/create',
+        target: field('Body'),
+    },
+    {
+        file: 'forms/rich-editor/toolbar',
+        path: '/oriel-rich-tail',
+        target: (page) => section('Editor')(page).locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: 'Body' }) }),
+        width: 720,
+    },
+    {
+        file: 'forms/rich-editor/displayed',
+        path: '/oriel-rich-tail',
+        target: inSection('Displayed', '[data-slot="card-content"]'),
+        width: 720,
+    },
+    {
+        file: 'forms/country/plain',
+        path: '/oriel-form',
+        target: field('Country'),
+        width: 560,
+    },
+    {
+        file: 'forms/country/searchable',
+        path: '/oriel-form',
+        target: (page) => [field('Country')(page), listbox(page)],
+        width: 560,
+        steps: async (page) => {
+            await field('Country')(page).getByRole('combobox').click();
+            await page.keyboard.type('new');
+            await listbox(page).getByRole('option', { name: 'New Zealand' }).waitFor();
+        },
+    },
+    {
+        file: 'forms/currency/plain',
+        path: '/oriel-form',
+        target: field('Monthly retainer'),
+        width: 560,
+        steps: async (page) => {
+            await field('Monthly retainer')(page).locator('input').first().fill('1234.5');
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/phone/plain',
+        path: '/oriel-form',
+        target: field('Phone'),
+        width: 560,
+        steps: async (page) => {
+            await field('Phone')(page).locator('[data-slot="phone-national"]').fill('21 123-4567');
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/morph-to-select/plain',
+        path: '/oriel-tasks/1/edit',
+        target: fieldset('Assigned to'),
+        width: 720,
+    },
+    {
+        file: 'forms/morph-to-select/search-open',
+        path: '/oriel-tasks/1/edit',
+        target: (page) => [fieldset('Assigned to')(page), listbox(page)],
+        width: 720,
+        steps: async (page) => {
+            await fieldset('Assigned to')(page).getByRole('combobox').last().click();
+            await page.keyboard.type('a');
+            await listbox(page).getByRole('option').filter({ hasNotText: 'Loading' }).first().waitFor();
+            await page.waitForLoadState('networkidle');
+        },
+    },
+    {
+        file: 'forms/morph-to-select/no-kind',
+        path: '/oriel-tasks-locked/create',
+        target: fieldset('Assigned to'),
+        width: 720,
+    },
+    {
+        file: 'forms/morph-to-select/locked-kind',
+        path: '/oriel-tasks-locked/1/edit',
+        target: fieldset('Assigned to'),
+        width: 720,
     },
 ];
 

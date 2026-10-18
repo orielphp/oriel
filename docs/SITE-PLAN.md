@@ -8,7 +8,7 @@ The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in 
 
 To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
 
-Batches 1, 5, 2, 7, 8, 10 and 11 are finished: sixty pages are live in `docs.json` (introduction, layout, forms, tables, actions, notifications, resources and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5, 2, 7, 8, 10, 11 and 3 are finished: sixty eight pages are live in `docs.json` (introduction, layout, forms, tables, actions, notifications, resources and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -58,14 +58,14 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `forms/date-time-pickers` | Date, date-time and time pickers, native or calendar, formats | 05-forms/08, 17, 18 | `/oriel-form` (call_at, follow_up_at open, reminder_at) | M | done |
 | `forms/color-picker` | Color picker | 05-forms/19-color-picker | `/oriel-form` | XS | done |
 | `forms/hidden` | Hidden field | 05-forms/20-hidden | none | XS | done |
-| `forms/file-upload` | File upload, the upload endpoint, images, editor, reordering | 05-forms/13-file-upload | `/oriel-gallery` | M | 3 |
-| `forms/rich-editor` | Rich editor, toolbar, attachments, merge tags, safe display | 05-forms/22-rich-editor | `/oriel-rich-tail` | M | 3 |
-| `forms/markdown-editor` | Markdown editor, preview, attachments | 05-forms/21-markdown-editor | `/oriel-projects/create`; MISSING 6 | S | 3 |
-| `forms/slider` | Slider, range, steps, pips | 05-forms/31-slider | `/oriel-slider` | S | 3 |
-| `forms/country` | Country select | 05-forms/24-country | `/oriel-form` | XS | 3 |
-| `forms/currency` | Currency input | 05-forms/25-currency | `/oriel-form` | XS | 3 |
-| `forms/phone` | Phone with country picker | 05-forms/26-phone | `/oriel-form` | XS | 3 |
-| `forms/morph-to-select` | Morph-to select | 05-forms/29-morph-to-select | `/oriel-tasks/{record}/edit` | S | 3 |
+| `forms/file-upload` | File upload, the upload endpoint, images, editor, reordering | 05-forms/13-file-upload | `/oriel-gallery` | M | done |
+| `forms/rich-editor` | Rich editor, toolbar, attachments, merge tags, safe display | 05-forms/22-rich-editor | `/oriel-rich-tail` | M | done |
+| `forms/markdown-editor` | Markdown editor, preview, attachments | 05-forms/21-markdown-editor | `/oriel-projects/create`; MISSING 6 | S | done |
+| `forms/slider` | Slider, range, steps, pips | 05-forms/31-slider | `/oriel-slider` | S | done |
+| `forms/country` | Country select | 05-forms/24-country | `/oriel-form` | XS | done |
+| `forms/currency` | Currency input | 05-forms/25-currency | `/oriel-form` | XS | done |
+| `forms/phone` | Phone with country picker | 05-forms/26-phone | `/oriel-form` | XS | done |
+| `forms/morph-to-select` | Morph-to select | 05-forms/29-morph-to-select | `/oriel-tasks/{record}/edit` | S | done |
 | `forms/repeater` | Repeater, simple and table modes, item actions, relationships | 05-forms/14-repeater | `/oriel-projects/create`; MISSING 6 | M | 4 |
 | `forms/builder` | Builder blocks | 05-forms/15-builder | `/oriel-projects/create`; MISSING 6 | M | 4 |
 | `forms/modal-table-select` | Picking records from a table in a modal | 05-forms/04-select (modal table select part) | `/oriel-table-select` | S | 4 |
@@ -173,7 +173,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `advanced/extra-attributes` | Extra HTML attributes | 22-extra-attributes | none | S | 13 |
 | `advanced/configuration` | Global configuration | 11-global-configuration | none | XS | 13 |
 | `advanced/localization` | Translating chrome strings | 12-localization | none | XS | 13 |
-| `advanced/testing` | Testing schemas and pages | 25-testing-schemas | none | S | 13 |
+| `advanced/testing` | Testing schemas and pages; links the fake content generators documented on the rich and markdown editor pages | 25-testing-schemas | none | S | 13 |
 | `advanced/wire-protocol` | The envelope, node shape, reserved names, changelog (appendix) | 26-the-wire-protocol, 03-rendering-schemas | none | S | done (moved into batch 1) |
 
 ### Release notes
@@ -245,7 +245,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 8 (done) | Table interaction: editable columns, column groups, search, filters, filter layout, query builder, row and bulk actions (8) | 4 M, 4 S | Completes tables for real use. |
 | 10 (done) | Actions and notifications (8) | 3 M, 5 S | Needed before resources. |
 | 11 (done) | Resources and relation managers (8) | 3 M, 5 S | Ties forms, tables and actions together. |
-| 3 | Rich fields (8) | 2 M, 3 S, 3 XS | Heavier fields, fewer users. |
+| 3 (done) | Rich fields (8) | 2 M, 3 S, 3 XS | Heavier fields, fewer users. |
 | 4 | Repeater, builder, modal table select, relationships, saving in place, reactivity (6) | 3 M, 3 S | Depends on the forms overview and validation. |
 | 6 | Display primitives and infolists (7) | 4 S, 3 XS | Small pages, fast batch. |
 | 9 | Table depth and saved views (10) | 1 M, 8 S, 1 XS | Less common table features. |
@@ -265,6 +265,9 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 - `TagsInput` accepts the six affix setters and the PHP tests list it as an affix consumer, but `OrielTagsInput.vue` draws none of them, so an affix on a tags input is silently dropped. The tags input page leaves the affixes out until the renderer draws them or the setters go.
 - `tests/TableRowChromeTest.php` names a test "leaves a per-action setter free to override" for `modifyUngroupedRecordActionsUsing()`, but it asserts only the modifier's color. Running the code shows the modifier runs after the action is built and overrides the action's own setters; the row actions page states the real order, and the test's name overstates what it checks.
 - `07-notifications.md` (now deleted) left a comment pointer in the playground's `app/Support/DemoNotifiable.php`; the playground was read only for this work, so that comment still names the old page.
+- `FileUpload::minFiles()` reaches the renderer but `OrielFileUpload.vue` never reads it, so it is not enforced in the browser; the file upload page says to use `min` in the form request. `upload.preview_ttl` is read by `Upload` but missing from `config/oriel.php`.
+- `Country` labels follow PHP's default `Locale`, not Laravel's app locale; the country page says so and shows passing a locale to `make()`.
+- The rich and markdown editors accept `maxLength()` and `minLength()` (rules under composition) but do not stop typing in the browser.
 - The legacy resources page suggested a `DeleteAction` in an edit page header; it throws there (it declares `hiddenForRecord()`). The creating and editing page shows a plain confirming `Action` instead. The legacy relation managers page passed `getQueryStringIdentifier()` straight to `Region::make()`, which throws for a camel case relationship name such as `workItems`; the site page documents the override.
 - The legacy actions and modals pages described an action icon, size and tooltip, a modal icon and alignment, and a cancel label on form modals. None exists in the code; the site pages leave them out.
 - `10-tables/03-searching-and-filtering.md` said the filter form's reset clears filters only. It also clears the search and the per column searches; only the chip row's clear all is filters only.

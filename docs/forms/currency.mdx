@@ -1,0 +1,117 @@
+---
+title: "Currency"
+description: "A money input that formats the amount as the user types and submits a plain decimal string in major units."
+---
+
+The currency field collects a monetary amount. The user sees it formatted, such as `$1,234.50`, and your server receives a plain decimal string, `1234.50`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Currency;
+
+Currency::make('retainer')
+    ->label('Monthly retainer')
+    ->currency('NZD')
+    ->locale('en-NZ')
+    ->helperText('Formatted as you type; submitted as a plain decimal.')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/currency/plain.png" alt="Currency field labelled Monthly retainer showing $1,234.50 with helper text below" />
+  <img className="hidden dark:block" src="/images/forms/currency/plain-dark.png" alt="Currency field labelled Monthly retainer showing $1,234.50 with helper text below" />
+</Frame>
+
+The argument to `make()` is the field's name. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview).
+
+## Understanding the submitted value
+
+The field displays one string and submits a different one.
+
+| | |
+| --- | --- |
+| What the user sees | `$1,234.50` |
+| What the request carries | `1234.50` |
+
+The submitted value is a decimal string in major units. It is a string so the amount never passes through a float, and it is in major units because that is what the user typed. Oriel converts nothing on the way in: a stored `1234.50` that the user never touches comes back as exactly `1234.50`, trailing zero included.
+
+Validate the amount in your form request. The `decimal` rule keeps the precision in check, and with `numeric` it rejects a formatted value such as `1,234.50` with a 422 instead of letting it be cast to `1`.
+
+```php
+public function rules(): array
+{
+    return [
+        'retainer' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
+    ];
+}
+```
+
+If your application stores minor units such as cents, convert the string yourself when you save.
+
+## Choosing the currency
+
+You may set the currency using `currency()` with an ISO 4217 code. The code is configuration, never a second submitted value, so the field still submits one amount. It defaults to `USD`, and a value that is not three uppercase letters throws.
+
+You may format the amount for a locale using `locale()`. Without it, the field uses the page's own locale. The browser derives the symbol, its position, the separators and the number of decimals from the code and locale, so `JPY` gets no decimals, `USD` two and `BHD` three.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Currency;
+
+Currency::make('price')
+    ->currency('JPY')
+    ->locale('ja-JP')
+```
+
+## Setting the decimal places
+
+You may override the precision the currency implies using `decimalPlaces()`. It accepts 0 to 4.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Currency;
+
+Currency::make('rate')
+    ->currency('USD')
+    ->decimalPlaces(4)
+```
+
+## Allowing negative amounts
+
+By default the user cannot enter a negative amount. You may allow negatives, for refunds and adjustments, using `allowNegative()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Currency;
+
+Currency::make('adjustment')
+    ->label('Adjustment')
+    ->allowNegative()
+```
+
+## Setting a default amount
+
+You may pass `default()` a string, an integer or a float. A string is used as written. A number is converted to its decimal string, so a model attribute cast to `decimal:2` (a string) and a plain column (a float) behave the same.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Currency;
+
+Currency::make('retainer')
+    ->currency('NZD')
+    ->default('1234.50')
+```
+
+## Installing the formatting library
+
+The live formatting comes from `vue-currency-input`, an optional peer dependency of `@oriel/vue3`. Install it in the application that renders a currency field.
+
+```bash
+npm install vue-currency-input
+```
+
+It loads only on pages that contain a currency field. Without it the field still works as a plain decimal input with the same submitted value, but it does not group digits or add the symbol as the user types.
+
+## Method reference
+
+- `currency(string|Closure $currency)` ISO 4217 code, `USD` by default.
+- `locale(string|Closure $locale)` Locale used to format the amount.
+- `decimalPlaces(int|Closure $places)` Override the currency's precision, from 0 to 4.
+- `allowNegative(bool|Closure $condition = true)` Accept negative amounts.
+- `default(string|int|float|Closure $default)` Amount shown before the user types.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).
