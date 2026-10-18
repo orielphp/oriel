@@ -1,0 +1,254 @@
+# Documentation site plan
+
+The plan for Oriel's Mintlify site: the navigation tree, the screenshot pipeline, the guard and the batches. The navigation tree and the trim verdicts in [the inventory](SITE-INVENTORY.md) await the maintainer's election. The tone rules live in [the tone guide](STYLE.md).
+
+## Where things stand
+
+The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in folders that mirror the navigation (`forms/text-input.mdx`), images under `docs/images/`. `.mintignore` excludes every `.md` file, `adr/`, `bin/` and the generated parity HTML, so the legacy pages, the instruments and the decision records are never published, indexed or reachable by URL. Mintlify serves `llms.txt` and its MCP server from the published pages automatically.
+
+Two pages are finished: [Getting started](introduction/getting-started.mdx) and [Text input](forms/text-input.mdx). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+
+## Navigation tree
+
+Size is the writing effort: XS under an hour of source, S one sitting, M a long page or a page assembled from several sources. Screenshots name the playground page that supplies them, or a MISSING entry from [the list below](#missing-demo-pages). Sources are paths under `docs/`.
+
+### Introduction
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `introduction/overview` | What Oriel is, when to use it, how the PHP and Vue halves fit | 01-introduction, 03-rendering-schemas | none | S | 1 |
+| `introduction/getting-started` | Install both packages, render the first page | 02-installation, 03-rendering-schemas, 15-pages | `/oriel-check` (DONE; MISSING 10 for a matching page) | S | done |
+
+### Schemas
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `schemas/overview` | Composing components, visibility, operations, keys | 13-closures (visible/hidden), 16-resources (operations) | none | S | 5 |
+| `schemas/section` | Section: heading, description, icon, collapsible, aside, footer, header actions | 04-components/02-section | `/oriel-container-chrome`, `/oriel-check`; MISSING 3 for the plain set | S | 5 |
+| `schemas/grid` | Grid columns, responsive breakpoints, column span and start | 04-components/06-grid | `/oriel-dashboard`; MISSING 4 | S | 5 |
+| `schemas/flex` | Flex rows, grow, alignment, reflow | 04-components/09-flex | `/oriel-fused-group`; MISSING 4 | S | 5 |
+| `schemas/fieldset` | Fieldset grouping | 04-components/07-fieldset | `/oriel-team-membership` | XS | 5 |
+| `schemas/tabs` | Tabs, icons, badges, persisted tab | 04-components/08-tabs | `/oriel-profile` | S | 5 |
+| `schemas/wizard` | Wizard steps, step validation, skippable, submit | 04-components/10-wizard | `/oriel-wizard`; MISSING 5 | M | 5 |
+| `schemas/fused-group` | Fields fused into one control | 05-forms/32-fused-group | `/oriel-fused-group` | S | 5 |
+| `schemas/stack` | Vertical stack and gap | 04-components/01-stack | `/oriel-check` | XS | 5 |
+| `schemas/text-heading-badge` | Text, heading and badge display primitives | 04-components/03, 04, 05 | `/oriel-check` | S | 5 |
+| `schemas/callout` | Callout tones and actions | 04-components/11-callout | `/oriel-container-chrome` | XS | 6 |
+| `schemas/empty-state` | Empty state with icon and actions | 04-components/12-empty-state | MISSING 1 | XS | 6 |
+| `schemas/icon-image-list` | Icon, image and unordered list | 04-components/13-primes | MISSING 3 | XS | 6 |
+
+### Forms
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `forms/overview` | Form, submit, field basics shared by every field (label, placeholder, helper text, hint, default, required, disabled, inline label, extra content) | 05-forms/01-getting-started, 05-forms/27-field-chrome | `/oriel-form`, `/oriel-inline-label` | M | 1 |
+| `forms/text-input` | Text input | 05-forms/02-text-input | `/oriel-form` (DONE) | S | done |
+| `forms/textarea` | Textarea, rows, autosize | 05-forms/03-textarea | `/oriel-form` | XS | 1 |
+| `forms/select` | Select: options, multiple, searchable, relationships, async options, create option | 05-forms/04-select | `/oriel-form` (topic, country, labels open) | M | 1 |
+| `forms/checkbox` | Checkbox | 05-forms/05-checkbox | `/oriel-form` | XS | 1 |
+| `forms/toggle` | Toggle with icons and colors | 05-forms/06-toggle | `/oriel-form` | XS | 1 |
+| `forms/validation` | Form requests, composing rules from the schema, live validation, errors | 05-forms/07-validation | `/oriel-form` (empty submit) | M | 1 |
+| `forms/checkbox-list` | Checkbox list, columns, searchable, bulk toggle | 05-forms/10-checkbox-list | `/oriel-profile` | S | 2 |
+| `forms/radio` | Radio, inline, descriptions | 05-forms/09-radio | `/oriel-profile` | S | 2 |
+| `forms/toggle-buttons` | Toggle buttons, icons, colors, multiple | 05-forms/28-toggle-buttons | `/oriel-profile` | S | 2 |
+| `forms/tags-input` | Tags input, suggestions, separator | 05-forms/11-tags-input | `/oriel-profile` | S | 2 |
+| `forms/key-value` | Key value editor | 05-forms/12-key-value | `/oriel-profile` | S | 2 |
+| `forms/date-time-pickers` | Date, date-time and time pickers, native or calendar, formats | 05-forms/08, 17, 18 | `/oriel-form` (call_at, follow_up_at open, reminder_at) | M | 2 |
+| `forms/color-picker` | Color picker | 05-forms/19-color-picker | `/oriel-form` | XS | 2 |
+| `forms/hidden` | Hidden field | 05-forms/20-hidden | none | XS | 2 |
+| `forms/file-upload` | File upload, the upload endpoint, images, editor, reordering | 05-forms/13-file-upload | `/oriel-gallery` | M | 3 |
+| `forms/rich-editor` | Rich editor, toolbar, attachments, merge tags, safe display | 05-forms/22-rich-editor | `/oriel-rich-tail` | M | 3 |
+| `forms/markdown-editor` | Markdown editor, preview, attachments | 05-forms/21-markdown-editor | `/oriel-projects/create`; MISSING 6 | S | 3 |
+| `forms/slider` | Slider, range, steps, pips | 05-forms/31-slider | `/oriel-slider` | S | 3 |
+| `forms/country` | Country select | 05-forms/24-country | `/oriel-form` | XS | 3 |
+| `forms/currency` | Currency input | 05-forms/25-currency | `/oriel-form` | XS | 3 |
+| `forms/phone` | Phone with country picker | 05-forms/26-phone | `/oriel-form` | XS | 3 |
+| `forms/morph-to-select` | Morph-to select | 05-forms/29-morph-to-select | `/oriel-tasks/{record}/edit` | S | 3 |
+| `forms/repeater` | Repeater, simple and table modes, item actions, relationships | 05-forms/14-repeater | `/oriel-projects/create`; MISSING 6 | M | 4 |
+| `forms/builder` | Builder blocks | 05-forms/15-builder | `/oriel-projects/create`; MISSING 6 | M | 4 |
+| `forms/modal-table-select` | Picking records from a table in a modal | 05-forms/04-select (modal table select part) | `/oriel-table-select` | S | 4 |
+| `forms/relationships` | Saving layout containers to relationships | 05-forms/30-relationship-containers | `/oriel-relationship` | S | 4 |
+| `forms/saving-without-navigating` | Saving a form in place | 05-forms/23-saving-without-navigating | `/oriel-workspace-settings` | S | 4 |
+
+### Tables
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `tables/overview` | A table page: data source, columns, header actions, empty state, striping | 10-tables/01-getting-started | `/oriel-projects`; MISSING 1 | M | 7 |
+| `tables/sorting-and-pagination` | Default sort, sort expressions, page sizes, simple and cursor pagination | 10-tables/01-getting-started | `/oriel-pagination` | S | 7 |
+| `tables/columns/overview` | Columns: labels, paths, sortable, searchable, visibility, width, alignment, links | 10-tables/02-columns | `/oriel-projects` | M | 7 |
+| `tables/columns/text` | Text column: formatting, badges, colors, limits, tooltips, sanitized HTML | 10-tables/02-columns | `/oriel-users`; MISSING 7 | M | 7 |
+| `tables/columns/icon` | Icon column | 10-tables/02-columns | `/oriel-users` | S | 7 |
+| `tables/columns/image` | Image column, stacked, circular | 10-tables/02-columns | `/oriel-users` | S | 7 |
+| `tables/columns/color` | Color column | 10-tables/02-columns | `/oriel-projects` | XS | 7 |
+| `tables/columns/relationships` | Relationship paths and aggregates | 10-tables/02-columns | `/oriel-projects` | S | 7 |
+| `tables/columns/editable` | Toggle, checkbox, select and text input columns, server side edits | 10-tables/02-columns | `/oriel-select-cells`, `/oriel-projects` | M | 8 |
+| `tables/columns/groups` | Column groups | 10-tables/02-columns | `/oriel-column-groups` | S | 8 |
+| `tables/search` | Global and per column search | 10-tables/03-searching-and-filtering | `/oriel-users` | S | 8 |
+| `tables/filters/overview` | Select, ternary and custom filters, defaults, indicators | 10-tables/03-searching-and-filtering | `/oriel-users` | M | 8 |
+| `tables/filters/layout` | Filter placement, form columns, buttons | 10-tables/03-searching-and-filtering | `/oriel-filter-placement` | S | 8 |
+| `tables/filters/query-builder` | Query builder constraints and groups | 10-tables/09-query-builder | `/oriel-query-builder` | M | 8 |
+| `tables/actions/row` | Row actions, record URLs | 10-tables/04-row-actions | `/oriel-users` | S | 8 |
+| `tables/actions/bulk` | Bulk actions, selection, select all matching, handling the request | 10-tables/05-bulk-actions | `/oriel-users` | M | 8 |
+| `tables/columns/manager` | Column manager, toggling and reordering columns | 10-tables/06-column-manager | `/oriel-users` | S | 9 |
+| `tables/summaries` | Column summaries | 10-tables/07-summaries | `/oriel-group-report` | S | 9 |
+| `tables/layout` | Split, stack and panel layouts | 10-tables/08-layout-columns | `/oriel-responsive-cards`, `/oriel-notifications` | S | 9 |
+| `tables/responsive` | Responsive collapse | 10-tables/15-responsive-tables | `/oriel-responsive` | XS | 9 |
+| `tables/grouping` | Grouping rows, collapsible groups, group summaries | 10-tables/11-grouping | `/oriel-group-report` | M | 9 |
+| `tables/reordering` | Reordering records | 10-tables/10-record-reordering | `/oriel-users` | S | 9 |
+| `tables/soft-deletes` | Trashed filter and soft delete actions | 10-tables/13-soft-deletes | `/oriel-projects` | S | 9 |
+| `tables/custom-data` | Tables over a closure instead of a query | 10-tables/14-custom-data | `/oriel-custom-data` | S | 9 |
+| `tables/deferred-loading` | Loading records after first paint | 21-deferred-regions (deferLoading part) | `/oriel-defer-loading` | S | 9 |
+
+### Infolists
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `infolists/overview` | Infolists, layout, inline labels | 17-infolists | `/oriel-projects/{record}` | S | 6 |
+| `infolists/text-entry` | Text entry: formatting, lists, badges, links | 17-infolists | `/oriel-projects/{record}` | S | 6 |
+| `infolists/entries` | Icon, image, color, key value and code entries | 17-infolists, 04-components/13-primes | `/oriel-projects/{record}` | S | 6 |
+| `infolists/repeatable-entry` | Repeatable entry, table mode | 17-infolists | `/oriel-projects/{record}` | S | 6 |
+
+### Actions
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `actions/overview` | Actions: URL or handler, color, icon, badge, confirmation, authorization, keyboard shortcuts, arguments | 06-actions | `/oriel-actions` | M | 10 |
+| `actions/modals` | Modal forms and content, slide-overs, footer, dismissal, prefill | 14-modals-and-effects | `/oriel-actions` | M | 10 |
+| `actions/groups` | Action groups and submenus | 06-actions | `/oriel-users` | S | 10 |
+| `actions/multi-step-and-nested` | Multi-step modals, chained and nested actions | 14-modals-and-effects | `/oriel-actions`, `/oriel-parent-data` | S | 10 |
+| `actions/effects` | Close, open and refresh effects, events | 14-modals-and-effects | none | S | 10 |
+| `actions/prebuilt` | Create, edit, delete, replicate and restore actions | 06-actions, 16-resources | `/oriel-projects` | S | 10 |
+
+### Resources
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `resources/overview` | Resource anatomy, routes, form requests | 16-resources | `/oriel-projects` | M | 11 |
+| `resources/listing` | The list page, header actions, widgets above the table | 16-resources | `/oriel-projects` | S | 11 |
+| `resources/creating-and-editing` | Create and edit pages, hooks, fill | 16-resources | `/oriel-projects/create`, `/oriel-projects/{record}/edit` | S | 11 |
+| `resources/viewing` | The view page, infolist, record navigation | 16-resources | `/oriel-projects/{record}` | S | 11 |
+| `resources/authorization-and-tenancy` | Policies, tenancy, scoping | 16-resources | none | S | 11 |
+| `resources/nested` | Nested resources | 16-resources | `/oriel-projects/{project}/work-items` | S | 11 |
+| `resources/relation-managers` | Relation managers: declaring, placing, owner record, read only | 18-relation-managers | `/oriel-projects/{record}/edit` | M | 11 |
+| `resources/relation-managers/attaching` | Attach, detach, associate, dissociate, pivot fields | 18-relation-managers | `/oriel-projects/{record}/edit` (Collaborators) | M | 11 |
+
+### Pages and navigation
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `pages/overview` | Page classes, routes, titles, extra props, hand wired controllers | 15-pages, 03-rendering-schemas | none | S | 12 |
+| `pages/regions` | Regions that reload on their own | 15-pages | `/oriel-projects/{record}/edit` | S | 12 |
+
+### Widgets
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `widgets/stats` | Stat widgets, trends, polling | 20-widgets | `/oriel-dashboard` | S | 12 |
+| `widgets/charts` | Chart widgets | 20-widgets | `/oriel-dashboard` | S | 12 |
+| `widgets/dashboards` | Building a dashboard page | 20-widgets | `/oriel-dashboard` | S | 12 |
+
+### Notifications
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `notifications/overview` | Sending toasts: status, body, icon, actions, duration, placement | 07-notifications | `/oriel-actions`; MISSING 2 | M | 10 |
+| `notifications/database` | Database notifications and the reader table | 07-notifications | `/oriel-notifications` | S | 10 |
+
+### Advanced
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `advanced/closures` | Where closures are accepted and what they receive | 13-closures | none | S | 13 |
+| `advanced/reactivity` | live(), dependent fields, afterStateUpdated, conditional rules | 05-forms/16-reactivity | `/oriel-reactive` | M | 4 |
+| `advanced/deferred-regions` | Deferring parts of a page | 21-deferred-regions | `/oriel-deferred` | S | 13 |
+| `advanced/saved-views` | Saved table views | 10-tables/12-saved-views | `/oriel-users` | S | 9 |
+| `advanced/imports` | Importing records | 24-imports | `/oriel-projects`; MISSING 8 | S | 13 |
+| `advanced/exports` | Exporting records | 23-exports | `/oriel-projects`; MISSING 8 | S | 13 |
+| `advanced/global-search` | Global search setup, field, results and result actions | 19-global-search | any page (header search) | M | 12 |
+| `advanced/theming` | The stylesheet, tokens, dark mode | 08-theming | `/oriel-form` light and dark | S | 13 |
+| `advanced/extending` | Custom components and custom fields | 09-extending | `/oriel-check` (application owned components) | M | 13 |
+| `advanced/extra-attributes` | Extra HTML attributes | 22-extra-attributes | none | S | 13 |
+| `advanced/configuration` | Global configuration | 11-global-configuration | none | XS | 13 |
+| `advanced/localization` | Translating chrome strings | 12-localization | none | XS | 13 |
+| `advanced/testing` | Testing schemas and pages | 25-testing-schemas | none | S | 13 |
+| `advanced/wire-protocol` | The envelope, node shape, reserved names, changelog (appendix) | 26-the-wire-protocol, 03-rendering-schemas | none | S | 14 |
+
+### Release notes
+
+| Page | Purpose | Sources | Screenshots | Size | Batch |
+|---|---|---|---|---|---|
+| `releases/1-0` | What 1.0 contains, upgrading | releases/1.0 (rewritten with no decision record references) | none | S | 14, held until the maintainer tags |
+
+`releases/tag-gate.md` is a maintainer runbook and is not site content.
+
+## Screenshot pipeline
+
+`node docs/bin/screenshots.mjs [prefix]` regenerates every image, or those whose file starts with the prefix.
+
+- Source: the playground's existing pages, served by `artisan serve --no-reload` against a temporary copy of `database/database.sqlite`. Sessions, cache and any request a shot makes land in the copy. The script reads the real database's hash before and after and fails if it changed.
+- Browser: the playground's own Playwright (no new dependency), Chromium, a fixed 1280 by 900 window, device scale 2, light color scheme, reduced motion, the `appearance=light` cookie and local storage key, animations and transitions zeroed, the caret hidden, fonts awaited.
+- Framing: each shot names a playground path, a target element and optional steps. The script marks the target, makes everything else on the page invisible, optionally pins the target's width (560 for fields, 720 for sections) so text stays near its real size in the docs column, and clips to the target plus 24 pixels.
+- Output: `docs/images/<page path>/<state>.png`, committed. Same page, same bytes: three consecutive runs produced identical hashes.
+- Determinism limits: relative dates (`since()`, `diffForHumans()`) and `now()` based seed values on `/oriel-users`, `/oriel-projects/{record}` and `/oriel-notifications` drift with the clock, and the dashboard stats poll. Shots of those pages need a mask option (blank the element before capture) or MISSING 9. None of the current shots touch them.
+- Dark variants: a shot may set the color scheme to dark only on the theming page.
+- Built assets: the playground's `public/build` is used as is. After a renderer change, rebuild the playground before regenerating.
+
+## Missing demo pages
+
+Filed for the playground. Each is small on its own; together they argue for one docs only route group with fixed data and no async work.
+
+1. Table with no rows and an empty state component (S).
+2. Notification gallery: success, warning, danger, info, with actions, persistent (S).
+3. Section and primitive variants in the plain set: collapsible, collapsed, aside, icon, description; icon, image and unordered list (S).
+4. Grid and flex with responsive columns at a glance (S).
+5. A single wizard in its first step (S).
+6. Minimal repeater, builder and markdown editor forms, outside the long project form (S).
+7. Text column catalogue: badge, icon, description, copyable, tooltip, limit, color (M).
+8. Finished import and export states: progress, failed rows, completion notification (M; needs a seeded export row in the copy).
+9. Relative date pages with a frozen clock, or a mask option in the pipeline (S).
+10. A getting started page whose code matches the docs example exactly (S). The current shot uses `/oriel-check`, and the docs example reproduces that section literally.
+
+## Agent readability
+
+Every page carries a `description` in its frontmatter and opens with a summary paragraph, so search, `llms.txt` and an agent reading one page in isolation get the gist first. Code blocks are complete: imports at the top, executed by the snippet runner. Reference pages end with a method reference of signatures. Every image has alt text and nothing depends on an image alone. All of this is enforced by the guard except the prose itself.
+
+## The guard
+
+`docs/bin/check` runs `tests/DocsSiteTest.php`, `tests/DocsSnippetsTest.php` and `mint broken-links`. `DocsSiteTest` asserts:
+
+- every navigation entry in `docs.json` resolves to an `.mdx` file;
+- every `.mdx` file is in the navigation, so no page is published unlisted;
+- `.mintignore` keeps `*.md` and `adr/` out of the site;
+- every page has a `title`, a `description` and an opening summary paragraph;
+- no page and not `docs.json` contains `ADR-` or a link into `adr/`;
+- every imported `Oriel\` class exists, and no PHP block is indented where the snippet runner would miss it;
+- every referenced image exists and every `<img>` has alt text.
+
+`DocsSnippetsTest` now runs site pages alongside the legacy pages and accepts a file title on a PHP fence.
+
+## Batches
+
+| Batch | Pages | Size | Why here |
+|---|---|---|---|
+| 1 | Overview, forms overview, validation, textarea, select, checkbox, toggle (7) | 3 M, 1 S, 3 XS | The first things a new user writes. The forms overview takes the field basics every field page then links to. |
+| 5 | Layout: schemas overview, section, grid, flex, fieldset, tabs, wizard, fused group, stack, text heading badge (10) | 1 M, 7 S, 2 XS | Every later example nests in these. |
+| 2 | Choice and structured fields (8) | 1 M, 5 S, 2 XS | Completes the common fields. |
+| 7 | Tables core: overview, sorting and pagination, columns overview, text, icon, image, color, relationships (8) | 3 M, 4 S, 1 XS | The second most used surface. |
+| 8 | Table interaction: editable columns, column groups, search, filters, filter layout, query builder, row and bulk actions (8) | 4 M, 4 S | Completes tables for real use. |
+| 10 | Actions and notifications (8) | 3 M, 5 S | Needed before resources. |
+| 11 | Resources and relation managers (8) | 3 M, 5 S | Ties forms, tables and actions together. |
+| 3 | Rich fields (8) | 2 M, 3 S, 3 XS | Heavier fields, fewer users. |
+| 4 | Repeater, builder, modal table select, relationships, saving in place, reactivity (6) | 3 M, 3 S | Depends on the forms overview and validation. |
+| 6 | Display primitives and infolists (7) | 4 S, 3 XS | Small pages, fast batch. |
+| 9 | Table depth and saved views (10) | 1 M, 8 S, 1 XS | Less common table features. |
+| 12 | Pages, regions, widgets, global search (6) | 1 M, 5 S | Shell level features. |
+| 13 | Advanced (10) | 1 M, 7 S, 2 XS | Reference material for experienced users. |
+| 14 | Wire protocol appendix, release notes (2) | 2 S | Release notes wait for the tag. |
+
+Each batch regenerates its screenshots through the pipeline, files any missing demo it needs, and runs `docs/bin/check`.
+
+## Defects found in the reference pages
+
+- `03-rendering-schemas.md` says production renders nothing for an unknown component type. The renderer draws a short notice (`OrielNodeRenderer.ts`). The site page states the current behaviour.
+- `05-forms/02-text-input.md` says `required()` and `maxLength()` are visual or browser only. Under schema composition they are rule sources (`05-forms/07-validation.md`). The site page states both.
