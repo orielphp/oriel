@@ -85,7 +85,7 @@ it('imports only classes that exist and indents no php block', function (string 
     preg_match_all('/^```php.*?\n(.*?)^```/ms', $source, $blocks);
     preg_match_all('/use (Oriel\\\\[A-Za-z0-9\\\\]+);/', implode("\n", $blocks[1]), $imports);
 
-    expect(array_values(array_filter($imports[1], static fn (string $class): bool => ! class_exists($class))))->toBe([])
+    expect(array_values(array_filter($imports[1], static fn (string $name): bool => ! class_exists($name) && ! interface_exists($name) && ! trait_exists($name) && ! enum_exists($name))))->toBe([])
         ->and(preg_match('/^[ \t]+```php/m', $source))->toBe(0, "{$page} indents a php block, which the snippet runner would skip");
 })->with(sitePages());
 
