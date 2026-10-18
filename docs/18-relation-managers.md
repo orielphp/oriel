@@ -199,7 +199,7 @@ class EditProject extends EditRecord
 }
 ```
 
-That works inside a [Section](04-components/02-section.md), a [Tab](04-components/08-tabs.md), a [Grid](04-components/06-grid.md) column, or straight into a page's content. To put one below a resource's edit form, subclass the shipped Edit page and append to `content()`, then point `getPages()` at your subclass.
+That works inside a [Section](schemas/section.mdx), a [Tab](schemas/tabs.mdx), a [Grid](schemas/grid.mdx) column, or straight into a page's content. To put one below a resource's edit form, subclass the shipped Edit page and append to `content()`, then point `getPages()` at your subclass.
 
 Filament auto-places relation managers below the form and only lets you move them by overriding the page's `content()` wholesale. Oriel skips the auto-placement and keeps the override, which is strictly more flexible; the cost is that a manager you declare but never place renders nothing.
 

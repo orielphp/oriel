@@ -1,0 +1,103 @@
+---
+title: "Fieldset"
+description: "A labelled, bordered group for related fields, with a two column layout by default."
+---
+
+A fieldset groups related fields inside a labelled border. It renders as a real `<fieldset>` with a `<legend>`, so assistive technology announces the grouping, and it lays its children out in two columns by default.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fieldset;
+
+Fieldset::make('Address')
+    ->schema([
+        TextInput::make('street')->label('Street'),
+        TextInput::make('city')->label('City'),
+    ])
+```
+
+## Setting the label
+
+Pass the label to `make()`, or set it later using `label()`. The label is drawn in the border as the legend. When you omit it, the fieldset renders as a plain bordered group.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fieldset;
+
+Fieldset::make('Team')
+    ->schema([
+        TextInput::make('name')
+            ->label('Team name')
+            ->maxLength(120)
+            ->helperText('Leave it empty to leave the team. "Everyone" and "Admins" are reserved.'),
+    ])
+```
+
+<Frame>
+  <img src="/images/schemas/fieldset/label.png" alt="Fieldset labelled Team in a bordered group holding one text input with helper text" />
+</Frame>
+
+The legend cannot be hidden: `hiddenLabel()` throws on a fieldset.
+
+## Changing the columns
+
+You may change the two column default using `columns()`, which takes the same integer and breakpoint array shapes as [a grid](/schemas/grid). Children can span columns using `columnSpan()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fieldset;
+
+Fieldset::make('Address')
+    ->columns(3)
+    ->schema([
+        TextInput::make('street')->label('Street')->columnSpan(2),
+        TextInput::make('city')->label('City'),
+    ])
+```
+
+## Disabling a fieldset
+
+You may disable every field in the fieldset using `disabled()`. A field's own `disabled(false)` does not lift it, and a value posted for a disabled field is dropped when the form saves.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fieldset;
+
+Fieldset::make('Address')
+    ->disabled()
+    ->schema([
+        TextInput::make('street')->label('Street'),
+    ])
+```
+
+## Deferring the loading of content
+
+You may load the children only once the fieldset scrolls into view using `deferLoading()`. The labelled border renders at once and only the content waits. If the request fails, leaving and re-entering the viewport tries again.
+
+```php
+use Oriel\Oriel\Schema\Components\Fieldset;
+use Oriel\Oriel\Schema\Components\Text;
+
+Fieldset::make('Totals')
+    ->key('totals')
+    ->deferLoading()
+    ->schema([
+        Text::make('Calculated once the page settles.'),
+    ])
+```
+
+<Warning>
+A deferred fieldset needs a `key()`. The renderer asks for the deferred content by that key, and the page throws when it is missing.
+</Warning>
+
+## Method reference
+
+- `make(?string $label = null)` Create a fieldset, optionally with its label.
+- `label(string|Closure $label)` The legend text.
+- `schema(array $components)` The content.
+- `columns(array|int $columns = 2)` Content grid, two columns by default.
+- `disabled(bool|Closure $condition = true)` Disable every field inside.
+- `deferLoading(bool|Closure $condition = true)` Load the content when the fieldset scrolls into view; needs `key()`.
+- `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

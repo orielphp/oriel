@@ -6,7 +6,7 @@ The plan for Oriel's Mintlify site: the navigation tree, the screenshot pipeline
 
 The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in folders that mirror the navigation (`forms/text-input.mdx`), images under `docs/images/`. `.mintignore` excludes every `.md` file, `adr/`, `bin/` and the generated parity HTML, so the legacy pages, the instruments and the decision records are never published, indexed or reachable by URL. Mintlify serves `llms.txt` and its MCP server from the published pages automatically.
 
-Batch 1 is finished: ten pages are live in `docs.json` (introduction, the forms core and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1 and 5 are finished: twenty pages are live in `docs.json` (introduction, the forms core, the layout components and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -23,16 +23,16 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `schemas/overview` | Composing components, visibility, operations, keys | 13-closures (visible/hidden), 16-resources (operations) | none | S | 5 |
-| `schemas/section` | Section: heading, description, icon, collapsible, aside, footer, header actions | 04-components/02-section | `/oriel-container-chrome`, `/oriel-check`; MISSING 3 for the plain set | S | 5 |
-| `schemas/grid` | Grid columns, responsive breakpoints, column span and start | 04-components/06-grid | `/oriel-dashboard`; MISSING 4 | S | 5 |
-| `schemas/flex` | Flex rows, grow, alignment, reflow | 04-components/09-flex | `/oriel-fused-group`; MISSING 4 | S | 5 |
-| `schemas/fieldset` | Fieldset grouping | 04-components/07-fieldset | `/oriel-team-membership` | XS | 5 |
-| `schemas/tabs` | Tabs, icons, badges, persisted tab | 04-components/08-tabs | `/oriel-profile` | S | 5 |
-| `schemas/wizard` | Wizard steps, step validation, skippable, submit | 04-components/10-wizard | `/oriel-wizard`; MISSING 5 | M | 5 |
-| `schemas/fused-group` | Fields fused into one control | 05-forms/32-fused-group | `/oriel-fused-group` | S | 5 |
-| `schemas/stack` | Vertical stack and gap | 04-components/01-stack | `/oriel-check` | XS | 5 |
-| `schemas/text-heading-badge` | Text, heading and badge display primitives | 04-components/03, 04, 05 | `/oriel-check` | S | 5 |
+| `schemas/overview` | Composing components, visibility, operations, keys | 13-closures (visible/hidden), 16-resources (operations) | none | S | done |
+| `schemas/section` | Section: heading, description, icon, collapsible, aside, footer, header actions | 04-components/02-section | `/oriel-container-chrome`, `/oriel-check`; MISSING 3 for the plain set | S | done |
+| `schemas/grid` | Grid columns, responsive breakpoints, column span and start | 04-components/06-grid | `/oriel-dashboard`; MISSING 4 | S | done |
+| `schemas/flex` | Flex rows, grow, alignment, reflow | 04-components/09-flex | `/oriel-fused-group`; MISSING 4 | S | done |
+| `schemas/fieldset` | Fieldset grouping | 04-components/07-fieldset | `/oriel-team-membership` | XS | done |
+| `schemas/tabs` | Tabs, icons, badges, persisted tab | 04-components/08-tabs | `/oriel-profile` | S | done |
+| `schemas/wizard` | Wizard steps, step validation, skippable, submit | 04-components/10-wizard | `/oriel-wizard`; MISSING 5 | M | done |
+| `schemas/fused-group` | Fields fused into one control | 05-forms/32-fused-group | `/oriel-fused-group` | S | done |
+| `schemas/stack` | Vertical stack and gap | 04-components/01-stack | `/oriel-check` | XS | done |
+| `schemas/text-heading-badge` | Text, heading and badge display primitives | 04-components/03, 04, 05 | `/oriel-check` | S | done |
 | `schemas/callout` | Callout tones and actions | 04-components/11-callout | `/oriel-container-chrome` | XS | 6 |
 | `schemas/empty-state` | Empty state with icon and actions | 04-components/12-empty-state | MISSING 1 | XS | 6 |
 | `schemas/icon-image-list` | Icon, image and unordered list | 04-components/13-primes | MISSING 3 | XS | 6 |
@@ -208,6 +208,8 @@ Filed for the playground. Each is small on its own; together they argue for one 
 8. Finished import and export states: progress, failed rows, completion notification (M; needs a seeded export row in the copy).
 9. Relative date pages with a frozen clock, or a mask option in the pipeline (S).
 10. A getting started page whose code matches the docs example exactly (S). The current shot uses `/oriel-check`, and the docs example reproduces that section literally.
+11. Tab badges, vertical tabs, a tab's own columns and the error marker on a tab holding a failing field (S).
+12. Flex alignment (`between`, `center`), a sticky row, a disabled fused group, and a stat grid with fixed values the docs can quote (S).
 
 ## Agent readability
 
@@ -232,7 +234,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | Batch | Pages | Size | Why here |
 |---|---|---|---|
 | 1 (done) | Overview, forms overview, validation, textarea, select, checkbox, toggle, plus the wire protocol appendix (8) | 3 M, 2 S, 3 XS | The first things a new user writes. The forms overview takes the field basics every field page then links to. |
-| 5 | Layout: schemas overview, section, grid, flex, fieldset, tabs, wizard, fused group, stack, text heading badge (10) | 1 M, 7 S, 2 XS | Every later example nests in these. |
+| 5 (done) | Layout: schemas overview, section, grid, flex, fieldset, tabs, wizard, fused group, stack, text heading badge (10) | 1 M, 7 S, 2 XS | Every later example nests in these. |
 | 2 | Choice and structured fields (8) | 1 M, 5 S, 2 XS | Completes the common fields. |
 | 7 | Tables core: overview, sorting and pagination, columns overview, text, icon, image, color, relationships (8) | 3 M, 4 S, 1 XS | The second most used surface. |
 | 8 | Table interaction: editable columns, column groups, search, filters, filter layout, query builder, row and bulk actions (8) | 4 M, 4 S | Completes tables for real use. |

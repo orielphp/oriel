@@ -107,7 +107,7 @@ The accessible busy state is a port rather than an improvement. v5's own placeho
 
 ## Deferring without a region
 
-A table or a display container can defer its own loading without belonging to a named region at all. `Table::deferLoading()`, documented in [Deferring the loading of records](10-tables/01-getting-started.md#deferring-the-loading-of-records), and `deferLoading()` on [Section](04-components/02-section.md#deferring-the-loading-of-content), [Fieldset](04-components/07-fieldset.md#deferring-the-loading-of-content), [Grid](04-components/06-grid.md#deferring-the-loading-of-content), [Flex](04-components/09-flex.md#deferring-the-loading-of-content), and a [Tabs](04-components/08-tabs.md#deferring-the-loading-of-content) tab, withhold one node's own expensive part rather than a whole named slice of the page. This section covers the mechanism underneath all of them, which a region shares.
+A table or a display container can defer its own loading without belonging to a named region at all. `Table::deferLoading()`, documented in [Deferring the loading of records](10-tables/01-getting-started.md#deferring-the-loading-of-records), and `deferLoading()` on [Section](schemas/section.mdx), [Fieldset](schemas/fieldset.mdx), [Grid](schemas/grid.mdx), [Flex](schemas/flex.mdx), and a [Tabs](schemas/tabs.mdx) tab, withhold one node's own expensive part rather than a whole named slice of the page. This section covers the mechanism underneath all of them, which a region shares.
 
 ### How it works
 
@@ -115,7 +115,7 @@ The page decides, on every request, whether a deferred node's expensive part is 
 
 ### Keys
 
-Every deferred node needs a key the renderer can address it by. A table uses its id, the string passed to `Table::make()`, and a container uses `key()`. A `Tabs` tab and a wizard step are the exceptions: each derives a key from its label automatically, the same slug [persisting the active tab in the URL](04-components/08-tabs.md#keeping-the-active-tab-in-the-url) reads, so you only need `key()` on a tab if you plan to reword the label later. A deferred container with no key, or two deferred nodes sharing one, is refused with a `LogicException` when the page serializes. That check covers one scope, the page's content or one region, because a region's content is built on its own request; a key used in two scopes is asked for in each, but it is one entry in the loaded set, so whichever loads first names both. The check also does not evaluate visibility, so two deferred nodes sharing a key are refused even when a condition would hide one of them.
+Every deferred node needs a key the renderer can address it by. A table uses its id, the string passed to `Table::make()`, and a container uses `key()`. A `Tabs` tab and a wizard step are the exceptions: each derives a key from its label automatically, the same slug [persisting the active tab in the URL](schemas/tabs.mdx) reads, so you only need `key()` on a tab if you plan to reword the label later. A deferred container with no key, or two deferred nodes sharing one, is refused with a `LogicException` when the page serializes. That check covers one scope, the page's content or one region, because a region's content is built on its own request; a key used in two scopes is asked for in each, but it is one entry in the loaded set, so whichever loads first names both. The check also does not evaluate visibility, so two deferred nodes sharing a key are refused even when a condition would hide one of them.
 
 ### What is refused
 
@@ -123,7 +123,7 @@ Five placements are refused, and each one would accept `deferLoading()` and do n
 
 ### Inside a form
 
-A layout container may defer inside a page form: a Section, a Fieldset, a Grid, a Flex row, a Tabs tab or a [Wizard step](04-components/10-wizard.md#deferring-a-step). The form paints with every field outside the container, and the container's fields arrive with its content when its placeholder scrolls into view. Three rules make that safe.
+A layout container may defer inside a page form: a Section, a Fieldset, a Grid, a Flex row, a Tabs tab or a [Wizard step](schemas/wizard.mdx). The form paints with every field outside the container, and the container's fields arrive with its content when its placeholder scrolls into view. Three rules make that safe.
 
 - **A submit waits for them.** Pressing the form's submit before every deferred container in the form has arrived holds the submit: the form asks at once for each container still withheld, including one below the fold or in a tab nobody opened, disables its submit button, and sends the submit when they have all arrived. A [non-navigating save](05-forms/23-saving-without-navigating.md) sends the same body and waits the same way. Sent earlier, the request would post none of those fields, so a required one would fail validation for a field the reader never saw, and on an edit screen the record's values would be missing from the body. If a fetch fails, nothing is sent, and the next press asks again.
 - **The server stays strict.** Validation reads the whole schema, so a request that arrives without a deferred container's fields, however it was sent, fails every rule those fields carry. Nothing a request carries can tell the server to skip them.
@@ -162,4 +162,4 @@ Five choices depart from v5's own `deferLoading()` and `Schema::deferLoading()`,
 
 Design rationale: [ADR-0070 Deferred, lazy, and polled regions](adr/0070-deferred-lazy-and-polled-regions.md), [ADR-0099 Deferring without a region](adr/0099-deferring-without-a-region.md), [ADR-0103 Deferring inside a form](adr/0103-deferring-inside-a-form.md), and [ADR-0120 The small tails](adr/0120-the-small-tails.md) for a wizard step.
 
-Related pages: [Tables getting started](10-tables/01-getting-started.md#deferring-the-loading-of-records), [Section](04-components/02-section.md#deferring-the-loading-of-content), [Fieldset](04-components/07-fieldset.md#deferring-the-loading-of-content), [Grid](04-components/06-grid.md#deferring-the-loading-of-content), [Tabs](04-components/08-tabs.md#deferring-the-loading-of-content), [Wizard](04-components/10-wizard.md#deferring-a-step), [Flex](04-components/09-flex.md#deferring-the-loading-of-content), [Pages](15-pages.md).
+Related pages: [Tables getting started](10-tables/01-getting-started.md#deferring-the-loading-of-records), [Section](schemas/section.mdx), [Fieldset](schemas/fieldset.mdx), [Grid](schemas/grid.mdx), [Tabs](schemas/tabs.mdx), [Wizard](schemas/wizard.mdx), [Flex](schemas/flex.mdx), [Pages](15-pages.md).

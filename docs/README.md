@@ -8,6 +8,16 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 
 - [Overview](introduction/overview.mdx)
 - [Getting started](introduction/getting-started.mdx)
+- [Schemas](schemas/overview.mdx)
+- [Section](schemas/section.mdx)
+- [Grid](schemas/grid.mdx)
+- [Flex](schemas/flex.mdx)
+- [Fieldset](schemas/fieldset.mdx)
+- [Tabs](schemas/tabs.mdx)
+- [Wizard](schemas/wizard.mdx)
+- [Fused group](schemas/fused-group.mdx)
+- [Stack](schemas/stack.mdx)
+- [Text, heading and badge](schemas/text-heading-badge.mdx)
 - [Forms](forms/overview.mdx)
 - [Text input](forms/text-input.mdx)
 - [Textarea](forms/textarea.mdx)
@@ -32,16 +42,6 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 
 ## Components
 
-- [Stack](04-components/01-stack.md)
-- [Section](04-components/02-section.md)
-- [Heading](04-components/03-heading.md)
-- [Text](04-components/04-text.md)
-- [Badge](04-components/05-badge.md)
-- [Grid](04-components/06-grid.md)
-- [Fieldset](04-components/07-fieldset.md)
-- [Tabs](04-components/08-tabs.md)
-- [Flex](04-components/09-flex.md)
-- [Wizard](04-components/10-wizard.md)
 - [Callout](04-components/11-callout.md)
 - [Empty state](04-components/12-empty-state.md)
 - [Icon, Image and unordered list](04-components/13-primes.md)
@@ -73,7 +73,6 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Morph-to select](05-forms/29-morph-to-select.md)
 - [Saving layout fields to a relationship](05-forms/30-relationship-containers.md)
 - [Slider](05-forms/31-slider.md)
-- [Fused group](05-forms/32-fused-group.md)
 
 ## Tables
 

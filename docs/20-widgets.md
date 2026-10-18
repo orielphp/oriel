@@ -1,6 +1,6 @@
 # Widgets
 
-A widget is a small, self-contained readout you put on a page: a number with a label, or a chart. Oriel ships two of them, `Stat` and `Chart`, and nothing else. There is no widget container, no dashboard class and no page type, because a dashboard turns out to be things you already have: a [page](15-pages.md) holding a [grid](04-components/06-grid.md).
+A widget is a small, self-contained readout you put on a page: a number with a label, or a chart. Oriel ships two of them, `Stat` and `Chart`, and nothing else. There is no widget container, no dashboard class and no page type, because a dashboard turns out to be things you already have: a [page](15-pages.md) holding a [grid](schemas/grid.mdx).
 
 ## Showing a number
 
@@ -34,7 +34,7 @@ Stat::make('Tasks done', 37)
     ->descriptionColor('success')
 ```
 
-`descriptionIcon('trending-up', IconPosition::Before)` moves it to the leading edge. Icon names come from the [curated registry](04-components/05-badge.md), the same one every other icon on the wire uses.
+`descriptionIcon('trending-up', IconPosition::Before)` moves it to the leading edge. Icon names come from the [curated registry](schemas/text-heading-badge.mdx), the same one every other icon on the wire uses.
 
 ### Colouring a tile
 
@@ -384,4 +384,4 @@ A table on a dashboard is an ordinary [table](10-tables/01-overview.md) with a `
 
 ## Design rationale
 
-[ADR-0059](adr/0059-widgets-and-the-dashboard.md) records the widget nodes, the polling contract and the accessibility decision, and [ADR-0039](adr/0039-per-region-partial-reloads.md) records the regions a poll reloads. See also [Pages](15-pages.md), [Grid](04-components/06-grid.md), and [Tables](10-tables/01-overview.md).
+[ADR-0059](adr/0059-widgets-and-the-dashboard.md) records the widget nodes, the polling contract and the accessibility decision, and [ADR-0039](adr/0039-per-region-partial-reloads.md) records the regions a poll reloads. See also [Pages](15-pages.md), [Grid](schemas/grid.mdx), and [Tables](10-tables/01-overview.md).

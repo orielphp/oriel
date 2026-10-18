@@ -1,0 +1,164 @@
+---
+title: "Flex"
+description: "Lay components out in a row that shares the available width, with stacking on narrow screens, alignment and a sticky option."
+---
+
+A flex row places its children side by side and shares the available width between them. Reach for it when you want a row of unequal widths, such as a page heading beside an action, which a [grid](/schemas/grid)'s equal columns handle awkwardly.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Stack::make()->gap(2)->schema([
+        Heading::make('Dashboard')->level(1),
+        Text::make('Everything your team is working on.')->color('gray')->size('lg'),
+    ]),
+    Flex::make([
+        Action::make('View projects')->url('/projects'),
+    ])->grow(false),
+])->from('sm')
+```
+
+<Frame>
+  <img src="/images/schemas/flex/header.png" alt="Flex row with a heading and description on the left and a View projects button on the right" />
+</Frame>
+
+The children go straight into `make()`, and an empty row throws. Every component also accepts the methods in [the schemas overview](/schemas/overview).
+
+## Stacking on narrow screens
+
+By default the row stays horizontal at every width. You may name the breakpoint where it becomes horizontal using `from()`. Below that breakpoint the children stack.
+
+```php
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Text::make('Left'),
+    Text::make('Right'),
+])->from('md')
+```
+
+The breakpoints are `default`, `sm`, `md`, `lg`, `xl` and `2xl`. `from('default')` means horizontal everywhere, which is the same as leaving it unset.
+
+## Choosing which child takes the slack
+
+Every child grows to fill the free space. You may opt one out using `grow(false)`, so it takes only the width its content needs and the others absorb the rest.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+use Oriel\Oriel\Schema\Components\Flex;
+
+Flex::make([
+    Radio::make('contact_preference')
+        ->label('Preferred contact')
+        ->options(['email' => 'Email', 'phone' => 'Phone', 'none' => 'Do not contact'])
+        ->descriptions([
+            'none' => 'We will keep your profile but never reach out.',
+        ])
+        ->default('email'),
+    CheckboxList::make('interests')
+        ->label('Interests')
+        ->options([
+            'news' => 'Product news',
+            'offers' => 'Offers',
+            'research' => 'Research invites',
+            'events' => 'Product events',
+            'beta' => 'Beta programme',
+        ])
+        ->searchable()
+        ->bulkToggleable()
+        ->grow(false),
+])->from('md')
+```
+
+<Frame>
+  <img src="/images/schemas/flex/grow.png" alt="Flex row with a radio group taking the free width beside a narrower checkbox list" />
+</Frame>
+
+## Aligning the row
+
+`align()` distributes the children along the row and takes `start`, `center`, `end` or `between`. `verticalAlignment()` aligns them across the row and takes `start`, `center` or `end`. Both default to `start`.
+
+```php
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Text::make('Left'),
+    Text::make('Right'),
+])
+    ->from('md')
+    ->align('between')
+    ->verticalAlignment('center')
+```
+
+Children grow by default, so there is no free space left to distribute. Use `grow(false)` on a child to give `align()` room to move it.
+
+## Keeping a row in view
+
+You may pin the row to the bottom of the screen using `sticky()`. It stays there while the page scrolls past its place, and settles back into place once that place is in view. It suits a row of actions beneath a long form.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+
+Flex::make([
+    Action::make('Save')->action('/projects/1'),
+])
+    ->align('end')
+    ->sticky()
+```
+
+The pinned row keeps its own background, so the content behind it does not show through.
+
+## Ordering children
+
+A flex child is not a grid item, so `columnSpan()` and `columnStart()` are ignored inside a flex row. `columnOrder()` works, because ordering applies to flex children as well.
+
+```php
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Text::make('Declared first, shown second')->columnOrder(2),
+    Text::make('Declared second, shown first')->columnOrder(1),
+])
+```
+
+## Deferring the loading of content
+
+You may withhold a row's children until it scrolls into view using `deferLoading()`. The row renders at once and its content arrives in a follow up request. If that request fails, leaving the viewport and returning tries again.
+
+```php
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Text::make('Left'),
+    Text::make('Right'),
+])
+    ->key('row')
+    ->deferLoading()
+```
+
+A deferred row needs a `key()`, because the renderer asks for the content by that key.
+
+## Method reference
+
+- `make(array $schema)` Create the row from its children. At least one is required.
+- `from(string|Closure $breakpoint)` Breakpoint where the row becomes horizontal, stacking below it. `default`, `sm`, `md`, `lg`, `xl` or `2xl`.
+- `align(string|Closure $alignment)` Distribution along the row: `start`, `center`, `end` or `between`.
+- `verticalAlignment(string|Closure $alignment)` Alignment across the row: `start`, `center` or `end`.
+- `sticky(bool|Closure $condition = true)` Pin the row to the bottom of the screen while its place is off screen.
+- `deferLoading(bool|Closure $condition = true)` Load the children when the row scrolls into view. Needs `key()`.
+- `disabled(bool|Closure $condition = true)` Disable every field inside. A field's own `disabled(false)` does not lift it.
+- `inlineLabel(bool|Closure|null $condition = true)` Draw the labels of the fields inside beside their controls.
+- `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the children to a related record.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

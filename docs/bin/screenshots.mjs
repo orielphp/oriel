@@ -26,6 +26,7 @@ const padding = 24;
 
 const field = (label) => (page) => page.locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: label }) });
 const listbox = (page) => page.getByRole('listbox').filter({ visible: true });
+const wizardIn = (heading) => (page) => section(heading)(page).locator('[data-slot="wizard"]');
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: heading }) });
 
 // file: written to docs/images/<file>.png. path: the playground page. target: the element (or a
@@ -155,6 +156,130 @@ const shots = [
             await page.evaluate(() => document.activeElement?.blur());
         },
     },
+    {
+        file: 'schemas/tabs/icons',
+        path: '/oriel-profile',
+        target: (page) => page.locator('[data-slot="tabs-list"][aria-label="Profile sections"]'),
+        width: 560,
+    },
+    {
+        file: 'schemas/tabs/deferred',
+        path: '/oriel-defer-loading',
+        target: (page) => {
+            const tabs = page.locator('[data-slot="tabs"]').filter({ has: page.locator('[aria-label="Portfolio detail"]') });
+
+            return [tabs, tabs.getByRole('tabpanel').filter({ visible: true })];
+        },
+    },
+    {
+        file: 'schemas/wizard/progress',
+        path: '/oriel-wizard',
+        target: wizardIn('A read-only stepper'),
+        width: 720,
+    },
+    {
+        file: 'schemas/wizard/hidden-labels',
+        path: '/oriel-wizard',
+        target: wizardIn('A stepper with icon-only markers'),
+        width: 720,
+    },
+    {
+        file: 'schemas/wizard/hidden-header',
+        path: '/oriel-wizard',
+        target: wizardIn('A wizard with no step strip'),
+        width: 720,
+    },
+    {
+        file: 'schemas/wizard/deferred-step',
+        path: '/oriel-wizard-deferral',
+        target: (page) => page.locator('[data-slot="wizard"]'),
+        width: 720,
+    },
+    {
+        file: 'schemas/section/header-and-footer',
+        path: '/oriel-container-chrome',
+        target: section('Delivery'),
+        width: 720,
+    },
+    {
+        file: 'schemas/section/compact-secondary-divided',
+        path: '/oriel-container-chrome',
+        target: section('Recent activity'),
+        width: 720,
+    },
+    {
+        file: 'schemas/fieldset/label',
+        path: '/oriel-team-membership',
+        target: (page) => page.locator('fieldset').filter({ has: page.locator('legend', { hasText: 'Team' }) }),
+        width: 560,
+    },
+    {
+        file: 'schemas/text-heading-badge/heading-level-1',
+        path: '/oriel-team-membership',
+        target: (page) => page.getByRole('heading', { name: 'Team membership', level: 1 }),
+    },
+    {
+        file: 'schemas/text-heading-badge/text-gray',
+        path: '/oriel-check',
+        target: (page) => page.getByText('The node below declares a type no renderer registers.'),
+    },
+    {
+        file: 'schemas/text-heading-badge/badge-colors',
+        path: '/oriel-check',
+        target: (page) => ['Rendered by @oriel/vue3', 'Gray', 'Danger', 'Success', 'Warning', 'Info']
+            .map((name) => section('Oriel link check')(page).locator('[data-slot="badge"]', { hasText: name })),
+    },
+    {
+        file: 'schemas/grid/two-columns',
+        path: '/oriel-slider',
+        target: (page) => page.locator('div').filter({ has: field('Pool temperature')(page) }).filter({ has: field('Nights')(page) }).last(),
+        width: 720,
+    },
+    {
+        file: 'schemas/flex/header',
+        path: '/oriel-dashboard',
+        target: (page) => page.locator('[data-slot="flex"]').filter({ hasText: 'View projects' }).filter({ has: page.getByRole('heading', { name: 'Dashboard' }) }).last(),
+        width: 720,
+    },
+    {
+        file: 'schemas/flex/grow',
+        path: '/oriel-profile',
+        target: (page) => page.locator('[data-slot="flex"]').filter({ has: field('Preferred contact')(page) }).last(),
+        width: 720,
+        steps: async (page) => {
+            await page.getByRole('tab', { name: 'Preferences' }).click();
+            await field('Preferred contact')(page).waitFor();
+        },
+    },
+    {
+        file: 'schemas/fused-group/plain',
+        path: '/oriel-fused-group',
+        target: (page) => page.getByTestId('fg-location'),
+        width: 560,
+    },
+    {
+        file: 'schemas/fused-group/columns',
+        path: '/oriel-fused-group',
+        target: (page) => page.getByTestId('fg-address'),
+        width: 720,
+    },
+    {
+        file: 'schemas/fused-group/inline-label',
+        path: '/oriel-fused-group',
+        target: (page) => page.getByTestId('fg-stay'),
+        width: 720,
+    },
+    {
+        file: 'schemas/fused-group/error',
+        path: '/oriel-fused-group',
+        target: (page) => page.getByTestId('fg-location'),
+        width: 560,
+        steps: async (page) => {
+            await page.getByRole('button', { name: 'Save trip' }).click();
+            await page.getByTestId('fg-location').locator('[data-slot="field-error"]').waitFor();
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
 ];
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -220,18 +345,20 @@ async function main() {
                 content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; caret-color: transparent !important; }',
             });
 
-            // The first target anchors the shot: pinned and scrolled before the steps run, so a popover
-            // a step opens is positioned against where the anchor finally sits.
+            // Targets are pinned and the first scrolled into place before the steps run, so a popover a
+            // step opens is positioned against where its anchor finally sits.
             const targets = [shot.target(page)].flat().map((target) => target.first());
 
-            await targets[0].evaluate((element, [width, offset]) => {
-                if (width) {
-                    element.style.width = `${width}px`;
+            for (const target of targets) {
+                if (shot.width && (await target.count()) > 0) {
+                    await target.evaluate((element, width) => (element.style.width = `${width}px`), shot.width);
                 }
+            }
 
+            await targets[0].evaluate((element, offset) => {
                 element.scrollIntoView({ block: 'start' });
                 window.scrollBy(0, -offset);
-            }, [shot.width ?? null, padding * 2]);
+            }, padding * 2);
 
             if (shot.steps) {
                 await shot.steps(page);
@@ -247,7 +374,19 @@ async function main() {
             await page.evaluate(() => document.fonts.ready);
             await page.waitForLoadState('networkidle');
 
-            const boxes = await Promise.all(targets.map((target) => target.boundingBox()));
+            // Measured through the marker: hiding the rest of the page can hide what a locator
+            // filtered on, such as the heading of the section a target sits in.
+            const marked = await page.locator('[data-docs-shot]').all();
+            const measure = () => Promise.all(marked.map((element) => element.boundingBox()));
+            let boxes = await measure();
+
+            // Content that loads as it scrolls into view can move the target after the first read.
+            for (let settled = 0; settled < 3;) {
+                await page.waitForTimeout(150);
+                const next = await measure();
+                settled = JSON.stringify(next) === JSON.stringify(boxes) ? settled + 1 : 0;
+                boxes = next;
+            }
 
             if (boxes.includes(null)) {
                 throw new Error(`${shot.file}: a target is not visible on ${shot.path}`);
@@ -266,13 +405,16 @@ async function main() {
 
             mkdirSync(dirname(output), { recursive: true });
 
+            const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+
             await page.screenshot({
                 path: output,
+                fullPage: true,
                 animations: 'disabled',
                 caret: 'hide',
                 clip: {
-                    x: Math.max(0, box.x - padding),
-                    y: Math.max(0, box.y - padding),
+                    x: Math.max(0, box.x + scroll.x - padding),
+                    y: Math.max(0, box.y + scroll.y - padding),
                     width: box.width + padding * 2,
                     height: box.height + padding * 2,
                 },

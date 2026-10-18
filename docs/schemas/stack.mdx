@@ -1,0 +1,74 @@
+---
+title: "Stack"
+description: "A vertical container that lays its children out one per row, with an optional gap between them."
+---
+
+A stack lays its children out vertically, one per row. It is the usual way to compose a page, and most Oriel trees begin with a stack at the root.
+
+```php
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+
+Stack::make()
+    ->schema([
+        Heading::make('Your account')->level(1),
+        Text::make('Manage your profile and preferences.'),
+    ])
+```
+
+## Adding children
+
+Pass the child components to `schema()`. They render in the order you list them, each on its own row.
+
+```php
+use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+
+Stack::make()
+    ->schema([
+        Text::make('Subscription'),
+        Badge::make('Active')->color('success'),
+    ])
+```
+
+A stack arranges its children in one column only. For a horizontal arrangement, use [a grid](/schemas/grid) or [a flex](/schemas/flex).
+
+## Setting the gap
+
+You may set the space between children using `gap()`, in Tailwind spacing units: a gap of `6` is `1.5rem`. Without it the children sit directly against each other.
+
+```php
+use Oriel\Oriel\Schema\Components\Stack;
+
+Stack::make()
+    ->gap(6)
+    ->schema([
+        // ...
+    ])
+```
+
+## Disabling the children
+
+You may disable every field in the stack using `disabled()`. A field's own `disabled(false)` does not lift it, and a value posted for a disabled field is dropped when the form saves.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Stack;
+
+Stack::make()
+    ->disabled()
+    ->schema([
+        TextInput::make('vat_number')->label('VAT number'),
+    ])
+```
+
+## Method reference
+
+- `make()` Create a stack.
+- `schema(array $components)` The children, one per row.
+- `gap(int $gap)` Space between children, in Tailwind spacing units.
+- `disabled(bool|Closure $condition = true)` Disable every field inside.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

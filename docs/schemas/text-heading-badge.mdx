@@ -1,0 +1,228 @@
+---
+title: "Text, heading and badge"
+description: "The three components that display plain content in a schema: inline text with color and type options, headings at six levels, and colored status badges."
+---
+
+Text, heading and badge display content that is not tied to a record or a field. Use them to title a page, explain a section and label a status. Each takes its content in `make()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+
+Stack::make()
+    ->schema([
+        Heading::make('Your account')->level(1),
+        Text::make('Manage your profile and preferences.'),
+        Badge::make('Active')->color('success'),
+    ])
+```
+
+## Heading
+
+A heading renders a title. Its level sets both the HTML tag and the size.
+
+```php
+use Oriel\Oriel\Schema\Components\Heading;
+
+Heading::make('Your account')
+```
+
+### Setting the text
+
+Pass the text to `make()`, or set it using `content()`. The two are equivalent.
+
+```php
+use Oriel\Oriel\Schema\Components\Heading;
+
+Heading::make()
+    ->content('Billing history')
+```
+
+### Setting the level
+
+You may choose the level using `level()`, from `1` to `6`. A level of `1` renders an `h1` in the largest size. Without it, the heading renders at level `2`. The renderer clamps a value outside the range to the nearest level.
+
+```php
+use Oriel\Oriel\Schema\Components\Heading;
+
+Heading::make('Team membership')
+    ->level(1)
+```
+
+<Frame>
+  <img src="/images/schemas/text-heading-badge/heading-level-1.png" alt="Level 1 heading reading Team membership" />
+</Frame>
+
+## Text
+
+Text renders a run of inline text. Use it for a sentence, a label or a caption inside a larger layout.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+
+Text::make('We will only use this to reply.')
+```
+
+### Setting the content
+
+Pass the content to `make()`, or set it using `content()`. The two are equivalent.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+
+Text::make()
+    ->content('Last updated just now')
+```
+
+### Coloring the text
+
+You may color the text using `color()`, with one of `gray`, `danger`, `success`, `warning` or `info`. Without a color, or with `primary`, the text keeps the color of its surroundings, so a label inside a colored badge stays readable. `gray` gives muted text.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+
+Text::make('The node below declares a type no renderer registers.')
+    ->color('gray')
+```
+
+<Frame>
+  <img src="/images/schemas/text-heading-badge/text-gray.png" alt="Muted gray text reading The node below declares a type no renderer registers" />
+</Frame>
+
+### Tuning the type
+
+You may set the type using `weight()`, `size()` and `fontFamily()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+
+Text::make('ORD-4821')
+    ->weight('bold')
+    ->size('lg')
+    ->fontFamily('mono')
+```
+
+`weight()` takes `thin`, `extralight`, `light`, `normal`, `medium`, `semibold`, `bold`, `extrabold` or `black`. `size()` takes `xs`, `sm`, `md` or `lg`, and `md` is the base size. `fontFamily()` takes `sans`, `serif` or `mono`, and `sans` is the inherited default. Each also accepts the matching enum case, and any other value throws.
+
+### Adding an icon
+
+You may put an icon beside the text using `icon()`. `iconPosition()` chooses the side, `before` (the default) or `after`, and `iconSize()` sizes the icon independently of the text, with `xs`, `sm`, `md`, `lg`, `xl` or `2xl`.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+
+Text::make('Overdue')
+    ->color('danger')
+    ->icon('triangle-alert')
+    ->iconPosition('after')
+```
+
+The icon is decorative and carries no name of its own, since the words beside it say what it means. It takes the color of the text; there is no separate icon color.
+
+### Adding a tooltip
+
+You may add a tooltip using `tooltip()`. It opens on hover and on keyboard focus.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+
+Text::make('Handle with care')
+    ->color('danger')
+    ->weight('bold')
+    ->tooltip('Marked fragile')
+```
+
+### Making the text copyable
+
+You may let the reader copy the text to the clipboard using `copyable()`. `copyMessage()` sets the message shown after copying and implies `copyable()`. A copyable text renders as a button, so the keyboard can reach and press it.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+
+Text::make('ORD-4821')
+    ->fontFamily('mono')
+    ->copyMessage('Reference copied')
+```
+
+### Adding a badge to text
+
+Text has no `badge()` option. Wrap a text in a badge instead; this is also how a badge gets an icon.
+
+```php
+use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Text;
+
+Badge::make()
+    ->color('warning')
+    ->schema([
+        Text::make('Pending')->icon('circle-alert'),
+    ])
+```
+
+## Badge
+
+A badge is a small colored pill that labels a status or a category, such as "Active" or "Overdue".
+
+```php
+use Oriel\Oriel\Schema\Components\Badge;
+
+Badge::make('Active')
+```
+
+The text you pass to `make()` becomes the label. Badge has no icon option; compose one as shown above.
+
+### Coloring the badge
+
+You may color the badge using `color()`, with one of `primary`, `gray`, `danger`, `success`, `warning` or `info`. The default is `primary`. A badge fills its surface with the color and picks a matching text color, so `success` renders as a green pill. Text, by contrast, only tints its characters.
+
+```php
+use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Oriel link check')
+    ->schema([
+        Badge::make('Rendered by @oriel/vue3'),
+        Badge::make('Gray')->color('gray'),
+        Badge::make('Danger')->color('danger'),
+        Badge::make('Success')->color('success'),
+        Badge::make('Warning')->color('warning'),
+        Badge::make('Info')->color('info'),
+    ])
+```
+
+<Frame>
+  <img src="/images/schemas/text-heading-badge/badge-colors.png" alt="Six badges: the default primary badge, then gray, danger, success, warning and info" />
+</Frame>
+
+## Method reference
+
+### Heading
+
+- `make(?string $content = null)` Create a heading, optionally with its text.
+- `content(string|Closure $content)` The heading text.
+- `level(int $level)` Level from `1` to `6`, `2` by default.
+
+### Text
+
+- `make(?string $content = null)` Create a text, optionally with its content.
+- `content(string|Closure $content)` The text to display.
+- `color(string $color)` `gray`, `danger`, `success`, `warning` or `info`; otherwise inherited.
+- `weight(FontWeight|string $weight)` Font weight.
+- `size(TextSize|string $size)` `xs`, `sm`, `md` or `lg`.
+- `fontFamily(FontFamily|string $family)` `sans`, `serif` or `mono`.
+- `icon(string|Closure $icon)` Decorative icon beside the text.
+- `iconPosition(IconPosition|string $position)` `before` or `after`.
+- `iconSize(IconSize|string $size)` Size of the icon.
+- `tooltip(string|Closure $tooltip)` Tooltip on hover and focus.
+- `copyable(bool|Closure $condition = true)` Offer the text for copying.
+- `copyMessage(string|Closure $message)` Message shown after copying; implies `copyable()`.
+
+### Badge
+
+- `make(?string $label = null)` Create a badge, optionally with its label.
+- `color(string $color)` `primary`, `gray`, `danger`, `success`, `warning` or `info`.
+- `schema(array $components)` Replace the label with your own children, such as a text with an icon.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).
