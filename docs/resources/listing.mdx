@@ -1,0 +1,275 @@
+---
+title: "Listing records"
+description: "Customize a resource's list page: its table, the Create action and other header actions, the heading, widgets above and below the table, and a list page class of your own."
+---
+
+The list page is a resource's index screen. It draws a heading, a `New {label}` button and the table you declare in `table()`, and it links each row to the record's own page.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use App\Http\Requests\StoreProjectRequest;
+use App\Http\Requests\UpdateProjectRequest;
+use App\Models\Project;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Table;
+
+class ProjectResource extends Resource
+{
+    protected static ?string $model = Project::class;
+
+    protected static ?string $storeRequest = StoreProjectRequest::class;
+
+    protected static ?string $updateRequest = UpdateProjectRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(Project::query())
+            ->columns([
+                TextColumn::make('name')->searchable()->sortable(),
+                TextColumn::make('status')->badge(),
+            ]);
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/listing/header.png" alt="List page heading Projects with a New project button" />
+  <img className="hidden dark:block" src="/images/resources/listing/header-dark.png" alt="List page heading Projects with a New project button" />
+</Frame>
+
+The heading is the plural model label, here `Projects`. The `New project` button appears only when the resource declares a create page, and it links to it. An index-only resource, which edits in modals, draws no button.
+
+## Building the table
+
+The page serves your `table()` as it is, so everything on the tables pages applies: [columns](/tables/columns/overview), [search](/tables/search), [filters](/tables/filters/overview), [sorting and pagination](/tables/sorting-and-pagination), [row actions](/tables/actions/row) and [bulk actions](/tables/actions/bulk). The table's own heading, description and header actions live in its header region, described under [Tables](/tables/overview#setting-a-heading-and-description). They are separate from the page's heading and header actions below.
+
+The table's id is the resource's slug, and its sort, search and page live in the page's query string.
+
+## Linking rows to records
+
+When you never call `recordUrl()`, each row links to the record's view page. A resource with no view page links to the edit page instead, and a resource with neither draws plain rows. Call `recordUrl()` yourself to point rows elsewhere, or pass `null` to remove the link.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->query(Project::query())
+    ->recordUrl(null)
+    ->columns([
+        TextColumn::make('name'),
+    ])
+```
+
+The default applies to a table fed by `query()`. A table fed by `records()` sets its own `recordUrl()`.
+
+A Delete row action is not added for you. Add `DeleteAction::make()->action('/projects/{key}')` to the table's row actions, as shown under [Prebuilt actions](/actions/prebuilt).
+
+## Setting the header actions
+
+`getHeaderActions()` returns the actions drawn beside the page heading, and it stacks them beneath the heading on a narrow screen. On the list page it returns the `New {label}` create action. Override it to add actions, or to replace or remove that one.
+
+```php app/Resources/Pages/ListProjects.php
+namespace App\Resources\Pages;
+
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Schema\Components\Action;
+
+class ListProjects extends ListRecords
+{
+    protected function getHeaderActions(): array
+    {
+        return [
+            ...parent::getHeaderActions(),
+            Action::make('Roadmap')
+                ->url('/roadmap')
+                ->color('gray'),
+        ];
+    }
+}
+```
+
+Return an empty array to remove every header action. A hidden action takes no space. [Actions](/actions/overview) covers what an action can do, and the page needs an entry in `getPages()` before it serves the resource, as shown on [Resources](/resources/overview#choosing-the-pages).
+
+If you restate a `New {label}` action in the table's toolbar, the button appears twice. Leave the create action to the page.
+
+## Setting the heading
+
+The page draws one `h1`. It reads the plural model label, so `ProjectResource` shows `Projects`. Set `$heading` to change the text, and `$subheading` to add a line of supporting text beneath it.
+
+```php app/Resources/Pages/ListProjects.php
+namespace App\Resources\Pages;
+
+use Oriel\Oriel\Resources\Pages\ListRecords;
+
+class ListProjects extends ListRecords
+{
+    protected ?string $heading = 'All projects';
+
+    protected ?string $subheading = 'Every project, its owner and its budget.';
+}
+```
+
+Override `getHeading()` or `getSubheading()` instead when the text depends on the request.
+
+`$heading` changes the `h1` only. The browser title comes from `$title`, a static property that also becomes the heading when `$heading` is not set. A nested resource's pages name the parent record beneath the heading by default, as covered on [Nested resources](/resources/nested). Oriel draws no breadcrumbs.
+
+## Showing widgets around the table
+
+Two bands can sit on the page: one between the header and the table, and one after the table. `getHeaderWidgets()` fills the first, in a grid, and `getHeaderWidgetsColumns()` sets the grid's column count. Both default to nothing and two columns. A band with nothing visible in it is not drawn.
+
+The widgets are ordinary components, so a `Stat` composes there. A `Stat` takes a label and a value, and the value may be a closure.
+
+```php app/Resources/Pages/ListProjects.php
+namespace App\Resources\Pages;
+
+use App\Models\Project;
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Stat;
+
+class ListProjects extends ListRecords
+{
+    /**
+     * @return array<Component>
+     */
+    protected function getHeaderWidgets(): array
+    {
+        $inView = ProjectResource::getTable()->filteredQuery($this->request()) ?? Project::query();
+
+        return [
+            Stat::make('Projects in view', fn (): int => (clone $inView)->count()),
+            Stat::make('Active in view', fn (): int => (clone $inView)->where('status', 'active')->count()),
+            Stat::make('Budget in view', fn (): string => '$'.number_format((float) (clone $inView)->sum('budget'))),
+        ];
+    }
+
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 3;
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/listing/header-widgets.png" alt="Three stats above the projects table: Projects in view, Active in view and Budget in view" />
+  <img className="hidden dark:block" src="/images/resources/listing/header-widgets-dark.png" alt="Three stats above the projects table: Projects in view, Active in view and Budget in view" />
+</Frame>
+
+`getFooterWidgets()` and `getFooterWidgetsColumns()` work the same way for the band beneath the table.
+
+```php app/Resources/Pages/ListProjects.php
+namespace App\Resources\Pages;
+
+use App\Models\Project;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Stat;
+
+class ListProjects extends ListRecords
+{
+    /**
+     * @return array<Component>
+     */
+    protected function getFooterWidgets(): array
+    {
+        return [
+            Stat::make('In the bin', fn (): int => Project::onlyTrashed()->count())
+                ->description('Soft deleted, restorable from the trashed filter'),
+        ];
+    }
+
+    public function getFooterWidgetsColumns(): int|array
+    {
+        return 3;
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/listing/footer-widgets.png" alt="A stat below the projects table reading In the bin, with a description" />
+  <img className="hidden dark:block" src="/images/resources/listing/footer-widgets-dark.png" alt="A stat below the projects table reading In the bin, with a description" />
+</Frame>
+
+### Counting the rows in view
+
+A widget that reports on the list reads the table's `filteredQuery()`, as the first example does. It returns the table's query with the reader's search and filters applied, and without the sort or the pagination. The widgets are built with the page, so the numbers follow the reader's search and filters. It returns `null` for a table fed by `records()`.
+
+`filteredQuery()` throws a `LogicException` in two cases. The first is a table that declares `checkIfRecordIsSelectableUsing()`, because a PHP predicate cannot ride a query. The second is a table whose `maxSelectableRecords()` is smaller than the matching set. Count over your own `query()` instead in either case.
+
+## Customizing the list page class
+
+Override `content()` to reshape the whole page. It returns the page's components in order. `parent::content()` returns the header row, the header widgets when there are any, the table and the footer widgets, so you can add to that list and keep what the base page draws.
+
+```php app/Resources/Pages/ListUsers.php
+namespace App\Resources\Pages;
+
+use App\Resources\UserResource;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+class ListUsers extends ListRecords
+{
+    protected static ?string $title = 'Oriel Users';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Heading::make('Users')->level(1),
+            Section::make('About this table')
+                ->description('What this demo exercises')
+                ->collapsed()
+                ->schema([
+                    Text::make('Sorting, searching, filters, selection and the column manager.'),
+                ]),
+            UserResource::getTable(),
+        ];
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/listing/custom-content.png" alt="List page with a Users heading and a collapsed About this table section above the table" />
+  <img className="hidden dark:block" src="/images/resources/listing/custom-content-dark.png" alt="List page with a Users heading and a collapsed About this table section above the table" />
+</Frame>
+
+This page builds its own heading and returns its own list, so it draws no header actions and no widgets. Register the class in `getPages()` as the `index` page.
+
+## Reference
+
+The list page extends `Oriel\Oriel\Resources\Pages\ListRecords`. [Resources](/resources/overview#reference) lists the `Resource` properties and methods the page reads.
+
+### Page properties
+
+- `protected static ?string $title` The page title in the browser. Defaults to the plural model label.
+- `protected ?string $heading` The text of the `h1`. Defaults to the page title.
+- `protected ?string $subheading` A line beneath the heading.
+
+### Page methods
+
+- `content(): array` The components the page draws, in order. Protected.
+- `getTitle(): string` The page title.
+- `getHeading(): string` The text of the `h1`.
+- `getSubheading(): ?string` The line beneath the heading.
+- `getHeaderActions(): array` The actions beside the heading. Protected. Defaults to the create action.
+- `getHeaderWidgets(): array` The components between the header and the table. Protected.
+- `getHeaderWidgetsColumns(): int|array` The header widget grid's columns. Defaults to `2`.
+- `getFooterWidgets(): array` The components after the table. Protected.
+- `getFooterWidgetsColumns(): int|array` The footer widget grid's columns. Defaults to `2`.

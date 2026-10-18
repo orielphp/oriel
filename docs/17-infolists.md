@@ -269,6 +269,6 @@ The reverse is refused. A form field inside an `Infolist` throws at construction
 
 ## On a resource view page
 
-See [Resources](16-resources.md) for the full picture. In short, a resource declares an infolist the same way it declares a form or a table, and the view page renders it.
+See [Resources](resources/overview.mdx) for the full picture. In short, a resource declares an infolist the same way it declares a form or a table, and the view page renders it.
 
 The method is optional. A resource that never overrides it renders an empty container rather than failing, which is what keeps an index-only resource legal.

@@ -1,0 +1,453 @@
+---
+title: "Creating and editing records"
+description: "Build the create and edit pages of a resource: one form for both, filling it from the record, validating with form requests, lifecycle hooks, redirects, notifications, header actions and relation managers."
+---
+
+A resource serves its Create and Edit pages from one `form()` method. You declare the form and the two form requests that validate it, and Oriel provides the routes, the pages, the filled edit form, and the redirect and notification that follow a save.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use App\Http\Requests\StoreProjectRequest;
+use App\Http\Requests\UpdateProjectRequest;
+use App\Models\Project;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Table;
+
+class ProjectResource extends Resource
+{
+    protected static ?string $model = Project::class;
+
+    protected static ?string $storeRequest = StoreProjectRequest::class;
+
+    protected static ?string $updateRequest = UpdateProjectRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Section::make('Overview')
+                ->description('What the project is and where it stands')
+                ->schema([
+                    TextInput::make('name')
+                        ->label('Name')
+                        ->placeholder('Project name')
+                        ->required(),
+                    Select::make('status')
+                        ->label('Status')
+                        ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
+                        ->default('planned')
+                        ->required(),
+                ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(Project::query())
+            ->columns([TextColumn::make('name')]);
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/creating-and-editing/create-form.png" alt="Create page showing the Overview section with the Name and Status fields" />
+  <img className="hidden dark:block" src="/images/resources/creating-and-editing/create-form-dark.png" alt="Create page showing the Overview section with the Name and Status fields" />
+</Frame>
+
+The `$model` is required, and `form()` receives a form that is already configured for the page it renders on. There is no generator command. The routes, the list page and the other resource properties are on [the resources overview](/resources/overview).
+
+By default the Create page's submit button reads "Create" and the Edit page's reads "Save changes". Call `submitLabel()` inside `form()` to change it. Because one `form()` serves both pages, the label applies to both.
+
+## Showing fields on one page
+
+The Create page renders the form for the `create` operation, and the Edit page renders it for `edit` together with the record being edited. Use `visibleOn()` and `hiddenOn()` to show a field on one of them.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Enums\Operation;
+
+TextInput::make('slug')
+    ->hiddenOn(Operation::Edit)
+```
+
+Closures on a field can also take `$operation` and `$record`. `$record` is `null` on the Create page.
+
+## Filling the edit form from the record
+
+The Edit page fills the form from the record's `attributesToArray()`, so your model casts apply. Each value fills the field with the matching name. A scalar fills a text input, select, radio or boolean field. A list fills a tags input or checkbox list, and an associative array fills a key value field.
+
+A `null` value is skipped, a key that matches no field is ignored, and a value whose shape does not fit its field is ignored. Records carry ids, timestamps and columns the form never shows, so none of these is an error.
+
+Give date columns an explicit format cast, so the value arrives in the shape a date field expects:
+
+```php
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Project extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'due_date' => 'date:Y-m-d',
+            'tags' => 'array',
+        ];
+    }
+}
+```
+
+To reshape the state before it fills the form, override `mutateFormDataBeforeFill()` on the resource.
+
+```php
+namespace App\Resources;
+
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    public static function mutateFormDataBeforeFill(array $data): array
+    {
+        $data['name'] = trim($data['name']);
+
+        return $data;
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/resources/creating-and-editing/edit-form.png" alt="Edit page showing the Overview section filled from the record" />
+  <img className="hidden dark:block" src="/images/resources/creating-and-editing/edit-form-dark.png" alt="Edit page showing the Overview section filled from the record" />
+</Frame>
+
+You can also call `fill()` on any form you build by hand. It walks the finished schema immediately, so call it after the schema is complete. It replaces an existing default, including a closure default.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/projects')
+    ->schema([
+        TextInput::make('name'),
+    ])
+    ->fill(['name' => 'Alpha'])
+```
+
+## Validating with form requests
+
+Validation stays in ordinary Laravel form requests, as on any other [form](/forms/validation). Name them with `$storeRequest` for the Create page and `$updateRequest` for the Edit page. Oriel resolves the class through the container, so its `authorize()` and `rules()` run exactly as they do with controller injection.
+
+A failed request takes Laravel's standard redirect back with the error bag, and each error lands under its field by name. `routes()` throws at registration if a mutation route would ship without its request class, so a missing class fails at boot rather than at the first submit. An index only resource needs neither class.
+
+A request can derive its rules from the form itself. Extend `SchemaFormRequest` and build the form the way the pages do:
+
+```php app/Http/Requests/StoreProjectRequest.php
+namespace App\Http\Requests;
+
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Http\SchemaFormRequest;
+use Oriel\Oriel\Schema\Components\Form;
+
+class StoreProjectRequest extends SchemaFormRequest
+{
+    protected function schema(): Form
+    {
+        return ProjectResource::prepareForm(ProjectResource::form(Form::make()));
+    }
+}
+```
+
+The store and update handlers share the page's operation and record with the request before they resolve it. A field hidden with `hiddenOn(Operation::Edit)` is therefore left out of the update rules, and `Rule::unique(...)->ignore($record)` sees the record being saved.
+
+A `live()` field validates on blur through Precognition against the same store or update request. Nothing is written.
+
+## Lifecycle hooks
+
+The create and update handlers wrap your data in static methods on the resource. Override the ones you need.
+
+On the Create page the order is:
+
+1. The form request validates the submission.
+2. `mutateFormDataBeforeCreate(array $data): array` receives the validated data.
+3. `handleRecordCreation(array $data): Model` creates the record.
+4. Oriel flashes the notification and redirects.
+
+On the Edit page it is the same, with `mutateFormDataBeforeSave(array $data): array` and `handleRecordUpdate(Model $record, array $data): Model`. A validation failure never reaches the hooks.
+
+### Mutating the data
+
+Use the `mutateFormDataBefore*()` hooks to add or change values the form does not carry.
+
+```php
+namespace App\Resources;
+
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        $data['owner_id'] = auth()->id();
+
+        return $data;
+    }
+
+    public static function mutateFormDataBeforeSave(array $data): array
+    {
+        $data['updated_by'] = auth()->id();
+
+        return $data;
+    }
+}
+```
+
+A section or other layout container bound with `relationship()` holds another record's fields. Its state is not in `$data`, and it saves through the relationship after the record is saved.
+
+### Running code after a save
+
+There is no separate after-save hook. Override `handleRecordCreation()` or `handleRecordUpdate()`, call the parent method to persist the record, then act on the record it returns.
+
+```php
+namespace App\Resources;
+
+use App\Events\ProjectCreated;
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    public static function handleRecordCreation(array $data): Model
+    {
+        $project = parent::handleRecordCreation($data);
+
+        event(new ProjectCreated($project));
+
+        return $project;
+    }
+}
+```
+
+By default creation calls `::create($data)` and an update calls `$record->update($data)`. Override the method without calling the parent to persist the record yourself.
+
+### Resolving the record
+
+`resolveRecord(int|string $key): Model` turns the `{record}` route parameter into a model, and a missing record is a 404. By default it looks the record up through your list table's own `query()` and `modifyQueryUsing()` scopes. A row the list does not show is therefore a 404 on the edit, update and delete routes too.
+
+A table fed by `records()` has no query, so the resource binds through the model. A table query with a `limit()` or `offset()` is refused. Override `recordRouteBindingQuery()` there to say which records may be reached, or `resolveRecord()` to look records up by another key column.
+
+To let an edit page open soft deleted records, return their scope from `recordRouteBindingWithoutScopes()`:
+
+```php
+namespace App\Resources;
+
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    protected static function recordRouteBindingWithoutScopes(): array
+    {
+        return [SoftDeletingScope::class];
+    }
+}
+```
+
+## Customizing the page classes
+
+`getPages()` names the class that serves each page. The shipped `CreateRecord` and `EditRecord` (under `Oriel\Oriel\Resources\Pages`) work for any resource. Subclass one and point `getPages()` at it when you need a different redirect, heading, header actions or content. Keep the other entries by spreading the parent's.
+
+```php app/Resources/ProjectResource.php
+namespace App\Resources;
+
+use App\Resources\Pages\CreateProject;
+use App\Resources\Pages\EditProject;
+use Oriel\Oriel\Resources\Resource;
+
+class ProjectResource extends Resource
+{
+    public static function getPages(): array
+    {
+        return [
+            ...parent::getPages(),
+            'create' => CreateProject::class,
+            'edit' => EditProject::class,
+        ];
+    }
+}
+```
+
+A page takes its heading from the record title: "Create project" on the Create page, and "Edit" followed by the record's title on the Edit page. Set `$recordTitleAttribute` on the resource to name the attribute that holds the title. Without it the Edit page reads "Edit project", using the model label.
+
+Override `$heading` or `getHeading()` to change the page's `h1`, and `$subheading` or `getSubheading()` to add text under it. Override `$title` to change the page title, which sets the browser title and, unless you also set `$heading`, the `h1`. Setting `$heading` alone leaves the browser title alone.
+
+```php app/Resources/Pages/EditProject.php
+namespace App\Resources\Pages;
+
+use Oriel\Oriel\Resources\Pages\EditRecord;
+
+class EditProject extends EditRecord
+{
+    protected ?string $subheading = 'Changes apply as soon as you save.';
+}
+```
+
+For more control, override `content()`. It returns the page's components in order: the header row first, then the header widget band if there is one, then the form, then the footer widget band. Spread `parent::content()` and add your own around it.
+
+## Redirecting after saving
+
+After a successful create, the Create page redirects to the new record's edit page. After a successful update, the Edit page redirects to the index. Override `getRedirectUrl()` on a page subclass to send the reader elsewhere.
+
+```php app/Resources/Pages/CreateProject.php
+namespace App\Resources\Pages;
+
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\Pages\CreateRecord;
+
+class CreateProject extends CreateRecord
+{
+    protected function getRedirectUrl(string $resource, Model $record): string
+    {
+        return $resource::getUrl('view', ['record' => $record]);
+    }
+}
+```
+
+On the Edit page the method takes only the resource, `getRedirectUrl(string $resource): string`, because the record is already known. Deleting a record always redirects to the index.
+
+## Changing the notifications
+
+A successful save flashes a success [notification](/notifications/overview) titled "Created" after a create, "Saved" after an update and "Deleted" after a delete. To change the wording, publish Oriel's translations and edit the `created`, `saved` and `deleted` keys in the `resources` group.
+
+```bash
+php artisan vendor:publish --tag=oriel-translations
+```
+
+To send an extra notification, create it inside `handleRecordCreation()` or `handleRecordUpdate()`. The title of the built-in one is not configurable per resource.
+
+## Adding header actions
+
+The header row of the Edit page holds the heading, with room for [actions](/actions/overview) beside it. It has none by default. Return them from `getHeaderActions()` on your page subclass.
+
+Header actions receive the page's record, so a closure on an action can type-hint `$record`. To delete the record from the header, post a `delete` request to the resource's destroy route. `routeUrl('destroy', ['record' => $record])` builds the path.
+
+```php app/Resources/Pages/EditProject.php
+namespace App\Resources\Pages;
+
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Schema\Components\Action;
+
+class EditProject extends EditRecord
+{
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('Delete')
+                ->color('danger')
+                ->method('delete')
+                ->requiresConfirmation()
+                ->action(ProjectResource::routeUrl('destroy', ['record' => $this->getRecord()])),
+        ];
+    }
+}
+```
+
+The destroy route deletes the record, flashes "Deleted" and redirects to the index. Leave it out of the resource with `routes(except: ['destroy'])`. Authorization for the delete is covered on [authorization and tenancy](/resources/authorization-and-tenancy).
+
+<Warning>
+`DeleteAction` cannot go in a page header. It declares a per record condition (`hiddenForRecord()`) that only a table row asks, so the page throws a `LogicException` when it draws. Use a plain `Action` as above, and `visible()` or `hidden()` for conditions.
+</Warning>
+
+An action that is hidden takes no space, and a header row with no visible actions draws only the heading.
+
+## Placing relation managers
+
+A relation manager is an ordinary table you place yourself. Put a `Region` where the table belongs and declare the table in `regions()`, so that paging or filtering it reloads only that region instead of rebuilding the form. Pages and regions have their own page later. See [relation managers](/resources/relation-managers) for declaring the manager and registering its routes.
+
+```php app/Resources/Pages/EditProject.php
+namespace App\Resources\Pages;
+
+use App\Resources\RelationManagers\TasksRelationManager;
+use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Section;
+
+class EditProject extends EditRecord
+{
+    protected function content(): array
+    {
+        return [
+            ...parent::content(),
+            Section::make('Tasks')
+                ->description('This project\'s work, managed without leaving the page')
+                ->schema([
+                    Region::make(TasksRelationManager::getQueryStringIdentifier()),
+                ]),
+        ];
+    }
+
+    protected function regions(): array
+    {
+        return [
+            TasksRelationManager::getQueryStringIdentifier() => fn (): array => [
+                TasksRelationManager::getTable($this->getRecord()),
+            ],
+        ];
+    }
+}
+```
+
+## Reference
+
+Everything here is overridden on your resource or page subclass. The rest of the `Resource` reference is on [the resources overview](/resources/overview#reference).
+
+### Resource properties
+
+- `protected static ?string $model` The Eloquent model. Required.
+- `protected static ?string $storeRequest` The form request that validates the Create page. Required when `getPages()` has a `create` page.
+- `protected static ?string $updateRequest` The form request that validates the Edit page. Required when `getPages()` has an `edit` page.
+- `protected static ?string $recordTitleAttribute` The attribute that names a record in page titles.
+
+### Resource methods
+
+- `form(Form $form): Form` Declares the form for both pages.
+- `getPages(): array` The page class for each of `index`, `create`, `view` and `edit`.
+- `mutateFormDataBeforeFill(array $data): array` Reshapes the record state before it fills the Edit form.
+- `mutateFormDataBeforeCreate(array $data): array` Reshapes the validated data before a record is created.
+- `mutateFormDataBeforeSave(array $data): array` Reshapes the validated data before a record is updated.
+- `handleRecordCreation(array $data): Model` Creates the record.
+- `handleRecordUpdate(Model $record, array $data): Model` Updates the record.
+- `resolveRecord(int|string $key): Model` Resolves the `{record}` route parameter.
+- `recordRouteBindingQuery(): Builder` The query a record is resolved against.
+- `recordRouteBindingWithoutScopes(): array` Global scopes to drop when resolving a record.
+- `prepareForm(Form $form): Form` Readies an authored form for a form request's `schema()`.
+- `routeUrl(string $name, array $parameters = [], ?Model $parent = null): string` The path of a named resource route.
+
+### Page properties and methods
+
+- `protected static ?string $title` The page title, used for the browser title and, by default, the `h1`.
+- `protected ?string $heading` The `h1` text.
+- `protected ?string $subheading` Text under the heading.
+- `getHeading(): string` The `h1` text.
+- `getSubheading(): ?string` Text under the heading.
+- `getRecord(): Model` The record the Edit page acts on.
+- `getRecordTitle(): string` The record's title, or the model label.
+- `getHeaderActions(): array` Actions beside the heading.
+- `getHeaderWidgets(): array` Components in the band after the header.
+- `getHeaderWidgetsColumns(): int|array` Columns of the header band. Default 2.
+- `getFooterWidgets(): array` Components in the band after the form.
+- `getFooterWidgetsColumns(): int|array` Columns of the footer band. Default 2.
+- `getRedirectUrl(string $resource, Model $record): string` Where Create redirects. Edit takes only `string $resource`.
+- `content(): array` The page's components.
+- `regions(): array` Region names mapped to the closure that builds each.
+
+### Form
+
+- `fill(array $state): static` Fills fields by name from record state. Skips `null`.
+- `submitLabel(string|Closure $label)` Sets the submit button text.

@@ -8,7 +8,7 @@ The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in 
 
 To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
 
-Batches 1, 5, 2, 7, 8 and 10 are finished: fifty two pages are live in `docs.json` (introduction, layout, forms, tables, actions, notifications and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5, 2, 7, 8, 10 and 11 are finished: sixty pages are live in `docs.json` (introduction, layout, forms, tables, actions, notifications, resources and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -126,14 +126,14 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `resources/overview` | Resource anatomy, routes, form requests | 16-resources | `/oriel-projects` | M | 11 |
-| `resources/listing` | The list page, header actions, widgets above the table | 16-resources | `/oriel-projects` | S | 11 |
-| `resources/creating-and-editing` | Create and edit pages, hooks, fill | 16-resources | `/oriel-projects/create`, `/oriel-projects/{record}/edit` | S | 11 |
-| `resources/viewing` | The view page, infolist, record navigation | 16-resources | `/oriel-projects/{record}` | S | 11 |
-| `resources/authorization-and-tenancy` | Policies, tenancy, scoping | 16-resources | none | S | 11 |
-| `resources/nested` | Nested resources | 16-resources | `/oriel-projects/{project}/work-items` | S | 11 |
-| `resources/relation-managers` | Relation managers: declaring, placing, owner record, read only | 18-relation-managers | `/oriel-projects/{record}/edit` | M | 11 |
-| `resources/relation-managers/attaching` | Attach, detach, associate, dissociate, pivot fields | 18-relation-managers | `/oriel-projects/{record}/edit` (Collaborators) | M | 11 |
+| `resources/overview` | Resource anatomy, routes, form requests | 16-resources | `/oriel-projects` | M | done |
+| `resources/listing` | The list page, header actions, widgets above the table | 16-resources | `/oriel-projects` | S | done |
+| `resources/creating-and-editing` | Create and edit pages, hooks, fill | 16-resources | `/oriel-projects/create`, `/oriel-projects/{record}/edit` | S | done |
+| `resources/viewing` | The view page, infolist, record navigation | 16-resources | `/oriel-projects/{record}` | S | done |
+| `resources/authorization-and-tenancy` | Policies, tenancy, scoping | 16-resources | none | S | done |
+| `resources/nested` | Nested resources | 16-resources | `/oriel-projects/{project}/work-items` | S | done |
+| `resources/relation-managers` | Relation managers: declaring, placing, owner record, read only | 18-relation-managers | `/oriel-projects/{record}/edit` | M | done |
+| `resources/relation-managers/attaching` | Attach, detach, associate, dissociate, pivot fields | 18-relation-managers | `/oriel-projects/{record}/edit` (Collaborators) | M | done |
 
 ### Pages and navigation
 
@@ -244,7 +244,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 7 (done) | Tables core: overview, sorting and pagination, columns overview, text, icon, image, color, relationships (8) | 3 M, 4 S, 1 XS | The second most used surface. |
 | 8 (done) | Table interaction: editable columns, column groups, search, filters, filter layout, query builder, row and bulk actions (8) | 4 M, 4 S | Completes tables for real use. |
 | 10 (done) | Actions and notifications (8) | 3 M, 5 S | Needed before resources. |
-| 11 | Resources and relation managers (8) | 3 M, 5 S | Ties forms, tables and actions together. |
+| 11 (done) | Resources and relation managers (8) | 3 M, 5 S | Ties forms, tables and actions together. |
 | 3 | Rich fields (8) | 2 M, 3 S, 3 XS | Heavier fields, fewer users. |
 | 4 | Repeater, builder, modal table select, relationships, saving in place, reactivity (6) | 3 M, 3 S | Depends on the forms overview and validation. |
 | 6 | Display primitives and infolists (7) | 4 S, 3 XS | Small pages, fast batch. |
@@ -265,6 +265,7 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 - `TagsInput` accepts the six affix setters and the PHP tests list it as an affix consumer, but `OrielTagsInput.vue` draws none of them, so an affix on a tags input is silently dropped. The tags input page leaves the affixes out until the renderer draws them or the setters go.
 - `tests/TableRowChromeTest.php` names a test "leaves a per-action setter free to override" for `modifyUngroupedRecordActionsUsing()`, but it asserts only the modifier's color. Running the code shows the modifier runs after the action is built and overrides the action's own setters; the row actions page states the real order, and the test's name overstates what it checks.
 - `07-notifications.md` (now deleted) left a comment pointer in the playground's `app/Support/DemoNotifiable.php`; the playground was read only for this work, so that comment still names the old page.
+- The legacy resources page suggested a `DeleteAction` in an edit page header; it throws there (it declares `hiddenForRecord()`). The creating and editing page shows a plain confirming `Action` instead. The legacy relation managers page passed `getQueryStringIdentifier()` straight to `Region::make()`, which throws for a camel case relationship name such as `workItems`; the site page documents the override.
 - The legacy actions and modals pages described an action icon, size and tooltip, a modal icon and alignment, and a cancel label on form modals. None exists in the code; the site pages leave them out.
 - `10-tables/03-searching-and-filtering.md` said the filter form's reset clears filters only. It also clears the search and the per column searches; only the chip row's clear all is filters only.
 - `05-forms/02-text-input.md` says `required()` and `maxLength()` are visual or browser only. Under schema composition they are rule sources (`05-forms/07-validation.md`). The site page states both.

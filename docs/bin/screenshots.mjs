@@ -96,6 +96,7 @@ const openDialog = (label, after = async () => {}) => async (page) => {
     await after(page);
     await page.evaluate(() => document.activeElement?.blur());
 };
+const stat = (label) => (page) => page.locator('[data-slot="stat"]').filter({ has: page.locator('[data-slot="stat-label"]', { hasText: label }) });
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({
     has: page.locator('h1, h2, h3, h4', { hasText: new RegExp(`^\\s*${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }),
 });
@@ -1093,6 +1094,123 @@ const shots = [
                 await dialog(page).locator('[data-slot="field-error"]').first().waitFor();
             }),
     },
+    {
+        file: 'resources/overview/record-title',
+        path: '/oriel-projects/10/edit',
+        target: (page) => page.getByRole('heading', { level: 1 }),
+    },
+    {
+        file: 'resources/listing/header',
+        path: '/oriel-projects?sort=name',
+        target: (page) => page.locator('[data-slot="flex"]').filter({ has: page.getByRole('heading', { level: 1, name: 'Projects' }) }).first(),
+        width: 720,
+    },
+    {
+        file: 'resources/listing/header-widgets',
+        path: '/oriel-projects?sort=name',
+        target: (page) => ['Projects in view', 'Active in view', 'Budget in view'].map((label) => stat(label)(page)),
+    },
+    {
+        file: 'resources/listing/footer-widgets',
+        path: '/oriel-projects?sort=name',
+        target: stat('In the bin'),
+        width: 360,
+    },
+    {
+        file: 'resources/listing/custom-content',
+        path: '/oriel-users?sort=name',
+        target: (page) => [page.getByRole('heading', { level: 1, name: 'Users' }), section('About this table')(page)],
+    },
+    {
+        file: 'resources/nested/list',
+        path: '/oriel-projects/10/work-items',
+        target: (page) => page.getByRole('heading', { level: 1 }).locator('..'),
+    },
+    {
+        file: 'resources/creating-and-editing/create-form',
+        path: '/oriel-projects/create',
+        target: section('Overview'),
+        until: (page) => section('Overview')(page).locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: 'Status' }) }),
+        width: 720,
+    },
+    {
+        file: 'resources/creating-and-editing/edit-form',
+        path: '/oriel-projects/10/edit',
+        target: section('Overview'),
+        until: (page) => section('Overview')(page).locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: 'Status' }) }),
+        width: 720,
+    },
+    {
+        file: 'resources/viewing/infolist',
+        path: '/oriel-projects/2',
+        target: section('Overview'),
+        width: 720,
+    },
+    {
+        file: 'resources/viewing/header-actions',
+        path: '/oriel-projects/2',
+        target: (page) => page.locator('[data-slot="flex"]').filter({ has: page.getByRole('heading', { level: 1 }) }).first(),
+        width: 720,
+    },
+    {
+        file: 'resources/viewing/stats',
+        path: '/oriel-projects/2',
+        target: (page) => ['Tasks', 'Open tasks', 'Collaborators'].map((label) => page.locator('[data-slot="stat"]').filter({ has: page.locator('[data-slot="stat-label"]', { hasText: new RegExp(`^${label}$`) }) })),
+    },
+    {
+        file: 'resources/viewing/record-navigation',
+        path: '/oriel-projects?sort=name',
+        anchor: firstTable,
+        target: (page) => page.locator('nav[data-record-nav="root"]'),
+        width: 480,
+        pinAfterSteps: true,
+        steps: async (page) => {
+            await page.getByTestId('project-row-link').first().click();
+            await page.locator('nav[data-record-nav="root"]').waitFor();
+            await page.waitForLoadState('networkidle');
+        },
+    },
+    {
+        file: 'resources/relation-managers/tasks-table',
+        path: '/oriel-projects/2',
+        target: (page) => [
+            tableIn('Tasks')(page).locator('[data-slot="table-header"]'),
+            ...[0, 1, 2].map((row) => tableIn('Tasks')(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row)),
+        ],
+    },
+    {
+        file: 'resources/relation-managers/attaching/collaborators-table',
+        path: '/oriel-projects/2/edit',
+        target: section('Collaborators'),
+    },
+    {
+        file: 'resources/relation-managers/attaching/attach-modal',
+        path: '/oriel-projects/2/edit',
+        anchor: section('Collaborators'),
+        target: dialog,
+        steps: async (page) => {
+            await section('Collaborators')(page).getByRole('button', { name: 'Attach', exact: true }).click();
+            await dialog(page).waitFor();
+            await page.waitForLoadState('networkidle');
+            await dialog(page).getByRole('heading').first().click();
+            await listbox(page).waitFor({ state: 'hidden' });
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'resources/relation-managers/attaching/attach-single',
+        path: '/oriel-projects/2/edit',
+        anchor: section('Labels'),
+        target: dialog,
+        steps: async (page) => {
+            await section('Labels')(page).getByRole('button', { name: 'Attach', exact: true }).click();
+            await dialog(page).waitFor();
+            await page.waitForLoadState('networkidle');
+            await dialog(page).getByRole('heading').first().click();
+            await listbox(page).waitFor({ state: 'hidden' });
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
 ];
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -1241,6 +1359,13 @@ async function main() {
 
             if (boxes.includes(null)) {
                 throw new Error(`${shot.file}: a target is not visible on ${shot.path}`);
+            }
+
+            // until: a later element whose bottom ends the crop, for the top part of a long card.
+            if (shot.until) {
+                const end = await shot.until(page).first().boundingBox();
+
+                boxes.splice(0, boxes.length, ...boxes.map((b) => ({ ...b, height: end.y + end.height - b.y - padding + 8 })));
             }
 
             const left = Math.min(...boxes.map((b) => b.x));

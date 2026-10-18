@@ -57,14 +57,20 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Prebuilt actions](actions/prebuilt.mdx)
 - [Notifications](notifications/overview.mdx)
 - [Database notifications](notifications/database.mdx)
+- [Resources](resources/overview.mdx)
+- [Listing records](resources/listing.mdx)
+- [Creating and editing records](resources/creating-and-editing.mdx)
+- [Viewing records](resources/viewing.mdx)
+- [Authorization and tenancy](resources/authorization-and-tenancy.mdx)
+- [Nested resources](resources/nested.mdx)
+- [Relation managers](resources/relation-managers.mdx)
+- [Attaching and associating](resources/relation-managers/attaching.mdx)
 - [The wire protocol](advanced/wire-protocol.mdx)
 
 ## Getting started
 
 - [Rendering schemas](03-rendering-schemas.md)
 - [Pages](15-pages.md)
-- [Resources](16-resources.md)
-- [Relation managers](18-relation-managers.md)
 - [Infolists](17-infolists.md)
 - [Global search](19-global-search.md)
 - [Widgets](20-widgets.md)
