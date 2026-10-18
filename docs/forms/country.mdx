@@ -1,0 +1,95 @@
+---
+title: "Country"
+description: "A select preloaded with every ISO 3166-1 country, labelled in the reader's language and submitting an uppercase alpha-2 code."
+---
+
+The country field lets the user pick one country and submits its ISO 3166-1 alpha-2 code, such as `NZ` or `GB`. `Country::make()` returns a [select](/forms/select) whose options are every assigned country, so every select method works on it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Country;
+
+Country::make('country')
+    ->label('Country')
+    ->placeholder('Where are you based?')
+    ->searchable()
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/country/plain.png" alt="Country field labelled Country showing the placeholder Where are you based?" />
+  <img className="hidden dark:block" src="/images/forms/country/plain-dark.png" alt="Country field labelled Country showing the placeholder Where are you based?" />
+</Frame>
+
+The argument to `make()` is the field's name. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview). The options method belongs to the [select](/forms/select), so `required()`, `disabled()`, `multiple()`, `placeholder()` and the affixes all apply.
+
+## Making the list searchable
+
+The field does not call `searchable()` for you, and a list of 249 countries is hard to scan without a filter, so you will want it on almost every country field. The options are static, so the browser filters them as the user types. No request goes to the server.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/country/searchable.png" alt="Country field with the query new typed and matching countries listed below" />
+  <img className="hidden dark:block" src="/images/forms/country/searchable-dark.png" alt="Country field with the query new typed and matching countries listed below" />
+</Frame>
+
+## Curating the list
+
+You may offer fewer countries by passing `Countries::only()` or `Countries::except()` to `options()`. Labels stay localized, and the list is ordered by label rather than by code.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Country;
+use Oriel\Oriel\Schema\Support\Countries;
+
+Country::make('country')
+    ->label('Country')
+    ->options(Countries::only(['NZ', 'AU', 'GB']))
+```
+
+An unknown code throws instead of being dropped, so a typo never leaves a country quietly missing from the list.
+
+## Localizing the labels
+
+Labels come from PHP's `Locale::getDisplayRegion()`, so a French list reads `Nouvelle-Zélande` without a translation table. By default the language is PHP's default locale. Pass a locale as the second argument to `make()` to choose another, for example `app()->getLocale()` to follow your application.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Country;
+
+Country::make('pays', 'fr')
+    ->label('Pays')
+    ->searchable()
+```
+
+The `intl` extension is not required. Without it the labels fall back to English names bundled with the package.
+
+## Validating the submitted value
+
+The submitted value is an uppercase ISO 3166-1 alpha-2 code. It is never a country name and never lowercase. Validation is your form request's job, and `Countries::codes()` gives you the same list the field offers.
+
+```php
+use Illuminate\Validation\Rule;
+use Oriel\Oriel\Schema\Support\Countries;
+
+public function rules(): array
+{
+    return [
+        'country' => ['required', 'string', Rule::in(Countries::codes())],
+    ];
+}
+```
+
+## Reading the country list
+
+`Countries` holds the 249 officially assigned ISO 3166-1 alpha-2 codes. Each method takes an optional locale for the labels.
+
+| Method | Returns |
+| --- | --- |
+| `Countries::codes()` | Every code, ascending |
+| `Countries::has(string $code)` | Whether a code is assigned |
+| `Countries::name(string $code, ?string $locale = null)` | The localized name, or `null` for an unknown code |
+| `Countries::options(?string $locale = null)` | `code => name`, ordered by name |
+| `Countries::only(array $codes, ?string $locale = null)` | Just those countries, ordered by name |
+| `Countries::except(array $codes, ?string $locale = null)` | Every other country |
+
+## Method reference
+
+- `Country::make(string $name, ?string $locale = null)` A [select](/forms/select) whose options are every country, keyed by ISO code.
+
+Every select method also applies to the result.

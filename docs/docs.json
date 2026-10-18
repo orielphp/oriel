@@ -60,6 +60,14 @@
                     "forms/date-time-pickers",
                     "forms/color-picker",
                     "forms/hidden",
+                    "forms/file-upload",
+                    "forms/rich-editor",
+                    "forms/markdown-editor",
+                    "forms/slider",
+                    "forms/country",
+                    "forms/currency",
+                    "forms/phone",
+                    "forms/morph-to-select",
                     "forms/validation"
                 ]
             },

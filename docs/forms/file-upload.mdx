@@ -1,0 +1,381 @@
+---
+title: "File upload"
+description: "Accept one or many files, validate and store them through an upload endpoint your app owns, and crop, edit and reorder images in the browser."
+---
+
+The file upload field takes files from the reader and hands your form a signed token for each one. Your app writes the upload route that stores the file, and claims the token when the form is saved. Reach for it for documents, photos and avatars.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('contract')
+    ->label('Contract')
+    ->helperText('A private PDF, opened and downloaded through a signed link.')
+    ->uploadUrl(fn (): string => route('contracts.upload', absolute: false))
+    ->acceptedFileTypes(['application/pdf'])
+    ->maxSize(2048)
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/file-upload/contract.png" alt="File upload with a drop zone, a choose file button and helper text" />
+  <img className="hidden dark:block" src="/images/forms/file-upload/contract-dark.png" alt="File upload with a drop zone, a choose file button and helper text" />
+</Frame>
+
+Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+
+## Writing the upload endpoint
+
+`uploadUrl()` is required: a field without it fails when the form is built. The route is yours, and so is whatever guards it. When the reader chooses a file, the field posts it to that route as `file`, together with the field's name as `field`. The route validates the file, stores it in a temporary location with `Upload::receive()`, and returns the descriptor that call produces. The `value` in that descriptor is the token, and the token is what the field holds.
+
+The form itself still submits as ordinary JSON. The token travels as a string beside every other field, so `live()` on an upload behaves as it does on a text input.
+
+```php app/Http/Controllers/ContractUploadController.php
+namespace App\Http\Controllers;
+
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Oriel\Oriel\Uploads\Upload;
+
+class ContractUploadController extends Controller
+{
+    private const FIELDS = [
+        'contract' => ['mimes:pdf', 'max:2048'],
+        'attachments' => ['mimes:pdf,png,jpg,txt', 'max:5120'],
+    ];
+
+    public function __invoke(Request $request): JsonResponse
+    {
+        $field = $request->validate([
+            'field' => ['required', 'string', Rule::in(array_keys(self::FIELDS))],
+        ])['field'];
+
+        $request->validate([
+            'file' => ['required', 'file', ...self::FIELDS[$field]],
+        ]);
+
+        return response()->json(
+            Upload::receive($request->file('file'), $field)->toArray(),
+        );
+    }
+}
+```
+
+The whitelist means the rules are chosen by your server and never looked up with a key the request supplied. Validate the file before calling `Upload::receive()`, because it stores whatever it is given. Register the route with the middleware your app needs:
+
+```php routes/web.php
+use App\Http\Controllers\ContractUploadController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('contracts/upload', ContractUploadController::class)
+    ->middleware(['auth', 'throttle:30,1'])
+    ->name('contracts.upload');
+```
+
+A file the endpoint rejects is reported beside that file, and the rest of the field keeps working. It does not land in the form's error bag.
+
+## Configuring the temporary store
+
+Files wait in a temporary location between the upload and the save. The `uploads` block of `config/oriel.php` controls it:
+
+- `disk` is the filesystem disk. It falls back to `filesystems.default` when `null`.
+- `directory` is the folder on that disk, `oriel-tmp` by default.
+- `ttl` is how many minutes an unclaimed upload stays claimable, 60 by default.
+- `preview_ttl` is how many minutes a signed preview link for a [private file](#showing-a-stored-file) stays valid. It defaults to `ttl`.
+
+Point `disk` at a non-public disk. Otherwise an unclaimed upload is readable by anyone who knows its path for as long as its time to live lasts.
+
+A file nobody claims is removed by `oriel:prune-uploads`, which deletes every temporary upload older than `ttl`. Schedule it:
+
+```php routes/console.php
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('oriel:prune-uploads')->hourly();
+```
+
+## Validating the token
+
+Two places validate, and they check different things. The endpoint validates the file. Your form request validates the token with `SignedUpload`, which checks that your server issued it, that it has not expired and that it belongs to this field. An empty value passes, so `required` decides whether the upload is optional. Do not put `file` or `mimes` on the field's key in the form request: the submitted value is a string, so those rules fail on every submit. See [validation](/forms/validation#validating-uploads) for the rules.
+
+```php app/Http/Requests/ContractRequest.php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Oriel\Oriel\Uploads\Rules\SignedUpload;
+
+class ContractRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'contract' => ['nullable', new SignedUpload],
+            'attachments' => ['array', 'max:3'],
+            'attachments.*' => [new SignedUpload],
+        ];
+    }
+}
+```
+
+## Storing the claimed file
+
+The token is not a path. Claiming it moves the file out of the temporary store and returns the path to save on your record. Do it wherever you handle the submit. On a resource, `mutateFormDataBeforeSave()` is the natural place.
+
+```php
+namespace App\Resources;
+
+use Oriel\Oriel\Uploads\Upload;
+
+class ProjectResource
+{
+    public static function mutateFormDataBeforeSave(array $data): array
+    {
+        $data['contract'] = $data['contract']
+            ? Upload::claim($data['contract'], 'contract', 'local', 'contracts')
+            : null;
+
+        return $data;
+    }
+}
+```
+
+`Upload::claim($token, $field, $disk, $directory)` writes the file under a new random name, keeping the extension of the stored bytes rather than the one the reader chose. It throws if the token is forged, expired, issued for another field or points at a file that is gone.
+
+Removing a file from the field never deletes anything on the server. An unclaimed upload is pruned by the command above, and a file your record still points at stays until you delete it. Delete the old file in the same handler that stores the new path.
+
+## Showing a stored file
+
+When the form is filled from a record, the field needs to know which disk the stored path lives on. Call `disk()` and the edit form shows the file's name and, for an image, a thumbnail. If the reader leaves the field alone, the same path comes back through `Upload::claim()` and no bytes move.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('contract')
+    ->uploadUrl(fn (): string => route('contracts.upload', absolute: false))
+    ->disk('s3')
+    ->visibility('private')
+    ->openable()
+```
+
+A private disk has no permanent URL, so `visibility('private')` tells the field to build a signed temporary URL for the link and the thumbnail. It accepts `public` (the default) and `private`. It only describes the disk: it does not change where `Upload::claim()` puts a file. A disk that cannot produce a temporary URL shows the filename without a link.
+
+If a file lives somewhere `disk()` cannot describe, build the descriptors yourself and pass them to `files()`. Each is an `Oriel\Oriel\Uploads\UploadDescriptor`, and `Upload::retain($disk, $path, $field)` mints one for a stored path.
+
+## Uploading several files
+
+Call `multiple()` to accept more than one file. The value becomes an array of tokens, and an error on one item, such as `attachments.1`, appears under the field.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('attachments')
+    ->uploadUrl(fn (): string => route('contracts.upload', absolute: false))
+    ->multiple()
+    ->maxFiles(3)
+    ->maxSize(5120)
+    ->disk('public')
+```
+
+`maxFiles()` stops the reader from adding more files than that. Choosing too many at once shows a message beside the last file. `maxParallelUploads()` caps how many uploads run at the same time, and the rest wait their turn. Enforce the limit on the server too, with `max` on the array in your form request.
+
+`minFiles()` is sent to the browser but not enforced there. Use `min` on the array in your form request. `maxFiles()`, `minFiles()`, `reorderable()` and `appendFiles()` throw on a field that is not `multiple()`.
+
+By default, files chosen later appear before the earlier ones. Call `appendFiles()` to place them after.
+
+## Limiting file types and sizes
+
+`acceptedFileTypes()` takes MIME types, or families such as `image/*`. `image()` accepts any image. `maxSize()` and `minSize()` are in kilobytes.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('brief')
+    ->uploadUrl(fn (): string => route('contracts.upload', absolute: false))
+    ->acceptedFileTypes(['application/pdf', 'image/*'])
+    ->minSize(10)
+    ->maxSize(2048)
+```
+
+These limits narrow the file picker and refuse a file in the browser before any request is made. That is a courtesy to the reader, not enforcement. Your upload endpoint must apply the same limits.
+
+## Previewing, opening and downloading files
+
+An image shows a thumbnail while it uploads and when it is loaded from a record. Turn the thumbnail off with `previewable(false)`. `openable()` and `downloadable()` add a link to each file. A file that is an SVG or an HTML page never gets the open link, because a public disk would serve it from your origin.
+
+Settled files can be removed. `deletable(false)` hides the remove control, and a file still uploading can always be cancelled. `pasteable()` lets the reader paste an image from the clipboard while focus is in the field. It is on by default and turned off with `pasteable(false)`. `placeholder()` replaces the main line of the drop zone.
+
+### Choosing a panel layout
+
+`panelLayout()` takes `integrated`, `compact`, `circle`, `compact circle` or `grid`. The default is `compact`. A grid draws each file as a tile, 1:1 unless you set `itemPanelAspectRatio()`. `panelAspectRatio()` and `itemPanelAspectRatio()` take a ratio written `1:1` or `1/1`, and the item one also takes a number. `imagePreviewHeight()` takes a CSS length such as `120px` or `8rem`. A length or ratio in any other shape throws when the form is built.
+
+### Reordering files
+
+On a `multiple()` field, `reorderable()` adds a drag handle and move up and move down buttons to each uploaded file. The order of the tokens in the submitted array is the order the reader chose, so store it as you receive it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('photos')
+    ->label('Photos')
+    ->helperText('Drag a photo by its grip, or use the arrows. Up to six, 4 MB each.')
+    ->uploadUrl(fn (): string => route('gallery.upload', absolute: false))
+    ->disk('public')
+    ->image()
+    ->multiple()
+    ->maxFiles(6)
+    ->maxSize(4096)
+    ->reorderable()
+    ->openable()
+    ->downloadable()
+    ->imageEditor()
+    ->panelLayout('grid')
+    ->maxParallelUploads(2)
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/file-upload/photos.png" alt="File upload for photos in a grid layout with a drop zone and helper text" />
+  <img className="hidden dark:block" src="/images/forms/file-upload/photos-dark.png" alt="File upload for photos in a grid layout with a drop zone and helper text" />
+</Frame>
+
+## Uploading an avatar
+
+`avatar()` sets up a profile picture: it accepts images, crops them to a square, resizes them to 500 by 500 pixels without enlarging a smaller image, and draws the field as a circle. Combine it with `imageEditor()` and `circleCropper()` to let the reader adjust the crop.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('avatar')
+    ->label('Avatar')
+    ->uploadUrl(fn (): string => route('gallery.upload', absolute: false))
+    ->disk('public')
+    ->avatar()
+    ->imageEditor()
+    ->circleCropper()
+    ->imageEditorAspectRatioOptions(['1:1', '16:9', null])
+    ->maxSize(2048)
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/file-upload/avatar.png" alt="Circular avatar upload with a choose file button" />
+  <img className="hidden dark:block" src="/images/forms/file-upload/avatar-dark.png" alt="Circular avatar upload with a choose file button" />
+</Frame>
+
+## Cropping and resizing images
+
+These options run in the browser before the upload, so the endpoint still validates what it receives.
+
+`imageAspectRatio()` takes one ratio written `16:9` or `16/9`, or a list of them. An image that does not match is refused with a message beside it, unless the field crops or opens the editor. `automaticallyCropImagesToAspectRatio()` crops to the first ratio and throws when there is none.
+
+`automaticallyResizeImagesMode()` takes `cover`, `contain` or `force`. `automaticallyResizeImagesToWidth()` and `automaticallyResizeImagesToHeight()` take whole numbers of pixels. `automaticallyUpscaleImagesWhenResizing()` and `orientImagesFromExif()` are on by default and turned off with `false`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('cover')
+    ->uploadUrl(fn (): string => route('gallery.upload', absolute: false))
+    ->image()
+    ->imageAspectRatio('4:3')
+    ->automaticallyCropImagesToAspectRatio()
+    ->automaticallyResizeImagesMode('cover')
+    ->automaticallyResizeImagesToWidth(1200)
+    ->automaticallyUpscaleImagesWhenResizing(false)
+```
+
+## Editing images in the browser
+
+`imageEditor()` adds an Edit button to each image. It opens a dialog that crops, rotates, flips and zooms the image, then uploads the result as a new file through the same endpoint, so the edited file is validated like any other.
+
+`imageEditorAspectRatioOptions()` lists the ratios the dialog offers, with `null` meaning no fixed ratio. The dialog offers a choice only when two or more ratios end up on the list, counting the ratio of an automatic crop. `imageEditorMode()` takes 1, 2 or 3, the cropper's view modes. `imageEditorEmptyFillColor()` fills any area the image does not cover, and takes a hex, `rgb()`, `hsl()` or lowercase named color. `imageEditorViewportWidth()` and `imageEditorViewportHeight()` size the cropping area, though a resize target or crop ratio on the field takes precedence.
+
+### Opening the editor for the wrong shape
+
+Call `automaticallyOpenImageEditorForAspectRatio()` to open the editor as soon as a picked image does not match the required ratio. It enables `imageEditor()` itself. It needs a single file field with exactly one `imageAspectRatio()`, and throws when the form is built otherwise.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('banner')
+    ->label('Banner')
+    ->helperText('16:9. A picture of another shape opens the editor.')
+    ->uploadUrl(fn (): string => route('gallery.upload', absolute: false))
+    ->disk('public')
+    ->image()
+    ->imageAspectRatio('16:9')
+    ->automaticallyOpenImageEditorForAspectRatio()
+    ->automaticallyResizeImagesMode('contain')
+    ->automaticallyResizeImagesToWidth(1280)
+    ->maxSize(4096)
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/file-upload/banner.png" alt="File upload for a banner with helper text asking for a 16:9 image" />
+  <img className="hidden dark:block" src="/images/forms/file-upload/banner-dark.png" alt="File upload for a banner with helper text asking for a 16:9 image" />
+</Frame>
+
+### Editing SVG files
+
+Saving an edited SVG produces a PNG. `confirmSvgEditing()` asks the reader to confirm first, and `editableSvgs(false)` turns SVG editing off, so an SVG shows a message instead of opening the dialog.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('logo')
+    ->uploadUrl(fn (): string => route('gallery.upload', absolute: false))
+    ->imageEditor()
+    ->confirmSvgEditing()
+```
+
+## Handling the security of upload tokens
+
+A token is signed, so it cannot be forged or edited. It is bound to its field, so a token issued for `avatar` does not claim into `attachments`. It stops being claimable when `ttl` passes. It is not tied to the user who received it, so anyone holding a token can claim it within that time. Keep tokens out of logs and URLs, and put your authorization on the routes that mint and consume them.
+
+## Using options that are not supported
+
+Setters that choose where and under what name a file is stored throw when called, including `directory()`, `storeFiles()`, `storeFileNamesIn()`, `preserveFilenames()` and `moveFiles()`. Choose the directory in `Upload::claim()` and the name in your own handler. Hooks that replace the upload, URL or delete steps, such as `saveUploadedFileUsing()`, `getUploadedFileUsing()` and `deleteUploadedFileUsing()`, throw as well. Your endpoint and your save handler do those jobs. Direct to cloud and chunked uploads are not provided.
+
+## Method reference
+
+- `uploadUrl(string|Closure $url)` The app route that receives each file. Required.
+- `multiple(bool|Closure $condition = true)` Accept several files, held as an array of tokens.
+- `maxFiles(int|Closure $count)` Most files allowed. Multiple fields only.
+- `minFiles(int|Closure $count)` Sent to the browser but not enforced there. Multiple fields only.
+- `acceptedFileTypes(array|Closure $types)` MIME types the picker and the browser check accept.
+- `image(bool|Closure $condition = true)` Accept only images.
+- `maxSize(int|Closure $kilobytes)` Largest file, in kilobytes.
+- `minSize(int|Closure $kilobytes)` Smallest file, in kilobytes.
+- `disk(string $disk)` Disk the stored files live on, so a record's files show when editing.
+- `visibility(string $visibility)` `public` (default) or `private`, which builds signed URLs.
+- `files(array $files)` Descriptors for files the app locates itself.
+- `placeholder(string|Closure $placeholder)` Replaces the drop zone's main line.
+- `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the file input.
+- `panelLayout(string|Closure $layout)` `integrated`, `compact`, `circle`, `compact circle` or `grid`.
+- `panelAspectRatio(string|Closure|null $ratio)` Aspect ratio of the drop zone.
+- `itemPanelAspectRatio(string|int|float|Closure|null $ratio)` Aspect ratio of each file tile.
+- `imagePreviewHeight(string|Closure $height)` Height of image previews, as a CSS length.
+- `previewable(bool|Closure $condition = true)` Show thumbnails. On by default.
+- `openable(bool|Closure $condition = true)` Add an open link to each file.
+- `downloadable(bool|Closure $condition = true)` Add a download link to each file.
+- `deletable(bool|Closure $condition = true)` Allow removing settled files. On by default.
+- `pasteable(bool|Closure $condition = true)` Accept files pasted from the clipboard. On by default.
+- `reorderable(bool|Closure $condition = true)` Let the reader reorder files. Multiple fields only.
+- `appendFiles(bool|Closure $condition = true)` Place new files after existing ones. Multiple fields only.
+- `maxParallelUploads(int|Closure $count)` Most uploads running at once.
+- `avatar()` Square, circular, 500 pixel image picker.
+- `imageAspectRatio(string|array|Closure|null $ratios)` Ratio or ratios an image must match.
+- `automaticallyCropImagesToAspectRatio(bool|Closure $condition = true)` Crop to the first ratio.
+- `automaticallyResizeImagesMode(string|Closure|null $mode)` `cover`, `contain` or `force`.
+- `automaticallyResizeImagesToWidth(int|string|Closure|null $width)` Resize target width in pixels.
+- `automaticallyResizeImagesToHeight(int|string|Closure|null $height)` Resize target height in pixels.
+- `automaticallyUpscaleImagesWhenResizing(bool|Closure $condition = true)` Enlarge small images when resizing. On by default.
+- `orientImagesFromExif(bool|Closure $condition = true)` Rotate images by their EXIF orientation. On by default.
+- `imageEditor(bool|Closure $condition = true)` Add the Edit button and dialog.
+- `circleCropper(bool|Closure $condition = true)` Draw a circular crop guide.
+- `editableSvgs(bool|Closure $condition = true)` Allow editing SVGs. On by default.
+- `confirmSvgEditing(bool|Closure $condition = true)` Ask before saving an edited SVG as a PNG.
+- `automaticallyOpenImageEditorForAspectRatio(bool|Closure $condition = true)` Open the editor for an image of the wrong shape.
+- `imageEditorAspectRatioOptions(array|Closure $ratios)` Ratios the dialog offers, with `null` for none.
+- `imageEditorMode(int $mode)` Cropper view mode: 1, 2 or 3.
+- `imageEditorEmptyFillColor(string|Closure|null $color)` Color for areas the image does not cover.
+- `imageEditorViewportWidth(int|Closure|null $width)` Width of the cropping area.
+- `imageEditorViewportHeight(int|Closure|null $height)` Height of the cropping area.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

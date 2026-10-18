@@ -1,0 +1,423 @@
+---
+title: "Rich editor"
+description: "A WYSIWYG field that stores HTML, with a configurable toolbar, text colors, attachments, merge tags, safe display and Faker content generators for tests."
+---
+
+The rich editor lets a user format prose directly on the page (headings, lists, tables, images, colors) and stores the result as an HTML string. Reach for it when readers write formatted content; for Markdown text, use the [markdown editor](/forms/markdown-editor).
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->label('Body')
+    ->placeholder('Format directly here. Bold, headings, alignment, a table, an image.')
+    ->helperText('What you type is stored as HTML, verbatim. It is sanitized where it is displayed, not on the way in.')
+    ->fileAttachmentsUsing('/oriel-projects/rich/attachments')
+    ->mergeTags(['name' => 'Project name', 'owner' => 'Owner', 'status' => 'Status'])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/rich-editor/plain.png" alt="Rich editor labelled Body with a formatting toolbar that includes attach files and merge tags buttons" />
+  <img className="hidden dark:block" src="/images/forms/rich-editor/plain-dark.png" alt="Rich editor labelled Body with a formatting toolbar that includes attach files and merge tags buttons" />
+</Frame>
+
+The toolbar carries the attachment and merge tag buttons because the field declares an endpoint and tags. Shared options are covered in [the forms overview](/forms/overview).
+
+## Installing the editor
+
+The editing surface is [Tiptap](https://tiptap.dev). The renderer loads it on demand, so you install it in your front end project.
+
+```bash
+npm install @tiptap/core @tiptap/pm @tiptap/starter-kit @tiptap/extension-subscript @tiptap/extension-superscript @tiptap/extension-text-align @tiptap/extension-image @tiptap/extension-table @tiptap/extension-highlight @tiptap/extension-details
+```
+
+Add `@tiptap/suggestion` to that list for a field that declares merge tags.
+
+<Warning>
+Keep every Tiptap package on the same version. If they are missing, the field still shows its toolbar but the editing surface stays empty.
+</Warning>
+
+## Storing the content
+
+The field's value is a plain HTML string, stored unchanged, so the column holds whatever a reader typed. Never print it yourself in a Blade view: it would reach the page as live HTML. Display it through [`html()`](#displaying-the-content-safely), which sanitizes it first.
+
+## Choosing the toolbar buttons
+
+You may choose the buttons using `toolbarButtons()`. It takes a list of groups, and each group renders with a separator beside it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->label('Body')
+    ->toolbarButtons([
+        ['bold', 'italic', 'underline', 'link', 'textColor', 'highlight', 'small'],
+        ['h2', 'h3', 'h4', 'h5', 'h6', 'lead'],
+        ['alignStart', 'alignCenter', 'alignEnd'],
+        ['blockquote', 'codeBlock', 'bulletList', 'orderedList', 'details', 'grid', 'gridDelete'],
+        ['table', 'attachFiles'],
+        ['undo', 'redo'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/rich-editor/toolbar.png" alt="Rich editor toolbar with six button groups for formatting, headings, alignment, blocks, tables and history" />
+  <img className="hidden dark:block" src="/images/forms/rich-editor/toolbar-dark.png" alt="Rich editor toolbar with six button groups for formatting, headings, alignment, blocks, tables and history" />
+</Frame>
+
+The available buttons are `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `code`, `link`, `textColor`, `h1`, `h2`, `h3`, `paragraph`, `h4`, `h5`, `h6`, `alignStart`, `alignCenter`, `alignEnd`, `alignJustify`, `blockquote`, `codeBlock`, `bulletList`, `orderedList`, `horizontalRule`, `highlight`, `small`, `lead`, `table`, `attachFiles`, `mergeTags`, `grid`, `gridDelete`, `details`, `clearFormatting`, `undo` and `redo`. Naming any other button throws.
+
+Without `toolbarButtons()`, the toolbar has six groups: formatting (`bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `link`), headings (`h2`, `h3`), alignment (`alignStart`, `alignCenter`, `alignEnd`), blocks (`blockquote`, `codeBlock`, `bulletList`, `orderedList`), a group with `table` plus `attachFiles` when attachments are on and `mergeTags` when merge tags are declared, and finally `undo` and `redo`.
+
+To adjust the default set, use `disableToolbarButtons(['table', 'undo', 'redo'])` and `enableToolbarButtons()`.
+
+`disableAllToolbarButtons()` removes the toolbar. Both methods throw when `toolbarButtons()` was given a closure; leave the buttons out of what the closure returns instead.
+
+### Working with tables
+
+When the toolbar carries `table`, the editor also offers cell tools: add or delete a column or row, merge and split cells, toggle a header row or header cell, and delete the table. They appear automatically and are not configurable.
+
+### Adding more headings, marks and blocks
+
+These buttons are not in the default toolbar. Name them in `toolbarButtons()` to use them.
+
+- `h4`, `h5` and `h6` join `h1` to `h3`.
+- `highlight` and `small` are marks, stored as `<mark>` and `<small>`.
+- `lead` wraps paragraphs in an introduction block, stored as `<div class="oriel-lead">`.
+- `details` wraps the selection in a collapsible block, stored as a native `<details>` element. Pressing it inside one removes the block.
+- `grid` opens a panel that inserts a column layout: two to five equal columns, or two columns of different widths, and the breakpoint from which they sit side by side. Below the breakpoint the columns stack, and `default` keeps them side by side at every width. `gridDelete` removes the layout the caret is in.
+
+## Coloring text
+
+You may let users color text by adding the `textColor` button, which opens a panel of swatches. By default the palette is the 26 Tailwind colors, in the 600 shade in light mode and the 400 shade in dark mode. Declare your own palette using `textColors()`.
+
+```php
+use Oriel\Oriel\RichContent\TextColor;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->toolbarButtons([['bold', 'italic', 'textColor']])
+    ->textColors([
+        'brand' => TextColor::make('Brand', '#0ea5e9'),
+        'warning' => TextColor::make('Warning', '#f59e0b', darkColor: '#fbbf24'),
+        ...TextColor::getDefaults(),
+    ])
+```
+
+Each key is the name the editor stores. You may also key a plain color to its label, such as `['#ef4444' => 'Red']`. Use `customTextColors()` to add a color picker beside the swatches.
+
+A color is a hex value, a keyword, or one of `rgb`, `hsl`, `hwb`, `lab`, `lch`, `oklab`, `oklch` or `color` with numeric arguments. Any other value throws when you declare the palette.
+
+The content stores the color's name, and the display side looks it up again, so pass the same palette to `html()` where you display the content. Without it the defaults apply. A mail or a PDF has no dark mode, so it uses the light shade.
+
+## Resizing images and editing alt text
+
+You may let users resize images using `resizableImages()`, which adds drag handles and a width field in a panel above the editing surface. A resize is stored as plain `width` and `height` attributes.
+
+You may let users edit alt text using `editableImageAlt()`, which adds an alt field (up to 1,000 characters) to the same panel. An attachment's alt text starts as its file name, and a cleared alt text is stored as `alt=""`, which marks the image as decorative.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->resizableImages()
+    ->editableImageAlt()
+```
+
+## Keeping the toolbar in view
+
+You may hold the toolbar at the top of the viewport while a long document scrolls using `stickyToolbar()`, and its panels using `stickyPanels()`. Set `stickyOffset()` for a page with a fixed header: a length such as `'4rem'`, or a custom property such as `'var(--topbar-height)'`. Any other value throws.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->stickyToolbar()
+    ->stickyPanels()
+    ->stickyOffset('4rem')
+```
+
+<Warning>
+Sticky positioning needs every ancestor to leave overflow visible. A contained [section](/schemas/section) clips it, so put the editor in a section with `contained(false)`, or outside a section.
+</Warning>
+
+## Accepting attachments
+
+You may let users attach files by declaring an endpoint with `fileAttachmentsUsing()`. The editor posts the file to your endpoint, which answers with JSON the editor uses to insert the image at the cursor. Declaring the endpoint turns attachments on and adds the `attachFiles` button. Pass the HTTP method as a second argument (`post` by default), or call `fileAttachments(false)` to turn attachments off.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->label('Body')
+    ->fileAttachmentsUsing('/projects/1/rich/attachments')
+    ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg'])
+    ->fileAttachmentsMaxSize(2048)
+```
+
+`fileAttachmentsMaxSize()` is in kilobytes and defaults to 12288. The accepted types default to `image/png`, `image/jpeg`, `image/gif` and `image/webp`. Both narrow the file picker, and your endpoint enforces them again on the server. An empty list of types means no restriction.
+
+Your endpoint hands the request to the field. `validateFileAttachment()` checks the file against the declared types and size, and `saveUploadedFileAttachment()` stores it using the disk, directory and visibility you declared and returns the JSON the editor expects.
+
+```php
+use Illuminate\Http\Request;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+public function attach(Request $request)
+{
+    $editor = RichEditor::make('body')
+        ->fileAttachmentsUsing('/projects/1/rich/attachments')
+        ->fileAttachmentsDisk('public')
+        ->fileAttachmentsDirectory('attachments');
+
+    return response()->json($editor->saveUploadedFileAttachment($editor->validateFileAttachment($request)));
+}
+```
+
+Build the field in one place and use it for both the form and the endpoint, so the declarations cannot drift. To store the file yourself, call `validateFileAttachment()` and return `{"url": "..."}`; that URL lives inside the stored HTML, so it must keep working.
+
+Files upload the moment they are chosen, so abandoning a draft leaves the file behind. Use `uploadingFileMessage()` to word the line shown while a file uploads.
+
+### Keeping attachments private
+
+A private file has no permanent URL, only temporary signed ones, so a URL stored in the content would expire. Declare the storage on the field with `fileAttachmentsDisk()`, `fileAttachmentsDirectory()` and `fileAttachmentsVisibility()`. With `'private'`, the field stores an encrypted id on the image beside its URL, and every time the content is displayed through `html()` or loaded back into the editor, that id becomes a fresh temporary URL.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->fileAttachmentsUsing('/projects/1/rich/attachments')
+    ->fileAttachmentsDisk('s3')
+    ->fileAttachmentsDirectory('rich-attachments')
+    ->fileAttachmentsVisibility('private')
+```
+
+The disk must be able to sign temporary URLs: S3 can, and so can Laravel's `local` disk with `'serve' => true`. A public attachment declared on `local` is stored on the `public` disk instead.
+
+The id is encrypted with your application key, so it cannot be forged, but it names a file rather than a record or a reader, and it does not expire. A reader can copy an id into another record and those readers then see the file. If that matters, store attachments under a directory per record and check the record when resolving the URL, as below. Rotating your application key without listing the old one in `APP_PREVIOUS_KEYS` makes stored ids unreadable.
+
+To deliver the file another way, such as through a CDN or after a check of your own, pass `getFileAttachmentUrlUsing()` to the field and to the entry that displays the content. It receives the verified path and the record, and returning `null` removes the image's URL.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('body')
+    ->html()
+    ->getFileAttachmentUrlUsing(fn (string $file, $record): ?string => str_starts_with($file, "rich-attachments/{$record->getKey()}/") ? "https://cdn.example.com/{$file}" : null)
+```
+
+## Using merge tags
+
+Merge tags are placeholders a user places in the content, such as `{{ name }}`, that are replaced with real values where the content is displayed. Declare them using `mergeTags()`, as a list of ids or as ids keyed to the labels the editor shows.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->label('Body')
+    ->mergeTags(['name' => 'Full name', 'today' => "Today's date"])
+    ->activePanel('mergeTags')
+```
+
+A user inserts a tag with the `mergeTags` toolbar button, which opens a panel where a click or a drag inserts a tag at the caret, or by typing `{{`, which opens a list that filters as they type. `activePanel('mergeTags')` opens the panel when the field loads, and `noMergeTagSearchResultsMessage()` words the empty list. A toolbar you declare yourself must include `mergeTags` for the button to appear, and including it without declaring tags throws.
+
+The label is only for the editor. The content stores an empty `<span data-type="mergeTag" data-id="name"></span>`. A tag id made only of digits cannot be declared.
+
+Supply the values where the content is displayed. On an entry or a column, `mergeTags()` beside `html()` takes the values, or a closure receiving the record.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('body')
+    ->html()
+    ->mergeTags(fn ($record): array => [
+        'name' => $record->name,
+        'today' => fn (): string => now()->toFormattedDateString(),
+    ])
+```
+
+A closure value runs once, and only if its tag appears. A string or number is shown as escaped text, and an `Htmlable` is shown as markup after sanitizing. A tag the map does not declare shows as nothing; with no map at all, tags are left as they are.
+
+`RichContentRenderer` takes the same map through its own `mergeTags()` for content you render yourself.
+
+<Warning>
+A user can place any tag id, not only the ones the editor offered. Whoever can write the content can reference every key in the map you display it with, so the map must hold only values those people may read.
+</Warning>
+
+## Limiting the length
+
+Validate the stored HTML in your form request like any string.
+
+```php
+public function rules(): array
+{
+    return [
+        'body' => ['nullable', 'string', 'max:10000'],
+    ];
+}
+```
+
+`maxLength()` and `minLength()` add the same rules when your form request composes its rules from the schema, but the editor does not stop typing at the limit. Either way the number bounds the HTML, tags included, not the visible text.
+
+## Displaying the content safely
+
+You may display stored content using `html()` on a `TextEntry` or a [text column](/tables/columns/text). It sanitizes the HTML on the server before it reaches the page. Pass the palette, merge tag values and attachment resolver the content needs beside it.
+
+```php
+use Oriel\Oriel\RichContent\TextColor;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('body')
+    ->label('Saved content')
+    ->html()
+    ->textColors([
+        'brand' => TextColor::make('Brand', '#0b5cad', '#7ab8ff'),
+        'red' => TextColor::getDefaults()['red'],
+        'blue' => TextColor::getDefaults()['blue'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/rich-editor/displayed.png" alt="Text entry showing stored rich content with a lead paragraph, colored words, headings, columns and a collapsible block" />
+  <img className="hidden dark:block" src="/images/forms/rich-editor/displayed-dark.png" alt="Text entry showing stored rich content with a lead paragraph, colored words, headings, columns and a collapsible block" />
+</Frame>
+
+An allow-list sanitizer keeps only elements the toolbar can produce, so a `script` block, an `onclick` handler or a `javascript:` link comes out dropped or inert. Links may use `http`, `https` and `mailto`, images `http` and `https`, and every link gets `rel="noopener noreferrer"`. A second filter keeps only the classes, styles and `data-` attributes the editor writes, so content cannot reach your page's own utility classes. Neither is configurable, and only the first 20,000 bytes of the stored HTML are read.
+
+For your own output, such as a mail or a PDF, `RichContentRenderer` applies the same rules. Its `render()` returns sanitized HTML, and `toText()` returns plain text with merge tags resolved.
+
+```php
+use Oriel\Oriel\RichContent\RichContentRenderer;
+
+public function textPart(Project $project): string
+{
+    return (new RichContentRenderer)->mergeTags(['name' => $project->name])->toText($project->body);
+}
+```
+
+<Warning>
+The sanitizer does not add alt text to an image stored without it. Attachments inserted through the editor always have alt text; for content written elsewhere, constrain who can write raw HTML into the column or audit values when you import them.
+</Warning>
+
+## Generating fake content in tests
+
+You can generate rich content in database factories and tests using Faker's `orielRichContent()` method. Build the document by chaining methods, then store it as HTML with `toHtml()`.
+
+```php
+$content = fake()->orielRichContent()
+    ->heading()
+    ->paragraphs(3)
+    ->bulletList()
+    ->toHtml();
+```
+
+Generate a complete article using `article()`. An article starts with a lead introduction followed by sections with level-two headings, and the `depth` argument (1 to 5) adds nested sections at the next heading level.
+
+```php
+$content = fake()->orielRichContent()->article(depth: 2)->toHtml();
+```
+
+You can generate these blocks: `heading()` (a level from 1 to 6), `paragraphs()`, `lead()`, `bulletList()`, `orderedList()`, `blockquote()`, `codeBlock()`, `horizontalRule()`, `table()`, `grid()` for a column layout, `details()` for a collapsible block, `image()` for an image with a URL (give it `displayWidth` and `displayHeight` for a resized one), and `fileAttachment()` for an existing attachment.
+
+`paragraphs()` can add links and the `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `code`, `small` and `highlight` marks.
+
+```php
+$content = fake()->orielRichContent()
+    ->paragraphs(count: 3, links: true, bold: true, italic: true)
+    ->toHtml();
+```
+
+`textAlignment()` applies one of the four alignment classes to a random heading or paragraph, `hardBreak()` inserts a line break into the last paragraph, and `textColor()` colors a few words of the last paragraph with a name drawn from the field's palette, or the defaults. `toText()` returns the generated content as plain text.
+
+`fileAttachment()` takes the disk, path and visibility of a file your application already stored, and writes the same id `saveUploadedFileAttachment()` would, so the generated image resolves like a real upload.
+
+```php
+$content = fake()->orielRichContent()
+    ->fileAttachment(disk: 'public', path: 'attachments/cover.png', visibility: 'private')
+    ->toHtml();
+```
+
+### Using a field's own merge tags
+
+Pass the field to `orielRichContent()` and `mergeTag()` or `mergeTags()` draw from the tags it declares. Without a field, or with one that declares no tags, `mergeTag()` throws unless you pass an id.
+
+```php
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+class ProjectFactory extends Factory
+{
+    public function definition(): array
+    {
+        $field = RichEditor::make('body')->mergeTags(['name' => 'Full name']);
+
+        return [
+            'body' => fake()->orielRichContent($field)->article()->mergeTag()->toHtml(),
+        ];
+    }
+}
+```
+
+### Rendering the generated content
+
+`toHtml()` returns the value the field would store, unsanitized. `toRenderedHtml()` renders it the way a `TextEntry` or `TextColumn` displays it, sanitizer included. Pass a configured renderer, merge tag values included, with `renderUsing()`.
+
+```php
+use Oriel\Oriel\RichContent\RichContentRenderer;
+
+$faker = fake()->orielRichContent()->mergeTag('name');
+$rendered = $faker->renderUsing((new RichContentRenderer)->mergeTags(['name' => 'Ada']))->toRenderedHtml();
+```
+
+Every random choice comes from the same Faker generator, so seeded output is reproducible. The generator is macroable, so you can register your own fluent methods.
+
+### Testing the sanitizer with hostile content
+
+By default the generator produces only well-formed content, which the sanitizer never has to touch. `hostile()` mixes a catalogue of content the sanitizer must remove into the value (a `script`, an `on*` handler, a `javascript:` link, a disallowed `style` or `class`, an `iframe`, an image with a `data:` source, a page sized image, and more), so you can assert that the display actually strips something.
+
+```php
+$faker = fake()->orielRichContent()->hostile()->paragraphs(1);
+
+$stored = $faker->toHtml();
+$rendered = $faker->toRenderedHtml();
+```
+
+Here `$stored` carries the hostile content and `$rendered` has it removed.
+
+## What is not supported
+
+The editor stores HTML only, with no JSON document mode. It has no `linkProtocols()`, custom blocks, `mentions()`, plugin, tool or floating toolbar hooks, `runCommands()` or dropdown toolbar group, and calling one throws. For the same reason the generator's `mention()`, `mentions()`, `customBlock()`, `block()`, `inline()`, `toArray()` and `toValue()` throw.
+
+## Method reference
+
+- `placeholder(string|Closure $placeholder)` Hint shown in the empty editor.
+- `default(string|Closure $default)` Initial HTML.
+- `maxLength(int|Closure $length)` Adds a `max:` rule under composition, counted on the HTML.
+- `minLength(int|Closure $length)` Adds a `min:` rule under composition, counted on the HTML.
+- `toolbarButtons(array|Closure|null $buttons)` The toolbar as a list of button groups.
+- `disableToolbarButtons(array $buttons)` Remove buttons from the toolbar.
+- `enableToolbarButtons(array $buttons)` Add buttons back.
+- `disableAllToolbarButtons(bool $condition = true)` Remove the toolbar.
+- `textColors(array|Closure|null $colors)` The color palette for the `textColor` button.
+- `customTextColors(bool|Closure $condition = true)` Add a color picker beside the swatches.
+- `resizableImages(bool|Closure $condition = true)` Drag handles and a width field for images.
+- `editableImageAlt(bool|Closure $condition = true)` An alt text field for images.
+- `stickyToolbar(bool|Closure $condition = true)` Hold the toolbar in view while scrolling.
+- `stickyPanels(bool|Closure $condition = true)` Hold the panels in view while scrolling.
+- `stickyOffset(string|Closure|null $offset)` Distance from the top for the sticky toolbar.
+- `mergeTags(array|Closure|null $tags)` The merge tags a user can insert.
+- `activePanel(string|Closure|null $panel)` Open the `mergeTags` panel on load.
+- `noMergeTagSearchResultsMessage(string|Closure|null $message)` Wording for an empty merge tag list.
+- `fileAttachments(bool|Closure $condition = true)` Turn attachments on or off.
+- `fileAttachmentsUsing(string|Closure $url, string $method = 'post')` The endpoint that receives uploads.
+- `fileAttachmentsAcceptedFileTypes(array|Closure $types)` Accepted MIME types.
+- `fileAttachmentsMaxSize(int|Closure $kilobytes)` Maximum file size in kilobytes.
+- `fileAttachmentsDisk(string|Closure|null $disk)` Disk for stored attachments.
+- `fileAttachmentsDirectory(string|Closure|null $directory)` Directory for stored attachments.
+- `fileAttachmentsVisibility(string|Closure|null $visibility)` `public` or `private`.
+- `getFileAttachmentUrlUsing(Closure|null $callback)` Resolve attachment URLs yourself.
+- `uploadingFileMessage(string|Closure|null $message)` Wording shown while a file uploads.
+- `validateFileAttachment(Request $request, string $key = 'file')` Validate an upload in your endpoint.
+- `saveUploadedFileAttachment(UploadedFile $file)` Store an upload and return the editor's JSON.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).
