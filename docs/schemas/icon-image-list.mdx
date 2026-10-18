@@ -1,0 +1,183 @@
+---
+title: "Icon, image and list"
+description: "Three small components for what a schema needs besides text: a standalone icon, a picture you place, and a bulleted list of components."
+---
+
+An icon, an image and an unordered list are small components that are not bound to a record or a field. Use them for a status glyph, a picture or a short list inside a larger layout. For text, headings and badges see [text, heading and badge](/schemas/text-heading-badge).
+
+```php
+use Oriel\Oriel\Schema\Components\Icon;
+use Oriel\Oriel\Schema\Components\Image;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\UnorderedList;
+
+Stack::make()
+    ->schema([
+        Icon::make('circle-check')->color('success')->label('Paid'),
+        Image::make('/favicon.svg', 'The Oriel mark'),
+        UnorderedList::make([
+            Text::make('Ships on Tuesday'),
+            Text::make('Arrives on Thursday'),
+        ]),
+    ])
+```
+
+## Icon
+
+An icon renders one glyph. Pass its name to `make()`; names come from the same registry as an [icon column](/tables/columns/icon), and an unknown name renders nothing.
+
+```php
+use Oriel\Oriel\Schema\Components\Icon;
+
+Icon::make('circle-check')
+    ->color('success')
+    ->size('lg')
+    ->label('Paid')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/schemas/icon-image-list/icon.png" alt="Large green check icon" />
+  <img className="hidden dark:block" src="/images/schemas/icon-image-list/icon-dark.png" alt="Large green check icon" />
+</Frame>
+
+`color()` takes `primary`, `danger`, `success`, `warning`, `info` or `gray`, and defaults to `primary`. `size()` takes `xs`, `sm`, `md`, `lg`, `xl` or `2xl`, and defaults to `md`. Any other size throws an `InvalidArgumentException`. `tooltip()` shows text on hover and focus.
+
+### Labeling the icon
+
+`label()` is how a screen reader hears the icon. With a label the icon is content and is announced as an image. Without one it is decorative and hidden. Add a label whenever the icon is the only thing conveying meaning.
+
+```php
+use Oriel\Oriel\Schema\Components\Icon;
+
+Icon::make('circle-alert')
+    ->color('warning')
+    ->label('Payment overdue')
+```
+
+## Image
+
+An image renders a picture you place. Pass the URL and the alt text to `make()`; both are required, and `make()` throws an `InvalidArgumentException` without them. Pass `''` as the alt text to mark the image as decorative.
+
+```php
+use Oriel\Oriel\Schema\Components\Image;
+
+Image::make('/favicon.svg', 'The Oriel mark')
+    ->imageSize(48)
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/schemas/icon-image-list/image.png" alt="Small square logo image" />
+  <img className="hidden dark:block" src="/images/schemas/icon-image-list/image-dark.png" alt="Small square logo image" />
+</Frame>
+
+This is not an image entry. An [infolist](/infolists/overview) image entry reads a field from a record; this component is a picture whose URL you write into the schema.
+
+### Setting the size
+
+`imageWidth()`, `imageHeight()` and `imageSize()` (both at once) take a number of pixels or any CSS length, so `imageWidth('12rem')` works as well as `imageWidth(192)`. Without a size the image renders at its natural size, shrinking to fit its container.
+
+```php
+use Oriel\Oriel\Schema\Components\Image;
+
+Image::make('/img/receipt.png', 'A scanned receipt')
+    ->imageWidth('12rem')
+    ->imageHeight(160)
+```
+
+### Aligning the image
+
+`alignment()` places the image within its row. The renderer honors `start` (the default), `center`, `end` and `between`.
+
+```php
+use Oriel\Oriel\Schema\Components\Image;
+
+Image::make('/img/receipt.png', 'A scanned receipt')
+    ->imageSize(64)
+    ->alignment('center')
+```
+
+`tooltip()` shows text on hover and focus.
+
+## UnorderedList
+
+An unordered list renders a real `ul`, so a screen reader announces how many items there are and which one it is on. It holds components, not strings, so wrap each item in `Text` or any other component.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\UnorderedList;
+
+UnorderedList::make([
+    Text::make('Ships on Tuesday'),
+    Text::make('Arrives on Thursday')->icon('info')->iconSize('sm'),
+    Text::make('ORD-4821')->fontFamily('mono')->copyMessage('Reference copied'),
+    Text::make('Handle with care')->color('danger')->weight('bold')->tooltip('Marked fragile'),
+])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/schemas/icon-image-list/list.png" alt="Bulleted list of four items, one with an icon, one in monospace and one in bold red text" />
+  <img className="hidden dark:block" src="/images/schemas/icon-image-list/list-dark.png" alt="Bulleted list of four items, one with an icon, one in monospace and one in bold red text" />
+</Frame>
+
+### Setting the text size
+
+`size()` sets the text size of every item: `xs`, `sm`, `md` or `lg`. The default is `md`.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\UnorderedList;
+
+UnorderedList::make([
+    Text::make('Ships on Tuesday'),
+    Text::make('Arrives on Thursday'),
+])->size('sm')
+```
+
+### Setting the columns
+
+Items flow into two columns from the `sm` breakpoint up. `columns()` replaces that. A number gives that many columns at every width, and an array sets columns per breakpoint (`sm`, `md`, `lg`, `xl`), up to four.
+
+```php
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\UnorderedList;
+
+UnorderedList::make([
+    Text::make('Ships on Tuesday'),
+    Text::make('Arrives on Thursday'),
+])->columns(['sm' => 1, 'lg' => 3])
+```
+
+<Warning>
+`columns(1)` keeps the two column default. For a single column use `columns(['sm' => 1])`.
+</Warning>
+
+## Method reference
+
+### Icon
+
+- `make(?string $icon = null)` Creates the icon from a registry name. A name is required.
+- `icon(string|Closure $icon)` Replaces the icon name.
+- `color(string|Closure $color)` Icon color. Defaults to `primary`.
+- `size(IconSize|string $size)` `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. Defaults to `md`.
+- `label(string|Closure $label)` Accessible name. Without one the icon is hidden from screen readers.
+- `tooltip(string|Closure $tooltip)` Text shown on hover and focus.
+
+### Image
+
+- `make(?string $url = null, ?string $alt = null)` Creates the image. Both arguments are required.
+- `url(string|Closure $url)` Replaces the image URL.
+- `alt(string|Closure $alt)` Alt text. `''` marks the image decorative.
+- `imageWidth(int|string|Closure $width)` Pixels or a CSS length.
+- `imageHeight(int|string|Closure $height)` Pixels or a CSS length.
+- `imageSize(int|string|Closure $size)` Width and height together.
+- `alignment(Alignment|string $alignment)` `start` (default), `center`, `end` or `between`.
+- `tooltip(string|Closure $tooltip)` Text shown on hover and focus.
+
+### UnorderedList
+
+- `make(array $components = [])` Creates the list from its items.
+- `size(TextSize|string $size)` Item text size: `xs`, `sm`, `md` (default) or `lg`.
+- `columns(array|int $columns = 2)` Column count, or counts per breakpoint. Two from `sm` by default.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

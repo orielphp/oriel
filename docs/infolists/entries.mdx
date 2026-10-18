@@ -1,0 +1,250 @@
+---
+title: "Other entries"
+description: "Display a record's value in an infolist as an icon, an image, a color swatch, a table of key and value pairs, or syntax highlighted code."
+---
+
+Besides [text](/infolists/text-entry), an infolist can show a value as an icon, an image, a color swatch, a list of key and value pairs, or highlighted code. Each of these accepts every option an infolist [entry](/infolists/overview#method-reference) shares, such as labels, placeholders, tooltips and links.
+
+```php
+use Oriel\Oriel\Schema\Entries\IconEntry;
+
+IconEntry::make('is_featured')->label('Featured')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/entries/icon.png" alt="Icon entry labelled Featured showing a boolean icon" />
+  <img className="hidden dark:block" src="/images/infolists/entries/icon-dark.png" alt="Icon entry labelled Featured showing a boolean icon" />
+</Frame>
+
+Place each in an [infolist](/infolists/overview), which supplies the record. The icon, image and color entries match the [icon](/tables/columns/icon), [image](/tables/columns/image) and [color](/tables/columns/color) columns of a table.
+
+## Showing an icon
+
+`IconEntry` draws an icon for the value. By default it treats the value as a boolean: a truthy value shows a green check and a falsy one a red cross. `trueIcon()`, `falseIcon()`, `trueColor()` and `falseColor()` change either side. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
+
+```php
+use Oriel\Oriel\Schema\Entries\IconEntry;
+
+IconEntry::make('is_featured')
+    ->label('Featured')
+    ->trueIcon('circle-check')
+    ->falseIcon('circle-alert')
+    ->falseColor('warning')
+```
+
+To pick the icon from the value instead, pass a closure to `icon()`. The closure receives the state and returns an icon name, and `color()` sets the icon's color, as a string or a closure. `boolean()` returns the entry to boolean mode.
+
+```php
+use Oriel\Oriel\Schema\Entries\IconEntry;
+
+IconEntry::make('status')
+    ->icon(fn (?string $state): string => match ($state) {
+        'done' => 'circle-check',
+        'blocked' => 'triangle-alert',
+        default => 'circle-alert',
+    })
+    ->color(fn (?string $state): string => match ($state) {
+        'done' => 'success',
+        'blocked' => 'danger',
+        default => 'gray',
+    })
+```
+
+`size()` accepts `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. Any other value throws when the schema is built. Icon names come from the renderer's icon registry.
+
+```php
+use Oriel\Oriel\Schema\Entries\IconEntry;
+
+IconEntry::make('is_featured')->size('lg')
+```
+
+Every icon carries accessible text. In boolean mode it reads as true or false, and in by-state mode it is the value itself.
+
+## Showing an image
+
+`ImageEntry` draws the image whose URL the attribute holds. `circular()` clips it to a circle, and `size()` sets its width and height together, as an integer for pixels or a CSS length with a unit such as `'2.5rem'`. Without a size the image is `2.5rem` square.
+
+```php
+use Oriel\Oriel\Schema\Entries\ImageEntry;
+
+ImageEntry::make('owner.avatar')
+    ->label('Owner avatar')
+    ->circular()
+    ->size(24)
+    ->placeholder('No avatar')
+```
+
+
+An image always has alternative text. It defaults to the entry's label, and `alt()` replaces it, as a string or as a closure that receives the state and the record.
+
+```php
+use Oriel\Oriel\Schema\Entries\ImageEntry;
+
+ImageEntry::make('owner.avatar')->alt('Project owner')
+```
+
+When the attribute holds a list of URLs, `stacked()` overlaps them. `limit()` shows only the first few (three by default), and `limitedRemainingText()` adds a counter for the rest. `overlap()` takes a step from `1` to `8` and defaults to `2`, and `ring()` takes a width of `0`, `1`, `2` or `4` for the edge around each image and defaults to `2`.
+
+```php
+use Oriel\Oriel\Schema\Entries\ImageEntry;
+
+ImageEntry::make('members.avatar')
+    ->label('Members')
+    ->circular()
+    ->stacked()
+    ->limit(3)
+    ->limitedRemainingText()
+```
+
+`overlap()` and `ring()` throw unless the entry is stacked, and `limit()` and `limitedRemainingText()` only act on a stacked entry. `extraImgAttributes()` adds HTML attributes to each image element, and they reach it as given, `src` and `alt` included.
+
+## Showing a color swatch
+
+`ColorEntry` draws a swatch for a CSS color value such as a hex string. The swatch always has a thin border, so white and near black stay visible on either theme.
+
+```php
+use Oriel\Oriel\Schema\Entries\ColorEntry;
+
+ColorEntry::make('colour')->label('Colour')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/entries/color.png" alt="Color entry labelled Colour showing a dark swatch" />
+  <img className="hidden dark:block" src="/images/infolists/entries/color-dark.png" alt="Color entry labelled Colour showing a dark swatch" />
+</Frame>
+
+The swatch's accessible name is the color value. `alt()` replaces it, as a string or as a closure that receives the state and the record.
+
+```php
+use Oriel\Oriel\Schema\Entries\ColorEntry;
+
+ColorEntry::make('colour')->alt('Brand color')
+```
+
+`copyable()` makes the swatch a button that copies the color value, and `copyMessage()` sets the confirmation the reader hears.
+
+```php
+use Oriel\Oriel\Schema\Entries\ColorEntry;
+
+ColorEntry::make('colour')
+    ->copyable()
+    ->copyMessage('Color copied')
+```
+
+<Note>
+Copying needs a secure context, so it works on `https` and `localhost` but not on plain `http`. A copyable entry cannot also set `url()` or `action()`; it throws.
+</Note>
+
+## Showing key and value pairs
+
+`KeyValueEntry` displays an associative array as rows of keys and values, in the array's order. It is the read-only counterpart of the [key value field](/forms/key-value). Use a dot path to read an array inside a JSON column.
+
+```php
+use Oriel\Oriel\Schema\Entries\KeyValueEntry;
+
+KeyValueEntry::make('checklist.meta')
+    ->label('At a glance')
+    ->keyLabel('Field')
+    ->valueLabel('Value')
+    ->placeholder('Nothing recorded')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/entries/key-value.png" alt="Key value entry labelled At a glance with Field and Value headings above two rows" />
+  <img className="hidden dark:block" src="/images/infolists/entries/key-value-dark.png" alt="Key value entry labelled At a glance with Field and Value headings above two rows" />
+</Frame>
+
+`keyLabel()` and `valueLabel()` add a heading row above the pairs. Without them the entry shows no heading row. Every value displays as text: booleans read `true` or `false`, and a nested array or object shows as JSON. A missing or non-array value shows the placeholder.
+
+## Showing highlighted code
+
+`CodeEntry` displays code with syntax highlighting. The server generates the markup and escapes the code, so the stored value is never treated as HTML. It highlights in your light and dark themes at once, and the reader's theme picks one.
+
+```php
+use Oriel\Oriel\Schema\Entries\CodeEntry;
+
+CodeEntry::make('checklist')
+    ->label('Checklist payload')
+    ->copyable()
+    ->copyMessage('Payload copied')
+    ->placeholder('Nothing recorded')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/entries/code.png" alt="Code entry labelled Checklist payload showing highlighted JSON" />
+  <img className="hidden dark:block" src="/images/infolists/entries/code-dark.png" alt="Code entry labelled Checklist payload showing highlighted JSON" />
+</Frame>
+
+An array or a JSON column is encoded as JSON and highlighted as JSON. Any other value is highlighted as HTML unless you set the language with `grammar()`. It takes a `Phiki\Grammar\Grammar` case or the name it stands for. An unknown name throws when the schema is built.
+
+```php
+use Oriel\Oriel\Schema\Entries\CodeEntry;
+use Phiki\Grammar\Grammar;
+
+CodeEntry::make('content')
+    ->label('Notes as Markdown')
+    ->grammar(Grammar::Markdown)
+    ->placeholder('No notes')
+```
+
+
+`jsonFlags()` sets the flags used to encode an array, which default to `JSON_PRETTY_PRINT`. `lightTheme()` and `darkTheme()` choose the highlighting themes, as a `Phiki\Theme\Theme` case or its name. The defaults are `github-light` and `github-dark-high-contrast`.
+
+```php
+use Oriel\Oriel\Schema\Entries\CodeEntry;
+use Phiki\Theme\Theme;
+
+CodeEntry::make('checklist')
+    ->jsonFlags(JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+    ->lightTheme(Theme::GithubLight)
+    ->darkTheme(Theme::GithubDarkHighContrast)
+```
+
+`copyable()` copies the code itself, not the highlighted markup. A copyable code entry cannot also set `url()` or `action()`; it throws. The entry has no line numbers.
+
+## Method reference
+
+Beyond the methods below, each entry accepts [the methods every entry shares](/infolists/overview#method-reference).
+
+### IconEntry
+
+- `boolean(bool $condition = true)` Show a true or false icon. This is the default.
+- `trueIcon(string $icon)` Icon for a truthy value. Defaults to `circle-check`.
+- `falseIcon(string $icon)` Icon for a falsy value. Defaults to `circle-x`.
+- `trueColor(string $color)` Color for a truthy value. Defaults to `success`.
+- `falseColor(string $color)` Color for a falsy value. Defaults to `danger`.
+- `icon(Closure $icon)` Pick the icon from the value.
+- `color(Closure|string|null $color)` Icon color when the icon comes from `icon()`.
+- `size(IconSize|string|null $size)` Icon size: `xs`, `sm`, `md`, `lg`, `xl` or `2xl`.
+
+### ImageEntry
+
+- `circular(Closure|bool $condition = true)` Clip the image to a circle.
+- `size(string|int|null $size)` Width and height, as pixels or a CSS length with a unit.
+- `alt(Closure|string $alt)` Alternative text. Defaults to the label.
+- `stacked(Closure|bool $condition = true)` Overlap a list of images.
+- `overlap(int $overlap)` How far each image overlaps the last, from `1` to `8`. Needs `stacked()`.
+- `ring(int $ring)` Edge width around stacked images: `0`, `1`, `2` or `4`. Needs `stacked()`.
+- `limit(int $limit = 3)` Show only the first images of a stack.
+- `limitedRemainingText(Closure|bool $condition = true)` Show a counter for the hidden images.
+- `extraImgAttributes(Closure|array $attributes, bool $merge = false)` HTML attributes on each image.
+
+### ColorEntry
+
+- `alt(Closure|string|null $alt)` Accessible name of the swatch. Defaults to the color value.
+- `copyable(Closure|bool $condition = true)` Copy the color value on click.
+- `copyMessage(Closure|string|null $message)` Confirmation after copying.
+
+### KeyValueEntry
+
+- `keyLabel(string $label)` Heading above the keys.
+- `valueLabel(string $label)` Heading above the values.
+
+### CodeEntry
+
+- `grammar(Grammar|Closure|string $grammar)` Language to highlight. Defaults to JSON for an array and HTML otherwise.
+- `lightTheme(Theme|Closure|string $theme)` Highlighting theme in light mode.
+- `darkTheme(Theme|Closure|string $theme)` Highlighting theme in dark mode.
+- `jsonFlags(Closure|int $flags)` Flags for encoding an array. Defaults to `JSON_PRETTY_PRINT`.
+- `copyable(Closure|bool $condition = true)` Copy the code on click.
+- `copyMessage(Closure|string|null $message)` Confirmation after copying.

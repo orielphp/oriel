@@ -111,6 +111,11 @@ const choose = (scope, option) => async (page) => {
     await page.evaluate(() => document.activeElement?.blur());
 };
 const fieldIn = (heading, label) => (page) => section(heading)(page).locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: label }) });
+const callout = (title) => (page) => page.locator('[data-slot="alert"]').filter({ has: page.locator('[data-slot="alert-title"]', { hasText: title }) });
+const entry = (label) => (page) => page.locator('dl[data-slot="entry"]').filter({ has: page.locator('dt', { hasText: new RegExp(`^\\s*${label}\\s*$`) }) });
+const repeatable = (label) => (page) => page.locator('[data-slot^="repeatable-entry"][role="group"], [data-slot="repeatable-entry-table"]').filter({
+    has: page.locator(':scope > [data-slot="repeatable-entry-label"]', { hasText: new RegExp(`^\\s*${label}\\s*$`) }),
+});
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({
     has: page.locator('h1, h2, h3, h4', { hasText: new RegExp(`^\\s*${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }),
 });
@@ -1535,6 +1540,143 @@ const shots = [
         file: 'forms/saving-without-navigating/section-button',
         path: '/oriel-workspace-settings',
         target: (page) => section('Access')(page).last(),
+        width: 720,
+    },
+    {
+        file: 'schemas/callout/warning',
+        path: '/oriel-container-chrome',
+        target: callout('Check the delivery window'),
+        width: 720,
+    },
+    {
+        file: 'schemas/callout/info',
+        path: '/oriel-container-chrome',
+        target: callout('Your plan renews tomorrow'),
+        width: 720,
+    },
+    {
+        file: 'schemas/callout/actions',
+        path: '/oriel-container-chrome',
+        target: callout('Two seats are unassigned'),
+        width: 720,
+    },
+    {
+        file: 'schemas/empty-state/default',
+        path: '/oriel-container-chrome',
+        target: (page) => page.locator('[data-oriel-empty-state]').filter({ hasText: 'No invoices yet' }),
+        width: 720,
+    },
+    {
+        file: 'schemas/empty-state/compact',
+        path: '/oriel-container-chrome',
+        target: (page) => page.locator('[data-oriel-empty-state]').filter({ hasText: 'No reminders' }),
+        width: 720,
+    },
+    {
+        file: 'schemas/icon-image-list/icon',
+        path: '/oriel-container-chrome',
+        target: (page) => page.locator('svg[role="img"][aria-label="Paid"]'),
+    },
+    {
+        file: 'schemas/icon-image-list/image',
+        path: '/oriel-container-chrome',
+        target: (page) => page.locator('[data-oriel-image]'),
+        width: 360,
+    },
+    {
+        file: 'schemas/icon-image-list/list',
+        path: '/oriel-container-chrome',
+        target: (page) => page.locator('[data-oriel-unordered-list]'),
+        width: 720,
+    },
+    {
+        file: 'infolists/overview/section',
+        path: '/oriel-projects/2',
+        target: section('Overview'),
+        width: 720,
+    },
+    {
+        file: 'infolists/overview/inline-label',
+        path: '/oriel-inline-label',
+        target: (page) => [0, 1].map((n) => section('Record')(page).locator('dl[data-slot="entry"]').nth(n)),
+        width: 720,
+    },
+    {
+        file: 'infolists/text-entry/plain',
+        path: '/oriel-projects/2',
+        target: entry('Name'),
+        width: 560,
+    },
+    {
+        file: 'infolists/text-entry/money',
+        path: '/oriel-projects/2',
+        target: entry('Budget'),
+        width: 560,
+    },
+    {
+        file: 'infolists/text-entry/list',
+        path: '/oriel-projects/2',
+        target: entry('Tags'),
+        width: 560,
+    },
+    {
+        file: 'infolists/text-entry/badge',
+        path: '/oriel-projects/2',
+        target: entry('Status'),
+        width: 560,
+    },
+    {
+        file: 'infolists/text-entry/html',
+        path: '/oriel-rich-tail',
+        target: (page) => section('Displayed')(page).locator('dl[data-slot="entry"]').filter({ has: page.locator('dt', { hasText: 'Saved content' }) }),
+        width: 720,
+    },
+    {
+        file: 'infolists/repeatable-entry/grid',
+        path: '/oriel-projects/2',
+        target: repeatable('Steps as contained cards'),
+        width: 720,
+    },
+    {
+        file: 'infolists/repeatable-entry/uncontained',
+        path: '/oriel-projects/2',
+        target: repeatable('Steps, uncontained'),
+        width: 720,
+    },
+    {
+        file: 'infolists/repeatable-entry/table',
+        path: '/oriel-projects/2',
+        target: repeatable('Steps'),
+        width: 720,
+    },
+    {
+        file: 'infolists/repeatable-entry/inline-label',
+        path: '/oriel-inline-label',
+        target: (page) => [page.getByTestId('il-steps'), page.getByTestId('il-steps-stacked')],
+        width: 720,
+    },
+    {
+        file: 'infolists/entries/icon',
+        path: '/oriel-projects/2',
+        target: entry('Featured'),
+        width: 560,
+    },
+    {
+        file: 'infolists/entries/color',
+        path: '/oriel-projects/2',
+        target: entry('Colour'),
+        width: 560,
+    },
+    {
+        file: 'infolists/entries/key-value',
+        path: '/oriel-projects/2',
+        target: entry('At a glance'),
+        width: 720,
+    },
+    {
+        file: 'infolists/entries/code',
+        path: '/oriel-projects/2',
+        target: entry('Checklist payload'),
         width: 720,
     },
 ];

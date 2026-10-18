@@ -1,0 +1,283 @@
+---
+title: "Text entry"
+description: "Display a record's value as text in an infolist, with date, number and money formatting, lists, badges, colors, icons, copy buttons, links and sanitized rich content."
+---
+
+A text entry displays one attribute of the record as text. It is the entry you use most, and it accepts every option an infolist [entry](/infolists/overview#method-reference) shares, such as labels, placeholders, tooltips and links.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('name')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/text-entry/plain.png" alt="Text entry labelled Name showing a project's name" />
+  <img className="hidden dark:block" src="/images/infolists/text-entry/plain-dark.png" alt="Text entry labelled Name showing a project's name" />
+</Frame>
+
+Place it in an [infolist](/infolists/overview), which supplies the record. The same options are available on a [text column](/tables/columns/text) in a table.
+
+## Formatting dates and times
+
+You may format a date, a date and time, or a time of day using `date()`, `dateTime()` and `time()`. Each takes a PHP date format and has a default: `M j, Y`, `M j, Y H:i` and `H:i`.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('published_at')
+    ->dateTime('d/m/Y H:i')
+```
+
+Dates display in your application's timezone. You may change it using `timezone()`:
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('published_at')
+    ->dateTime()
+    ->timezone('America/New_York')
+```
+
+`since()` shows a relative phrase such as "3 days ago". The renderer keeps the phrase current while the page stays open. Pair it with `dateTimeTooltip()` to show the exact moment on hover. `dateTooltip()`, `timeTooltip()` and `sinceTooltip()` work the same way, so you can also show an absolute value with a relative tooltip.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('created_at')
+    ->label('Created')
+    ->since()
+    ->dateTimeTooltip()
+```
+
+The date, time, number and money methods all install the entry's single formatter, so the last one you call wins. A null value stays blank under every formatter.
+
+## Formatting numbers and money
+
+`numeric()` formats a number with thousands separators. Pass the decimal places and a locale to control the output.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('visits')->numeric(decimals: 0)
+```
+
+`money()` formats a number as currency. It takes the currency code, an optional divisor, a locale and the decimal places. Set `divideBy` to `100` for a column that stores cents.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('budget')
+    ->money('USD')
+    ->weight('semibold')
+    ->placeholder('Unbudgeted')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/text-entry/money.png" alt="Text entry labelled Budget showing a semibold dollar amount" />
+  <img className="hidden dark:block" src="/images/infolists/text-entry/money-dark.png" alt="Text entry labelled Budget showing a semibold dollar amount" />
+</Frame>
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('retainer_cents')->money('EUR', divideBy: 100, locale: 'de')
+```
+
+## Limiting the text
+
+`limit()` cuts the text to a number of characters and adds an ellipsis. `words()` cuts it to a number of words. You can use one or the other; setting both throws.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('description')
+    ->label('Summary')
+    ->words(8)
+    ->size('sm')
+    ->placeholder('No description')
+```
+
+## Showing a list
+
+When the value is an array, `bulleted()` shows one bullet per item and `listWithLineBreaks()` shows one line per item. Without either, the array displays as one string.
+
+`limitList()` shows only the first items (three by default), and `expandableLimitedList()` adds a button that reveals the rest.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('tags')
+    ->bulleted()
+    ->limitList(3)
+    ->expandableLimitedList()
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/text-entry/list.png" alt="Text entry labelled Tags showing a bulleted list" />
+  <img className="hidden dark:block" src="/images/infolists/text-entry/list-dark.png" alt="Text entry labelled Tags showing a bulleted list" />
+</Frame>
+
+For a list of structured items rather than strings, use a [repeatable entry](/infolists/repeatable-entry).
+
+## Showing a badge
+
+`badge()` draws the value as a pill, and `color()` tints it. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. A closure receives the value and the record, so each record can have its own color.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('status')
+    ->badge()
+    ->color(fn (?string $state): string => match ($state) {
+        'done' => 'success',
+        'active' => 'info',
+        default => 'gray',
+    })
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/text-entry/badge.png" alt="Text entry labelled Status showing a gray badge" />
+  <img className="hidden dark:block" src="/images/infolists/text-entry/badge-dark.png" alt="Text entry labelled Status showing a gray badge" />
+</Frame>
+
+Without `badge()`, `color()` colors the text. `weight()` sets the font weight (`thin`, `extralight`, `light`, `normal`, `medium`, `semibold`, `bold`, `extrabold` or `black`) and `size()` sets the type size (`xs`, `sm`, `md` or `lg`).
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('priority')
+    ->color('danger')
+    ->weight('bold')
+    ->size('lg')
+```
+
+## Adding icons and affixes
+
+`icon()` puts an icon beside the value, `iconPosition()` moves it to `before` (the default) or `after`, and `iconColor()` tints it separately from the text. Icon names come from the renderer's icon registry. The icon is decorative.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('email')
+    ->icon('mail')
+    ->iconPosition('after')
+    ->iconColor('gray')
+```
+
+`prefix()` and `suffix()` add text before and after the value, and `prefixIcon()`, `suffixIcon()`, `prefixIconColor()` and `suffixIconColor()` add icons at the edges.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('storage_used')
+    ->suffix('GB')
+    ->suffixIcon('info')
+```
+
+## Making the value copyable
+
+`copyable()` makes the value a button that copies it to the clipboard. `copyMessage()` sets the confirmation the reader hears.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('api_key')
+    ->copyable()
+    ->copyMessage('API key copied')
+```
+
+<Note>
+Copying needs a secure context, so it works on `https` and `localhost` but not on plain `http`. A copyable entry cannot also set `url()` or `action()`; it throws.
+</Note>
+
+## Linking to a URL
+
+`url()` makes the value a link. Pass `true` as the second argument to open it in a new tab. A closure receives the state and the record.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('email')
+    ->url(fn (mixed $state): string => 'mailto:'.$state)
+    ->openUrlInNewTab()
+```
+
+## Displaying rich content
+
+`html()` renders the value as markup instead of escaped text, which is how you display the HTML a [rich editor](/forms/rich-editor) stores. The server sanitizes it first, dropping scripts, event handlers and unsafe links.
+
+```php
+use Oriel\Oriel\RichContent\TextColor;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('body')
+    ->label('Saved content')
+    ->html()
+    ->textColors([
+        'brand' => TextColor::make('Brand', '#0b5cad', '#7ab8ff'),
+        'red' => TextColor::getDefaults()['red'],
+        'blue' => TextColor::getDefaults()['blue'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/text-entry/html.png" alt="Text entry showing stored rich content with a lead paragraph, colored words, headings, columns and a collapsible block" />
+  <img className="hidden dark:block" src="/images/infolists/text-entry/html-dark.png" alt="Text entry showing stored rich content with a lead paragraph, colored words, headings, columns and a collapsible block" />
+</Frame>
+
+`mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` supply the values the content refers to. The [rich editor](/forms/rich-editor#displaying-the-content-safely) page explains each. They only act on rich content, so using one without `html()` throws.
+
+`html()` cannot be combined with `limit()`, `words()` or `badge()`, because cutting markup breaks its tags. Each throws when the schema is built.
+
+## Method reference
+
+Beyond the methods below, a text entry accepts [the methods every entry shares](/infolists/overview#method-reference).
+
+### Formatting
+
+- `date(string $format = 'M j, Y')` Format as a date.
+- `dateTime(string $format = 'M j, Y H:i')` Format as a date and time.
+- `time(string $format = 'H:i')` Format as a time of day.
+- `since()` Format as a relative phrase, kept current by the renderer.
+- `timezone(?string $timezone)` Timezone for the date methods. Defaults to the application timezone.
+- `dateTooltip(string $format = 'M j, Y')` Date shown on hover.
+- `dateTimeTooltip(string $format = 'M j, Y H:i')` Date and time shown on hover.
+- `timeTooltip(string $format = 'H:i')` Time shown on hover.
+- `sinceTooltip()` Relative phrase shown on hover.
+- `numeric(?int $decimals = null, ?string $locale = null)` Format as a number.
+- `money(string $currency = 'USD', int $divideBy = 0, ?string $locale = null, ?int $decimalPlaces = null)` Format as currency.
+- `limit(int|Closure $length)` Cut to a number of characters.
+- `words(int|Closure $count)` Cut to a number of words.
+
+### Lists
+
+- `bulleted(bool|Closure $condition = true)` One bullet per item.
+- `listWithLineBreaks(bool|Closure $condition = true)` One line per item.
+- `limitList(int|Closure|null $limit = 3)` Show only the first items.
+- `expandableLimitedList(bool|Closure $condition = true)` Let the reader reveal the rest.
+
+### Appearance
+
+- `badge(bool|Closure $condition = true)` Draw the value as a pill.
+- `color(string|Closure|null $color)` Color of the badge or the text.
+- `weight(FontWeight|string|null $weight)` Font weight.
+- `size(TextSize|string|null $size)` Type size: `xs`, `sm`, `md` or `lg`.
+- `icon(string|Closure|null $icon)` Icon beside the value.
+- `iconPosition(IconPosition|string $position)` `before` (default) or `after`.
+- `iconColor(string|Closure|null $color)` Color of the icon.
+- `prefix(string|Closure|null $label)` Text before the value.
+- `suffix(string|Closure|null $label)` Text after the value.
+- `prefixIcon(string|Closure|null $icon)` Icon before the value.
+- `suffixIcon(string|Closure|null $icon)` Icon after the value.
+- `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
+- `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
+
+### Behavior
+
+- `copyable(bool|Closure $condition = true)` Copy the value on click.
+- `copyMessage(string|Closure|null $message)` Confirmation after copying.
+- `html(bool|Closure $condition = true)` Render sanitized markup.
+- `mergeTags(array|Closure|null $tags)` Values for the content's merge tags. Needs `html()`.
+- `textColors(array|Closure|null $colors)` Palette for the content's text colors. Needs `html()`.
+- `getFileAttachmentUrlUsing(?Closure $callback)` Resolve attachment URLs. Needs `html()`.
