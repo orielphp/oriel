@@ -2,14 +2,24 @@
 
 Oriel is a server driven user interface framework for Laravel. You describe a page in PHP, and a Vue renderer draws it in the browser. These pages show how to use it.
 
-New here? Start with the [Introduction](01-introduction.md), then [Installation](02-installation.md) and [Rendering schemas](03-rendering-schemas.md).
+The documentation site is moving to Mintlify, one batch at a time: its pages are the `.mdx` files listed under "On the documentation site", and the `.md` pages below are the reference material that has not moved yet. New here? Start with the [Overview](introduction/overview.mdx) and [Getting started](introduction/getting-started.mdx).
+
+## On the documentation site
+
+- [Overview](introduction/overview.mdx)
+- [Getting started](introduction/getting-started.mdx)
+- [Forms](forms/overview.mdx)
+- [Text input](forms/text-input.mdx)
+- [Textarea](forms/textarea.mdx)
+- [Select](forms/select.mdx)
+- [Checkbox](forms/checkbox.mdx)
+- [Toggle](forms/toggle.mdx)
+- [Validation](forms/validation.mdx)
+- [The wire protocol](advanced/wire-protocol.mdx)
 
 ## Getting started
 
-- [Introduction](01-introduction.md)
-- [Installation](02-installation.md)
 - [Rendering schemas](03-rendering-schemas.md)
-- [The wire protocol](26-the-wire-protocol.md)
 - [Pages](15-pages.md)
 - [Resources](16-resources.md)
 - [Relation managers](18-relation-managers.md)
@@ -38,13 +48,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 
 ## Forms
 
-- [Forms getting started](05-forms/01-getting-started.md)
-- [Text input](05-forms/02-text-input.md)
-- [Textarea](05-forms/03-textarea.md)
 - [Select](05-forms/04-select.md)
-- [Checkbox](05-forms/05-checkbox.md)
-- [Toggle](05-forms/06-toggle.md)
-- [Validation](05-forms/07-validation.md)
 - [Date picker](05-forms/08-date-picker.md)
 - [Radio](05-forms/09-radio.md)
 - [Checkbox list](05-forms/10-checkbox-list.md)

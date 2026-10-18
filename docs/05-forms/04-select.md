@@ -135,11 +135,11 @@ Select::make('topic')
     ->required()
 ```
 
-This is a visual indicator only. The rule that actually rejects an empty submission lives in your `FormRequest`. See [Validation](07-validation.md).
+This is a visual indicator only. The rule that actually rejects an empty submission lives in your `FormRequest`. See [Validation](../forms/validation.mdx).
 
 ## Validating as the user chooses
 
-`live()` validates the field the moment the user picks a value, rather than waiting for submission. Live validation runs through Laravel Precognition, so the route that receives the form needs the `HandlePrecognitiveRequests` middleware. See [Validation](07-validation.md).
+`live()` validates the field the moment the user picks a value, rather than waiting for submission. Live validation runs through Laravel Precognition, so the route that receives the form needs the `HandlePrecognitiveRequests` middleware. See [Validation](../forms/validation.mdx).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -770,4 +770,4 @@ Your create route is unchanged. Each press is the same POST to the same `createO
 
 Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0031 Select breadth](../adr/0031-select-breadth.md), [ADR-0046 The created-option channel](../adr/0046-created-option-channel.md), [ADR-0108 The modal table select](../adr/0108-the-modal-table-select.md), and [ADR-0109 The relationship sync](../adr/0109-the-relationship-sync.md).
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Checkbox](05-checkbox.md), [Toggle](06-toggle.md), [Resources](../16-resources.md), [Searching and filtering](../10-tables/03-searching-and-filtering.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Checkbox](../forms/checkbox.mdx), [Toggle](../forms/toggle.mdx), [Resources](../16-resources.md), [Searching and filtering](../10-tables/03-searching-and-filtering.md).

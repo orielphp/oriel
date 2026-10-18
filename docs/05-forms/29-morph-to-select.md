@@ -188,4 +188,4 @@ A type's built-in search compares with `LIKE`, whose case sensitivity belongs to
 
 Design rationale: [ADR-0092 The polymorphic picker](../adr/0092-the-polymorphic-picker.md), [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md), and [ADR-0031 Select breadth](../adr/0031-select-breadth.md), and [ADR-0121 The audit's medium findings](../adr/0121-the-audits-medium-findings.md) for the options route's visibility gate.
 
-Related pages: [Select](04-select.md), [Reactivity](16-reactivity.md), [Validation](07-validation.md).
+Related pages: [Select](04-select.md), [Reactivity](16-reactivity.md), [Validation](../forms/validation.mdx).

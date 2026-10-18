@@ -1,0 +1,74 @@
+---
+title: "Toggle"
+description: "An on and off switch for settings, submitted as a boolean, with optional icons and colors for each state."
+---
+
+The toggle collects an on or off answer with a switch. It stores the same boolean as a [checkbox](/forms/checkbox); use a toggle for a setting and a checkbox for an agreement.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+
+Toggle::make('notifications')
+    ->label('Enable notifications')
+```
+
+Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+
+## Turning the switch on by default
+
+The switch starts off. You may start it on using `default()`:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+
+Toggle::make('notifications')
+    ->label('Enable notifications')
+    ->default()
+```
+
+## Showing icons and colors
+
+You may put an icon inside the switch for each state using `onIcon()` and `offIcon()`, and color the track using `onColor()` and `offColor()`. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`; the defaults are `primary` when on and `gray` when off.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+
+Toggle::make('subscribe')
+    ->label('Keep me posted about product news')
+    ->onIcon('check')
+    ->offIcon('circle-x')
+    ->onColor('success')
+```
+
+<Frame>
+  <img src="/images/forms/toggle/off.png" alt="Toggle switched off with a cross icon in the switch" />
+</Frame>
+
+<Frame>
+  <img src="/images/forms/toggle/on.png" alt="Toggle switched on with a check icon and a green track" />
+</Frame>
+
+The icons are decorative; the switch already announces its state.
+
+## Placing the label
+
+The label sits beside the switch. You may stack it above using `inline(false)`:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+
+Toggle::make('notifications')
+    ->label('Enable notifications')
+    ->inline(false)
+```
+
+## Method reference
+
+- `default(bool|Closure $default = true)` Start on.
+- `onIcon(string|Closure|null $icon)` Icon inside the switch when on.
+- `offIcon(string|Closure|null $icon)` Icon inside the switch when off.
+- `onColor(string|Closure|null $color)` Track color when on. Defaults to `primary`.
+- `offColor(string|Closure|null $color)` Track color when off. Defaults to `gray`.
+- `inline(bool|Closure $condition = true)` Label beside the switch (default) or, with `false`, above it.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

@@ -25,10 +25,12 @@ const base = `http://127.0.0.1:${port}`;
 const padding = 24;
 
 const field = (label) => (page) => page.locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: label }) });
+const listbox = (page) => page.getByRole('listbox').filter({ visible: true });
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: heading }) });
 
-// file: written to docs/images/<file>.png. path: the playground page. target: the element the
-// shot is cropped to, plus padding; everything else on the page is made invisible. width pins the
+// file: written to docs/images/<file>.png. path: the playground page. target: the element (or a
+// list of elements, cropped to their union) the shot frames, plus padding; everything else on the
+// page is made invisible. width pins the
 // target so text keeps near its real size in the docs column. steps: interactions that reach the
 // state.
 const shots = [
@@ -60,6 +62,97 @@ const shots = [
             await field('Your name')(page).locator('input').focus();
             await field('Email address')(page).locator('[data-slot="field-error"]').waitFor();
             await field('Your name')(page).locator('input').blur();
+        },
+    },
+    {
+        file: 'forms/overview/hint',
+        path: '/oriel-form',
+        target: field('Budget'),
+        width: 560,
+    },
+    {
+        file: 'forms/overview/inline-label',
+        path: '/oriel-inline-label',
+        target: field('Full name'),
+        width: 720,
+    },
+    {
+        file: 'forms/textarea/plain',
+        path: '/oriel-form',
+        target: field('Message'),
+        width: 560,
+    },
+    {
+        file: 'forms/checkbox/stacked',
+        path: '/oriel-form',
+        target: field('I have read the terms'),
+        width: 560,
+    },
+    {
+        file: 'forms/toggle/off',
+        path: '/oriel-form',
+        target: field('Keep me posted'),
+        width: 560,
+    },
+    {
+        file: 'forms/toggle/on',
+        path: '/oriel-form',
+        target: field('Keep me posted'),
+        width: 560,
+        steps: async (page) => {
+            await field('Keep me posted')(page).getByRole('switch').click();
+            await field('Keep me posted')(page).locator('[role="switch"][aria-checked="true"], [role="switch"][data-state="checked"]').waitFor();
+        },
+    },
+    {
+        file: 'forms/validation/errors',
+        path: '/oriel-form',
+        target: (page) => [field('Your name')(page), field('Email address')(page)],
+        width: 560,
+        steps: async (page) => {
+            await page.getByRole('button', { name: 'Send message' }).click();
+            await field('Email address')(page).locator('[data-slot="field-error"]').waitFor();
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/select/plain',
+        path: '/oriel-form',
+        target: field('Topic'),
+        width: 560,
+    },
+    {
+        file: 'forms/select/open',
+        path: '/oriel-form',
+        target: (page) => [field('Topic')(page), listbox(page)],
+        width: 560,
+        steps: async (page) => {
+            await field('Topic')(page).getByRole('combobox').click();
+            await listbox(page).waitFor();
+        },
+    },
+    {
+        file: 'forms/select/searchable',
+        path: '/oriel-form',
+        target: (page) => [field('Country')(page), listbox(page)],
+        width: 560,
+        steps: async (page) => {
+            await field('Country')(page).getByRole('combobox').click();
+            await page.keyboard.type('new');
+            await listbox(page).getByRole('option', { name: 'New Zealand' }).waitFor();
+        },
+    },
+    {
+        file: 'forms/select/create-option',
+        path: '/oriel-form',
+        target: field('Labels'),
+        width: 560,
+        steps: async (page) => {
+            await field('Labels')(page).getByRole('combobox').click();
+            await listbox(page).getByRole('option', { name: 'Backend' }).click();
+            await listbox(page).getByRole('option', { name: 'Urgent' }).click();
+            await page.keyboard.press('Escape');
+            await page.evaluate(() => document.activeElement?.blur());
         },
     },
 ];
@@ -127,30 +220,47 @@ async function main() {
                 content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; caret-color: transparent !important; }',
             });
 
+            // The first target anchors the shot: pinned and scrolled before the steps run, so a popover
+            // a step opens is positioned against where the anchor finally sits.
+            const targets = [shot.target(page)].flat().map((target) => target.first());
+
+            await targets[0].evaluate((element, [width, offset]) => {
+                if (width) {
+                    element.style.width = `${width}px`;
+                }
+
+                element.scrollIntoView({ block: 'start' });
+                window.scrollBy(0, -offset);
+            }, [shot.width ?? null, padding * 2]);
+
             if (shot.steps) {
                 await shot.steps(page);
             }
 
-            const target = shot.target(page).first();
+            for (const target of targets) {
+                await target.evaluate((element) => element.setAttribute('data-docs-shot', ''));
+            }
 
-            await target.evaluate((element, width) => {
-                element.setAttribute('data-docs-shot', '');
-
-                if (width) {
-                    element.style.width = `${width}px`;
-                }
-            }, shot.width ?? null);
             await page.addStyleTag({
                 content: 'body * { visibility: hidden !important; } [data-docs-shot], [data-docs-shot] * { visibility: visible !important; }',
             });
             await page.evaluate(() => document.fonts.ready);
             await page.waitForLoadState('networkidle');
 
-            const box = await target.boundingBox();
+            const boxes = await Promise.all(targets.map((target) => target.boundingBox()));
 
-            if (box === null) {
-                throw new Error(`${shot.file}: the target is not visible on ${shot.path}`);
+            if (boxes.includes(null)) {
+                throw new Error(`${shot.file}: a target is not visible on ${shot.path}`);
             }
+
+            const left = Math.min(...boxes.map((b) => b.x));
+            const top = Math.min(...boxes.map((b) => b.y));
+            const box = {
+                x: left,
+                y: top,
+                width: Math.max(...boxes.map((b) => b.x + b.width)) - left,
+                height: Math.max(...boxes.map((b) => b.y + b.height)) - top,
+            };
 
             const output = join(docs, 'images', `${shot.file}.png`);
 

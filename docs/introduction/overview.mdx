@@ -1,0 +1,55 @@
+---
+title: "Overview"
+description: "What Oriel is, when it fits, and how a page travels from PHP schema builders through Inertia to a Vue renderer."
+---
+
+Oriel is a server driven interface framework for Laravel. You describe a page in PHP, Oriel sends that description to the browser as data, and a Vue renderer turns it into a live interface. Forms, tables, actions and layouts all live on the server, so you change what users see by changing PHP.
+
+## When to use Oriel
+
+Oriel fits a Laravel app built on Inertia and Vue that needs many data heavy screens: admin panels, back offices, settings pages, record lists with filters and bulk actions. You write those screens as PHP classes and keep Vue for the parts that need hand written components. Oriel pages and ordinary Inertia pages live side by side, so you can adopt it one route at a time.
+
+If you know Filament, the PHP API will feel familiar: components are built with `make()` and configured with fluent methods of the same names.
+
+## How a page travels
+
+1. You compose components in PHP: a section holding a form, a table with columns and filters.
+2. A page class returns them from `content()`. Oriel wraps them in an envelope and returns it as an Inertia prop.
+3. On the client, one Vue component receives the envelope and draws each node as a real component.
+4. When the user submits a form, sorts a table or runs an action, the request goes back to your Laravel routes, and the response carries the next envelope.
+
+```php app/Pages/UsersPage.php
+namespace App\Pages;
+
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+class UsersPage extends Page
+{
+    protected static ?string $title = 'Users';
+
+    protected function content(): array
+    {
+        return [
+            Section::make('Users')
+                ->schema([
+                    Text::make('Everyone with an account.'),
+                ]),
+        ];
+    }
+}
+```
+
+The envelope is plain JSON, described in [the wire protocol](/advanced/wire-protocol). Any renderer that speaks it can draw an Oriel page; `@oriel/vue3` is the one Oriel ships.
+
+## The packages
+
+- `oriel/oriel` is the Composer package: the schema builders, pages, resources and the protocol.
+- `@oriel/vue3` is the npm package: the Vue 3 renderer and the components it draws.
+
+[Getting started](/introduction/getting-started) installs both.
+
+## Project status
+
+Oriel is before its 1.0 release, and its PHP API can still change. The wire protocol is versioned: every envelope carries the protocol integer, a breaking change bumps it, and [the changelog](/advanced/wire-protocol#changelog) records a migration note for each change. Pin to a known version while the API settles.

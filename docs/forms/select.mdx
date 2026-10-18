@@ -1,0 +1,589 @@
+---
+title: "Select"
+description: "A dropdown field for choosing one or several options, with static, searchable, server loaded and Eloquent relationship options, plus modals that create or edit an option in place."
+---
+
+The select presents a list of options and stores the one the user picks, or a list of values when you allow several. Reach for it when the choices are known up front or can be searched on the server.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('topic')
+    ->label('Topic')
+    ->placeholder('What is this about?')
+    ->options([
+        'sales' => 'Sales',
+        'support' => 'Support',
+        'feedback' => 'Feedback',
+    ])
+    ->required()
+```
+
+<Frame>
+  <img src="/images/forms/select/plain.png" alt="Select labelled Topic with a required asterisk and the placeholder What is this about?" />
+</Frame>
+
+The argument to `make()` is the field's name. It is the key the value is submitted under, the key your form request validates, and the key an error comes back on, so match it to the attribute you validate. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview).
+
+Selecting the field opens the list of options.
+
+<Frame>
+  <img src="/images/forms/select/open.png" alt="Select labelled Topic with its list of options open, showing Sales, Support and Feedback" />
+</Frame>
+
+## Defining the options
+
+You may pass `options()` an array of value to label pairs. The key is the value stored and submitted, the array value is the label the user sees, and the order you write is the order they see.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('country')
+    ->options([
+        'us' => 'United States',
+        'gb' => 'United Kingdom',
+        'de' => 'Germany',
+    ])
+```
+
+### Using each option as its own value
+
+When the value and the label are the same, pass a plain list of strings. Each entry is both the value and the label, so the example below submits `Small`, `Medium` or `Large`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('size')
+    ->options(['Small', 'Medium', 'Large'])
+```
+
+### Keeping the type of a value
+
+An array key is always a string or an integer, and PHP converts numeric looking keys. When a value must keep its exact type, pass a list of `value` and `label` pairs. Each pair is used as written, so the example below submits the integers `1`, `2` and `3`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('priority')
+    ->options([
+        ['value' => 1, 'label' => 'Low'],
+        ['value' => 2, 'label' => 'Medium'],
+        ['value' => 3, 'label' => 'High'],
+    ])
+```
+
+### Deferring the options
+
+You may pass a closure instead of an array when the options are not known until the field is sent to the browser, such as a list read from configuration. It runs once on the server, and its result is read exactly like a plain array.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('topic')
+    ->options(fn () => config('support.topics'))
+```
+
+## Adding placeholder text
+
+You may set the prompt shown while nothing is chosen using `placeholder()`. It disappears once the user picks a value.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('topic')
+    ->placeholder('What is this about?')
+    ->options(['sales' => 'Sales', 'support' => 'Support'])
+```
+
+## Setting an initial selection
+
+You may select an option before the user touches the field using `default()`. The value must be one of the option values. Without it, the field starts empty and shows the placeholder.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('country')
+    ->options(['us' => 'United States', 'gb' => 'United Kingdom'])
+    ->default('gb')
+```
+
+## Selecting multiple values
+
+You may allow several choices using `multiple()`. The value becomes a list of option values, in form state and in the request your server receives. The field draws one removable chip per choice beside a filter input, and Backspace in the empty input removes the last chip. A multiple select is always searchable.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('roles')
+    ->label('Roles')
+    ->options(['admin' => 'Admin', 'editor' => 'Editor', 'viewer' => 'Viewer'])
+    ->multiple()
+    ->default(['editor'])
+```
+
+A list `default()` needs `multiple()`, and a multiple select needs a list default. Either mismatch throws when the field is serialized.
+
+## Making a select searchable
+
+You may swap the plain list for a filter box using `searchable()`. Static options are filtered in the browser as the user types, with no request to the server. This suits long lists such as countries.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Country;
+
+Country::make('country')
+    ->label('Country')
+    ->placeholder('Where are you based?')
+    ->searchable()
+```
+
+<Frame>
+  <img src="/images/forms/select/searchable.png" alt="Searchable select labelled Country with the query new typed and matching countries listed below" />
+</Frame>
+
+`Country::make()` returns a select whose options are every country, keyed by ISO code. Every select method in this page applies to it.
+
+## Loading options from the server
+
+You may point the field at an endpoint using `optionsUrl()` when the list is too large to send with the page. Once the user has typed at least one character, the field waits for them to pause (1000 milliseconds by default, `searchDebounce()` changes it) and sends a `GET` request to your URL with the text in a `search` query parameter. The endpoint answers with a JSON array of `{value, label}` objects.
+
+While the input is empty, the field shows any static `options()` instead, so you can offer a short list to browse and fetch from the endpoint only when the user types. Only text typed into the open list is searched, never the label of the value already chosen.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('stack')
+    ->label('Stack')
+    ->options(['laravel' => 'Laravel', 'vue' => 'Vue'])
+    ->multiple()
+    ->optionsUrl('/stack-options')
+    ->searchDebounce(300)
+```
+
+The endpoint is an ordinary route your application owns and authorizes.
+
+```php
+use App\Models\Technology;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::get('stack-options', function (Request $request): JsonResponse {
+    $search = (string) $request->query('search', '');
+
+    return response()->json(
+        Technology::query()
+            ->where('name', 'like', "%{$search}%")
+            ->limit(50)
+            ->get()
+            ->map(fn (Technology $technology): array => ['value' => $technology->id, 'label' => $technology->name])
+            ->values(),
+    );
+});
+```
+
+<Warning>
+The options an endpoint offers are presentation only. Your form request decides what the server accepts, so pair an async select with an `exists:` or `in:` rule. A malformed response never breaks the form: the field drops entries that are not `{value, label}` pairs and shows the rest.
+</Warning>
+
+### Showing the label of a chosen value
+
+A prefilled select shows the label of its current value without fetching. When that value is not among the options sent with the page, which is the usual case for an async select, supply the label yourself with `getOptionLabelUsing()`. Under `multiple()`, use `getOptionLabelsUsing()`, which receives the list of `$values` and returns a map of value to label. Without either, the field shows the raw value.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('mentor_id')
+    ->optionsUrl('/mentor-options')
+    ->getOptionLabelUsing(fn (int $value): ?string => User::find($value)?->name)
+```
+
+### Handling a failed fetch
+
+When the options request fails, the list stays usable. The remote results clear, the static `options()` return when the query does, and the field never hangs on a spinner. Two failures also show a notification, because the user can act on them:
+
+- An expired session (a 401 or 419 response) tells the user to reload the page.
+- Being throttled (a 429 response) tells the user to wait. The field stops asking until the `Retry-After` period in your response has passed. Nothing retries on a timer, so the next request is the user's next keystroke after the wait.
+
+A server error or a lost connection clears the list without a message.
+
+### Searching with a closure on a resource
+
+On a resource form, `getSearchResultsUsing()` runs your closure with the typed `$search` and returns the matching options, with no route to write. The resource registers a read-only options route and fills in the field's `optionsUrl` for you. The closure may also receive the page's `?Model $record`: the record on an edit page, `null` on a create page.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Form;
+
+public static function form(Form $form): Form
+{
+    return $form->schema([
+        Select::make('mentor_id')
+            ->label('Mentor')
+            ->getSearchResultsUsing(fn (string $search): array => User::query()
+                ->where('name', 'like', "%{$search}%")
+                ->limit(50)
+                ->pluck('name', 'id')
+                ->all()),
+    ]);
+}
+```
+
+Outside a resource there is no route to serve the closure, so serialization throws and points you at `optionsUrl()`.
+
+The options route answers only for a select the page would show. It returns a 404 when the select, or any layout component above it, is hidden or disabled by a condition that reads no form state, such as `hidden(fn (): bool => ! auth()->user()->isAdmin())`. A condition that reads form state through `$get` is not consulted, because the user controls that state. Keep authorization checks in their own condition rather than mixing them with `$get`.
+
+## Loading options from a relationship
+
+You may load options from an Eloquent relationship using `relationship()`. It takes the relation name and the attribute to show, and offers up to `optionsLimit()` records (50 by default). The name defaults to the field's own name, and you may leave out the title attribute when `getOptionLabelFromRecordUsing()` labels each record.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('owner_id')
+    ->label('Owner')
+    ->relationship('owner', 'name')
+    ->optionsLimit(10)
+```
+
+The select needs to know which model the relation lives on. A resource supplies its model automatically, including inside the action schemas of its tables. On a standalone form, declare it with `model()` after the schema.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/projects')
+    ->schema([
+        Select::make('owner_id')->relationship('owner', 'name'),
+    ])
+    ->model(Project::class)
+```
+
+A third argument, `modifyQueryUsing`, receives the related query so you may narrow the records on offer. `ignoreRecord: true` leaves the form's own record out of the options, the search and the accepted values, which suits a parent select on a model that relates to itself.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('parent_id')
+    ->label('Parent')
+    ->relationship('parent', 'title', modifyQueryUsing: fn (Builder $query) => $query->where('archived', false), ignoreRecord: true)
+```
+
+### Labelling the options from the record
+
+You may build each label from the whole record using `getOptionLabelFromRecordUsing()`. It is used for the options, the search results and the current values alike. Without a title attribute there is no column to search, so a searchable select names its columns with `searchable()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('author_id')
+    ->relationship('author')
+    ->getOptionLabelFromRecordUsing(fn ($record): string => "{$record->first_name} {$record->last_name}")
+    ->searchable(['first_name', 'last_name'])
+```
+
+### Preloading the options
+
+A relationship select that is not searchable sends its whole list with the page. A searchable one does not: its list starts empty and fills from the server as the user types. The endpoint is asked for its first page once, when the list first opens, and clearing the search brings that page back without another request.
+
+You may send the options with the page instead using `preload()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('reviewer_id')
+    ->relationship('reviewer', 'name')
+    ->searchable()
+    ->preload()
+```
+
+A searchable relationship select that does not preload needs an endpoint. On a resource, the options route is added for you. Anywhere else, give it `optionsUrl()` or call `preload()`, or serialization throws. `preload()` without `relationship()` and `preload(false)` without `searchable()` throw as well, since neither has anything to do.
+
+### Searching more than one column
+
+By default the server searches the one attribute `relationship()` names. Pass an array to `searchable()` to search several, and a record matches when any column does. The columns shape the query only. The label the field shows is unchanged, so a user who types part of an email still finds the person listed by name.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('owner_id')
+    ->relationship('owner', 'name')
+    ->searchable(['name', 'email'])
+```
+
+A column may be a dot path. A leading segment naming a relation on the related model searches through that relation, and one naming a JSON cast attribute reads inside the JSON. A dot path starting with anything else throws, naming both options. An empty array and a column list without `relationship()` or beside `getSearchResultsUsing()` throw too.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('team_id')
+    ->relationship('team', 'name')
+    ->searchable(['name', 'region.name', 'meta.tag'])
+```
+
+### Saving through the relationship
+
+A select named for a BelongsTo foreign key, such as `owner_id` with `relationship('owner', 'name')`, saves as an ordinary attribute. Every other relationship select fills from its relation and writes back through it after the record is saved:
+
+- A `multiple()` select over a BelongsToMany or MorphToMany syncs. It detaches the records the value dropped and attaches the ones it added, and `pivotData()` is written on every row the sync keeps or adds.
+- A `multiple()` select over a HasMany or MorphMany re-parents the children. It releases every child the query can see, then claims the chosen ones.
+- A single select over a HasOne or MorphOne claims one child the same way. A single select over a BelongsToMany syncs to the one record it holds.
+- A HasManyThrough, HasOneThrough or BelongsToThrough fills but never writes.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('tags')
+    ->label('Tags')
+    ->multiple()
+    ->relationship(titleAttribute: 'name')
+    ->pivotData(['source' => 'form'])
+```
+
+The relationship's query bounds every write as well as the options. A record the query leaves out is never detached, released, attached or claimed, and a trashed related record stays attached. A select that is hidden, disabled or `dehydrated(false)` keeps what the record already has.
+
+A resource page saves relationships for you. On an application page, call `fillRelationships()` to fill the form from a record, `withoutRelationships()` to get the record's own attributes from the validated data, and `saveRelationships()` once the record is saved.
+
+```php
+use App\Forms\ProjectForm;
+use App\Http\Requests\ProjectRequest;
+use App\Models\Project;
+use Illuminate\Http\RedirectResponse;
+
+public function store(ProjectRequest $request): RedirectResponse
+{
+    $form = ProjectForm::make();
+    $validated = $request->validated();
+
+    $project = Project::create($form->withoutRelationships($validated));
+
+    $form->saveRelationships($project, $validated);
+
+    return redirect('/projects');
+}
+```
+
+### Validating the submitted values
+
+Every relationship select derives one rule: each submitted key must be one its query returns, `modifyQueryUsing` included. A forged key, or one the query excludes, fails as an invalid selection. Rules you declare in your form request still apply to each key.
+
+## Customizing the combobox messages
+
+A select that renders as a combobox (searchable, multiple or async) shows a search prompt, a loading message and two empty states. You may replace any of them using `searchPrompt()`, `loadingMessage()`, `noSearchResultsMessage()` and `noOptionsMessage()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('owner')
+    ->options(['1' => 'Ada'])
+    ->searchable()
+    ->searchPrompt('Type a name')
+    ->loadingMessage('Finding people...')
+    ->noSearchResultsMessage('Nobody matches')
+    ->noOptionsMessage('Nobody yet')
+```
+
+## Creating a new option
+
+You may let users add an option without leaving the form using `createOptionForm()`. It puts a button beside the field that opens a modal with the fields you give it. Submitting the modal creates the record, and the new option arrives selected under `multiple()` alongside what is already chosen. `createOptionUrl()` names the route the modal submits to, and `createOptionModalHeading()` sets the modal's title. A form without a URL, a URL or heading without a form, and an empty form all throw.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Select::make('label_ids')
+    ->label('Labels')
+    ->placeholder('Apply a label')
+    ->options([1 => 'Backend', 3 => 'Design', 2 => 'Frontend', 5 => 'Research', 4 => 'Urgent'])
+    ->multiple()
+    ->createOptionForm([
+        TextInput::make('name')->label('Label name')->required(),
+    ])
+    ->createOptionUrl(route('labels.store', absolute: false))
+    ->createOptionModalHeading('New label')
+```
+
+<Frame>
+  <img src="/images/forms/select/create-option.png" alt="Multiple select labelled Labels with the chips Backend and Urgent chosen and a button to create a label" />
+</Frame>
+
+The route is an ordinary route. It validates, creates the record and flashes the new option with `CreatedOption::make()`, which takes the value the select will hold and the label it will show. It then redirects back.
+
+```php
+use App\Models\Label;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Results\CreatedOption;
+
+class LabelController
+{
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(['name' => ['required', 'string', 'max:60', 'unique:labels,name']]);
+
+        $label = Label::create($validated);
+
+        CreatedOption::make($label->getKey(), $label->name)->send();
+
+        return back();
+    }
+}
+```
+
+```php
+use App\Http\Controllers\LabelController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('labels', [LabelController::class, 'store'])->name('labels.store');
+```
+
+An invalid submit redirects back with its errors and the modal stays open, and a valid one closes only that modal. A `live()` select re-validates when the new option is selected, which clears an earlier error.
+
+`CreatedOption::make()` finds the right select through a token the select sends with the request, and it throws when the request has none. Give the create flow its own route rather than sharing one with a plain page form. The token only routes the result to the select. Authorize the write in your controller and form request, as you would any other.
+
+A `multiple()` select also gets a second button in the modal that saves the record, keeps the modal open and clears the fields for the next one. There is no method for it. It never appears on a single select, because a single select replaces its value and a second create would discard the first.
+
+## Editing the selected option
+
+You may let users correct the option they have chosen using `editOptionForm()`. A second button appears beside the field while an option is selected. Editing is not available under `multiple()`, and declaring both throws.
+
+`editOptionUrl()` names one route and carries `{key}` where the selected value goes. The modal sends a `GET` request to it when it opens, to fill the form, and submits to it to apply the change. A URL without `{key}` throws.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Select::make('team_id')
+    ->label('Team')
+    ->relationship('team', 'name')
+    ->editOptionForm([
+        TextInput::make('name')->label('Team name')->required(),
+    ])
+    ->editOptionUrl('/teams/{key}')
+    ->editOptionModalHeading('Rename team')
+```
+
+The `GET` returns the values the form opens with, keyed by field name. The submit applies the change and flashes the new pair with `UpdatedOption::make()`, which replaces the label of the option whose value you pass and leaves the selection alone. The value identifies the option that was edited, so a route that changes the key is creating a new record, not editing one.
+
+```php
+use App\Models\Team;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Results\UpdatedOption;
+
+class TeamController
+{
+    public function edit(Team $team): JsonResponse
+    {
+        return response()->json(['name' => $team->name]);
+    }
+
+    public function update(Request $request, Team $team): RedirectResponse
+    {
+        $team->update($request->validate(['name' => ['required', 'string', 'max:60']]));
+
+        UpdatedOption::make($team->getKey(), $team->name)->send();
+
+        return back();
+    }
+}
+```
+
+```php
+use App\Http\Controllers\TeamController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('teams/{team}', [TeamController::class, 'edit']);
+Route::post('teams/{team}', [TeamController::class, 'update']);
+```
+
+When the create and edit forms are the same, `manageOptionForm()` sets both at once. The two URLs stay separate, because a create posts to a collection and an edit addresses one record.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Select::make('team_id')
+    ->relationship('team', 'name')
+    ->manageOptionForm([
+        TextInput::make('name')->label('Team name')->required(),
+    ])
+    ->createOptionUrl(route('teams.store', absolute: false))
+    ->editOptionUrl('/teams/{key}')
+```
+
+### Tuning the option modals
+
+You may change the submit button's text using `optionModalSubmitActionLabel()`, which defaults to "Create" on the create modal and "Save" on the edit modal. `optionModalWidth()` takes the same `Width` enum as an action's modal. Each applies to both modals.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Enums\Width;
+
+Select::make('owner_id')
+    ->relationship('owner', 'name')
+    ->createOptionForm([TextInput::make('name')->required()])
+    ->createOptionUrl(route('people.store', absolute: false))
+    ->optionModalSubmitActionLabel('Add person')
+    ->optionModalWidth(Width::TwoExtraLarge)
+```
+
+## Limitations
+
+The select is always drawn as a listbox or combobox. There is no native browser select, and a `native()` method does not exist. Option groups and `disableOptionWhen()` are not supported.
+
+## Method reference
+
+### Select
+
+- `options(array|Closure $options)` Value to label map, plain list, or list of `value` and `label` pairs.
+- `default(string|int|float|array|Closure $default)` Initial value; a list under `multiple()`.
+- `multiple(bool|Closure $condition = true)` Chips and a list value.
+- `searchable(bool|array|Closure $condition = true)` Filter box; an array names the relationship columns the server searches.
+- `placeholder(string|Closure $placeholder)` Prompt shown while nothing is chosen.
+- `prefix(string|Closure|null $label)` Text before the control.
+- `suffix(string|Closure|null $label)` Text after the control.
+- `prefixIcon(string|Closure|null $icon)` Icon before the control.
+- `suffixIcon(string|Closure|null $icon)` Icon after the control.
+- `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
+- `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
+- `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the control.
+
+### Server loaded options
+
+- `optionsUrl(string|Closure $url)` Endpoint queried with a `search` parameter.
+- `searchDebounce(int|Closure $debounce)` Milliseconds to wait after typing; defaults to 1000.
+- `getSearchResultsUsing(Closure $callback)` Search closure served by a resource's options route.
+- `getOptionLabelUsing(Closure $callback)` Label of the chosen value when it is not in the options.
+- `getOptionLabelsUsing(Closure $callback)` Labels of the chosen values under `multiple()`.
+- `searchPrompt(string|Closure $message)` Text prompting the user to search.
+- `loadingMessage(string|Closure $message)` Text shown while options load.
+- `noSearchResultsMessage(string|Closure $message)` Text shown when a search matches nothing.
+- `noOptionsMessage(string|Closure $message)` Text shown when there are no options.
+
+### Relationships
+
+- `relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null, bool $ignoreRecord = false)` Load, fill and save through an Eloquent relationship.
+- `optionsLimit(int|Closure $limit)` Maximum records offered; defaults to 50.
+- `preload(bool|Closure $condition = true)` Send a searchable relationship's options with the page.
+- `getOptionLabelFromRecordUsing(?Closure $callback)` Label each related record.
+- `pivotData(array|Closure $data)` Columns written on every pivot row a sync keeps or adds.
+
+### Creating and editing options
+
+- `createOptionForm(array $components)` Fields of the create modal.
+- `createOptionUrl(string|Closure $url)` Route the create modal submits to.
+- `createOptionModalHeading(string|Closure $heading)` Title of the create modal.
+- `editOptionForm(array $components)` Fields of the edit modal.
+- `editOptionUrl(string|Closure $url)` Route carrying `{key}` that fills and submits the edit modal.
+- `editOptionModalHeading(string|Closure $heading)` Title of the edit modal.
+- `manageOptionForm(array $components)` Create and edit forms from one set of fields.
+- `optionModalSubmitActionLabel(string|Closure $label)` Submit button text on both modals.
+- `optionModalWidth(Width $width)` Width of both modals.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

@@ -279,4 +279,4 @@ When the step strip is hidden, each panel's name moves onto the panel itself. Th
 
 Design rationale: [ADR-0041 Wizard and multi-step actions](../adr/0041-wizard-and-multi-step-actions.md), and [ADR-0032 Layout completion](../adr/0032-layout-completion.md) for the hidden-error contract this extends.
 
-Related pages: [Tabs](08-tabs.md), [Validation](../05-forms/07-validation.md), [Modals and effects](../14-modals-and-effects.md).
+Related pages: [Tabs](08-tabs.md), [Validation](../forms/validation.mdx), [Modals and effects](../14-modals-and-effects.md).

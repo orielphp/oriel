@@ -1,0 +1,127 @@
+---
+title: "The wire protocol"
+description: "The JSON contract between Oriel's PHP builders and a renderer: the envelope, the node shape, canonical form, how versions change, every reserved name, and the changelog."
+---
+
+The wire protocol is the contract between the server that builds a schema and the renderer that draws it. It is small on purpose: an envelope, a node shape and a short list of names Oriel keeps for itself. You need it when you write a custom component, a renderer for another framework, or a package that adds node types.
+
+## The envelope
+
+Every page sends one envelope. It has exactly two keys: `protocol`, the integer protocol version, and `schema`, the root node of the tree.
+
+```json
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": { "gap": 6 },
+        "children": [
+            {
+                "type": "section",
+                "props": { "heading": "Oriel link check" },
+                "children": [
+                    { "type": "text", "key": "core-version", "props": { "content": "Core (oriel/oriel): dev-main" } },
+                    {
+                        "type": "badge",
+                        "children": [
+                            { "type": "text", "props": { "content": "Rendered by @oriel/vue3" } }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}
+```
+
+## The node shape
+
+Every node has a `type`: a kebab case string such as `stack` or `text-input` that names the component. A node may also carry four optional keys.
+
+- `props` holds the component's data, such as a heading's `content`.
+- `children` holds the node's default content, an array of nodes.
+- `slots` holds named regions, a map from a name such as `header` to an array of nodes. Default content always travels in `children`, never in a slot named `default`.
+- `key` gives the renderer a stable identity for a node in a list.
+
+The wire is written in canonical form: empty `props`, empty `children` and props left at their default value are omitted. That is why the badge above has no `props`. `protocol/oriel-protocol.schema.json` describes the envelope and the node shape.
+
+The renderer resolves a `type` by exact match against its registry, with no fallback. An unknown type draws a placeholder naming it in development and a short notice in production, and its children are not rendered.
+
+## Versions
+
+The protocol is versioned, not frozen. A breaking change may happen at any stage, on two conditions: the integer bumps, and the changelog below gains an entry with a migration note for an older server or renderer. A renderer rejects a version it does not support.
+
+A change that removes or renames a key, changes what a prop means or changes a default is breaking. A new component, a new optional prop, a new node type, a new request member or a new reserved name is additive: it does not bump the integer, and it still gets a changelog entry.
+
+A renderer ignores what it does not recognise, and for a few names that silence changes behaviour. A renderer that does not read `withheld` draws a deferred node empty, and one that does not read `_hiddenActions` shows a row action the server meant to hide. Release the server and the renderer together.
+
+## Reserved names
+
+Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 40 names.
+
+| Name | Where it travels | Meaning |
+| --- | --- | --- |
+| `protocol` | envelope | The integer protocol version. |
+| `schema` | envelope | The root node of the tree. |
+| `type` | node | The component type, required. |
+| `props` | node | All component specific data. |
+| `children` | node | The default slot, an array of nodes. |
+| `slots` | node | Named regions, each an array of nodes. |
+| `key` | node, action chain entry | A reconciliation hint on a node, and an action's key in a nested chain. |
+| `_key` | table row | The row's record key. |
+| `_url` | table row | The row's link target. |
+| `_selectable` | table row | Travels only as false, which draws no checkbox. |
+| `_class` | table row | Author classes for the row. |
+| `_hiddenActions` | table row | The row actions the server hides for this record. |
+| `_label` | table row | The row's record label, when `recordLabelUsing()` is set. |
+| `envelope` | page prop | The built envelope. |
+| `title` | page prop | The page title. |
+| `regions` | page prop | Declared regions, addressed as `regions.<name>`. |
+| `actionScope` | page prop | A modal's re-evaluation answer. |
+| `formScope` | page prop | A page form's re-evaluation answer. |
+| `withheld` | node prop | The trigger a deferred node's follow up waits for. |
+| `formless` | action prop | A withheld modal that holds a record and no fields. |
+| `arguments` | action prop, action chain entry | The sealed arguments of an action. |
+| `_oriel_reactive` | request | Marks a request as a re-evaluation. |
+| `_oriel_parents` | request | A nested action's chain of open parent actions, nearest first. |
+| `_oriel_item` | request | The field, position and rows of the item an item action was opened from. |
+| `_oriel_option_token` | request | The client's correlation token for a created or updated option. |
+| `_oriel_arguments` | request | An action's own seal. |
+| `action` | re-evaluation payload | The action a re-evaluation answers. |
+| `region` | re-evaluation payload | The region a modal's action sits in. |
+| `record` | re-evaluation payload | The row a row action's modal was opened from. |
+| `outerRecord` | re-evaluation payload | The outer row, for a table inside another table's row modal. |
+| `parents` | re-evaluation payload | A nested modal's chain, nearest first. |
+| `opening` | re-evaluation payload | The fields that still hold what the renderer seeded. |
+| `mounting` | re-evaluation payload | Marks a nested action's mount pass. |
+| `form` | re-evaluation payload | The page form a re-evaluation answers. |
+| `state` | re-evaluation payload, chain entry | The posted form state. |
+| `updated` | re-evaluation payload | The field that just changed. |
+| `X-Oriel-Loaded` | request header | The deferred nodes the renderer has loaded. |
+| `_oriel/reactive` | URL path segment | The page's re-evaluation endpoint. |
+| `__key` | repeater item state | The item's record key. |
+| `data` | builder item state | A block's own fields, beside its `type`. |
+
+The seal `_oriel_arguments` and `arguments` carry is two URL safe base64 segments joined by a dot: the arguments as JSON, then a MAC bound to the action's route. It is tamper evident, not secret, and a renderer passes it back unread.
+
+Some names only look reserved. The session flash keys `oriel::notifications`, `oriel::effects`, `oriel::created-options` and `oriel::updated-options` never cross the wire. `_token` and `_method` belong to Laravel. `$bigint` and `preserveBigIntegers` belong to Inertia's `preserve_big_integers` option; with it on, do not put an object with a `$bigint` key in a page prop, because the client revives it as a `BigInt`.
+
+## Requests to another origin
+
+The renderer sends a request to a URL on another origin (an options URL, an upload URL, a state update URL) without cookies and without the XSRF token, and it bypasses Inertia's client and any handler registered on it. It never carries a credential to a host the page did not authenticate against. To make an authenticated call to another origin, proxy it through your own. Inertia visits and Precognition validations to a form `action` on another origin still go through Inertia's client.
+
+## Changelog
+
+Newest first.
+
+### The fused group node (protocol 1, additive)
+
+A new node type, `fused-group`, draws its member fields as one bordered control under one label and one error message. Its props are `label`, `hiddenLabel`, `columns`, `required`, `inlineLabel` and `extraFieldWrapperAttributes`; its children are field nodes, and the ten extra content positions ride as slots. It adds no reserved name.
+
+Migration: send a `fused-group` node only to a renderer that registers it. An older renderer draws the unknown type notice instead of the members.
+
+### Big integers under `preserve_big_integers` (protocol 1, additive)
+
+The renderer supports Inertia's `preserve_big_integers` option. With it on, an integer beyond 2^53 reaches the renderer as a `BigInt`, and the renderer keeps it whole when it compares, draws and sends it back, so a large record key is never rounded to a neighbouring number. With it off, nothing on the wire changes and such integers round in the browser, as Inertia's own parsing does.
+
+Migration: turn the option on only with this renderer or a later one, and with an Inertia client that revives the marker (`@inertiajs/core` 3.8.0 or newer). An older renderer fails to mount a form holding a `BigInt`, drops large keys from a relationship repeater and rounds keys loaded from the options route.

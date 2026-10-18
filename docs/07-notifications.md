@@ -144,7 +144,7 @@ Because a shared id means a shared toast, pick ids deliberately and keep them sp
 
 ## Raising a notification from an action or a form
 
-Because a notification is a side effect, you raise it from the same route that does the work, then redirect back. This is how both a [form](05-forms/01-getting-started.md) submission and an [action](06-actions.md) report their result.
+Because a notification is a side effect, you raise it from the same route that does the work, then redirect back. This is how both a [form](forms/overview.mdx) submission and an [action](06-actions.md) report their result.
 
 ```php
 use Illuminate\Http\RedirectResponse;
@@ -449,4 +449,4 @@ Rate limiting is your application's job: these are all routes you own, and only 
 
 Design rationale: [ADR-0007 Notifications](adr/0007-notifications.md), extended by [ADR-0035 Notifications breadth](adr/0035-notifications-breadth.md).
 
-Related pages: [Actions](06-actions.md), [Modals and effects](14-modals-and-effects.md), [Forms getting started](05-forms/01-getting-started.md), [Theming](08-theming.md).
+Related pages: [Actions](06-actions.md), [Modals and effects](14-modals-and-effects.md), [Forms getting started](forms/overview.mdx), [Theming](08-theming.md).

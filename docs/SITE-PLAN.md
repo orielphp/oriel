@@ -6,7 +6,7 @@ The plan for Oriel's Mintlify site: the navigation tree, the screenshot pipeline
 
 The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in folders that mirror the navigation (`forms/text-input.mdx`), images under `docs/images/`. `.mintignore` excludes every `.md` file, `adr/`, `bin/` and the generated parity HTML, so the legacy pages, the instruments and the decision records are never published, indexed or reachable by URL. Mintlify serves `llms.txt` and its MCP server from the published pages automatically.
 
-Two pages are finished: [Getting started](introduction/getting-started.mdx) and [Text input](forms/text-input.mdx). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batch 1 is finished: ten pages are live in `docs.json` (introduction, the forms core and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -16,7 +16,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `introduction/overview` | What Oriel is, when to use it, how the PHP and Vue halves fit | 01-introduction, 03-rendering-schemas | none | S | 1 |
+| `introduction/overview` | What Oriel is, when to use it, how the PHP and Vue halves fit | 01-introduction, 03-rendering-schemas | none | S | done |
 | `introduction/getting-started` | Install both packages, render the first page | 02-installation, 03-rendering-schemas, 15-pages | `/oriel-check` (DONE; MISSING 10 for a matching page) | S | done |
 
 ### Schemas
@@ -41,13 +41,13 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `forms/overview` | Form, submit, field basics shared by every field (label, placeholder, helper text, hint, default, required, disabled, inline label, extra content) | 05-forms/01-getting-started, 05-forms/27-field-chrome | `/oriel-form`, `/oriel-inline-label` | M | 1 |
+| `forms/overview` | Form, submit, field basics shared by every field (label, placeholder, helper text, hint, default, required, disabled, inline label, extra content) | 05-forms/01-getting-started, 05-forms/27-field-chrome | `/oriel-form`, `/oriel-inline-label` | M | done |
 | `forms/text-input` | Text input | 05-forms/02-text-input | `/oriel-form` (DONE) | S | done |
-| `forms/textarea` | Textarea, rows, autosize | 05-forms/03-textarea | `/oriel-form` | XS | 1 |
-| `forms/select` | Select: options, multiple, searchable, relationships, async options, create option | 05-forms/04-select | `/oriel-form` (topic, country, labels open) | M | 1 |
-| `forms/checkbox` | Checkbox | 05-forms/05-checkbox | `/oriel-form` | XS | 1 |
-| `forms/toggle` | Toggle with icons and colors | 05-forms/06-toggle | `/oriel-form` | XS | 1 |
-| `forms/validation` | Form requests, composing rules from the schema, live validation, errors | 05-forms/07-validation | `/oriel-form` (empty submit) | M | 1 |
+| `forms/textarea` | Textarea, rows, autosize | 05-forms/03-textarea | `/oriel-form` | XS | done |
+| `forms/select` | Select: options, multiple, searchable, relationships, async options, create option | 05-forms/04-select | `/oriel-form` (topic, country, labels open) | M | done |
+| `forms/checkbox` | Checkbox | 05-forms/05-checkbox | `/oriel-form` | XS | done |
+| `forms/toggle` | Toggle with icons and colors | 05-forms/06-toggle | `/oriel-form` | XS | done |
+| `forms/validation` | Form requests, composing rules from the schema, live validation, errors | 05-forms/07-validation | `/oriel-form` (empty submit) | M | done |
 | `forms/checkbox-list` | Checkbox list, columns, searchable, bulk toggle | 05-forms/10-checkbox-list | `/oriel-profile` | S | 2 |
 | `forms/radio` | Radio, inline, descriptions | 05-forms/09-radio | `/oriel-profile` | S | 2 |
 | `forms/toggle-buttons` | Toggle buttons, icons, colors, multiple | 05-forms/28-toggle-buttons | `/oriel-profile` | S | 2 |
@@ -172,7 +172,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `advanced/configuration` | Global configuration | 11-global-configuration | none | XS | 13 |
 | `advanced/localization` | Translating chrome strings | 12-localization | none | XS | 13 |
 | `advanced/testing` | Testing schemas and pages | 25-testing-schemas | none | S | 13 |
-| `advanced/wire-protocol` | The envelope, node shape, reserved names, changelog (appendix) | 26-the-wire-protocol, 03-rendering-schemas | none | S | 14 |
+| `advanced/wire-protocol` | The envelope, node shape, reserved names, changelog (appendix) | 26-the-wire-protocol, 03-rendering-schemas | none | S | done (moved into batch 1) |
 
 ### Release notes
 
@@ -231,7 +231,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 
 | Batch | Pages | Size | Why here |
 |---|---|---|---|
-| 1 | Overview, forms overview, validation, textarea, select, checkbox, toggle (7) | 3 M, 1 S, 3 XS | The first things a new user writes. The forms overview takes the field basics every field page then links to. |
+| 1 (done) | Overview, forms overview, validation, textarea, select, checkbox, toggle, plus the wire protocol appendix (8) | 3 M, 2 S, 3 XS | The first things a new user writes. The forms overview takes the field basics every field page then links to. |
 | 5 | Layout: schemas overview, section, grid, flex, fieldset, tabs, wizard, fused group, stack, text heading badge (10) | 1 M, 7 S, 2 XS | Every later example nests in these. |
 | 2 | Choice and structured fields (8) | 1 M, 5 S, 2 XS | Completes the common fields. |
 | 7 | Tables core: overview, sorting and pagination, columns overview, text, icon, image, color, relationships (8) | 3 M, 4 S, 1 XS | The second most used surface. |
@@ -244,9 +244,11 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 9 | Table depth and saved views (10) | 1 M, 8 S, 1 XS | Less common table features. |
 | 12 | Pages, regions, widgets, global search (6) | 1 M, 5 S | Shell level features. |
 | 13 | Advanced (10) | 1 M, 7 S, 2 XS | Reference material for experienced users. |
-| 14 | Wire protocol appendix, release notes (2) | 2 S | Release notes wait for the tag. |
+| 14 | Release notes (1) | S | Waits for the tag. |
 
 Each batch regenerates its screenshots through the pipeline, files any missing demo it needs, and runs `docs/bin/check`.
+
+A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12), `05-forms/04-select.md` (modal table select, batch 4) and `05-forms/27-field-chrome.md` (infolist entries, batch 6). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
 
 ## Defects found in the reference pages
 

@@ -145,7 +145,7 @@ DateTimePicker::make('appointment')
 
 ## Marking the field as required
 
-`required()` renders an asterisk next to the label to signal that a value is expected. The rule that rejects an empty submission lives in your `FormRequest`, which is also where this declaration lands when that request [composes the schema's rules](07-validation.md#composing-rules-from-the-schema). See [Validation](07-validation.md).
+`required()` renders an asterisk next to the label to signal that a value is expected. The rule that rejects an empty submission lives in your `FormRequest`, which is also where this declaration lands when that request [composes the schema's rules](../forms/validation.mdx). See [Validation](../forms/validation.mdx).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
@@ -220,4 +220,4 @@ class AppointmentRequest extends FormRequest
 
 Use `date_format` rather than the tolerant `date` rule. A `date` rule accepts either separator and any precision, so a mismatch between the field and your column never fails and never gets fixed. Add `nullable` to every optional field: `date_format` alone passes an empty string but fails an explicit `null`.
 
-Related pages: [Date picker](08-date-picker.md), [Time picker](18-time-picker.md), [Validation](07-validation.md).
+Related pages: [Date picker](08-date-picker.md), [Time picker](18-time-picker.md), [Validation](../forms/validation.mdx).

@@ -58,7 +58,7 @@ ColorPicker::make('brand_color')
 
 ## Marking the field as required
 
-`required()` renders an asterisk next to the label to signal that a color is expected. The rule that rejects an empty submission lives in your `FormRequest`, which is also where this declaration lands when that request [composes the schema's rules](07-validation.md#composing-rules-from-the-schema). See [Validation](07-validation.md).
+`required()` renders an asterisk next to the label to signal that a color is expected. The rule that rejects an empty submission lives in your `FormRequest`, which is also where this declaration lands when that request [composes the schema's rules](../forms/validation.mdx). See [Validation](../forms/validation.mdx).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
@@ -80,4 +80,4 @@ ColorPicker::make('brand_color')
 
 Design rationale: ADR-0049 (leaf-field ride-along) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md). v5's `ColorPicker` has no `hsla()` sugar (re-verified against v5.7.5 source), so Oriel does not add one either.
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx).

@@ -288,4 +288,4 @@ Oriel goes past v5 in one place: cleanup. Livewire sweeps stale local temporary 
 
 Design rationale: [ADR-0042 File upload](../adr/0042-file-upload.md).
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Select](04-select.md), [Resources](../16-resources.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Select](04-select.md), [Resources](../16-resources.md).

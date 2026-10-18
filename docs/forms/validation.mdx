@@ -1,0 +1,333 @@
+---
+title: "Validation"
+description: "Validate a form with a Laravel form request, compose its rules from the fields, validate live with Precognition, and see how errors appear on compound fields, repeater rows, uploads, tabs and wizard steps."
+---
+
+An Oriel form submits like any Inertia request, so your application validates it with a form request. The request is the authority on what is valid, and the fields can feed it the rules they already declare.
+
+## Writing the rules
+
+Validate the submission with a form request whose rule keys match the field names in your form. A field named `email` is validated by the `email` key, and its error comes back under that same key.
+
+```php app/Http/Requests/ContactRequest.php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class ContactRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:80'],
+            'email' => ['required', 'email', 'max:120'],
+            'topic' => ['required', 'in:sales,support,feedback'],
+            'message' => ['required', 'string', 'max:500'],
+        ];
+    }
+}
+```
+
+## Composing rules from the schema
+
+Written by hand, the rules above repeat what the form already says. Extend `SchemaFormRequest` instead, return the form from `schema()`, and the request derives its rules, attribute names and messages from the fields.
+
+```php app/Http/Requests/ContactRequest.php
+namespace App\Http\Requests;
+
+use App\Pages\ContactPage;
+use Oriel\Oriel\Http\SchemaFormRequest;
+use Oriel\Oriel\Schema\Components\Form;
+
+class ContactRequest extends SchemaFormRequest
+{
+    protected function schema(): Form
+    {
+        return ContactPage::contactForm();
+    }
+}
+```
+
+Build the form in `schema()` the way your page builds it. The action URL does not matter there. The posted body is pushed into the form as its state, so every condition and closure rule reads what the user submitted. That consumes the form instance, so do not reuse it to render the page.
+
+Your own word goes in `ownRules()`, `ownAttributes()` and `ownMessages()`. Each returns an array that is merged over the derived one by key, so a key you declare replaces the derived entry for that key entirely.
+
+```php app/Http/Requests/ContactRequest.php
+namespace App\Http\Requests;
+
+use App\Pages\ContactPage;
+use Oriel\Oriel\Http\SchemaFormRequest;
+use Oriel\Oriel\Schema\Components\Form;
+
+class ContactRequest extends SchemaFormRequest
+{
+    protected function schema(): Form
+    {
+        return ContactPage::contactForm();
+    }
+
+    protected function ownRules(): array
+    {
+        return [
+            'budget' => ['nullable', 'numeric', 'min:0'],
+        ];
+    }
+
+    protected function ownMessages(): array
+    {
+        return [
+            'budget.min' => 'The budget cannot be negative.',
+        ];
+    }
+}
+```
+
+Do not declare `rules()` on a composing request. Composition throws a `LogicException` when it finds one. Declare `attributes()` or `messages()` and the derived attributes or messages are dropped without a warning, so use the `own*()` methods for all three.
+
+If your request already extends another class, add the `Oriel\Oriel\Http\Concerns\ComposesSchemaValidation` trait to it instead. It behaves exactly like `SchemaFormRequest`, and you implement `schema()` and the `own*()` methods the same way.
+
+### Declaring rules on a field
+
+Each of these options contributes to the request that composes the form.
+
+- `required()` adds `required`. A field that is not required adds `nullable`.
+- `rule()` adds one rule and `rules()` adds several, including a pipe delimited string. Both take a second `condition` argument.
+- `nestedRecursiveRule()` and `nestedRecursiveRules()` add rules for each value of an array field, under `{name}.*`. They are for fields such as a tags input, not for a repeater or a builder.
+- `validationAttribute()` names the field in Laravel's messages. It defaults to the label with its first letter lowercased, so a label of "Company name" reads as "The company name field is required."
+- `validationMessages()` sets custom messages keyed by rule name, such as `['required' => 'Name the company.']`. It replaces the whole map.
+- `maxLength()` and `minLength()` add `max:` and `min:`, and a repeater or builder adds `array` plus `min:` and `max:` from `minItems()` and `maxItems()`.
+- A select with a fixed list of options adds an `in` rule, and a multiple select adds it under `{name}.*`. Options loaded from a URL or a search callback add nothing, because a partial list is not a closed one.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/account')->schema([
+    Select::make('type')
+        ->options(['individual' => 'Individual', 'company' => 'Company'])
+        ->required(),
+    TextInput::make('company_name')
+        ->label('Company name')
+        ->maxLength(255)
+        ->rules(['string'])
+        ->validationMessages(['required' => 'Name the company.']),
+    TextInput::make('password')
+        ->label('Password')
+        ->rules('string|min:12|confirmed'),
+    TextInput::make('password_confirmation')
+        ->label('Confirm password')
+        ->dehydrated(false),
+])
+```
+
+A rule may be a closure. It resolves on the server against the posted state, and what it returns is the rule: one rule, a list, or `null` to contribute nothing. That lets a rule apply to one branch of a form only.
+
+### Understanding the order
+
+A field's rules are assembled in a fixed order, which matters when two rules speak about the same value.
+
+1. `required` or `nullable`.
+2. The shape rules: `array`, `min:` and `max:` from a repeater's or builder's item limits.
+3. The length rules from `minLength()` and `maxLength()`.
+4. The `in` rule built from the field's fixed options.
+5. The rules you declared, in declaration order.
+
+### Excluding fields from validation
+
+Some fields derive an `exclude` rule instead of their own rules, which drops the key from `validated()` and skips every other rule on it. The fields are those hidden by a condition, those inside a hidden container, those marked `dehydrated(false)`, disabled fields that do not call `dehydrated()`, and those inside a disabled container.
+
+The server decides this from the values that were posted, never from what the browser claims was visible. A `required()` field that is not on screen can never fail with an error the user cannot see. Sibling rules still read an excluded field's posted value, which is how `confirmed` works against `password_confirmation` above.
+
+A disabled field, or one marked `dehydrated(false)`, posts a value the form did not let the user write. Conditions that read such a field see its default value instead of the posted one.
+
+Composition widens `validated()`. The derived rules name every field in the schema, so a request that mass assigns `validated()` writes every schema field. Narrow it with `dehydrated(false)` on the field, or with an `ownRules()` entry of `['exclude']` for the key.
+
+Two fields that share one name are refused, because a rule set, an error and a posted value can belong to only one of them.
+
+### Setting the operation and the record
+
+A condition or rule that reads `$operation` or `$record` must see what the page rendered with. A resource's create and edit handlers share both with the request before it resolves. On your own routes, set them in `schema()`:
+
+```php
+namespace App\Http\Requests;
+
+use App\Models\Account;
+use App\Pages\AccountPage;
+use Oriel\Oriel\Http\SchemaFormRequest;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Enums\Operation;
+
+class AccountRequest extends SchemaFormRequest
+{
+    protected function schema(): Form
+    {
+        return AccountPage::accountForm()
+            ->operation(Operation::Edit)
+            ->record(Account::findOrFail($this->route('account')));
+    }
+}
+```
+
+## Receiving numbers as numbers
+
+A composing request casts numeric fields, so their values reach `validated()` and `safe()` as numbers. An `integer()` text input yields an integer, and every other numeric field yields a float: `"42"` becomes `42.0` and `"1e2"` becomes `100.0`. This covers a text input of type `number`, a slider and each handle of a range slider, including inside repeater rows and builder blocks. A value that is not a number is left as posted for your rules to refuse.
+
+The `numeric` rule alone converts nothing. A currency field keeps its decimal string even when your request adds `numeric` to it.
+
+## Handling the submission
+
+Type hint the form request in your controller. When validation fails, Laravel redirects back with the errors and the renderer shows each one beneath its field. When it passes, do the work, flash a notification and redirect back.
+
+```php
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ContactRequest;
+use Illuminate\Http\RedirectResponse;
+use Oriel\Oriel\Notifications\Notification;
+
+class ContactController
+{
+    public function store(ContactRequest $request): RedirectResponse
+    {
+        $request->validated();
+
+        Notification::make()
+            ->title('Message sent')
+            ->body('Thanks! We will reply within a day.')
+            ->success()
+            ->send();
+
+        return redirect()->route('contact');
+    }
+}
+```
+
+<Frame>
+  <img src="/images/forms/validation/errors.png" alt="Contact form showing validation errors under four fields" />
+</Frame>
+
+Errors return through Inertia's error bag keyed by field name. Because a field's name is also its rule key, nothing maps one to the other.
+
+Editing a field clears its own message right away, along with any child messages it aggregates. Other fields keep theirs. An error on a whole repeater or builder, such as its `max:` rule, stays until the next response answers it.
+
+## Validating live
+
+You may validate a field before the form is submitted using `live()`. `live(onBlur: true)` validates when the user leaves the field, and `live(debounce: 500)` validates once typing pauses. Both avoid an error appearing halfway through an email address.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('email')
+    ->label('Email address')
+    ->email()
+    ->required()
+    ->live(onBlur: true)
+```
+
+Live validation runs through Laravel Precognition. A precognitive request returns after validation and never reaches your controller.
+
+<Warning>
+Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it the form still submits and validates normally, but fields do not validate live.
+</Warning>
+
+```php
+use App\Http\Controllers\ContactController;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Support\Facades\Route;
+
+Route::post('contact', [ContactController::class, 'store'])
+    ->middleware(HandlePrecognitiveRequests::class)
+    ->name('contact.store');
+```
+
+## Validating compound fields
+
+A checkbox list, a tags input and a key value field hold several values, so a failure can come back under the field's own key (`skills`) or under a child key (`skills.1`, `metadata.role`). The renderer gathers every matching child error under the one field, so a rejected item always shows next to the field the user is looking at. It shows that something in the field is wrong, not which entry.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
+
+TagsInput::make('skills')
+    ->label('Skills')
+    ->nestedRecursiveRules(['string', 'distinct', 'max:30'])
+```
+
+A composing request derives the key's `array` rule and the `skills.*` rules from this field, and an `ownRules()` entry replaces either one.
+
+A compound field marked `live()` checks only the rules on its own key, such as `array` and `max:5`. The rules on its children, such as `skills.*`, run when the form is submitted.
+
+## Validating repeater items
+
+A repeater draws each failure on the row it came from. Write ordinary wildcard rules and Laravel reports the failing position:
+
+```php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class InvoiceRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'line_items' => ['required', 'array', 'min:1'],
+            'line_items.*.description' => ['required', 'string'],
+        ];
+    }
+}
+```
+
+A failure on the second row comes back as `line_items.1.description`. The message stays with its row if the user reorders, duplicates or deletes rows before correcting it. If the user deletes the row a message belongs to, the message moves to the repeater. A row added after a failed submit starts without errors.
+
+A composing request derives these keys itself. Each row's fields are validated against that row's own values, so a field hidden by its row's condition is excluded for that row alone. Rows past `maxItems()` are not validated, and the repeater's own `max:` rule reports the excess. A builder also requires each block's `type` to name a declared block. In the messages, a failing field reads as its label, not its row, so the third row reads "The hours field is required."
+
+Inside a wizard step, send the repeater's row patterns explicitly, as described on the repeater page.
+
+## Validating uploads
+
+The value of an upload field is a token your own upload endpoint issued after storing the file, not the file itself. The endpoint validates the file. Your form request validates the token with the `SignedUpload` rule.
+
+```php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Oriel\Oriel\Uploads\Rules\SignedUpload;
+
+class BriefRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'brief_path' => ['nullable', new SignedUpload],
+            'attachments' => ['array', 'max:3'],
+            'attachments.*' => [new SignedUpload],
+        ];
+    }
+}
+```
+
+Do not write `file` or `mimes` on the field's key. The submitted value is a string, so those rules fail on every submit.
+
+## Showing errors in hidden tabs
+
+A failed submit never leaves an error out of sight. When a form has tabs, the first tab that contains an error opens and every tab with an error is marked, so a second failure is visible immediately. A collapsed section that contains an error expands.
+
+Compound field errors count too: a failure keyed `skills.1` reveals the tab holding the `skills` field. The tab is revealed when the set of failing fields changes, which means a submit or a live result, so a tab you switch to afterwards stays open. The marker is an icon with text that assistive technology announces, never color alone.
+
+## Validating wizard steps
+
+A wizard checks each step through the same form request. Next sends a validate only request to the form's action, Laravel keeps only the rules for that step's fields, and the wizard advances when the step is clean. Your controller does not run, and the rules that gate a step are the ones that run on the final submit.
+
+Put a rule that spans two steps on the later field. The validator sees the whole payload, so `different:contact_email` on a field in step three compares against step one's value. The same rule on step one would run while the field it names is still empty.
+
+## Showing errors that have no field
+
+Every error draws beside its field, except one your request produces for a field the form does not show. This happens when your own `rules()` or `ownRules()` names a key the page does not draw, such as a required rule on a field a condition has hidden. The form shows a notice beside the submit button with your server's message and no field label:
+
+> This form could not be saved, and the problem below is not shown beside any field on this page.
+
+Only the form that was submitted draws it. If you see it, your rules and your schema disagree about which fields exist, and the fix is in one of two places.
+
+- Scope the rule the way the schema scopes the field, or remove it.
+- Give each form its own request when two forms post to one route, so the request composes rules from the schema the user filled in.

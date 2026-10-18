@@ -527,4 +527,4 @@ See [Notifications](07-notifications.md) for the status vocabulary, the body and
 
 Design rationale: [ADR-0008 Actions](adr/0008-actions.md), [ADR-0015 Action groups](adr/0015-action-groups.md), and [ADR-0017 Serialization-time closures](adr/0017-serialization-time-closures.md).
 
-Related pages: [Row actions](10-tables/04-row-actions.md), [Notifications](07-notifications.md), [Forms getting started](05-forms/01-getting-started.md), [Closures](13-closures.md).
+Related pages: [Row actions](10-tables/04-row-actions.md), [Notifications](07-notifications.md), [Forms getting started](forms/overview.mdx), [Closures](13-closures.md).

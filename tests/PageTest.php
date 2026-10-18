@@ -178,8 +178,8 @@ it('refuses extraProps() that would replace the envelope or the title, which the
         ->toThrow(RuntimeException::class, 'declares the reserved "'.$prop.'" prop');
 })->with(['envelope', 'title', 'regions', 'actionScope', 'formScope']);
 
-it('refuses every page-level reserved name docs/26 lists, so the list and the refusal cannot drift', function (): void {
-    $markdown = (string) file_get_contents(__DIR__.'/../docs/26-the-wire-protocol.md');
+it('refuses every page-level reserved name the wire protocol page lists, so the list and the refusal cannot drift', function (): void {
+    $markdown = (string) file_get_contents(__DIR__.'/../docs/advanced/wire-protocol.mdx');
     preg_match_all('/^\| `([^`]+)` \| page prop \|/m', $markdown, $listed);
 
     $refused = [];
