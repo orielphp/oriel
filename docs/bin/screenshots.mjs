@@ -11,7 +11,7 @@
 
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -23,8 +23,10 @@ const php = process.env.PHP_BINARY ?? 'php8.5';
 const port = Number(process.env.ORIEL_SHOTS_PORT ?? 8799);
 const base = `http://127.0.0.1:${port}`;
 const padding = 24;
-// Calendars open on today and mark it, so the browser clock is pinned for stable images.
+// Calendars open on today and relative dates ("3 months ago") count from now, so both the
+// browser's clock and the server's are pinned for stable images.
 const frozenTime = new Date('2026-10-15T10:00:00');
+const frozenServerTime = '2026-10-15 10:00:00';
 
 const field = (label) => (page) => page.locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: label }) });
 const listbox = (page) => page.getByRole('listbox').filter({ visible: true });
@@ -34,14 +36,49 @@ const tab = (name) => async (page) => {
     await page.getByRole('tab', { name }).click();
     await page.getByRole('tab', { name, selected: true }).waitFor();
 };
+const tableIn = (heading) => (page) => section(heading)(page).locator('[data-slot="table"]');
+// A column's header cell, its first rows and (footer: true) its summary cells, located by the
+// header's text. header: false leaves the header out.
+const column = (table, label, { rows = 3, header = true, footer = false } = {}) => async (page) => {
+    const head = table(page).locator('[data-slot="table-head"]').filter({ hasText: label }).first();
+    const index = await head.evaluate((cell) => [...cell.parentElement.children].indexOf(cell));
+    const cells = Array.from({ length: rows }, (_, row) => table(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row).locator(':scope > *').nth(index));
+    // Summary rows span cells, so their cells are matched to the column by position.
+    const totals = [];
+
+    if (footer) {
+        const marked = await head.evaluate((cell) => {
+            const { left, right } = cell.getBoundingClientRect();
+            const rows = cell.closest('[data-slot="table"]').querySelectorAll('[data-slot="table-summary"] > [data-slot="table-row"]');
+
+            return [...rows].map((row, number) => {
+                const match = [...row.children].find((candidate) => {
+                    const box = candidate.getBoundingClientRect();
+
+                    return box.left < right && box.right > left;
+                });
+
+                match?.setAttribute('data-docs-summary', String(number));
+
+                return match ? number : null;
+            }).filter((number) => number !== null);
+        });
+
+        totals.push(...marked.map((number) => table(page).locator(`[data-docs-summary="${number}"]`)));
+    }
+
+    return [...(header ? [head] : []), ...cells, ...totals];
+};
+const firstTable = (page) => page.locator('[data-slot="table"]');
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: heading }) });
 
 // file: written to docs/images/<file>.png. path: the playground page. target: the element (or a
 // list of elements, cropped to their union) the shot frames, plus padding; everything else on the
 // page is made invisible. width pins the
 // target so text keeps near its real size in the docs column. steps: interactions that reach the
-// state. hide removes parts inside the target that the documented snippet does not declare,
-// such as a playground field's helper text.
+// state. anchor names the element to scroll to before the steps when the target only exists
+// after them. hide removes parts of the page the documented snippet does not declare, such as a
+// playground field's helper text or a table's per column search row.
 const shots = [
     {
         file: 'introduction/getting-started/first-page',
@@ -428,6 +465,137 @@ const shots = [
         width: 560,
         hide: '[data-slot="field-description"]',
     },
+    {
+        file: 'tables/overview/basic-table',
+        path: '/oriel-pagination',
+        target: (page) => [
+            tableIn('Project ledger')(page).locator('[data-slot="table-header"]'),
+            ...[0, 1, 2].map((row) => tableIn('Project ledger')(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row)),
+        ],
+    },
+    {
+        file: 'tables/overview/header',
+        path: '/oriel-users',
+        target: (page) => page.locator('[data-slot="table-header-region"]'),
+        hide: '[data-slot="table-header-actions"] [data-slot="dropdown-menu-trigger"]',
+    },
+    {
+        file: 'tables/overview/striped',
+        path: '/oriel-query-builder',
+        target: (page) => [
+            firstTable(page).locator('[data-slot="table-header"]'),
+            ...[0, 1, 2, 3].map((row) => firstTable(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row)),
+        ],
+    },
+    {
+        file: 'tables/sorting-and-pagination/extreme-links',
+        path: '/oriel-query-builder',
+        target: (page) => page.locator('[data-slot="table-pagination-summary"]').locator('..'),
+    },
+    {
+        file: 'tables/sorting-and-pagination/simple-mode',
+        path: '/oriel-pagination',
+        target: (page) => section('Recent tasks')(page).locator('[data-slot="card-content"]'),
+    },
+    {
+        file: 'tables/sorting-and-pagination/cursor-mode',
+        path: '/oriel-pagination',
+        target: (page) => section('Project ledger')(page).locator('[data-slot="card-content"]'),
+    },
+    {
+        file: 'tables/columns/text/overview',
+        path: '/oriel-users?sort=name',
+        target: async (page) => [...await column(firstTable, 'Name', { header: false })(page), ...await column(firstTable, 'Role', { header: false })(page)],
+        hide: '[data-slot="table-column-search-row"], [aria-label^="Reorder "]',
+    },
+    {
+        file: 'tables/columns/text/since',
+        path: '/oriel-users?sort=name',
+        target: column(firstTable, 'Registered'),
+        hide: '[data-slot="table-column-search-row"], [aria-label^="Reorder "]',
+    },
+    {
+        file: 'tables/columns/text/money',
+        path: '/oriel-projects',
+        target: column(firstTable, 'Budget'),
+    },
+    {
+        file: 'tables/columns/text/money-minor-units',
+        path: '/oriel-projects',
+        target: column(firstTable, 'Retainer'),
+    },
+    {
+        file: 'tables/columns/text/copyable',
+        path: '/oriel-users?sort=name',
+        target: column(firstTable, 'Email', { header: false }),
+        hide: '[data-slot="table-column-search-row"], [aria-label^="Reorder "]',
+    },
+    {
+        file: 'tables/columns/icon/boolean',
+        path: '/oriel-users?sort=name',
+        anchor: firstTable,
+        target: column(firstTable, 'Subscribed'),
+        hide: '[data-slot="table-column-search-row"], [aria-label^="Reorder "]',
+        steps: async (page) => {
+            await page.locator('[data-slot="table-column-manager-trigger"]').click();
+            await page.getByLabel('Toggle Subscribed').click();
+            await page.locator('[data-slot="table-column-manager-apply"]').click();
+            await firstTable(page).locator('[data-slot="table-head"]').filter({ hasText: 'Subscribed' }).waitFor();
+        },
+    },
+    {
+        file: 'tables/columns/icon/size',
+        path: '/oriel-query-builder',
+        target: column(firstTable, 'Featured'),
+    },
+    {
+        file: 'tables/columns/image/circular',
+        path: '/oriel-users?sort=name',
+        target: column(firstTable, 'Avatar', { header: false }),
+        hide: '[data-slot="table-column-search-row"], [aria-label^="Reorder "]',
+    },
+    {
+        file: 'tables/columns/image/stacked',
+        path: '/oriel-projects',
+        target: column(firstTable, 'Collaborators'),
+    },
+    {
+        file: 'tables/columns/color/copyable',
+        path: '/oriel-projects',
+        target: column(firstTable, 'Colour', { rows: 10 }),
+    },
+    {
+        file: 'tables/columns/overview/name-column',
+        path: '/oriel-projects',
+        target: column(firstTable, 'Name'),
+    },
+    {
+        file: 'tables/columns/overview/width-and-wrapped-header',
+        path: '/oriel-projects',
+        target: column(firstTable, 'Retainer'),
+    },
+    {
+        file: 'tables/columns/overview/cell-action',
+        path: '/oriel-projects',
+        target: column(firstTable, 'Archive'),
+    },
+    {
+        file: 'tables/columns/relationships/json-path',
+        path: '/oriel-projects',
+        target: column(firstTable, 'Region'),
+    },
+    {
+        file: 'tables/columns/relationships/tasks-count',
+        path: '/oriel-projects',
+        anchor: firstTable,
+        target: column(firstTable, 'Tasks', { rows: 10, footer: true }),
+        steps: async (page) => {
+            await page.locator('[data-slot="table-column-manager-trigger"]').click();
+            await page.getByLabel('Toggle Tasks').click();
+            await page.locator('[data-slot="table-column-manager-apply"]').click();
+            await firstTable(page).locator('[data-slot="table-head"]').filter({ hasText: 'Tasks' }).waitFor();
+        },
+    },
 ];
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -460,10 +628,20 @@ async function main() {
 
     copyFileSync(database, copy);
 
+    // Every PHP process artisan serve starts loads this prepend, which pins Carbon's clock.
+    const prepend = join(scratch, 'freeze-clock.php');
+    const iniDirectory = join(scratch, 'ini');
+
+    writeFileSync(prepend, `<?php\nrequire ${JSON.stringify(join(playground, 'vendor/autoload.php'))};\nCarbon\\Carbon::setTestNow('${frozenServerTime}');\nCarbon\\CarbonImmutable::setTestNow('${frozenServerTime}');\n`);
+    mkdirSync(iniDirectory);
+    writeFileSync(join(iniDirectory, 'freeze-clock.ini'), `auto_prepend_file=${prepend}\n`);
+
     // --no-reload keeps DB_DATABASE: the reloading server rebuilds the environment from .env.
     const server = spawn(php, ['artisan', 'serve', '--no-reload', '--host=127.0.0.1', `--port=${port}`], {
         cwd: playground,
-        env: { ...process.env, DB_DATABASE: copy, APP_URL: base },
+        // The browser checks cookie expiry against the real clock, so cookies stamped from the
+        // frozen one need a lifetime that outlasts the gap, or the session and CSRF token drop.
+        env: { ...process.env, DB_DATABASE: copy, APP_URL: base, PHP_INI_SCAN_DIR: `:${iniDirectory}`, SESSION_LIFETIME: '5256000' },
         stdio: ['ignore', 'ignore', 'inherit'],
     });
 
@@ -482,7 +660,8 @@ async function main() {
             reducedMotion: 'reduce',
         });
 
-        await context.clock.setFixedTime(frozenTime);
+        // Starts at the frozen instant and keeps moving: a fixed Date.now stalls debounced visits.
+        await context.clock.install({ time: frozenTime });
         await context.addCookies([{ name: 'appearance', value: 'light', url: base }]);
         await context.addInitScript(() => localStorage.setItem('appearance', 'light'));
 
@@ -496,7 +675,8 @@ async function main() {
 
             // Targets are pinned and the first scrolled into place before the steps run, so a popover a
             // step opens is positioned against where its anchor finally sits.
-            const targets = [shot.target(page)].flat().map((target) => target.first());
+            const resolve = async () => [await shot.target(page)].flat().map((target) => target.first());
+            let targets = shot.anchor ? [shot.anchor(page).first()] : await resolve();
 
             for (const target of targets) {
                 if (shot.width && (await target.count()) > 0) {
@@ -513,14 +693,21 @@ async function main() {
                 await shot.steps(page);
             }
 
-            for (const target of targets) {
-                await target.evaluate((element, hide) => {
-                    element.setAttribute('data-docs-shot', '');
+            targets = await resolve();
 
-                    for (const part of hide ? element.querySelectorAll(hide) : []) {
-                        part.style.display = 'none';
-                    }
-                }, shot.hide ?? null);
+            if (shot.anchor) {
+                await targets[0].evaluate((element, offset) => {
+                    element.scrollIntoView({ block: 'start', inline: 'center' });
+                    window.scrollBy(0, -offset);
+                }, padding * 2);
+            }
+
+            for (const target of targets) {
+                await target.evaluate((element) => element.setAttribute('data-docs-shot', ''));
+            }
+
+            if (shot.hide) {
+                await page.evaluate((hide) => document.querySelectorAll(hide).forEach((part) => (part.style.display = 'none')), shot.hide);
             }
 
             await page.addStyleTag({

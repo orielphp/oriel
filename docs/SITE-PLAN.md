@@ -6,7 +6,7 @@ The plan for Oriel's Mintlify site: the navigation tree, the screenshot pipeline
 
 The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in folders that mirror the navigation (`forms/text-input.mdx`), images under `docs/images/`. `.mintignore` excludes every `.md` file, `adr/`, `bin/` and the generated parity HTML, so the legacy pages, the instruments and the decision records are never published, indexed or reachable by URL. Mintlify serves `llms.txt` and its MCP server from the published pages automatically.
 
-Batches 1, 5 and 2 are finished: twenty eight pages are live in `docs.json` (introduction, the layout components, the forms core and the choice and structured fields, and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5, 2 and 7 are finished: thirty six pages are live in `docs.json` (introduction, the layout components, the forms, the tables core and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -74,14 +74,14 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `tables/overview` | A table page: data source, columns, header actions, empty state, striping | 10-tables/01-getting-started | `/oriel-projects`; MISSING 1 | M | 7 |
-| `tables/sorting-and-pagination` | Default sort, sort expressions, page sizes, simple and cursor pagination | 10-tables/01-getting-started | `/oriel-pagination` | S | 7 |
-| `tables/columns/overview` | Columns: labels, paths, sortable, searchable, visibility, width, alignment, links | 10-tables/02-columns | `/oriel-projects` | M | 7 |
-| `tables/columns/text` | Text column: formatting, badges, colors, limits, tooltips, sanitized HTML | 10-tables/02-columns | `/oriel-users`; MISSING 7 | M | 7 |
-| `tables/columns/icon` | Icon column | 10-tables/02-columns | `/oriel-users` | S | 7 |
-| `tables/columns/image` | Image column, stacked, circular | 10-tables/02-columns | `/oriel-users` | S | 7 |
-| `tables/columns/color` | Color column | 10-tables/02-columns | `/oriel-projects` | XS | 7 |
-| `tables/columns/relationships` | Relationship paths and aggregates | 10-tables/02-columns | `/oriel-projects` | S | 7 |
+| `tables/overview` | A table page: data source, columns, header actions, empty state, striping | 10-tables/01-getting-started | `/oriel-projects`; MISSING 1 | M | done |
+| `tables/sorting-and-pagination` | Default sort, sort expressions, page sizes, simple and cursor pagination | 10-tables/01-getting-started | `/oriel-pagination` | S | done |
+| `tables/columns/overview` | Columns: labels, paths, sortable, searchable, visibility, width, alignment, links | 10-tables/02-columns | `/oriel-projects` | M | done |
+| `tables/columns/text` | Text column: formatting, badges, colors, limits, tooltips, sanitized HTML | 10-tables/02-columns | `/oriel-users`; MISSING 7 | M | done |
+| `tables/columns/icon` | Icon column | 10-tables/02-columns | `/oriel-users` | S | done |
+| `tables/columns/image` | Image column, stacked, circular | 10-tables/02-columns | `/oriel-users` | S | done |
+| `tables/columns/color` | Color column | 10-tables/02-columns | `/oriel-projects` | XS | done |
+| `tables/columns/relationships` | Relationship paths and aggregates | 10-tables/02-columns | `/oriel-projects` | S | done |
 | `tables/columns/editable` | Toggle, checkbox, select and text input columns, server side edits | 10-tables/02-columns | `/oriel-select-cells`, `/oriel-projects` | M | 8 |
 | `tables/columns/groups` | Column groups | 10-tables/02-columns | `/oriel-column-groups` | S | 8 |
 | `tables/search` | Global and per column search | 10-tables/03-searching-and-filtering | `/oriel-users` | S | 8 |
@@ -190,7 +190,8 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 - Browser: the playground's own Playwright (no new dependency), Chromium, a fixed 1280 by 900 window, device scale 2, light color scheme, reduced motion, the `appearance=light` cookie and local storage key, animations and transitions zeroed, the caret hidden, fonts awaited.
 - Framing: each shot names a playground path, a target element and optional steps. The script marks the target, makes everything else on the page invisible, optionally pins the target's width (560 for fields, 720 for sections) so text stays near its real size in the docs column, and clips to the target plus 24 pixels.
 - Output: `docs/images/<page path>/<state>.png`, committed. Same page, same bytes: three consecutive runs produced identical hashes.
-- Clock: the browser clock is pinned to 2026-10-15 10:00, so a calendar opens on the same month with the same day marked on every run.
+- Clock: the browser clock starts at 2026-10-15 10:00 and the served app's Carbon clock is pinned to the same instant (an `auto_prepend_file` loaded through `PHP_INI_SCAN_DIR`), so calendars and relative dates ("2 months ago") come out the same on every run. The served app gets a long session lifetime, because the browser checks cookie expiry against the real clock.
+- Tables: `column()` crops one column's header, first rows and summary cells. The users table is shot sorted by name (`?sort=name`), which keeps leftover live check accounts out of the images.
 - Hiding: a shot may name parts inside its target to remove (`hide`), such as a playground field's helper text the documented snippet does not declare.
 - Determinism limits: relative dates (`since()`, `diffForHumans()`) and `now()` based seed values on `/oriel-users`, `/oriel-projects/{record}` and `/oriel-notifications` drift with the clock, and the dashboard stats poll. Shots of those pages need a mask option (blank the element before capture) or MISSING 9. None of the current shots touch them.
 - Dark variants: a shot may set the color scheme to dark only on the theming page.
@@ -238,7 +239,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 1 (done) | Overview, forms overview, validation, textarea, select, checkbox, toggle, plus the wire protocol appendix (8) | 3 M, 2 S, 3 XS | The first things a new user writes. The forms overview takes the field basics every field page then links to. |
 | 5 (done) | Layout: schemas overview, section, grid, flex, fieldset, tabs, wizard, fused group, stack, text heading badge (10) | 1 M, 7 S, 2 XS | Every later example nests in these. |
 | 2 (done) | Choice and structured fields (8) | 1 M, 5 S, 2 XS | Completes the common fields. |
-| 7 | Tables core: overview, sorting and pagination, columns overview, text, icon, image, color, relationships (8) | 3 M, 4 S, 1 XS | The second most used surface. |
+| 7 (done) | Tables core: overview, sorting and pagination, columns overview, text, icon, image, color, relationships (8) | 3 M, 4 S, 1 XS | The second most used surface. |
 | 8 | Table interaction: editable columns, column groups, search, filters, filter layout, query builder, row and bulk actions (8) | 4 M, 4 S | Completes tables for real use. |
 | 10 | Actions and notifications (8) | 3 M, 5 S | Needed before resources. |
 | 11 | Resources and relation managers (8) | 3 M, 5 S | Ties forms, tables and actions together. |
@@ -252,7 +253,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 
 Each batch regenerates its screenshots through the pipeline, files any missing demo it needs, and runs `docs/bin/check`.
 
-A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12), `05-forms/04-select.md` (modal table select, batch 4) and `05-forms/27-field-chrome.md` (infolist entries, batch 6). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
+A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12), `05-forms/04-select.md` (modal table select, batch 4), `05-forms/27-field-chrome.md` (infolist entries, batch 6), `10-tables/02-columns.md` (editable columns and column groups, batch 8) and `10-tables/01-getting-started.md` (deferred loading, batch 9). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
 
 ## Defects found in the reference pages
 

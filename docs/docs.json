@@ -64,6 +64,24 @@
                 ]
             },
             {
+                "group": "Tables",
+                "pages": [
+                    "tables/overview",
+                    "tables/sorting-and-pagination",
+                    {
+                        "group": "Columns",
+                        "pages": [
+                            "tables/columns/overview",
+                            "tables/columns/text",
+                            "tables/columns/icon",
+                            "tables/columns/image",
+                            "tables/columns/color",
+                            "tables/columns/relationships"
+                        ]
+                    }
+                ]
+            },
+            {
                 "group": "Advanced",
                 "pages": [
                     "advanced/wire-protocol"

@@ -1,0 +1,137 @@
+---
+title: "Image column"
+description: "Show an image per row in a table, as a square or circle, with a configurable size, required alternative text and stacked groups with an overflow count."
+---
+
+`ImageColumn` shows an image for each row. The value is the image source: a URL or a data URI.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->records([
+        ['name' => 'Ada Lovelace', 'avatar' => 'https://example.com/avatars/ada.png'],
+        ['name' => 'Grace Hopper', 'avatar' => 'https://example.com/avatars/grace.png'],
+    ])
+    ->columns([
+        ImageColumn::make('avatar'),
+        TextColumn::make('name'),
+    ])
+```
+
+If your column stores a path rather than a URL, turn it into one with `formatStateUsing()`.
+
+```php
+use Illuminate\Support\Facades\Storage;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('avatar_path')
+    ->formatStateUsing(fn (string $state): string => Storage::url($state))
+```
+
+## Making the image circular
+
+You may draw the image as a circle using `circular()`.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('avatar')
+    ->circular()
+```
+
+<Frame>
+  <img src="/images/tables/columns/image/circular.png" alt="Image column showing circular user avatars" />
+</Frame>
+
+## Setting the size
+
+You may set the width and height together using `size()`. Pass an integer for pixels, or a string with a unit (`px`, `rem`, `em`, `%`, `vh`, `vw` or `ch`). Without `size()`, an image is `2.5rem` square, or `2rem` when stacked.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('avatar')
+    ->size(48)
+    // or ->size('2.5rem')
+    ->circular()
+```
+
+A value that is not a length throws. The old tokens `sm`, `md` and `lg` are refused too; use `24`, `36` and `48` instead.
+
+## Describing the image
+
+Every image has alternative text, so screen readers never meet an unnamed picture. It defaults to the column label. You may set your own using `alt()`, with a string for every row or a closure that reads the record.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('avatar')
+    ->circular()
+    ->alt(fn (User $user): string => $user->name)
+```
+
+## Stacking several images
+
+When the value is a list of sources, `stacked()` draws them as an overlapping row. Use `limit()` to show at most that many (three by default), and `limitedRemainingText()` to add a `+N` counter for the rest.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('collaborator_avatars')
+    ->label('Collaborators')
+    ->circular()
+    ->size(24)
+    ->stacked()
+    ->limit(3)
+    ->limitedRemainingText()
+    ->alt(fn (Project $record, int $index): string => $record->collaborator_names[$index] ?? 'Collaborator')
+```
+
+<Frame>
+  <img src="/images/tables/columns/image/stacked.png" alt="Image column showing stacked collaborator avatars with a plus counter" />
+</Frame>
+
+The `alt()` closure runs once per image and also receives the image's `$index`, so each avatar in a stack gets its own name.
+
+`overlap()` sets how far each image covers the one before it, from `1` to `8` (`2` by default). `ring()` sets the width of the separating ring, `0`, `1`, `2` or `4` (`2` by default). Both need `stacked()`, and setting either without it throws.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('collaborator_avatars')
+    ->circular()
+    ->stacked()
+    ->overlap(4)
+    ->ring(4)
+```
+
+## Adding attributes to the image
+
+You may add HTML attributes to each image element using `extraImgAttributes()`. Pass `merge: true` to keep the attributes already set rather than replace them.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('avatar')
+    ->extraImgAttributes(['loading' => 'lazy'])
+```
+
+## Method reference
+
+- `make(string $key)` Create an image column that reads the attribute or array key.
+- `circular(Closure|bool $condition = true)` Draw the image as a circle.
+- `size(string|int|null $size)` Width and height: pixels as an integer, or a CSS length.
+- `alt(Closure|string $alt)` Alternative text; the column label by default.
+- `stacked(Closure|bool $condition = true)` Draw a list of sources as an overlapping row.
+- `limit(int $limit = 3)` Show at most this many images; needs `stacked()` to take effect.
+- `limitedRemainingText(Closure|bool $condition = true)` Show a `+N` counter for the images `limit()` hid.
+- `overlap(int $overlap)` How far stacked images overlap, `1` to `8`.
+- `ring(int $ring)` Ring width between stacked images: `0`, `1`, `2` or `4`.
+- `extraImgAttributes(Closure|array $attributes, bool $merge = false)` HTML attributes for each image.
+
+Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).
