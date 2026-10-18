@@ -62,6 +62,8 @@ use PHPUnit\Framework\ExpectationFailedException;
  *   through `mountUsing()`), populated only by its page's re-evaluation.
  * - missing-context:constraint-unbound — a QueryBuilder relationship constraint shown standalone,
  *   bound to a model only once the QueryBuilder is attached to a table with a real model.
+ * - missing-context:table-configuration — a modal table select shown with a
+ *   `tableConfiguration()` class the standalone run does not define.
  *
  * missing-context:record (a standalone Infolist entry) is NOT a reason class here: every case of
  * it is rescued instead by rescueMissingRecordFailure() below, because `Infolist::make()->
@@ -72,25 +74,19 @@ use PHPUnit\Framework\ExpectationFailedException;
 function docSnippetSkips(): array
 {
     return [
-        '05-forms/04-select.md#9edc7255c1' => 'missing-context:model-not-found', // 05-forms/04-select.md:279
-        '05-forms/04-select.md#52c3b7dc6b' => 'missing-context:model-relationship', // 05-forms/04-select.md:300
-        '05-forms/04-select.md#aa7ac2ffde' => 'missing-context:model-relationship', // 05-forms/04-select.md:322
-        '05-forms/04-select.md#3488bf7008' => 'missing-context:optionsUrl', // 05-forms/04-select.md:334
-        '05-forms/04-select.md#ce81e5f167' => 'missing-context:optionsUrl', // 05-forms/04-select.md:349
-        '05-forms/04-select.md#ab2362bca1' => 'missing-context:optionsUrl', // 05-forms/04-select.md:374
-        '05-forms/04-select.md#b26e08d34d' => 'missing-context:optionsUrl', // 05-forms/04-select.md:386
-        '05-forms/04-select.md#f63c385292' => 'missing-context:model-relationship', // 05-forms/04-select.md:440
-        '05-forms/04-select.md#3509970a3c' => 'missing-context:model-relationship', // 05-forms/04-select.md:519
-        '05-forms/04-select.md#37d9931023' => 'missing-context:model-relationship', // 05-forms/04-select.md:576
-        '05-forms/04-select.md#951fd689c2' => 'missing-context:model-relationship', // 05-forms/04-select.md:593
-        '05-forms/04-select.md#d55fe6d5bb' => 'missing-context:model-relationship', // 05-forms/04-select.md:639
-        '05-forms/04-select.md#88fa564dc4' => 'missing-context:model-relationship', // 05-forms/04-select.md:655
-        '05-forms/04-select.md#7c76d2058b' => 'missing-context:model-relationship', // 05-forms/04-select.md:673
-        '05-forms/04-select.md#6f5d82cf81' => 'missing-context:model-relationship', // 05-forms/04-select.md:693
-        '05-forms/04-select.md#02a9f01925' => 'missing-context:model-relationship', // 05-forms/04-select.md:709
         'tables/columns/editable.mdx#13970c0eb7' => 'missing-context:model-relationship', // tables/columns/editable.mdx:336
         'tables/columns/editable.mdx#929a8e28b2' => 'missing-context:model-relationship', // tables/columns/editable.mdx:353
         'tables/columns/editable.mdx#9300be1381' => 'missing-context:model-relationship', // tables/columns/editable.mdx:381
+        'forms/modal-table-select.mdx#6270eb6cfc' => 'missing-context:table-configuration', // forms/modal-table-select.mdx:8
+        'forms/modal-table-select.mdx#4dd8df6d8a' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:78
+        'forms/modal-table-select.mdx#9a29108a2e' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:96
+        'forms/modal-table-select.mdx#30a2129930' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:125
+        'forms/modal-table-select.mdx#9088be86c4' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:139
+        'forms/modal-table-select.mdx#daa8dfa23f' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:156
+        'forms/modal-table-select.mdx#9747b71a9e' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:176
+        'advanced/reactivity.mdx#8ad1c0c59a' => 'missing-context:reactive-form', // advanced/reactivity.mdx:72
+        'advanced/reactivity.mdx#d8c7af71be' => 'missing-context:reactive-form', // advanced/reactivity.mdx:157
+        'advanced/reactivity.mdx#5a17e19e10' => 'missing-context:reactive-form', // advanced/reactivity.mdx:233
         'forms/select.mdx#8da638ac7e' => 'missing-context:model-relationship', // forms/select.mdx:241
         'forms/select.mdx#07c1398135' => 'missing-context:model-not-found', // forms/select.mdx:252
         'forms/select.mdx#5e70febe9f' => 'missing-context:model-relationship', // forms/select.mdx:266
@@ -102,7 +98,6 @@ function docSnippetSkips(): array
         'forms/select.mdx#a3fa80da2e' => 'missing-context:model-relationship', // forms/select.mdx:455
         'forms/select.mdx#b396884a5a' => 'missing-context:model-relationship', // forms/select.mdx:506
         'forms/select.mdx#20031a13d1' => 'missing-context:model-relationship', // forms/select.mdx:523
-        '05-forms/16-reactivity.md#e2799342c8' => 'missing-context:reactive-form', // 05-forms/16-reactivity.md:9
         '10-tables/01-getting-started.md#0b36371dac' => 'missing-context:table-no-columns', // 10-tables/01-getting-started.md:444
         '10-tables/06-column-manager.md#51fdc5b448' => 'missing-context:table-no-datasource', // 10-tables/06-column-manager.md:31
         '10-tables/06-column-manager.md#611b18623b' => 'missing-context:table-no-datasource', // 10-tables/06-column-manager.md:74
@@ -146,6 +141,7 @@ function docSnippetSkipExpectations(): array
             'declares mountUsing(), which runs on a mount pass',
         ]],
         'missing-context:constraint-unbound' => ['class' => LogicException::class, 'contains' => 'before it was bound to a model'],
+        'missing-context:table-configuration' => ['class' => LogicException::class, 'contains' => 'needs tableConfiguration()'],
     ];
 }
 

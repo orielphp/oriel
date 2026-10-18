@@ -1,0 +1,154 @@
+---
+title: "Saving to relationships"
+description: "Bind a section, fieldset, grid or flex to a HasOne, MorphOne, BelongsTo or MorphTo relationship so its fields fill from, and save to, the related record."
+---
+
+A layout container can hold the fields of another record, one the form's record reaches through a relationship. Bind a [section](/schemas/section), [fieldset](/schemas/fieldset), [grid](/schemas/grid), [flex](/schemas/flex) or [fused group](/schemas/fused-group) with `relationship()`, and the fields inside are filled from that record and saved back to it. It works with a `HasOne`, a `MorphOne`, a `BelongsTo` or a `MorphTo`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fieldset;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/members/1')
+    ->method('put')
+    ->submitLabel('Save membership')
+    ->schema([
+        TextInput::make('name')->label('Member name'),
+        Fieldset::make('Team')
+            ->relationship('team')
+            ->schema([TextInput::make('name')->label('Team name')]),
+    ])
+```
+
+## Naming the fields
+
+The fields inside a bound container take the relation's name as a prefix, so the team's `name` above is the form's `team.name`. That is the key its validation rules and error messages use, and the path a relative `$get('name')` inside the container reads. The browser posts those fields as one nested object, `team: { name: ... }`, which is the shape Laravel validates and the shape the save reads.
+
+```php
+public function rules(): array
+{
+    return [
+        'name' => ['required', 'string', 'max:120'],
+        'team.name' => ['nullable', 'string', 'max:120'],
+    ];
+}
+```
+
+## Filling and saving on your own page
+
+A [resource](/resources/creating-and-editing) edit or create page fills and saves bound containers for you, and so does a [relation manager](/resources/relation-managers) for the containers its `form()` declares. On your own page you do both yourself.
+
+The form owns no record, so fill the container from the record beside `fill()` by calling `fillRelationships()`.
+
+```php
+use App\Models\Member;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fieldset;
+use Oriel\Oriel\Schema\Components\Form;
+
+public static function membershipForm(Member $member): Form
+{
+    return Form::make(route('members.update', $member, absolute: false))
+        ->method('put')
+        ->schema([
+            TextInput::make('name')->label('Member name'),
+            Fieldset::make('Team')
+                ->relationship('team')
+                ->schema([TextInput::make('name')->label('Team name')]),
+        ])
+        ->fill($member->only(['name']))
+        ->fillRelationships($member);
+}
+```
+
+In the controller that handles the submit, save the record without the relation's state, then let the form save each relation:
+
+```php
+$validated = $request->validated();
+
+$member->update($form->withoutRelationships($validated));
+$form->saveRelationships($member, $validated);
+```
+
+The related record is found through the relation on the server, never from anything the browser sends, so nothing in the request can point the save at another member's team. Only the fields the containers draw are written: a key your rules let through that no field inside draws never reaches the related record. Which containers and fields the reader could see is judged against the state you pass, so pass what the request validated.
+
+## Saving through each relationship type
+
+- **An existing record is updated** with the container's state, through `fill()` and `save()`, so your model's `$fillable` decides what is written.
+- **A missing `HasOne` or `MorphOne` record is created** through the relation.
+- **A missing `BelongsTo` record is created first**, and then the parent is saved again pointing at it. The parent was already saved without it, so its foreign key column must be `nullable()`.
+- **A `MorphTo` record is only updated**, unless you name the class to create with `relatedModel`, because the relation alone cannot say which type a new record should be.
+
+```php
+use App\Models\Organization;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Sponsor')
+    ->relationship('sponsor', relatedModel: Organization::class)
+    ->schema([TextInput::make('name')->label('Sponsor name')])
+```
+
+## Saving conditionally
+
+You may pass a condition as the second argument, and the related record is saved only when it holds. The closure receives the container's state as `$state` and the parent record as `$record`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fieldset;
+
+Fieldset::make('Team')
+    ->relationship('team', condition: fn (?array $state): bool => filled($state['name'] ?? null))
+    ->schema([
+        TextInput::make('name')
+            ->label('Team name')
+            ->helperText('Leave it empty to leave the team.'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/relationships/conditional.png" alt="Fieldset legend Team containing a Team name input with the helper text Leave it empty to leave the team" />
+  <img className="hidden dark:block" src="/images/forms/relationships/conditional-dark.png" alt="Fieldset legend Team containing a Team name input with the helper text Leave it empty to leave the team" />
+</Frame>
+
+When the condition is false, a `HasOne` or `MorphOne` record that exists is deleted, since that record is the parent's own. A `BelongsTo` or `MorphTo` record is only dissociated: the parent stops pointing at it and the record stays, because other records may point at it too. Clearing the team name above takes the member out of the team and keeps the team.
+
+A container the reader could not see is not posted at all, so nothing is read from it and nothing is written through it.
+
+## Sharing a relationship between two containers
+
+Two containers may bind the same relationship to lay its fields out in two places. Their fields share the relation's prefix, so they arrive as one object, and the record is saved once. The first container the reader could see decides, with its condition and its related model: a hidden container is skipped, so its condition can never delete a record the reader did not see.
+
+## Working inside the container
+
+Every field inside belongs to the related record, however deep in layout, including the fields in a section's `footer()`, `aside()` and `afterHeader()`. A field whose own name has a dot is nested under the relation too, so `meta.color` inside `relationship('team')` is `team.meta.color`.
+
+Closures inside receive the related record as `$record`, or `null` while it does not exist yet. A relationship select inside names a relation of the related record's model, not of the form's. An action inside keeps its modal fields to itself, because they post to the action's own endpoint.
+
+## Choosing between a container and a structured field
+
+A [key value](/forms/key-value) field, or an application field that holds an address as one object, stores one value in a column of the form's own record. A bound container's fields are separate fields, each with its own rules, saved to a different record through the relation.
+
+## Limitations
+
+- `Form::relationship()` throws. A form is the page's submit root and owns no record: put the fields in a container, or fill the form from the related record and save it in your controller.
+- A bound container inside another bound container throws.
+- A [repeater](/forms/repeater) or a [builder](/forms/builder) inside a bound container throws. Their items are their own state, saved through their own relation with the repeater's `relationship()`.
+- A relation that is not singular throws. A `HasMany` belongs to a repeater.
+- A name that is a method every model has, such as `delete` or `save`, throws, because filling or saving would call it on the parent.
+- There are no hooks to reshape the related record's data before it fills or saves. Do that in your controller, which already sits where the shaping belongs.
+
+## Method reference
+
+### Layout containers
+
+These methods exist on Section, Fieldset, Grid, Flex and Fused group.
+
+- `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the container to a singular relationship.
+
+### Form
+
+- `fillRelationships(Model $parent)` Fill every bound container from the record.
+- `withoutRelationships(array $validated)` Validated data without the relation containers' state.
+- `saveRelationships(Model $parent, array $validated)` Save each bound container to its related record.

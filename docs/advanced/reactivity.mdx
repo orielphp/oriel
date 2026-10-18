@@ -1,0 +1,340 @@
+---
+title: "Reactivity"
+description: "Show, hide and disable fields from other fields' values, compute one field from another, make options depend on a choice, and control when a form reacts."
+---
+
+A field can appear, disappear or become read-only in response to what the reader has already filled in, and a change to one field can compute the value of another. You write those rules as ordinary PHP closures on the schema. They run on the server, so the rule that decides a value never travels to the browser.
+
+Reactive closures run on an Oriel page, on a resource page, or on a form you give a re-evaluation URL with `reactive()`. A form on a page is wired for you, which is why the examples here are whole pages.
+
+```php app/Pages/NewAccountPage.php
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+
+class NewAccountPage extends Page
+{
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Form::make(route('accounts.store', absolute: false))
+                ->schema([
+                    Select::make('type')
+                        ->label('Account type')
+                        ->placeholder('Choose a type')
+                        ->options(['individual' => 'Individual', 'company' => 'Company'])
+                        ->required()
+                        ->live(),
+                    TextInput::make('company_name')
+                        ->label('Company name')
+                        ->placeholder('Ada Computing Ltd')
+                        ->required()
+                        ->visible(fn (Get $get): bool => $get('type') === 'company'),
+                    TextInput::make('vat_number')
+                        ->label('VAT number')
+                        ->placeholder('GB123456789')
+                        ->visible(fn (Get $get): bool => $get('type') === 'company'),
+                ]),
+        ];
+    }
+}
+```
+
+Choosing Company reveals the two company fields.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/reactivity/company.png" alt="Account type set to Company, with the Company name and VAT number fields revealed below it" />
+  <img className="hidden dark:block" src="/images/advanced/reactivity/company-dark.png" alt="Account type set to Company, with the Company name and VAT number fields revealed below it" />
+</Frame>
+
+## Showing a field only when it applies
+
+Give `visible()` a closure that reads another field with `$get`. `hidden()` is the inverse and takes the same kind of closure. A field appears only when it is visible and not hidden, so you can use both.
+
+The field that drives the condition needs `live()`. Without it, nothing tells the page that a change to `type` should be reconsidered. The field being shown or hidden needs no marking.
+
+`$get` reads the form's current values. It resolves by the parameter name `$get` or by the `Get` type hint, so `fn ($get)` and `fn (Get $get)` are the same closure. An unknown path returns `null`.
+
+A hidden field is not on the page: it is not in the HTML, it holds no value and it does not submit. A condition can still read a hidden field's value through `$get`, so one hidden field may depend on another.
+
+`visible()` and `hidden()` also work on layout components. A hidden section hides every field inside it.
+
+## Disabling instead of hiding
+
+`disabled()` takes the same kind of closure, for a field that should stay on screen but not be editable. Helper text, labels and other options accept closures that read `$get` too.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+
+Select::make('billing_period')
+    ->label('Billing period')
+    ->placeholder('Choose a period')
+    ->options(['monthly' => 'Monthly', 'annual' => 'Annual'])
+    ->helperText(fn (Get $get): string => $get('type') === 'company'
+        ? 'A company account is billed annually.'
+        : 'Individual accounts may be billed either way.')
+    ->disabled(fn (Get $get): bool => $get('type') === 'company')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/reactivity/disabled.png" alt="Billing period select disabled, with helper text saying a company account is billed annually" />
+  <img className="hidden dark:block" src="/images/advanced/reactivity/disabled-dark.png" alt="Billing period select disabled, with helper text saying a company account is billed annually" />
+</Frame>
+
+A disabled field is left out of the saved data, unlike a hidden field, which submits nothing at all. Call `dehydrated()` on it to write its posted value anyway.
+
+## Computing one field from another
+
+`afterStateUpdated()` runs on the server when its own field's value changes, and `$set` writes to another field. The field needs `live()` for the change to reach the server.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+
+Select::make('country')
+    ->label('Country')
+    ->placeholder('Choose a country')
+    ->options(['gb' => 'United Kingdom', 'fr' => 'France', 'us' => 'United States'])
+    ->live()
+    ->afterStateUpdated(function (Set $set, mixed $state): void {
+        $set('currency', match ($state) {
+            'gb' => 'GBP',
+            'fr' => 'EUR',
+            'us' => 'USD',
+            default => '',
+        });
+    });
+
+TextInput::make('currency')
+    ->label('Currency')
+    ->helperText('Filled in for you when you choose a country.')
+    ->disabled();
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/reactivity/computed.png" alt="Country set to United Kingdom, with the disabled Currency field showing GBP" />
+  <img className="hidden dark:block" src="/images/advanced/reactivity/computed-dark.png" alt="Country set to United Kingdom, with the disabled Currency field showing GBP" />
+</Frame>
+
+The closure may receive `$state` (the new value), `$old` (the previous one), `$get`, `$set`, `$operation`, `$record` and `$component`. Hooks add up: calling `afterStateUpdated()` twice registers two hooks, and passing `null` clears them.
+
+`$set` takes the field's path and the new value, and `$set('currency', null)` clears the field. It does not run the written field's own `afterStateUpdated()` hooks, which stops two fields that compute each other from looping. Pass `shouldCallUpdatedHooks: true`, as in `$set('currency', 'GBP', shouldCallUpdatedHooks: true)`, to ask for the cascade.
+
+<Warning>
+The values a hook receives through `$state`, `$old` and `$get` are posted by the browser, so they are reader controlled input, like any request parameter. Oriel does not act on them itself. A hook that resolves a posted id into a query must scope that query, as a controller would: `auth()->user()->projects()->find($state)`, never `Project::find($state)`.
+</Warning>
+
+## Choosing when a field reacts
+
+`live()` decides when the page tells the server that a value changed. A bare `live()` reacts on every change, which for a text input means every keystroke. `live(onBlur: true)` reacts when the field loses focus, and `live(debounce: 500)` reacts once typing has paused for that many milliseconds. A debounce may also be a duration string such as `'500ms'`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('search')->live();
+
+TextInput::make('notes')->live(onBlur: true);
+
+TextInput::make('slug')->live(debounce: 500);
+```
+
+For a field the reader types into, `onBlur` or a debounce usually fits: it sends one request instead of one per character. `onBlur` and `debounce` together throw an `InvalidArgumentException`, because only one of them could apply.
+
+`live()` also validates the field when it loses focus. [Validation](/forms/validation#validating-live) covers that side, including the middleware it needs.
+
+## Making options depend on another field
+
+Give `options()` a closure that reads `$get`, and mark the field it reads `live()`. The server rebuilds the list each time the other field changes.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+
+Select::make('country')
+    ->label('Country')
+    ->options(['gb' => 'United Kingdom', 'fr' => 'France'])
+    ->live()
+    ->afterStateUpdated(fn (Set $set) => $set('city', null));
+
+Select::make('city')
+    ->label('City')
+    ->options(fn (Get $get): array => match ($get('country')) {
+        'gb' => ['london' => 'London', 'leeds' => 'Leeds'],
+        'fr' => ['paris' => 'Paris', 'lyon' => 'Lyon'],
+        default => [],
+    })
+    ->disabled(fn (Get $get): bool => blank($get('country')))
+```
+
+The hook on `country` clears `city`, so a city from the previous country cannot stay selected. For two selects over one polymorphic relation, use [the morph to select field](/forms/morph-to-select), which does this for you.
+
+## Showing a field only on some operations
+
+`visibleOn()`, `hiddenOn()` and `disabledOn()` take the operation a form is rendered for: `create`, `edit` or `view`. Each accepts an `Operation` case, its string value or a list mixing both. Resource pages set the operation for you; on your own page, set it with the form's `operation()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Enums\Operation;
+
+Form::make('/accounts')
+    ->operation(Operation::Create)
+    ->schema([
+        TextInput::make('password')->visibleOn(Operation::Create),
+        TextInput::make('slug')->disabledOn(Operation::Edit),
+        TextInput::make('reference')->hiddenOn([Operation::Create, Operation::View]),
+    ])
+```
+
+Any closure on the schema can read the operation as `$operation`. It is a string, or `null` when no operation is set.
+
+## Validating a conditional field
+
+A hidden field submits nothing, so a `required` rule on it would fail a submit with a message for a field the reader cannot see. When your form request [composes its rules from the schema](/forms/validation#excluding-fields-from-validation), this is handled for you: a hidden field, and everything inside a hidden section, is excluded from validation and from `validated()`. The server decides this from the values that were posted, never from what the browser says was on screen.
+
+A request that writes its own rules scopes them with `Rule::excludeIf`, reading the same value the condition reads:
+
+```php app/Http/Requests/AccountRequest.php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class AccountRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        $isCompany = fn (): bool => $this->input('type') === 'company';
+
+        return [
+            'type' => ['required', 'in:individual,company'],
+            'company_name' => [Rule::excludeIf(fn (): bool => ! $isCompany()), 'required', 'string', 'max:255'],
+            'full_name' => [Rule::excludeIf($isCompany), 'required', 'string', 'max:255'],
+        ];
+    }
+}
+```
+
+When `excludeIf` excludes a key, it is dropped from the validated data and its remaining rules are skipped. Without it, a rule on a hidden field fails with an error that has no field to appear beside. Oriel then shows the message in a notice on the form; [Validation](/forms/validation) covers that case.
+
+## Reading a field inside a repeater
+
+Inside a [repeater](/forms/repeater) item, a path is relative to that item, so a closure names its sibling field directly and does not need to know which row it is in. Each row is evaluated on its own: the field appears in the row whose value revealed it and nowhere else.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+
+Form::make(route('orders.update', absolute: false))
+    ->schema([
+        Repeater::make('saved_lines')
+            ->label('Saved lines')
+            ->addActionLabel('Add a saved line')
+            ->schema([
+                TextInput::make('description')
+                    ->label('Description')
+                    ->placeholder('Consulting'),
+                Select::make('kind')
+                    ->label('Charged by')
+                    ->placeholder('Choose')
+                    ->options(['hours' => 'Hours', 'fixed' => 'Fixed price'])
+                    ->live(),
+                TextInput::make('worked_hours')
+                    ->label('Worked hours')
+                    ->placeholder('8')
+                    ->visible(fn (Get $get): bool => $get('kind') === 'hours'),
+            ]),
+    ])
+    ->fill([
+        'saved_lines' => [
+            ['description' => 'Advisory retainer', 'kind' => 'hours'],
+            ['description' => 'Fixed audit', 'kind' => 'fixed'],
+        ],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/reactivity/repeater.png" alt="Saved lines repeater where the hourly line shows a Worked hours field and the fixed price line does not" />
+  <img className="hidden dark:block" src="/images/advanced/reactivity/repeater-dark.png" alt="Saved lines repeater where the hourly line shows a Worked hours field and the fixed price line does not" />
+</Frame>
+
+To read a field outside the item, pass `isAbsolute: true` with the full path, as in `$get('mode', isAbsolute: true)`.
+
+A form filled from a record paints each row in its correct shape on the first render, before any request. A row the reader has just added shows its short shape until its first reaction, because adding a row happens in the browser with no request. Choosing the value that reveals a field is that first reaction, so the reveal arrives with the choice.
+
+A closure `default()` on a field read by another closure on the first render has nothing to read, because evaluating that default needs the state in the first place. Use a literal default for a field a condition depends on.
+
+## Understanding how a form re-renders
+
+A reactive form posts its current values to the page's re-evaluation endpoint when a live field changes. The page rebuilds the schema against those values, running every closure again, and sends back that form alone. The renderer patches the answer in without navigating, so scroll position, focus and what the reader typed into other fields are kept. A table beside the form does not run its query again, and another form on the page is not touched.
+
+That is one request per reaction, which is why `live(onBlur: true)` and `live(debounce: 500)` exist for fields that would otherwise react on every keystroke. Conditions are never sent to the browser, only values come back, so a closure may read anything the server can read.
+
+A form with no closure conditions and no `afterStateUpdated()` hook costs nothing: it is serialized as a plain form.
+
+## Using several reactive forms on one page
+
+A re-evaluation names the form it answers, by the form's `key()`, else its action, else the URL of its [save without navigating](/forms/saving-without-navigating). Give each reactive form on a page one of the three. A page refuses to build with a `LogicException` when a reactive form has none, or when two forms share one name, so set a distinct `key()` on each.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make()
+    ->key('billing')
+    ->schema([
+        TextInput::make('name')->label('Name'),
+    ])
+```
+
+Each form receives only its own values, so a reaction in one form never disturbs what the reader has revealed in another. A submit waits for its form's pending reaction rather than cancelling it.
+
+## Reacting inside a modal
+
+An action's modal reacts the same way, once the action has a `key()`. See [modals](/actions/modals#reacting-to-changes-inside-the-modal) for what its closures can see.
+
+## Reacting outside a page
+
+A closure that reads `$get` or `$set` on a form with no page behind it throws a `LogicException` naming what is missing. Give a hand-assembled form the URL that rebuilds it using `reactive()`:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/accounts')
+    ->reactive('/accounts/reactive')
+    ->schema([
+        TextInput::make('name')->label('Name'),
+    ])
+```
+
+The URL must answer a `POST` request. Register a page with `Page::route()` and it also registers that endpoint. A page registered any other way must register the `_oriel/reactive` route itself, or the page refuses to build with a message saying that no route answers it.
+
+## Method reference
+
+- `live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true)` React when the value changes: per change, on blur, or after a debounce. `onBlur` and `debounce` together throw.
+- `afterStateUpdated(?Closure $callback)` Run on the server when the field's value changes. Hooks add up; `null` clears them.
+- `visible(bool|Closure $condition = true)` Show when the condition holds.
+- `hidden(bool|Closure $condition = true)` Hide when the condition holds.
+- `visibleOn(Operation|string|array $operations)` Show only on the given operations.
+- `hiddenOn(Operation|string|array $operations)` Hide on the given operations.
+- `disabled(bool|Closure $disabled = true)` Prevent editing, from a closure if you like.
+- `disabledOn(Operation|string|array $operations)` Disable on the given operations.
+- `dehydrated(bool|Closure $condition = true)` Write a disabled field's value anyway.
+- `key(string $key)` Name a reactive form so the page can address it.
+- `Form::reactive(string $url)` The URL a hand-assembled form posts its state to.
+- `Form::operation(Operation|string|null $operation)` The operation the `*On()` methods check.
+- `$get(string $path = '', bool $isAbsolute = false)` Read a field's current value. Paths are relative to a repeater item.
+- `$set(string $path, mixed $state, bool $isAbsolute = false, bool $shouldCallUpdatedHooks = false)` Write a field's value from a hook.

@@ -1,0 +1,239 @@
+---
+title: "Modal table select"
+description: "A field that opens a searchable, filterable table in a slide-over so the user can pick one or several related records."
+---
+
+The modal table select stores a related record the user picks from a table in a slide-over, instead of from a dropdown. Reach for it when a relationship has more records than a list can usefully show, and finding the right one takes a search, a filter or a sort.
+
+```php
+use App\Models\Task;
+use App\Tables\ProjectsPickerTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/tasks/1')
+    ->schema([
+        ModalTableSelect::make('project_id')
+            ->label('Project')
+            ->placeholder('No project')
+            ->required()
+            ->relationship('project', 'name')
+            ->tableConfiguration(ProjectsPickerTable::class),
+    ])
+    ->model(Task::class)
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/modal-table-select/plain.png" alt="Modal table select labelled Project showing the chosen project with an edit button beside it" />
+  <img className="hidden dark:block" src="/images/forms/modal-table-select/plain-dark.png" alt="Modal table select labelled Project showing the chosen project with an edit button beside it" />
+</Frame>
+
+The argument to `make()` is the field's name, the key the value is submitted and validated under. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview). Because the field reads a relationship, the form needs to know which model the relation lives on: call `model()` after the schema on a standalone form. A resource supplies its model for you.
+
+## Declaring the table
+
+The table is declared once, in a class with a static `configure()` method that receives a table and returns it. It is often the class a resource's own list already uses. Name that class with `tableConfiguration()`.
+
+```php app/Tables/ProjectsPickerTable.php
+namespace App\Tables;
+
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+final class ProjectsPickerTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('name')->label('Name')->searchable()->sortable(),
+                TextColumn::make('status')->label('Status')->badge(),
+                TextColumn::make('owner.name')->label('Owner'),
+            ])
+            ->filters([
+                SelectFilter::make('status')->label('Status')->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done']),
+            ])
+            ->defaultSort('name')
+            ->defaultPaginationPageOption(5);
+    }
+}
+```
+
+The field draws the current record's label, or its placeholder while empty, and a "Select" link. Once a record is chosen the link becomes an edit button. Both open the slide-over with the current record ticked.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/modal-table-select/open.png" alt="Slide-over titled Project with a searchable table of projects, one row ticked, and Select and Cancel buttons" />
+  <img className="hidden dark:block" src="/images/forms/modal-table-select/open-dark.png" alt="Slide-over titled Project with a searchable table of projects, one row ticked, and Select and Cancel buttons" />
+</Frame>
+
+Ticking another row replaces the choice, because the field holds one record. "Select" writes the pick into the field and "Cancel" leaves it as it was. Nothing is saved until the form is.
+
+The table's records load when the slide-over first opens. Its searches, filters, sorts and pages change neither the address bar nor the browser history.
+
+## Choosing what the table offers
+
+The table's query is the relationship's: every record of the related model, narrowed by the third argument to `relationship()`. The same query validates the submitted key, so a forged key, or one the query excludes, fails as an invalid selection, and the table never offers a record the form would then refuse.
+
+```php
+use App\Tables\ProjectsPickerTable;
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('project_id')
+    ->relationship('project', 'name', fn (Builder $query): Builder => $query->where('status', 'active'))
+    ->tableConfiguration(ProjectsPickerTable::class)
+```
+
+The query set inside `configure()` is replaced by the relationship's. A picker also drops the table's header, toolbar, row and empty state actions, its record URL and its saved views, because a row in a picker is picked rather than opened or acted on.
+
+Without `relationship()`, the configured table's own query is what the field offers and validates against, so `configure()` must set one with `query()`. The record's label then comes from `getOptionLabelFromRecordUsing()`, and `getSelectedRecordUsing()` loads the chosen record from its value, with `$state` injected.
+
+## Picking several records
+
+You may let the user choose more than one record using `multiple()`. The value becomes a list. The slide-over opens with every current record ticked, a tick adds a record rather than replacing one, and "Select" writes the whole ticked set.
+
+```php
+use App\Tables\UsersPickerTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('collaborators')
+    ->label('Collaborators')
+    ->placeholder('Nobody yet')
+    ->multiple()
+    ->maxItems(6)
+    ->relationship(titleAttribute: 'name')
+    ->pivotData(['role' => 'viewer'])
+    ->tableConfiguration(UsersPickerTable::class)
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/modal-table-select/multiple.png" alt="Modal table select labelled Collaborators showing each chosen person as a badge beside a Select link" />
+  <img className="hidden dark:block" src="/images/forms/modal-table-select/multiple-dark.png" alt="Modal table select labelled Collaborators showing each chosen person as a badge beside a Select link" />
+</Frame>
+
+`maxItems()` caps the table's selection as well as the value, and `minItems()` sets the fewest records the value may hold. The table offers its select page checkbox and a selection count, but not an offer to select every matching record, since a field holds a list of records rather than a query. The trigger stays a "Select" link while the field holds records.
+
+`ignoreRelatedRecords()` leaves the records the form's record already holds out of the table, so it offers only what to add while what is held stays picked. It works only on a `BelongsToMany` relationship. Without `relationship()`, `getOptionLabelsUsing()` receives the values as `$values` and returns a map of value to label.
+
+`minItems()`, `maxItems()` and `getOptionLabelsUsing()` throw on a picker that holds one record, and so does `multiple()` on a relationship that holds one.
+
+## Labelling the records
+
+You may label the chosen record, and every row the table offers, using `getOptionLabelFromRecordUsing()`. A pick then reads correctly the moment it is made. `getOptionLabelUsing()` receives the value instead, as `$value`.
+
+```php
+use App\Tables\ProjectsPickerTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('project_id')
+    ->relationship('project', 'name')
+    ->tableConfiguration(ProjectsPickerTable::class)
+    ->getOptionLabelFromRecordUsing(fn ($record): string => "{$record->name} ({$record->status})")
+```
+
+## Drawing labels as badges
+
+Under `multiple()` each record is drawn as a badge. On a single picker the label is plain text. You may change either using `badge()`, and colour the badge using `badgeColor()`, which takes `primary`, `danger`, `success`, `warning`, `info` or `gray` (`primary` by default).
+
+```php
+use App\Tables\ProjectsPickerTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('project_id')
+    ->relationship('project', 'name')
+    ->tableConfiguration(ProjectsPickerTable::class)
+    ->badge()
+    ->badgeColor('success')
+```
+
+Pass `badge(false)` on a `multiple()` picker to list the labels as text instead.
+
+## Customising the slide-over
+
+`selectAction()` hands you the action that opens the slide-over, so you may change its label, modal heading, description, submit and cancel labels, width, dismissal settings, and sticky header and footer. By default the slide-over is titled with the field's label and its submit button reads "Select". `slideOver(false)` opens a centred modal instead.
+
+```php
+use App\Tables\ProjectsPickerTable;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('project_id')
+    ->relationship('project', 'name')
+    ->tableConfiguration(ProjectsPickerTable::class)
+    ->selectAction(fn (Action $action): Action => $action
+        ->label('Choose a project')
+        ->modalHeading('Find a project')
+        ->modalSubmitActionLabel('Use this project'))
+```
+
+The slide-over has nothing to draw a form, a confirmation or a URL with, so an action that sets `action()`, `url()`, `requiresConfirmation()` or a modal form, or any other modal setting it does not draw, throws when the field is serialized.
+
+## Passing arguments to the table
+
+You may hand values to the table class using `tableArguments()`. `configure()` reads them through `$table->getArguments()` while it runs.
+
+```php
+use App\Tables\ProjectsPickerTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('project_id')
+    ->relationship('project', 'name')
+    ->tableConfiguration(ProjectsPickerTable::class)
+    ->tableArguments(['status' => 'active'])
+```
+
+A closure may read the form's record. It cannot read the other fields, because the table's own requests carry no form state.
+
+## Saving the pick
+
+What the field writes depends on the relationship it names.
+
+| Relationship | What a save does |
+| --- | --- |
+| `BelongsTo` named for its foreign key (`project_id`) | Saved with the record's own attributes. |
+| `BelongsTo` named otherwise | Associated after the record is saved. |
+| `HasOne` or `MorphOne` | Re-parented after the save: the current child is released and the picked record claimed. A `MorphOne` also gets its type written. |
+| `BelongsToMany` under `multiple()` | Synced, with `pivotData()` written on every row it keeps or adds. |
+| `HasMany` or `MorphMany` under `multiple()` | Re-parented. |
+| `HasOneThrough`, `BelongsToThrough`, `HasManyThrough` | Shown and filled, never written. |
+
+A picker that is hidden, disabled or `dehydrated(false)` keeps what the record already has.
+
+A resource page does the saving for you. On your own page, fill the form with `fillRelationships()`, then in the controller save the record without the relationship state and let the form save the rest:
+
+```php
+$validated = $request->validated();
+
+$task->update($form->withoutRelationships($validated));
+$form->saveRelationships($task, $validated);
+```
+
+## Limitations
+
+The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships). It throws when it sits in an action's modal, a repeater item, a builder block, a select's option form or a deferred container or region, because the table loads on the page's own requests and those redraw neither a modal nor a row.
+
+A relationship picker's name must not contain a dot: use the relation's foreign key, or the relation's own name. A `MorphTo` relationship and a nested relationship name such as `category.parent` are refused. Oriel has no separate table select component, so `tableSelect()` throws: the table settings are this field's own.
+
+## Method reference
+
+- `make(string $name)` Names the field.
+- `relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null)` Read and save through an Eloquent relationship.
+- `tableConfiguration(string|Closure $tableConfiguration)` Class with a static `configure(Table $table): Table`.
+- `tableArguments(array|Closure $arguments)` Values the table class reads with `getArguments()`.
+- `multiple(bool|Closure $condition = true)` Pick a list of records.
+- `minItems(int|Closure|null $count)` Fewest records a multiple value may hold.
+- `maxItems(int|Closure|null $count)` Most records a multiple value may hold, and the table's selection cap.
+- `ignoreRelatedRecords(bool|Closure $condition = true)` Leave records a `BelongsToMany` already holds out of the table.
+- `pivotData(array|Closure $data)` Columns written on every pivot row a sync keeps or adds.
+- `getOptionLabelFromRecordUsing(?Closure $callback)` Label the chosen record and every row.
+- `getOptionLabelUsing(?Closure $callback)` Label a chosen value, with `$value` injected.
+- `getOptionLabelsUsing(?Closure $callback)` Labels of the chosen values under `multiple()`, with `$values` injected.
+- `getSelectedRecordUsing(?Closure $callback)` Load the chosen record when there is no relationship, with `$state` injected.
+- `badge(bool|Closure|null $condition = true)` Draw labels as badges.
+- `badgeColor(string|Closure|null $color)` Colour of the badges.
+- `selectAction(?Closure $callback)` Customise the action that opens the slide-over.
+- `default(string|int|array|Closure $default)` Initial key, or a list of keys under `multiple()`.
+- `placeholder(string|Closure $placeholder)` Text shown while nothing is chosen.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).
