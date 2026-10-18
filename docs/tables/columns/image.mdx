@@ -43,7 +43,8 @@ ImageColumn::make('avatar')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/image/circular.png" alt="Image column showing circular user avatars" />
+  <img className="block dark:hidden" src="/images/tables/columns/image/circular.png" alt="Image column showing circular user avatars" />
+  <img className="hidden dark:block" src="/images/tables/columns/image/circular-dark.png" alt="Image column showing circular user avatars" />
 </Frame>
 
 ## Setting the size
@@ -93,7 +94,8 @@ ImageColumn::make('collaborator_avatars')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/image/stacked.png" alt="Image column showing stacked collaborator avatars with a plus counter" />
+  <img className="block dark:hidden" src="/images/tables/columns/image/stacked.png" alt="Image column showing stacked collaborator avatars with a plus counter" />
+  <img className="hidden dark:block" src="/images/tables/columns/image/stacked-dark.png" alt="Image column showing stacked collaborator avatars with a plus counter" />
 </Frame>
 
 The `alt()` closure runs once per image and also receives the image's `$index`, so each avatar in a stack gets its own name.

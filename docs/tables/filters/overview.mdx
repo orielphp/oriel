@@ -36,7 +36,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/filters/overview/active-filters.png" alt="Active filter chips reading Role: Admin and Verified: Verified users beside a Clear filters control" />
+  <img className="block dark:hidden" src="/images/tables/filters/overview/active-filters.png" alt="Active filter chips reading Role: Admin and Verified: Verified users beside a Clear filters control" />
+  <img className="hidden dark:block" src="/images/tables/filters/overview/active-filters-dark.png" alt="Active filter chips reading Role: Admin and Verified: Verified users beside a Clear filters control" />
 </Frame>
 
 Every filter takes a name in `make()`, which names it in the URL and is the column it matches unless you say otherwise. The label above its control is the humanized name unless you set `label()`.
@@ -324,7 +325,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/filters/overview/panel.png" alt="Open filters panel listing a Role checkbox group, a Verified select, a Recent signups switch and two Team comboboxes" />
+  <img className="block dark:hidden" src="/images/tables/filters/overview/panel.png" alt="Open filters panel listing a Role checkbox group, a Verified select, a Recent signups switch and two Team comboboxes" />
+  <img className="hidden dark:block" src="/images/tables/filters/overview/panel-dark.png" alt="Open filters panel listing a Role checkbox group, a Verified select, a Recent signups switch and two Team comboboxes" />
 </Frame>
 
 ## Adding a form to a filter
@@ -359,7 +361,8 @@ Filter::make('registered')
 ```
 
 <Frame>
-  <img src="/images/tables/filters/overview/schema-filter.png" alt="Filters form with a Registered between filter holding From and To date pickers side by side" />
+  <img className="block dark:hidden" src="/images/tables/filters/overview/schema-filter.png" alt="Filters form with a Registered between filter holding From and To date pickers side by side" />
+  <img className="hidden dark:block" src="/images/tables/filters/overview/schema-filter-dark.png" alt="Filters form with a Registered between filter holding From and To date pickers side by side" />
 </Frame>
 
 The closure receives the fields as `$data` (and as `$state`, the same array), keyed by field name. Blank fields are left out, so the state above is `['from' => '2026-02-01']` when only the first date is set. Each field reaches the URL under its own name, so `?filter[registered][from]=2026-02-01` is the shareable form.
@@ -511,7 +514,8 @@ Filter::make('registered')
 ```
 
 <Frame>
-  <img src="/images/tables/filters/overview/custom-chips.png" alt="Chip row with two chips reading Registered from Feb 1, 2026 and Registered until Mar 1, 2026, each with a remove control" />
+  <img className="block dark:hidden" src="/images/tables/filters/overview/custom-chips.png" alt="Chip row with two chips reading Registered from Feb 1, 2026 and Registered until Mar 1, 2026, each with a remove control" />
+  <img className="hidden dark:block" src="/images/tables/filters/overview/custom-chips-dark.png" alt="Chip row with two chips reading Registered from Feb 1, 2026 and Registered until Mar 1, 2026, each with a remove control" />
 </Frame>
 
 An `Indicator` gives a chip more control. `color()` takes a color name, and `removable(false)` draws the chip with no remove control and keeps its filter when the reader clears all. The clear all disappears when no chip can be removed. `removeField()` names the field its removal clears, and it must be a field the filter has, or the table throws when it renders.

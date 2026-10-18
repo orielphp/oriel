@@ -24,7 +24,8 @@ Table::make('members')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/text/overview.png" alt="Text columns showing a semibold name and a colored role badge" />
+  <img className="block dark:hidden" src="/images/tables/columns/text/overview.png" alt="Text columns showing a semibold name and a colored role badge" />
+  <img className="hidden dark:block" src="/images/tables/columns/text/overview-dark.png" alt="Text columns showing a semibold name and a colored role badge" />
 </Frame>
 
 ## Formatting dates and times
@@ -67,7 +68,8 @@ TextColumn::make('created_at')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/text/since.png" alt="Text column showing registration dates as relative time" />
+  <img className="block dark:hidden" src="/images/tables/columns/text/since.png" alt="Text column showing registration dates as relative time" />
+  <img className="hidden dark:block" src="/images/tables/columns/text/since-dark.png" alt="Text column showing registration dates as relative time" />
 </Frame>
 
 ## Formatting numbers
@@ -100,7 +102,8 @@ TextColumn::make('budget')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/text/money.png" alt="Text column showing budgets formatted as US dollars" />
+  <img className="block dark:hidden" src="/images/tables/columns/text/money.png" alt="Text column showing budgets formatted as US dollars" />
+  <img className="hidden dark:block" src="/images/tables/columns/text/money-dark.png" alt="Text column showing budgets formatted as US dollars" />
 </Frame>
 
 When the column stores minor units such as cents, set `divideBy` to convert them first.
@@ -117,7 +120,8 @@ TextColumn::make('metadata.retainer_cents')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/text/money-minor-units.png" alt="Text column showing a retainer converted from cents to euros" />
+  <img className="block dark:hidden" src="/images/tables/columns/text/money-minor-units.png" alt="Text column showing a retainer converted from cents to euros" />
+  <img className="hidden dark:block" src="/images/tables/columns/text/money-minor-units-dark.png" alt="Text column showing a retainer converted from cents to euros" />
 </Frame>
 
 Formatting changes what the cell displays, never what the table sorts or searches. A money column still orders by the stored integer.
@@ -211,7 +215,8 @@ TextColumn::make('email')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/text/copyable.png" alt="Text column showing email addresses with a mail icon and a copy button" />
+  <img className="block dark:hidden" src="/images/tables/columns/text/copyable.png" alt="Text column showing email addresses with a mail icon and a copy button" />
+  <img className="hidden dark:block" src="/images/tables/columns/text/copyable-dark.png" alt="Text column showing email addresses with a mail icon and a copy button" />
 </Frame>
 
 The clipboard needs a secure context, so copying works over `https` and on `localhost`, and reports a failure otherwise. A copyable column is already a click target, so it cannot also have `url()` or `action()`; setting both throws.

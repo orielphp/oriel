@@ -1,0 +1,10 @@
+{
+    "name": "oriel-docs",
+    "private": true,
+    "scripts": {
+        "docs:dev": "cd docs && npx --yes mint@4.2.1059 dev --port 3333",
+        "docs:links": "cd docs && npx --yes mint@4.2.1059 broken-links",
+        "docs:screenshots": "node docs/bin/screenshots.mjs",
+        "docs:check": "docs/bin/check"
+    }
+}

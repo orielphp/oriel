@@ -14,7 +14,8 @@ ColorPicker::make('brand_colour')
 ```
 
 <Frame>
-  <img src="/images/forms/color-picker/plain.png" alt="Color picker labelled Your brand colour with a blue swatch beside a text input holding #2563eb" />
+  <img className="block dark:hidden" src="/images/forms/color-picker/plain.png" alt="Color picker labelled Your brand colour with a blue swatch beside a text input holding #2563eb" />
+  <img className="hidden dark:block" src="/images/forms/color-picker/plain-dark.png" alt="Color picker labelled Your brand colour with a blue swatch beside a text input holding #2563eb" />
 </Frame>
 
 The user either types a color into the text input or clicks the swatch to open the browser's own color picker. Choosing a color there writes it into the text input. The label, helper text, validation and visibility methods are shared by every field and live on [the forms overview](/forms/overview).

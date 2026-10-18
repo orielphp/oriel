@@ -53,7 +53,8 @@ ColorColumn::make('colour')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/color/copyable.png" alt="Color column showing swatches that copy their color value when clicked" />
+  <img className="block dark:hidden" src="/images/tables/columns/color/copyable.png" alt="Color column showing swatches that copy their color value when clicked" />
+  <img className="hidden dark:block" src="/images/tables/columns/color/copyable-dark.png" alt="Color column showing swatches that copy their color value when clicked" />
 </Frame>
 
 The clipboard needs a secure context, so copying works over `https` and on `localhost`, and reports a failure otherwise. A copyable swatch is already a click target, so it cannot also have `url()` or `action()`, and it does not carry the table's row link. Setting both throws.

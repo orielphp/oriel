@@ -31,7 +31,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/actions/bulk/selected.png" alt="Selection banner showing 2 selected above a table, beside the Bulk actions button" />
+  <img className="block dark:hidden" src="/images/tables/actions/bulk/selected.png" alt="Selection banner showing 2 selected above a table, beside the Bulk actions button" />
+  <img className="hidden dark:block" src="/images/tables/actions/bulk/selected-dark.png" alt="Selection banner showing 2 selected above a table, beside the Bulk actions button" />
 </Frame>
 
 A `BulkAction` is an ordinary action with the same modal options. Its `action()` names the route the selected keys post to. The `:count` token in `modalDescription()` is replaced with the number of selected rows in the browser, so the reader confirms against the real count.
@@ -81,7 +82,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/actions/bulk/menu.png" alt="Open Bulk actions menu with a More bulk actions submenu" />
+  <img className="block dark:hidden" src="/images/tables/actions/bulk/menu.png" alt="Open Bulk actions menu with a More bulk actions submenu" />
+  <img className="hidden dark:block" src="/images/tables/actions/bulk/menu-dark.png" alt="Open Bulk actions menu with a More bulk actions submenu" />
 </Frame>
 
 The checkbox column appears on its own as soon as the toolbar carries a bulk action. A group of bulk actions joins the same menu, and a group nested inside it becomes a submenu, which needs a `label()`. `dropdown(false)` on a nested group splices its actions into the parent menu instead, and that group takes no label. A plain action with a `schema()` opens a form modal, so a "New user" create button can sit in the same toolbar.
@@ -99,7 +101,8 @@ The selection is kept after a bulk action completes, so a reader can run a secon
 Once something is selected and more records match than are selected, the banner offers "Select all N", where N is every record matching the active search and filters across all pages. Taking it switches the selection to all mode. The banner reads "All N selected", every row reads selected, and unticking a row excludes just that row. The "Clear selection" control resets the selection in both modes.
 
 <Frame>
-  <img src="/images/tables/actions/bulk/select-all.png" alt="Selection banner reading All selected with a Clear selection button" />
+  <img className="block dark:hidden" src="/images/tables/actions/bulk/select-all.png" alt="Selection banner reading All selected with a Clear selection button" />
+  <img className="hidden dark:block" src="/images/tables/actions/bulk/select-all-dark.png" alt="Selection banner reading All selected with a Clear selection button" />
 </Frame>
 
 The browser computes the count in the banner. The server recomputes the set on submit, so the count you report is your own.
@@ -179,7 +182,8 @@ Table::make('projects')
 ```
 
 <Frame>
-  <img src="/images/tables/actions/bulk/selectable.png" alt="Table toolbar with a disabled Archive selected button" />
+  <img className="block dark:hidden" src="/images/tables/actions/bulk/selectable.png" alt="Table toolbar with a disabled Archive selected button" />
+  <img className="hidden dark:block" src="/images/tables/actions/bulk/selectable-dark.png" alt="Table toolbar with a disabled Archive selected button" />
 </Frame>
 
 A bulk action is hidden until something is selected. A plain action with `accessSelectedRecords()` is visible from the start and disabled until a row is ticked. It needs `action()`, since a url cannot carry a selection, and a `BulkAction` refuses it. `selectable(false)` on a table with a bulk action throws, because the action could never be reached.
@@ -202,7 +206,8 @@ BulkAction::make('Change role')
 ```
 
 <Frame>
-  <img src="/images/tables/actions/bulk/form-modal.png" alt="Change role dialog with a Role select, opened from a bulk action" />
+  <img className="block dark:hidden" src="/images/tables/actions/bulk/form-modal.png" alt="Change role dialog with a Role select, opened from a bulk action" />
+  <img className="hidden dark:block" src="/images/tables/actions/bulk/form-modal-dark.png" alt="Change role dialog with a Role select, opened from a bulk action" />
 </Frame>
 
 On submit, the field values and the selection travel in one request body, so your route validates them together. A field cannot be named `records`, `mode` or `deselected`, because the name would shadow the selection, and declaring one throws an `InvalidArgumentException`. A validation failure keeps the modal open with its errors. A success closes it and keeps the selection.

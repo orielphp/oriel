@@ -22,7 +22,8 @@ Table::make('members')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/icon/boolean.png" alt="Icon column showing a green check and a red cross for subscribed users" />
+  <img className="block dark:hidden" src="/images/tables/columns/icon/boolean.png" alt="Icon column showing a green check and a red cross for subscribed users" />
+  <img className="hidden dark:block" src="/images/tables/columns/icon/boolean-dark.png" alt="Icon column showing a green check and a red cross for subscribed users" />
 </Frame>
 
 Every icon carries a label for screen readers, so the state is announced instead of being conveyed by the icon alone. For a boolean column the label is `Yes` or `No`, translated into the application locale.
@@ -72,7 +73,8 @@ IconColumn::make('is_featured')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/icon/size.png" alt="Icon column showing large check and cross icons" />
+  <img className="block dark:hidden" src="/images/tables/columns/icon/size.png" alt="Icon column showing large check and cross icons" />
+  <img className="hidden dark:block" src="/images/tables/columns/icon/size-dark.png" alt="Icon column showing large check and cross icons" />
 </Frame>
 
 ## Using icon names

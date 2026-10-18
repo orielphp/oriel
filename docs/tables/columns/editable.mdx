@@ -31,7 +31,8 @@ Table::make('projects')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/editable/overview.png" alt="Table with a Featured toggle column and an editable Code text input column" />
+  <img className="block dark:hidden" src="/images/tables/columns/editable/overview.png" alt="Table with a Featured toggle column and an editable Code text input column" />
+  <img className="hidden dark:block" src="/images/tables/columns/editable/overview-dark.png" alt="Table with a Featured toggle column and an editable Code text input column" />
 </Frame>
 
 ## Making a column editable
@@ -255,7 +256,8 @@ SelectColumn::make('reviewer_id')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/editable/create-option.png" alt="Reviewer select cells, each with a plus button that opens the create option modal" />
+  <img className="block dark:hidden" src="/images/tables/columns/editable/create-option.png" alt="Reviewer select cells, each with a plus button that opens the create option modal" />
+  <img className="hidden dark:block" src="/images/tables/columns/editable/create-option-dark.png" alt="Reviewer select cells, each with a plus button that opens the create option modal" />
 </Frame>
 
 A plus button beside the select opens the modal. The route is the ordinary create option route of a select field: it validates, creates the record, flashes `CreatedOption::make($value, $label)` and redirects back. The url may contain `{key}`, so a create can be scoped to the row.
@@ -309,7 +311,8 @@ SelectColumn::make('colour')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/editable/native.png" alt="Select column drawn as the browser's native select" />
+  <img className="block dark:hidden" src="/images/tables/columns/editable/native.png" alt="Select column drawn as the browser's native select" />
+  <img className="hidden dark:block" src="/images/tables/columns/editable/native-dark.png" alt="Select column drawn as the browser's native select" />
 </Frame>
 
 A native select cannot fetch options, so it throws beside `optionsUrl()`. It also throws beside `position()` and `wrapOptionLabels(false)`, because the browser places and wraps its own list. `searchableOptions()` wins over `native()`, since a native select has no filter input.
@@ -399,7 +402,8 @@ SelectColumn::make('owner_id')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/editable/messages.png" alt="Searchable select column showing a custom message for a search with no results" />
+  <img className="block dark:hidden" src="/images/tables/columns/editable/messages.png" alt="Searchable select column showing a custom message for a search with no results" />
+  <img className="hidden dark:block" src="/images/tables/columns/editable/messages-dark.png" alt="Searchable select column showing a custom message for a search with no results" />
 </Frame>
 
 A message that the cell could never show throws. Loading and searching messages need `optionsUrl()`, searching and no results messages need `searchableOptions()`, and the no options message needs a list that can be empty. Without `optionsSearchingMessage()`, a search in flight shows the loading message.

@@ -293,7 +293,8 @@ Table::make('projects')
 ```
 
 <Frame>
-  <img src="/images/tables/sorting-and-pagination/extreme-links.png" alt="Pagination bar with jump to first and jump to last buttons beside the numbered pages" />
+  <img className="block dark:hidden" src="/images/tables/sorting-and-pagination/extreme-links.png" alt="Pagination bar with jump to first and jump to last buttons beside the numbered pages" />
+  <img className="hidden dark:block" src="/images/tables/sorting-and-pagination/extreme-links-dark.png" alt="Pagination bar with jump to first and jump to last buttons beside the numbered pages" />
 </Frame>
 
 ## Paging without a count
@@ -320,7 +321,8 @@ Table::make('activity')
 ```
 
 <Frame>
-  <img src="/images/tables/sorting-and-pagination/simple-mode.png" alt="Table paged in simple mode with Previous and Next controls and the page size selector" />
+  <img className="block dark:hidden" src="/images/tables/sorting-and-pagination/simple-mode.png" alt="Table paged in simple mode with Previous and Next controls and the page size selector" />
+  <img className="hidden dark:block" src="/images/tables/sorting-and-pagination/simple-mode-dark.png" alt="Table paged in simple mode with Previous and Next controls and the page size selector" />
 </Frame>
 
 `PaginationMode::Simple` pages by number and reads one row past the page to learn whether a next page exists. `PaginationMode::Cursor` pages by the last row's own values instead of an offset, which stays fast however deep a reader goes and never skips or repeats a row when rows are inserted above the page. `PaginationMode::Default` is the numbered pager.
@@ -344,7 +346,8 @@ Table::make('ledger')
 ```
 
 <Frame>
-  <img src="/images/tables/sorting-and-pagination/cursor-mode.png" alt="Table paged in cursor mode with Previous and Next controls and the page size selector" />
+  <img className="block dark:hidden" src="/images/tables/sorting-and-pagination/cursor-mode.png" alt="Table paged in cursor mode with Previous and Next controls and the page size selector" />
+  <img className="hidden dark:block" src="/images/tables/sorting-and-pagination/cursor-mode-dark.png" alt="Table paged in cursor mode with Previous and Next controls and the page size selector" />
 </Frame>
 
 Both modes draw a Previous and a Next control, each only where there is a page in that direction, beside the page size selector. Neither draws numbered pages, because neither knows how many there are.

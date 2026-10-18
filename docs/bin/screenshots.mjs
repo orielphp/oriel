@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regenerates the documentation screenshots from the playground.
+// Regenerates the documentation screenshots from the playground, in light and dark mode.
 //
 //   node docs/bin/screenshots.mjs                 every shot
 //   node docs/bin/screenshots.mjs forms/text-input   only shots whose file starts with this
@@ -879,19 +879,25 @@ async function main() {
 
         browser = await chromium.launch();
 
-        const context = await browser.newContext({
-            viewport: { width: 1280, height: 900 },
-            deviceScaleFactor: 2,
-            colorScheme: 'light',
-            reducedMotion: 'reduce',
-        });
+        // Every shot is taken twice: <file>.png in light mode and <file>-dark.png in dark mode.
+        const themes = [];
 
-        // Starts at the frozen instant and keeps moving: a fixed Date.now stalls debounced visits.
-        await context.clock.install({ time: frozenTime });
-        await context.addCookies([{ name: 'appearance', value: 'light', url: base }]);
-        await context.addInitScript(() => localStorage.setItem('appearance', 'light'));
+        for (const theme of ['light', 'dark']) {
+            const context = await browser.newContext({
+                viewport: { width: 1280, height: 900 },
+                deviceScaleFactor: 2,
+                colorScheme: theme,
+                reducedMotion: 'reduce',
+            });
 
-        for (const shot of selected) {
+            // Starts at the frozen instant and keeps moving: a fixed Date.now stalls debounced visits.
+            await context.clock.install({ time: frozenTime });
+            await context.addCookies([{ name: 'appearance', value: theme, url: base }]);
+            await context.addInitScript((appearance) => localStorage.setItem('appearance', appearance), theme);
+            themes.push({ theme, context });
+        }
+
+        for (const shot of selected) for (const { theme, context } of themes) {
             const page = await context.newPage();
 
             await page.goto(base + shot.path, { waitUntil: 'networkidle' });
@@ -975,7 +981,7 @@ async function main() {
                 height: Math.max(...boxes.map((b) => b.y + b.height)) - top,
             };
 
-            const output = join(docs, 'images', `${shot.file}.png`);
+            const output = join(docs, 'images', `${shot.file}${theme === 'dark' ? '-dark' : ''}.png`);
 
             mkdirSync(dirname(output), { recursive: true });
 
@@ -994,7 +1000,7 @@ async function main() {
                 },
             });
 
-            console.log(`${shot.file}.png  ${sha256(output).slice(0, 12)}`);
+            console.log(`${output.slice(join(docs, 'images').length + 1)}  ${sha256(output).slice(0, 12)}`);
 
             await page.close();
         }

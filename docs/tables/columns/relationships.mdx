@@ -67,7 +67,8 @@ TextColumn::make('metadata.region')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/relationships/json-path.png" alt="Table column showing a region read from a JSON attribute" />
+  <img className="block dark:hidden" src="/images/tables/columns/relationships/json-path.png" alt="Table column showing a region read from a JSON attribute" />
+  <img className="hidden dark:block" src="/images/tables/columns/relationships/json-path-dark.png" alt="Table column showing a region read from a JSON attribute" />
 </Frame>
 
 `jsonPath()` needs a dot path and a `query()` source, and throws without them. It also throws on a path that starts with a relationship, which needs no declaration. A relationship followed by a JSON attribute, such as `author.meta.title`, is one relationship hop and then a JSON read, and needs `jsonPath()` only when `meta` is behind a class cast.
@@ -140,7 +141,8 @@ TextColumn::make('tasks_count')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/relationships/tasks-count.png" alt="Table column showing a task count per project with a total in the footer" />
+  <img className="block dark:hidden" src="/images/tables/columns/relationships/tasks-count.png" alt="Table column showing a task count per project with a total in the footer" />
+  <img className="hidden dark:block" src="/images/tables/columns/relationships/tasks-count-dark.png" alt="Table column showing a task count per project with a total in the footer" />
 </Frame>
 
 `searchable()` does not work on an aggregate column, because the database cannot match against a value it is still computing. Search a column on the table's own model instead.

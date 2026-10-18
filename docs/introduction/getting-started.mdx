@@ -173,7 +173,8 @@ Route::get('/link-check', LinkCheckPage::class);
 Visit `/link-check` and the renderer draws the section:
 
 <Frame>
-  <img src="/images/introduction/getting-started/first-page.png" alt="Section titled Oriel link check with two lines of gray text and six colored badges" />
+  <img className="block dark:hidden" src="/images/introduction/getting-started/first-page.png" alt="Section titled Oriel link check with two lines of gray text and six colored badges" />
+  <img className="hidden dark:block" src="/images/introduction/getting-started/first-page-dark.png" alt="Section titled Oriel link check with two lines of gray text and six colored badges" />
 </Frame>
 
 The renderer never guesses at a component it does not know. In development it draws a placeholder naming the unknown type; in production it draws a short notice in its place and logs the type to the browser console.
