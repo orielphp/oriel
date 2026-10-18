@@ -323,7 +323,7 @@ function snippetIdentity(string $page, string $code): string
 }
 
 /**
- * Every ```php block in the docs, with its source location, identity, and optional parity
+ * Every ```php block in the docs and on the site (a site block may carry a file title), with its source location, identity, and optional parity
  * marker.
  *
  * @return list<array{name: string, identity: string, code: string, parity: ?string}>
@@ -332,7 +332,7 @@ function docPhpSnippets(): array
 {
     $snippets = [];
 
-    foreach (docPages() as $page) {
+    foreach ([...docPages(), ...sitePages()] as $page) {
         $lines = explode("\n", file_get_contents(docsPath($page)));
         $inBlock = false;
         $buffer = [];
@@ -340,7 +340,7 @@ function docPhpSnippets(): array
         $parity = null;
 
         foreach ($lines as $index => $line) {
-            if (! $inBlock && $line === '```php') {
+            if (! $inBlock && preg_match('/^```php( .+)?$/', $line) === 1) {
                 $inBlock = true;
                 $buffer = [];
                 $startLine = $index + 1;

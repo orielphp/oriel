@@ -66,6 +66,33 @@ function fixtureFiles(): array
     return $relative;
 }
 
+/**
+ * Every documentation site page (the Mintlify `.mdx` files) as a path relative to docs/.
+ *
+ * @return list<string>
+ */
+function sitePages(): array
+{
+    $files = new RegexIterator(
+        new RecursiveIteratorIterator(new RecursiveDirectoryIterator(docsPath(), FilesystemIterator::SKIP_DOTS)),
+        '/\.mdx$/',
+    );
+
+    $pages = [];
+
+    foreach ($files as $file) {
+        $relative = str_replace(docsPath().'/', '', $file->getPathname());
+
+        if (! str_starts_with($relative, 'node_modules/')) {
+            $pages[] = $relative;
+        }
+    }
+
+    sort($pages);
+
+    return $pages;
+}
+
 function decodeJsonFile(string $path): mixed
 {
     return json_decode(file_get_contents($path), flags: JSON_THROW_ON_ERROR);
