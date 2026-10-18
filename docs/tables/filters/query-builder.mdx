@@ -59,7 +59,8 @@ Table::make('query-builder')
 ```
 
 <Frame>
-  <img src="/images/tables/filters/query-builder/basic.png" alt="Query builder above a projects table, showing the text No rules yet, the Add rule and Add rule group buttons and the Apply button" />
+  <img className="block dark:hidden" src="/images/tables/filters/query-builder/basic.png" alt="Query builder above a projects table, showing the text No rules yet, the Add rule and Add rule group buttons and the Apply button" />
+  <img className="hidden dark:block" src="/images/tables/filters/query-builder/basic-dark.png" alt="Query builder above a projects table, showing the text No rules yet, the Add rule and Add rule group buttons and the Apply button" />
 </Frame>
 
 Each constraint is one attribute the reader may ask about, together with the comparisons that make sense for it. `make()` takes an optional filter name, which defaults to `queryBuilder`. Pass one when a table carries more than one query builder. A query builder compiles its rules to SQL, so it needs a `query()` data source. A table fed by `records()` refuses it.
@@ -340,7 +341,8 @@ Declare columns without a width and the width follows the largest column count: 
 The interface is a list of rules, and the reader builds it one rule at a time. **Add rule** opens the list of attributes you declared.
 
 <Frame>
-  <img src="/images/tables/filters/query-builder/attribute-picker.png" alt="The Add rule menu open in two columns, listing Name, Status, Budget, Featured, Due date, Tasks and Task estimate, each beside its icon" />
+  <img className="block dark:hidden" src="/images/tables/filters/query-builder/attribute-picker.png" alt="The Add rule menu open in two columns, listing Name, Status, Budget, Featured, Due date, Tasks and Task estimate, each beside its icon" />
+  <img className="hidden dark:block" src="/images/tables/filters/query-builder/attribute-picker-dark.png" alt="The Add rule menu open in two columns, listing Name, Status, Budget, Featured, Due date, Tasks and Task estimate, each beside its icon" />
 </Frame>
 
 Picking an attribute adds a rule with its first comparison already selected. The comparison is a dropdown holding both directions of every comparison the attribute offers. Whatever the comparison needs appears beside it, and only then: "is filled" needs nothing, "is month" shows a month list and "is after" shows a date field.
@@ -348,7 +350,8 @@ Picking an attribute adds a rule with its first comparison already selected. The
 **Add rule group** adds an OR group. A group holds two alternatives, shown one above the other and separated by "Or", and each alternative is its own list of rules joined by AND. An **Or** button adds a further alternative. Groups can hold groups, up to the nesting limit, and each is labelled with its position (for example "Rule group 2.1").
 
 <Frame>
-  <img src="/images/tables/filters/query-builder/nested-groups.png" alt="Query builder with a Name contains api rule followed by a rule group of two alternatives, Budget is minimum 90000 or Status is Planned" />
+  <img className="block dark:hidden" src="/images/tables/filters/query-builder/nested-groups.png" alt="Query builder with a Name contains api rule followed by a rule group of two alternatives, Budget is minimum 90000 or Status is Planned" />
+  <img className="hidden dark:block" src="/images/tables/filters/query-builder/nested-groups-dark.png" alt="Query builder with a Name contains api rule followed by a rule group of two alternatives, Budget is minimum 90000 or Status is Planned" />
 </Frame>
 
 Nothing is applied while the reader builds. They press **Apply**, which makes the one request for the whole query.
@@ -362,7 +365,8 @@ A rule whose value is still empty is not part of the query. The rule is marked "
 The applied query appears above the table as one chip per top level rule, each describing its rule in words ("Name contains api"). A select value reads as its option label ("Status is Planned"). Clearing a chip removes that rule and leaves the others applied. A rule inside an OR group is described as part of its group's chip.
 
 <Frame>
-  <img src="/images/tables/filters/query-builder/chips.png" alt="Two filter chips above a table, Name contains api and Status is Planned, each with a remove button" />
+  <img className="block dark:hidden" src="/images/tables/filters/query-builder/chips.png" alt="Two filter chips above a table, Name contains api and Status is Planned, each with a remove button" />
+  <img className="hidden dark:block" src="/images/tables/filters/query-builder/chips-dark.png" alt="Two filter chips above a table, Name contains api and Status is Planned, each with a remove button" />
 </Frame>
 
 The whole query lives in the page URL, like every other piece of table state. A reader can bookmark it or send it to someone, and it opens with every rule back in the editor, ready to adjust.

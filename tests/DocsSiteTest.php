@@ -97,6 +97,25 @@ it('references only images that exist', function (string $page): void {
     expect($missing)->toBe([]);
 })->with(sitePages());
 
+it('pairs every screenshot with its dark mode variant', function (string $page): void {
+    preg_match_all('/<img\b[^>]*>/', sitePage($page)['body'], $tags);
+
+    $unpaired = [];
+
+    foreach ($tags[0] as $tag) {
+        preg_match('/src="([^"]+)"/', $tag, $src);
+        $dark = str_ends_with($src[1] ?? '', '-dark.png');
+        $class = $dark ? 'hidden dark:block' : 'block dark:hidden';
+
+        if (! str_contains($tag, "className=\"{$class}\"")
+            || (! $dark && ! str_contains(sitePage($page)['body'], preg_replace('/\.png$/', '-dark.png', $src[1] ?? '')))) {
+            $unpaired[] = $src[1] ?? $tag;
+        }
+    }
+
+    expect($unpaired)->toBe([]);
+})->with(sitePages());
+
 it('gives every image alt text', function (string $page): void {
     preg_match_all('/<img\b[^>]*>/', sitePage($page)['body'], $tags);
 

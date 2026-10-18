@@ -37,7 +37,8 @@ ToggleButtons::make('digest_days')
 ```
 
 <Frame>
-  <img src="/images/forms/toggle-buttons/multiple.png" alt="Toggle buttons labelled Send the digest on with Mon and Fri selected" />
+  <img className="block dark:hidden" src="/images/forms/toggle-buttons/multiple.png" alt="Toggle buttons labelled Send the digest on with Mon and Fri selected" />
+  <img className="hidden dark:block" src="/images/forms/toggle-buttons/multiple-dark.png" alt="Toggle buttons labelled Send the digest on with Mon and Fri selected" />
 </Frame>
 
 ## Adding colors, icons and tooltips
@@ -62,7 +63,8 @@ ToggleButtons::make('visibility')
 ```
 
 <Frame>
-  <img src="/images/forms/toggle-buttons/colors-icons-tooltips.png" alt="Joined toggle buttons labelled Profile visibility with Team only selected in a warning color and a check icon on Public" />
+  <img className="block dark:hidden" src="/images/forms/toggle-buttons/colors-icons-tooltips.png" alt="Joined toggle buttons labelled Profile visibility with Team only selected in a warning color and a check icon on Public" />
+  <img className="hidden dark:block" src="/images/forms/toggle-buttons/colors-icons-tooltips-dark.png" alt="Joined toggle buttons labelled Profile visibility with Team only selected in a warning color and a check icon on Public" />
 </Frame>
 
 A color shows only on the selected option. The other buttons draw as outlines, so the color tells you which one is active. An unknown color name draws the default style and logs a warning in the development build.
@@ -90,7 +92,8 @@ ToggleButtons::make('priority')
 ```
 
 <Frame>
-  <img src="/images/forms/toggle-buttons/columns.png" alt="Toggle buttons labelled Default priority in two columns with Normal selected and a long label cut off at the end of its column" />
+  <img className="block dark:hidden" src="/images/forms/toggle-buttons/columns.png" alt="Toggle buttons labelled Default priority in two columns with Normal selected and a long label cut off at the end of its column" />
+  <img className="hidden dark:block" src="/images/forms/toggle-buttons/columns-dark.png" alt="Toggle buttons labelled Default priority in two columns with Normal selected and a long label cut off at the end of its column" />
 </Frame>
 
 The buttons fill down each column before the next. You may fill across each row instead using `gridDirection('row')`. A button is as wide as its word, and a word longer than its column is cut off to fit.
@@ -118,7 +121,8 @@ ToggleButtons::make('density')
 ```
 
 <Frame>
-  <img src="/images/forms/toggle-buttons/density.png" alt="Large full width toggle buttons labelled Density in two columns with Cozy selected" />
+  <img className="block dark:hidden" src="/images/forms/toggle-buttons/density.png" alt="Large full width toggle buttons labelled Density in two columns with Cozy selected" />
+  <img className="hidden dark:block" src="/images/forms/toggle-buttons/density-dark.png" alt="Large full width toggle buttons labelled Density in two columns with Cozy selected" />
 </Frame>
 
 ### Hiding the button labels

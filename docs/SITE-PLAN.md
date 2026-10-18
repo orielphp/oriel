@@ -6,6 +6,8 @@ The plan for Oriel's Mintlify site: the navigation tree, the screenshot pipeline
 
 The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in folders that mirror the navigation (`forms/text-input.mdx`), images under `docs/images/`. `.mintignore` excludes every `.md` file, `adr/`, `bin/` and the generated parity HTML, so the legacy pages, the instruments and the decision records are never published, indexed or reachable by URL. Mintlify serves `llms.txt` and its MCP server from the published pages automatically.
 
+To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
+
 Batches 1, 5, 2, 7 and 8 are finished: forty four pages are live in `docs.json` (introduction, the layout components, the forms, the tables core and interaction, and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
@@ -184,10 +186,10 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 ## Screenshot pipeline
 
-`node docs/bin/screenshots.mjs [prefix]` regenerates every image, or those whose file starts with the prefix.
+`node docs/bin/screenshots.mjs [prefix]` regenerates every image, or those whose file starts with the prefix, in light mode (`<state>.png`) and dark mode (`<state>-dark.png`). Every frame on the site shows the image that matches the reader's theme.
 
 - Source: the playground's existing pages, served by `artisan serve --no-reload` against a temporary copy of `database/database.sqlite`. Sessions, cache and any request a shot makes land in the copy. The script reads the real database's hash before and after and fails if it changed.
-- Browser: the playground's own Playwright (no new dependency), Chromium, a fixed 1280 by 900 window, device scale 2, light color scheme, reduced motion, the `appearance=light` cookie and local storage key, animations and transitions zeroed, the caret hidden, fonts awaited.
+- Browser: the playground's own Playwright (no new dependency), Chromium, a fixed 1280 by 900 window, device scale 2, reduced motion, one context per theme with the matching color scheme and `appearance` cookie and local storage key, animations and transitions zeroed, the caret hidden, fonts awaited.
 - Framing: each shot names a playground path, a target element and optional steps. The script marks the target, makes everything else on the page invisible, optionally pins the target's width (560 for fields, 720 for sections) so text stays near its real size in the docs column, and clips to the target plus 24 pixels.
 - Output: `docs/images/<page path>/<state>.png`, committed. Same page, same bytes: three consecutive runs produced identical hashes.
 - Clock: the browser clock starts at 2026-10-15 10:00 and the served app's Carbon clock is pinned to the same instant (an `auto_prepend_file` loaded through `PHP_INI_SCAN_DIR`), so calendars and relative dates ("2 months ago") come out the same on every run. The served app gets a long session lifetime, because the browser checks cookie expiry against the real clock.
@@ -195,7 +197,6 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 - Tables: `column()` crops one column's header, first rows and summary cells. The users table is shot sorted by name (`?sort=name`), which keeps leftover live check accounts out of the images.
 - Hiding: a shot may name parts inside its target to remove (`hide`), such as a playground field's helper text the documented snippet does not declare.
 - Determinism limits: relative dates (`since()`, `diffForHumans()`) and `now()` based seed values on `/oriel-users`, `/oriel-projects/{record}` and `/oriel-notifications` drift with the clock, and the dashboard stats poll. Shots of those pages need a mask option (blank the element before capture) or MISSING 9. None of the current shots touch them.
-- Dark variants: a shot may set the color scheme to dark only on the theming page.
 - Built assets: the playground's `public/build` is used as is. After a renderer change, rebuild the playground before regenerating.
 
 ## Missing demo pages
@@ -229,7 +230,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 - every page has a `title`, a `description` and an opening summary paragraph;
 - no page and not `docs.json` contains `ADR-` or a link into `adr/`;
 - every imported `Oriel\` class exists, and no PHP block is indented where the snippet runner would miss it;
-- every referenced image exists and every `<img>` has alt text.
+- every referenced image exists, every `<img>` has alt text, and every light screenshot is paired with its dark variant (`block dark:hidden` and `hidden dark:block`).
 
 `DocsSnippetsTest` now runs site pages alongside the legacy pages and accepts a file title on a PHP fence.
 

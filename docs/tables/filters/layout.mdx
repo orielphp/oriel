@@ -48,7 +48,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/filters/layout/above-content.png" alt="Table with the filter form always visible above the toolbar, holding the Registered between date pickers beside the Role checkboxes" />
+  <img className="block dark:hidden" src="/images/tables/filters/layout/above-content.png" alt="Table with the filter form always visible above the toolbar, holding the Registered between date pickers beside the Role checkboxes" />
+  <img className="hidden dark:block" src="/images/tables/filters/layout/above-content-dark.png" alt="Table with the filter form always visible above the toolbar, holding the Registered between date pickers beside the Role checkboxes" />
 </Frame>
 
 [The filters page](/tables/filters/overview) covers the filters themselves. This page covers where their form appears and what its controls say.
@@ -117,7 +118,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/filters/layout/modal.png" alt="Filters dialog holding the Registered between date pickers and the Role checkboxes, with Apply at the foot" />
+  <img className="block dark:hidden" src="/images/tables/filters/layout/modal.png" alt="Filters dialog holding the Registered between date pickers and the Role checkboxes, with Apply at the foot" />
+  <img className="hidden dark:block" src="/images/tables/filters/layout/modal-dark.png" alt="Filters dialog holding the Registered between date pickers and the Role checkboxes, with Apply at the foot" />
 </Frame>
 
 ### Showing the filters beside the table
@@ -168,7 +170,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/filters/layout/before-content.png" alt="Filter form drawn as a bounded block above the table, holding the Registered between date pickers and the Role checkboxes" />
+  <img className="block dark:hidden" src="/images/tables/filters/layout/before-content.png" alt="Filter form drawn as a bounded block above the table, holding the Registered between date pickers and the Role checkboxes" />
+  <img className="hidden dark:block" src="/images/tables/filters/layout/before-content-dark.png" alt="Filter form drawn as a bounded block above the table, holding the Registered between date pickers and the Role checkboxes" />
 </Frame>
 
 ## Setting the form's columns
@@ -310,7 +313,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/filters/layout/renamed-buttons.png" alt="Filter trigger showing one active filter above an open panel with Reset filters in its header and a Save filters to table button" />
+  <img className="block dark:hidden" src="/images/tables/filters/layout/renamed-buttons.png" alt="Filter trigger showing one active filter above an open panel with Reset filters in its header and a Save filters to table button" />
+  <img className="hidden dark:block" src="/images/tables/filters/layout/renamed-buttons-dark.png" alt="Filter trigger showing one active filter above an open panel with Reset filters in its header and a Save filters to table button" />
 </Frame>
 
 A replacement takes the place of the translated text, so nothing else needs to know you changed it. A closure that returns anything other than a non empty string throws an `InvalidArgumentException`.

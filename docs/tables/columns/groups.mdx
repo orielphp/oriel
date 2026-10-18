@@ -57,7 +57,8 @@ Table::make('projects')
 ```
 
 <Frame>
-  <img src="/images/tables/columns/groups/overview.png" alt="Table with Schedule, Money and Notes headings above their columns and an ungrouped Project column" />
+  <img className="block dark:hidden" src="/images/tables/columns/groups/overview.png" alt="Table with Schedule, Money and Notes headings above their columns and an ungrouped Project column" />
+  <img className="hidden dark:block" src="/images/tables/columns/groups/overview-dark.png" alt="Table with Schedule, Money and Notes headings above their columns and an ungrouped Project column" />
 </Frame>
 
 The members are ordinary columns in every other respect. They sort, search, summarize, toggle and export as they would outside a group, and a table can mix grouped and ungrouped columns, as the `Project` column above does.
@@ -87,7 +88,8 @@ ColumnGroup::make('Money', [
 ```
 
 <Frame>
-  <img src="/images/tables/columns/groups/aligned.png" alt="Money column group with its heading centered over the Budget and Code columns" />
+  <img className="block dark:hidden" src="/images/tables/columns/groups/aligned.png" alt="Money column group with its heading centered over the Budget and Code columns" />
+  <img className="hidden dark:block" src="/images/tables/columns/groups/aligned-dark.png" alt="Money column group with its heading centered over the Budget and Code columns" />
 </Frame>
 
 `alignment()` takes an `Alignment` case or one of `start`, `center` and `end`. Any other value throws.

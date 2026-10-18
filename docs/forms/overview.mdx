@@ -164,7 +164,8 @@ TextInput::make('budget')
 ```
 
 <Frame>
-  <img src="/images/forms/overview/hint.png" alt="Budget field with an Optional hint and help icon opposite the label, a Ballpark badge after the label, and a line of text below the input" />
+  <img className="block dark:hidden" src="/images/forms/overview/hint.png" alt="Budget field with an Optional hint and help icon opposite the label, a Ballpark badge after the label, and a line of text below the input" />
+  <img className="hidden dark:block" src="/images/forms/overview/hint-dark.png" alt="Budget field with an Optional hint and help icon opposite the label, a Ballpark badge after the label, and a line of text below the input" />
 </Frame>
 
 The second argument to `hintIcon()` is the icon's tooltip and its accessible name. Without it, the icon is decorative and hidden from assistive technology. Icon names come from the renderer's icon registry.
@@ -267,7 +268,8 @@ Section::make('Account')
 ```
 
 <Frame>
-  <img src="/images/forms/overview/inline-label.png" alt="Full name field with its label, required marker and hint in a left column and the input and helper text in a wider right column" />
+  <img className="block dark:hidden" src="/images/forms/overview/inline-label.png" alt="Full name field with its label, required marker and hint in a left column and the input and helper text in a wider right column" />
+  <img className="hidden dark:block" src="/images/forms/overview/inline-label-dark.png" alt="Full name field with its label, required marker and hint in a left column and the input and helper text in a wider right column" />
 </Frame>
 
 A field's own setting wins over its container's, and the nearest container wins over a farther one: `inlineLabel(false)` keeps one field stacked inside an inline section, and `inlineLabel(null)` leaves the decision to the container. The label column takes a third of the row, and below 640 pixels the label stacks above the control again.

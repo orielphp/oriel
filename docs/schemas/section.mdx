@@ -218,7 +218,8 @@ Section::make('Delivery')
 ```
 
 <Frame>
-  <img src="/images/schemas/section/header-and-footer.png" alt="Section titled Delivery with an info icon, a description, a Reschedule action in the header and a Cancel delivery action aligned right in the footer" />
+  <img className="block dark:hidden" src="/images/schemas/section/header-and-footer.png" alt="Section titled Delivery with an info icon, a description, a Reschedule action in the header and a Cancel delivery action aligned right in the footer" />
+  <img className="hidden dark:block" src="/images/schemas/section/header-and-footer-dark.png" alt="Section titled Delivery with an info icon, a description, a Reschedule action in the header and a Cancel delivery action aligned right in the footer" />
 </Frame>
 
 ## Changing the surface
@@ -241,7 +242,8 @@ Section::make('Recent activity')
 ```
 
 <Frame>
-  <img src="/images/schemas/section/compact-secondary-divided.png" alt="Compact section titled Recent activity with a muted fill and lines between three entries" />
+  <img className="block dark:hidden" src="/images/schemas/section/compact-secondary-divided.png" alt="Compact section titled Recent activity with a muted fill and lines between three entries" />
+  <img className="hidden dark:block" src="/images/schemas/section/compact-secondary-divided-dark.png" alt="Compact section titled Recent activity with a muted fill and lines between three entries" />
 </Frame>
 
 You may remove the surface entirely using `contained(false)`. The heading and content then sit directly on the page, which suits a section placed inside something that already has a border.

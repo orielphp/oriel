@@ -32,11 +32,12 @@ Tag every block: `php`, `bash`, `vue`, `ts`, `css`, `json`. Commands are one per
 
 ## Screenshots
 
-A screenshot shows what the code directly above it renders, and nothing else. Use one for each visual variant (a field's plain, helper text and error states) and none for behaviour with nothing to see (hooks, redirects, validation rules, configuration). Every image comes from the playground through `docs/bin/screenshots.mjs`, which names it `docs/images/<page path>/<section>.png`, isolates the component, fixes the window at 1280 by 900 in light mode at 2x, and produces the same bytes on every run. Nothing is hand edited. A dark variant appears only on a page about theming.
+A screenshot shows what the code directly above it renders, and nothing else. Use one for each visual variant (a field's plain, helper text and error states) and none for behaviour with nothing to see (hooks, redirects, validation rules, configuration). Every image comes from the playground through `docs/bin/screenshots.mjs` (`npm run docs:screenshots`), which takes each shot twice, as `docs/images/<page path>/<section>.png` in light mode and `<section>-dark.png` in dark mode, isolates the component, fixes the window at 1280 by 900 at 2x, and produces the same bytes on every run. Nothing is hand edited. Every frame carries both images, and the reader's theme picks one.
 
 ```mdx
 <Frame>
-  <img src="/images/forms/text-input/helper-text.png" alt="Text input with helper text below the field" />
+  <img className="block dark:hidden" src="/images/forms/text-input/helper-text.png" alt="Text input with helper text below the field" />
+  <img className="hidden dark:block" src="/images/forms/text-input/helper-text-dark.png" alt="Text input with helper text below the field" />
 </Frame>
 ```
 

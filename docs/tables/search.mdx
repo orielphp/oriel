@@ -24,7 +24,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/search/search-box.png" alt="Table toolbar search box with the placeholder Search" />
+  <img className="block dark:hidden" src="/images/tables/search/search-box.png" alt="Table toolbar search box with the placeholder Search" />
+  <img className="hidden dark:block" src="/images/tables/search/search-box-dark.png" alt="Table toolbar search box with the placeholder Search" />
 </Frame>
 
 ## Making a column searchable
@@ -64,7 +65,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/search/individual.png" alt="Table with a search input under each of the Name, Email and Role column headers" />
+  <img className="block dark:hidden" src="/images/tables/search/individual.png" alt="Table with a search input under each of the Name, Email and Role column headers" />
+  <img className="hidden dark:block" src="/images/tables/search/individual-dark.png" alt="Table with a search input under each of the Name, Email and Role column headers" />
 </Frame>
 
 Individual searches narrow. Each one applies together with every other and with the global term, so typing "ada" in the name input and "example" in the email input returns the rows that match both. They use the same debounce as the global box.
@@ -127,7 +129,8 @@ Table::make('notifications')
 ```
 
 <Frame>
-  <img src="/images/tables/search/placeholder.png" alt="Table search box with the placeholder Find a notification" />
+  <img className="block dark:hidden" src="/images/tables/search/placeholder.png" alt="Table search box with the placeholder Find a notification" />
+  <img className="hidden dark:block" src="/images/tables/search/placeholder-dark.png" alt="Table search box with the placeholder Find a notification" />
 </Frame>
 
 `searchDebounce()` sets how long the table waits after a keystroke before it searches, in milliseconds. It waits 400 by default. Raise it for an expensive query and lower it for a small table. A negative value throws an `InvalidArgumentException`.

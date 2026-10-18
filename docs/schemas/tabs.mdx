@@ -104,7 +104,8 @@ Tabs::make('Profile sections')
 ```
 
 <Frame>
-  <img src="/images/schemas/tabs/icons.png" alt="Tab strip with three tabs, the first marked with a check icon" />
+  <img className="block dark:hidden" src="/images/schemas/tabs/icons.png" alt="Tab strip with three tabs, the first marked with a check icon" />
+  <img className="hidden dark:block" src="/images/schemas/tabs/icons-dark.png" alt="Tab strip with three tabs, the first marked with a check icon" />
 </Frame>
 
 Icon names come from the renderer's registry. An unregistered name renders nothing and warns in development, so register the icons your application uses.
@@ -192,7 +193,8 @@ Tabs::make('Portfolio detail')
 ```
 
 <Frame>
-  <img src="/images/schemas/tabs/deferred.png" alt="Tabs labelled Overview and Budget with the Overview panel open" />
+  <img className="block dark:hidden" src="/images/schemas/tabs/deferred.png" alt="Tabs labelled Overview and Budget with the Overview panel open" />
+  <img className="hidden dark:block" src="/images/schemas/tabs/deferred-dark.png" alt="Tabs labelled Overview and Budget with the Overview panel open" />
 </Frame>
 
 A deferred tab needs no `key()`, because its key comes from its label. Set one yourself if you plan to reword the label.

@@ -22,7 +22,8 @@ FusedGroup::make([
 ```
 
 <Frame>
-  <img src="/images/schemas/fused-group/plain.png" alt="Fused group labelled Location holding a City input and a Country select in one bordered control" />
+  <img className="block dark:hidden" src="/images/schemas/fused-group/plain.png" alt="Fused group labelled Location holding a City input and a Country select in one bordered control" />
+  <img className="hidden dark:block" src="/images/schemas/fused-group/plain-dark.png" alt="Fused group labelled Location holding a City input and a Country select in one bordered control" />
 </Frame>
 
 The members stay ordinary fields. Each keeps its own name, rules and state, so the form posts `city` and `country` as it would without the group, and [validation](/forms/validation) works unchanged.
@@ -54,7 +55,8 @@ FusedGroup::make([
 ```
 
 <Frame>
-  <img src="/images/schemas/fused-group/columns.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, and a Visit date picker on the next row" />
+  <img className="block dark:hidden" src="/images/schemas/fused-group/columns.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, and a Visit date picker on the next row" />
+  <img className="hidden dark:block" src="/images/schemas/fused-group/columns-dark.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, and a Visit date picker on the next row" />
 </Frame>
 
 ## Showing errors
@@ -64,7 +66,8 @@ When a member fails validation, the group shows one message: the first failing m
 This is the Location group from the top of this page after a submit with no city:
 
 <Frame>
-  <img src="/images/schemas/fused-group/error.png" alt="Fused group labelled Location showing a single error message below the control" />
+  <img className="block dark:hidden" src="/images/schemas/fused-group/error.png" alt="Fused group labelled Location showing a single error message below the control" />
+  <img className="hidden dark:block" src="/images/schemas/fused-group/error-dark.png" alt="Fused group labelled Location showing a single error message below the control" />
 </Frame>
 
 ## Putting content around the group
@@ -87,7 +90,8 @@ FusedGroup::make([
 ```
 
 <Frame>
-  <img src="/images/schemas/fused-group/inline-label.png" alt="Fused group with the Stay label beside two date pickers" />
+  <img className="block dark:hidden" src="/images/schemas/fused-group/inline-label.png" alt="Fused group with the Stay label beside two date pickers" />
+  <img className="hidden dark:block" src="/images/schemas/fused-group/inline-label-dark.png" alt="Fused group with the Stay label beside two date pickers" />
 </Frame>
 
 `helperText()` is `belowContent()` with one text, drawn under the group and above its error. Whichever of the two you call last wins. An `inlineLabel()` set on a container above the group reaches the group's label and stops there.

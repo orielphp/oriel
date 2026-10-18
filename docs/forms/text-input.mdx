@@ -15,7 +15,8 @@ TextInput::make('name')
 ```
 
 <Frame>
-  <img src="/images/forms/text-input/plain.png" alt="Text input labelled Your name with a required asterisk and placeholder text" />
+  <img className="block dark:hidden" src="/images/forms/text-input/plain.png" alt="Text input labelled Your name with a required asterisk and placeholder text" />
+  <img className="hidden dark:block" src="/images/forms/text-input/plain-dark.png" alt="Text input labelled Your name with a required asterisk and placeholder text" />
 </Frame>
 
 The argument to `make()` is the field's name: the key the value is submitted under, validated under and returned with errors under. Labels, placeholders, helper text, defaults and the other options every field shares are covered in [the forms overview](/forms/overview).
@@ -44,7 +45,8 @@ TextInput::make('email')
 ```
 
 <Frame>
-  <img src="/images/forms/text-input/helper-text.png" alt="Text input labelled Email address with a mail icon before the field and helper text below it" />
+  <img className="block dark:hidden" src="/images/forms/text-input/helper-text.png" alt="Text input labelled Email address with a mail icon before the field and helper text below it" />
+  <img className="hidden dark:block" src="/images/forms/text-input/helper-text-dark.png" alt="Text input labelled Email address with a mail icon before the field and helper text below it" />
 </Frame>
 
 Affix text is read out with the field. Affix icons are decorative and hidden from assistive technology, since the label already names the field.
@@ -125,7 +127,8 @@ TextInput::make('email')
 ```
 
 <Frame>
-  <img src="/images/forms/text-input/error.png" alt="Text input labelled Email address showing a validation error below the field" />
+  <img className="block dark:hidden" src="/images/forms/text-input/error.png" alt="Text input labelled Email address showing a validation error below the field" />
+  <img className="hidden dark:block" src="/images/forms/text-input/error-dark.png" alt="Text input labelled Email address showing a validation error below the field" />
 </Frame>
 
 <Warning>

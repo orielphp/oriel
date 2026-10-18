@@ -139,7 +139,8 @@ Wizard::make()
 ```
 
 <Frame>
-  <img src="/images/schemas/wizard/progress.png" alt="Wizard progress list with three steps, the first with an icon and the second with a description" />
+  <img className="block dark:hidden" src="/images/schemas/wizard/progress.png" alt="Wizard progress list with three steps, the first with an icon and the second with a description" />
+  <img className="hidden dark:block" src="/images/schemas/wizard/progress-dark.png" alt="Wizard progress list with three steps, the first with an icon and the second with a description" />
 </Frame>
 
 ## Hiding the step labels
@@ -169,7 +170,8 @@ Wizard::make()
 ```
 
 <Frame>
-  <img src="/images/schemas/wizard/hidden-labels.png" alt="Wizard progress list with two icon only step markers and a third step that keeps its label" />
+  <img className="block dark:hidden" src="/images/schemas/wizard/hidden-labels.png" alt="Wizard progress list with two icon only step markers and a third step that keeps its label" />
+  <img className="hidden dark:block" src="/images/schemas/wizard/hidden-labels-dark.png" alt="Wizard progress list with two icon only step markers and a third step that keeps its label" />
 </Frame>
 
 ## Hiding the progress header
@@ -194,7 +196,8 @@ Wizard::make()
 ```
 
 <Frame>
-  <img src="/images/schemas/wizard/hidden-header.png" alt="Wizard showing the first step's content and its Next button with no progress list" />
+  <img className="block dark:hidden" src="/images/schemas/wizard/hidden-header.png" alt="Wizard showing the first step's content and its Next button with no progress list" />
+  <img className="hidden dark:block" src="/images/schemas/wizard/hidden-header-dark.png" alt="Wizard showing the first step's content and its Next button with no progress list" />
 </Frame>
 
 ## Renaming Back and Next
@@ -266,7 +269,8 @@ Form::make(route('oriel-wizard-deferral.store', absolute: false))
 ```
 
 <Frame>
-  <img src="/images/schemas/wizard/deferred-step.png" alt="Wizard with Account, Billing and Confirm steps, each with a description" />
+  <img className="block dark:hidden" src="/images/schemas/wizard/deferred-step.png" alt="Wizard with Account, Billing and Confirm steps, each with a description" />
+  <img className="hidden dark:block" src="/images/schemas/wizard/deferred-step-dark.png" alt="Wizard with Account, Billing and Confirm steps, each with a description" />
 </Frame>
 
 A deferred step needs no `key()`, because its key comes from its label. Next is disabled while the step you are on is still loading, and it validates the step's fields once they arrive. The submit still validates every step, deferred ones included. Deferring a container inside a step is not supported.

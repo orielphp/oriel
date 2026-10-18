@@ -28,7 +28,8 @@ Table::make('projects')
 ```
 
 <Frame>
-  <img src="/images/tables/overview/basic-table.png" alt="Table header with sortable Project and Budget columns and a Status column, above the first three project rows with status badges and budgets in dollars" />
+  <img className="block dark:hidden" src="/images/tables/overview/basic-table.png" alt="Table header with sortable Project and Budget columns and a Status column, above the first three project rows with status badges and budgets in dollars" />
+  <img className="hidden dark:block" src="/images/tables/overview/basic-table-dark.png" alt="Table header with sortable Project and Budget columns and a Status column, above the first three project rows with status badges and budgets in dollars" />
 </Frame>
 
 The argument to `make()` is the table's id and must not be empty. The sort, the page and the page size live in the page URL, so a sorted, paged view is a link you can share.
@@ -127,7 +128,8 @@ Table::make('users')
 ```
 
 <Frame>
-  <img src="/images/tables/overview/header.png" alt="Table header region with the heading Workspace members, a description and an Invite member button" />
+  <img className="block dark:hidden" src="/images/tables/overview/header.png" alt="Table header region with the heading Workspace members, a description and an Invite member button" />
+  <img className="hidden dark:block" src="/images/tables/overview/header-dark.png" alt="Table header region with the heading Workspace members, a description and an Invite member button" />
 </Frame>
 
 Both the heading and the description accept a closure. A table that sets neither, and has no header actions, draws no header region. The region also draws on a table with no rows, above the empty state.
@@ -248,7 +250,8 @@ Table::make('projects')
 ```
 
 <Frame>
-  <img src="/images/tables/overview/striped.png" alt="Striped table of projects with every second row tinted" />
+  <img className="block dark:hidden" src="/images/tables/overview/striped.png" alt="Striped table of projects with every second row tinted" />
+  <img className="hidden dark:block" src="/images/tables/overview/striped-dark.png" alt="Striped table of projects with every second row tinted" />
 </Frame>
 
 It accepts a closure, so you can stripe a table under a condition. When the table is grouped, the pattern restarts at each group header. Calling `striped()` on a table with layout columns throws an `InvalidArgumentException`, because layout columns draw no table rows.

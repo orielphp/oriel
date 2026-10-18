@@ -102,7 +102,8 @@ CheckboxList::make('interests')
 ```
 
 <Frame>
-  <img src="/images/forms/checkbox-list/bulk-toggleable.png" alt="Checkbox list labelled Interests with a search box, select all and deselect all controls, and five options" />
+  <img className="block dark:hidden" src="/images/forms/checkbox-list/bulk-toggleable.png" alt="Checkbox list labelled Interests with a search box, select all and deselect all controls, and five options" />
+  <img className="hidden dark:block" src="/images/forms/checkbox-list/bulk-toggleable-dark.png" alt="Checkbox list labelled Interests with a search box, select all and deselect all controls, and five options" />
 </Frame>
 
 The controls act on the options the user can see. With a search active, select all ticks only the matching options and leaves any hidden selection as it was; deselect all unticks only the matching ones. After searching for "PHP" and pressing select all, PHP is added and nothing else changes. On a disabled list, both controls do nothing.

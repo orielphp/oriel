@@ -16,7 +16,8 @@ DatePicker::make('birthday')
 ```
 
 <Frame>
-  <img src="/images/forms/date-time-pickers/date-picker.png" alt="Date picker labelled Birthday with a required asterisk, drawn as the browser's own date input" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/date-picker.png" alt="Date picker labelled Birthday with a required asterisk, drawn as the browser's own date input" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/date-picker-dark.png" alt="Date picker labelled Birthday with a required asterisk, drawn as the browser's own date input" />
 </Frame>
 
 The argument to `make()` is the field's name. It is the key the value is submitted under, the key your form request validates, and the key an error comes back on, so match it to the attribute you validate. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview).
@@ -85,7 +86,8 @@ DateTimePicker::make('follow_up_at')
 ```
 
 <Frame>
-  <img src="/images/forms/date-time-pickers/date-time-picker-calendar.png" alt="Date time picker labelled Follow-up slot with its calendar and time inputs open below the trigger button" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/date-time-picker-calendar.png" alt="Date time picker labelled Follow-up slot with its calendar and time inputs open below the trigger button" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/date-time-picker-calendar-dark.png" alt="Date time picker labelled Follow-up slot with its calendar and time inputs open below the trigger button" />
 </Frame>
 
 The supported tokens are `d j m n M F Y y D l` for dates and `H G i s h g A a` for times, and a backslash escapes a literal character, so `\a\t` reads as "at". Any other token is refused when you declare it. Month and weekday names follow the reader's locale, or the one you set with `locale()` below.
@@ -107,7 +109,8 @@ DatePicker::make('reminder')
 ```
 
 <Frame>
-  <img src="/images/forms/date-time-pickers/caption-layout.png" alt="Date picker calendar open with month and year dropdowns in its caption" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/caption-layout.png" alt="Date picker calendar open with month and year dropdowns in its caption" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/caption-layout-dark.png" alt="Date picker calendar open with month and year dropdowns in its caption" />
 </Frame>
 
 ## Customising the calendar
@@ -134,7 +137,8 @@ DatePicker::make('deadline')
 ```
 
 <Frame>
-  <img src="/images/forms/date-time-pickers/calendar-tuners.png" alt="Date picker calendar open on March 2026 with German weekday names, weeks starting on Sunday and the 5th and 6th grayed out" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/calendar-tuners.png" alt="Date picker calendar open on March 2026 with German weekday names, weeks starting on Sunday and the 5th and 6th grayed out" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/calendar-tuners-dark.png" alt="Date picker calendar open on March 2026 with German weekday names, weeks starting on Sunday and the 5th and 6th grayed out" />
 </Frame>
 
 A `firstDayOfWeek()` outside `0` to `7` is refused when you declare it.
@@ -163,7 +167,8 @@ TimePicker::make('reminder_at')
 ```
 
 <Frame>
-  <img src="/images/forms/date-time-pickers/time-picker.png" alt="Time picker labelled Daily reminder drawn as the browser's own time input without a seconds unit" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/time-picker.png" alt="Time picker labelled Daily reminder drawn as the browser's own time input without a seconds unit" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/time-picker-dark.png" alt="Time picker labelled Daily reminder drawn as the browser's own time input without a seconds unit" />
 </Frame>
 
 ## Setting the step size for each unit
@@ -180,7 +185,8 @@ DateTimePicker::make('call_at')
 ```
 
 <Frame>
-  <img src="/images/forms/date-time-pickers/date-time-picker-native.png" alt="Date time picker labelled Best time to call, drawn as the browser's own date and time input" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/date-time-picker-native.png" alt="Date time picker labelled Best time to call, drawn as the browser's own date and time input" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/date-time-picker-native-dark.png" alt="Date time picker labelled Best time to call, drawn as the browser's own date and time input" />
 </Frame>
 
 ## Pairing dates in a fused group
@@ -201,7 +207,8 @@ FusedGroup::make([
 ```
 
 <Frame>
-  <img src="/images/forms/date-time-pickers/fused-group.png" alt="Fused group labelled Stay holding two date inputs, From and To, side by side" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/fused-group.png" alt="Fused group labelled Stay holding two date inputs, From and To, side by side" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/fused-group-dark.png" alt="Fused group labelled Stay holding two date inputs, From and To, side by side" />
 </Frame>
 
 ## Storing a date

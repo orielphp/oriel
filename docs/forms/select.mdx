@@ -20,7 +20,8 @@ Select::make('topic')
 ```
 
 <Frame>
-  <img src="/images/forms/select/plain.png" alt="Select labelled Topic with a required asterisk and the placeholder What is this about?" />
+  <img className="block dark:hidden" src="/images/forms/select/plain.png" alt="Select labelled Topic with a required asterisk and the placeholder What is this about?" />
+  <img className="hidden dark:block" src="/images/forms/select/plain-dark.png" alt="Select labelled Topic with a required asterisk and the placeholder What is this about?" />
 </Frame>
 
 The argument to `make()` is the field's name. It is the key the value is submitted under, the key your form request validates, and the key an error comes back on, so match it to the attribute you validate. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview).
@@ -28,7 +29,8 @@ The argument to `make()` is the field's name. It is the key the value is submitt
 Selecting the field opens the list of options.
 
 <Frame>
-  <img src="/images/forms/select/open.png" alt="Select labelled Topic with its list of options open, showing Sales, Support and Feedback" />
+  <img className="block dark:hidden" src="/images/forms/select/open.png" alt="Select labelled Topic with its list of options open, showing Sales, Support and Feedback" />
+  <img className="hidden dark:block" src="/images/forms/select/open-dark.png" alt="Select labelled Topic with its list of options open, showing Sales, Support and Feedback" />
 </Frame>
 
 ## Defining the options
@@ -137,7 +139,8 @@ Country::make('country')
 ```
 
 <Frame>
-  <img src="/images/forms/select/searchable.png" alt="Searchable select labelled Country with the query new typed and matching countries listed below" />
+  <img className="block dark:hidden" src="/images/forms/select/searchable.png" alt="Searchable select labelled Country with the query new typed and matching countries listed below" />
+  <img className="hidden dark:block" src="/images/forms/select/searchable-dark.png" alt="Searchable select labelled Country with the query new typed and matching countries listed below" />
 </Frame>
 
 `Country::make()` returns a select whose options are every country, keyed by ISO code. Every select method in this page applies to it.
@@ -407,7 +410,8 @@ Select::make('label_ids')
 ```
 
 <Frame>
-  <img src="/images/forms/select/create-option.png" alt="Multiple select labelled Labels with the chips Backend and Urgent chosen and a button to create a label" />
+  <img className="block dark:hidden" src="/images/forms/select/create-option.png" alt="Multiple select labelled Labels with the chips Backend and Urgent chosen and a button to create a label" />
+  <img className="hidden dark:block" src="/images/forms/select/create-option-dark.png" alt="Multiple select labelled Labels with the chips Backend and Urgent chosen and a button to create a label" />
 </Frame>
 
 The route is an ordinary route. It validates, creates the record and flashes the new option with `CreatedOption::make()`, which takes the value the select will hold and the label it will show. It then redirects back.

@@ -204,7 +204,8 @@ class ContactController
 ```
 
 <Frame>
-  <img src="/images/forms/validation/errors.png" alt="Contact form showing validation errors under four fields" />
+  <img className="block dark:hidden" src="/images/forms/validation/errors.png" alt="Contact form showing validation errors under four fields" />
+  <img className="hidden dark:block" src="/images/forms/validation/errors-dark.png" alt="Contact form showing validation errors under four fields" />
 </Frame>
 
 Errors return through Inertia's error bag keyed by field name. Because a field's name is also its rule key, nothing maps one to the other.
