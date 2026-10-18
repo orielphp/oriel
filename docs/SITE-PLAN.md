@@ -8,7 +8,7 @@ The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in 
 
 To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
 
-Batches 1, 5, 2, 7, 8, 10, 11 and 3 are finished: sixty eight pages are live in `docs.json` (introduction, layout, forms, tables, actions, notifications, resources and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5, 2, 7, 8, 10, 11, 3 and 4 are finished: seventy four pages are live in `docs.json` (introduction, layout, every form field, tables, actions, notifications, resources, reactivity and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -66,11 +66,11 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `forms/currency` | Currency input | 05-forms/25-currency | `/oriel-form` | XS | done |
 | `forms/phone` | Phone with country picker | 05-forms/26-phone | `/oriel-form` | XS | done |
 | `forms/morph-to-select` | Morph-to select | 05-forms/29-morph-to-select | `/oriel-tasks/{record}/edit` | S | done |
-| `forms/repeater` | Repeater, simple and table modes, item actions, relationships | 05-forms/14-repeater | `/oriel-projects/create`; MISSING 6 | M | 4 |
-| `forms/builder` | Builder blocks | 05-forms/15-builder | `/oriel-projects/create`; MISSING 6 | M | 4 |
-| `forms/modal-table-select` | Picking records from a table in a modal | 05-forms/04-select (modal table select part) | `/oriel-table-select` | S | 4 |
-| `forms/relationships` | Saving layout containers to relationships | 05-forms/30-relationship-containers | `/oriel-relationship` | S | 4 |
-| `forms/saving-without-navigating` | Saving a form in place | 05-forms/23-saving-without-navigating | `/oriel-workspace-settings` | S | 4 |
+| `forms/repeater` | Repeater, simple and table modes, item actions, relationships | 05-forms/14-repeater | `/oriel-projects/create`; MISSING 6 | M | done |
+| `forms/builder` | Builder blocks | 05-forms/15-builder | `/oriel-projects/create`; MISSING 6 | M | done |
+| `forms/modal-table-select` | Picking records from a table in a modal | 05-forms/04-select (modal table select part) | `/oriel-table-select` | S | done |
+| `forms/relationships` | Saving layout containers to relationships | 05-forms/30-relationship-containers | `/oriel-relationship` | S | done |
+| `forms/saving-without-navigating` | Saving a form in place | 05-forms/23-saving-without-navigating | `/oriel-workspace-settings` | S | done |
 
 ### Tables
 
@@ -162,7 +162,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
 | `advanced/closures` | Where closures are accepted and what they receive | 13-closures | none | S | 13 |
-| `advanced/reactivity` | live(), dependent fields, afterStateUpdated, conditional rules | 05-forms/16-reactivity | `/oriel-reactive` | M | 4 |
+| `advanced/reactivity` | live(), dependent fields, afterStateUpdated, conditional rules | 05-forms/16-reactivity | `/oriel-reactive` | M | done |
 | `advanced/deferred-regions` | Deferring parts of a page | 21-deferred-regions | `/oriel-deferred` | S | 13 |
 | `advanced/saved-views` | Saved table views | 10-tables/12-saved-views | `/oriel-users` | S | 9 |
 | `advanced/imports` | Importing records | 24-imports | `/oriel-projects`; MISSING 8 | S | 13 |
@@ -246,7 +246,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 10 (done) | Actions and notifications (8) | 3 M, 5 S | Needed before resources. |
 | 11 (done) | Resources and relation managers (8) | 3 M, 5 S | Ties forms, tables and actions together. |
 | 3 (done) | Rich fields (8) | 2 M, 3 S, 3 XS | Heavier fields, fewer users. |
-| 4 | Repeater, builder, modal table select, relationships, saving in place, reactivity (6) | 3 M, 3 S | Depends on the forms overview and validation. |
+| 4 (done) | Repeater, builder, modal table select, relationships, saving in place, reactivity (6) | 3 M, 3 S | Depends on the forms overview and validation. |
 | 6 | Display primitives and infolists (7) | 4 S, 3 XS | Small pages, fast batch. |
 | 9 | Table depth and saved views (10) | 1 M, 8 S, 1 XS | Less common table features. |
 | 12 | Pages, regions, widgets, global search (6) | 1 M, 5 S | Shell level features. |
@@ -255,7 +255,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 
 Each batch regenerates its screenshots through the pipeline, files any missing demo it needs, and runs `docs/bin/check`.
 
-A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12), `05-forms/04-select.md` (modal table select, batch 4), `05-forms/27-field-chrome.md` (infolist entries, batch 6) and `10-tables/01-getting-started.md` (deferred loading, batch 9). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
+A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12), `05-forms/27-field-chrome.md` (infolist entries, batch 6) and `10-tables/01-getting-started.md` (deferred loading, batch 9). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
 
 ## Defects found in the reference pages
 
@@ -264,6 +264,7 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 - `05-forms/19-color-picker.md` describes swatch and picker panels. The field renders the browser's own color input beside a text input.
 - `TagsInput` accepts the six affix setters and the PHP tests list it as an affix consumer, but `OrielTagsInput.vue` draws none of them, so an affix on a tags input is silently dropped. The tags input page leaves the affixes out until the renderer draws them or the setters go.
 - `tests/TableRowChromeTest.php` names a test "leaves a per-action setter free to override" for `modifyUngroupedRecordActionsUsing()`, but it asserts only the modifier's color. Running the code shows the modifier runs after the action is built and overrides the action's own setters; the row actions page states the real order, and the test's name overstates what it checks.
+- `05-forms/14-repeater.md` (now deleted) is named in a comment in the renderer's `OrielRepeater.vue`; the renderer was read only for this work.
 - `07-notifications.md` (now deleted) left a comment pointer in the playground's `app/Support/DemoNotifiable.php`; the playground was read only for this work, so that comment still names the old page.
 - `FileUpload::minFiles()` reaches the renderer but `OrielFileUpload.vue` never reads it, so it is not enforced in the browser; the file upload page says to use `min` in the form request. `upload.preview_ttl` is read by `Upload` but missing from `config/oriel.php`.
 - `Country` labels follow PHP's default `Locale`, not Laravel's app locale; the country page says so and shows passing a locale to `make()`.

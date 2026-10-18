@@ -68,6 +68,11 @@
                     "forms/currency",
                     "forms/phone",
                     "forms/morph-to-select",
+                    "forms/repeater",
+                    "forms/builder",
+                    "forms/modal-table-select",
+                    "forms/relationships",
+                    "forms/saving-without-navigating",
                     "forms/validation"
                 ]
             },
@@ -146,6 +151,7 @@
             {
                 "group": "Advanced",
                 "pages": [
+                    "advanced/reactivity",
                     "advanced/wire-protocol"
                 ]
             }

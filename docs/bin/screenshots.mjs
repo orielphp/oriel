@@ -98,6 +98,19 @@ const openDialog = (label, after = async () => {}) => async (page) => {
 };
 const stat = (label) => (page) => page.locator('[data-slot="stat"]').filter({ has: page.locator('[data-slot="stat-label"]', { hasText: label }) });
 const fieldset = (legend) => (page) => page.locator('fieldset').filter({ has: page.locator('legend', { hasText: legend }) });
+// Exact label match, for a label that is also part of another label ("Page" and "Frozen page").
+const fieldExactly = (label) => (page) => page.locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: new RegExp(`^\\s*${label}\\s*\\*?\\s*$`) }) });
+// A repeater or builder, by its own label (a direct child, so item labels inside never match).
+const compound = (label) => (page) => page.locator('[data-slot="oriel-builder"], [data-slot="oriel-repeater"]').filter({
+    has: page.locator(':scope > [data-slot="field-label"]', { hasText: new RegExp(`^\\s*${label}\\s*\\*?\\s*$`) }),
+});
+const choose = (scope, option) => async (page) => {
+    await scope(page).getByRole('combobox').first().click();
+    await listbox(page).getByRole('option', { name: option, exact: true }).click();
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => document.activeElement?.blur());
+};
+const fieldIn = (heading, label) => (page) => section(heading)(page).locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: label }) });
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({
     has: page.locator('h1, h2, h3, h4', { hasText: new RegExp(`^\\s*${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }),
 });
@@ -1358,6 +1371,170 @@ const shots = [
         file: 'forms/morph-to-select/locked-kind',
         path: '/oriel-tasks-locked/1/edit',
         target: fieldset('Assigned to'),
+        width: 720,
+    },
+    {
+        file: 'forms/builder/plain',
+        path: '/oriel-projects/create',
+        target: compound('Blocks'),
+        width: 720,
+        steps: async (page) => {
+            for (const block of ['Heading', 'Paragraph']) {
+                await compound('Blocks')(page).locator(':scope > div > [data-slot="oriel-builder-add"], [data-slot="oriel-builder-add"]').last().click();
+                await menu(page).getByRole('menuitem', { name: block }).click();
+            }
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/builder/picker',
+        path: '/oriel-projects/create',
+        target: (page) => [compound('Blocks')(page), menu(page)],
+        width: 720,
+        steps: async (page) => {
+            await compound('Blocks')(page).locator(':scope > div > [data-slot="oriel-builder-add"], [data-slot="oriel-builder-add"]').last().click();
+            await menu(page).waitFor();
+        },
+    },
+    {
+        file: 'forms/builder/block-icons',
+        path: '/oriel-item-flags',
+        target: compound('Page'),
+        width: 720,
+    },
+    {
+        file: 'forms/builder/no-header',
+        path: '/oriel-item-flags',
+        target: compound('Frozen page'),
+        width: 720,
+    },
+    {
+        file: 'forms/builder/item-actions',
+        path: '/oriel-item-actions',
+        target: (page) => section('Builder')(page).locator('[data-slot="oriel-builder"]').filter({ has: page.locator(':scope > [data-slot="field-label"]', { hasText: 'Notes' }) }),
+        width: 720,
+    },
+    {
+        file: 'forms/repeater/checklist',
+        path: '/oriel-projects/create',
+        target: compound('Steps'),
+        width: 720,
+    },
+    {
+        file: 'forms/repeater/simple',
+        path: '/oriel-projects/create',
+        target: compound('Attendee emails'),
+        width: 720,
+        steps: async (page) => {
+            for (let row = 0; row < 2; row++) {
+                await compound('Attendee emails')(page).getByRole('button', { name: /^Add / }).last().click();
+            }
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/repeater/table',
+        path: '/oriel-projects/create',
+        target: compound('Budget lines'),
+        width: 720,
+        steps: async (page) => {
+            for (let row = 0; row < 2; row++) {
+                await compound('Budget lines')(page).getByRole('button', { name: /^Add / }).last().click();
+            }
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/repeater/reorder-buttons',
+        path: '/oriel-item-flags',
+        target: compound('Agenda'),
+        width: 720,
+    },
+    {
+        file: 'forms/repeater/item-actions',
+        path: '/oriel-item-actions',
+        target: compound('Members'),
+        width: 720,
+    },
+    {
+        file: 'forms/repeater/fixed-size',
+        path: '/oriel-locked-tasks',
+        target: compound('Tasks'),
+        width: 720,
+    },
+    {
+        file: 'advanced/reactivity/company',
+        path: '/oriel-reactive',
+        target: (page) => ['Account type', 'Company name', 'VAT number'].map((label) => fieldIn('Billing account', label)(page)),
+        width: 560,
+        steps: choose(fieldIn('Billing account', 'Account type'), 'Company'),
+    },
+    {
+        file: 'advanced/reactivity/disabled',
+        path: '/oriel-reactive',
+        target: fieldIn('Billing account', 'Billing period'),
+        width: 560,
+        steps: async (page) => {
+            await choose(fieldIn('Billing account', 'Account type'), 'Company')(page);
+            await fieldIn('Billing account', 'Billing period')(page).getByText('billed annually').waitFor();
+        },
+    },
+    {
+        file: 'advanced/reactivity/computed',
+        path: '/oriel-reactive',
+        target: (page) => [field('Country')(page), field('Currency')(page)],
+        width: 560,
+        steps: async (page) => {
+            await choose(field('Country'), 'United Kingdom')(page);
+            await page.waitForFunction(() => [...document.querySelectorAll('input')].some((input) => input.value === 'GBP'));
+        },
+    },
+    {
+        file: 'advanced/reactivity/repeater',
+        path: '/oriel-reactive',
+        target: compound('Saved lines'),
+        width: 720,
+    },
+    {
+        file: 'forms/modal-table-select/plain',
+        path: '/oriel-table-select',
+        target: (page) => page.locator('[data-oriel-table-select="project_id"]'),
+        width: 560,
+    },
+    {
+        file: 'forms/modal-table-select/open',
+        path: '/oriel-table-select',
+        anchor: (page) => page.locator('[data-oriel-table-select="project_id"]'),
+        target: (page) => page.locator('[data-oriel-table-select-modal]'),
+        steps: async (page) => {
+            await page.locator('[data-oriel-table-select="project_id"] [data-oriel-table-select-trigger]').first().click();
+            await page.locator('[data-oriel-table-select-modal] [data-slot="table-body"] > [data-slot="table-row"]').first().waitFor();
+            await page.waitForLoadState('networkidle');
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/modal-table-select/multiple',
+        path: '/oriel-table-select',
+        target: (page) => page.locator('[data-oriel-table-select="collaborators"]'),
+        width: 560,
+    },
+    {
+        file: 'forms/relationships/conditional',
+        path: '/oriel-team-membership',
+        target: fieldset('Team'),
+        width: 560,
+    },
+    {
+        file: 'forms/saving-without-navigating/toggle',
+        path: '/oriel-workspace-settings',
+        target: field('Email notifications'),
+        width: 560,
+    },
+    {
+        file: 'forms/saving-without-navigating/section-button',
+        path: '/oriel-workspace-settings',
+        target: (page) => section('Access')(page).last(),
         width: 720,
     },
 ];

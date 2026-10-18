@@ -1,0 +1,466 @@
+---
+title: "Repeater"
+description: "A field holding an ordered list of rows, each a small schema of its own, with item labels, collapsing, cloning, reordering, simple and table modes, item actions and saving to a relationship."
+---
+
+The repeater collects a list of rows, where each row is a set of fields you declare once. Reach for it when the user adds an unknown number of similar entries, such as line items, steps or contacts.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('line_items')
+    ->label('Line items')
+    ->schema([
+        TextInput::make('description'),
+        Select::make('unit')->options(['hour' => 'Hour', 'day' => 'Day']),
+    ])
+```
+
+The value is a plain array of rows, such as `[['description' => 'Design', 'unit' => 'hour'], ...]`. That is what your handler stores and what your rules validate. Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+
+## Labelling items
+
+`itemLabel()` gives each row a heading. Pass a string to give every row the same heading, or a closure that receives `$state` (the row's own values) and `$index` (its zero based position). Return `null` when there is nothing to show.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Enums\Alignment;
+
+Repeater::make('checklist_items')
+    ->label('Steps')
+    ->helperText('Reorder these after a failed submit: each message follows its own row.')
+    ->addActionLabel('Add step')
+    ->itemLabel(fn (array $state): ?string => is_string($state['label'] ?? null) && $state['label'] !== ''
+        ? $state['label']
+        : null)
+    ->reorderable()
+    ->collapsible()
+    ->cloneable()
+    ->truncateItemLabel(false)
+    ->addActionAlignment(Alignment::End)
+    ->defaultItems(1)
+    ->maxItems(6)
+    ->schema([
+        TextInput::make('label')->label('Step')->required(),
+        Select::make('state')
+            ->label('Status')
+            ->placeholder('Pick a status')
+            ->required()
+            ->options(['Todo' => 'Todo', 'In progress' => 'In progress', 'Done' => 'Done']),
+        KeyValue::make('meta')
+            ->label('Notes')
+            ->keyLabel('Attribute')
+            ->valueLabel('Detail')
+            ->addActionLabel('Add note'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/repeater/checklist.png" alt="Repeater labelled Steps with one row showing a drag handle, a collapse toggle, a duplicate button and a remove button, and an Add step button at the end" />
+  <img className="hidden dark:block" src="/images/forms/repeater/checklist-dark.png" alt="Repeater labelled Steps with one row showing a drag handle, a collapse toggle, a duplicate button and a remove button, and an Add step button at the end" />
+</Frame>
+
+A string heading is the same for every row, so a row the reader adds has it at once. A closure runs on the server, once per row, against the values the server knew when it drew the page. It does not follow what the reader types, and a row the reader adds is headed by the closure's answer for an empty row.
+
+When no heading resolves, the row is headed by its position, "Item 1", "Item 2" and so on. Return `null` for a blank row rather than a constant, or every new row carries the same words. To ask for numbering yourself, use `itemLabel(fn (?int $index): string => 'Step '.($index + 1))`.
+
+Headings truncate to one line. Use `truncateItemLabel(false)` to let a long heading wrap.
+
+## Collapsing items
+
+`collapsible()` adds a toggle to each row's header. `collapsed()` starts every row collapsed and implies `collapsible()`. A collapsed row keeps its fields on the page, so its values still submit and an error inside it is still found.
+
+## Setting the starting rows and the limits
+
+`defaultItems()` sets how many blank rows an unfilled field starts with, and defaults to 1. It applies only when there is no state to show: a record whose list is empty renders no rows. `minItems()` and `maxItems()` set the smallest and largest list, and at the limits the browser hides the add control and disables removal.
+
+These limits are controls, not enforcement. Your form request decides how many rows a submission may hold, using `min:` and `max:` rules on the field's own key. A `defaultItems()` above `maxItems()` or below `minItems()` throws while the page is built.
+
+## Adding, deleting and cloning items
+
+Each flag turns one control off, and each takes a closure, so a permission check can decide it per user.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('members')
+    ->schema([TextInput::make('name')])
+    ->addable(false)
+    ->deletable(false)
+```
+
+- `addable(false)` removes every control that adds a row, the duplicate button included.
+- `deletable(false)` removes the remove button from every row.
+- `cloneable()` adds a button that duplicates a row.
+
+`addable(false)` beside `cloneable()`, `addActionLabel()` or `addActionAlignment()` throws while the page is built, because those controls would have nothing to draw. A closure is followed instead of refused. On a disabled field no row can be added, duplicated, removed or moved.
+
+On a plain list these flags are controls only. On a [relationship repeater](#saving-to-a-relationship) the server enforces them as well.
+
+## Customising the add button
+
+`addActionLabel()` changes the text of the add button. `addActionAlignment()` places it at `start` (the default), `center` or `end`, as a string or the `Alignment` enum. `left` and `right` are accepted as `start` and `end`, and other alignments throw.
+
+## Reordering items
+
+Every row has a drag handle, and the handle takes the arrow keys, so reordering never needs a mouse. Focus stays on the handle of the row that moved. `reorderable(false)` removes the handle.
+
+`reorderableWithButtons()` adds move up and move down buttons to each row. The first row's up button and the last row's down button are disabled.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('agenda')
+    ->label('Agenda')
+    ->schema([TextInput::make('topic')->label('Topic')])
+    ->reorderableWithButtons()
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/repeater/reorder-buttons.png" alt="Repeater labelled Agenda with three rows, each showing a drag handle and move up and move down buttons" />
+  <img className="hidden dark:block" src="/images/forms/repeater/reorder-buttons-dark.png" alt="Repeater labelled Agenda with three rows, each showing a drag handle and move up and move down buttons" />
+</Frame>
+
+`reorderableWithDragAndDrop(false)` removes the handle and keeps the buttons. Without `reorderableWithButtons()` that would leave no way to reorder, so it throws. `reorderableWithButtons()` beside `reorderable(false)` throws too.
+
+## Removing the item header
+
+`itemHeaders(false)` draws each row without a header. The heading, the reorder controls, the collapse toggle and the clone and remove buttons all go with it, which suits a fixed length list. Declaring `reorderable()`, `reorderableWithButtons()`, `collapsible()`, `cloneable()` or `extraItemActions()` beside it throws, because those controls live in the header. Add `deletable(false)` to fix the length on purpose.
+
+## Arranging the fields of an item
+
+An item's schema may hold layout components. Put a [grid](/schemas/grid) in it to place the fields of a row in columns.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Grid;
+
+Repeater::make('contacts')
+    ->schema([
+        Grid::make(3)->schema([
+            TextInput::make('name'),
+            TextInput::make('email'),
+            TextInput::make('phone'),
+        ]),
+    ])
+```
+
+Every field type works inside an item, including a file upload, a select that loads its options from a URL and a key value field. A repeater cannot contain another repeater, and asking for one throws while the page is built.
+
+## Putting labels beside the fields of an item
+
+Call `inlineLabel()` on the repeater, or on a form or layout component around it, to draw each item field's label in a column to its left. The repeater's own label stays above it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('contacts')
+    ->label('Contacts')
+    ->inlineLabel()
+    ->schema([
+        TextInput::make('name')->label('Full name'),
+        TextInput::make('email')->label('Email address'),
+    ])
+```
+
+A field's own `inlineLabel(false)` keeps it stacked.
+
+## Validating items
+
+Write ordinary wildcard rules: the list's own rules on the field's key, such as `line_items` with `required`, `array` and `max:20`, and each row's rules under `*`, such as `line_items.*.description`. Laravel reports a failure under the position the row was submitted at, such as `line_items.2.description`, and the repeater draws the message on that row. The [validation page](/forms/validation#validating-repeater-items) has a full request and covers composing these rules from the schema.
+
+A message stays with its row when the reader reorders, duplicates or deletes rows before correcting it. If the reader deletes the row a message belongs to, the message moves to the repeater, naming the removed row and quoting what it said. A row added after a failed submit starts without errors, and a rule on the repeater itself, such as `max:6`, marks the repeater and leaves every row as it was.
+
+A wizard step validates a repeater's rows without any setup of yours. In a modal action or a relation manager form the repeater works as it does on a page.
+
+<Note>
+A modal that prefills from a record takes the record's rows over the blank row. Give such a repeater `defaultItems(0)`, and expect closure row headings to fall back to positions.
+</Note>
+
+## Using a single field
+
+`simple()` repeats one field and stores a flat list of values instead of a list of keyed rows. It replaces `schema()`, and calling both throws.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('attendee_emails')
+    ->label('Attendee emails')
+    ->helperText('Each row is one value; the list submits flat.')
+    ->addActionLabel('Add attendee')
+    ->reorderable()
+    ->cloneable()
+    ->defaultItems(0)
+    ->maxItems(5)
+    ->simple(TextInput::make('email')->label('Attendee email')->required())
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/repeater/simple.png" alt="Simple repeater labelled Attendee emails with one email input per row and an Add attendee button" />
+  <img className="hidden dark:block" src="/images/forms/repeater/simple-dark.png" alt="Simple repeater labelled Attendee emails with one email input per row and an Add attendee button" />
+</Frame>
+
+The submitted value is `["ada@example.com", "grace@example.com"]`, so the rules address the values themselves: `attendee_emails` for the list and `attendee_emails.*` for each value. An error comes back keyed `attendee_emails.1` and lands on that row.
+
+The field needs a label, which renders visually hidden and names each row for assistive technology. A simple row has no header, so `collapsible()`, `collapsed()`, `itemLabel()`, `itemHeaders(false)` and `truncateItemLabel(false)` throw. `simple()` cannot be combined with `relationship()`.
+
+## Showing items as table rows
+
+`table()` draws the rows as a table with one column per field. It changes the presentation only. The stored value, the rules and the error keys are the same as in the stacked layout.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
+
+Repeater::make('budget_lines')
+    ->label('Budget lines')
+    ->addActionLabel('Add line')
+    ->reorderable()
+    ->cloneable()
+    ->defaultItems(0)
+    ->maxItems(8)
+    ->schema([
+        TextInput::make('item')->label('Item')->required()->placeholder('Venue hire'),
+        Select::make('kind')
+            ->label('Kind')
+            ->placeholder('Pick a kind')
+            ->options(['material' => 'Material', 'service' => 'Service', 'note' => 'Note']),
+        TextInput::make('amount')->label('Amount')->placeholder('1200'),
+    ])
+    ->table([
+        TableColumn::make('Item'),
+        TableColumn::make('Kind')->width('11rem'),
+        TableColumn::make('Amount')->alignment('end')->width('8rem'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/repeater/table.png" alt="Table repeater labelled Budget lines with a row under the column headings Item, Kind and Amount" />
+  <img className="hidden dark:block" src="/images/forms/repeater/table-dark.png" alt="Table repeater labelled Budget lines with a row under the column headings Item, Kind and Amount" />
+</Frame>
+
+Columns pair with the schema fields by position, and the counts must match: a mismatch throws, naming both counts. A `Hidden` field takes no column and is always submitted.
+
+A column takes `alignment()` (`start`, `center` or `end`, applied to the heading and its cells), `verticalAlignment()`, a CSS `width()`, `wrapHeader()` and `hiddenHeaderLabel()`, which hides the heading text while it keeps naming the column. A heading's required asterisk follows the paired field's `required()`. A narrow screen scrolls the table inside its own box rather than the page, and a field hidden by a condition empties only its own cell.
+
+A table has no item header, so the options `simple()` refuses are refused here too, and `simple()` and `table()` cannot be combined.
+
+## Adding actions to each item
+
+`extraItemActions()` draws your own actions in every row's header, beside the collapse, duplicate and remove controls. Declare each action once and the field draws it in every row, including rows the reader adds. In `simple()` mode the actions sit beside the value, and in `table()` mode in the actions cell.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('members')
+    ->label('Members')
+    ->schema([
+        TextInput::make('email')->label('Email address')->email()->required(),
+        TextInput::make('role')->label('Role')->maxLength(20),
+    ])
+    ->extraItemActions([
+        Action::make('Send invite')
+            ->key('send-invite')
+            ->color('gray')
+            ->action('/members/invite'),
+        Action::make('Move to top')
+            ->key('move-to-top')
+            ->color('gray')
+            ->action('/members/top'),
+        Action::make('Remove access')
+            ->key('remove-access')
+            ->color('danger')
+            ->action('/members/revoke')
+            ->requiresConfirmation()
+            ->modalHeading('Remove this member?')
+            ->modalSubmitActionLabel('Remove'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/repeater/item-actions.png" alt="Repeater labelled Members with three rows, each header showing Send invite, Move to top and Remove access actions" />
+  <img className="hidden dark:block" src="/images/forms/repeater/item-actions-dark.png" alt="Repeater labelled Members with three rows, each header showing Send invite, Move to top and Remove access actions" />
+</Frame>
+
+A click posts the whole list and the position of the clicked row to the action's route, without leaving the page, then applies the JSON the route answers. Read the row in your handler with `MountedItem`, naming the same field the page draws:
+
+```php
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Actions\MountedItem;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+class InviteMemberController
+{
+    public function __invoke(Request $request): JsonResponse
+    {
+        $members = Repeater::make('members')
+            ->schema([TextInput::make('email')->email()->required()]);
+
+        $member = MountedItem::fromRequest($request, $members)->getItemState();
+
+        return response()->json([
+            'oriel' => ['notifications' => [Notification::make()->title('Invite sent')->body($member['email'])->success()->toArray()]],
+        ]);
+    }
+}
+```
+
+`MountedItem::fromRequest()` refuses a list with more rows than the field's `maxItems()`.
+
+`getItemState()` returns the clicked row, validated with the rules the field composes for it. A row that fails stops the action and paints its messages on that row's fields. `getRawItemState()` returns the row as the browser held it, not validated. `getIndex()` is the row's zero based position in the list as the reader held it, and `getRecordKey()` is the key of the record a `relationship()` row holds, or `null` for a row not yet saved.
+
+The position and the rows come from the reader's browser, so treat them as you would a form field: check a record key as you would a route parameter, and never treat a position as an identity.
+
+### Changing the list from an action
+
+`getState()` returns every row, and `fillState()` answers the rows the list should hold. Return what `fillState()` gives under `state` in the JSON, as in `response()->json(['state' => $item->fillState($rows)])`, and the browser writes it over the field. Nothing is stored: the rows live in the form until the reader submits it. If the reader changed the list while the request was in flight, their edit stands and the answer is not applied.
+
+`fillState()` refuses a disabled field and holds `addable()` and `deletable()`: an answer with more rows than the request carried is refused under `addable(false)`, and one with fewer under `deletable(false)`, as a 422 the field paints. Post with `Accept: application/json`, as the renderer does, or Laravel answers a refusal with a redirect.
+
+### Limits of an item action
+
+An item action posts from the row to its handler, so it needs `action()`. It cannot carry `url()`, `savesForm()`, a modal with a form of its own, `keyBindings()` or a `visible()` that reads `$record`. Each throws when the page is built. A confirmation with `requiresConfirmation()` is fine and asks before the post.
+
+## Saving to a relationship
+
+`relationship()` makes each row a record of a `hasMany` or `hasOne` relation. Adding a row creates a record, editing updates it in place and removing deletes it. A `belongsToMany` relation throws. Use `orderColumn()` to name the column the row order is written to, and `fillFromRelationship()` to hand the field the existing records.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('tasks')
+    ->label('Tasks')
+    ->schema([
+        TextInput::make('title')->label('Title')->required(),
+    ])
+    ->relationship('tasks')
+    ->orderColumn('position')
+    ->reorderable()
+    ->cloneable()
+    ->addActionLabel('Add task')
+```
+
+On the page, call `fillFromRelationship($project->tasks()->orderBy('position')->get())` on the field. It uses the records in the order you give, so order the query.
+
+Oriel never writes on your behalf, so the controller does, in two calls. `validateRelationship()` checks that every submitted record key belongs to the parent's relation and throws a `ValidationException` before anything is written if one does not. `saveRelationship()` then updates the rows that claim a record, creates the rows that claim none and deletes every record no row claims.
+
+```php
+use App\Http\Requests\UpdateProjectTasksRequest;
+use App\Models\Project;
+use Illuminate\Http\RedirectResponse;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+class ProjectTasksController
+{
+    public function store(UpdateProjectTasksRequest $request, Project $project): RedirectResponse
+    {
+        $repeater = Repeater::make('tasks')
+            ->schema([TextInput::make('title')->required()])
+            ->relationship('tasks')
+            ->orderColumn('position');
+
+        $rows = $repeater->validateRelationship($request, $project);
+
+        $repeater->saveRelationship($project, $rows);
+
+        return back();
+    }
+}
+```
+
+Declare the same `relationship()` and `orderColumn()` in the controller as on the page, because the check reads them off the field.
+
+Each submitted row carries its record key under `Repeater::RECORD_KEY`. Give it a rule, or `validated()` strips it and every save duplicates your records. Make it `nullable`, because a row just added has none. In your form request that is `'tasks' => ['present', 'array']` and `'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer']`, beside your rules for each field.
+
+<Warning>
+A record that exists in the relation and that no submitted row claims is deleted, through the model, so events fire and a soft deleting model soft deletes. A submission that omits the array empties the relation, so mark the field `present`.
+</Warning>
+
+A row that claims a record is updated in place, so its primary key, timestamps and foreign keys survive a save that changed nothing.
+
+### Ordering a relationship repeater
+
+Oriel reuses the order values the rows already hold, so rows holding 10, 20 and 30 still hold 10, 20 and 30 after a drag, in their new order, and a new row takes a value above the others. A relationship repeater reorders only when it has an `orderColumn()`: `reorderable()` or `reorderableWithButtons()` without one throws.
+
+### Holding the flags at the server
+
+On a relationship repeater, `addable(false)` and `deletable(false)` hold at the server. `validateRelationship()` refuses a row with no record key under `addable(false)` and a submission that leaves out a record under `deletable(false)`, before anything is written. Reordering and editing still pass.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('tasks')
+    ->label('Tasks')
+    ->schema([TextInput::make('title')->label('Title')->required()])
+    ->relationship('tasks')
+    ->orderColumn('position')
+    ->reorderableWithButtons()
+    ->addable(false)
+    ->deletable(false)
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/repeater/fixed-size.png" alt="Relationship repeater labelled Tasks with rows that have move up and move down buttons but no remove button and no add button" />
+  <img className="hidden dark:block" src="/images/forms/repeater/fixed-size-dark.png" alt="Relationship repeater labelled Tasks with rows that have move up and move down buttons but no remove button and no add button" />
+</Frame>
+
+A record key must match a member's key exactly, so `+5` or `05` for record 5 is refused. Each returned row carries only the fields the schema declares plus the key, so a submitted row cannot write a column the form does not draw, and a field that is `disabled()`, `dehydrated(false)` or `hidden()` as a literal is left out of the save.
+
+## Method reference
+
+- `schema(array $components)` The fields of one row.
+- `simple(Field $field)` Repeat one field and store a flat list of values.
+- `table(Closure|array|null $columns)` Draw rows as a table with one `TableColumn` per field.
+- `itemLabel(Closure|string|null $label)` Heading for each row.
+- `truncateItemLabel(Closure|bool $condition = true)` Truncate headings to one line (default) or let them wrap.
+- `itemHeaders(Closure|bool $condition = true)` Draw each row's header (default).
+- `defaultItems(int $count)` Blank rows an unfilled field starts with. Defaults to 1.
+- `minItems(Closure|int $count)` Fewest rows the controls allow.
+- `maxItems(Closure|int $count)` Most rows the controls allow.
+- `collapsible(Closure|bool $condition = true)` Add a collapse toggle to each row.
+- `collapsed(Closure|bool $condition = true)` Start rows collapsed. Implies `collapsible()`.
+- `cloneable(Closure|bool $condition = true)` Add a duplicate button to each row.
+- `addable(Closure|bool $condition = true)` Show the controls that add a row (default).
+- `deletable(Closure|bool $condition = true)` Show the remove button (default).
+- `reorderable(Closure|bool $condition = true)` Show the drag handle (default).
+- `reorderableWithButtons(Closure|bool $condition = true)` Add move up and move down buttons.
+- `reorderableWithDragAndDrop(Closure|bool $condition = true)` Show the drag handle (default). Pass `false` to keep only the buttons.
+- `addActionLabel(Closure|string $label)` Text of the add button.
+- `addActionAlignment(Alignment|Closure|string $alignment)` `start` (default), `center` or `end`.
+- `extraItemActions(array $actions)` Actions drawn in every row.
+- `relationship(Closure|string $name)` Save rows as records of a `hasMany` or `hasOne` relation.
+- `orderColumn(Closure|string $column = 'sort')` Column that stores row order.
+- `fillFromRelationship(iterable $records)` Fill the rows from related records.
+- `validateRelationship(Request $request, Model $parent)` Check the submitted record keys and return the rows. Writes nothing.
+- `saveRelationship(Model $parent, array $rows)` Create, update and delete records to match the rows.
+
+### TableColumn
+
+- `make(string|Closure $label)` Create a column heading.
+- `alignment(Alignment|Closure|string $alignment)` Heading and cell alignment.
+- `verticalAlignment(Closure|string $alignment)` `start`, `center` or `end`.
+- `width(Closure|string|null $width)` A CSS width.
+- `wrapHeader(Closure|bool $condition = true)` Let the heading wrap.
+- `hiddenHeaderLabel(Closure|bool $condition = true)` Hide the heading visually, keep it as the accessible name.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

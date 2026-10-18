@@ -1,0 +1,248 @@
+---
+title: "Saving without navigating"
+description: "Commit a form's state to a JSON endpoint without a page visit, from a toggle, a field, a section's own button or an apply button."
+---
+
+A form normally commits by submitting: the browser posts, the server answers with a redirect, and a new page arrives. Some forms cannot work that way. A settings toggle should save the moment it is flipped, a long form should let the reader save one section and carry on, and an apply button should post a value and get an answer back into the page. `saveUsing()` gives a form a second way to commit, with no page visit and no new render.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/workspaces/1')
+    ->saveUsing('/workspaces/1/save', 'patch')
+    ->authorizeSaveUsing(fn (?User $viewer): ?bool => $viewer?->is($workspace->owner))
+    ->schema([
+        Toggle::make('notifications_enabled')
+            ->label('Email notifications')
+            ->helperText('Commits the moment you flip it. No submit, no page visit.')
+            ->savesOnChange(),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/saving-without-navigating/toggle.png" alt="Toggle labelled Email notifications with the helper text Commits the moment you flip it" />
+  <img className="hidden dark:block" src="/images/forms/saving-without-navigating/toggle-dark.png" alt="Toggle labelled Email notifications with the helper text Commits the moment you flip it" />
+</Frame>
+
+Flipping the toggle sends a `PATCH` to the save URL, your controller writes the record, and the reader stays where they were. `saveUsing()` takes the URL and a method, one of `post` (the default), `put` or `patch`. A form may keep its ordinary submit beside it.
+
+A form that declares `saveUsing()` needs something to trigger it, and a trigger needs `saveUsing()`. Either mismatch throws when the form is serialized, as does omitting the authorization decision described below.
+
+## Sending the whole form
+
+A non-navigating save posts the form's whole state, the same body a submit posts. It is not a per-field write. One form request therefore validates both, a field needs nothing extra to be savable, and a trigger such as `savesOnChange()` means "when I change, save the form", never "save only me".
+
+```php
+class WorkspaceSettingFormRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'notifications_enabled' => ['sometimes', 'boolean'],
+            'visibility' => ['sometimes', 'in:private,team,public'],
+        ];
+    }
+}
+```
+
+Use `sometimes` for every rule. A conditional field the schema no longer renders stops being posted, and an omitted field is not a failed one.
+
+## Saving when a field changes
+
+You may commit the form as soon as a field changes using `savesOnChange()`. It suits a toggle or a select, which change once per decision.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('visibility')
+    ->options(['private' => 'Private', 'team' => 'Team', 'public' => 'Public'])
+    ->savesOnChange()
+```
+
+### Saving when the reader leaves the field
+
+A text input that saved on every keystroke would send one request per character. Pass `onBlur: true` to wait until the reader leaves the field.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('display_name')->savesOnChange(onBlur: true)
+```
+
+## Adding a save button to a section
+
+You may give part of a form its own button using `savesForm()` on an action. It commits the form the action sits inside, and it takes no URL of its own, because the endpoint belongs to the form.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make()
+    ->heading('Access')
+    ->description('Change both, then commit them together without leaving the page.')
+    ->columns(2)
+    ->schema([
+        Select::make('visibility')
+            ->label('Visibility')
+            ->options(['private' => 'Private', 'team' => 'Team', 'public' => 'Public']),
+        TextInput::make('seat_limit')
+            ->label('Seat limit')
+            ->inputType('number'),
+    ])
+    ->footer([
+        Action::make('Save access')->savesForm()->button(),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/saving-without-navigating/section-button.png" alt="Section headed Access with a Visibility select, a Seat limit input and a Save access button in its footer" />
+  <img className="hidden dark:block" src="/images/forms/saving-without-navigating/section-button-dark.png" alt="Section headed Access with a Visibility select, a Seat limit input and a Save access button in its footer" />
+</Frame>
+
+The action may sit anywhere the form draws it: beside its fields, in a section footer, in a table inside the form, or in a repeatable entry's items. An action with no form around it, or one drawn in a modal (which renders outside the form around its opener), throws when the page is built, since it would save nothing.
+
+## Writing values back from the response
+
+Your endpoint may return a `state` object, and the named fields are written from it. A discount code that recalculates a total, or a timestamp the server owns, both work this way. Only the named fields change, so anything the reader typed while the request was in flight survives.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('saved_at')
+    ->label('Last saved (from the server)')
+    ->helperText('Written by the response, never by you.')
+    ->disabled()
+```
+
+## Writing the controller
+
+Oriel checks who may save and which fields the save may name. Your controller writes the record.
+
+```php
+use App\Http\Requests\WorkspaceSettingFormRequest;
+use App\Models\WorkspaceSetting;
+use App\Pages\WorkspaceSettingsPage;
+use Illuminate\Http\JsonResponse;
+use Oriel\Oriel\Notifications\Notification;
+
+class WorkspaceSettingSaveController
+{
+    public function __invoke(WorkspaceSettingFormRequest $request, WorkspaceSetting $setting): JsonResponse
+    {
+        $form = WorkspaceSettingsPage::form($setting);
+
+        $state = $form->validateSave($request, $setting);
+
+        $setting->forceFill($state)->save();
+
+        return response()->json([
+            'state' => ['saved_at' => $setting->updated_at?->format('H:i:s')],
+            'oriel' => ['notifications' => [
+                Notification::make()->title('Workspace saved')->success()->toArray(),
+            ]],
+        ]);
+    }
+}
+```
+
+Three details matter here.
+
+**Build the same form you rendered.** `validateSave()` reads which fields are writable, and who may write them, off that schema. Build the form in one place and call it from both the page and the controller, so the declaration that drew the affordance is the declaration that guards the write.
+
+**Send the notification in the response body.** Nothing navigated, so a flashed notification would surface later on an unrelated page. The `oriel` key carries it inline.
+
+**`validateSave()` throws rather than returning a failure.** An `AuthorizationException` renders as a `403`, which the renderer recognises and tells the reader about. A `ValidationException` from your form request renders as the usual `422`, and the messages land beside the fields.
+
+## Authorizing the save
+
+A form that declares `saveUsing()` must state who may perform the save. Use `authorizeSaveUsing()` to check each request, or `saveWithoutAuthorization()` to say nobody needs checking. Declaring neither throws when the form is serialized, and declaring both throws too.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/settings')
+    ->saveUsing('/settings/save')
+    ->authorizeSaveUsing(fn (?User $viewer): ?bool => $viewer?->is($workspace->owner))
+    ->schema([Toggle::make('notifications_enabled')->savesOnChange()])
+```
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/settings')
+    ->saveUsing('/settings/save')
+    ->saveWithoutAuthorization()
+    ->schema([Toggle::make('notifications_enabled')->savesOnChange()])
+```
+
+The closure receives `$viewer` (the request's authenticated user, or `null`), `$record` (the second argument to `validateSave()`) and `$request`.
+
+Anything other than a literal `true` refuses the save. For a signed-out reader the chain `$viewer?->is(...)` answers `null`, and `null` is a refusal, so a check written the natural way fails closed.
+
+The check runs on the server, before anything is written. Hiding a button is not authorization, because a request can always be made by hand. Route your ordinary submit through `validateSave()` too and the same check covers it.
+
+## Limiting what a save may write
+
+The body is bounded to the fields the form declares, read from your schema and never from the request.
+
+A key naming no field at all refuses the whole write with a `403`. An honest client builds its body from the same schema and never sends one, so such a key is stale or forged. The framework's own `_token`, `_method` and `_oriel_reactive` keys are ignored.
+
+A key naming a declared field that is disabled or hidden is dropped, not refused. The value never reaches the array `validateSave()` returns. A disabled field that calls `dehydrated()` is written like any other.
+
+`validateSave()` does not run validation rules. Your form request does that, as it does for every Oriel form.
+
+## Handling failed saves
+
+The renderer tells the reader about the failures they can do something about, and stays quiet about the rest.
+
+| Response | What happens |
+| --- | --- |
+| `200` | The `state` answer is written into the named fields, and your notification shows. |
+| `403` | The change is put back and the reader is told they are not allowed. |
+| `422` | The messages land beside the fields, and the reader's input is kept so they can fix it. |
+| `401`, `419` | The change is put back and the reader is told to reload. |
+| `429` | The change is put back and the reader is told to wait. |
+| `500`, no network | The change is put back, silently. |
+
+Only fields the reader has not touched since the request left are put back, so a keystroke that raced the response survives it.
+
+## Saving twice in a row
+
+A reader can flip two toggles faster than one round trip. The second save is queued and fires when the first lands, reading the form's state at that moment. The last write wins, and no write is lost.
+
+<Warning>
+The state a save carries is reader controlled input, exactly like a request parameter. Oriel bounds which fields it names and checks who is asking, but it cannot decide what your closures do with the values. A closure that turns a posted identifier into a query must scope that query itself, as a controller would.
+</Warning>
+
+## Limitations
+
+A debounced autosave, a timer that commits quietly while the reader works, is not supported. Use `savesOnChange(onBlur: true)` to commit when a field is left.
+
+## Method reference
+
+### Form
+
+- `saveUsing(string $url, string $method = 'post')` Endpoint the form's state posts to, with `post`, `put` or `patch`.
+- `authorizeSaveUsing(Closure $callback)` Server side check run before a save; only a literal `true` allows it.
+- `saveWithoutAuthorization()` State that the save needs no check.
+- `validateSave(Request $request, mixed $record = null)` Authorize a save and return the fields it may write.
+
+### Fields
+
+- `savesOnChange(bool $onBlur = false, bool|Closure $condition = true)` Commit the form when the field changes, or when it is left with `onBlur: true`.
+
+### Actions
+
+- `savesForm(bool $condition = true)` Commit the form the action sits inside.

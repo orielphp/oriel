@@ -40,6 +40,11 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Currency](forms/currency.mdx)
 - [Phone](forms/phone.mdx)
 - [Morph-to select](forms/morph-to-select.mdx)
+- [Repeater](forms/repeater.mdx)
+- [Builder](forms/builder.mdx)
+- [Modal table select](forms/modal-table-select.mdx)
+- [Saving to relationships](forms/relationships.mdx)
+- [Saving without navigating](forms/saving-without-navigating.mdx)
 - [Validation](forms/validation.mdx)
 - [Tables](tables/overview.mdx)
 - [Sorting and pagination](tables/sorting-and-pagination.mdx)
@@ -73,6 +78,7 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Nested resources](resources/nested.mdx)
 - [Relation managers](resources/relation-managers.mdx)
 - [Attaching and associating](resources/relation-managers/attaching.mdx)
+- [Reactivity](advanced/reactivity.mdx)
 - [The wire protocol](advanced/wire-protocol.mdx)
 
 ## Getting started
@@ -94,13 +100,7 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 
 ## Forms
 
-- [Select](05-forms/04-select.md)
-- [Repeater](05-forms/14-repeater.md)
-- [Builder](05-forms/15-builder.md)
-- [Reactivity](05-forms/16-reactivity.md)
-- [Saving without navigating](05-forms/23-saving-without-navigating.md)
 - [Field chrome: hints and extra content](05-forms/27-field-chrome.md)
-- [Saving layout fields to a relationship](05-forms/30-relationship-containers.md)
 
 ## Tables
 
