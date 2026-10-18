@@ -1961,6 +1961,63 @@ const shots = [
         anchor: stat('Open tasks'),
         target: (page) => [stat('Open tasks')(page), stat('Featured projects')(page)],
     },
+    {
+        file: 'advanced/deferred-regions/skeleton',
+        path: '/oriel-deferred',
+        waitUntil: 'load',
+        beforeGoto: async (page) => {
+            await page.route('**/*', (route) => (route.request().headers()['x-inertia-partial-data'] ? undefined : route.continue()));
+        },
+        target: (page) => section('A table with saved views')(page).locator('[data-slot="region-skeleton"]'),
+        steps: async (page) => {
+            await section('A table with saved views')(page).locator('[data-slot="region-skeleton"]').waitFor();
+        },
+    },
+    {
+        file: 'advanced/deferred-regions/polling',
+        path: '/oriel-dashboard',
+        anchor: stat('Open tasks'),
+        target: (page) => [page.getByText('This half refreshes on its own'), stat('Open tasks')(page), stat('Featured projects')(page)],
+    },
+    {
+        file: 'advanced/deferred-regions/form',
+        path: '/oriel-form-deferral',
+        anchor: button('Save project'),
+        target: (page) => page.locator('form').filter({ has: page.getByRole('button', { name: 'Save project' }) }),
+        steps: async (page) => {
+            await fieldExactly('Budget')(page).waitFor();
+        },
+    },
+    {
+        file: 'advanced/imports/modal',
+        path: '/oriel-projects',
+        anchor: button('Import projects'),
+        target: dialog,
+        steps: openDialog('Import projects'),
+    },
+    {
+        file: 'advanced/exports/modal',
+        path: '/oriel-projects',
+        anchor: button('Export projects'),
+        target: dialog,
+        steps: openDialog('Export projects'),
+    },
+    {
+        file: 'advanced/theming/palette',
+        path: '/oriel-check',
+        target: (page) => ['Gray', 'Danger', 'Success', 'Warning', 'Info'].map((label) => section('Oriel link check')(page).locator('[data-slot="badge"]').filter({ hasText: new RegExp(`^${label}$`) })),
+    },
+    {
+        file: 'advanced/theming/form',
+        path: '/oriel-form',
+        width: 560,
+        target: (page) => [field('Your name')(page), field('Email address')(page)],
+    },
+    {
+        file: 'advanced/extending/components',
+        path: '/oriel-check',
+        target: section('Application-owned components'),
+    },
 ];
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');

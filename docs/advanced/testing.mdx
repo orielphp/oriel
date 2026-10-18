@@ -1,0 +1,150 @@
+---
+title: "Testing"
+description: "Test what your pages and schemas declare: serialize a component or a page to a node, then assert which components exist and which state they carry."
+---
+
+Oriel serializes a schema to a node, a plain array, so a test can ask the node whether a component exists and what state it carries, without walking children and slots by position. The assertions live on `SchemaAssertions` and take the serialized node as their first argument.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+$node = Form::make()
+    ->schema([
+        TextInput::make('email')->default('a@example.test'),
+    ])
+    ->toNode();
+
+SchemaAssertions::assertSchemaComponentExists($node, 'email');
+SchemaAssertions::assertSchemaStateSet($node, ['email' => 'a@example.test']);
+```
+
+## Serializing a schema
+
+Any component serializes with `toNode()`, as in the example above. A page serializes through its envelope: `envelope()` builds the page's content wrapped in a root stack, and `toArray()` returns the protocol version and that node under `schema`. Pass the `schema` node to the assertions.
+
+```php tests/Feature/ContactPageTest.php
+namespace Tests\Feature;
+
+use App\Pages\ContactPage;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+it('offers an email field', function () {
+    $node = (new ContactPage)->envelope()->toArray()['schema'];
+
+    SchemaAssertions::assertSchemaComponentExists($node, 'email');
+});
+```
+
+## Finding a component
+
+A field is addressed by its name. A component with no name, such as a section, a grid or a text, is addressed by the `key()` you gave it, so give a component a key if a test needs to find it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+$node = Form::make()
+    ->schema([
+        Section::make('Contact')
+            ->key('contact')
+            ->schema([
+                TextInput::make('email')->default('a@example.test'),
+            ]),
+    ])
+    ->toNode();
+
+SchemaAssertions::assertSchemaComponentExists($node, 'contact');
+SchemaAssertions::assertSchemaComponentExists($node, 'email');
+SchemaAssertions::assertSchemaComponentDoesNotExist($node, 'phone');
+```
+
+The search covers children and every named slot, so a repeater template, a modal body and a section footer are found too. A field inside a repeater is addressed by its path, such as `shifts.0.starts_at` for an item or `shifts.*.starts_at` for the template. A failed assertion lists every name it could find.
+
+To check more than existence, pass a closure as the third argument. It receives the serialized component and returns whether it is the one you meant.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+$node = Form::make()
+    ->schema([
+        TextInput::make('email')->helperText('We will only use this to reply.'),
+    ])
+    ->toNode();
+
+SchemaAssertions::assertSchemaComponentExists(
+    $node,
+    'email',
+    fn (array $component): bool => $component['props']['helperText'] === 'We will only use this to reply.',
+);
+```
+
+## Checking state
+
+`assertSchemaStateSet()` takes a map of name to expected state and compares each with the default the field serializes. `assertSchemaComponentStateNotSet()` asserts the opposite for one component.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+$node = Form::make()
+    ->schema([
+        TextInput::make('email')->default('a@example.test'),
+    ])
+    ->toNode();
+
+SchemaAssertions::assertSchemaStateSet($node, ['email' => 'a@example.test']);
+SchemaAssertions::assertSchemaComponentStateNotSet($node, 'email', 'other@example.test');
+```
+
+## Asserting hidden components
+
+A component that is not visible is left out of the serialized node, so there is no separate visible or hidden assertion. Use `assertSchemaComponentDoesNotExist()` to prove a component was not sent.
+
+A field marked `hidden()` is different. It is on the node, carries its value, and is found normally.
+
+## Listing components
+
+Two helpers return components for your own assertions. `schemaComponentNames()` lists every addressable name in the node, and `schemaComponentsOfType()` returns every component of one type, in document order.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+$node = Form::make()
+    ->schema([
+        TextInput::make('name'),
+        TextInput::make('email'),
+    ])
+    ->toNode();
+
+$names = SchemaAssertions::schemaComponentNames($node);
+$inputs = SchemaAssertions::schemaComponentsOfType($node, 'text-input');
+```
+
+## Testing imports and exports
+
+An importer and an exporter have their own test helpers. See [imports](/advanced/imports) and [exports](/advanced/exports).
+
+## Generating fake content
+
+Factories and tests can build realistic rich and markdown content with Faker. See [generating fake content](/forms/rich-editor#generating-fake-content-in-tests) for the rich editor and [generating fake content](/forms/markdown-editor#generating-fake-content-in-tests) for the markdown editor.
+
+## Method reference
+
+`SchemaAssertions` (all static):
+
+- `assertSchemaComponentExists(array $schema, string $name, ?Closure $checkComponentUsing = null)` Asserts a component with this name or key exists, and optionally that your closure accepts it.
+- `assertSchemaComponentDoesNotExist(array $schema, string $name)` Asserts no component with this name or key was serialized.
+- `assertSchemaStateSet(array $schema, array $state)` Asserts each named field serializes the expected default.
+- `assertSchemaComponentStateNotSet(array $schema, string $name, mixed $state)` Asserts the component exists and does not carry this state.
+- `schemaComponent(array $schema, string $name)` Returns the serialized component, or `null`.
+- `schemaComponentNames(array $schema)` Returns every addressable name in the node.
+- `schemaComponentsOfType(array $schema, string $type)` Returns every component of one type, in document order.

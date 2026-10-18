@@ -1,0 +1,146 @@
+---
+title: "Theming"
+description: "Style Oriel pages with your own design tokens: the single stylesheet import, the six color names, overriding the colors Oriel adds, dark mode, fonts, and apps without shadcn tokens."
+---
+
+Oriel's components are styled with shadcn's semantic tokens, such as `bg-card` and `text-foreground`. The renderer ships the class names and your application supplies the token values, so an Oriel page looks like the rest of your app without any theme of its own.
+
+One line of CSS, added after Tailwind, wires it up:
+
+```css resources/css/app.css
+@import 'tailwindcss';
+
+@import '@oriel/vue3/oriel.css';
+```
+
+## Importing the stylesheet
+
+`@oriel/vue3/oriel.css` carries what your application would otherwise wire by hand. It tells Tailwind to scan the renderer's class names, defines the state variants the components rely on (`data-open`, `data-checked`, `data-selected` and similar), adds the `success`, `warning` and `info` colors, and includes the toaster's stylesheet.
+
+Import it after Tailwind. It expects your application to define the shadcn base tokens (`--background`, `--foreground`, `--primary`, `--destructive`, `--border` and the rest) and its own `dark` variant, as the shadcn-vue starter kits do. If you use markdown fields, import EasyMDE's stylesheet beside it (`@import 'easymde/dist/easymde.min.css';`), which `oriel.css` then retargets onto your tokens.
+
+## Choosing a color
+
+Every component that takes a color uses one vocabulary: `primary`, `gray`, `danger`, `success`, `warning` and `info`. `primary`, `gray` and `danger` map to the tokens your application already defines (`--primary`, `--secondary` and `--muted-foreground`, and `--destructive`). `success`, `warning` and `info` are added by Oriel, since shadcn has no equivalent.
+
+```php
+use Oriel\Oriel\Schema\Components\Badge;
+
+Badge::make('Gray')->color('gray');
+Badge::make('Danger')->color('danger');
+Badge::make('Success')->color('success');
+Badge::make('Warning')->color('warning');
+Badge::make('Info')->color('info');
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/theming/palette.png" alt="Badges in the gray, danger, success, warning and info colors" />
+  <img className="hidden dark:block" src="/images/advanced/theming/palette-dark.png" alt="Badges in the gray, danger, success, warning and info colors" />
+</Frame>
+
+The color name travels to the browser as you write it, and PHP does not validate it. A name the renderer does not know falls back to the default color and logs a warning in development, so a misspelled color renders as the default and nothing fails.
+
+## Overriding the added colors
+
+The three colors Oriel adds ship with a value for light and dark mode, each pair chosen to meet the WCAG AA contrast ratio for normal text. Each color has a surface token and a foreground token: `--success` and `--success-foreground`, and the same for `warning` and `info`.
+
+Oriel declares its values inside a cascade layer, so any unlayered declaration in your stylesheet wins, regardless of import order and without `!important`.
+
+```css resources/css/app.css
+:root {
+    --success: oklch(0.52 0.14 150);
+    --success-foreground: oklch(0.985 0 0);
+}
+
+.dark {
+    --success: oklch(0.72 0.15 152);
+    --success-foreground: oklch(0.25 0.06 150);
+}
+```
+
+The tokens are registered as Tailwind colors, so `bg-success`, `text-success-foreground` and the like are also available in your own components.
+
+## Tuning the danger contrast
+
+`danger` maps to your application's `--destructive`, which Oriel does not define or default. The renderer draws destructive as soft text over a tinted surface, and a stock shadcn red can fall short of the contrast ratio for small text there. Tune `--destructive` for each mode in your own stylesheet:
+
+```css resources/css/app.css
+:root {
+    --destructive: oklch(0.5 0.22 27);
+}
+
+.dark {
+    --destructive: oklch(0.74 0.18 25);
+}
+```
+
+## Supporting dark mode
+
+Oriel does not switch modes itself. Its components read your tokens, so they follow whatever mode your application applies: define a `dark` variant keyed on the `dark` class and put your dark values under `.dark`, as the shadcn starter kits do.
+
+```css resources/css/app.css
+@custom-variant dark (&:is(.dark *));
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/theming/form.png" alt="Text inputs for a name and an email address in a contact form" />
+  <img className="hidden dark:block" src="/images/advanced/theming/form-dark.png" alt="Text inputs for a name and an email address in a contact form" />
+</Frame>
+
+The form above is the same schema in both screenshots:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+
+Form::make('/contact')
+    ->submitLabel('Send message')
+    ->schema([
+        TextInput::make('name')
+            ->label('Your name')
+            ->placeholder('Ada Lovelace')
+            ->required(),
+        TextInput::make('email')
+            ->label('Email address')
+            ->placeholder('ada@example.com')
+            ->helperText('We will only use this to reply.')
+            ->prefixIcon('mail')
+            ->email()
+            ->required(),
+    ]);
+```
+
+<Note>
+The toaster cannot follow a class based toggle, so it takes the resolved mode as a prop: `<OrielToaster :theme="resolvedAppearance" />` (`light`, `dark` or `system`, which follows the operating system). See [getting started](/introduction/getting-started) for where to mount it.
+</Note>
+
+## Changing the font
+
+Oriel sets no font. Components use your Tailwind `font-sans` and `font-mono`, so change them where you change any font, in your theme:
+
+```css resources/css/app.css
+@theme inline {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+}
+```
+
+Load the font file yourself, with `@font-face`, a `<link>` or a package such as Fontsource.
+
+## Theming an app without shadcn tokens
+
+If your application has no shadcn base, import the fuller stylesheet instead. It brings Tailwind, `tw-animate-css`, shadcn-vue's base styles and a complete light and dark token set, together with the Oriel colors, so the components have everything they need.
+
+```css resources/css/app.css
+@import '@oriel/vue3/tokens.css';
+@import '@oriel/vue3/oriel.css';
+```
+
+It starts with Tailwind itself, so use it where you would otherwise import `tailwindcss`, and keep `oriel.css` after it for the toaster and editor styles. It names `Geist Variable` as the sans font without loading it, so load that font or override `--font-sans` as above. This entry has not been tested against a real application without shadcn tokens, so treat it as a starting point.
+
+## Reference
+
+- `@oriel/vue3/oriel.css` The single import for an application that defines the shadcn base tokens.
+- `@oriel/vue3/tokens.css` Tailwind plus a base token set, for an application without shadcn tokens. Import `oriel.css` after it.
+- `--success`, `--success-foreground`, `--warning`, `--warning-foreground`, `--info`, `--info-foreground` The tokens Oriel adds, overridable with an unlayered `:root` and `.dark` rule.
+- `--destructive`, `--destructive-foreground` Your application's tokens behind `danger`.
+- `--primary`, `--secondary`, `--muted-foreground` Your application's tokens behind `primary` and `gray`.

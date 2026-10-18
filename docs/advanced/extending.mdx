@@ -1,0 +1,394 @@
+---
+title: "Extending"
+description: "Draw your own components and form fields: declare a node type in PHP, register a Vue component for it, bind a custom field to the form, and follow the rules for what a node may carry."
+---
+
+The renderer draws each node by looking its `type` up in a registry that maps a type name to a Vue component. To draw something Oriel does not ship, you declare a node with a type of your own in PHP and register a Vue component for that type. The node carries data and your component decides how it looks.
+
+```php
+use Oriel\Oriel\Schema\Components\Custom;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Application-owned components')
+    ->description('Node types this application declares, rendered by components this application registers')
+    ->schema([
+        Grid::make(2)->schema([
+            Custom::make('acme:stat-card')
+                ->prop('label', 'Revenue')
+                ->prop('value', '$1,240')
+                ->prop('trend', ['direction' => 'up', 'percentage' => 12]),
+            Custom::make('acme:callout')
+                ->prop('tone', 'note')
+                ->prop('body', 'A prop is data: <img src=x onerror="alert(1)"> arrives as these characters.'),
+        ]),
+    ]);
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/extending/components.png" alt="Section holding an application-owned stat card showing Revenue, $1,240 and a rising trend, beside an application-owned callout" />
+  <img className="hidden dark:block" src="/images/advanced/extending/components-dark.png" alt="Section holding an application-owned stat card showing Revenue, $1,240 and a rising trend, beside an application-owned callout" />
+</Frame>
+
+## Naming your type
+
+Core types are plain kebab-case names such as `text-input`. Your own types carry a vendor namespace: a prefix, a colon and a name, such as `acme:stat-card`.
+
+The namespace is required. `Custom::make('text')` throws, and so does a `CustomComponent` or `CustomField` subclass whose `nodeType()` returns a name without a colon, because a name without a colon belongs to Oriel. Both the prefix and the name are lowercase kebab-case. A subclass throws when it serializes rather than when you build it.
+
+## Declaring a one-off node
+
+`Custom` takes the type as an argument and its props by name, so a type that appears once needs no class. It accepts children and named slots like any other component, and `key()`, `visible()` and `hidden()` work as they do everywhere.
+
+{/* oriel:parity nodes/custom.json */}
+```php
+use Oriel\Oriel\Schema\Components\Custom;
+use Oriel\Oriel\Schema\Components\Text;
+
+Custom::make('acme:stat-card')
+    ->prop('label', 'Revenue')
+    ->prop('value', '$1,240')
+    ->prop('trend', ['direction' => 'up', 'percentage' => 12])
+    ->schema([Text::make('Compared with last month')]);
+```
+
+That serializes to the node your component receives:
+
+```json
+{
+    "type": "acme:stat-card",
+    "props": {
+        "label": "Revenue",
+        "value": "$1,240",
+        "trend": {
+            "direction": "up",
+            "percentage": 12
+        }
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Compared with last month"
+            }
+        }
+    ]
+}
+```
+
+## Giving a node type its own class
+
+When the same type appears across your application, extend `CustomComponent`. You declare the type once in `nodeType()` and shape the props through typed setters, so a caller cannot misspell a prop name or pass the wrong kind of value. `prop()` stays protected, so your setters are the only way in.
+
+```php app/Schema/StatCard.php
+namespace App\Schema;
+
+use Oriel\Oriel\Schema\CustomComponent;
+
+final class StatCard extends CustomComponent
+{
+    public function label(string $label): static
+    {
+        return $this->prop('label', $label);
+    }
+
+    public function value(string $value): static
+    {
+        return $this->prop('value', $value);
+    }
+
+    public function trend(string $direction, int $percentage): static
+    {
+        return $this->prop('trend', ['direction' => $direction, 'percentage' => $percentage]);
+    }
+
+    protected function nodeType(): string
+    {
+        return 'acme:stat-card';
+    }
+}
+```
+
+`StatCard::make()->label('Revenue')->value('$1,240')->trend('up', 12)` serializes to the same node as the one-off above. A global default for your type is available through `StatCard::configureUsing()`, as on every Oriel component.
+
+## Registering a component
+
+Create a registry that holds your component beside the core ones, then give it to the renderer. `createDefaultRegistry()` returns a registry that already knows every core type, and the map you pass adds yours on top.
+
+```ts
+import { createDefaultRegistry } from '@oriel/vue3';
+import StatCard from './StatCard.vue';
+
+const registry = createDefaultRegistry({
+    'acme:stat-card': StatCard,
+});
+```
+
+Lookup is an exact match on the whole type string, so `acme:stat-card` and `stat-card` are different keys. Registering a core key such as `card` replaces the core component with yours.
+
+If you render through `OrielRenderer`, pass the registry as a prop:
+
+```vue
+<OrielRenderer :envelope="envelope" :registry="registry" />
+```
+
+If your pages go through `OrielPage`, the Inertia page component the renderer ships, pass the registry to that instead. Create the registry once at module scope, because a new object on every render would re-provide it and re-render the tree.
+
+```vue resources/js/pages/OrielPage.vue
+<script setup lang="ts">
+import type { OrielEnvelope, OrielNode } from '@oriel/vue3';
+import { createDefaultRegistry, OrielPage } from '@oriel/vue3';
+import StatCard from '@/components/StatCard.vue';
+
+defineProps<{
+    envelope: OrielEnvelope;
+    title?: string;
+    regions?: Record<string, OrielNode[]>;
+}>();
+
+const registry = createDefaultRegistry({
+    'acme:stat-card': StatCard,
+});
+</script>
+
+<template>
+    <OrielPage :envelope="envelope" :title="title" :regions="regions" :registry="registry" />
+</template>
+```
+
+<Warning>
+A page that passes no registry gets the core types only, and your own type renders as an unregistered node.
+</Warning>
+
+### Receiving props, children and slots
+
+Your component receives a node's props as component props. Declare every prop you expect: the renderer passes only declared props and drops the rest, so a prop you send but never declare does not arrive, and a typo in a prop name fails silently. Adding a prop in PHP is always safe for the same reason.
+
+```vue resources/js/components/StatCard.vue
+<script setup lang="ts">
+defineProps<{
+    label?: string;
+    value?: string;
+    trend?: { direction: 'up' | 'down'; percentage: number };
+}>();
+</script>
+
+<template>
+    <article class="rounded-lg border border-border bg-card p-4 text-card-foreground">
+        <p class="text-sm text-muted-foreground">{{ label }}</p>
+        <p class="text-2xl font-semibold">{{ value }}</p>
+        <slot />
+    </article>
+</template>
+```
+
+A node's children arrive in your component's default slot, and each named slot arrives as a Vue slot of the same name. If you need the raw node instead of rendered content, set the static flag `orielReceivesNode` on the component. The renderer then also passes the whole node as a `node` prop, which you declare like any other.
+
+## Knowing what a prop may carry
+
+A prop arrives exactly as you set it, including a `null`, a `false` or an empty string you set on purpose. A `Closure` prop is called when the page serializes and its return value is what travels. When you set no props at all, the `props` key is left off the node.
+
+The values that cross the wire intact are the ones JSON has an answer for: scalars, `null`, arrays of those, a backed enum, a `JsonSerializable`, a `stdClass`, and a `Closure` returning any of them. Anything else is refused when you set it, with an `InvalidArgumentException` naming the prop and the path inside it. A `DateTimeImmutable` would otherwise reach your component as an object of `date`, `timezone_type` and `timezone` rather than the string you meant, so format it yourself and pass the string.
+
+A prop is data, not markup. Your component receives it as a value and Vue renders it as text, so a string containing tags appears as those characters, as the callout above shows. To put markup on a page, use a component that sanitizes it, such as `TextEntry::html()`.
+
+## Writing a custom field
+
+A field reads and writes one value in the enclosing form. In PHP, extend `CustomField` for it: it carries a name, composes validation rules and joins the set of values a save may write, which `Custom` and `CustomComponent` do not. Declare the type exactly as you would on a display node.
+
+```php app/Schema/Rating.php
+namespace App\Schema;
+
+use Closure;
+use Oriel\Oriel\Schema\Components\Fields\CustomField;
+
+final class Rating extends CustomField
+{
+    public function max(int $max): static
+    {
+        return $this->prop('max', $max);
+    }
+
+    public function default(int|Closure $default): static
+    {
+        return $this->propUnlessResolved('default', $default, 0);
+    }
+
+    protected function nodeType(): string
+    {
+        return 'acme:rating';
+    }
+}
+```
+
+`Rating::make('score')->label('Score')->max(5)` is the whole call. The name comes first, as on every core field, and an empty name throws. Everything a field normally carries is inherited, including `label()`, `helperText()`, `disabled()`, `required()`, `rules()`, `validationAttribute()`, `dehydrated()`, `live()`, `savesOnChange()` and `afterStateUpdated()`. Extend `CustomField` and not `Field`, so the namespace rule applies to your type.
+
+Your field's own `rules()` compose into the form's validation under its name, and your form request still has the last word, as it does for a core field. See [validation](/forms/validation).
+
+```php app/Pages/ReviewPage.php
+namespace App\Pages;
+
+use App\Schema\Rating;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Form;
+
+class ReviewPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Form::make('/reviews')->schema([
+                Rating::make('score')
+                    ->label('Score')
+                    ->max(5)
+                    ->required()
+                    ->rules(['integer', 'between:1,5']),
+            ]),
+        ];
+    }
+}
+```
+
+### Binding the field in Vue
+
+On the Vue side, call `useOrielField()` with a getter for the field name and a fallback value. It returns a writable `model`, the current `error`, the aggregated `errors` for the field and its children, `validate()`, `blurred()` and `bound`. Bind your control to `model` and call `blurred()` when the reader leaves it, so `live()` and `savesOnChange(onBlur: true)` behave as they do on a core field.
+
+```vue resources/js/components/Rating.vue
+<script setup lang="ts">
+import { useOrielField } from '@oriel/vue3';
+
+const props = defineProps<{
+    name?: string;
+    label?: string;
+    default?: number;
+    max?: number;
+}>();
+
+const { model, error, blurred } = useOrielField<number>(() => props.name, props.default ?? 0);
+</script>
+
+<template>
+    <label>{{ label }}</label>
+    <input v-model.number="model" type="number" min="0" :max="max" @blur="blurred" />
+    <p v-if="error">{{ error }}</p>
+</template>
+```
+
+`bound` is `true` when the field sits inside a form. Outside a form, `model` falls back to the value you passed, so the field still works on its own. The wire node must carry a `name` prop for the field to bind, which `CustomField` always sends. `validate()` asks the form to validate the field immediately, whether or not it is `live()`.
+
+### Seeding the initial value
+
+A form seeds each field's starting value from a resolver registered with its type, so register a custom field as an object with a `fieldDefault` rather than as a bare component:
+
+```ts
+const registry = createDefaultRegistry({
+    'acme:rating': {
+        component: Rating,
+        fieldDefault: (node) => (node.props?.default as number | undefined) ?? 0,
+    },
+});
+```
+
+The resolver receives the wire node and the active registry. It must read the node: a resolver that returns a constant seeds that constant over whatever the server sent, and the `default()` you set in PHP is lost. A field registered without a resolver gets no seeded value from the form at all.
+
+### Holding a structured value
+
+A field may hold one object under one name, the way `KeyValue` does. The whole object travels under the field's name, and Laravel reports a failure inside it under a dotted key such as `address.postcode`. The renderer gathers those under the one field, so `errors` carries every message.
+
+```php app/Schema/AddressField.php
+namespace App\Schema;
+
+use Closure;
+use Oriel\Oriel\Schema\Components\Fields\CustomField;
+
+final class AddressField extends CustomField
+{
+    public function default(array|Closure $default): static
+    {
+        return $this->propUnlessResolved('default', $default, []);
+    }
+
+    protected function nodeType(): string
+    {
+        return 'acme:address';
+    }
+}
+```
+
+Key the rules on the field's own name and on its parts. A composing request derives only the field's own rule, so add the part rules in `ownRules()`.
+
+```php app/Http/Requests/CheckoutRequest.php
+namespace App\Http\Requests;
+
+use App\Pages\CheckoutPage;
+use Oriel\Oriel\Http\SchemaFormRequest;
+use Oriel\Oriel\Schema\Components\Form;
+
+class CheckoutRequest extends SchemaFormRequest
+{
+    protected function schema(): Form
+    {
+        return CheckoutPage::checkoutForm();
+    }
+
+    protected function ownRules(): array
+    {
+        return [
+            'address' => ['array'],
+            'address.street' => ['nullable', 'string', 'max:120'],
+            'address.postcode' => ['nullable', 'string', 'max:10'],
+        ];
+    }
+}
+```
+
+A custom field holds a scalar or a single object. A list the reader adds to and removes from is not supported. Put a core [repeater](/forms/repeater) in your schema and use your field inside its item.
+
+### Reaching for the form context
+
+`useOrielField()` is built on a context the form provides through the `orielFormKey` injection key. If you need finer control, inject it directly. The context offers `value(name)` and `setValue(name, value)`, `errorFor(name)` and `errorsFor(name)`, and `validate(name)`, among others.
+
+```ts
+import { inject } from 'vue';
+import { orielFormKey, type OrielFormContext } from '@oriel/vue3';
+
+const form = inject<OrielFormContext>(orielFormKey);
+```
+
+## Handling an unregistered type
+
+When a node's type has no registered component, the renderer warns on the console in both modes and draws something in each. Development draws a placeholder that names the type. A production build draws a short notice that part of the page could not be displayed, and names nothing. The notice is not translatable. To control the wording, register a component for the type.
+
+## Following the wire rules
+
+Whatever you add travels on the same wire as the core components. A node has a `type` and may carry `props`, `children`, `slots` and `key`, and the renderer ignores props and keys it does not recognize. See [the wire protocol](/advanced/wire-protocol) for the node shape.
+
+## Using the TypeScript types
+
+`@oriel/vue3` exports the pieces you build against:
+
+- `OrielEnvelope` and `OrielNode` describe the wire payload and a single node.
+- `OrielRegistry` is the registry interface, with `createRegistry()` and `createDefaultRegistry()` to build one.
+- `useOrielField()` binds a custom field to its form.
+- `OrielFormContext` is the form context contract, and `orielFormKey` is the injection key that provides it.
+- `SUPPORTED_PROTOCOL` is the protocol version this renderer speaks.
+
+## Method reference
+
+`Custom`:
+
+- `make(?string $type = null)` Starts a node of your own type. Throws without a namespaced type.
+- `prop(string $name, mixed $value)` Sets one prop. Throws on a value that cannot cross the wire.
+
+`CustomComponent`:
+
+- `nodeType()` Abstract and protected. Returns the namespaced type.
+- `prop(string $name, mixed $value)` Protected. Call it from your typed setters.
+
+`CustomField`:
+
+- `make(?string $name = null)` Starts a field. Throws on an empty name.
+- `nodeType()` Abstract and protected. Returns the namespaced type.
+- `prop(string $name, mixed $value)` Protected. Call it from your typed setters.
+
+Every other method on these classes is shared with all components, or with all fields: see the [schema method reference](/schemas/overview#method-reference).

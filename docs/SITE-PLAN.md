@@ -8,7 +8,7 @@ The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in 
 
 To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
 
-Batches 1, 5, 2, 7, 8, 10, 11, 3, 4, 6, 9 and 12 are finished: ninety seven pages are live in `docs.json` (introduction, layout and display, every form field, all of tables, infolists, actions, notifications, resources, pages, widgets, reactivity, saved views, global search and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1 to 13 are finished: one hundred and seven pages are live in `docs.json`, every page in the tree except the release notes. Every legacy page is deleted except `releases/`, which batch 14 turns into the release notes page once the maintainer tags. `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -161,19 +161,19 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `advanced/closures` | Where closures are accepted and what they receive | 13-closures | none | S | 13 |
+| `advanced/closures` | Where closures are accepted and what they receive | 13-closures | none | S | done |
 | `advanced/reactivity` | live(), dependent fields, afterStateUpdated, conditional rules | 05-forms/16-reactivity | `/oriel-reactive` | M | done |
-| `advanced/deferred-regions` | Deferring parts of a page | 21-deferred-regions | `/oriel-deferred` | S | 13 |
+| `advanced/deferred-regions` | Deferring parts of a page | 21-deferred-regions | `/oriel-deferred` | S | done |
 | `advanced/saved-views` | Saved table views | 10-tables/12-saved-views | `/oriel-users` | S | done |
-| `advanced/imports` | Importing records | 24-imports | `/oriel-projects`; MISSING 8 | S | 13 |
-| `advanced/exports` | Exporting records | 23-exports | `/oriel-projects`; MISSING 8 | S | 13 |
+| `advanced/imports` | Importing records | 24-imports | `/oriel-projects`; MISSING 8 | S | done |
+| `advanced/exports` | Exporting records | 23-exports | `/oriel-projects`; MISSING 8 | S | done |
 | `advanced/global-search` | Global search setup, field, results and result actions | 19-global-search | any page (header search) | M | done |
-| `advanced/theming` | The stylesheet, tokens, dark mode | 08-theming | `/oriel-form` light and dark | S | 13 |
-| `advanced/extending` | Custom components and custom fields | 09-extending | `/oriel-check` (application owned components) | M | 13 |
-| `advanced/extra-attributes` | Extra HTML attributes | 22-extra-attributes | none | S | 13 |
-| `advanced/configuration` | Global configuration | 11-global-configuration | none | XS | 13 |
-| `advanced/localization` | Translating chrome strings | 12-localization | none | XS | 13 |
-| `advanced/testing` | Testing schemas and pages; links the fake content generators documented on the rich and markdown editor pages | 25-testing-schemas | none | S | 13 |
+| `advanced/theming` | The stylesheet, tokens, dark mode | 08-theming | `/oriel-form` light and dark | S | done |
+| `advanced/extending` | Custom components and custom fields | 09-extending | `/oriel-check` (application owned components) | M | done |
+| `advanced/extra-attributes` | Extra HTML attributes | 22-extra-attributes | none | S | done |
+| `advanced/configuration` | Global configuration | 11-global-configuration | none | XS | done |
+| `advanced/localization` | Translating chrome strings | 12-localization | none | XS | done |
+| `advanced/testing` | Testing schemas and pages; links the fake content generators documented on the rich and markdown editor pages | 25-testing-schemas | none | S | done |
 | `advanced/wire-protocol` | The envelope, node shape, reserved names, changelog (appendix) | 26-the-wire-protocol, 03-rendering-schemas | none | S | done (moved into batch 1) |
 
 ### Release notes
@@ -278,3 +278,8 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 - `Stat::size()` accepts `TextSize::Medium` (`md`), but the renderer's size map in `OrielStat.vue` has `xs`, `sm`, `base`, `lg` and `xl`, so `md` falls back to the default `text-3xl`. The stats page lists no size values until this is settled.
 - The global search field's `keyBindings` matches only `meta`, `ctrl`, `shift` and `alt` (`matchesBinding` in `OrielGlobalSearch.vue`). `mod` is drawn in the hint (`⌘` or `Ctrl`) but never matches a key press, so `mod+k` shows a shortcut that does nothing.
 - The legacy widgets page said every chart shows its "View as data table" disclosure, open. The code keeps the table for screen readers only unless the chart calls `dataTable()`, and opens it only when Chart.js is missing.
+- The legacy closures page said `visible()` and `hidden()` on a record action run once for the whole table. A closure that names `$record` runs per row.
+- The legacy localization page said the first and last page pagination keys are reserved and unused. `Table::extremePaginationLinks()` sends both.
+- The legacy extending page told custom fields to call `validate()` on blur and listed four `useOrielField()` returns. Core adapters call `blurred()`, and the composable returns six values. It also named an `OrielField` type export that `@oriel/vue3` does not have.
+- The legacy theming page implied `tokens.css` can replace `oriel.css`. It holds tokens only; the state variants, toasts and editor styles are in `oriel.css`.
+- Extra attribute bags pass names and values through unfiltered, including `on*` handlers and `href`. Only malformed names, Vue reserved keys and record reading closures are refused. This is author controlled, but the extra attributes page warns against computed names and sink attributes.

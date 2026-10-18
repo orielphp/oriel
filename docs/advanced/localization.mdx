@@ -1,0 +1,84 @@
+---
+title: "Localization"
+description: "Translate the text Oriel draws itself, such as search boxes, pagination and confirm dialogs, with Laravel's translation files and the request locale."
+---
+
+Most of the text a table or form shows is yours: column labels, field labels, action labels. You pass it in, so you can wrap it in `__()` like any other string. The rest is chrome that Oriel draws itself, such as the Search box, the Rows per page control and the buttons of a confirm dialog. Oriel resolves that chrome through Laravel's translator, so a page rendered under another locale is localized end to end.
+
+English defaults ship with the package. An application that does nothing renders in English, and you translate only the strings you want to change.
+
+## Publishing the translations
+
+Publish the package's language files into your application, then copy or edit them for your locale.
+
+```bash
+php artisan vendor:publish --tag=oriel-translations
+```
+
+The files land in `lang/vendor/oriel/en`, one file per group such as `tables.php`, `forms.php` and `actions.php`. Each returns an array of keys and strings. Some groups nest their keys, such as `exports.modal.heading`.
+
+## Translating a string
+
+A published group is an ordinary Laravel translation file. Create a directory named for your locale, `lang/vendor/oriel/de` for German, and add a file with the same name as the group. Translate the keys you want and leave the rest out.
+
+```php lang/vendor/oriel/de/tables.php
+return [
+    'per_page' => 'Zeilen pro Seite',
+    'search' => 'Suchen',
+    'filters' => 'Filter',
+];
+```
+
+Every key you leave out keeps its English default, so a partial translation is fine. Each string resolves on its own.
+
+A translation keeps the placeholders of the original, such as `:label`, `:first`, `:last`, `:total`, `:count` and `:position`. Move them wherever your language's word order needs them, but do not remove them. The renderer fills them in.
+
+```php lang/vendor/oriel/de/tables.php
+return [
+    'pagination_summary' => ':total Ergebnisse, angezeigt werden :first bis :last',
+    'selected_count' => ':count ausgewählt',
+    'remove_filter' => 'Filter :label entfernen',
+];
+```
+
+## Finding the keys
+
+A key is the group's file name and the key inside it, under the `oriel` namespace: `oriel::tables.per_page` is the `per_page` key in `tables.php`. The published English files are the list of every key and its default. Each group covers one area.
+
+| Group | Covers |
+| --- | --- |
+| `tables` | Search, filters, pagination, selection, bulk actions, column manager, grouping, summaries, saved views, reordering and empty states |
+| `forms` | The submit label, field controls such as select search and tag removal, file upload and editor chrome |
+| `actions` | Confirm dialog buttons and the built in delete, restore and replicate labels |
+| `modals` | The modal host's close button and its loading and error states |
+| `notifications` | The toast container's name and the session, throttle and permission failure messages |
+| `regions` | The loading, failed and retry text of a deferred region |
+| `schemas` | Status announcements of a callout |
+| `widgets` | Chart labels and the data table that describes a chart |
+| `validation` | The messages of Oriel's own validation rules |
+| `resources` | Page titles and buttons of resource pages |
+| `exports`, `imports` | The export and import modals and their notifications |
+| `query-builder` | The query builder's operators, labels and messages |
+
+Pagination follows the same rule. The previous, next, more pages and summary strings live in `tables`. The first page and last page controls appear when a table calls `extremePaginationLinks()`, and use `pagination_first` and `pagination_last`.
+
+Text you set yourself is not in these files. A search placeholder, a trigger label or a heading you pass to a builder is yours to translate with `__()`.
+
+## Choosing the locale
+
+Oriel reads the locale of the request when the page serializes. Set it the way you do anywhere in Laravel, with `App::setLocale()` in middleware or a route.
+
+```php
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
+
+public function handle(Request $request, Closure $next)
+{
+    App::setLocale($request->user()?->locale ?? config('app.locale'));
+
+    return $next($request);
+}
+```
+
+The strings arrive in the browser as plain text, so the browser does not switch locale by itself. Changing language needs a new request under the new locale, such as a link or a form that stores the choice.

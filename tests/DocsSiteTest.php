@@ -40,6 +40,14 @@ function sitePage(string $page): array
     ];
 }
 
+/**
+ * A page's body without its fenced code, where an `<img>` is example text rather than a screenshot.
+ */
+function sitePageProse(string $page): string
+{
+    return (string) preg_replace('/^```.*?^```/ms', '', sitePage($page)['body']);
+}
+
 it('resolves every navigation entry to a page', function (): void {
     $missing = array_values(array_filter(
         siteNavigationPages(),
@@ -90,7 +98,7 @@ it('imports only classes that exist and indents no php block', function (string 
 })->with(sitePages());
 
 it('references only images that exist', function (string $page): void {
-    preg_match_all('#(?:src="|\]\()(/images/[^")\s]+)#', sitePage($page)['body'], $images);
+    preg_match_all('#(?:src="|\]\()(/images/[^")\s]+)#', sitePageProse($page), $images);
 
     $missing = array_values(array_filter($images[1], static fn (string $image): bool => ! is_file(docsPath(ltrim($image, '/')))));
 
@@ -98,7 +106,7 @@ it('references only images that exist', function (string $page): void {
 })->with(sitePages());
 
 it('pairs every screenshot with its dark mode variant', function (string $page): void {
-    preg_match_all('/<img\b[^>]*>/', sitePage($page)['body'], $tags);
+    preg_match_all('/<img\b[^>]*>/', sitePageProse($page), $tags);
 
     $unpaired = [];
 
@@ -108,7 +116,7 @@ it('pairs every screenshot with its dark mode variant', function (string $page):
         $class = $dark ? 'hidden dark:block' : 'block dark:hidden';
 
         if (! str_contains($tag, "className=\"{$class}\"")
-            || (! $dark && ! str_contains(sitePage($page)['body'], preg_replace('/\.png$/', '-dark.png', $src[1] ?? '')))) {
+            || (! $dark && ! str_contains(sitePageProse($page), preg_replace('/\.png$/', '-dark.png', $src[1] ?? '')))) {
             $unpaired[] = $src[1] ?? $tag;
         }
     }
@@ -117,7 +125,7 @@ it('pairs every screenshot with its dark mode variant', function (string $page):
 })->with(sitePages());
 
 it('gives every image alt text', function (string $page): void {
-    preg_match_all('/<img\b[^>]*>/', sitePage($page)['body'], $tags);
+    preg_match_all('/<img\b[^>]*>/', sitePageProse($page), $tags);
 
     $bare = array_values(array_filter($tags[0], static fn (string $tag): bool => preg_match('/\balt="[^"]+"/', $tag) !== 1));
 

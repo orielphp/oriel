@@ -187,9 +187,19 @@
             {
                 "group": "Advanced",
                 "pages": [
+                    "advanced/closures",
                     "advanced/reactivity",
+                    "advanced/deferred-regions",
                     "advanced/saved-views",
+                    "advanced/imports",
+                    "advanced/exports",
                     "advanced/global-search",
+                    "advanced/theming",
+                    "advanced/extending",
+                    "advanced/extra-attributes",
+                    "advanced/configuration",
+                    "advanced/localization",
+                    "advanced/testing",
                     "advanced/wire-protocol"
                 ]
             }

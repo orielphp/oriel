@@ -2,7 +2,7 @@
 
 Oriel is a server driven user interface framework for Laravel. You describe a page in PHP, and a Vue renderer draws it in the browser. These pages show how to use it.
 
-The documentation site is moving to Mintlify, one batch at a time: its pages are the `.mdx` files listed under "On the documentation site", and the `.md` pages below are the reference material that has not moved yet. New here? Start with the [Overview](introduction/overview.mdx) and [Getting started](introduction/getting-started.mdx).
+The documentation site is built with Mintlify from the `.mdx` files listed under "On the documentation site". The `.md` files under "About these docs" are maintainer instruments, and `releases/` holds the draft release notes; neither is published. New here? Start with the [Overview](introduction/overview.mdx) and [Getting started](introduction/getting-started.mdx).
 
 ## On the documentation site
 
@@ -99,45 +99,20 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Stats](widgets/stats.mdx)
 - [Charts](widgets/charts.mdx)
 - [Dashboards](widgets/dashboards.mdx)
+- [Closures](advanced/closures.mdx)
 - [Reactivity](advanced/reactivity.mdx)
+- [Deferred regions](advanced/deferred-regions.mdx)
 - [Saved views](advanced/saved-views.mdx)
+- [Importing records](advanced/imports.mdx)
+- [Exporting records](advanced/exports.mdx)
 - [Global search](advanced/global-search.mdx)
+- [Theming](advanced/theming.mdx)
+- [Extending](advanced/extending.mdx)
+- [Extra attributes](advanced/extra-attributes.mdx)
+- [Configuration](advanced/configuration.mdx)
+- [Localization](advanced/localization.mdx)
+- [Testing](advanced/testing.mdx)
 - [The wire protocol](advanced/wire-protocol.mdx)
-
-## Getting started
-
-- [Deferred regions](21-deferred-regions.md)
-- [Exporting records](23-exports.md)
-- [Importing records](24-imports.md)
-
-## Components
-
-
-## Forms
-
-
-
-## Interaction
-
-
-## Appearance and extension
-
-- [Theming](08-theming.md)
-- [Extending Oriel](09-extending.md)
-- [Extra attributes](22-extra-attributes.md)
-
-## Testing
-
-- [Testing a schema](25-testing-schemas.md)
-
-## Configuration and localization
-
-- [Global configuration](11-global-configuration.md)
-- [Localization](12-localization.md)
-
-## Closures
-
-- [Closures](13-closures.md)
 
 ## About these docs
 
