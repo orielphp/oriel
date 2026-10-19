@@ -158,3 +158,7 @@ This stays within the D4 boundary that ruled out an action size and variant auth
 ## Amendment (2026-07-17, ADR-0020)
 
 The A1 toolbar layout is superseded by ADR-0020, which inverts it to the Filament arrangement: search and an icon only filter trigger move into the trailing group, and the leading edge becomes the home for a bulk actions dropdown. The search and filter parsing and the row action treatment recorded here are unchanged; only the toolbar's arrangement moves.
+
+## Amended by ADR-0145 (2026-10-19)
+
+D3's refusal of `SelectFilter::query()` is lifted: `query(Closure)` replaces the equality, `whereIn` or `whereHas`, receives `query`, `data` and `state`, and runs only while the filter has a value that passed the whitelist.

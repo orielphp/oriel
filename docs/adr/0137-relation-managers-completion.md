@@ -70,3 +70,7 @@ Rows 2, 12 and 13 name no RelationManager member: they are the ordinary Table, w
 **Correction 2: v5's six getters have no callers.** `RelationManager::getDefaultActionAuthorizationResponse()` (RM:346) says at :348 to 352 that associate, attach, detach, dissociate and their bulk forms only check `isReadOnly()`, and its arm at RM:358 returns `isReadOnly() ? deny : null`. The getters at IRT:194 to 236 are never reached from it. Oriel's six abilities are therefore stricter than v5 by construction, not by a gap in a port.
 
 **Correction 3: the ability sentence.** Oriel asks 16 abilities, listed in the three tables of `docs/18-relation-managers.md`: 10 on the write routes, 4 on the soft delete routes and 2 on the reads. A single detach asks `detach` with the child and the bulk route asks `detachAny`; a single dissociate asks `dissociate` and the bulk route `dissociateAny`.
+
+## Amended by ADR-0145 (2026-10-19)
+
+`RelationManager::routes(except:)` accepts `store` and `update`, `RelationManager::deleteAction()` exists, and `$recordLabel` is deprecated in favour of `$modelLabel`.

@@ -157,3 +157,7 @@ Filament v5.7.6, verified from source on 2026-08-11:
 - Livewire's bundled Alpine (`vendor/livewire/livewire/dist/livewire.min.js`), which registers `directive("mask")`.
 
 Builds on ADR-0002 (canonical minimisation), ADR-0005 (the FormRequest as validation authority), ADR-0016 (concern grouping), ADR-0017 (serialization-time closures), ADR-0024 (the curated icon registry), ADR-0027 (the field contract, and the D6/D7/D8 deferrals this closes or converts), ADR-0048 (the reactive marker), ADR-0049 (the shared-concern seam and its reflective enforcement), and ADR-0056 (corrected here).
+
+## Amended by ADR-0145 (2026-10-19)
+
+`accepted()` and `declined()` ship on Checkbox and Toggle as v5's `rule('accepted', $condition)`, so the refusal at :19 no longer stands.

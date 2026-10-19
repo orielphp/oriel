@@ -176,3 +176,7 @@ Filament 5.x, verified from source and docs on 2026-07-27: `BaseFileUpload::save
 Livewire v3: `FileUploadController::handle()` (`abort_unless(request()->hasValidSignature(), 401)`), `FileUploadConfiguration` (`rules()` defaulting to `['required','file','max:12288']`, `middleware()` to `throttle:60,1`, `directory()` to `livewire-tmp`), `WithFileUploads::_finishUpload()` and its day-old opportunistic sweep, which skips S3.
 
 Builds on ADR-0002 (canonical minimisation, and the open `props` object that made this additive), ADR-0005 (the FormRequest as the sole validation authority), ADR-0027 D1/S2 (the compound state contract and parent-level Precognition scoping), ADR-0031 D1/D5 (the app-owned endpoint contract and the edit-value guarantee this mirrors), ADR-0033 D2 (the security doctrine: the server validates against its own whitelist, never the client's), ADR-0035 Part B (the failure classification, extended to a fourth caller), and ADR-0041 (the rule-key regex that explains the `multiple()` live behaviour).
+
+## Amended by ADR-0145 (2026-10-19)
+
+A single FileUpload derives a `SignedUpload` rule under composition and a multiple one derives `array`, `min:`, `max:` and `SignedUpload` under `{name}.*`; `validateUpload(Request)` checks a request against the declaration.

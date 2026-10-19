@@ -112,3 +112,7 @@ The demo is the contact form, `OrielFormPage::contactForm()`, which already carr
 ## Relationships
 
 Builds on ADR-0003 (rule 2, and the interlock test `intl-tel-input` fails), ADR-0005 (the validation authority, unchanged), ADR-0027 (the leaf contract all three meet), ADR-0029 (`fill`, whose tolerance this record had to discover), ADR-0031 (the Select surface `Country::make()` returns), ADR-0049 (the ColorPicker platform-control precedent the phone picker follows, and the leaf-field template), ADR-0056/0057/0059 (the exception bar, and its four gates), ADR-0066 (the storage-format doctrine D2 is an instance of), and ADR-0073 (the composition all three demos' rules ride, and the reason the `tel()` refusal's basis has narrowed).
+
+## Amended by ADR-0145 (2026-10-19)
+
+`Country::make()` sets `searchable()` (the ground at :75 is gone, and `searchable(false)` unsets it), and the phone and currency shapes at :55 are now derived under composition.

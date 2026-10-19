@@ -274,3 +274,7 @@ So `forbidden` is its own `NonVisitFailureKind`, with `403` mapped to it in `cla
 **This improves the three earlier consumers rather than only serving the new one**, which is the argument for widening the shared classification instead of handling 403 inside the new call site. A 403 from the cell edit, from the record reorder, or from an options fetch now speaks to the reader too, where before each was silent. That is the whole point of the seam: a status cannot mean one thing in one place and another somewhere else. Every existing consumer already routed anything that was not `validation` to its own fatal handling, so none of them changed behaviour except to gain a message.
 
 A host that has published the package translations should publish the new key. An unpublished one falls back to the English default, as the other three do.
+
+## Amended by ADR-0145 (2026-10-19)
+
+`Notification::status()` is public and validated against the four names the toaster draws, and `send()` returns the notification.

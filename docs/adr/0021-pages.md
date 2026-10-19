@@ -115,3 +115,7 @@ Filament v5 custom pages verified live against `filamentphp/filament` at v5.1.1:
 ## Amendment 2026-09-24: page-level header actions decided (ADR-0100 D1)
 
 The deferred page-level header actions are decided rather than open. Plain Pages keep composing their header inside `content()`, which the docs now show as a recipe, and the four generic resource pages gain v5-named hooks (filed at S). Breadcrumbs, navigation and menus stay deferred, now on ADR-0052's navigation clause by name.
+
+## Amended by ADR-0145 (2026-10-19)
+
+D4's derived title no longer keeps the suffix: the `Page` suffix is stripped, so `UsersPage` reads as "Users", and `$title` pins any other reading.

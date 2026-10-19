@@ -116,3 +116,7 @@ One test flake was created and fixed in the same session, caught by the mutation
 ## Relationships
 
 Builds on ADR-0018 (the effects channel these members join, the prefill seam they widen, and the one-shot consumption discipline), ADR-0035 (the predictable id `closeNotification` targets, and the N1b signature map the eviction protects), ADR-0039 (`refresh`, the first non-modal effect), ADR-0043 and ADR-0064 (the subtree-state machinery and the seed gap's filing), ADR-0046 (the when-to-mint test these members pass as effects, and the structural-idempotence precedent), ADR-0048 (the seed this corrects), ADR-0050 (the prefill transport whose sibling mode this is).
+
+## Amended by ADR-0145 (2026-10-19)
+
+`fillForm()` ships as a data only prefill alias, the name ADR-0018 had held back.

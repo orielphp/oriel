@@ -129,3 +129,7 @@ Validation is automatic because the schema walk gates on `instanceof Contracts\H
 - **The item-collection shape for applications (L).** Opening `OwnsSubtreeState` — `subtreeSeed()`, `itemSchemaFor()`, `itemRules()` — plus the `ExpandsItemSchemas` machinery two of them lean on, plus ADR-0067's identity contract becoming application-facing. Zero of the live consumer's eight field-shaped elements need it. Revisit when one does, or when a second consumer asks.
 - **`table-field` and the chunked upload transport.** The two genuinely unported consumer elements after this record. `table-field` is expressible as an object-valued or JSON-string leaf today and wants a sizing pass of its own; the upload gap is a transport question (chunked, signed, direct-to-storage) rather than a field-authoring one.
 - **Whether `CustomField` should expose a `derivedShapeRules()` example.** It is already the `protected` hook and is named in this record, but no shipped application field uses it, so the docs teach `rules()` instead. If a consumer field wants prop-derived rules, the docs gain a worked example rather than the code gaining API.
+
+## Amended by ADR-0145 (2026-10-19)
+
+`CustomField::fillDefault()` keeps a structured value whole, so `Form::fill()` no longer drops an array.

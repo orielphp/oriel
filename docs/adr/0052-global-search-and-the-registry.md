@@ -128,3 +128,7 @@ Demo: `UserResource` with details and a custom result URL, `ProjectResource` wit
 Filament v5.7.5: `packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php:24`, `:34-48`, `:53-62`, `:123-126`, `:128-160`, `:166-169`, `:219-252`, `:257-260`; `packages/panels/src/GlobalSearch/Providers/DefaultGlobalSearchProvider.php:14-33`; `packages/panels/src/GlobalSearch/Providers/Contracts/GlobalSearchProvider.php:7-10`; `packages/panels/src/GlobalSearch/GlobalSearchResult.php:9-44`; `packages/panels/src/GlobalSearch/GlobalSearchResults.php:10-36`; `packages/panels/src/Panel/Concerns/HasGlobalSearch.php:18`, `:23`, `:31-41`, `:108-118`, `:138-151`; `packages/panels/src/Resources/Resource/Concerns/HasAuthorization.php:28-30`; `packages/panels/resources/views/livewire/global-search.blade.php:15-17`, `:34-36`, `:58-59`, `:66-78`; `packages/panels/src/Livewire/GlobalSearch.php:14-31`.
 
 Builds on ADR-0029 (the Resource the registry enumerates), ADR-0031 D1/D3 (the async-read transport and the ADR-0018 D3 containment it inherits), ADR-0037 (the app-registers-its-own-routes precedent), ADR-0051 D4 (term splitting, reused), ADR-0036 (view-over-edit URL precedence), ADR-0007 (the host-mounted precedent). Answers the security-boundary follow-up ADR-0031 filed. Adds no protocol surface to ADR-0002.
+
+## Amended by ADR-0145 (2026-10-19)
+
+Resources gain `$isGlobalSearchForcedCaseInsensitive`, which folds case through `LikeTerm` on the driver of the query being constrained, relation paths included.
