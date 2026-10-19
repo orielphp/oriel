@@ -109,5 +109,5 @@ Deferring a container rather than a table works through each container's own `de
 ### Deferral
 
 - `deferLoading(Closure|bool $condition = true)` Withholds the table's rows from the first response and fetches them on a second request. A closure decides per request.
-- `queryStringIdentifier(?string $identifier)` Namespaces the table's query string. A table in a region sets it to the region's name.
+- `queryStringIdentifier(string|Closure|null $identifier)` Namespaces the table's query string. A table in a region sets it to the region's name.
 - `pollingInterval(Closure|string|null $interval)` Refreshes the table on a timer, which starts once a deferred table's rows arrive.

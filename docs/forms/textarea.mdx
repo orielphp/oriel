@@ -67,10 +67,10 @@ The field is always full width. Set its width through the layout, for example `c
 
 ## Method reference
 
-- `rows(int $rows)` Visible lines, or the minimum with `autosize()`.
+- `rows(int|Closure $rows)` Visible lines, or the minimum with `autosize()`.
 - `autosize(bool|Closure $condition = true)` Grow with the content.
 - `placeholder(string|Closure $placeholder)` Hint inside the empty field.
-- `default(string|Closure $default)` Initial value.
+- `default(string|int|float|Stringable|Closure $default)` Initial value; a number or a `Stringable` becomes a string.
 - `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.
 - `minLength(int|Closure $length)` Minimum length; adds `min:` under composition.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the textarea element.

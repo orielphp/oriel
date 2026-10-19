@@ -77,7 +77,7 @@ Section::make('Danger zone')
 The open or closed state lives in the browser and resets on the next visit. A collapsed section never hides a validation failure: when a submit fails on a field inside it, the section expands itself.
 
 <Warning>
-The heading names the collapse button, so a section needs a heading and at least one child to collapse. Without them the renderer ignores the collapse options.
+The heading names the collapse button, so `collapsible()`, `collapsed()` and `persistCollapsed()` throw when the section serializes without one. A section with no children has nothing to collapse, and the renderer ignores the collapse options.
 </Warning>
 
 ## Remembering the collapsed state
@@ -139,7 +139,7 @@ Collapsing a section hides its footer along with its content. Put anything the r
 
 ### Aligning the footer
 
-The footer has no alignment option. Wrap the action in [a flex](/schemas/flex) and align that instead. Give the action `grow(false)`: a flex item fills the free space by default, so a lone action would stretch across the row and leave `align()` nothing to move.
+The footer has no alignment option. Wrap the action in [a flex](/schemas/flex) and align that instead. Give the action `grow(false)`: a flex item fills the free space by default, so a lone action would stretch across the row and leave `alignment()` nothing to move.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -150,7 +150,7 @@ Section::make('API access')
     ->footer([
         Flex::make([
             Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger')->grow(false),
-        ])->align('end'),
+        ])->alignment('end'),
     ])
     ->schema([
         // ...
@@ -213,7 +213,7 @@ Section::make('Delivery')
     ->footer([
         Flex::make([
             Action::make('Cancel delivery')->url('/deliveries/cancel')->grow(false),
-        ])->align('end'),
+        ])->alignment('end'),
     ])
 ```
 
@@ -284,15 +284,16 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
 Section::make('Activity')
-    ->key('activity')
     ->deferLoading()
     ->schema([
         Text::make('The last thirty days of activity.'),
     ])
 ```
 
+The renderer asks for the deferred content by the section's key. A section with a heading is keyed from it, so this one is `activity`. Set `key()` yourself if you plan to reword the heading, if the heading is a closure or absent, or if two deferred sections share a heading.
+
 <Warning>
-A deferred section needs a `key()`. The renderer asks for the deferred content by that key, and the page throws when it is missing.
+The key is read from the heading once, when `deferLoading()` or `heading()` is called, so a heading changed afterwards does not re-key the section.
 </Warning>
 
 ## Method reference
@@ -317,7 +318,8 @@ A deferred section needs a `key()`. The renderer asks for the deferred content b
 - `divided(bool|Closure $condition = true)` Lines between the children.
 - `contained(bool|Closure $condition = true)` Pass `false` to remove the surface.
 - `disabled(bool|Closure $condition = true)` Disable every field inside.
-- `deferLoading(bool|Closure $condition = true)` Load the content when the section scrolls into view; needs `key()`.
+- `disabledOn(Operation|string|array $operations)` Disable every field inside on these operations.
+- `deferLoading(bool|Closure $condition = true)` Load the content when the section scrolls into view. Keyed from the heading unless `key()` is set.
 - `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
 - `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the content to a related record, as described in [relationships](/forms/relationships).
 

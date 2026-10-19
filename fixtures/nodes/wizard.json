@@ -58,8 +58,7 @@
                     "type": "step",
                     "key": "people",
                     "props": {
-                        "label": "People",
-                        "columns": 1
+                        "label": "People"
                     },
                     "children": [
                         {

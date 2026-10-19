@@ -35,21 +35,19 @@ final class ActionGroup extends Component
     /** True keeps the group's own flyout; false flattens it into the parent's menu. */
     private bool|Closure $hasDropdown = true;
 
-    private ?string $dropdownSide = null;
+    private string|Closure|null $dropdownPlacement = null;
 
-    private ?string $dropdownAlign = null;
+    private bool|Closure $dropdownAutoPlacement = false;
 
-    private bool $dropdownAutoPlacement = false;
+    private Width|Closure|null $dropdownWidth = null;
 
-    private ?Width $dropdownWidth = null;
+    private string|Closure|null $dropdownMaxHeight = null;
 
-    private ?string $dropdownMaxHeight = null;
-
-    private ?int $dropdownOffset = null;
+    private int|Closure|null $dropdownOffset = null;
 
     private string|Closure|null $tooltip = null;
 
-    private bool $buttonGroup = false;
+    private bool|Closure $buttonGroup = false;
 
     private ?self $group = null;
 
@@ -63,6 +61,16 @@ final class ActionGroup extends Component
         $group->configure();
 
         return $group;
+    }
+
+    /**
+     * v5's name for schema().
+     *
+     * @param  array<Action|ActionGroup>  $actions
+     */
+    public function actions(array $actions): static
+    {
+        return $this->schema($actions);
     }
 
     /**
@@ -87,12 +95,13 @@ final class ActionGroup extends Component
      * Splits v5's single Floating UI placement string: the vendored dropdown takes a side and an
      * alignment separately.
      */
-    public function dropdownPlacement(string $placement): static
+    public function dropdownPlacement(string|Closure $placement): static
     {
-        [$side, $align] = DropdownVocabulary::normalizePlacement($placement);
+        if (is_string($placement)) {
+            DropdownVocabulary::normalizePlacement($placement);
+        }
 
-        $this->dropdownSide = $side;
-        $this->dropdownAlign = $align;
+        $this->dropdownPlacement = $placement;
         $this->dropdownAutoPlacement = false;
 
         return $this;
@@ -102,7 +111,7 @@ final class ActionGroup extends Component
      * A flag rather than v5's placement value: the vendored dropdown expresses it as collision
      * behaviour.
      */
-    public function dropdownAutoPlacement(bool $condition = true): static
+    public function dropdownAutoPlacement(bool|Closure $condition = true): static
     {
         $this->dropdownAutoPlacement = $condition;
 
@@ -113,7 +122,7 @@ final class ActionGroup extends Component
      * Bounded width classes only: the vendored panel's width is a CSS custom property a plain
      * class cannot beat.
      */
-    public function dropdownWidth(Width $width): static
+    public function dropdownWidth(Width|Closure $width): static
     {
         $this->dropdownWidth = $width;
 
@@ -121,22 +130,31 @@ final class ActionGroup extends Component
     }
 
     /** A verbatim CSS length the menu scrolls past; tighter than the panel's own viewport cap. */
-    public function dropdownMaxHeight(string $height): static
+    public function dropdownMaxHeight(string|Closure $height): static
     {
         $this->dropdownMaxHeight = $height;
 
         return $this;
     }
 
-    public function dropdownOffset(int $offset): static
+    public function dropdownOffset(int|Closure $offset): static
     {
-        if ($offset < 0) {
-            throw new InvalidArgumentException(sprintf('A dropdown offset is a gap in pixels and cannot be negative, got %d.', $offset));
+        if (is_int($offset)) {
+            self::assertOffset($offset);
         }
 
         $this->dropdownOffset = $offset;
 
         return $this;
+    }
+
+    private static function assertOffset(mixed $offset): int
+    {
+        if (! is_int($offset) || $offset < 0) {
+            throw new InvalidArgumentException(sprintf('A dropdown offset is a gap in pixels and cannot be negative, got %s.', var_export($offset, true)));
+        }
+
+        return $offset;
     }
 
     public function tooltip(string|Closure|null $tooltip): static
@@ -146,7 +164,7 @@ final class ActionGroup extends Component
         return $this;
     }
 
-    public function buttonGroup(bool $condition = true): static
+    public function buttonGroup(bool|Closure $condition = true): static
     {
         $this->buttonGroup = $condition;
 
@@ -281,7 +299,7 @@ final class ActionGroup extends Component
             $props['tooltip'] = $tooltip;
         }
 
-        if ($this->buttonGroup) {
+        if ((bool) $this->evaluate($this->buttonGroup)) {
             $props['buttonGroup'] = true;
         }
 
@@ -296,29 +314,42 @@ final class ActionGroup extends Component
     private function dropdownGeometryProps(bool $hasDropdown): array
     {
         $geometry = [];
+        $placement = $this->evaluate($this->dropdownPlacement);
 
-        if ($this->dropdownSide !== null) {
-            $geometry['dropdownSide'] = $this->dropdownSide;
+        if ($placement !== null) {
+            if (! is_string($placement)) {
+                throw new InvalidArgumentException(sprintf('A dropdownPlacement() closure returns a placement string such as "bottom-start", got %s.', get_debug_type($placement)));
+            }
+
+            [$side, $align] = DropdownVocabulary::normalizePlacement($placement);
+
+            $geometry['dropdownSide'] = $side;
+
+            if ($align !== 'center') {
+                $geometry['dropdownAlign'] = $align;
+            }
         }
 
-        if ($this->dropdownAlign !== null && $this->dropdownAlign !== 'center') {
-            $geometry['dropdownAlign'] = $this->dropdownAlign;
-        }
-
-        if ($this->dropdownAutoPlacement) {
+        if ((bool) $this->evaluate($this->dropdownAutoPlacement)) {
             $geometry['dropdownAutoPlacement'] = true;
         }
 
-        if ($this->dropdownWidth instanceof Width) {
-            $geometry['dropdownWidth'] = $this->dropdownWidth->value;
+        $width = $this->evaluate($this->dropdownWidth);
+
+        if ($width instanceof Width) {
+            $geometry['dropdownWidth'] = $width->value;
         }
 
-        if ($this->dropdownMaxHeight !== null) {
-            $geometry['dropdownMaxHeight'] = $this->dropdownMaxHeight;
+        $maxHeight = $this->evaluate($this->dropdownMaxHeight);
+
+        if ($maxHeight !== null) {
+            $geometry['dropdownMaxHeight'] = $maxHeight;
         }
 
-        if ($this->dropdownOffset !== null) {
-            $geometry['dropdownOffset'] = $this->dropdownOffset;
+        $offset = $this->evaluate($this->dropdownOffset);
+
+        if ($offset !== null) {
+            $geometry['dropdownOffset'] = self::assertOffset($offset);
         }
 
         if ($geometry !== [] && ! $hasDropdown) {

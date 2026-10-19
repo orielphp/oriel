@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Enums\TextSize;
+use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * v5's UnorderedList: children plus a size and v5's two-column default from `sm` up. The list
@@ -16,6 +17,8 @@ use Oriel\Oriel\Schema\Enums\TextSize;
 final class UnorderedList extends Component
 {
     use HasColumns;
+
+    private const array DEFAULT_COLUMNS = ['sm' => 2];
 
     /**
      * @param  array<Component>  $components
@@ -46,7 +49,18 @@ final class UnorderedList extends Component
         return $this->propUnless('size', $value->value, TextSize::Medium->value);
     }
 
-    /** v5 sets `columns(['sm' => 2])` in its setUp(). */
+    /**
+     * v5 sets `columns(['sm' => 2])` in its setUp(), and an omitted prop means that, so it is the
+     * only value omitted: `columns(1)` has to reach the wire.
+     *
+     * @param  int|array<string, int|null>  $columns
+     */
+    public function columns(int|array $columns = 2): static
+    {
+        return $this->propUnless('columns', GridVocabulary::normalizeColumns($columns), self::DEFAULT_COLUMNS);
+    }
+
+    /** Required by the trait; columns() above does not read it. */
     protected function columnsWireDefault(): int
     {
         return 1;

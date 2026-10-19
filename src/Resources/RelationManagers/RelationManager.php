@@ -31,6 +31,7 @@ use Oriel\Oriel\Routing\RouteShadowing;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\ForceDeleteAction;
@@ -76,7 +77,7 @@ abstract class RelationManager
     use ResolvesChrome;
 
     /** The mutation routes routes() can leave unbound. */
-    public const array OPTIONAL_ROUTES = ['destroy', 'bulkDestroy', 'restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete', 'attach', 'detach', 'bulkDetach', 'attachable', 'associate', 'dissociate', 'bulkDissociate', 'associatable'];
+    public const array OPTIONAL_ROUTES = ['store', 'update', 'destroy', 'bulkDestroy', 'restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete', 'attach', 'detach', 'bulkDetach', 'attachable', 'associate', 'dissociate', 'bulkDissociate', 'associatable'];
 
     /**
      * The parent's relationship method name, v5's property. A relation manager without one cannot
@@ -114,7 +115,7 @@ abstract class RelationManager
      */
     protected static ?string $recordTitleAttribute = null;
 
-    /** The related model's label, as `Resource::$modelLabel` is to a resource. */
+    /** Deprecated: declare $modelLabel, which every noun the manager draws reads; this one only falls back. */
     protected static ?string $recordLabel = null;
 
     /**
@@ -123,7 +124,7 @@ abstract class RelationManager
      */
     protected static ?string $title = null;
 
-    /** The table's singular noun, v5's `$modelLabel`. Falls back to the record label. */
+    /** The related model's singular noun, v5's `$modelLabel`, as `Resource::$modelLabel` is to a resource. */
     protected static ?string $modelLabel = null;
 
     /**
@@ -867,7 +868,7 @@ abstract class RelationManager
             LikeTerm::foldsCaseInsensitively(static::$forceSearchCaseInsensitive, $related->getConnection()->getDriverName()),
         );
 
-        $query = static::modifyPickerQuery($query, $search);
+        $query = static::modifyRecordSelectOptionsQuery($query, $search);
 
         /** @var list<array{value: mixed, label: mixed}> $pairs */
         $pairs = $query
@@ -910,6 +911,18 @@ abstract class RelationManager
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
      */
+    public static function modifyRecordSelectOptionsQuery(Builder $query, string $search): Builder
+    {
+        return static::modifyPickerQuery($query, $search);
+    }
+
+    /**
+     * The earlier name of modifyRecordSelectOptionsQuery(), deprecated: an override of it is still
+     * honoured, and a new one belongs on modifyRecordSelectOptionsQuery().
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
     public static function modifyPickerQuery(Builder $query, string $search): Builder
     {
         return $query;
@@ -928,7 +941,7 @@ abstract class RelationManager
      */
     protected static function pickableQuery(Model $related): Builder
     {
-        return static::modifyPickerQuery($related->newQuery(), '');
+        return static::modifyRecordSelectOptionsQuery($related->newQuery(), '');
     }
 
     /** v5's `optionsLimit`, defaulted the same way the Select's is. */
@@ -992,8 +1005,10 @@ abstract class RelationManager
      * Every mutation route is bound whether or not an action points at it, since a declared action
      * lives on a table the manager cannot see. `except` names the ones an application draws no
      * action for and leaves unbound (the names in OPTIONAL_ROUTES); a name for the other
-     * relationship family is harmless. The four soft-delete routes (restore, forceDelete,
-     * bulkRestore, bulkForceDelete) bind only where the related model uses SoftDeletes.
+     * relationship family is harmless. A form request is asked for only where its route binds, so
+     * an attach only manager leaves out `store` and `update` and names neither. The four soft-delete
+     * routes (restore, forceDelete, bulkRestore, bulkForceDelete) bind only where the related model
+     * uses SoftDeletes.
      *
      * @param  class-string<resource>  $resource
      * @param  list<string>  $except
@@ -1002,10 +1017,16 @@ abstract class RelationManager
     {
         OmittedRoutes::assertKnown(static::class, $except, self::OPTIONAL_ROUTES);
 
-        // Fail fast at registration rather than at first submit. Both mutation routes always bind,
-        // so both requests are always required.
-        static::getStoreRequest();
-        static::getUpdateRequest();
+        // Fail fast at registration rather than at first submit, for each route that binds.
+        $binds = static fn (string $route): bool => ! in_array($route, $except, true);
+
+        if ($binds('store')) {
+            static::getStoreRequest();
+        }
+
+        if ($binds('update')) {
+            static::getUpdateRequest();
+        }
 
         $slug = $resource::getSlug();
         $relation = static::getSlug();
@@ -1027,8 +1048,10 @@ abstract class RelationManager
 
         Route::prefix(($prefix ?? $resource::getRoutePrefix())."/{record}/{$relation}")
             ->group(static function () use ($name, $manager, $resource, $except, $softDeletes): void {
-                Route::post('/', [RelationManagerController::class, 'store'])
-                    ->name("{$name}.store")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                if (! in_array('store', $except, true)) {
+                    Route::post('/', [RelationManagerController::class, 'store'])
+                        ->name("{$name}.store")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                }
 
                 // Before {child}, so the literal segment is not swallowed by a child keyed
                 // "bulk-destroy".
@@ -1072,8 +1095,10 @@ abstract class RelationManager
                 Route::get('/{child}', [RelationManagerController::class, 'show'])
                     ->name("{$name}.show")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
-                Route::put('/{child}', [RelationManagerController::class, 'update'])
-                    ->name("{$name}.update")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                if (! in_array('update', $except, true)) {
+                    Route::put('/{child}', [RelationManagerController::class, 'update'])
+                        ->name("{$name}.update")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                }
 
                 if (! in_array('destroy', $except, true)) {
                     Route::delete('/{child}', [RelationManagerController::class, 'destroy'])
@@ -1387,15 +1412,16 @@ abstract class RelationManager
     /**
      * The related model's label, derived as `Resource::getModelLabel()` derives its own: the
      * lowercased headline of the class basename.
+     *
+     * @deprecated Read getModelLabel().
      */
     public static function getRecordLabel(): string
     {
-        $model = static::$recordLabel;
+        return static::$recordLabel ?? self::derivedModelLabel();
+    }
 
-        if ($model !== null) {
-            return $model;
-        }
-
+    private static function derivedModelLabel(): string
+    {
         return Str::of(Str::singular(Str::headline(static::getRelationshipName())))
             ->lower()
             ->toString();
@@ -1429,7 +1455,7 @@ abstract class RelationManager
     /** The one noun every consumer of the manager's rows reads: headings, the empty state, notifications. */
     public static function getModelLabel(): string
     {
-        return static::$modelLabel ?? static::getRecordLabel();
+        return static::$modelLabel ?? static::$recordLabel ?? self::derivedModelLabel();
     }
 
     public static function getPluralModelLabel(): string
@@ -1619,6 +1645,16 @@ abstract class RelationManager
             ->requiresConfirmation()
             ->modalHeading(static::chrome('resources.dissociate_selected'))
             ->modalSubmitActionLabel(static::chrome('resources.dissociate')));
+    }
+
+    /**
+     * v5's DeleteAction pointed at this parent's destroy route.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function deleteAction(string $resource, Model $parent): Action
+    {
+        return self::writeAction(DeleteAction::make()->action(static::getUrl($resource, 'destroy', $parent)));
     }
 
     /**

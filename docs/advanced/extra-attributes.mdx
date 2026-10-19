@@ -134,7 +134,7 @@ Table::make('people')
     ->records([['_key' => '1', 'name' => 'Ada', 'avatar' => '/ada.png']]);
 ```
 
-Table bags resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException`. A table of layout columns draws no heading row and no table cell, so its columns refuse the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing.
+Table bags resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException`. A table of layout columns draws no heading row and no table cell, so its columns refuse the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, at the call for an array and when the table serializes for a closure's result, because the anchor's address is `recordUrl()`.
 
 ## Replacing and merging
 
@@ -210,10 +210,6 @@ TextInput::make('reference')
 
 Here the name is a literal and only the value comes from data. Never compute a name from anything a reader can influence: a reader who picks the name picks `onerror`, and no escaping helps.
 
-<Danger>
-A record link bag's `href` is followed as written, so a `javascript:` value in it runs when the link is clicked. Never build that value from reader input.
-</Danger>
-
 ## Method reference
 
 Every setter takes `array|Closure $attributes` and `bool $merge = false`, and returns the component.
@@ -228,4 +224,4 @@ Every setter takes `array|Closure $attributes` and `bool $merge = false`, and re
 - `extraImgAttributes(array|Closure $attributes, bool $merge = false)` Attributes on each image of an image column or entry.
 - `extraHeaderAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a column's or column group's heading cell.
 - `extraCellAttributes(array|Closure $attributes, bool $merge = false)` Attributes on every body cell of a column.
-- `extraRecordLinkAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the anchor that opens a record.
+- `extraRecordLinkAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the anchor that opens a record. An `href` key throws.

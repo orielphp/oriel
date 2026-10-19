@@ -38,6 +38,7 @@ final readonly class ReactiveContext
         public bool $reacts = true,
         public ?string $model = null,
         public array $mountedActions = [],
+        public bool $relationScoped = false,
     ) {}
 
     /**
@@ -61,12 +62,14 @@ final readonly class ReactiveContext
 
     /**
      * The same context for a subtree bound to another record: a relation container's children.
+     * Binding a record other than the current one marks the subtree `relationScoped`, and the mark
+     * stays on whatever is derived from it.
      *
      * @param  class-string<Model>|null  $model
      */
     public function withRecord(?Model $record, ?string $model = null): self
     {
-        return new self($this->state, $this->operation, $this->fieldAt, $record, $this->reacts, $model ?? $this->model, $this->mountedActions);
+        return new self($this->state, $this->operation, $this->fieldAt, $record, $this->reacts, $model ?? $this->model, $this->mountedActions, $this->relationScoped || $record !== $this->record);
     }
 
     /**

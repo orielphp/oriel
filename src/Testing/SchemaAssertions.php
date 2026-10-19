@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Testing;
 
 use Closure;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Envelope;
 use PHPUnit\Framework\Assert;
 
 /**
@@ -27,6 +30,9 @@ use PHPUnit\Framework\Assert;
  *
  * A `hidden` field is different and is found normally: it is on the wire and carries a value, it
  * simply draws nothing.
+ *
+ * Every method takes the schema as a serialized node, or as the Component, Envelope or Page that
+ * serializes to one, so a page test passes the page.
  */
 final class SchemaAssertions
 {
@@ -35,11 +41,13 @@ final class SchemaAssertions
      * identity is its `name` prop, also its rule key. v5 addresses by `key()`; here the name is
      * what a test, a validation message and an error bag all agree on.
      *
-     * @param  array<string, mixed>  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page  $schema
      * @return array<string, mixed>|null
      */
-    public static function schemaComponent(array $schema, string $name): ?array
+    public static function schemaComponent(array|Component|Envelope|Page $schema, string $name): ?array
     {
+        $schema = self::serialized($schema);
+
         if (self::nameOf($schema) === $name) {
             return $schema;
         }
@@ -62,11 +70,13 @@ final class SchemaAssertions
      * (its `$checkComponentUsing` closure answers about one component); a depth test asks which
      * types reached this far.
      *
-     * @param  array<string, mixed>  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page  $schema
      * @return list<array<string, mixed>>
      */
-    public static function schemaComponentsOfType(array $schema, string $type): array
+    public static function schemaComponentsOfType(array|Component|Envelope|Page $schema, string $type): array
     {
+        $schema = self::serialized($schema);
+
         $found = ($schema['type'] ?? null) === $type ? [$schema] : [];
 
         foreach (self::schemaSubtrees($schema) as $child) {
@@ -82,11 +92,13 @@ final class SchemaAssertions
      * the live Component; in both it keeps an existence assertion from being satisfied by the
      * wrong component.
      *
-     * @param  array<string, mixed>  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page  $schema
      * @param  (Closure(array<string, mixed>): bool)|null  $checkComponentUsing
      */
-    public static function assertSchemaComponentExists(array $schema, string $name, ?Closure $checkComponentUsing = null): void
+    public static function assertSchemaComponentExists(array|Component|Envelope|Page $schema, string $name, ?Closure $checkComponentUsing = null): void
     {
+        $schema = self::serialized($schema);
+
         $component = self::schemaComponent($schema, $name);
 
         Assert::assertNotNull(
@@ -112,9 +124,9 @@ final class SchemaAssertions
      * v5's `assertSchemaComponentDoesNotExist()`, which is also this wire's spelling of v5's
      * `assertSchemaComponentHidden()` (see the class docblock).
      *
-     * @param  array<string, mixed>  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page  $schema
      */
-    public static function assertSchemaComponentDoesNotExist(array $schema, string $name): void
+    public static function assertSchemaComponentDoesNotExist(array|Component|Envelope|Page $schema, string $name): void
     {
         Assert::assertNull(
             self::schemaComponent($schema, $name),
@@ -124,40 +136,61 @@ final class SchemaAssertions
 
     /**
      * v5's `assertSchemaStateSet()` and `assertFormSet()`, over the state the wire carries: each
-     * field's serialized `default`, which is what `getState()` returns server side. An expected
-     * `null` asserts the key is present and null; absence is
-     * `assertSchemaComponentDoesNotExist()`.
+     * field's serialized `default`, which is what `getState()` returns server side, compared with
+     * `assertEquals()` as v5 does. An expected `null` asserts the key is present and null; absence
+     * is `assertSchemaComponentDoesNotExist()`.
      *
-     * @param  array<string, mixed>  $schema
-     * @param  array<string, mixed>  $state
+     * v5's closure form receives the schema's raw state and returns the expected map. Here it
+     * receives every serialized default keyed by the name that addresses it, so a field with no
+     * default is absent from the map.
+     *
+     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Closure(array<string, mixed>): array<string, mixed>  $state
      */
-    public static function assertSchemaStateSet(array $schema, array $state): void
+    public static function assertSchemaStateSet(array|Component|Envelope|Page $schema, array|Closure $state): void
     {
-        foreach ($state as $name => $expected) {
-            $component = self::schemaComponent($schema, (string) $name);
+        $schema = self::serialized($schema);
 
-            Assert::assertNotNull(
-                $component,
-                sprintf('Failed asserting state for [%s]: no schema component of that name exists.', $name),
-            );
-
-            $props = is_array($component['props'] ?? null) ? $component['props'] : [];
-
-            Assert::assertSame(
-                $expected,
-                $props['default'] ?? null,
-                sprintf('Failed asserting that [%s] carries the expected state.', $name),
-            );
+        if ($state instanceof Closure) {
+            $state = $state(self::schemaState($schema));
         }
+
+        foreach ($state as $name => $expected) {
+            self::assertSchemaComponentStateSet($schema, (string) $name, $expected);
+        }
+    }
+
+    /**
+     * v5's `assertSchemaComponentStateSet()`: the component exists and its serialized `default`
+     * equals `$state`.
+     *
+     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     */
+    public static function assertSchemaComponentStateSet(array|Component|Envelope|Page $schema, string $name, mixed $state): void
+    {
+        $component = self::schemaComponent($schema, $name);
+
+        Assert::assertNotNull(
+            $component,
+            sprintf('Failed asserting state for [%s]: no schema component of that name exists.', $name),
+        );
+
+        $props = is_array($component['props'] ?? null) ? $component['props'] : [];
+
+        Assert::assertEquals(
+            $state,
+            $props['default'] ?? null,
+            sprintf('Failed asserting that [%s] carries the expected state.', $name),
+        );
     }
 
     /**
      * v5's `assertSchemaComponentStateNotSet()`: the component exists and its serialized `default`
      * differs from `$state`.
      *
-     * @param  array<string, mixed>  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page  $schema
      */
-    public static function assertSchemaComponentStateNotSet(array $schema, string $name, mixed $state): void
+    public static function assertSchemaComponentStateNotSet(array|Component|Envelope|Page $schema, string $name, mixed $state): void
     {
         $component = self::schemaComponent($schema, $name);
 
@@ -179,11 +212,13 @@ final class SchemaAssertions
      * Every addressable name beneath `$schema`, which makes a failed existence assertion
      * diagnosable.
      *
-     * @param  array<string, mixed>  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page  $schema
      * @return list<string>
      */
-    public static function schemaComponentNames(array $schema): array
+    public static function schemaComponentNames(array|Component|Envelope|Page $schema): array
     {
+        $schema = self::serialized($schema);
+
         $names = [];
 
         $name = self::nameOf($schema);
@@ -197,6 +232,41 @@ final class SchemaAssertions
         }
 
         return $names;
+    }
+
+    /**
+     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @return array<string, mixed>
+     */
+    private static function serialized(array|Component|Envelope|Page $schema): array
+    {
+        return match (true) {
+            $schema instanceof Component => $schema->toNode(),
+            $schema instanceof Page => $schema->envelope()->toArray()['schema'],
+            $schema instanceof Envelope => $schema->toArray()['schema'],
+            default => $schema,
+        };
+    }
+
+    /**
+     * Every serialized default beneath `$schema`, keyed by the name that addresses it.
+     *
+     * @param  array<string, mixed>  $schema
+     * @return array<string, mixed>
+     */
+    private static function schemaState(array $schema): array
+    {
+        $state = [];
+
+        foreach (self::schemaComponentNames($schema) as $name) {
+            $props = self::schemaComponent($schema, $name)['props'] ?? null;
+
+            if (is_array($props) && array_key_exists('default', $props)) {
+                $state[$name] = $props['default'];
+            }
+        }
+
+        return $state;
     }
 
     /**

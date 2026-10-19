@@ -121,7 +121,6 @@ use App\Models\Project;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
-use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\Table;
 
 class ProjectResource extends Resource
@@ -136,8 +135,7 @@ class ProjectResource extends Resource
                 TextColumn::make('name'),
             ])
             ->recordActions([
-                DeleteAction::make()
-                    ->action(str_replace('__KEY__', '{key}', static::routeUrl('destroy', ['record' => '__KEY__'])))
+                static::deleteAction()
                     ->visible(fn (Project $record): bool => PolicyCheck::allows('delete', $record)),
             ]);
     }

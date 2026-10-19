@@ -18,57 +18,51 @@ use Oriel\Oriel\Schema\Support\Countries;
  */
 final class Phone extends Field
 {
-    /** @var list<string>|null */
-    private ?array $countryCodes = null;
+    /** @var list<string>|Closure|null */
+    private array|Closure|null $countryCodes = null;
 
-    /** Also the tie-breaker for a shared dial code such as `+1`. */
-    public function defaultCountry(string $code): static
+    /** Also the tie-breaker for a shared dial code such as `+1`. A closure is checked when it resolves. */
+    public function defaultCountry(string|Closure $code): static
     {
-        $code = strtoupper($code);
-
-        if (Countries::dialCode($code) === null) {
-            throw new InvalidArgumentException(sprintf(
-                Countries::has($code)
-                    ? '"%s" has no country calling code of its own, so it cannot be a phone country.'
-                    : '"%s" is not an assigned ISO 3166-1 alpha-2 country code.',
-                $code,
-            ));
-        }
-
-        return $this->prop('defaultCountry', $code);
+        return $this->prop('defaultCountry', $code instanceof Closure ? $code : self::dialableCode($code));
     }
 
     /**
      * An unknown code, or one without a dial code, is refused rather than dropped.
      *
-     * @param  list<string>  $codes
+     * @param  list<string>|Closure  $codes
      */
-    public function countries(array $codes): static
+    public function countries(array|Closure $codes): static
     {
-        if ($codes === []) {
+        $this->countryCodes = $codes instanceof Closure ? $codes : self::dialableCodes($codes);
+
+        return $this;
+    }
+
+    private static function dialableCode(mixed $code): string
+    {
+        $code = is_string($code) ? strtoupper($code) : $code;
+
+        if (! is_string($code) || Countries::dialCode($code) === null) {
+            throw new InvalidArgumentException(sprintf(
+                is_string($code) && Countries::has($code)
+                    ? '"%s" has no country calling code of its own, so it cannot be a phone country.'
+                    : '"%s" is not an assigned ISO 3166-1 alpha-2 country code.',
+                is_string($code) ? $code : get_debug_type($code),
+            ));
+        }
+
+        return $code;
+    }
+
+    /** @return list<string> */
+    private static function dialableCodes(mixed $codes): array
+    {
+        if (! is_array($codes) || $codes === []) {
             throw new InvalidArgumentException('A phone field needs at least one country to pick from.');
         }
 
-        $normalized = [];
-
-        foreach ($codes as $code) {
-            $code = strtoupper($code);
-
-            if (Countries::dialCode($code) === null) {
-                throw new InvalidArgumentException(sprintf(
-                    Countries::has($code)
-                        ? '"%s" has no country calling code of its own, so it cannot be a phone country.'
-                        : '"%s" is not an assigned ISO 3166-1 alpha-2 country code.',
-                    $code,
-                ));
-            }
-
-            $normalized[] = $code;
-        }
-
-        $this->countryCodes = array_values(array_unique($normalized));
-
-        return $this;
+        return array_values(array_unique(array_map(self::dialableCode(...), $codes)));
     }
 
     /** Canonical E.164; anything else is refused at construction, since a default is authored code. */
@@ -96,6 +90,16 @@ final class Phone extends Field
         }
     }
 
+    /**
+     * The renderer writes `+`, the dial code and the digits the reader typed, or nothing.
+     *
+     * @return list<mixed>
+     */
+    protected function derivedFormatRules(): array
+    {
+        return ['regex:/^\+[0-9]+$/'];
+    }
+
     protected function type(): string
     {
         return 'phone';
@@ -108,7 +112,9 @@ final class Phone extends Field
      */
     protected function resolveProps(): array
     {
-        $codes = $this->countryCodes ?? Countries::dialableCodes();
+        $codes = $this->countryCodes instanceof Closure
+            ? self::dialableCodes($this->evaluate($this->countryCodes, $this->evaluationBag()))
+            : $this->countryCodes ?? Countries::dialableCodes();
         $labels = Countries::only($codes);
 
         $countries = [];
@@ -117,6 +123,12 @@ final class Phone extends Field
             $countries[] = ['value' => $code, 'label' => $label, 'dial' => Countries::dialCode($code)];
         }
 
-        return parent::resolveProps() + ['countries' => $countries];
+        $props = parent::resolveProps();
+
+        if (array_key_exists('defaultCountry', $props)) {
+            $props['defaultCountry'] = self::dialableCode($props['defaultCountry']);
+        }
+
+        return $props + ['countries' => $countries];
     }
 }

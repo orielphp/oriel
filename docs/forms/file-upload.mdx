@@ -74,6 +74,33 @@ Route::post('contracts/upload', ContractUploadController::class)
 
 A file the endpoint rejects is reported beside that file, and the rest of the field keeps working. It does not land in the form's error bag.
 
+### Validating against the field
+
+When the endpoint can build the same field the page draws, `validateUpload()` checks the file against what the field declares: `acceptedFileTypes()` (or `image()`), `maxSize()`, `minSize()` and `imageAspectRatio()`. It returns the file, or throws a `ValidationException` keyed `file`.
+
+```php app/Http/Controllers/ContractUploadController.php
+namespace App\Http\Controllers;
+
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Uploads\Upload;
+
+class ContractUploadController extends Controller
+{
+    public function __invoke(Request $request): JsonResponse
+    {
+        $file = FileUpload::make('contract')
+            ->uploadUrl('/contracts/upload')
+            ->acceptedFileTypes(['application/pdf'])
+            ->maxSize(2048)
+            ->validateUpload($request);
+
+        return response()->json(Upload::receive($file, 'contract')->toArray());
+    }
+}
+```
+
 ## Configuring the temporary store
 
 Files wait in a temporary location between the upload and the save. The `uploads` block of `config/oriel.php` controls it:
@@ -95,7 +122,7 @@ Schedule::command('oriel:prune-uploads')->hourly();
 
 ## Validating the token
 
-Two places validate, and they check different things. The endpoint validates the file. Your form request validates the token with `SignedUpload`, which checks that your server issued it, that it has not expired and that it belongs to this field. An empty value passes, so `required` decides whether the upload is optional. Do not put `file` or `mimes` on the field's key in the form request: the submitted value is a string, so those rules fail on every submit. See [validation](/forms/validation#validating-uploads) for the rules.
+Two places validate, and they check different things. The endpoint validates the file. Your form request validates the token with `SignedUpload`, which checks that your server issued it, that it has not expired and that it belongs to this field. An empty value passes, so `required` decides whether the upload is optional. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives `SignedUpload`, and on a multiple field `array`, `min:` and `max:` from `minFiles()` and `maxFiles()`; a hand written request declares them as below. Do not put `file` or `mimes` on the field's key in the form request: the submitted value is a string, so those rules fail on every submit. See [validation](/forms/validation#validating-uploads) for the rules.
 
 ```php app/Http/Requests/ContractRequest.php
 namespace App\Http\Requests;
@@ -195,7 +222,7 @@ FileUpload::make('brief')
     ->maxSize(2048)
 ```
 
-The type limits narrow the file picker, and all of them refuse a file in the browser before any request is made. That is a courtesy to the reader, not enforcement. Your upload endpoint must apply the same limits.
+The type limits narrow the file picker, and all of them refuse a file in the browser before any request is made. That is a courtesy to the reader, not enforcement. Your upload endpoint must apply the same limits, which [`validateUpload()`](#validating-against-the-field) does for you.
 
 ## Previewing, opening and downloading files
 
@@ -337,13 +364,14 @@ Setters that choose where and under what name a file is stored throw when called
 - `uploadUrl(string|Closure $url)` The app route that receives each file. Required.
 - `multiple(bool|Closure $condition = true)` Accept several files, held as an array of tokens.
 - `maxFiles(int|Closure $count)` Most files allowed. Multiple fields only.
-- `minFiles(int|Closure $count)` Sent to the browser but not enforced there. Multiple fields only.
+- `minFiles(int|Closure $count)` Fewest files; adds `min:` under composition, not enforced in the browser. Multiple fields only.
 - `acceptedFileTypes(array|Closure $types)` MIME types the picker and the browser check accept.
 - `image(bool|Closure $condition = true)` Accept only images.
 - `maxSize(int|Closure $kilobytes)` Largest file, in kilobytes.
 - `minSize(int|Closure $kilobytes)` Smallest file, in kilobytes.
-- `disk(string $disk)` Disk the stored files live on, so a record's files show when editing.
-- `visibility(string $visibility)` `public` (default) or `private`, which builds signed URLs.
+- `disk(string|Closure $disk)` Disk the stored files live on, so a record's files show when editing.
+- `validateUpload(Request $request, string $key = 'file')` In your upload endpoint, check the file against the declared limits and return it.
+- `visibility(string|Closure $visibility)` `public` (default) or `private`, which builds signed URLs.
 - `files(array $files)` Descriptors for files the app locates itself.
 - `placeholder(string|Closure $placeholder)` Replaces the drop zone's main line.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the file input.
@@ -373,7 +401,7 @@ Setters that choose where and under what name a file is stored throw when called
 - `confirmSvgEditing(bool|Closure $condition = true)` Ask before saving an edited SVG as a PNG.
 - `automaticallyOpenImageEditorForAspectRatio(bool|Closure $condition = true)` Open the editor for an image of the wrong shape.
 - `imageEditorAspectRatioOptions(array|Closure $ratios)` Ratios the dialog offers, with `null` for none.
-- `imageEditorMode(int $mode)` Cropper view mode: 1, 2 or 3.
+- `imageEditorMode(int|Closure $mode)` Cropper view mode: 1, 2 or 3.
 - `imageEditorEmptyFillColor(string|Closure|null $color)` Color for areas the image does not cover.
 - `imageEditorViewportWidth(int|Closure|null $width)` Width part of the crop box's starting aspect ratio.
 - `imageEditorViewportHeight(int|Closure|null $height)` Height part of the crop box's starting aspect ratio.

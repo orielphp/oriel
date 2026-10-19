@@ -11,47 +11,59 @@ use Oriel\Oriel\Schema\Enums\IconSize;
 /**
  * Renders a value as an icon, shared by IconColumn and IconEntry. Boolean mode is the default: a
  * truthy state renders the true icon in the true colour and a falsy one the false icon in the
- * false colour, v5's defaults. icon() switches to by-state mode. Every cell carries a `label`, the
- * accessible text for what the icon means.
+ * false colour, v5's defaults, and a null state draws nothing. icon() switches to by-state mode,
+ * and a color() that resolves wins over the boolean colours, as in v5. Every cell carries a
+ * `label`, the accessible text for what the icon means.
  */
 trait HasIconDisplay
 {
-    protected ?Closure $icon = null;
+    protected string|Closure|null $icon = null;
 
     protected string|Closure|null $color = null;
 
-    protected ?string $size = null;
+    protected bool|Closure $isBoolean = true;
 
-    protected string $trueIcon = 'circle-check';
+    protected IconSize|string|Closure|null $size = null;
 
-    protected string $falseIcon = 'circle-x';
+    protected string|Closure $trueIcon = 'circle-check';
 
-    protected string $trueColor = 'success';
+    protected string|Closure $falseIcon = 'circle-x';
 
-    protected string $falseColor = 'danger';
+    protected string|Closure $trueColor = 'success';
+
+    protected string|Closure $falseColor = 'danger';
 
     /**
-     * Boolean mode is the default; this exists for parity and to re-enable it after icon() was
-     * set.
+     * Boolean mode is the default. A literal true also re-enables it after icon() was set, and
+     * `false` leaves a column with no icon() drawing nothing, as in v5. A Closure is asked per
+     * cell with `state`, `record` and the column, and never clears an icon() that was set.
      */
-    public function boolean(bool $condition = true): static
+    public function boolean(bool|Closure $condition = true): static
     {
-        if ($condition) {
+        $this->isBoolean = $condition;
+
+        if ($condition === true) {
             $this->icon = null;
         }
 
         return $this;
     }
 
-    /** Resolves the icon name from the state (by-state mode). Overrides boolean mode. */
-    public function icon(Closure $icon): static
+    /**
+     * The icon name, for every row when a string and from the state when a Closure (by-state
+     * mode). Overrides boolean mode.
+     */
+    public function icon(string|Closure $icon): static
     {
         $this->icon = $icon;
 
         return $this;
     }
 
-    /** The icon colour in by-state mode. Boolean mode uses trueColor and falseColor instead. */
+    /**
+     * The icon colour. A colour that resolves wins over trueColor and falseColor in boolean mode
+     * too, as in v5.
+     */
     public function color(string|Closure|null $color): static
     {
         $this->color = $color;
@@ -65,9 +77,13 @@ trait HasIconDisplay
      * default. v5 passes an unrecognised string through as a raw CSS size, which this renderer
      * cannot honour.
      */
-    public function size(IconSize|string|null $size): static
+    public function size(IconSize|string|Closure|null $size): static
     {
-        $this->size = $size === null ? null : self::iconSizeValue($size);
+        if (! $size instanceof Closure && $size !== null) {
+            self::iconSizeValue($size);
+        }
+
+        $this->size = $size;
 
         return $this;
     }
@@ -92,28 +108,28 @@ trait HasIconDisplay
         return $case->value;
     }
 
-    public function trueIcon(string $icon): static
+    public function trueIcon(string|Closure $icon): static
     {
         $this->trueIcon = $icon;
 
         return $this;
     }
 
-    public function falseIcon(string $icon): static
+    public function falseIcon(string|Closure $icon): static
     {
         $this->falseIcon = $icon;
 
         return $this;
     }
 
-    public function trueColor(string $color): static
+    public function trueColor(string|Closure $color): static
     {
         $this->trueColor = $color;
 
         return $this;
     }
 
-    public function falseColor(string $color): static
+    public function falseColor(string|Closure $color): static
     {
         $this->falseColor = $color;
 
@@ -127,22 +143,37 @@ trait HasIconDisplay
      */
     protected function iconDisplayProps(): array
     {
-        return $this->size === null ? [] : ['size' => $this->size];
+        $size = $this->evaluate($this->size);
+
+        return $size instanceof IconSize || is_string($size) ? ['size' => self::iconSizeValue($size)] : [];
     }
 
     protected function serializeIconCell(mixed $value, mixed $record = null): mixed
     {
         if ($this->icon !== null) {
-            $icon = $this->stringOrNull($this->evaluateForRecord($this->icon, $value, $record)) ?? '';
-            $color = $this->resolveByStateColor($value, $record);
-            $label = $this->iconStateLabel($value);
-        } else {
-            $truthy = (bool) $value;
-            $icon = $truthy ? $this->trueIcon : $this->falseIcon;
-            $color = $truthy ? $this->trueColor : $this->falseColor;
-            $label = $this->iconBooleanLabel($truthy);
+            return $this->iconCell(
+                $this->stringOrNull($this->evaluateForCell($this->icon, $value, $record)) ?? '',
+                $this->resolveIconColor($value, $record),
+                $this->iconStateLabel($value),
+            );
         }
 
+        if ($value === null || ! $this->isBooleanCell($value, $record)) {
+            return null;
+        }
+
+        $truthy = (bool) $value;
+
+        return $this->iconCell(
+            $this->stringOrNull($this->evaluateForCell($truthy ? $this->trueIcon : $this->falseIcon, $value, $record)) ?? '',
+            $this->resolveIconColor($value, $record) ?? $this->stringOrNull($this->evaluateForCell($truthy ? $this->trueColor : $this->falseColor, $value, $record)),
+            $this->iconBooleanLabel($truthy),
+        );
+    }
+
+    /** @return array{icon: string, color?: string, label: string} */
+    private function iconCell(string $icon, ?string $color, string $label): array
+    {
         $cell = ['icon' => $icon];
 
         if ($color !== null && $color !== '') {
@@ -154,17 +185,21 @@ trait HasIconDisplay
         return $cell;
     }
 
-    private function resolveByStateColor(mixed $value, mixed $record): ?string
+    private function isBooleanCell(mixed $value, mixed $record): bool
     {
-        if ($this->color === null) {
-            return null;
-        }
+        return (bool) $this->evaluateForCell($this->isBoolean, $value, $record);
+    }
 
-        $color = $this->color instanceof Closure
-            ? $this->evaluateForRecord($this->color, $value, $record)
-            : $this->color;
+    private function evaluateForCell(mixed $setting, mixed $value, mixed $record): mixed
+    {
+        return $this->evaluate($setting, $this->displayInjections($value, $record));
+    }
 
-        return $this->stringOrNull($color);
+    private function resolveIconColor(mixed $value, mixed $record): ?string
+    {
+        $color = $this->stringOrNull($this->evaluateForCell($this->color, $value, $record));
+
+        return $color === '' ? null : $color;
     }
 
     private function iconStateLabel(mixed $value): string

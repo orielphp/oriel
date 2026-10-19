@@ -110,15 +110,12 @@ it('builds a select over every country, carrying no node type of its own', funct
         ->and($node['props']['options'])->toHaveCount(249);
 });
 
-it('sets the options and nothing else, so every Select lever still answers', function () {
-    // The factory does not pre-set searchable: propUnless() omits a default-valued prop rather
-    // than unsetting a stored one, so a pre-set lever could not be turned off again.
-    expect(Country::make('country')->toNode()['props'])->toBe([
-        'name' => 'country',
-        'options' => Country::make('country')->toNode()['props']['options'],
-    ])
-        ->and(Country::make('country')->searchable()->toNode()['props']['searchable'])->toBeTrue()
-        ->and(Country::make('country')->searchable(false)->toNode()['props'])->not->toHaveKey('searchable');
+it('is searchable by default, and searchable(false) turns it off, since propUnless() unsets a stored prop', function () {
+    // The positive control and the suppression on the same factory: the default carries the flag,
+    // and the author's opt out removes it rather than leaving a stored true behind.
+    expect(Country::make('country')->toNode()['props'])->toHaveKey('searchable', true)
+        ->and(Country::make('country')->searchable(false)->toNode()['props'])->not->toHaveKey('searchable')
+        ->and(Country::make('country')->searchable(false)->searchable()->toNode()['props']['searchable'])->toBeTrue();
 });
 
 it('emits option values as uppercase ISO codes with localized labels', function () {

@@ -38,7 +38,8 @@ use ReflectionMethod;
  * dehydrated(false) or an ownRules() entry of ['exclude'].
  *
  * Do not declare rules(), attributes() or messages() on the request: a class method overrides a
- * trait's and would bypass composition. The form is built once per request with the posted body as
+ * trait's and would bypass composition. A Precognition request that reached the request without
+ * the HandlePrecognitiveRequests middleware is refused. The form is built once per request with the posted body as
  * its state, so do not reuse it to render.
  */
 trait ComposesSchemaValidation
@@ -125,6 +126,12 @@ trait ComposesSchemaValidation
         // class as its declaring class, so the file is what tells them apart.
         if (new ReflectionMethod($this, 'rules')->getFileName() !== __FILE__) {
             throw new LogicException(sprintf('%s declares its own rules(), which bypasses the composed schema rules silently. Put the request\'s own rules in ownRules() instead.', static::class));
+        }
+
+        // Without the middleware a live check validates in full and then runs the controller as a
+        // submission. Oriel's own write routes mark the request through Precognition::answer().
+        if ($this->isAttemptingPrecognition() && ! $this->isPrecognitive()) {
+            throw new LogicException(sprintf('%s received a Precognition request on a route without HandlePrecognitiveRequests, so the controller would run it as an ordinary submission. Add the middleware to the route the form submits to.', static::class));
         }
 
         return $this->composedSchema ??= $this->schema()->adoptRequestContext($this);

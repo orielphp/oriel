@@ -123,6 +123,7 @@ FusedGroup::make([
 - `helperText(string|Closure|null $text)` Text under the group, above its error.
 - `columns(int|array $columns = 2)` Columns for the members. One row per member by default.
 - `disabled(bool|Closure $condition = true)` Disable every member.
+- `disabledOn(Operation|string|array $operations)` Disable every member on these operations.
 - `aboveLabel(array $components)`, `belowLabel(array $components)`, `beforeLabel(array $components)`, `afterLabel(array $components)` Extra content around the label.
 - `aboveContent(array $components)`, `belowContent(array $components)`, `beforeContent(array $components)`, `afterContent(array $components)` Extra content around the control.
 - `aboveErrorMessage(array $components)`, `belowErrorMessage(array $components)` Extra content around the error message.

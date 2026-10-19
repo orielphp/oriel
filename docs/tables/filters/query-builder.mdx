@@ -430,10 +430,10 @@ The value your closure receives is a `RuleTree` that has already passed every ch
 
 - `make(?string $name = null)` Create the filter. The name defaults to `queryBuilder`.
 - `constraints(array $constraints)` The constraints a reader may ask about.
-- `maxRules(int $count)` Most rules a query may hold, 25 by default.
-- `maxNestingDepth(int $depth)` Deepest level of nested groups, 3 by default. `1` allows no OR groups.
-- `constraintPickerColumns(int|array $columns = 2)` Columns in the attribute picker; an array maps breakpoints to counts.
-- `constraintPickerWidth(Width $width)` Width of the attribute picker.
+- `maxRules(int|Closure $count)` Most rules a query may hold, 25 by default.
+- `maxNestingDepth(int|Closure $depth)` Deepest level of nested groups, 3 by default. `1` allows no OR groups.
+- `constraintPickerColumns(int|array|Closure $columns = 2)` Columns in the attribute picker; an array maps breakpoints to counts.
+- `constraintPickerWidth(Width|Closure $width)` Width of the attribute picker.
 
 Every filter also accepts the methods in [the filters overview](/tables/filters/overview), such as `label()`.
 

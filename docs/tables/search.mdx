@@ -133,7 +133,7 @@ Table::make('notifications')
   <img className="hidden dark:block" src="/images/tables/search/placeholder-dark.png" alt="Table search box with the placeholder Find a notification" />
 </Frame>
 
-`searchDebounce()` sets how long the table waits after a keystroke before it searches, in milliseconds. It waits 400 by default. Raise it for an expensive query and lower it for a small table. A negative value throws an `InvalidArgumentException`.
+`searchDebounce()` sets how long the table waits after a keystroke before it searches. It takes milliseconds or a duration string such as `'800ms'` or `'1s'`, and waits 400 milliseconds by default. Raise it for an expensive query and lower it for a small table. A negative value or a string that is not a duration throws an `InvalidArgumentException`.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -266,9 +266,9 @@ A term of more than 50 words returns a 413 response. Quoted phrases are not supp
 
 - `searchable(bool|array $condition = true)` Forces the global search box on or off, or adds extra search targets.
 - `searchUsing(?Closure $callback)` Replaces the global search with a closure.
-- `splitSearchTerms(bool $condition = true)` Matches each word separately, or the whole term as one string.
+- `splitSearchTerms(bool|Closure $condition = true)` Matches each word separately, or the whole term as one string.
 - `searchPlaceholder(string|Closure|null $placeholder)` Sets the search box's placeholder and accessible name.
-- `searchDebounce(int|Closure|null $milliseconds)` Sets how long the table waits after a keystroke.
+- `searchDebounce(int|string|Closure|null $debounce)` Sets how long the table waits after a keystroke.
 - `searchOnBlur(bool|Closure $condition = true)` Searches when the reader leaves the box or presses Enter.
 
 ### Column

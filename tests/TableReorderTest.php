@@ -241,7 +241,7 @@ it('leaves the positions of rows the reader never saw exactly where they were', 
 it('hands the largest value to the first row when the sequence runs descending', function () {
     $table = Table::make('rows')
         ->query(SortedRow::query())
-        ->reorderable('position', 'desc')
+        ->reorderable('position', direction: 'desc')
         ->reorderUsing('/rows/reorder')
         ->columns([TextColumn::make('name')]);
 
@@ -341,7 +341,7 @@ it('refuses a sequence column that is not a plain identifier', function () {
 });
 
 it('refuses a direction that is neither asc nor desc', function () {
-    expect(fn () => Table::make('rows')->reorderable('position', 'sideways'))
+    expect(fn () => Table::make('rows')->reorderable('position', direction: 'sideways'))
         ->toThrow(InvalidArgumentException::class, 'not one of asc, desc');
 });
 

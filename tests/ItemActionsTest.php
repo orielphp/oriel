@@ -115,6 +115,17 @@ it('reads nothing when the request came from no item', function () {
     expect(MountedItem::fromRequest(Request::create('/', 'POST'), membersRepeater()))->toBeNull();
 });
 
+it('refuses a request with no item where the route is only reached from one, and reads the item when it is there', function () {
+    try {
+        MountedItem::fromRequestOrFail(Request::create('/', 'POST'), membersRepeater());
+        $this->fail('A request with no item was accepted.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toBe([MountedItem::REQUEST_KEY => [__('oriel::actions.item_malformed')]]);
+    }
+
+    expect(MountedItem::fromRequestOrFail(itemRequest('members', 1, [['email' => 'a@b.c'], ['email' => 'd@e.f']]), membersRepeater())->getIndex())->toBe(1);
+});
+
 it('refuses a payload that names another field, a row that is not there, or rows that are not a list', function (mixed $payload) {
     $request = Request::create('/', 'POST', [MountedItem::REQUEST_KEY => $payload]);
 

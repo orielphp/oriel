@@ -52,8 +52,8 @@ final class Range extends Summarizer
             return null;
         }
 
-        $lowText = $this->prefix.$this->formatValue($low ?? $high).$this->suffix;
-        $highText = $this->prefix.$this->formatValue($high ?? $low).$this->suffix;
+        $lowText = $this->prefixText().$this->formatValue($low ?? $high).$this->suffixText();
+        $highText = $this->prefixText().$this->formatValue($high ?? $low).$this->suffixText();
 
         return $lowText === $highText ? $lowText : $lowText.' - '.$highText;
     }

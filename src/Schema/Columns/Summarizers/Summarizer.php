@@ -34,23 +34,23 @@ class Summarizer
     use Configurable;
     use EvaluatesClosures;
 
-    protected ?string $label = null;
+    protected string|Closure|null $label = null;
 
     protected ?Closure $using = null;
 
     protected bool $isNumeric = false;
 
-    protected ?int $decimalPlaces = null;
+    protected int|Closure|null $decimalPlaces = null;
 
-    protected ?string $currency = null;
+    protected string|Closure|null $currency = null;
 
-    protected ?string $locale = null;
+    protected string|Closure|null $locale = null;
 
-    protected int $divideBy = 0;
+    protected int|Closure $divideBy = 0;
 
-    protected ?string $prefix = null;
+    protected string|Closure|null $prefix = null;
 
-    protected ?string $suffix = null;
+    protected string|Closure|null $suffix = null;
 
     final public function __construct() {}
 
@@ -69,7 +69,7 @@ class Summarizer
      */
     protected function setUp(): void {}
 
-    public function label(string $label): static
+    public function label(string|Closure $label): static
     {
         $this->label = $label;
 
@@ -82,7 +82,9 @@ class Summarizer
      */
     public function getLabel(): ?string
     {
-        return $this->label;
+        $label = $this->evaluate($this->label);
+
+        return is_string($label) ? $label : null;
     }
 
     /**
@@ -106,8 +108,12 @@ class Summarizer
         return $this->using !== null;
     }
 
-    /** Formats the value through Number::format, as v5's numeric() does. */
-    public function numeric(?int $decimalPlaces = null, ?string $locale = null): static
+    /**
+     * Formats the value through Number::format, as v5's numeric() does. Every argument may be a
+     * Closure, resolved when the summary is formatted; a summary has no record, so a closure asking
+     * for one is refused by the evaluator.
+     */
+    public function numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null): static
     {
         $this->isNumeric = true;
         $this->decimalPlaces = $decimalPlaces;
@@ -123,7 +129,7 @@ class Summarizer
      * divideBy, locale, decimalPlaces), identical on the column and the summarizer, so a
      * positional decimal count must be named: `money('USD', 0, decimalPlaces: 2)`.
      */
-    public function money(string $currency = 'USD', int $divideBy = 0, ?string $locale = null, ?int $decimalPlaces = null): static
+    public function money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null): static
     {
         $this->isNumeric = false;
         $this->currency = $currency;
@@ -134,14 +140,14 @@ class Summarizer
         return $this;
     }
 
-    public function prefix(?string $prefix): static
+    public function prefix(string|Closure|null $prefix): static
     {
         $this->prefix = $prefix;
 
         return $this;
     }
 
-    public function suffix(?string $suffix): static
+    public function suffix(string|Closure|null $suffix): static
     {
         $this->suffix = $suffix;
 
@@ -233,11 +239,30 @@ class Summarizer
             return null;
         }
 
-        return $this->prefix.$this->formatValue($value).$this->suffix;
+        return $this->prefixText().$this->formatValue($value).$this->suffixText();
+    }
+
+    protected function prefixText(): string
+    {
+        $prefix = $this->evaluate($this->prefix);
+
+        return is_string($prefix) ? $prefix : '';
+    }
+
+    protected function suffixText(): string
+    {
+        $suffix = $this->evaluate($this->suffix);
+
+        return is_string($suffix) ? $suffix : '';
     }
 
     protected function formatValue(mixed $value): string
     {
+        $places = $this->evaluate($this->decimalPlaces);
+        $places = is_int($places) ? $places : null;
+        $locale = $this->evaluate($this->locale);
+        $locale = is_string($locale) ? $locale : null;
+
         if ($this->currency !== null) {
             $number = $this->toFloat($value);
 
@@ -245,11 +270,15 @@ class Summarizer
                 return $this->toString($value);
             }
 
-            if ($this->divideBy > 0) {
-                $number /= $this->divideBy;
+            $divisor = $this->evaluate($this->divideBy);
+
+            if (is_int($divisor) && $divisor > 0) {
+                $number /= $divisor;
             }
 
-            return (string) Number::currency($number, $this->currency, $this->locale, $this->decimalPlaces);
+            $currency = $this->evaluate($this->currency);
+
+            return (string) Number::currency($number, is_string($currency) && $currency !== '' ? $currency : 'USD', $locale, $places);
         }
 
         if ($this->isNumeric) {
@@ -259,7 +288,7 @@ class Summarizer
                 return $this->toString($value);
             }
 
-            return (string) Number::format($number, $this->decimalPlaces, locale: $this->locale);
+            return (string) Number::format($number, $places, locale: $locale);
         }
 
         return $this->toString($value);

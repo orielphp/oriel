@@ -33,8 +33,15 @@ trait CanBeMounted
 {
     private ?Closure $mountUsing = null;
 
+    /** What the closure returns is ignored, so one declaring a return type other than void is refused. */
     public function mountUsing(?Closure $callback): static
     {
+        $returns = $callback === null ? null : new ReflectionFunction($callback)->getReturnType();
+
+        if ($returns !== null && ! ($returns instanceof ReflectionNamedType && in_array($returns->getName(), ['void', 'never', 'null'], true))) {
+            throw new LogicException(sprintf('The mountUsing() closure declares a %s return, and a mount\'s return value is ignored. Drop the return type or declare it void; a modal\'s data comes from prefill() or fillForm(), or from fillData() in a handler.', $returns));
+        }
+
         $this->mountUsing = $callback;
 
         return $this;
@@ -149,7 +156,7 @@ trait CanBeMounted
         }
 
         if ($this->prefill !== null) {
-            throw new LogicException(sprintf('The action "%s" declares both mountUsing() and prefill(). v5\'s fillForm() is itself a mountUsing(), so one replaces the other; keep one.', $label));
+            throw new LogicException(sprintf('The action "%s" declares both mountUsing() and prefill() or fillForm(). v5\'s fillForm() is itself a mountUsing(), so one replaces the other; keep one.', $label));
         }
 
         // Checked the way the evaluator resolves a parameter, so a closure that builds runs: by

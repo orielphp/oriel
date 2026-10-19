@@ -26,8 +26,7 @@ class RestoreAction extends Action
             ->method('put')
             ->color('gray')
             ->requiresConfirmation()
-            // v5's predicate: only a trashed record. It rides the row, since a row action
-            // serializes once per table.
-            ->visibleForRecord(static fn (mixed $record): bool => SoftDeleteState::isTrashed($record));
+            // v5's predicate: only a trashed record, asked per row and against a record page's own.
+            ->visible(static fn (mixed $record): bool => SoftDeleteState::isTrashed($record));
     }
 }

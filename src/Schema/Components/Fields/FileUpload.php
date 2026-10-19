@@ -5,9 +5,15 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
+use Oriel\Oriel\Uploads\Rules\SignedUpload;
 use Oriel\Oriel\Uploads\Upload;
 use Oriel\Oriel\Uploads\UploadDescriptor;
 
@@ -29,6 +35,8 @@ final class FileUpload extends Field
     private const RESIZE_MODES = ['cover', 'contain', 'force'];
 
     private const EDITOR_VIEWPORT_PARENT_WIDTH = 360;
+
+    private ?string $uploadBinding = null;
 
     /**
      * Required: without an endpoint the field cannot do its one job, so serialization fails. The
@@ -275,13 +283,18 @@ final class FileUpload extends Field
         return $this->propUnlessResolved('imageEditorViewportHeight', $height, null);
     }
 
-    public function imageEditorMode(int $mode): static
+    public function imageEditorMode(int|Closure $mode): static
+    {
+        return $this->propUnlessResolved('imageEditorMode', $mode instanceof Closure ? $mode : self::knownEditorMode($mode), 1);
+    }
+
+    private static function knownEditorMode(mixed $mode): int
     {
         if (! in_array($mode, [1, 2, 3], true)) {
-            throw new InvalidArgumentException("The file upload editor mode must be either 1, 2 or 3. [{$mode}] given, which is unsupported. Mode 0 is not supported, as it does not allow configuration via manual inputs.");
+            throw new InvalidArgumentException('The file upload editor mode must be either 1, 2 or 3. ['.(is_int($mode) ? $mode : get_debug_type($mode)).'] given, which is unsupported. Mode 0 is not supported, as it does not allow configuration via manual inputs.');
         }
 
-        return $this->propUnless('imageEditorMode', $mode, 1);
+        return $mode;
     }
 
     public function imageEditorEmptyFillColor(string|Closure|null $color): static
@@ -415,22 +428,136 @@ final class FileUpload extends Field
     }
 
     /** A display concern: where a claimed file lands is the application's claim handler's decision. */
-    public function disk(string $disk): static
+    public function disk(string|Closure $disk): static
     {
         return $this->prop('disk', $disk);
+    }
+
+    /**
+     * The upload boundary: the application's endpoint hands over the request and gets back the file
+     * to pass to Upload::receive(), checked against what this field declares (acceptedFileTypes()
+     * or image(), maxSize(), minSize(), imageAspectRatio()). The wire copies are only an
+     * affordance; these are the checks.
+     *
+     * @throws ValidationException
+     */
+    public function validateUpload(Request $request, string $key = 'file'): UploadedFile
+    {
+        $file = $request->file($key);
+
+        if (! $file instanceof UploadedFile) {
+            throw ValidationException::withMessages([$key => [__('validation.required', ['attribute' => $key])]]);
+        }
+
+        $bag = $this->evaluationBag();
+        $rules = ['file'];
+        $types = $this->evaluate($this->propValue('acceptedFileTypes'), $bag);
+        $types = is_array($types) ? array_values(array_filter($types, is_string(...))) : [];
+
+        if ($types === [] && $this->evaluate($this->propValue('image'), $bag) === true) {
+            $types = ['image/*'];
+        }
+
+        if ($types !== []) {
+            $rules[] = 'mimetypes:'.implode(',', $types);
+        }
+
+        foreach (['maxSize' => 'max', 'minSize' => 'min'] as $prop => $rule) {
+            $kilobytes = $this->evaluate($this->propValue($prop), $bag);
+
+            if (is_int($kilobytes)) {
+                $rules[] = $rule.':'.$kilobytes;
+            }
+        }
+
+        $ratios = $this->ratios($this->evaluate($this->propValue('imageAspectRatio'), $bag));
+
+        if ($ratios !== []) {
+            $rules[] = static function (string $attribute, mixed $value, Closure $fail) use ($ratios): void {
+                foreach ($ratios as $ratio) {
+                    [$width, $height] = array_map(floatval(...), explode(':', $ratio));
+
+                    if (Validator::make([$attribute => $value], [$attribute => [Rule::dimensions()->ratio($width / $height)]])->passes()) {
+                        return;
+                    }
+                }
+
+                $fail('validation.dimensions')->translate();
+            };
+        }
+
+        Validator::validate([$key => $file], [$key => $rules]);
+
+        return $file;
+    }
+
+    /**
+     * What the renderer submits: a token, or a list of them under multiple().
+     *
+     * @return list<mixed>
+     */
+    protected function derivedShapeRules(): array
+    {
+        if (! $this->isMultiple()) {
+            return parent::derivedShapeRules();
+        }
+
+        $rules = ['array'];
+
+        foreach (['minFiles' => 'min', 'maxFiles' => 'max'] as $prop => $rule) {
+            $count = $this->evaluate($this->propValue($prop), $this->evaluationBag());
+
+            if (is_int($count)) {
+                $rules[] = $rule.':'.$count;
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * What the field's upload endpoint binds its tokens to, when not the field's own name: an
+     * import action binds its own key.
+     *
+     * @internal
+     */
+    public function uploadBinding(string $binding): static
+    {
+        $this->uploadBinding = $binding;
+
+        return $this;
+    }
+
+    /** @return list<mixed> */
+    protected function derivedFormatRules(): array
+    {
+        return $this->isMultiple() ? [] : [new SignedUpload($this->uploadBinding)];
+    }
+
+    /** @return list<mixed> */
+    public function getNestedRecursiveValidationRules(): array
+    {
+        $rules = parent::getNestedRecursiveValidationRules();
+
+        return $this->isMultiple() ? [new SignedUpload($this->uploadBinding), ...$rules] : $rules;
     }
 
     /**
      * A display concern like disk(): it says how to build a stored file's URL (a private disk gets
      * a signed one) and sets nothing. Only private() crosses the wire.
      */
-    public function visibility(string $visibility): static
+    public function visibility(string|Closure $visibility): static
+    {
+        return $this->propUnlessResolved('visibility', $visibility instanceof Closure ? $visibility : self::knownVisibility($visibility), Upload::VISIBILITY_PUBLIC);
+    }
+
+    private static function knownVisibility(mixed $visibility): string
     {
         if (! in_array($visibility, [Upload::VISIBILITY_PUBLIC, Upload::VISIBILITY_PRIVATE], true)) {
-            throw new InvalidArgumentException('visibility() accepts \''.Upload::VISIBILITY_PUBLIC.'\' or \''.Upload::VISIBILITY_PRIVATE.'\', not \''.$visibility.'\'.');
+            throw new InvalidArgumentException('visibility() accepts \''.Upload::VISIBILITY_PUBLIC.'\' or \''.Upload::VISIBILITY_PRIVATE.'\', not \''.(is_string($visibility) ? $visibility : get_debug_type($visibility)).'\'.');
         }
 
-        return $this->propUnless('visibility', $visibility, Upload::VISIBILITY_PUBLIC);
+        return $visibility;
     }
 
     /**
@@ -481,6 +608,15 @@ final class FileUpload extends Field
         }
 
         $multiple = ($props['multiple'] ?? false) === true;
+
+        // A closure answered after the default comparison, so it is checked here.
+        if (array_key_exists('visibility', $props)) {
+            self::knownVisibility($props['visibility']);
+        }
+
+        if (array_key_exists('imageEditorMode', $props)) {
+            self::knownEditorMode($props['imageEditorMode']);
+        }
 
         foreach (['maxFiles', 'minFiles'] as $key) {
             if (! $multiple && array_key_exists($key, $props)) {
@@ -815,9 +951,7 @@ final class FileUpload extends Field
 
     private function resolvedVisibility(): string
     {
-        return $this->propValue('visibility') === Upload::VISIBILITY_PRIVATE
-            ? Upload::VISIBILITY_PRIVATE
-            : Upload::VISIBILITY_PUBLIC;
+        return self::knownVisibility($this->evaluate($this->propValue('visibility')) ?? Upload::VISIBILITY_PUBLIC);
     }
 
     private function resolvedDisk(): ?string

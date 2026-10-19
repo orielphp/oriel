@@ -17,7 +17,7 @@ trait InteractsWithToolbarButtons
     /** @var list<list<string>>|Closure|null */
     private array|Closure|null $toolbarButtons = null;
 
-    private bool $disableAllToolbarButtons = false;
+    private bool|Closure $disableAllToolbarButtons = false;
 
     /** @var list<string> */
     private array $disabledToolbarButtons = [];
@@ -43,7 +43,7 @@ trait InteractsWithToolbarButtons
         return $this;
     }
 
-    public function disableAllToolbarButtons(bool $condition = true): static
+    public function disableAllToolbarButtons(bool|Closure $condition = true): static
     {
         $this->disableAllToolbarButtons = $condition;
 
@@ -101,7 +101,7 @@ trait InteractsWithToolbarButtons
     {
         $declared = $this->evaluate($this->toolbarButtons);
 
-        $groups = $this->disableAllToolbarButtons
+        $groups = $this->evaluate($this->disableAllToolbarButtons) === true
             ? []
             : $this->normalizeGroups(is_array($declared) ? $declared : $this->defaultToolbarButtons());
 

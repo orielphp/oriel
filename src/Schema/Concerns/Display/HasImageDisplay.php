@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns\Display;
 
 use Closure;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use League\Flysystem\UnableToCheckFileExistence;
+use Throwable;
 
 /**
  * Renders a value as an image, shared by ImageColumn and ImageEntry.
@@ -19,7 +22,7 @@ use InvalidArgumentException;
  * never handed sources it must decline to draw.
  *
  * Three divergences from v5. overlap() and ring() are inert in v5 unless stacked() is set; Oriel
- * refuses the pairing. v5 accepts any ring but styles only 1, 2 and 4, so ring(3) silently draws
+ * refuses the pairing, and limit() with it, since a single image has no list to cut. v5 accepts any ring but styles only 1, 2 and 4, so ring(3) silently draws
  * the default; Oriel accepts only what it draws. v5 defaults ring to nothing, leaving overlapping
  * photographs with no separating edge; Oriel defaults it to 2 when stacked, which v5's own CSS
  * provides for but never turns on.
@@ -34,7 +37,17 @@ trait HasImageDisplay
 
     protected bool|Closure $circular = false;
 
-    protected ?string $size = null;
+    protected int|string|Closure|null $imageWidth = null;
+
+    protected int|string|Closure|null $imageHeight = null;
+
+    protected string|Closure|null $disk = null;
+
+    protected string|Closure|null $visibility = null;
+
+    protected string|Closure|null $defaultImageUrl = null;
+
+    protected bool|Closure $checkFileExistence = true;
 
     protected string|Closure|null $alt = null;
 
@@ -72,14 +85,40 @@ trait HasImageDisplay
      * becoming `"{n}px"`), setting width and height together as v5's `imageSize()` does. Unset, it
      * draws `2.5rem`, or `2rem` when stacked, v5's defaults.
      *
-     * The tokens `sm` and `lg` are refused by name with their exact replacements (`sm` is
-     * `->size(24)`, `lg` is `->size(48)`), because a silent remap would hide the change.
+     * A closure resolves once, at serialization, and a null resolution leaves the size unset. The
+     * tokens `sm` and `lg` are refused by name with their exact replacements (`sm` is
+     * `->imageSize(24)`, `lg` is `->imageSize(48)`), because a silent remap would hide the change.
      */
-    public function size(int|string|null $size): static
+    public function imageSize(int|string|Closure|null $size): static
     {
-        $this->size = $size === null ? null : self::imageLength($size);
+        return $this->imageWidth($size)->imageHeight($size);
+    }
+
+    /** The drawn width alone, a CSS length as imageSize() takes it. */
+    public function imageWidth(int|string|Closure|null $width): static
+    {
+        $this->imageWidth = $width instanceof Closure ? $width : self::imageLengthOrNull($width);
 
         return $this;
+    }
+
+    /** The drawn height alone, a CSS length as imageSize() takes it. */
+    public function imageHeight(int|string|Closure|null $height): static
+    {
+        $this->imageHeight = $height instanceof Closure ? $height : self::imageLengthOrNull($height);
+
+        return $this;
+    }
+
+    /** @deprecated Use imageSize(). */
+    public function size(int|string|Closure|null $size): static
+    {
+        return $this->imageSize($size);
+    }
+
+    private static function imageLengthOrNull(int|string|null $length): ?string
+    {
+        return $length === null ? null : self::imageLength($length);
     }
 
     /**
@@ -98,7 +137,7 @@ trait HasImageDisplay
         }
 
         throw new InvalidArgumentException(sprintf(
-            'The image size [%s] is not a CSS length. Pass an integer for pixels (size(24)) or a length with a unit (size(\'2.5rem\')). The tokens sm, md and lg were retired on 2026-09-16: they named three sizes out of a vocabulary that did not exist, and every other token was accepted and drawn as medium. Their exact replacements are size(24), size(36) and size(48).',
+            'The image size [%s] is not a CSS length. Pass an integer for pixels (imageSize(24)) or a length with a unit (imageSize(\'2.5rem\')). The tokens sm, md and lg were retired on 2026-09-16: they named three sizes out of a vocabulary that did not exist, and every other token was accepted and drawn as medium. Their exact replacements are imageSize(24), imageSize(36) and imageSize(48).',
             $size,
         ));
     }
@@ -175,7 +214,8 @@ trait HasImageDisplay
 
     /**
      * Draws at most this many images, v5's limit() and its default of 3. The remainder is counted
-     * server side and rides the cell.
+     * server side and rides the cell. A limit only means something on a stacked list, so it is
+     * refused without stacked().
      */
     public function limit(int $limit = 3): static
     {
@@ -190,6 +230,8 @@ trait HasImageDisplay
 
         $this->imageLimit = $limit;
 
+        $this->guardStackingConfiguration();
+
         return $this;
     }
 
@@ -199,6 +241,64 @@ trait HasImageDisplay
         $this->limitedRemainingText = $condition;
 
         return $this;
+    }
+
+    /**
+     * The disk a stored path is read from, v5's `disk()`. A path is resolved through a disk only
+     * once disk() or visibility() is declared, so a bare value stays the URL it always was; a URL
+     * or `data:` source is never resolved. A closure sees the source and the record.
+     */
+    public function disk(string|Closure|null $disk): static
+    {
+        $this->disk = $disk;
+
+        return $this;
+    }
+
+    /**
+     * `public` or `private`, as on FileUpload: a private file gets a signed temporary URL where
+     * the disk can sign one. Unset, a disk named `public` is public and any other is private, v5's
+     * rule. Declaring it resolves paths through the default disk when disk() names none.
+     */
+    public function visibility(string|Closure|null $visibility): static
+    {
+        if (is_string($visibility)) {
+            self::assertVisibility($visibility);
+        }
+
+        $this->visibility = $visibility;
+
+        return $this;
+    }
+
+    /**
+     * What draws when the value is blank, or names a file the disk does not hold, v5's
+     * `defaultImageUrl()`. A closure sees the source and the record.
+     */
+    public function defaultImageUrl(string|Closure|null $url): static
+    {
+        $this->defaultImageUrl = $url;
+
+        return $this;
+    }
+
+    /**
+     * Whether a stored path is checked to exist before its URL is built, v5's default. Turn it off
+     * on a remote disk to save a request per image; a missing file then draws as a broken image
+     * rather than the default.
+     */
+    public function checkFileExistence(bool|Closure $condition = true): static
+    {
+        $this->checkFileExistence = $condition;
+
+        return $this;
+    }
+
+    private static function assertVisibility(string $visibility): void
+    {
+        if (! in_array($visibility, ['public', 'private'], true)) {
+            throw new InvalidArgumentException(sprintf('visibility() accepts \'public\' or \'private\', not \'%s\'.', $visibility));
+        }
     }
 
     /**
@@ -214,9 +314,7 @@ trait HasImageDisplay
             $props['circular'] = true;
         }
 
-        if ($this->size !== null) {
-            $props['size'] = $this->size;
-        }
+        $props += $this->imageSizeProps();
 
         $this->refuseRecordReadingBag('img', 'image');
 
@@ -247,6 +345,49 @@ trait HasImageDisplay
     }
 
     /**
+     * `size` when both axes resolve to one length, the shape imageSize() has always written, else
+     * each set axis under the name the Image prime uses.
+     *
+     * @return array<string, string>
+     */
+    private function imageSizeProps(): array
+    {
+        $width = $this->resolvedImageLength($this->imageWidth, 'width');
+        $height = $this->resolvedImageLength($this->imageHeight, 'height');
+
+        if ($width !== null && $width === $height) {
+            return ['size' => $width];
+        }
+
+        return array_filter(['imageWidth' => $width, 'imageHeight' => $height], static fn (?string $length): bool => $length !== null);
+    }
+
+    private function resolvedImageLength(int|string|Closure|null $length, string $axis): ?string
+    {
+        if (! $length instanceof Closure) {
+            return $length === null ? null : (string) $length;
+        }
+
+        $resolved = $this->evaluate($length);
+
+        if ($resolved === null) {
+            return null;
+        }
+
+        if (! is_int($resolved) && ! is_string($resolved)) {
+            throw new InvalidArgumentException(sprintf(
+                'The image %s closure on %s "%s" must resolve to an integer, a CSS length or null, got %s.',
+                $axis,
+                $this->selfInjectionName(),
+                $this->stateKey(),
+                get_debug_type($resolved),
+            ));
+        }
+
+        return self::imageLength($resolved);
+    }
+
+    /**
      * The image cell. `{ value, alt }` for a single source; for a stacked list `{ images: [{
      * value, alt }, ...], overflow?: n }`, truncated to limit() here.
      */
@@ -254,13 +395,17 @@ trait HasImageDisplay
     {
         if (! $this->isStacked()) {
             return [
-                'value' => $this->format($value, $record),
+                'value' => $this->imageUrl($value, $record),
                 'alt' => $this->resolveAlt($value, $record),
             ];
         }
 
         $sources = is_iterable($value) ? [...$value] : [$value];
         $sources = array_values(array_filter($sources, static fn (mixed $source): bool => $source !== null && $source !== ''));
+
+        if ($sources === [] && $this->imageDefault($value, $record) !== null) {
+            $sources = [null];
+        }
 
         $overflow = 0;
 
@@ -269,16 +414,17 @@ trait HasImageDisplay
             $sources = array_slice($sources, 0, $this->imageLimit);
         }
 
-        $cell = [
-            'images' => array_map(fn (int $index, mixed $source): array => [
-                'value' => $this->format($source, $record),
-                // Each image is named from its own source, so an alt() closure sees one image at a
-                // time and also receives `index`. An image source often cannot be traced back to a
-                // person, so without the position a stack would repeat one shared label ("Members,
-                // Members, Members"), which passes axe and tells a screen-reader user nothing.
-                'alt' => $this->resolveAlt($source, $record, $index),
-            ], array_keys($sources), $sources),
-        ];
+        $images = array_map(fn (int $index, mixed $source): array => [
+            'value' => $this->imageUrl($source, $record),
+            // Each image is named from its own source, so an alt() closure sees one image at a
+            // time and also receives `index`. An image source often cannot be traced back to a
+            // person, so without the position a stack would repeat one shared label ("Members,
+            // Members, Members"), which passes axe and tells a screen-reader user nothing.
+            'alt' => $this->resolveAlt($source, $record, $index),
+        ], array_keys($sources), $sources);
+
+        // A source the disk does not hold and no default stands in for draws nothing.
+        $cell = ['images' => array_values(array_filter($images, static fn (array $image): bool => $image['value'] !== null))];
 
         // The count crosses only when limitedRemainingText() asked for it, v5's own gate, so the
         // wire describes what is drawn and the renderer paints a "+N" whenever it receives one.
@@ -289,6 +435,74 @@ trait HasImageDisplay
         return $cell;
     }
 
+    /**
+     * The URL one source draws from: the formatted value, built through the declared disk when it
+     * is a stored path, and the default image where the value is blank or the file is missing.
+     */
+    private function imageUrl(mixed $source, mixed $record): mixed
+    {
+        $url = $this->format($source, $record);
+
+        if (! is_string($url) || $url === '') {
+            return $this->imageDefault($source, $record) ?? $url;
+        }
+
+        $injections = $this->displayInjections($source, $record);
+        $disk = $this->stringOrNull($this->evaluate($this->disk, $injections));
+        $visibility = $this->stringOrNull($this->evaluate($this->visibility, $injections));
+
+        if (($disk === null && $visibility === null) || filter_var($url, FILTER_VALIDATE_URL) !== false || str_starts_with($url, 'data:')) {
+            return $url;
+        }
+
+        if ($visibility !== null) {
+            self::assertVisibility($visibility);
+        }
+
+        $disk = $disk === '' || $disk === null ? config()->string('filesystems.default') : $disk;
+        $visibility ??= $disk === 'public' ? 'public' : 'private';
+
+        return $this->storedImageUrl($disk, $url, $visibility, $injections) ?? $this->imageDefault($source, $record);
+    }
+
+    /**
+     * v5's getImageUrl(): null when the file is missing, a signed URL for a private one where the
+     * disk can sign, and the plain URL otherwise.
+     *
+     * @param  array<string, mixed>  $injections
+     */
+    private function storedImageUrl(string $disk, string $path, string $visibility, array $injections): ?string
+    {
+        $storage = Storage::disk($disk);
+
+        if ((bool) $this->evaluate($this->checkFileExistence, $injections)) {
+            try {
+                if (! $storage->exists($path)) {
+                    return null;
+                }
+            } catch (UnableToCheckFileExistence) {
+                return null;
+            }
+        }
+
+        if ($visibility === 'private') {
+            try {
+                return $storage->temporaryUrl($path, now()->addMinutes(30)->endOfHour());
+            } catch (Throwable) {
+                // A disk that cannot sign falls through to its plain URL, as in v5.
+            }
+        }
+
+        return $storage->url($path);
+    }
+
+    private function imageDefault(mixed $source, mixed $record): ?string
+    {
+        $default = $this->stringOrNull($this->evaluate($this->defaultImageUrl, $this->displayInjections($source, $record)));
+
+        return $default === '' ? null : $default;
+    }
+
     /** Whether the component renders its value as a stack. */
     protected function isStacked(): bool
     {
@@ -296,9 +510,10 @@ trait HasImageDisplay
     }
 
     /**
-     * overlap() and ring() describe how images sit over one another, so neither means anything
-     * without stacked(). v5 accepts and ignores both; Oriel refuses. The guard fires in either
-     * declaration order because every setter that can create the pair calls it.
+     * overlap(), ring() and limit() describe how a list of images is laid out, so none means
+     * anything without stacked(). v5 accepts and ignores overlap() and ring() (and draws limit()
+     * unstacked, which Oriel's single image cell does not); Oriel refuses all three. The guard
+     * fires in either declaration order because every setter that can create the pair calls it.
      */
     private function guardStackingConfiguration(): void
     {
@@ -309,12 +524,13 @@ trait HasImageDisplay
         $set = match (true) {
             $this->overlap !== null => 'overlap()',
             $this->ring !== null => 'ring()',
+            $this->imageLimit !== null => 'limit()',
             default => null,
         };
 
         if ($set !== null) {
             throw new InvalidArgumentException(sprintf(
-                'The %s "%s" sets %s without stacked(); both describe how images overlap, so neither means anything on a single image.',
+                'The %s "%s" sets %s without stacked(); overlap(), ring() and limit() describe a stacked list of images, so none means anything on a single image.',
                 $this->selfInjectionName(),
                 $this->stateKey(),
                 $set,

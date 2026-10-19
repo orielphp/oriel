@@ -27,13 +27,13 @@ Table::make('chapters')
 
 Two calls turn it on, and they say different things. `reorderable()` names the column that holds the sequence. `reorderUsing()` names the route your application owns and the HTTP verb to call it with (`post` by default).
 
-`reorderable()` takes the direction the sequence runs as a second argument: `'asc'` by default, or `'desc'` when the largest value should sort first. The column name may hold only letters, digits and underscores, and `reorderable()` throws an `InvalidArgumentException` for anything else, or for a direction other than `asc` or `desc`.
+`reorderable()` takes the column, then a condition, then the direction the sequence runs: `'asc'` by default, or `'desc'` when the largest value should sort first. Name the direction when you leave the condition alone, as in `reorderable('position', direction: 'desc')`. The column name may hold only letters, digits and underscores, and `reorderable()` throws an `InvalidArgumentException` for anything else, or for a direction other than `asc` or `desc`. A string in the second position throws an `InvalidArgumentException` that names the call to write instead, since `reorderable('position', 'desc')` was the old form and would otherwise read as a true condition.
 
 Both calls are required. A table that declares one without the other throws an `InvalidArgumentException` when it serializes, because half a declaration is either a handle that can never save or an endpoint with nowhere to write.
 
 While the mode is on, the table orders its rows by the sequence column. Outside the mode, the table uses the reader's sort or your base order, so order your query by the same column if the list should always reflect the saved sequence (see [sorting and pagination](/tables/sorting-and-pagination#understanding-the-base-query-order)).
 
-`reorderable(condition:)` and `authorizeReorder()` are not supported. Declaring the endpoint is the condition, and your route is the gate.
+The condition is a boolean or a closure. When it is or resolves to `false` the table is not reorderable and the toggle is not drawn, which suits a mode that only some readers may use. `authorizeReorder()` is not supported: your route is the gate, so check the same permission there.
 
 ## Handling the request
 
@@ -207,7 +207,7 @@ The write then lands on the pivot row rather than on the related record, and row
 
 ### Reordering
 
-- `reorderable(string $column, ?string $direction = null)` Names the sequence column and the direction it runs, `asc` or `desc`.
+- `reorderable(string $column, bool|Closure $condition = true, string|Closure|null $direction = null)` Names the sequence column, whether reordering is on, and the direction it runs, `asc` or `desc`.
 - `reorderUsing(string $url, string $method = 'post')` Names the route that receives the new order and the verb to call it with.
 - `reorderRecordsTriggerAction(?Closure $callback)` Replaces the toggle's label or icon for each state.
 - `validateReorder(Request $request)` Checks a reorder claim and returns the keys to write, or throws a `ValidationException`.

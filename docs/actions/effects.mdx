@@ -203,4 +203,4 @@ Closing an id that is not on screen does nothing and reports nothing, since the 
 ### Sending
 
 - `id(string $id)` Sets the effect's id, random by default. The renderer acts on each id once.
-- `send()` Queues the effect on the session so it rides the next response once.
+- `send()` Queues the effect on the session so it rides the next response once, and returns it.

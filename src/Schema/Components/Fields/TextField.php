@@ -15,20 +15,17 @@ abstract class TextField extends Field
     use CanBeLengthConstrained;
     use HasPlaceholder;
 
-    public function default(string|Closure $default): static
+    /** A number stringifies and a Stringable resolves, as a fill does. */
+    public function default(string|int|float|Stringable|Closure $default): static
     {
-        return $this->propUnlessResolved('default', $default, '');
+        return $this->propUnlessResolved('default', $default instanceof Closure ? $default : (string) $default, '');
     }
 
-    /** Fill: numbers stringify and Stringables resolve; booleans and compound values are ignored. */
+    /** Fill: as default(); booleans and compound values are ignored. */
     protected function fillDefault(mixed $value): void
     {
-        if ($value instanceof Stringable) {
-            $value = (string) $value;
-        }
-
-        if (is_string($value) || is_int($value) || is_float($value)) {
-            $this->default((string) $value);
+        if (is_string($value) || is_int($value) || is_float($value) || $value instanceof Stringable) {
+            $this->default($value);
         }
     }
 }

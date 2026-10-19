@@ -23,11 +23,13 @@ final class SelectFilter extends BaseFilter
     /** @var array<array-key, string> */
     private array $options = [];
 
-    private ?string $attribute = null;
+    private string|Closure|null $attribute = null;
 
-    private bool $multiple = false;
+    private bool|Closure $multiple = false;
 
-    private bool $searchable = false;
+    private bool|Closure $searchable = false;
+
+    private ?Closure $queryCallback = null;
 
     private string|Closure|null $optionsUrl = null;
 
@@ -68,7 +70,7 @@ final class SelectFilter extends BaseFilter
     }
 
     /** The real column the equality applies to, defaulting to the filter name as in v5. */
-    public function attribute(?string $attribute): self
+    public function attribute(string|Closure|null $attribute): self
     {
         $this->attribute = $attribute;
 
@@ -79,11 +81,31 @@ final class SelectFilter extends BaseFilter
      * Widens the application from where to whereIn. The URL carries a real bracketed array under
      * the `values` field, so an option value may contain a comma.
      */
-    public function multiple(bool $condition = true): self
+    public function multiple(bool|Closure $condition = true): self
     {
         $this->multiple = $condition;
 
         return $this;
+    }
+
+    /**
+     * v5's query(): the author's own application, in place of the equality, the whereIn and the
+     * relationship's whereHas. The closure receives `query` (the Builder), and `data` and `state`
+     * (the same array, v5's shape: `['value' => 'x']`, or `['values' => ['x', 'y']]` under
+     * multiple()). It runs only while the filter has a value, and that value has passed the same
+     * whitelist as ever, so it is one of the offered options unless the options come from an
+     * endpoint. The options themselves, a relationship's included, are unaffected.
+     */
+    public function query(Closure $callback): self
+    {
+        $this->queryCallback = $callback;
+
+        return $this;
+    }
+
+    public function hasQueryCallback(): bool
+    {
+        return $this->queryCallback !== null;
     }
 
     /**
@@ -109,7 +131,7 @@ final class SelectFilter extends BaseFilter
      * Renders the control as a combobox with a filter input; declared or preloaded options filter
      * client side.
      */
-    public function searchable(bool $condition = true): self
+    public function searchable(bool|Closure $condition = true): self
     {
         $this->searchable = $condition;
 
@@ -149,7 +171,7 @@ final class SelectFilter extends BaseFilter
      */
     public function preloadsOptions(): bool
     {
-        if (! $this->searchable) {
+        if (! $this->isDeclaredSearchable()) {
             return true;
         }
 
@@ -183,7 +205,7 @@ final class SelectFilter extends BaseFilter
      */
     public function hasAsyncSearch(): bool
     {
-        return $this->hasRelationship() && $this->searchable;
+        return $this->hasRelationship() && $this->isDeclaredSearchable();
     }
 
     /**
@@ -286,7 +308,7 @@ final class SelectFilter extends BaseFilter
             return [];
         }
 
-        return [$this->prefixedIndicator($state, $this->multiple ? (new Collection($labels))->join(', ', ' & ') : $labels[0])];
+        return [$this->prefixedIndicator($state, $this->isMultiple() ? (new Collection($labels))->join(', ', ' & ') : $labels[0])];
     }
 
     private function resolvedOptionsLimit(): int
@@ -317,17 +339,24 @@ final class SelectFilter extends BaseFilter
 
     public function isSearchable(): bool
     {
-        return $this->searchable || $this->optionsUrl !== null;
+        return $this->isDeclaredSearchable() || $this->optionsUrl !== null;
+    }
+
+    private function isDeclaredSearchable(): bool
+    {
+        return (bool) $this->evaluate($this->searchable);
     }
 
     public function column(): string
     {
-        return $this->attribute ?? $this->name;
+        $attribute = $this->evaluate($this->attribute);
+
+        return is_string($attribute) && $attribute !== '' ? $attribute : $this->name;
     }
 
     public function isMultiple(): bool
     {
-        return $this->multiple;
+        return (bool) $this->evaluate($this->multiple);
     }
 
     public function hasRelationship(): bool
@@ -418,7 +447,7 @@ final class SelectFilter extends BaseFilter
             throw new InvalidArgumentException(sprintf('The filter "%s" declares preload() without relationship(), and there is nothing to preload: declared options already ride the table node. Drop preload().', $this->name));
         }
 
-        if (! $this->searchable && ! (bool) $this->evaluate($this->preloaded)) {
+        if (! $this->isDeclaredSearchable() && ! (bool) $this->evaluate($this->preloaded)) {
             throw new InvalidArgumentException(sprintf('The filter "%s" declares preload(false) without searchable(), which would do nothing: a filter that renders its whole list has no lazy mode to elect. Add searchable(), or drop preload(false).', $this->name));
         }
     }
@@ -473,7 +502,7 @@ final class SelectFilter extends BaseFilter
             ? fn (string $value): bool => $this->hasOption($value)
             : fn (string $value): bool => true;
 
-        if (! $this->multiple) {
+        if (! $this->isMultiple()) {
             $value = $raw['value'] ?? null;
 
             return is_string($value) && $value !== '' && $accepts($value) ? $value : null;
@@ -521,7 +550,7 @@ final class SelectFilter extends BaseFilter
             ? fn (string $value): bool => $this->hasOption($value)
             : static fn (string $value): bool => true;
 
-        if ($this->multiple) {
+        if ($this->isMultiple()) {
             $members = [];
 
             foreach (is_array($this->default) ? $this->default : [] as $member) {
@@ -541,12 +570,23 @@ final class SelectFilter extends BaseFilter
     public function apply(Builder $query, mixed $value): Builder
     {
         $values = is_array($value) ? $value : [$value];
+        $multiple = $this->isMultiple();
+
+        if ($this->queryCallback !== null) {
+            $data = $multiple ? ['values' => $values] : ['value' => $values[0] ?? null];
+
+            return $this->evaluateBuilder($this->queryCallback, [
+                'query' => $query,
+                'data' => $data,
+                'state' => $data,
+            ], $query, sprintf('query() filter "%s"', $this->name));
+        }
 
         if ($this->relationshipName !== null) {
             return $this->applyRelationship($query, $values);
         }
 
-        return $this->multiple
+        return $multiple
             ? $query->whereIn($this->column(), $values)
             : $query->where($this->column(), $values[0] ?? null);
     }
@@ -576,7 +616,7 @@ final class SelectFilter extends BaseFilter
 
     public function supportsInMemory(): bool
     {
-        return $this->relationshipName === null && $this->optionsUrl === null;
+        return $this->relationshipName === null && $this->optionsUrl === null && $this->queryCallback === null;
     }
 
     public function matchesRecord(array $record, mixed $value): bool
@@ -614,7 +654,7 @@ final class SelectFilter extends BaseFilter
             'options' => $options,
         ];
 
-        if ($this->multiple) {
+        if ($this->isMultiple()) {
             $wire['multiple'] = true;
         }
 

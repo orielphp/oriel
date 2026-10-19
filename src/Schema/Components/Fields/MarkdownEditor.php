@@ -6,6 +6,8 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Markdown\MarkdownRenderer;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasFileAttachments;
@@ -19,9 +21,9 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
  *
  * Not ported: `commonMarkOptions()`/`commonMarkExtensions()` (the parser's configuration is the
  * security boundary); `length()` (a validation rule with no attribute; minLength()/maxLength()
- * ship through TextField); the attachment disk, directory and save-callback setters (the
- * application's controller performs the write); `fileAttachmentsVisibility()` (v5's body only
- * throws).
+ * ship through TextField); the save-callback setters (the application's endpoint is the
+ * callback); `fileAttachmentsVisibility()` (v5's body only throws: an embedded URL must outlive the
+ * form, so attachments are public).
  */
 final class MarkdownEditor extends TextField
 {
@@ -88,6 +90,19 @@ final class MarkdownEditor extends TextField
         return is_string($markdown)
             ? (new MarkdownRenderer)->render($markdown)
             : '';
+    }
+
+    /**
+     * Validates and stores an attachment publicly on fileAttachmentsDisk() and
+     * fileAttachmentsDirectory(), and answers the endpoint's JSON: the URL the editor embeds.
+     *
+     * @return array{url: string}
+     */
+    public function saveUploadedFileAttachment(UploadedFile $file): array
+    {
+        [$disk, $path] = $this->storeAttachedFile($file, 'public');
+
+        return ['url' => Storage::disk($disk)->url($path)];
     }
 
     public function hasPreview(): bool

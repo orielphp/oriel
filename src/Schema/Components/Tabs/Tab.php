@@ -10,13 +10,14 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
-use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Concerns\InheritsColumns;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
- * v5's Tabs\Tab: a label, its own schema and grid, an icon and a badge. Its node key is derived
+ * v5's Tabs\Tab: a label, its own schema and grid (one column, or the Tabs container's), an icon
+ * and a badge. Its node key is derived
  * from the label when unset (v5's key() is a label slug), so it stays stable when a visible()
  * condition removes another tab.
  */
@@ -24,9 +25,9 @@ final class Tab extends Component implements DefersLoading
 {
     use CanBeDisabled;
     use CanDeferLoading;
-    use HasColumns;
     use HasInlineLabel;
     use HasLabel;
+    use InheritsColumns;
 
     /** @var array<string, mixed> */
     private array $badge = [];
@@ -45,9 +46,9 @@ final class Tab extends Component implements DefersLoading
     }
 
     /** Resolved by the renderer's registry, which warns and skips an unknown name. */
-    public function icon(string $icon): static
+    public function icon(string|Closure $icon): static
     {
-        return $this->prop('icon', $icon);
+        return $this->propUnlessResolved('icon', $icon, null);
     }
 
     /** "before" is the default and omitted. */
@@ -114,7 +115,7 @@ final class Tab extends Component implements DefersLoading
      */
     protected function resolveProps(): array
     {
-        $props = parent::resolveProps();
+        $props = $this->withInheritedColumns(parent::resolveProps());
 
         /** @var array<string, mixed> $badge */
         $badge = array_map(fn (mixed $value): mixed => $this->evaluate($value), $this->badge);
@@ -130,11 +131,6 @@ final class Tab extends Component implements DefersLoading
         $props['badge'] = (object) $badge;
 
         return $props;
-    }
-
-    protected function columnsWireDefault(): int
-    {
-        return 2;
     }
 
     protected function type(): string

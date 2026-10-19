@@ -32,10 +32,10 @@ trait CanSearchRecords
     private string|Closure|null $searchPlaceholder = null;
 
     /**
-     * Milliseconds, where v5 takes a Livewire string: the renderer owns the timer. The default
-     * stays 400ms, not v5's 500.
+     * Integer milliseconds on the wire, since the renderer owns the timer; the setter takes
+     * either those or v5's duration string. The default stays 400ms, not v5's 500.
      */
-    private int|Closure|null $searchDebounce = null;
+    private int|string|Closure|null $searchDebounce = null;
 
     private bool|Closure $searchOnBlur = false;
 
@@ -46,11 +46,28 @@ trait CanSearchRecords
         return $this;
     }
 
-    public function searchDebounce(int|Closure|null $milliseconds): static
+    /**
+     * How long the table waits after a keystroke: milliseconds, or v5's duration string (`'500ms'`,
+     * `'1s'`). A string is checked at the call, and what a Closure resolves to at serialization.
+     */
+    public function searchDebounce(int|string|Closure|null $debounce): static
     {
-        $this->searchDebounce = $milliseconds;
+        if (is_string($debounce)) {
+            self::debounceMilliseconds($debounce);
+        }
+
+        $this->searchDebounce = $debounce;
 
         return $this;
+    }
+
+    private static function debounceMilliseconds(string $duration): int
+    {
+        if (preg_match('/^(\d+)(ms|s)$/', $duration, $matches) !== 1) {
+            throw new InvalidArgumentException(sprintf('A search debounce is a number of milliseconds or a duration such as "500ms" or "1s", but "%s" was given.', $duration));
+        }
+
+        return (int) $matches[1] * ($matches[2] === 's' ? 1000 : 1);
     }
 
     public function searchOnBlur(bool|Closure $condition = true): static
@@ -78,6 +95,7 @@ trait CanSearchRecords
         $props = [];
 
         $debounce = $this->evaluate($this->searchDebounce);
+        $debounce = is_string($debounce) ? self::debounceMilliseconds($debounce) : $debounce;
 
         if (is_int($debounce)) {
             if ($debounce < 0) {
@@ -111,7 +129,7 @@ trait CanSearchRecords
      */
     private ?Closure $searchUsing = null;
 
-    private bool $splitSearchTerms = true;
+    private bool|Closure $splitSearchTerms = true;
 
     /**
      * v5's Table::searchable(): true or false forces the global gate; an array forces it on and
@@ -155,7 +173,7 @@ trait CanSearchRecords
     }
 
     /** Applies to the global term and every column search; searchUsing() bypasses it, as in v5. */
-    public function splitSearchTerms(bool $condition = true): static
+    public function splitSearchTerms(bool|Closure $condition = true): static
     {
         $this->splitSearchTerms = $condition;
 
@@ -164,7 +182,7 @@ trait CanSearchRecords
 
     private function shouldSplitSearchTerms(): bool
     {
-        return $this->splitSearchTerms;
+        return (bool) $this->evaluate($this->splitSearchTerms);
     }
 
     /** The override, else any globally searchable column or extra target. */

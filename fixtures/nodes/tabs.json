@@ -30,7 +30,6 @@
             "key": "notifications",
             "props": {
                 "label": "Notifications",
-                "columns": 1,
                 "badge": {
                     "label": "3",
                     "color": "warning",

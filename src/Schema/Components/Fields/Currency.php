@@ -10,8 +10,8 @@ use InvalidArgumentException;
 /**
  * A monetary amount input; v5 can format money but has no capture field. The value is a decimal
  * string in major units (`"1234.50"`): a string so a double never alters it, major units because
- * that is what the reader typed. Nothing is converted on the way in; the FormRequest owes
- * `numeric` and, for fixed-precision currencies, `decimal:0,2`. The ISO 4217 code is author
+ * that is what the reader typed. Nothing is converted on the way in; composition derives
+ * `numeric`, `min:0` unless allowNegative(), and `decimal:0,N` for a declared decimalPlaces(). The ISO 4217 code is author
  * configuration, never submitted. Only the code crosses the wire; symbol, separators and precision
  * come from Intl.NumberFormat in the browser.
  */
@@ -81,6 +81,29 @@ final class Currency extends Field
     private static function normalizeAmount(int|float $amount): string
     {
         return is_int($amount) ? (string) $amount : rtrim(rtrim(sprintf('%.4F', $amount), '0'), '.');
+    }
+
+    /**
+     * The renderer writes the amount through `toFixed()`, so a number with no more places than the
+     * declared decimalPlaces(), and below zero only under allowNegative().
+     *
+     * @return list<mixed>
+     */
+    protected function derivedFormatRules(): array
+    {
+        $bag = $this->evaluationBag();
+        $rules = ['numeric'];
+        $places = $this->evaluate($this->propValue('decimalPlaces'), $bag);
+
+        if (is_int($places)) {
+            $rules[] = 'decimal:0,'.$places;
+        }
+
+        if ($this->evaluate($this->propValue('allowNegative'), $bag) !== true) {
+            $rules[] = 'min:0';
+        }
+
+        return $rules;
     }
 
     protected function type(): string

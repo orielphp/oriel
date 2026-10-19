@@ -554,9 +554,7 @@ beforeEach(function (): void {
     $this->other = ImpUser::create(['name' => 'Other']);
 
     Page::route('imp', ImpPage::class);
-    Route::post('/imp/import/{action}', fn (Request $request, string $action) => impTable()->import($action, $request));
-    Route::post('/imp/import/{action}/upload', fn (Request $request, string $action) => impTable()->receiveImportUpload($action, $request));
-    Route::get('/imp/import/{action}/example', fn (string $action) => impTable()->importExample($action));
+    OrielImports::tableRoutes('/imp/import', fn () => impTable());
     OrielImports::routes();
 });
 

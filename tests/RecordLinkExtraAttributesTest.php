@@ -46,7 +46,7 @@ it('keeps the bag off the rows, which carry only their own reserved keys', funct
 });
 
 it('passes hostile attributes through raw, which is the rule of the channel', function (): void {
-    $hostile = ['onclick' => 'alert(1)', 'href' => 'javascript:alert(2)', 'target' => '_blank', 'rel' => '', 'download' => 'x', 'ping' => 'https://evil.test/'];
+    $hostile = ['onclick' => 'alert(1)', 'target' => '_blank', 'rel' => '', 'download' => 'x', 'ping' => 'https://evil.test/'];
 
     expect(recordLinkProps(recordLinkTable()->extraRecordLinkAttributes($hostile))['extraRecordLinkAttributes'])->toBe($hostile);
 });
@@ -69,4 +69,21 @@ it('does not refuse the bag on a table with no record url yet, because a resourc
     // The bag travels and no row carries a url, so the renderer draws no anchor for it to reach.
     expect($props['extraRecordLinkAttributes'])->toBe(['data-a' => '1'])
         ->and(array_keys($props['rows'][0]))->toBe(['_key', 'name']);
+});
+
+it('refuses an href, which would send a new tab somewhere the row click does not go', function (): void {
+    $message = 'cannot carry an href: the record link\'s address is recordUrl()';
+
+    expect(fn () => recordLinkTable()->extraRecordLinkAttributes(['href' => '/elsewhere']))
+        ->toThrow(InvalidArgumentException::class, $message)
+        ->and(fn () => recordLinkTable()->extraRecordLinkAttributes(['data-a' => '1'])->extraRecordLinkAttributes(['HREF' => '/x'], merge: true))
+        ->toThrow(InvalidArgumentException::class, $message)
+        ->and(fn () => recordLinkTable()->extraRecordLinkAttributes(fn (): array => ['href' => '/x'])->toNode())
+        ->toThrow(InvalidArgumentException::class, $message);
+
+    // The positive control: the same call without the key builds, and the record url is untouched.
+    $props = recordLinkProps(recordLinkTable()->extraRecordLinkAttributes(fn (): array => ['data-a' => '1']));
+
+    expect($props['extraRecordLinkAttributes'])->toBe(['data-a' => '1'])
+        ->and($props['rows'][0]['_url'])->toBe('/people/1');
 });

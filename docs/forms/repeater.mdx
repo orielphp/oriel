@@ -317,9 +317,7 @@ class InviteMemberController
         $members = Repeater::make('members')
             ->schema([TextInput::make('email')->email()->required()]);
 
-        $item = MountedItem::fromRequest($request, $members);
-
-        abort_if($item === null, 409);
+        $item = MountedItem::fromRequestOrFail($request, $members);
 
         $member = $item->getItemState();
 
@@ -330,7 +328,7 @@ class InviteMemberController
 }
 ```
 
-`MountedItem::fromRequest()` refuses a list with more rows than the field's `maxItems()`.
+`MountedItem::fromRequestOrFail()` refuses a request that carries no row, and a list with more rows than the field's `maxItems()`, with a validation error. `MountedItem::fromRequest()` returns `null` for a request that carries no row instead, for a route also reached from elsewhere.
 
 `getItemState()` returns the clicked row, validated with the rules the field composes for it. A row that fails stops the action and paints its messages on that row's fields. `getRawItemState()` returns the row as the browser held it, not validated. `getIndex()` is the row's zero based position in the list as the reader held it, and `getRecordKey()` is the key of the record a `relationship()` row holds, or `null` for a row not yet saved.
 
@@ -442,7 +440,7 @@ A record key must match a member's key exactly, so `+5` or `05` for record 5 is 
 - `itemLabel(Closure|string|null $label)` Heading for each row.
 - `truncateItemLabel(Closure|bool $condition = true)` Truncate headings to one line (default) or let them wrap.
 - `itemHeaders(Closure|bool $condition = true)` Draw each row's header (default).
-- `defaultItems(int $count)` Blank rows an unfilled field starts with. Defaults to 1.
+- `defaultItems(int|Closure $count)` Blank rows an unfilled field starts with. Defaults to 1.
 - `minItems(Closure|int $count)` Fewest rows the controls allow.
 - `maxItems(Closure|int $count)` Most rows the controls allow.
 - `collapsible(Closure|bool $condition = true)` Add a collapse toggle to each row.

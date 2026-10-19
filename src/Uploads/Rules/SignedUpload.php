@@ -26,6 +26,12 @@ use Oriel\Oriel\Uploads\Upload;
 final class SignedUpload implements ValidationRule
 {
     /**
+     * @param  string|null  $binding  what the endpoint bound the token to, when not the field's own
+     *                                name (an import action binds its own key)
+     */
+    public function __construct(private readonly ?string $binding = null) {}
+
+    /**
      * @param  Closure(string, string|null=): PotentiallyTranslatedString  $fail
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
@@ -47,7 +53,7 @@ final class SignedUpload implements ValidationRule
             return;
         }
 
-        if (Upload::verify($value, $attribute) === null) {
+        if (Upload::verify($value, $this->binding ?? $attribute) === null) {
             $fail('oriel::validation.upload_invalid')->translate([
                 'attribute' => $attribute,
             ]);

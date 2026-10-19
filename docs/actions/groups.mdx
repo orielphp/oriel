@@ -190,22 +190,23 @@ ActionGroup::make([
 ### Building
 
 - `make(array $actions = [])` Collects the actions and nested groups to show behind the trigger.
-- `schema(array $components)` Replaces the collected actions.
+- `actions(array $actions)` Replaces the collected actions.
+- `schema(array $components)` The same as `actions()`.
 
 ### Trigger
 
 - `label(Closure|string $label)` Draws a text trigger instead of the ellipsis. Required on a nested group, refused on a flattened one.
 - `tooltip(Closure|string|null $tooltip)` Shows a hint on the trigger.
-- `buttonGroup(bool $condition = true)` Joins the trigger to the control before it.
+- `buttonGroup(bool|Closure $condition = true)` Joins the trigger to the control before it.
 - `extraAttributes(Closure|array $attributes, bool $merge = false)` Adds attributes to the trigger, written as given.
 
 ### Menu
 
-- `dropdownPlacement(string $placement)` Sets where the menu opens, such as `bottom-end`.
-- `dropdownAutoPlacement(bool $condition = true)` Lets the menu pick another side near the screen edge.
-- `dropdownOffset(int $offset)` Sets the gap in pixels between trigger and menu.
-- `dropdownWidth(Width $width)` Sets the menu width.
-- `dropdownMaxHeight(string $height)` Caps the menu height with a CSS length.
+- `dropdownPlacement(string|Closure $placement)` Sets where the menu opens, such as `bottom-end`.
+- `dropdownAutoPlacement(bool|Closure $condition = true)` Lets the menu pick another side near the screen edge.
+- `dropdownOffset(int|Closure $offset)` Sets the gap in pixels between trigger and menu.
+- `dropdownWidth(Width|Closure $width)` Sets the menu width.
+- `dropdownMaxHeight(string|Closure $height)` Caps the menu height with a CSS length.
 - `dropdown(bool|Closure $condition = true)` Pass `false` to flatten a nested group into its parent menu.
 
 ### Visibility

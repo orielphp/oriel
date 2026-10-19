@@ -415,7 +415,7 @@ class RmcOpenerInnerTablePage extends Page
     protected function content(): array
     {
         return [
-            Action::make('Browse')->key('browse')->hiddenForRecord(fn (RmcProject $record): bool => $record->getAttribute('code') === 'secret')->modalContent([
+            Action::make('Browse')->key('browse')->hiddenForRecord(fn (?RmcProject $record): bool => $record?->getAttribute('code') === 'secret')->modalContent([
                 Table::make('tasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([
                     Action::make('Retitle')->key('retitle')->action('/rmc/retitle/{key}')->schema([TextInput::make('title')->default(fn (?RmcTask $record): ?string => $record?->getAttribute('title'))]),
                 ]),
@@ -1436,11 +1436,13 @@ dataset('places a modal draws an action', [
     'its form, beside a field label' => fn (Action $inner): Action => Action::make('Open')->key('open')->action('/open')->schema([TextInput::make('a')->afterLabel([$inner])]),
 ]);
 
-it('refuses visibleForRecord() and hiddenForRecord() on an action a modal draws, where nothing would ask them', function (Closure $place, string $condition): void {
-    $inner = Action::make('Inner')->key('inner')->{$condition}(fn (): bool => true);
+it('asks visibleForRecord() and hiddenForRecord() of an action a modal draws as visible() and hidden()', function (Closure $place): void {
+    $drawn = json_encode($place(Action::make('Inner')->key('inner')->hiddenForRecord(fn (?Model $record): bool => $record !== null))->toNode());
+    $hidden = json_encode($place(Action::make('Inner')->key('inner')->visibleForRecord(fn (?Model $record): bool => $record !== null))->toNode());
 
-    expect(fn () => $place($inner)->toNode())->toThrow(LogicException::class, 'which only a table asks');
-})->with('places a modal draws an action')->with(['visibleForRecord', 'hiddenForRecord']);
+    expect($drawn)->toContain('"key":"inner"')
+        ->and($hidden)->not->toContain('"key":"inner"');
+})->with('places a modal draws an action');
 
 it('serializes the same placements with a plain condition, and a row action with its own per row condition', function (Closure $place): void {
     $inner = Action::make('Inner')->key('inner')->hidden(fn (?Model $record): bool => $record?->getAttribute('code') === 'closed');

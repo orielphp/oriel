@@ -60,10 +60,11 @@ class MurPage extends Page
         ])];
     }
 
-    // Review round two, N5: one closure instance both drawn and mounted.
+    // Review round two, N5: one closure instance both drawn and mounted. Undeclared return, since
+    // a mount closure declaring one is refused.
     private static function sharedReader(): Action
     {
-        $reads = fn (?Model $record): bool => $record?->getAttribute('code') !== 'hide';
+        $reads = fn (?Model $record) => $record?->getAttribute('code') !== 'hide';
 
         return Action::make('Shared')->key('shared')->action('/mur/shared')->visible($reads)->mountUsing($reads)->schema([TextInput::make('x')]);
     }

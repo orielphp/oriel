@@ -56,6 +56,7 @@ class PrepareCsvExport implements ShouldQueue
         protected array $options = [],
         protected int $chunkSize = 100,
         protected ?array $records = null,
+        protected ?string $csvDelimiter = null,
     ) {
         $this->exporter = $this->export->getExporter($this->columnMap, $this->options);
     }
@@ -68,7 +69,7 @@ class PrepareCsvExport implements ShouldQueue
 
         $csv = Writer::from(new SplTempFileObject);
         $csv->setOutputBOM(Bom::Utf8);
-        $csv->setDelimiter($this->exporter::getCsvDelimiter());
+        $csv->setDelimiter($this->csvDelimiter ?? $this->exporter::getCsvDelimiter());
         $csv->insertOne(array_map(ExportColumn::neutralizeFormula(...), array_values($this->columnMap)));
 
         $this->export->getFileDisk()->put($this->export->getFileDirectory().DIRECTORY_SEPARATOR.'headers.csv', $csv->toString(), Filesystem::VISIBILITY_PRIVATE);
@@ -89,7 +90,7 @@ class PrepareCsvExport implements ShouldQueue
             $jobs = [];
 
             foreach (array_chunk($records, max(1, $this->chunkSize)) as $chunk) {
-                $jobs[] = new ExportCsv($this->export, $this->query, $chunk, $page++, $this->columnMap, $this->options);
+                $jobs[] = new ExportCsv($this->export, $this->query, $chunk, $page++, $this->columnMap, $this->options, $this->csvDelimiter);
             }
 
             $this->batch()?->add($jobs);

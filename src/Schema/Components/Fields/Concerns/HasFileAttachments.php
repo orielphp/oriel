@@ -10,13 +10,14 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * The attachment surface both editors share, v5's HasFileAttachments. The application's endpoint
- * answers with a durable public URL (not an upload token), because a URL embedded in a document
- * must outlive the form. v5's disk, directory, visibility and save-callback setters are not
- * ported: they configure a write v5 performs itself, and here the application's controller
- * performs it. Private attachment delivery is therefore not built.
+ * answers with the URL to embed (not an upload token), because a URL embedded in a document must
+ * outlive the form. The endpoint stays the application's route; the field validates the file and
+ * stores it on fileAttachmentsDisk() and fileAttachmentsDirectory(). v5's save-callback setters are
+ * not ported: the endpoint is that callback.
  */
 trait HasFileAttachments
 {
@@ -27,6 +28,24 @@ trait HasFileAttachments
     public const int DEFAULT_ATTACHMENT_MAX_SIZE = 12288;
 
     private bool|Closure|null $fileAttachments = null;
+
+    private string|Closure|null $fileAttachmentsDisk = null;
+
+    private string|Closure|null $fileAttachmentsDirectory = null;
+
+    public function fileAttachmentsDisk(string|Closure|null $disk): static
+    {
+        $this->fileAttachmentsDisk = $disk;
+
+        return $this;
+    }
+
+    public function fileAttachmentsDirectory(string|Closure|null $directory): static
+    {
+        $this->fileAttachmentsDirectory = $directory;
+
+        return $this;
+    }
 
     /**
      * Left alone, attachments follow the endpoint: fileAttachmentsUsing() turns them on, since an
@@ -144,6 +163,49 @@ trait HasFileAttachments
         }
 
         Validator::validate([$key => $file], [$key => $rules]);
+    }
+
+    /**
+     * v5's rule: the default disk, except that Laravel's private `local` disk becomes `public` for
+     * a public attachment.
+     */
+    protected function attachmentDiskName(string $visibility): string
+    {
+        $disk = $this->evaluate($this->fileAttachmentsDisk);
+        $name = is_string($disk) ? $disk : config('filesystems.default');
+
+        if (! is_string($name)) {
+            throw new InvalidArgumentException(sprintf('%s "%s" has no disk for its attachments.', ucfirst($this->toolbarNoun()), $this->stateKey()));
+        }
+
+        return $name === 'local' && $visibility === 'public' ? 'public' : $name;
+    }
+
+    /**
+     * Validates and stores an attachment, named by content as `store()` names it and written with
+     * the type the content was sniffed as. It validates itself, so skipping
+     * validateFileAttachment() cannot store a page as an image.
+     *
+     * @return array{0: string, 1: string} the disk and the path
+     */
+    protected function storeAttachedFile(UploadedFile $file, string $visibility): array
+    {
+        $this->validateAttachedFile($file);
+
+        $disk = $this->attachmentDiskName($visibility);
+        $directory = $this->evaluate($this->fileAttachmentsDirectory);
+
+        $path = $file->store(is_string($directory) ? $directory : '', [
+            'disk' => $disk,
+            'visibility' => $visibility,
+            'mimetype' => $file->getMimeType(),
+        ]);
+
+        if (! is_string($path) || $path === '') {
+            throw new RuntimeException(sprintf('The attachment for %s "%s" could not be stored.', $this->toolbarNoun(), $this->stateKey()));
+        }
+
+        return [$disk, $path];
     }
 
     /**

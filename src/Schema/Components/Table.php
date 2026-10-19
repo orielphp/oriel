@@ -201,6 +201,7 @@ final class Table extends Component implements DefersLoading
         $this->assertRecordActionsBindNoKeys();
         $this->assertRecordVisibilityIsAddressable();
         $this->assertActionKeysAreUnique();
+        $this->assertDefaultGroupIsDeclared();
         $this->assertGroupsOnlyRendersSomething();
         $this->assertDefaultPageOptionIsOffered();
         $this->assertPaginationModeIsDrawable();
@@ -329,8 +330,10 @@ final class Table extends Component implements DefersLoading
         }
 
         // Its presence tells the client to namespace its query-string writes.
-        if ($this->queryStringIdentifier !== null) {
-            $props['queryStringIdentifier'] = $this->queryStringIdentifier;
+        $queryStringIdentifier = $this->getQueryStringIdentifier();
+
+        if ($queryStringIdentifier !== null) {
+            $props['queryStringIdentifier'] = $queryStringIdentifier;
         }
 
         // Emitted here so the wire follows v5's DOM order.
@@ -679,7 +682,7 @@ final class Table extends Component implements DefersLoading
         }
 
         if ($this->recordActions !== []) {
-            $translations['actions'] = $this->chrome('tables.actions');
+            $translations['actions'] = $this->resolvedRecordActionsColumnLabel() ?? $this->chrome('tables.actions');
         }
 
         // Family labels travel as a map because `unresolved` carries family keys, which tests
@@ -1035,6 +1038,12 @@ final class Table extends Component implements DefersLoading
         return $found;
     }
 
+    /** Whether query() or records() has given the table its rows. */
+    public function hasDataSource(): bool
+    {
+        return $this->query !== null || $this->records !== null || $this->dataSource !== null;
+    }
+
     /**
      * The table's query with search and filters applied and sort and pagination excluded: what a
      * select-all-matching bulk action re-resolves at submit time (the app's route rebuilds the
@@ -1053,6 +1062,39 @@ final class Table extends Component implements DefersLoading
         $query = $this->searchedAndFilteredQuery($request);
 
         return $query === null ? null : $this->cappedSelectionQuery($query);
+    }
+
+    /**
+     * The selection a bulk handler acts on, as a query: the twin of selectedKeys() for a handler
+     * that updates or streams the rows instead of listing their keys. Explicit mode is the claimed
+     * keys held to selectedKeys()' gates, so a key outside the search, the filters or the
+     * selectability predicate never reaches it. All mode is the filtered query less the
+     * exception list, and stays a query however many rows match, bounded by the cap as
+     * filteredQuery() is; a table with a selectability predicate resolves through the keys, since
+     * the predicate cannot ride a builder. A clone, safe to chunkById; null for a records() or a
+     * closure source, which have no query.
+     *
+     * @return Builder<covariant Model>|null
+     */
+    public function selectedQuery(Request $request): ?Builder
+    {
+        if ($this->query === null) {
+            return null;
+        }
+
+        if ($this->selectionMode($request) !== 'all' || $this->checksIfRecordIsSelectable()) {
+            return $this->constrainToRowKeys($this->requireScopedQuery(), $this->selectedKeys($request));
+        }
+
+        $query = $this->cappedSelectionQuery(
+            $this->deselectsAllRecordsWhenFiltered()
+                ? $this->searchedAndFilteredQuery($request) ?? $this->requireScopedQuery()
+                : $this->requireScopedQuery(),
+        );
+
+        $deselected = $this->envelopeKeys($request, 'deselected');
+
+        return $deselected === [] ? $query : $this->excludeRowKeys($query, $deselected);
     }
 
     /**
@@ -1269,7 +1311,7 @@ final class Table extends Component implements DefersLoading
                 'perPage' => $this->getDefaultPaginationPageOption(),
                 'total' => count($records),
                 'lastPage' => 1,
-                'pageOptions' => $this->paginationPageOptions,
+                'pageOptions' => $this->resolvedPaginationPageOptions(),
             ];
 
             // Keeps one pagination shape across sources; a single page never draws these controls.
@@ -1489,10 +1531,12 @@ final class Table extends Component implements DefersLoading
             return $url;
         }
 
+        $identifier = $this->getQueryStringIdentifier();
+
         $query = http_build_query(
-            $this->queryStringIdentifier === null
+            $identifier === null
                 ? $captured
-                : [$this->queryStringIdentifier => $captured],
+                : [$identifier => $captured],
         );
 
         return $url.(str_contains($url, '?') ? '&' : '?').$query;
@@ -1609,7 +1653,7 @@ final class Table extends Component implements DefersLoading
                 $pagination = array_filter([
                     'perPage' => $pageOption,
                     'total' => $this->selectionTotal($query),
-                    'pageOptions' => $this->paginationPageOptions,
+                    'pageOptions' => $this->resolvedPaginationPageOptions(),
                     'previousCursor' => $previousCursor?->encode(),
                     'nextCursor' => $nextCursor?->encode(),
                 ], static fn (mixed $value): bool => $value !== null);
@@ -1631,7 +1675,7 @@ final class Table extends Component implements DefersLoading
                     'page' => $currentPage,
                     'perPage' => $pageOption,
                     'total' => $this->selectionTotal($query),
-                    'pageOptions' => $this->paginationPageOptions,
+                    'pageOptions' => $this->resolvedPaginationPageOptions(),
                     'hasMorePages' => $hasMorePages ?: null,
                 ], static fn (mixed $value): bool => $value !== null);
             } else {
@@ -1652,7 +1696,7 @@ final class Table extends Component implements DefersLoading
                     'perPage' => $pageOption,
                     'total' => $paginator->total(),
                     'lastPage' => $paginator->lastPage(),
-                    'pageOptions' => $this->paginationPageOptions,
+                    'pageOptions' => $this->resolvedPaginationPageOptions(),
                 ];
 
                 // Pager chrome, so it rides the pagination block.
@@ -2016,7 +2060,7 @@ final class Table extends Component implements DefersLoading
         if ($result instanceof CursorPaginator) {
             return array_filter([
                 'perPage' => $pageOption,
-                'pageOptions' => $this->paginationPageOptions,
+                'pageOptions' => $this->resolvedPaginationPageOptions(),
                 'previousCursor' => $result->previousCursor()?->encode(),
                 'nextCursor' => $result->nextCursor()?->encode(),
             ], static fn (mixed $value): bool => $value !== null);
@@ -2026,12 +2070,12 @@ final class Table extends Component implements DefersLoading
             return array_filter([
                 'page' => $result->currentPage(),
                 'perPage' => $pageOption,
-                'pageOptions' => $this->paginationPageOptions,
+                'pageOptions' => $this->resolvedPaginationPageOptions(),
                 'hasMorePages' => $result->hasMorePages() ?: null,
             ], static fn (mixed $value): bool => $value !== null);
         }
 
-        $pagination = ['page' => $result->currentPage(), 'perPage' => $pageOption, 'total' => $result->total(), 'lastPage' => $result->lastPage(), 'pageOptions' => $this->paginationPageOptions];
+        $pagination = ['page' => $result->currentPage(), 'perPage' => $pageOption, 'total' => $result->total(), 'lastPage' => $result->lastPage(), 'pageOptions' => $this->resolvedPaginationPageOptions()];
 
         if ($this->hasExtremePaginationLinks()) {
             $pagination['extremeLinks'] = true;
@@ -2405,14 +2449,14 @@ final class Table extends Component implements DefersLoading
         $raw = $state['per_page'] ?? null;
 
         if ($raw === self::ALL_PAGES) {
-            return in_array(self::ALL_PAGES, $this->paginationPageOptions, true)
+            return in_array(self::ALL_PAGES, $this->resolvedPaginationPageOptions(), true)
                 ? self::ALL_PAGES
                 : $this->getDefaultPaginationPageOption();
         }
 
         $requested = is_scalar($raw) ? (int) $raw : 0;
 
-        return in_array($requested, $this->paginationPageOptions, true) ? $requested : $this->getDefaultPaginationPageOption();
+        return in_array($requested, $this->resolvedPaginationPageOptions(), true) ? $requested : $this->getDefaultPaginationPageOption();
     }
 
     /**

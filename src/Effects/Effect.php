@@ -126,7 +126,7 @@ final class Effect
      * Appends the payload to the flashed channel, so several effects sent in one request stack in
      * order and arrive on the next response.
      */
-    public function send(): void
+    public function send(): static
     {
         $session = session();
 
@@ -135,6 +135,8 @@ final class Effect
         $pending[] = $this->toArray();
 
         $session->flash(self::FLASH_KEY, $pending);
+
+        return $this;
     }
 
     /**

@@ -372,8 +372,8 @@ A cursor is part of the URL like a page number. It travels on the table's page k
 ### Pagination
 
 - `paginated(Closure|array|bool $condition = true)` Turns the pagination bar on or off, or sets page sizes from an array.
-- `paginationPageOptions(array $options)` Sets the page sizes the selector offers.
-- `defaultPaginationPageOption(string|int $option)` Sets the starting page size.
+- `paginationPageOptions(array|Closure $options)` Sets the page sizes the selector offers.
+- `defaultPaginationPageOption(string|int|Closure $option)` Sets the starting page size.
 - `paginationMode(PaginationMode|Closure|null $mode)` Chooses between the numbered pager and the simple or cursor pager.
 - `extremePaginationLinks(Closure|bool $condition = true)` Adds jump-to-first and jump-to-last controls.
 

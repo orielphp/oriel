@@ -42,7 +42,9 @@ The argument to `Group::make()` is the group's id. It is also the column the gro
 
 `groups()` lists the ways the table may be grouped, and the toolbar offers each one in a "Group by" control beside a "No grouping" option. A table that declares groups but no default opens ungrouped, and grouping is something the reader turns on.
 
-`defaultGroup()` opens the table already grouped. It takes the id of a declared group. The reader can still pick another group or choose "No grouping".
+`defaultGroup()` opens the table already grouped. It takes the id of a declared group, and a direction as its second argument, `'asc'` by default. The reader can still pick another group or choose "No grouping".
+
+A group that needs no label or option can be written as a bare string: `->groups(['role', 'team'])` is the same as listing `Group::make('role')` and `Group::make('team')`.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -67,7 +69,7 @@ Table::make('members')
     ->defaultGroup('role')
 ```
 
-`defaultGroup()` throws an `InvalidArgumentException` when no group has that id, or when you call it before `groups()`. `groups()` throws when the list is empty or two groups share an id.
+The two calls are checked against each other when the table serializes, so either may come first. `defaultGroup()` throws an `InvalidArgumentException` for a direction other than `asc` or `desc`, and the table throws one when no declared group has the default's id. `groups()` throws when the list is empty or two groups share an id.
 
 ## Grouping by a column or a relationship
 
@@ -347,7 +349,7 @@ Table::make('timesheets')
     ->defaultGroup('role')
 ```
 
-The summary rows appear whenever a column is summarized, even after `summaries(page: false, all: false)` has turned the footer off. The footer under a grouped table still totals the whole filtered set.
+The summary rows appear whenever a column is summarized, even after `summaries(pageCondition: false, allTableCondition: false)` has turned the footer off. The footer under a grouped table still totals the whole filtered set.
 
 Group summaries cost a fixed number of queries however many groups the page shows. A `using()` summarizer adds one query per group on the page. On a `query()` table that summarizes a column, a group keyed by `getKeyFromRecordUsing()` or an accessor is refused with an `InvalidArgumentException`, because the database computes the totals over the stored value. A `records()` table keeps either.
 
@@ -414,8 +416,8 @@ Grouping is not available on a table whose columns are layout components such as
 
 ### Table
 
-- `groups(array $groups)` Declares the groups the reader can choose from, as a list of `Group` objects. Throws on an empty list or a repeated id.
-- `defaultGroup(string|Group $group)` Applies a declared group when the reader has not chosen one.
+- `groups(array $groups)` Declares the groups the reader can choose from, as a list of `Group` objects or bare ids. Throws on an empty list or a repeated id.
+- `defaultGroup(string|Group $group, string $direction = 'asc')` Applies a declared group, in a direction, when the reader has not chosen one.
 - `collapsedGroupsByDefault(bool|Closure $condition = true)` Starts every collapsible group folded.
 - `groupingSettingsHidden(bool|Closure $condition = true)` Removes the group selector and keeps the default group applied.
 - `groupingDirectionSettingHidden(bool|Closure $condition = true)` Removes the direction control only.
@@ -429,9 +431,9 @@ Grouping is not available on a table whose columns are layout components such as
 - `make(string $id)` Creates a group. The id is the default column and the value in the URL.
 - `column(string $column)` Reads a different column or relationship path than the id.
 - `label(string $label)` Names the group in the selector and prefixes its headings.
-- `collapsible(bool $condition = true)` Adds a toggle that folds the group's rows away.
+- `collapsible(bool|Closure $condition = true)` Adds a toggle that folds the group's rows away.
 - `date(string|bool $format = true)` Groups a date column by day, with an optional heading format.
-- `titlePrefixedWithLabel(bool $condition = true)` Turns the label prefix on headings on or off.
+- `titlePrefixedWithLabel(bool|Closure $condition = true)` Turns the label prefix on headings on or off.
 - `getTitleFromRecordUsing(Closure $callback)` Replaces the value in the heading. Receives `$record` and `$key`.
 - `getDescriptionFromRecordUsing(Closure $callback)` Adds a description under the heading. Receives `$record` and `$title`.
 - `getKeyFromRecordUsing(Closure $callback)` Replaces the value the group compares, which decides where each group begins and ends.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Custom;
+use Oriel\Oriel\Schema\Components\Fields\CustomField;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\CustomComponent;
 use Oriel\Oriel\Schema\Envelope;
@@ -50,6 +51,30 @@ final class HatchCollidingCard extends CustomComponent
     protected function nodeType(): string
     {
         return 'text';
+    }
+}
+
+final class HatchCollidingField extends CustomField
+{
+    protected function nodeType(): string
+    {
+        return 'text-input';
+    }
+}
+
+final class HatchRatingField extends CustomField
+{
+    protected function nodeType(): string
+    {
+        return 'acme:rating';
+    }
+}
+
+final class HatchMissingTypeCard extends CustomComponent
+{
+    protected function nodeType(): string
+    {
+        return '';
     }
 }
 
@@ -104,9 +129,21 @@ it('refuses a type that would replace a core component', function () {
         ->toThrow(InvalidArgumentException::class, 'must be a kebab-case name behind a vendor namespace');
 });
 
-it('refuses a colliding type declared by a base subclass, at the moment it serializes', function () {
-    expect(fn () => HatchCollidingCard::make()->toNode())
-        ->toThrow(InvalidArgumentException::class, 'must be a kebab-case name behind a vendor namespace');
+it('refuses a colliding type declared by a base subclass when it is made, not when it serializes', function () {
+    expect(fn () => HatchCollidingCard::make())
+        ->toThrow(InvalidArgumentException::class, 'must be a kebab-case name behind a vendor namespace')
+        ->and(HatchStatCard::make()->toNode())->toBe(['type' => 'acme:stat-card']);
+});
+
+it('refuses a colliding type declared by a field subclass when it is made, not when it serializes', function () {
+    expect(fn () => HatchCollidingField::make('body'))
+        ->toThrow(InvalidArgumentException::class, 'must be a kebab-case name behind a vendor namespace')
+        ->and(HatchRatingField::make('score')->toNode()['type'])->toBe('acme:rating');
+});
+
+it('refuses a base subclass whose type is missing when it is made', function () {
+    expect(fn () => HatchMissingTypeCard::make())
+        ->toThrow(InvalidArgumentException::class, 'needs the wire type its node serialises as');
 });
 
 it('refuses every core type a component in this package declares', function () {

@@ -33,9 +33,9 @@ final class Group
 
     private ?string $column = null;
 
-    private bool $collapsible = false;
+    private bool|Closure $collapsible = false;
 
-    private bool $titlePrefixedWithLabel = true;
+    private bool|Closure $titlePrefixedWithLabel = true;
 
     private ?string $dateFormat = null;
 
@@ -71,7 +71,7 @@ final class Group
     }
 
     /** Collapse is client state. */
-    public function collapsible(bool $condition = true): static
+    public function collapsible(bool|Closure $condition = true): static
     {
         $this->collapsible = $condition;
 
@@ -102,7 +102,7 @@ final class Group
     }
 
     /** v5's default is true: "Status: Active". */
-    public function titlePrefixedWithLabel(bool $condition = true): static
+    public function titlePrefixedWithLabel(bool|Closure $condition = true): static
     {
         $this->titlePrefixedWithLabel = $condition;
 
@@ -146,7 +146,7 @@ final class Group
 
     public function isCollapsible(): bool
     {
-        return $this->collapsible;
+        return (bool) $this->evaluate($this->collapsible);
     }
 
     protected function stateKey(): string
@@ -228,7 +228,7 @@ final class Group
             $title = $blankTitle;
         }
 
-        return $this->titlePrefixedWithLabel
+        return (bool) $this->evaluate($this->titlePrefixedWithLabel)
             ? sprintf('%s: %s', $this->getLabel(), $title)
             : $title;
     }

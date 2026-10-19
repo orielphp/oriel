@@ -74,6 +74,22 @@ trait HasRecordKey
         return $query->whereIn($this->recordKeyColumn, $keys);
     }
 
+    /**
+     * The twin of constrainToRowKeys(): everything but these keys.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @param  list<string>  $keys
+     * @return Builder<covariant Model>
+     */
+    private function excludeRowKeys(Builder $query, array $keys): Builder
+    {
+        if ($this->recordKeyColumn === null) {
+            return $query->whereKeyNot($keys);
+        }
+
+        return $query->whereNotIn($this->recordKeyColumn, $keys);
+    }
+
     public function getRecordKeyColumn(): ?string
     {
         return $this->recordKeyColumn;

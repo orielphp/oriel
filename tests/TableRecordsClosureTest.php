@@ -462,7 +462,6 @@ it('refuses each capability the closure cannot serve, at build time and before t
     'grouping' => [fn (Table $t): Table => $t->groups([Group::make('shelf')]), 'groups()'],
     'summaries' => [fn (Table $t): Table => $t->columns([TextColumn::make('title'), TextColumn::make('shelf')->summarize(Count::make())]), 'summarize()'],
     'reorder' => [fn (Table $t): Table => $t->reorderable('n')->reorderUsing('/books/reorder'), 'reorderable()'],
-    'select all matching' => [fn (Table $t): Table => $t->toolbarActions([BulkAction::make('Archive')->action('/books/archive')]), 'selectCurrentPageOnly()'],
     'searchUsing()' => [fn (Table $t): Table => $t->searchUsing(fn ($query) => $query), 'searchUsing()'],
     'a column search closure' => [fn (Table $t): Table => $t->columns([TextColumn::make('title')->searchable(query: fn ($query) => $query)]), 'searchable()'],
     'a column sort closure' => [fn (Table $t): Table => $t->columns([TextColumn::make('title')->sortable(sortUsing: fn (string $direction) => SortExpression::column('title'))]), 'sortUsing'],
@@ -479,6 +478,21 @@ it('serializes a selectable closure table that selects the current page only', f
 
     expect($props['selectCurrentPageOnly'])->toBeTrue()
         ->and($props['rows'])->toHaveCount(5);
+});
+
+it('implies selectCurrentPageOnly() on a closure source, so a bare bulk action builds', function () {
+    $closure = rclProps(rclTable(rclApi())->toolbarActions([BulkAction::make('Archive')->action('/books/archive')]));
+
+    expect($closure['selectCurrentPageOnly'])->toBeTrue()
+        ->and($closure['rows'])->toHaveCount(5);
+
+    // The positive control: a records() array supports select-all-matching, so it implies nothing.
+    $array = Table::make('books')
+        ->records(rclBooks())
+        ->columns([TextColumn::make('title')])
+        ->toolbarActions([BulkAction::make('Archive')->action('/books/archive')]);
+
+    expect(rclProps($array))->not->toHaveKey('selectCurrentPageOnly');
 });
 
 it('lets the reader keep searching and sorting a relation path the closure owns', function () {
@@ -641,11 +655,13 @@ it('refuses the same capabilities in a handler that the build refuses on the pag
         ->toThrow(LogicException::class, 'groups()')
         ->and($calls)->toBe(0);
 
-    // A crafted all-mode envelope on a table that never offered select-all.
+});
+
+it('resolves a crafted all-mode envelope on a closure table against its page, which is all it ever offered', function () {
     $unscoped = rclTable(rclApi())->toolbarActions([BulkAction::make('Archive')->action('/books/archive')]);
 
-    expect(fn () => $unscoped->selectedKeys(Request::create('/books/archive', 'POST', ['mode' => 'all'])))
-        ->toThrow(LogicException::class, 'selectCurrentPageOnly()');
+    expect($unscoped->selectedKeys(Request::create('/books/archive', 'POST', ['mode' => 'all'])))
+        ->toBe(['b1', 'b2', 'b3', 'b4', 'b5']);
 });
 
 it('names resolveSelectedRecordsUsing() when what it returns is not rows', function () {

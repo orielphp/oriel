@@ -152,7 +152,7 @@ ToggleButtons::make('published')
 ```
 
 <Warning>
-The values are the integers `1` and `0`, and no `in` rule is derived for them. Validate the field with `boolean` in your form request. `boolean()` together with `multiple()` throws when the field is serialized.
+The values are the integers `1` and `0`. A composing request derives the `boolean` rule for them instead of `in`, and a hand written request should use `boolean` too. `boolean()` together with `multiple()` throws when the field is serialized.
 </Warning>
 
 ## Validating the choice
@@ -183,7 +183,7 @@ Disabling individual options is not supported. Disable the whole field with `dis
 - `inline(bool|Closure $condition = true)` One wrapping row of separate buttons.
 - `grouped(bool|Closure $condition = true)` Join the buttons into one bar.
 - `fullWidth(bool|Closure $condition = true)` Stretch each button to its column, the row or the bar.
-- `size(Size|string $size)` One of `xs`, `sm`, `md`, `lg` or `xl`. Defaults to `md`.
+- `size(Size|string|Closure $size)` One of `xs`, `sm`, `md`, `lg` or `xl`. Defaults to `md`.
 - `hiddenButtonLabels(bool|Closure $condition = true)` Hide the visible word and keep it as the accessible name.
 - `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null)` Offer `1` and `0` as Yes and No with colors and icons.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes added to each input.

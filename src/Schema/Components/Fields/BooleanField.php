@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeAccepted;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeInline;
 
 /** Checkbox and toggle are wire-identical: only an on default (true) is emitted. */
 abstract class BooleanField extends Field
 {
+    use CanBeAccepted;
     use CanBeInline;
 
     public function default(bool|Closure $default = true): static

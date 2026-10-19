@@ -194,9 +194,9 @@ The closure receives `$viewer`, `$configuration` and `$request` by name. `$confi
 
 Use `savedViewsWithoutAuthorization()` when nobody needs checking, such as a table behind an already guarded route.
 
-<Warning>
-The picker offers the delete control on every view, including ones the reader may not delete. Your closure refuses the request and the reader sees the refusal. Hide the views a reader should not see by scoping what you pass to `savedViews()`.
-</Warning>
+The picker asks the same closure for each view when the page is built, with the viewer and the request, and draws no delete control for a view it refuses. The closure still runs again when a delete request arrives, so the omitted control is a courtesy and the refusal stays the boundary. The closure runs once per view on every page render, so keep it cheap.
+
+Hide the views a reader should not see at all by scoping what you pass to `savedViews()`.
 
 ## Deleting a view
 

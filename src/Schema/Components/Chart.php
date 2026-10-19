@@ -108,16 +108,24 @@ final class Chart extends Component
     }
 
     /**
-     * Repeat for a multi-series chart; call order is legend order.
+     * Repeat for a multi-series chart; call order is legend order. `options` are Chart.js dataset
+     * options (`type`, `fill`, `yAxisID` and so on) for one series, which is how a mixed, area or
+     * dual axis chart is drawn. They sit under the keys this method maps, so `label`, `data` and
+     * the colours it sets win.
      *
      * @param  array<array-key, mixed>  $data
+     * @param  array<string, mixed>  $options
      */
-    public function dataset(string $label, array $data, ?string $color = null): static
+    public function dataset(string $label, array $data, ?string $color = null, array $options = []): static
     {
         $dataset = ['label' => $label, 'data' => array_values($data)];
 
         if ($color !== null) {
             $dataset['color'] = $color;
+        }
+
+        if ($options !== []) {
+            $dataset['options'] = $options;
         }
 
         $this->datasets[] = $dataset;

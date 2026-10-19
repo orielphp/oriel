@@ -71,6 +71,8 @@ trait CanExportRecords
     /** @var list<ExportFormat>|Closure|null */
     private array|Closure|null $formats = null;
 
+    private string|Closure|null $csvDelimiter = null;
+
     private ?Closure $modifyQueryUsing = null;
 
     private bool|Closure $hasColumnMapping = true;
@@ -148,6 +150,21 @@ trait CanExportRecords
     public function formats(array|Closure|null $formats): static
     {
         $this->formats = $formats;
+
+        return $this;
+    }
+
+    /**
+     * The delimiter this action's files are written and read with, in place of the exporter's
+     * `getCsvDelimiter()`. v5 keeps the value and never reads it; here it reaches the file.
+     */
+    public function csvDelimiter(string|Closure|null $delimiter): static
+    {
+        if (is_string($delimiter)) {
+            self::csvDelimiterOf($delimiter);
+        }
+
+        $this->csvDelimiter = $delimiter;
 
         return $this;
     }
@@ -236,6 +253,7 @@ trait CanExportRecords
 
         $query ??= $exporter::getModel()::query();
         $options = [...$this->getOptions(), ...Arr::except($data, ['columnMap'])];
+        $delimiter = self::csvDelimiterOf($this->evaluate($this->csvDelimiter));
 
         GroupedScope::run($query, static function (Builder $scope) use ($exporter): void {
             self::refuseAnotherBuilder($exporter::modifyQuery($scope), $scope, $exporter.'::modifyQuery()');
@@ -327,10 +345,10 @@ trait CanExportRecords
         // The user relation stays out of the job payloads.
         $export->unsetRelation('user');
 
-        $xlsx = static fn (): CreateXlsxFile => new CreateXlsxFile($export, $columnMap, $options);
+        $xlsx = static fn (): CreateXlsxFile => new CreateXlsxFile($export, $columnMap, $options, $delimiter);
 
         Bus::chain([
-            Bus::batch([new $job($export, $serialized, $columnMap, $options, $this->getChunkSize(), $keys)])
+            Bus::batch([new $job($export, $serialized, $columnMap, $options, $this->getChunkSize(), $keys, $delimiter)])
                 ->allowFailures()
                 ->when($queue !== null, static fn (PendingBatch $batch): PendingBatch => $batch->onQueue($queue))
                 ->when($connection !== null, static fn (PendingBatch $batch): PendingBatch => $batch->onConnection((string) $connection))
@@ -522,6 +540,15 @@ trait CanExportRecords
         }
 
         return $this->schema([...$fields, ...$exporter::getOptionsFormComponents()]);
+    }
+
+    private static function csvDelimiterOf(mixed $delimiter): ?string
+    {
+        return match (true) {
+            $delimiter === null => null,
+            is_string($delimiter) && strlen($delimiter) === 1 => $delimiter,
+            default => throw new InvalidArgumentException(sprintf('csvDelimiter() takes a single character such as ";", %s given.', is_string($delimiter) ? '"'.$delimiter.'"' : get_debug_type($delimiter))),
+        };
     }
 
     /**

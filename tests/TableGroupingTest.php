@@ -500,13 +500,56 @@ it('refuses a default group nobody declared, where v5 invents one', function () 
     // v5's getDefaultGroup() builds an ad-hoc Group for an unrecognised id, so a
     // typo silently groups by a column the selector can never offer and the reader
     // can never get back to.
-    expect(fn (): Table => groupedTable()->groups([Group::make('status')])->defaultGroup('stauts'))
+    expect(fn () => groupedProps(groupedTable()->groups([Group::make('status')])->defaultGroup('stauts')))
         ->toThrow(InvalidArgumentException::class, 'names no declared group');
 });
 
-it('refuses a default group declared before any group exists', function () {
-    expect(fn (): Table => groupedTable()->defaultGroup('status'))
-        ->toThrow(InvalidArgumentException::class, 'groups() comes first');
+it('checks the default group against the declared ones at serialization, so either call may come first', function () {
+    $declaredAfter = groupedProps(groupedTable()->defaultGroup('status')->groups([Group::make('status')]));
+    $declaredBefore = groupedProps(groupedTable()->groups([Group::make('status')])->defaultGroup('status'));
+
+    expect($declaredAfter['group'])->toBe(['key' => 'status'])
+        ->and($declaredAfter['groups'])->toBe($declaredBefore['groups']);
+
+    // A default group with nothing declared is refused where it serializes, naming groups().
+    expect(fn () => groupedProps(groupedTable()->defaultGroup('status')))
+        ->toThrow(InvalidArgumentException::class, 'the table declares none');
+});
+
+it('takes bare strings in groups() as v5 does, each the group of that id', function () {
+    $props = groupedProps(groupedTable()->groups(['status', Group::make('owner.name')->label('Owner')])->defaultGroup('status'));
+
+    expect($props['groupOptions'])->toBe([
+        ['value' => 'status', 'label' => 'Status'],
+        ['value' => 'owner.name', 'label' => 'Owner'],
+    ])
+        ->and($props['group'])->toBe(['key' => 'status']);
+
+    expect(fn () => groupedTable()->groups(['status', Group::make('status')]))
+        ->toThrow(InvalidArgumentException::class, 'declared twice')
+        ->and(fn () => groupedTable()->groups(['']))
+        ->toThrow(InvalidArgumentException::class, 'non-empty id');
+});
+
+it('runs the default group in the direction defaultGroup() was given', function () {
+    $ascending = groupedProps(groupedTable()->groups(['status'])->defaultGroup('status'));
+    $descending = groupedProps(groupedTable()->groups(['status'])->defaultGroup('status', 'DESC'));
+
+    expect($ascending['group'])->toBe(['key' => 'status'])
+        ->and(array_column($ascending['groups'], 'key'))->toBe(['active', 'archived'])
+        ->and($descending['group'])->toBe(['key' => 'status', 'direction' => 'desc'])
+        ->and(array_column($descending['groups'], 'key'))->toBe(['archived', 'active']);
+
+    // The reader's own choice still wins over the declared default.
+    $picked = groupedProps(
+        groupedTable()->groups(['status'])->defaultGroup('status', 'desc'),
+        Request::create('/rows', 'GET', ['group' => 'status']),
+    );
+
+    expect($picked['group'])->toBe(['key' => 'status']);
+
+    expect(fn () => groupedTable()->groups(['status'])->defaultGroup('status', 'sideways'))
+        ->toThrow(InvalidArgumentException::class, 'not one of asc, desc');
 });
 
 it('refuses an empty group id and an empty group column', function () {

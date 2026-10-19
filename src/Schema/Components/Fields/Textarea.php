@@ -15,7 +15,7 @@ final class Textarea extends TextField
 {
     use HasExtraInputAttributes;
 
-    public function rows(int $rows): static
+    public function rows(int|Closure $rows): static
     {
         return $this->prop('rows', $rows);
     }

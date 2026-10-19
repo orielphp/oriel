@@ -39,15 +39,15 @@ trait IsEditable
 
     private ?Closure $afterStateUpdated = null;
 
-    /** @var array<int|string, mixed> */
-    private array $rules = [];
+    /** @var array<int|string, mixed>|Closure */
+    private array|Closure $rules = [];
 
-    /** @var array<string, string> */
-    private array $validationMessages = [];
+    /** @var array<string, string>|Closure */
+    private array|Closure $validationMessages = [];
 
-    private ?string $validationAttribute = null;
+    private string|Closure|null $validationAttribute = null;
 
-    private ?string $inputName = null;
+    private string|Closure|null $inputName = null;
 
     /**
      * The `name` the drawn control carries, for native form participation. v5's `CheckboxColumn`
@@ -56,7 +56,7 @@ trait IsEditable
      * emit their hidden native input only when given a `name`. The commit is unchanged; the name
      * is for a surrounding form that wants the value in its own submission.
      */
-    public function name(string $name): static
+    public function name(string|Closure $name): static
     {
         if ($name === '') {
             throw new InvalidArgumentException(sprintf('The column "%s" was given an empty name(); a control with no name cannot take part in a form submission, which is the only thing this setter is for.', $this->key));
@@ -190,9 +190,11 @@ trait IsEditable
      * application's edit handler enforces them server side through Table::validateEdit(), and the
      * client is never the validation authority.
      *
-     * @param  array<int|string, mixed>  $rules
+     * A Closure resolves when a rule set is read, in validateEdit(), with no record.
+     *
+     * @param  array<int|string, mixed>|Closure  $rules
      */
-    public function rules(array $rules): static
+    public function rules(array|Closure $rules): static
     {
         $this->rules = $rules;
 
@@ -200,16 +202,16 @@ trait IsEditable
     }
 
     /**
-     * @param  array<string, string>  $messages
+     * @param  array<string, string>|Closure  $messages
      */
-    public function validationMessages(array $messages): static
+    public function validationMessages(array|Closure $messages): static
     {
         $this->validationMessages = $messages;
 
         return $this;
     }
 
-    public function validationAttribute(?string $label): static
+    public function validationAttribute(string|Closure|null $label): static
     {
         $this->validationAttribute = $label;
 
@@ -225,13 +227,19 @@ trait IsEditable
      */
     public function getRules(): array
     {
-        if ($this->rules === []) {
+        $rules = $this->evaluate($this->rules);
+
+        if (! is_array($rules)) {
+            throw new InvalidArgumentException(sprintf('The rules() closure on the column "%s" must resolve to an array of rules, got %s.', $this->key, get_debug_type($rules)));
+        }
+
+        if ($rules === []) {
             return ['nullable'];
         }
 
-        return in_array('required', $this->rules, true)
-            ? $this->rules
-            : [...$this->rules, 'nullable'];
+        return in_array('required', $rules, true)
+            ? $rules
+            : [...$rules, 'nullable'];
     }
 
     /**
@@ -239,12 +247,21 @@ trait IsEditable
      */
     public function getValidationMessages(): array
     {
-        return $this->validationMessages;
+        $messages = $this->evaluate($this->validationMessages);
+
+        if (! is_array($messages)) {
+            throw new InvalidArgumentException(sprintf('The validationMessages() closure on the column "%s" must resolve to an array of messages, got %s.', $this->key, get_debug_type($messages)));
+        }
+
+        /** @var array<string, string> $messages */
+        return $messages;
     }
 
     public function getValidationAttribute(): string
     {
-        return $this->validationAttribute ?? $this->getLabel();
+        $attribute = $this->evaluate($this->validationAttribute);
+
+        return is_string($attribute) && $attribute !== '' ? $attribute : $this->getLabel();
     }
 
     public function isEditable(): bool
@@ -285,8 +302,14 @@ trait IsEditable
             $wire['editable']['disabled'] = true;
         }
 
-        if ($this->inputName !== null) {
-            $wire['editable']['name'] = $this->inputName;
+        $inputName = $this->evaluate($this->inputName);
+
+        if ($inputName === '') {
+            throw new InvalidArgumentException(sprintf('The column "%s" resolved an empty name(); a control with no name cannot take part in a form submission, which is the only thing this setter is for.', $this->key));
+        }
+
+        if (is_string($inputName)) {
+            $wire['editable']['name'] = $inputName;
         }
 
         return $wire;

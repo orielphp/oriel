@@ -308,7 +308,18 @@ describe('the guards', function (): void {
 
     it('refuses a negative defaultItems', function (): void {
         expect(fn (): Repeater => itemsField()->defaultItems(-1))
-            ->toThrow(InvalidArgumentException::class, 'defaultItems');
+            ->toThrow(InvalidArgumentException::class, 'defaultItems() takes a count of zero items or more; got -1.');
+    });
+
+    it('takes a closure count, resolved at serialization with the ordinary bag', function (): void {
+        $field = fn (): Repeater => itemsField()->defaultItems(fn (?string $operation): int => $operation === null ? 3 : 1);
+
+        expect(itemNodes($field()))->toHaveCount(3)
+            ->and(itemNodes(itemsField()->defaultItems(fn (): int => 0)))->toHaveCount(0)
+            ->and(fn (): array => itemsField()->defaultItems(fn (): int => -2)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'defaultItems() takes a count of zero items or more; got -2.')
+            ->and(fn (): array => itemsField()->defaultItems(fn (): int => 5)->maxItems(2)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'defaultItems(5) is above maxItems(2), so the field would render over its own limit.');
     });
 
     it('refuses a nested repeater at construction (I2)', function (): void {

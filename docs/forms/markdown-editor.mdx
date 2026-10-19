@@ -149,24 +149,24 @@ MarkdownEditor::make('description')
 
 The accepted types default to `image/png`, `image/jpeg`, `image/gif` and `image/webp`, and the size defaults to 12288 kilobytes. `fileAttachmentsMaxSize()` is in kilobytes. The types narrow the file picker. Both limits refuse a file in the browser once it is chosen, and `validateFileAttachment()` checks them again on the server, which is where they are enforced. An empty types list means any type is accepted.
 
-Your endpoint validates the upload through the field, stores the file wherever you like and returns the URL:
+Your endpoint hands the request to the field. `validateFileAttachment()` checks the file against the declared types and size, and `saveUploadedFileAttachment()` stores it on the disk and in the directory you declared with `fileAttachmentsDisk()` and `fileAttachmentsDirectory()`, then returns the JSON the editor expects. The file is named after its content, and the default disk stands in when you declare none, with Laravel's private `local` disk replaced by `public`.
 
 ```php
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 
 public function attach(Request $request)
 {
-    $file = MarkdownEditor::make('description')
+    $editor = MarkdownEditor::make('description')
         ->fileAttachmentsUsing(route('projects.markdown.attach', absolute: false))
-        ->validateFileAttachment($request);
+        ->fileAttachmentsDisk('public')
+        ->fileAttachmentsDirectory('attachments');
 
-    $path = $file->store('attachments', 'public');
-
-    return response()->json(['url' => Storage::disk('public')->url($path)]);
+    return response()->json($editor->saveUploadedFileAttachment($editor->validateFileAttachment($request)));
 }
 ```
+
+Attachments are always stored publicly, because the URL is written into the text.
 
 The editor inserts `![name](url)` at the cursor. It uses image syntax for every file, so keep the accepted types to images. A file uploads the moment it is chosen, not when the form submits, because the URL lives inside the stored text and must keep working wherever that text is displayed. Abandoned drafts leave their files behind, so sweeping unreferenced attachments is your application's job.
 
@@ -201,18 +201,16 @@ public function rules(): array
 
 ## Rendering the stored markdown
 
-Oriel stores the markdown verbatim and offers no display component for it. To show it elsewhere in your application, convert it with Laravel's [`Str::markdown()`](https://laravel.com/docs/strings#method-str-markdown) and keep the parser settings that `renderPreview()` uses:
+Oriel stores the markdown verbatim. To show it, call `markdown()` on a [text entry](/infolists/text-entry#displaying-markdown) or a [text column](/tables/columns/text#showing-markdown). It converts the markdown to HTML and sanitizes the result on the server, as the preview does.
 
 ```php
-use Illuminate\Support\Str;
+use Oriel\Oriel\Schema\Entries\TextEntry;
 
-$html = Str::markdown('# Release notes', [
-    'html_input' => 'escape',
-    'allow_unsafe_links' => false,
-]);
+TextEntry::make('description')
+    ->markdown()
 ```
 
-Treat the text as untrusted input: a writer typed it, and Laravel's defaults pass raw HTML and unsafe links through. Sanitize the output too, for example with `symfony/html-sanitizer`, as `renderPreview()` does.
+Treat the text as untrusted input everywhere else too: a writer typed it. Outside those two, convert it with the same safety settings and a sanitizer, never with Laravel's `Str::markdown()` defaults, which pass raw HTML and unsafe links through.
 
 ## Generating fake content in tests
 
@@ -267,7 +265,7 @@ $rendered = $faker->toRenderedHtml();
 ## Method reference
 
 - `placeholder(string|Closure $placeholder)` Hint inside the empty editor.
-- `default(string|Closure $default)` Initial markdown.
+- `default(string|int|float|Stringable|Closure $default)` Initial markdown.
 - `minLength(int|Closure $length)` Minimum length; adds `min:` under composition.
 - `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.
 - `minHeight(string|Closure $height)` Minimum editor height as a CSS length. Defaults to `11.25rem`.
@@ -275,7 +273,7 @@ $rendered = $faker->toRenderedHtml();
 - `toolbarButtons(array|Closure|null $buttons)` Replace the toolbar with a list of button groups, clearing earlier disable and enable calls.
 - `disableToolbarButtons(array $buttons = [])` Remove named buttons from the toolbar.
 - `enableToolbarButtons(array $buttons = [])` Add named buttons back, as a new last group.
-- `disableAllToolbarButtons(bool $condition = true)` Remove the toolbar.
+- `disableAllToolbarButtons(bool|Closure $condition = true)` Remove the toolbar.
 - `previewUsing(string|Closure $url, string $method = 'post')` Endpoint that renders the preview. Without it there is no preview.
 - `renderPreview(Request $request)` In your preview endpoint, convert the posted markdown to sanitized HTML.
 - `fileAttachments(bool|Closure $condition = true)` Turn attachments on or off. Follows the endpoint by default.
@@ -283,5 +281,8 @@ $rendered = $faker->toRenderedHtml();
 - `fileAttachmentsAcceptedFileTypes(array|Closure $types)` Accepted mime types. Empty means any.
 - `fileAttachmentsMaxSize(int|Closure $kilobytes)` Largest attachment in kilobytes.
 - `validateFileAttachment(Request $request, string $key = 'file')` In your attachment endpoint, check the upload and return the file.
+- `fileAttachmentsDisk(string|Closure|null $disk)` Disk for stored attachments.
+- `fileAttachmentsDirectory(string|Closure|null $directory)` Directory for stored attachments.
+- `saveUploadedFileAttachment(UploadedFile $file)` Store an attachment publicly and return the editor's JSON.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

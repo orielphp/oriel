@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\In;
 use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
+use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -573,6 +574,33 @@ it('runs the composed rules on a precognitive request too, filtered to the asked
         ->postJson('/composed-live', ['type' => 'company', 'company_name' => 'Ada Ltd', 'lines' => [['kind' => 'hours', 'hours' => '']]])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['lines.0.hours']);
+});
+
+it('refuses a precognitive request that reached it without the middleware, and passes the same request with it', function (): void {
+    Route::post('/composed-bare', fn (ComposedAccountRequest $request): string => 'controller ran');
+    Route::post('/composed-guarded', fn (ComposedAccountRequest $request): string => 'never')
+        ->middleware(HandlePrecognitiveRequests::class);
+
+    $headers = ['Precognition' => 'true', 'Precognition-Validate-Only' => 'company_name'];
+    $body = ['type' => 'company', 'company_name' => 'Ada Ltd'];
+
+    $refused = $this->withHeaders($headers)->postJson('/composed-bare', $body);
+
+    expect($refused->exception)->toBeInstanceOf(LogicException::class)
+        ->and($refused->exception?->getMessage())->toBe('ComposedAccountRequest received a Precognition request on a route without HandlePrecognitiveRequests, so the controller would run it as an ordinary submission. Add the middleware to the route the form submits to.');
+    $refused->assertServerError()->assertDontSee('controller ran');
+
+    $this->withHeaders($headers)->postJson('/composed-guarded', $body)->assertNoContent();
+    $this->flushHeaders()->postJson('/composed-bare', [...$body, 'full_name' => 'Ada'])->assertOk()->assertSee('controller ran');
+});
+
+it('passes a precognitive request Oriel answers itself, which marks it as the middleware would', function (): void {
+    Route::post('/composed-answered', fn (Request $request) => Precognition::answer($request, static fn (): mixed => app(ComposedAccountRequest::class)));
+
+    $this->withHeaders(['Precognition' => 'true', 'Precognition-Validate-Only' => 'company_name'])
+        ->postJson('/composed-answered', ['type' => 'company', 'company_name' => ''])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['company_name']);
 });
 
 final class ComposedYearRequest extends FormRequest
