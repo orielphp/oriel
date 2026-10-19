@@ -167,7 +167,7 @@ Table::make('members')
     ])
 ```
 
-Both options apply to the column inputs as well as the global box, so one table searches at one rhythm.
+`searchDebounce()` applies to the column inputs as well as the global box, and `searchOnBlur()` to the global box only.
 
 ## Searching other attributes
 
@@ -214,7 +214,7 @@ Table::make('users')
 
 `searchable()` with no argument forces the global search box on and `searchable(false)` forces it off, whatever the columns say. A target path whose first segment is neither a relationship nor a JSON cast attribute throws an `InvalidArgumentException` that names the target.
 
-`searchUsing()` replaces the whole global search with one closure, for a search that no combination of columns and targets expresses. It receives the builder as `$query` and the term as `$search`. The searchable columns and the extra targets stop taking part in the global search, though the column inputs still work.
+`searchUsing()` replaces the whole global search with one closure, for a search that no combination of columns and targets expresses. It receives the builder as `$query` and the term as `$search`. The searchable columns and the extra targets stop taking part in the global search, though the column inputs still work. It does not draw the box, so keep a searchable column or call `searchable()`.
 
 ```php
 use App\Models\User;
@@ -231,11 +231,11 @@ Table::make('users')
     ->searchUsing(fn (Builder $query, string $search): Builder => $query->where('name', 'like', "{$search}%"))
 ```
 
-A table fed by `records()` searches the array in memory. `searchUsing()`, `query` closures, closure targets and dot path targets need a `query()` data source and throw an `InvalidArgumentException` on a `records()` table.
+A table fed by a `records()` array shows it unsearched. `searchUsing()`, `query` closures, closure targets and dot path targets need a `query()` data source and throw an `InvalidArgumentException` on a `records()` table.
 
 ## Searching for special characters
 
-The `%` and `_` characters match themselves in every search. A reader who types `50% off` finds rows containing that text, not every row that starts with "50" and ends with "off".
+The `%` and `_` characters match themselves in every search. A reader who types `50%` finds rows containing a literal percent sign, not every row that starts with "50".
 
 ## Searching more than one word
 

@@ -353,7 +353,7 @@ Cast the column as an array on your model (`'content' => 'array'`) to store it. 
 
 ### Keeping blocks of an unknown type
 
-Stored content outlives schema changes. A stored block whose type your `blocks()` no longer declares is neither dropped nor an error. It renders as a read-only placeholder naming the type, and its data goes back unchanged on the next submit. The development console also warns about it.
+Stored content outlives schema changes. A stored block whose type your `blocks()` no longer declares is not dropped. It renders as a read-only placeholder naming the type and goes back unchanged on the next submit, where a composing request refuses its `type` until the reader removes it. The development console also warns about it.
 
 ## Validating blocks
 
@@ -393,7 +393,7 @@ Do not condition a rule on the block type with `$validator->sometimes('content.*
 
 ## Adding actions to each block
 
-`extraItemActions()` draws your own actions in every block's header. Each action needs an `action()` route. The click posts the builder's blocks and the position it came from to that route. The handler reads the block through `MountedItem`, where the raw and validated state hold the block's `type` beside its `data`, judged by the rules of that block's own type.
+`extraItemActions()` draws your own actions in every block's header. Each action needs an `action()` route. The click posts the builder's blocks and the position it came from to that route. The handler reads the block through `MountedItem`, naming the same field the page draws, where the raw and validated state hold the block's `type` beside its `data`, judged by the rules of that block's own type.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -426,13 +426,18 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Actions\MountedItem;
+use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 class PinNoteController
 {
     public function __invoke(Request $request): JsonResponse
     {
-        $item = MountedItem::fromRequest($request, NotesField::make());
+        $notes = Builder::make('blocks')
+            ->blocks([Block::make('note')->schema([TextInput::make('text')->required()])]);
+
+        $item = MountedItem::fromRequest($request, $notes);
 
         abort_if($item === null, 409);
 
@@ -487,3 +492,4 @@ Every field also accepts the methods in [the forms overview](/forms/overview#met
 - `schema(array $components)` The block's own fields.
 - `columns(int|array $columns = 2)` Grid columns for the block's fields. One column by default.
 - `maxItems(int|Closure $count)` Most blocks of this type. Greys the type out in the picker and is not checked on the server.
+- `disabled(bool|Closure $condition = true)` Disable every field in the block.

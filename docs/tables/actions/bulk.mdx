@@ -6,11 +6,13 @@ description: "Act on many table records at once: bulk actions, the selection che
 A bulk action acts on the rows a reader selects. Add one and the table gains a checkbox column, a selection banner and a toolbar menu that appears once something is selected. Firing the action posts the selected row keys to your route, which does the work and redirects back.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 
 Table::make('users')
+    ->query(User::query())
     ->columns([
         TextColumn::make('name')->sortable(),
         TextColumn::make('email'),
@@ -24,15 +26,11 @@ Table::make('users')
             ->modalHeading('Deactivate selected users?')
             ->modalDescription('This will deactivate the :count selected users.'),
     ])
-    ->records([
-        ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'admin'],
-        ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'member'],
-    ])
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/tables/actions/bulk/selected.png" alt="Selection banner showing 2 selected above a table, beside the Bulk actions button" />
-  <img className="hidden dark:block" src="/images/tables/actions/bulk/selected-dark.png" alt="Selection banner showing 2 selected above a table, beside the Bulk actions button" />
+  <img className="block dark:hidden" src="/images/tables/actions/bulk/selected.png" alt="Bulk actions button above a selection banner reading 2 selected, with Select all 53 and Clear selection" />
+  <img className="hidden dark:block" src="/images/tables/actions/bulk/selected-dark.png" alt="Bulk actions button above a selection banner reading 2 selected, with Select all 53 and Clear selection" />
 </Frame>
 
 A `BulkAction` is an ordinary action with the same modal options. Its `action()` names the route the selected keys post to. The `:count` token in `modalDescription()` is replaced with the number of selected rows in the browser, so the reader confirms against the real count.
@@ -200,6 +198,7 @@ BulkAction::make('Change role')
     ->action(route('users.change-role'))
     ->modalHeading('Change role')
     ->modalDescription('Set the role of the :count selected users.')
+    ->modalSubmitActionLabel('Change role')
     ->schema([
         Select::make('role')->label('Role')->options(['admin' => 'Admin', 'member' => 'Member']),
     ])

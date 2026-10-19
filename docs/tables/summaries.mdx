@@ -6,12 +6,14 @@ description: "Show totals, averages, counts and ranges in a table footer: summar
 A column can carry summaries, drawn in a footer beneath the table. Four summarizers ship (`Sum`, `Average`, `Count` and `Range`), and `Summarizer::make()->using()` covers anything they cannot express.
 
 ```php
+use App\Models\Project;
 use Oriel\Oriel\Schema\Columns\Summarizers\Average;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 Table::make('projects')
+    ->query(Project::query())
     ->columns([
         TextColumn::make('name')
             ->label('Project'),
@@ -24,10 +26,6 @@ Table::make('projects')
                 Sum::make()->label('Total')->money('USD'),
                 Average::make()->label('Average')->money('USD'),
             ]),
-    ])
-    ->records([
-        ['_key' => '1', 'name' => 'Apollo', 'budget' => 120000],
-        ['_key' => '2', 'name' => 'Gemini', 'budget' => 80000],
     ])
 ```
 
@@ -126,6 +124,7 @@ TextColumn::make('budget')
 A [grouped table](/tables/grouping) adds a summary row to every group, headed with the group's title. The summarizers are the ones you declared on the columns. With `groupsOnly()` the table shows a summary row per group and no records, which makes a report.
 
 ```php
+use App\Models\Project;
 use Oriel\Oriel\Schema\Columns\Summarizers\Average;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -133,6 +132,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 
 Table::make('project-report')
+    ->query(Project::query())
     ->columns([
         TextColumn::make('name')
             ->label('Project')
@@ -147,6 +147,11 @@ Table::make('project-report')
                 Sum::make()->label('Total')->money('USD'),
                 Average::make()->label('Average')->money('USD'),
             ]),
+        TextColumn::make('tasks_count')
+            ->label('Tasks')
+            ->counts('tasks')
+            ->alignEnd()
+            ->summarize(Sum::make()->label('Total')),
     ])
     ->groups([
         Group::make('status'),
@@ -154,9 +159,6 @@ Table::make('project-report')
     ])
     ->defaultGroup('status')
     ->groupsOnly()
-    ->records([
-        ['_key' => '1', 'name' => 'Apollo', 'status' => 'active', 'budget' => 120000, 'owner' => ['name' => 'Ada Lovelace']],
-    ])
 ```
 
 <Frame>

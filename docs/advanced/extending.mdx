@@ -109,7 +109,7 @@ final class StatCard extends CustomComponent
 }
 ```
 
-`StatCard::make()->label('Revenue')->value('$1,240')->trend('up', 12)` serializes to the same node as the one-off above. A global default for your type is available through `StatCard::configureUsing()`, as on every Oriel component.
+`StatCard::make()->label('Revenue')->value('$1,240')->trend('up', 12)` serializes to the same props as the one-off above. A global default for your type is available through `StatCard::configureUsing()`, as on every Oriel component.
 
 ## Registering a component
 
@@ -124,7 +124,7 @@ const registry = createDefaultRegistry({
 });
 ```
 
-Lookup is an exact match on the whole type string, so `acme:stat-card` and `stat-card` are different keys. Registering a core key such as `card` replaces the core component with yours.
+Lookup is an exact match on the whole type string, so `acme:stat-card` and `stat-card` are different keys. Registering a core key such as `section` replaces the core component with yours.
 
 If you render through `OrielRenderer`, pass the registry as a prop:
 

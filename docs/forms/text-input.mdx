@@ -42,6 +42,7 @@ TextInput::make('email')
     ->placeholder('ada@example.com')
     ->prefixIcon('mail')
     ->helperText('We will only use this to reply.')
+    ->required()
 ```
 
 <Frame>
@@ -78,7 +79,7 @@ TextInput::make('email')
     ->required()
 ```
 
-`numeric()` sets a number input with a decimal keyboard and adds the `numeric` rule. `integer()` sets a number input with a step of 1 and adds `integer`. Either way the value reaches `validated()` as a number: a float from `numeric()`, an integer from `integer()`.
+`numeric()` sets a number input with a decimal keyboard and adds the `numeric` rule. `integer()` sets a number input with a step of 1 and adds `integer`. When your form request composes its rules from the schema, the value [reaches `validated()` as a number](/forms/validation#receiving-numbers-as-numbers): a float from `numeric()`, an integer from `integer()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -132,7 +133,7 @@ TextInput::make('email')
 </Frame>
 
 <Warning>
-Live validation uses Laravel Precognition. Add the `HandlePrecognitiveRequests` middleware to the route the form submits to, or the field validates only on submit.
+Live validation uses Laravel Precognition. Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it, a live check reaches your controller as an ordinary submission.
 </Warning>
 
 ## Method reference
@@ -144,8 +145,8 @@ Live validation uses Laravel Precognition. Add the `HandlePrecognitiveRequests` 
 - `url(bool|Closure $condition = true)` URL input plus the `url` rule.
 - `tel(bool|Closure $condition = true)` Telephone input plus a phone character pattern.
 - `password(bool|Closure $condition = true)` Password input.
-- `numeric(bool|Closure $condition = true)` Number input plus the `numeric` rule; submits a float.
-- `integer(bool|Closure $condition = true)` Number input plus the `integer` rule; submits an integer.
+- `numeric(bool|Closure $condition = true)` Number input plus the `numeric` rule; a composing request yields a float.
+- `integer(bool|Closure $condition = true)` Number input plus the `integer` rule; a composing request yields an integer.
 - `prefix(string|Closure|null $label)` Text before the field.
 - `suffix(string|Closure|null $label)` Text after the field.
 - `prefixIcon(string|Closure|null $icon)` Icon before the field.

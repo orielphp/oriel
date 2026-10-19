@@ -31,7 +31,7 @@ Form::make(route('projects.store', absolute: false))
     ])
 ```
 
-Every step's fields belong to the one form and are submitted together. The wizard draws Back and Next, and on the last step it draws the form's submit button, so there is never a submit button under an unfinished step.
+Every step's fields belong to the one form and are submitted together. When the wizard is the form's only child, it draws Back and Next, and on the last step it draws the form's submit button, so there is never a submit button under an unfinished step. Otherwise the form keeps its own submit button under every step.
 
 `Wizard::make()` takes the steps as an array if you prefer, and `label()` names the progress list for assistive technology. Only `Step` components may appear in `steps()`, and a wizard needs at least one; anything else throws. A step requires a label, which names it in the progress list and derives its key.
 
@@ -51,7 +51,7 @@ Route::post('projects', fn () => back())
 ```
 
 <Warning>
-Without `HandlePrecognitiveRequests` on the route, Next cannot validate a step.
+Without `HandlePrecognitiveRequests` on the route, Next cannot validate a step. Next then reaches your controller as an ordinary submission.
 </Warning>
 
 A rule may reference a field on another step, because the validator sees the whole payload. Put such a rule on the later field: on an earlier step, the field it names is still empty.
@@ -202,7 +202,7 @@ Wizard::make()
 
 ## Renaming Back and Next
 
-You may rename the buttons using `nextAction()` and `previousAction()`. Each closure receives the default button and returns it modified. Only `label()` and `color()` take effect; an action with `url()` or `action()` throws, because these buttons never navigate or submit.
+You may rename the buttons using `nextAction()` and `previousAction()`. Each closure receives the default button and returns it modified. Only `label()` and `color()` are allowed. Anything else on the returned action, such as `url()`, `action()` or `outlined()`, throws an `InvalidArgumentException`, because these buttons never navigate or submit.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -294,6 +294,8 @@ The progress list is an ordered list of buttons, and the current step is marked 
 - `previousAction(?Closure $callback)` Modify the Back button; only `label()` and `color()` apply.
 - `submitLabel(Closure|string $label)` Name the last step's submit button.
 - `cancelLabel(Closure|string $label)` Name the first step's cancel button in a modal.
+- `disabled(Closure|bool $condition = true)` Disable every field inside.
+- `inlineLabel(Closure|bool|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
 
 `Wizard\Step`:
 
@@ -305,5 +307,7 @@ The progress list is an ordered list of buttons, and the current step is marked 
 - `hiddenLabel(Closure|bool $condition = true)` Show only the marker, keeping the label as its accessible name.
 - `columns(array|int $columns = 2)` The step's own grid.
 - `deferLoading(Closure|bool $condition = true)` Load the step's fields when the reader reaches it.
+- `disabled(Closure|bool $condition = true)` Disable every field in the step.
+- `inlineLabel(Closure|bool|null $condition = true)` Labels beside their fields for every field in the step.
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

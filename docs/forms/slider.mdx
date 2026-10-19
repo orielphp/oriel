@@ -19,8 +19,8 @@ Slider::make('rating')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/slider/plain.png" alt="Slider labelled Minimum rating from 0 to 5 with a filled track, a value tooltip above the handle and a labelled mark at every step" />
-  <img className="hidden dark:block" src="/images/forms/slider/plain-dark.png" alt="Slider labelled Minimum rating from 0 to 5 with a filled track, a value tooltip above the handle and a labelled mark at every step" />
+  <img className="block dark:hidden" src="/images/forms/slider/plain.png" alt="Slider labelled Minimum rating from 0 to 5 with the handle at 0, a value tooltip above the handle and a labelled mark at every step" />
+  <img className="hidden dark:block" src="/images/forms/slider/plain-dark.png" alt="Slider labelled Minimum rating from 0 to 5 with the handle at 0, a value tooltip above the handle and a labelled mark at every step" />
 </Frame>
 
 Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
@@ -190,7 +190,7 @@ Slider::make('budget')
 - `PipsMode::Count` labels as many evenly spaced points as the number you give `pipsValues()`, at least 2.
 - `PipsMode::Values` labels the values that `pipsValues()` lists.
 
-The density is the spacing of the unlabelled marks, 10 unless you set it. You can also set the mode, density and values separately using `pipsMode()`, `pipsDensity()` and `pipsValues()`. On a non-linear track, `steppedPips()` rounds the labels to values the reader can select. Labels show the value rounded to a whole number.
+The density is the spacing of the unlabelled marks, 10 unless you set it. You can also set the mode, density and values separately using `pipsMode()`, `pipsDensity()` and `pipsValues()`. Density, values and `steppedPips()` take effect only with a mode, from `pipsMode()` or `pips()`. On a non-linear track, `steppedPips()` rounds the labels to values the reader can select. Labels show the value rounded to a whole number.
 
 ## Keeping handles apart
 
@@ -280,7 +280,7 @@ A combination the browser could not draw throws while the form builds, with a me
 - `maxValue(int|float|Closure $maxValue)` Highest value.
 - `step(int|float|Closure|null $step)` Distance between selectable values.
 - `decimalPlaces(int|Closure|null $decimalPlaces)` Round the value to this many places.
-- `rangePadding(int|array|Closure|null $padding)` Keep handles in from the ends, one number or a start and end pair.
+- `rangePadding(int|array|Closure|null $padding = null)` Keep handles in from the ends, one number or a start and end pair.
 - `fillTrack(array|Closure|null $fill = [true, false])` Color the track segments you list, one entry per segment.
 - `vertical(bool|Closure $condition = true)` Stand the track upright.
 - `rtl(bool|Closure|null $condition = true)` Force the direction of the track.
@@ -292,7 +292,7 @@ A combination the browser could not draw throws while the form builds, with a me
 - `pipsValues(int|float|array|Closure|null $values)` Values or positions the mode labels.
 - `steppedPips(bool|Closure $condition = true)` Round labels to selectable values on a non-linear track.
 - `nonLinearPoints(array|Closure|null $points)` Map track percentages to values and steps.
-- `minDifference(int|Closure|null $minDifference)` Closest the handles may get. Browser only.
-- `maxDifference(int|Closure|null $difference)` Furthest the handles may get. Browser only.
+- `minDifference(int|Closure|null $minDifference = null)` Closest the handles may get. Browser only.
+- `maxDifference(int|Closure|null $difference = null)` Furthest the handles may get. Browser only.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

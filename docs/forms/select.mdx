@@ -123,7 +123,7 @@ Select::make('roles')
     ->default(['editor'])
 ```
 
-A list `default()` needs `multiple()`, and a multiple select needs a list default. Either mismatch throws when the field is serialized.
+A list `default()` needs `multiple()`, and a default on a multiple select must be a list. Either mismatch throws when the field is serialized.
 
 ## Making a select searchable
 
@@ -203,9 +203,10 @@ Select::make('mentor_id')
 
 ### Handling a failed fetch
 
-When the options request fails, the list stays usable. The remote results clear, the static `options()` return when the query does, and the field never hangs on a spinner. Two failures also show a notification, because the user can act on them:
+When the options request fails, the list stays usable. The remote results clear, the static `options()` return when the query does, and the field never hangs on a spinner. Three failures also show a notification, because the user can act on them:
 
 - An expired session (a 401 or 419 response) tells the user to reload the page.
+- A refusal (a 403 response) tells the user they are not allowed to make that change.
 - Being throttled (a 429 response) tells the user to wait. The field stops asking until the `Retry-After` period in your response has passed. Nothing retries on a timer, so the next request is the user's next keystroke after the wait.
 
 A server error or a lost connection clears the list without a message.
@@ -290,7 +291,7 @@ Select::make('author_id')
 
 ### Preloading the options
 
-A relationship select that is not searchable sends its whole list with the page. A searchable one does not: its list starts empty and fills from the server as the user types. The endpoint is asked for its first page once, when the list first opens, and clearing the search brings that page back without another request.
+A relationship select that is not searchable sends its options with the page, up to `optionsLimit()`. A searchable one does not: its list starts empty and fills from the server as the user types. The endpoint is asked for its first page once, when the list first opens, and clearing the search brings that page back without another request.
 
 You may send the options with the page instead using `preload()`.
 
@@ -375,7 +376,7 @@ Every relationship select derives one rule: each submitted key must be one its q
 
 ## Customizing the combobox messages
 
-A select that renders as a combobox (searchable, multiple or async) shows a search prompt, a loading message and two empty states. You may replace any of them using `searchPrompt()`, `loadingMessage()`, `noSearchResultsMessage()` and `noOptionsMessage()`.
+A select that renders as a combobox (searchable, multiple or async) draws four messages, each in one situation. `searchPrompt()` shows while an `optionsUrl` select has no options and nothing is typed, `loadingMessage()` while options load, `noSearchResultsMessage()` when typed text matches nothing, and `noOptionsMessage()` when there are no options and no `optionsUrl`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;

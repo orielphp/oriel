@@ -69,7 +69,7 @@ final class ProjectExporter extends Exporter
 A column reads its attribute and writes it as is. Shape the value with these methods.
 
 - `state()` replaces the attribute with a value or a closure that receives the record.
-- `default()` writes a fallback when the state is empty.
+- `default()` writes a fallback when the state is `null`.
 - `formatStateUsing()` transforms the state with a closure.
 - `limit()` and `words()` cut the text to a number of characters or words, with an optional ending.
 - `prefix()` and `suffix()` wrap the value.
@@ -92,7 +92,7 @@ public static function getColumns(): array
 
 ### Counting and aggregating relations
 
-`counts()`, `exists()`, `avg()`, `max()`, `min()` and `sum()` compute a value from a relation in the export query, so the column needs no loading of its own. `avg()`, `max()`, `min()` and `sum()` take the relation and the column to aggregate.
+`counts()`, `exists()`, `avg()`, `max()`, `min()` and `sum()` compute a value from a relation in the export query, so the column needs no loading of its own. `avg()`, `max()`, `min()` and `sum()` take the relation and the column to aggregate. Name the column after the value Laravel writes, such as `tasks_count`, `tasks_exists` or `tasks_sum_hours`.
 
 ```php
 use Oriel\Oriel\Exports\ExportColumn;
@@ -101,7 +101,7 @@ public static function getColumns(): array
 {
     return [
         ExportColumn::make('tasks_count')->counts('tasks'),
-        ExportColumn::make('has_open_tasks')->exists('tasks'),
+        ExportColumn::make('tasks_exists')->exists('tasks'),
         ExportColumn::make('tasks_sum_hours')->sum('tasks', 'hours'),
     ];
 }

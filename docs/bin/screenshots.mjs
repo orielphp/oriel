@@ -553,14 +553,6 @@ const shots = [
         hide: '[data-slot="table-header-actions"] [data-slot="dropdown-menu-trigger"]',
     },
     {
-        file: 'tables/overview/striped',
-        path: '/oriel-query-builder',
-        target: (page) => [
-            firstTable(page).locator('[data-slot="table-header"]'),
-            ...[0, 1, 2, 3].map((row) => firstTable(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row)),
-        ],
-    },
-    {
         file: 'tables/sorting-and-pagination/extreme-links',
         path: '/oriel-query-builder',
         target: (page) => page.locator('[data-slot="table-pagination-summary"]').locator('..'),
@@ -620,6 +612,9 @@ const shots = [
         file: 'tables/columns/icon/size',
         path: '/oriel-query-builder',
         target: column(firstTable, 'Featured'),
+        steps: async (page) => {
+            await page.addStyleTag({ content: '[data-slot="table-row"], [data-slot="table-row"] > * { background: transparent !important; }' });
+        },
     },
     {
         file: 'tables/columns/image/circular',
@@ -875,7 +870,8 @@ const shots = [
         anchor: firstTable,
         target: dialog,
         steps: async (page) => {
-            await tickRows(page, 2);
+            await page.locator('[data-slot="table-select-row"]').nth(0).click();
+            await page.locator('[data-slot="table-select-row"]').nth(2).click();
             await page.locator('[data-slot="table-bulk-actions"]').click();
             await menu(page).getByRole('menuitem', { name: 'Change role' }).click();
             await dialog(page).waitFor();
@@ -997,7 +993,7 @@ const shots = [
     {
         file: 'actions/prebuilt/row-actions',
         path: '/oriel-projects',
-        target: (page) => [0, 1, 2].map((row) => page.locator('[data-slot="table-row-actions"]').nth(row)),
+        target: (page) => page.locator('[data-slot="table-row-actions"]').first(),
     },
     {
         file: 'actions/prebuilt/delete-confirmation',
@@ -1044,13 +1040,6 @@ const shots = [
         anchor: button('New note'),
         target: dialog,
         steps: openDialog('New note'),
-    },
-    {
-        file: 'actions/modals/pinned-chrome',
-        path: '/oriel-actions',
-        anchor: button('Open a modal with pinned chrome'),
-        target: dialog,
-        steps: openDialog('Open a modal with pinned chrome'),
     },
     {
         file: 'actions/modals/undismissable',
@@ -1217,10 +1206,7 @@ const shots = [
     {
         file: 'resources/relation-managers/tasks-table',
         path: '/oriel-projects/2',
-        target: (page) => [
-            tableIn('Tasks')(page).locator('[data-slot="table-header"]'),
-            ...[0, 1, 2].map((row) => tableIn('Tasks')(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row)),
-        ],
+        target: async (page) => [...await column(tableIn('Tasks'), 'Title')(page), ...await column(tableIn('Tasks'), 'Status')(page)],
     },
     {
         file: 'resources/relation-managers/attaching/collaborators-table',
@@ -1327,7 +1313,7 @@ const shots = [
     {
         file: 'forms/rich-editor/toolbar',
         path: '/oriel-rich-tail',
-        target: (page) => section('Editor')(page).locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: 'Body' }) }),
+        target: (page) => section('Editor')(page).locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: 'Body' }) }).locator('[data-slot="rich-toolbar-wrap"]'),
         width: 720,
     },
     {
@@ -1729,6 +1715,7 @@ const shots = [
     {
         file: 'tables/deferred-loading/loading',
         path: '/oriel-defer-loading',
+        hide: '[data-slot="table-saved-views-trigger"]',
         waitUntil: 'load',
         beforeGoto: async (page) => {
             await page.route('**/*', (route) => (route.request().headers()['x-oriel-loaded'] ? undefined : route.continue()));
@@ -1809,6 +1796,8 @@ const shots = [
         anchor: firstTable,
         target: (page) => [page.locator('[data-slot="table-column-manager-trigger"]'), page.locator('[data-slot="table-column-manager"]').filter({ visible: true })],
         steps: async (page) => {
+            await page.evaluate(() => Object.keys(localStorage).filter((key) => key !== 'appearance').forEach((key) => localStorage.removeItem(key)));
+            await page.reload();
             await page.locator('[data-slot="table-column-manager-trigger"]').click();
             await page.locator('[data-slot="table-column-manager"]').filter({ visible: true }).waitFor();
         },
@@ -1837,7 +1826,8 @@ const shots = [
     {
         file: 'tables/layout/overview',
         path: '/oriel-notifications',
-        target: tableCard,
+        target: (page) => [0, 1, 2, 3, 4, 5].map((row) => page.locator('[data-slot="table-layout-row"]').nth(row)),
+        hide: '[data-slot="table-select-row"], [data-slot="table-row-details-toggle"]',
     },
     {
         file: 'tables/layout/collapsible',
@@ -1977,7 +1967,7 @@ const shots = [
         file: 'advanced/deferred-regions/polling',
         path: '/oriel-dashboard',
         anchor: stat('Open tasks'),
-        target: (page) => [page.getByText('This half refreshes on its own'), stat('Open tasks')(page), stat('Featured projects')(page)],
+        target: (page) => [stat('Open tasks')(page), stat('Featured projects')(page)],
     },
     {
         file: 'advanced/deferred-regions/form',

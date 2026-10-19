@@ -11,7 +11,7 @@ use Oriel\Oriel\Schema\Components\Stat;
 Stat::make('Open projects', 42)
 ```
 
-`Stat::make()` takes a label and a value, in that order, and both are required. The value may be a number or a string. Oriel shows whichever you gave it, so format on the server, where you know the locale and the currency:
+`Stat::make()` takes a label and a value, in that order. The value may be a number or a string. Oriel shows whichever you gave it, so format on the server, where you know the locale and the currency:
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -114,7 +114,7 @@ Stat::make('Open projects', 42)
     ->url('/projects?status=active', shouldOpenInNewTab: true)
 ```
 
-The link wraps the value and not the whole tile, so a tile can carry a link and an action at once.
+A tile takes a link or an action, not both. Setting both throws.
 
 ## Adding an action
 

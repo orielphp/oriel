@@ -86,7 +86,7 @@ Chart::make('Projects created')
 
 ## Passing options to Chart.js
 
-`options()` takes an array that is merged over the renderer's own Chart.js options. Use it to hide the legend, set axis limits or change a tooltip. It takes an array of data only, never JavaScript.
+`options()` takes an array of Chart.js options. Each top level key replaces the renderer's own value for that key. Use it to hide the legend, set axis limits or change a tooltip. It takes an array of data only, never JavaScript.
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;

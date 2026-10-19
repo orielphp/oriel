@@ -166,7 +166,7 @@ TextColumn::make('status')
     ->color('info')
 ```
 
-`badge()` and `color()` also accept a closure, which receives the row's `$state`, `$record` and `$column`. Use one to color each row by its value, as the role column in the first example does. Without `badge()`, `color()` colors the text itself.
+`badge()` and `color()` also accept a closure, which receives the row's `$state`, `$record` and `$column`. Use one to color each row by its value, as the role column in the first example does. Without `badge()`, `color()` colors the text itself, and `primary` leaves it in the inherited color.
 
 ## Setting the weight and size
 
@@ -215,8 +215,8 @@ TextColumn::make('email')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/tables/columns/text/copyable.png" alt="Text column showing email addresses with a mail icon and a copy button" />
-  <img className="hidden dark:block" src="/images/tables/columns/text/copyable-dark.png" alt="Text column showing email addresses with a mail icon and a copy button" />
+  <img className="block dark:hidden" src="/images/tables/columns/text/copyable.png" alt="Text column showing email addresses, each with a mail icon" />
+  <img className="hidden dark:block" src="/images/tables/columns/text/copyable-dark.png" alt="Text column showing email addresses, each with a mail icon" />
 </Frame>
 
 The clipboard needs a secure context, so copying works over `https` and on `localhost`, and reports a failure otherwise. A copyable column is already a click target, so it cannot also have `url()` or `action()`; setting both throws.
@@ -238,7 +238,7 @@ Oriel sanitizes the markup on the server before it is shown, and strips anything
 
 Content that uses merge tags, text colors or private attachments needs the same settings the editor had. `mergeTags()` supplies the tag values, `textColors()` the color palette, and `getFileAttachmentUrlUsing()` the URL for a stored attachment. All three need `html()`.
 
-`html()` cannot be combined with `limit()`, `words()` or `badge()`. Truncating markup would cut a tag in half, so the table throws when it is built.
+`html()` cannot be combined with `limit()`, `words()` or `badge()`. Truncating markup would cut a tag in half, so the table throws when it is built. An `html()` cell also carries no tooltip, copy button, link or per-row color.
 
 ## Wrapping long text
 

@@ -69,7 +69,7 @@ DateTimePicker::make('appointment')
 ```
 
 <Warning>
-The range is enforced in the browser only. Pair it with `after_or_equal` and `before_or_equal` rules in your form request if it has to hold on the server too. A time picker has no date, so it has neither method.
+A native input still lets the reader type a date outside the range, so enforce it with `after_or_equal` and `before_or_equal` rules in your form request. A time picker has no date, so it has neither method.
 </Warning>
 
 ## Formatting the displayed date
@@ -80,6 +80,7 @@ You may set how the calendar shows the chosen value using `displayFormat()`, wit
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 
 DateTimePicker::make('follow_up_at')
+    ->label('Follow-up slot')
     ->native(false)
     ->displayFormat('D j M Y, H:i')
     ->placeholder('Choose a follow-up slot')
@@ -96,7 +97,7 @@ Without `displayFormat()`, the trigger shows the date in the browser's medium st
 
 ## Reaching a far-off date quickly
 
-By default the calendar's caption is a month and year label with previous and next arrows, so a distant date sits many clicks away. You may call `captionLayout()` to turn the month and year into dropdowns. Pass `month-and-year` (the default when called bare), `month-only` or `year-only`.
+By default the calendar's caption is a month and year label with previous and next arrows, so a distant date sits many clicks away. You may call `captionLayout()` to turn the month and year into dropdowns. Pass `month-and-year` (the default when called bare), `month-only` or `year-only`. The year dropdown spans 100 years back and 10 years ahead unless `minDate()` or `maxDate()` set the ends.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -120,7 +121,7 @@ Five more options adjust the calendar. All of them are calendar only.
 - `closeOnDateSelection()` closes the panel as soon as a date is chosen.
 - `defaultFocusedDate()` sets the month an empty calendar opens on, an ISO `Y-m-d` string.
 - `disabledDates()` takes a list of ISO dates that cannot be chosen, separate from the `minDate()` and `maxDate()` range.
-- `firstDayOfWeek()` takes `1` (Monday) through `7` (Sunday), and `0` also means Sunday. Use `weekStartsOnMonday()` or `weekStartsOnSunday()` as shorthand, and `resetFirstDayOfWeek()` to return to Monday.
+- `firstDayOfWeek()` takes `1` (Monday) through `7` (Sunday), and `0` also means Sunday. Use `weekStartsOnMonday()` or `weekStartsOnSunday()` as shorthand, and `resetFirstDayOfWeek()` to clear an earlier setting so the calendar's locale decides again.
 - `locale()` takes a BCP 47 tag such as `de-DE` for month and weekday names. Without it the reader's browser locale decides.
 
 ```php
@@ -173,7 +174,7 @@ TimePicker::make('reminder_at')
 
 ## Setting the step size for each unit
 
-You may set how far each unit moves per increment using `hoursStep()`, `minutesStep()` and `secondsStep()`. Each defaults to `1`. A slot booked in quarter hours needs only the minute step changed.
+You may set how far each unit moves per increment using `hoursStep()`, `minutesStep()` and `secondsStep()`. Each defaults to `1`. A slot booked in quarter hours needs only the minute step changed. A native input has one step, so only the smallest unit with a step above `1` applies there.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
@@ -297,7 +298,7 @@ Values are stored as local strings, and the pickers do no time zone conversion. 
 
 - `default(string|Closure $default)` Initial value, in the format the field stores.
 - `native(bool|Closure $native = true)` Draw the browser's control, or `false` for the calendar or unit inputs.
-- `placeholder(string|Closure $placeholder)` Prompt shown on the calendar trigger while empty.
+- `placeholder(string|Closure $placeholder)` Prompt shown on the calendar trigger while empty; a time picker has none.
 - `prefix(string|Closure|null $label)` Text before the control.
 - `suffix(string|Closure|null $label)` Text after the control.
 - `prefixIcon(string|Closure|null $icon)` Icon before the control.
@@ -316,7 +317,7 @@ Values are stored as local strings, and the pickers do no time zone conversion. 
 - `firstDayOfWeek(?int $day)` First weekday, `1` (Monday) to `7` (Sunday). Not on `TimePicker`.
 - `weekStartsOnMonday()` Shorthand for `firstDayOfWeek(1)`. Not on `TimePicker`.
 - `weekStartsOnSunday()` Shorthand for `firstDayOfWeek(7)`. Not on `TimePicker`.
-- `resetFirstDayOfWeek()` Return to the Monday default. Not on `TimePicker`.
+- `resetFirstDayOfWeek()` Clear the first weekday so the locale decides. Not on `TimePicker`.
 - `locale(string|Closure $locale)` BCP 47 tag for month and weekday names. Not on `TimePicker`.
 - `seconds(bool $condition = true)` Show the seconds unit. Not on `DatePicker`.
 - `hoursStep(int $step = 1)` Hours per increment. Not on `DatePicker`.

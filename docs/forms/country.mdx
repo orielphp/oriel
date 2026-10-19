@@ -32,7 +32,7 @@ The field does not call `searchable()` for you, and a list of 249 countries is h
 
 ## Curating the list
 
-You may offer fewer countries by passing `Countries::only()` or `Countries::except()` to `options()`. Labels stay localized, and the list is ordered by label rather than by code.
+You may offer fewer countries by passing `Countries::only()` or `Countries::except()` to `options()`. Labels stay localized, and the list is ordered by label rather than by code. Give `only()` and `except()` the locale yourself, since `options()` replaces the list `make()` built.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Country;
@@ -61,7 +61,7 @@ The `intl` extension is not required. Without it the labels fall back to English
 
 ## Validating the submitted value
 
-The submitted value is an uppercase ISO 3166-1 alpha-2 code. It is never a country name and never lowercase. Validation is your form request's job, and `Countries::codes()` gives you the same list the field offers.
+The submitted value is an uppercase ISO 3166-1 alpha-2 code. It is never a country name and never lowercase. A form request that composes its rules from the schema already limits the value to the field's options, and `Countries::codes()` is the full list for rules you write yourself.
 
 ```php
 use Illuminate\Validation\Rule;
@@ -77,7 +77,7 @@ public function rules(): array
 
 ## Reading the country list
 
-`Countries` holds the 249 officially assigned ISO 3166-1 alpha-2 codes. Each method takes an optional locale for the labels.
+`Countries` holds the 249 officially assigned ISO 3166-1 alpha-2 codes. `name()`, `options()`, `only()` and `except()` take an optional locale for the labels.
 
 | Method | Returns |
 | --- | --- |

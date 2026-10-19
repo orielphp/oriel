@@ -3,7 +3,7 @@ title: "Fieldset"
 description: "A labelled, bordered group for related fields, with a two column layout by default."
 ---
 
-A fieldset groups related fields inside a labelled border. It renders as a real `<fieldset>` with a `<legend>`, so assistive technology announces the grouping, and it lays its children out in two columns by default.
+A fieldset groups related fields inside a labelled border. It renders as a real `<fieldset>` with a `<legend>`, so assistive technology announces the grouping, and it lays its children out in two columns on large screens by default.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -28,6 +28,7 @@ Fieldset::make('Team')
     ->schema([
         TextInput::make('name')
             ->label('Team name')
+            ->default('Platform')
             ->maxLength(120)
             ->helperText('Leave it empty to leave the team. "Everyone" and "Admins" are reserved.'),
     ])
@@ -73,7 +74,7 @@ Fieldset::make('Address')
 
 ## Deferring the loading of content
 
-You may load the children only once the fieldset scrolls into view using `deferLoading()`. The labelled border renders at once and only the content waits. If the request fails, leaving and re-entering the viewport tries again.
+You may load the children only once the fieldset scrolls into view using `deferLoading()`. The labelled border renders at once and only the content waits. If the request fails, leaving and re-entering the viewport tries again. Some placements refuse it; [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fieldset;
@@ -100,5 +101,6 @@ A deferred fieldset needs a `key()`. The renderer asks for the deferred content 
 - `disabled(bool|Closure $condition = true)` Disable every field inside.
 - `deferLoading(bool|Closure $condition = true)` Load the content when the fieldset scrolls into view; needs `key()`.
 - `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
+- `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the children to a related record, as described in [relationships](/forms/relationships).
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

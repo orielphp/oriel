@@ -142,7 +142,7 @@ Action::make('Open a read-only modal')
 
 ## Adding buttons to the footer
 
-`extraModalFooterActions()` adds actions to the footer, between the submit button and the cancel button. Pass plain actions only: an action group or a bulk action throws as you build the action.
+`extraModalFooterActions()` adds actions to the footer, after a form modal's submit button and before a confirmation's Cancel and Confirm buttons. Pass plain actions only: an action group or a bulk action throws as you build the action.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -232,11 +232,6 @@ Action::make('Open a modal with pinned chrome')
     ])
 ```
 
-<Frame>
-  <img className="block dark:hidden" src="/images/actions/modals/pinned-chrome.png" alt="Long form modal scrolled to the middle with its heading and submit button still visible" />
-  <img className="hidden dark:block" src="/images/actions/modals/pinned-chrome-dark.png" alt="Long form modal scrolled to the middle with its heading and submit button still visible" />
-</Frame>
-
 ## Keeping a modal from being dismissed
 
 A reader can dismiss a modal by clicking outside it and by pressing Escape. `closeModalByClickingAway(false)` and `closeModalByEscaping(false)` turn each gesture off. A modal never closes while its submit is in flight, with no configuration.
@@ -293,7 +288,7 @@ Action::make('Open a modal with no submit and no close button')
   <img className="hidden dark:block" src="/images/actions/modals/no-controls-dark.png" alt="Modal showing only a heading and a paragraph, with no submit button and no close button" />
 </Frame>
 
-`modalCancelAction(false)` removes a confirmation's decline button, and `modalAutofocus(false)` stops the modal moving focus to its first field when it opens.
+`modalCancelAction(false)` removes a confirmation's decline button, and `modalAutofocus(false)` stops a form modal moving focus to its first field when it opens.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -302,7 +297,6 @@ Action::make('Accept the terms')
     ->action('/terms/accept')
     ->requiresConfirmation()
     ->modalCancelAction(false)
-    ->modalAutofocus(false)
 ```
 
 `modalSubmitAction()` and `modalCancelAction()` accept only `false`. To change what a button says, use `modalSubmitActionLabel()` or `modalCancelActionLabel()`, and to add a button beside them, use `extraModalFooterActions()`.
@@ -410,6 +404,7 @@ When the fetch fails, the modal shows a "could not be loaded" state, because the
 |---|---|
 | 401 or 419 | The error state, plus a notification telling them to reload. |
 | 429 | The error state, plus a notification telling them to wait. |
+| 403 | The error state, plus a notification saying they may not make that change. |
 | Server error or network failure | The error state only. |
 
 Rate limiting the route is up to you.

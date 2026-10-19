@@ -171,7 +171,7 @@ The arrow keys move between tabs and wrap at the ends, and Home and End jump to 
 
 ## Deferring the loading of content
 
-You may withhold a tab's content until the reader selects it using `deferLoading()` on the `Tab`. The tab itself, with its label, icon and badge, is in the tab list from the first response. If the fetch fails, leaving the tab and returning to it tries again.
+You may withhold a tab's content until the reader selects it using `deferLoading()` on the `Tab`. The tab itself, with its label, icon and badge, is in the tab list from the first response. If the fetch fails, leaving the tab and returning to it tries again. Some placements refuse it; [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them.
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -197,7 +197,7 @@ Tabs::make('Portfolio detail')
   <img className="hidden dark:block" src="/images/schemas/tabs/deferred-dark.png" alt="Tabs labelled Overview and Budget with the Overview panel open" />
 </Frame>
 
-A deferred tab needs no `key()`, because its key comes from its label. Set one yourself if you plan to reword the label.
+A deferred tab needs no `key()`, because its key comes from its label. Set one yourself if you plan to reword the label, if the label is a closure, or if two deferred tabs share a label.
 
 ## Method reference
 
@@ -211,6 +211,8 @@ A deferred tab needs no `key()`, because its key comes from its label. Set one y
 - `vertical(Closure|bool $condition = true)` Put the tab list beside the panels.
 - `scrollable(Closure|bool $condition = true)` Scroll an overflowing tab list (default); `false` wraps it.
 - `persistTabInQueryString(Closure|string|null $key = 'tab')` Keep the active tab in this query parameter; `null` turns it off.
+- `disabled(Closure|bool $condition = true)` Disable every field inside.
+- `inlineLabel(Closure|bool|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
 
 `Tabs\Tab`:
 
@@ -223,5 +225,7 @@ A deferred tab needs no `key()`, because its key comes from its label. Set one y
 - `badgeColor(string $color)` Badge color.
 - `badgeIcon(string $icon)` Icon inside the badge.
 - `deferLoading(Closure|bool $condition = true)` Load the tab's content when it is selected.
+- `disabled(Closure|bool $condition = true)` Disable every field in the tab.
+- `inlineLabel(Closure|bool|null $condition = true)` Labels beside their fields for every field in the tab.
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

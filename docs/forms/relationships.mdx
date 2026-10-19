@@ -103,7 +103,8 @@ Fieldset::make('Team')
     ->schema([
         TextInput::make('name')
             ->label('Team name')
-            ->helperText('Leave it empty to leave the team.'),
+            ->rules(['not_in:Everyone,Admins'])
+            ->helperText('Leave it empty to leave the team. "Everyone" and "Admins" are reserved.'),
     ])
 ```
 
@@ -134,6 +135,7 @@ A [key value](/forms/key-value) field, or an application field that holds an add
 
 - `Form::relationship()` throws. A form is the page's submit root and owns no record: put the fields in a container, or fill the form from the related record and save it in your controller.
 - A bound container inside another bound container throws.
+- A relationship field inside a bound container throws unless it is a `BelongsTo` named for its foreign key.
 - A [repeater](/forms/repeater) or a [builder](/forms/builder) inside a bound container throws. Their items are their own state, saved through their own relation with the repeater's `relationship()`.
 - A relation that is not singular throws. A `HasMany` belongs to a repeater.
 - A name that is a method every model has, such as `delete` or `save`, throws, because filling or saving would call it on the parent.
@@ -149,6 +151,6 @@ These methods exist on Section, Fieldset, Grid, Flex and Fused group.
 
 ### Form
 
-- `fillRelationships(Model $parent)` Fill every bound container from the record.
-- `withoutRelationships(array $validated)` Validated data without the relation containers' state.
-- `saveRelationships(Model $parent, array $validated)` Save each bound container to its related record.
+- `fillRelationships(Model $parent)` Fill every bound container and relationship field from the record.
+- `withoutRelationships(array $validated)` Validated data without the state of bound containers and relationship fields.
+- `saveRelationships(Model $parent, array $validated)` Save each bound container and relationship field through its relation.

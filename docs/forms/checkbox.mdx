@@ -28,7 +28,7 @@ Checkbox::make('subscribe')
 
 ## Placing the label
 
-The label sits beside the box. You may stack it above the box using `inline(false)`, which reads better for a long sentence:
+The label sits beside the box. You may stack it below the box using `inline(false)`, which reads better for a long sentence:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
@@ -39,8 +39,8 @@ Checkbox::make('terms')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/checkbox/stacked.png" alt="Checkbox with its long label stacked above the box" />
-  <img className="hidden dark:block" src="/images/forms/checkbox/stacked-dark.png" alt="Checkbox with its long label stacked above the box" />
+  <img className="block dark:hidden" src="/images/forms/checkbox/stacked.png" alt="Checkbox with its long label stacked below the box" />
+  <img className="hidden dark:block" src="/images/forms/checkbox/stacked-dark.png" alt="Checkbox with its long label stacked below the box" />
 </Frame>
 
 Inside a container with `inlineLabel()`, the label moves to the label column and `inline()` has no effect.
@@ -60,7 +60,7 @@ Checkbox::make('terms')
 ## Method reference
 
 - `default(bool|Closure $default = true)` Start ticked.
-- `inline(bool|Closure $condition = true)` Label beside the box (default) or, with `false`, above it.
+- `inline(bool|Closure $condition = true)` Label beside the box (default) or, with `false`, below it.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the input element.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

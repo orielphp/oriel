@@ -12,6 +12,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 Table::make('notifications')
+    ->query($request->user()->notifications()->getQuery())
     ->columns([
         Split::make([
             Stack::make([
@@ -38,10 +39,6 @@ Table::make('notifications')
                 ->space(1)
                 ->grow(false),
         ])->from('sm'),
-    ])
-    ->records([
-        ['_key' => '1', 'data' => ['title' => 'Backup finished', 'body' => 'All volumes were copied.'], 'read_at' => null, 'created_at' => '2026-09-01 08:00:00'],
-        ['_key' => '2', 'data' => ['title' => 'Invoice paid', 'body' => 'Invoice 1042 was settled.'], 'read_at' => '2026-09-01 09:00:00', 'created_at' => '2026-08-31 17:30:00'],
     ])
 ```
 
@@ -193,6 +190,7 @@ Panel::make([
             TextColumn::make('data.status')
                 ->label('Status')
                 ->badge()
+                ->color('success')
                 ->formatStateUsing(fn (?string $state): ?string => $state === null ? null : ucfirst($state)),
             TextColumn::make('id')
                 ->label('Reference')

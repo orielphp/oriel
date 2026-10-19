@@ -106,7 +106,7 @@ Route::middleware(['auth'])->group(function (): void {
 
 The route parameter that names the parent is the inverse relationship's name, singular and snake case, so `{project}` here. `{record}` stays the child's own key.
 
-Without a prefix the routes sit under the parent's own prefix, then the parent parameter, then the child's slug. Pass the prefix whenever the parent is registered under a path that is not its slug. It must contain the parent parameter, or registration throws.
+Without a prefix the routes sit under the parent's own prefix, then the parent parameter, then the child's slug. Pass the prefix whenever the parent is registered under a path that is not its slug. It must contain the parent parameter.
 
 Route names follow the resource's slug, as on any resource: `project-work-items.index`, `project-work-items.edit` and so on. The parent parameter is also refused when it would be one of the reserved names `record`, `resource`, `field`, `action`, `child`, `exportAction` or `importAction`. Name the inverse relationship differently in that case.
 

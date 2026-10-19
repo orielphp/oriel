@@ -58,7 +58,7 @@ use Oriel\Oriel\Schema\Entries\IconEntry;
 IconEntry::make('is_featured')->size('lg')
 ```
 
-Every icon carries accessible text. In boolean mode it reads as true or false, and in by-state mode it is the value itself.
+The icon's accessible text is `Yes` or `No` in boolean mode, and the value itself in by-state mode.
 
 ## Showing an image
 
@@ -96,7 +96,7 @@ ImageEntry::make('members.avatar')
     ->limitedRemainingText()
 ```
 
-`overlap()` and `ring()` throw unless the entry is stacked, and `limit()` and `limitedRemainingText()` only act on a stacked entry. `extraImgAttributes()` adds HTML attributes to each image element, and they reach it as given, `src` and `alt` included.
+`overlap()` and `ring()` throw unless `stacked()` is called before them, and `limit()` and `limitedRemainingText()` only act on a stacked entry. `extraImgAttributes()` adds HTML attributes to each image element, and they reach it as given, `src` and `alt` included.
 
 ## Showing a color swatch
 

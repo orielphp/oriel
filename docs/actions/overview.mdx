@@ -203,7 +203,7 @@ Action::make('Save')
 
 Pass a list to bind more than one. A shortcut is one chord, so a sequence such as `g i` throws when the schema is built. Modifiers are `mod`, `ctrl`, `alt`, `shift` and `meta`, and the key is a single character or a named key such as `enter`, `esc` or `f5`.
 
-A shortcut with no modifier is ignored while the reader types in a field, so a bare `n` does not fire while someone writes a name. A shortcut with a modifier still works there. The browser's own default for the combination is suppressed, so `mod+s` runs your action instead of the browser's save dialog.
+A shortcut with no modifier is ignored while the reader types in a field, so a bare `n` does not fire while someone writes a name. A shortcut with `mod`, `ctrl`, `alt` or `meta` still works there. The browser's own default for the combination is suppressed, so `mod+s` runs your action instead of the browser's save dialog.
 
 While a modal is open, only the actions inside it answer their shortcuts, and the shortcuts on the page beneath do nothing. A modal that keeps the page live under it (`modalClickThrough()`) leaves them working. An action inside a group answers its shortcut whether the menu is open or not, and a shortcut on an action with a confirmation opens that confirmation. A disabled action answers nothing.
 
@@ -245,7 +245,7 @@ public function destroy(Request $request): RedirectResponse
 }
 ```
 
-The arguments do not travel in the clear. The server seals them to the request the action makes (its method and url), and the renderer posts the seal back with every request the action makes: its click, its confirmed visit, its modal's submit and a bulk action's selection. `argumentsFromRequest()` rejects a seal the reader changed or one issued for another route.
+The arguments are readable but cannot be changed. The server seals them to the request the action makes (its method and url), and the renderer posts the seal back with every request the action makes: its click, its confirmed visit, its modal's submit and a bulk action's selection. `argumentsFromRequest()` rejects a seal the reader changed or one issued for another route.
 
 - The seal is not authorization. The handler still decides whether this reader may delete this post.
 - A request with no seal reads as an empty map, and a reader can always send none, so never treat a missing argument as "all".

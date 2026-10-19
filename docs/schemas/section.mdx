@@ -113,7 +113,7 @@ A section left in the state you declared stores nothing, so changing `collapsed(
 
 ## Adding a footer and an aside
 
-You may place components below the content using `footer()`, typically actions, and beside it using `aside()`. Both take an array of components. The aside stacks underneath the content below the `md` breakpoint. Each region is omitted when its array is empty.
+You may place components below the content using `footer()`, typically actions, and beside it using `aside()`. Both take an array of components. The aside stacks underneath the content below the `md` breakpoint. It sits in the content region, so it needs content and collapses with it. Each region is omitted when its array is empty.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -277,7 +277,7 @@ A field's own `disabled(false)` does not lift the section's setting. Grid, field
 
 ## Deferring the loading of content
 
-You may load the section's children only once its placeholder scrolls into view using `deferLoading()`. The heading, description, header actions, footer and aside render at once, and only the content waits. A collapsible section waits until it is expanded and in view. If the request fails, leaving and re-entering the viewport tries again.
+You may load the section's children only once its placeholder scrolls into view using `deferLoading()`. The heading, description, header actions, footer and aside render at once, and only the content waits. A collapsible section waits until it is expanded and in view. If the request fails, leaving and re-entering the viewport tries again. Some placements refuse it; [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them.
 
 ```php
 use Oriel\Oriel\Schema\Components\Section;
@@ -319,5 +319,6 @@ A deferred section needs a `key()`. The renderer asks for the deferred content b
 - `disabled(bool|Closure $condition = true)` Disable every field inside.
 - `deferLoading(bool|Closure $condition = true)` Load the content when the section scrolls into view; needs `key()`.
 - `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
+- `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the content to a related record, as described in [relationships](/forms/relationships).
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

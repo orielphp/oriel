@@ -44,19 +44,21 @@ By default each member has its own row, which suits a phone. You may place the m
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\FusedGroup;
+use Oriel\Oriel\Schema\Components\Text;
 
 FusedGroup::make([
-    TextInput::make('area')->label('Area')->placeholder('Area')->columnSpan(2),
+    TextInput::make('area')->label('Area')->placeholder('Area')->columnSpan(['md' => 2]),
     TextInput::make('zip')->label('ZIP')->placeholder('ZIP'),
     DatePicker::make('visit')->label('Visit date'),
 ])
     ->label('Address')
     ->columns(['md' => 3])
+    ->belowErrorMessage([Text::make('Postcodes are five digits.')])
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/schemas/fused-group/columns.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, and a Visit date picker on the next row" />
-  <img className="hidden dark:block" src="/images/schemas/fused-group/columns-dark.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, and a Visit date picker on the next row" />
+  <img className="block dark:hidden" src="/images/schemas/fused-group/columns.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, a Visit date picker on the next row, and a line of text below" />
+  <img className="hidden dark:block" src="/images/schemas/fused-group/columns-dark.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, a Visit date picker on the next row, and a line of text below" />
 </Frame>
 
 ## Showing errors
@@ -66,8 +68,8 @@ When a member fails validation, the group shows one message: the first failing m
 This is the Location group from the top of this page after a submit with no city:
 
 <Frame>
-  <img className="block dark:hidden" src="/images/schemas/fused-group/error.png" alt="Fused group labelled Location showing a single error message below the control" />
-  <img className="hidden dark:block" src="/images/schemas/fused-group/error-dark.png" alt="Fused group labelled Location showing a single error message below the control" />
+  <img className="block dark:hidden" src="/images/schemas/fused-group/error.png" alt="Fused group labelled Location with a red border, its helper text and a single error message below the control" />
+  <img className="hidden dark:block" src="/images/schemas/fused-group/error-dark.png" alt="Fused group labelled Location with a red border, its helper text and a single error message below the control" />
 </Frame>
 
 ## Putting content around the group
