@@ -110,3 +110,7 @@ Two smaller questions were defaulted to their recommendation and are recorded he
 **The footer order is v5's too.** The manager's footer drew Reset before Apply; v5's is Apply then Reset (`column-manager/index.blade.php:59-75`), and so was the filter form's already. Both footers now read Apply, Reset.
 
 **Blast radius, measured rather than carried.** Fixture bytes: zero, because canonical form omits the default on either side of the flip and no fixture sets a position; the MEANING of an absent key flips on the three fixtures carrying a manager (`nodes/table-interactive.json`, `pages/table-interactive.json`, `nodes/table-saved-views.json`), which no renderer test read placement from. The ADR-0095 record priced "0 assertions" and missed one: `tests/ColumnManagerChromeTest.php:52-57` pinned the Footer default and was rewritten. The browser assertion it named at `OrielProjectsTest.php:1523-1565` had drifted to `:1654-1699` and would NOT have moved on the flip, because the projects demo set Header explicitly; the demo now carries no position (a modal refuses one) and the assertion measures the modal's footer reset instead: one reset, below the last toggle, centred on the Apply row, right of Apply. The renderer had no placement test at all on either control, and now has one per position.
+
+## Amended by ADR-0145 (2026-10-19)
+
+The modal setters and `outlined()` are refused when the action opens no modal or draws as a link, and a toast action left at the toast's link default refuses `outlined()` too.

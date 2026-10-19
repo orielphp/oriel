@@ -146,3 +146,7 @@ the claim stood. A trait is inlined into the composing class at compile time, so
 docblock is corrected in place rather than deleted, because that comment is what a
 future session reads to learn where the two surfaces diverge. `TextColumnEntryParityTest`
 still keeps them honest; 2632 tests unchanged.
+
+## Amended by ADR-0145 (2026-10-19)
+
+Hidden refuses its remaining chrome setters at the call (and `extraFieldWrapperAttributes()` at serialization), and an image `limit()` without `stacked()` is refused.

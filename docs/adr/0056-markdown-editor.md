@@ -138,3 +138,7 @@ v5's `maxLength()` does **two** separate things: it writes a `maxlength` attribu
 `maxLength()` and `minLength()` therefore ship on all four of v5's length consumers, including this editor, through the shared `CanBeLengthConstrained`. **`length($n)` stays refused, and now for a reason that survives the distinction**: it registers `size:`/`digits:` and writes no attribute at all, so it is a validation rule wearing a tuner's name and there is nothing of it a wire can carry.
 
 The generalisable part is not about length. It is the fourth time a claim about ORIEL'S OWN code, taken from a record's summary rather than from the code, has turned out false — after three bundle sizings — and the first that was not a sizing. A record's prose outlives the code it describes.
+
+## Amended by ADR-0145 (2026-10-19)
+
+The list at :84 is lifted for the markdown editor, as ADR-0110 lifted it for the rich editor: `fileAttachmentsDisk()`, `fileAttachmentsDirectory()` and `saveUploadedFileAttachment()` ship through the shared file attachment concern.

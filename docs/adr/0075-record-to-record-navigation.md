@@ -129,3 +129,7 @@ And one thing the fixtures found: a `records()` table was growing a `?per_page=`
 ## Related
 
 ADR-0022 D1/D2 (the ride-along and the resolution family this extends with its ordered member; the render-equals-resolution property), ADR-0038 O1/O2 and ADR-0053 D3 (the ordering spine and the key tiebreaker that make a neighbour definable), ADR-0069 D1/D2 (the drift contract whose thrice-elected posture decides D1, and the saved-view capture reused as the ride-along's whitelist), ADR-0017 D5 and ADR-0033 (the record url and the `{key}` placeholder scope), ADR-0011 D2/D3 (the URL dialect, its security boundary, and the request-blind static source), ADR-0058 D1/D3 (the server-computed-descriptor precedent and grouping's leading clause), ADR-0055 D5 (the reorder mode overriding the order), ADR-0047 (the pivot duplicates that make the row key rather than the model key the total-order question), ADR-0070 (the protocol-moves-zero-bytes finding), ADR-0009 (the accessibility gate).
+
+## Amended by ADR-0145 (2026-10-19)
+
+`recordNavigation()` is available on record pages, and `RecordNavigation::record()` takes a model, an int or a string.

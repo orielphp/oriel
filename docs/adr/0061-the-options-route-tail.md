@@ -455,3 +455,7 @@ of a row moves its annotation rather than its status.
 
 **Bundle 8 is SHUT.** Every vertical it named is now built, refused, or filed with
 its verdict and its evidence attached.
+
+## Amended by ADR-0145 (2026-10-19)
+
+`preload(false)` on a field where nothing could be lazy is a no op rather than a refusal, and `modifyRecordSelectOptionsQuery()` is v5's name for the attach and pick query hook, with `modifyPickerQuery()` kept as a delegated alias.

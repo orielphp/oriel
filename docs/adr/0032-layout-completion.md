@@ -152,3 +152,6 @@ Builds on ADR-0002 (node keys, canonical form, tolerant runtime), ADR-0005 (the 
 
 Both keep every tab reachable, and the scrolling default (the case almost every table hits) is equivalent. The parity row keeps its status with this divergence noted rather than dropping to partial: the method exists and is honoured, and only the false branch's overflow treatment differs. Building the measure-and-collapse dropdown was weighed and not taken; it is a resize-observing pixel-measurement loop for a case a wrapped list already handles accessibly. Recorded in `docs/04-components/08-tabs.md` and in the parity row.
 
+## Amended by ADR-0145 (2026-10-19)
+
+The claim at :23 that v5's Tab defaults to two columns misread v5: Tab and Step lay out one column and inherit `Tabs::columns()` and `Wizard::columns()`. The name at :66 misread v5 too: the main axis setter is `alignment()`, and `align()` is a deprecated alias.

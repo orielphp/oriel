@@ -116,3 +116,7 @@ Answered by the gap map's position 1. Three things are corrected here rather tha
 
 - ADR-0011 D3 (the row security whitelist), ADR-0040 S2 (`_selectable`, the precedent this key follows), ADR-0047 (the bulk-action and route-family shapes reused), ADR-0072 (the one-mechanism clustering D3 honours), ADR-0075 D2 (table state on a url), ADR-0076 (the factory-over-final-class pattern).
 - Filament v5.8.1 (`2a8d99a`): `actions/src/{Restore,ForceDelete,Delete}Action.php`, `actions/src/RestoreBulkAction.php`, `tables/src/Filters/TrashedFilter.php`, `tables/src/Filters/Concerns/InteractsWithTableQuery.php`, `tables/src/Concerns/HasFilters.php`, `panels/src/Commands/FileGenerators/Resources/ResourceClassGenerator.php`.
+
+## Amended by ADR-0145 (2026-10-19)
+
+D1's refusal of `visibleForRecord()` and `hiddenForRecord()` in a page header is superseded: the soft delete presets use `hidden()` and `visible()` reading `$record`, and the two older names are deprecated aliases.

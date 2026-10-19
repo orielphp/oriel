@@ -211,3 +211,6 @@ ADR-0110 built two members this record filed. Three of this record's bounds move
 - **D4's attachment contract.** The endpoint may answer `{url, id}` rather than `{url}`. An `id` is an encrypted attachment id from `saveUploadedFileAttachment()`, which the editor stores on the image as `data-id`; a private attachment's URL is then re-signed on every fill and render. `{url}` alone behaves as before.
 - **D5's display door.** `html()` resolves merge tags and attachment ids before both belts. The belts themselves are unchanged, and every resolved value passes them.
 
+## Amended by ADR-0145 (2026-10-19)
+
+`TextEntry::markdown()` and `TextColumn::markdown()` join the sanitized html belt D5 recorded: the value is converted first and sanitized after, never skipped.

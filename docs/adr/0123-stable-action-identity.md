@@ -109,3 +109,7 @@ The Opus refuter the brief asked for was declined by the maintainer at the tool 
 ## Amendments
 
 None yet.
+
+## Amended by ADR-0145 (2026-10-19)
+
+I12's refusal of the record conditions in a page header is superseded: the presets read `$record` through `hidden()` and `visible()`, and the walker and the refusal are deleted.

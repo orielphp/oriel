@@ -206,3 +206,6 @@ Builds on ADR-0005 (the authority line, kept), ADR-0033 D2b (the ported column `
 
 The research table above records that v5 still validates a disabled field, and that stays true of v5. Oriel's composition no longer does: `dehydrated()` follows `disabled()` unless it is called, as v5's `disabled()` makes a field unsaved, so a disabled field derives `exclude`, leaves `validated()` and skips its own rules. `disabled()->dehydrated()` opts it back in, validated and written. The divergence is the one this record already takes for `dehydrated(false)`: Laravel has no rule for validating a value and then dropping it, and a disabled field's posted value is the browser's.
 
+## Amended by ADR-0145 (2026-10-19)
+
+Composition derives the remaining contract rules (Block `maxItems()`, `date_format` and the date bounds, `array` on tags and key value, `boolean`, `SignedUpload` and file counts, the phone, currency and colour shapes, slider handle spacing). The claim at :122 that v5's multiple Select and CheckboxList never carry `minItems()` or `maxItems()` was false: v5 has both, and Oriel now has them too.
