@@ -683,6 +683,7 @@ class ImportAction extends Action
             ->label(self::chrome('imports.modal.file.label'))
             ->hiddenLabel()
             ->acceptedFileTypes(self::ACCEPTED_TYPES)
+            ->uploadBinding($this->uploadBinding())
             ->required();
 
         $cap = config('oriel.imports.max_file_size', 12288);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Concerns\Display;
 
+use Closure;
 use Illuminate\Support\Number;
 
 /**
@@ -17,9 +18,12 @@ use Illuminate\Support\Number;
  */
 trait FormatsNumericState
 {
-    public function numeric(?int $decimals = null, ?string $locale = null): static
+    /**
+     * Every argument may be a Closure, resolved per cell with `state`, `record` and the component.
+     */
+    public function numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null): static
     {
-        return $this->formatStateUsing(static function (mixed $state) use ($decimals, $locale): mixed {
+        return $this->formatStateUsing(function (mixed $state, mixed $record = null) use ($decimalPlaces, $locale): mixed {
             if ($state === null) {
                 return null;
             }
@@ -28,18 +32,22 @@ trait FormatsNumericState
                 return $state;
             }
 
-            return Number::format((float) $state, $decimals, locale: $locale);
+            $places = $this->numericSetting($decimalPlaces, $state, $record);
+            $resolvedLocale = $this->numericSetting($locale, $state, $record);
+
+            return Number::format((float) $state, is_int($places) ? $places : null, locale: is_string($resolvedLocale) ? $resolvedLocale : null);
         });
     }
 
     /**
      * Formats the value as currency through Number::currency, v5's money() in name and argument
      * order (currency, divideBy, locale, decimalPlaces). divideBy converts a minor-unit column
-     * (cents) first, as in v5.
+     * (cents) first, as in v5. A Closure currency is asked per row, after the null and non
+     * numeric states have passed through, so a row with no amount never asks for its currency.
      */
-    public function money(string $currency = 'USD', int $divideBy = 0, ?string $locale = null, ?int $decimalPlaces = null): static
+    public function money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null): static
     {
-        return $this->formatStateUsing(static function (mixed $state) use ($currency, $divideBy, $locale, $decimalPlaces): mixed {
+        return $this->formatStateUsing(function (mixed $state, mixed $record = null) use ($currency, $divideBy, $locale, $decimalPlaces): mixed {
             if ($state === null) {
                 return null;
             }
@@ -49,12 +57,27 @@ trait FormatsNumericState
             }
 
             $amount = (float) $state;
+            $divisor = $this->numericSetting($divideBy, $state, $record);
 
-            if ($divideBy !== 0) {
-                $amount /= $divideBy;
+            if (is_int($divisor) && $divisor !== 0) {
+                $amount /= $divisor;
             }
 
-            return Number::currency($amount, $currency, $locale, $decimalPlaces);
+            $resolvedCurrency = $this->numericSetting($currency, $state, $record);
+            $resolvedLocale = $this->numericSetting($locale, $state, $record);
+            $places = $this->numericSetting($decimalPlaces, $state, $record);
+
+            return Number::currency(
+                $amount,
+                is_string($resolvedCurrency) && $resolvedCurrency !== '' ? $resolvedCurrency : 'USD',
+                is_string($resolvedLocale) ? $resolvedLocale : null,
+                is_int($places) ? $places : null,
+            );
         });
+    }
+
+    private function numericSetting(mixed $setting, mixed $state, mixed $record): mixed
+    {
+        return $this->evaluate($setting, $this->displayInjections($state, $record));
     }
 }

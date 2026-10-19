@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Entries;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\Display\CanFormatState;
@@ -81,7 +82,7 @@ abstract class Entry extends Component
     /**
      * Provides the record this entry resolves against. Called by the enclosing Infolist at
      * serialization, which walks its subtree so an entry nested inside a Grid inside a Section
-     * receives it too.
+     * receives it too. An entry in a Form with no record of its own reads the form's.
      */
     public function record(mixed $record): static
     {
@@ -146,7 +147,7 @@ abstract class Entry extends Component
     /** @return array<string, mixed> */
     protected function closureState(): array
     {
-        if (! $this->hasRecord) {
+        if (! $this->hasReadableRecord()) {
             return [];
         }
 
@@ -162,14 +163,36 @@ abstract class Entry extends Component
      */
     protected function resolveState(): mixed
     {
-        if (! $this->hasRecord) {
+        if (! $this->hasReadableRecord()) {
             throw new RuntimeException(sprintf(
-                'The entry "%s" has no record to resolve against. An entry reads its value from the record its Infolist provides, so it must sit inside an Infolist::make()->record($record) container.',
+                'The entry "%s" has no record to resolve against. An entry reads its value from the record its Infolist provides, or from the record of the Form it sits in, so it must sit inside an Infolist::make()->record($record) container or a Form that has a record.%s',
                 $this->name,
+                $this->reactiveContext()?->relationScoped === true ? ' An entry inside a relation container does not read the related record.' : '',
             ));
         }
 
-        return $this->resolveDisplayState($this->record, $this->name);
+        return $this->resolveDisplayState($this->readableRecord(), $this->name);
+    }
+
+    private function hasReadableRecord(): bool
+    {
+        return $this->hasRecord || $this->formRecord() !== null;
+    }
+
+    private function readableRecord(): mixed
+    {
+        return $this->hasRecord ? $this->record : $this->formRecord();
+    }
+
+    /**
+     * The record of the Form this entry sits in. A relation container's subtree is bound to the
+     * related record instead, which an entry does not read.
+     */
+    private function formRecord(): ?Model
+    {
+        $context = $this->reactiveContext();
+
+        return $context === null || $context->relationScoped ? null : $context->record;
     }
 
     /**
@@ -209,7 +232,7 @@ abstract class Entry extends Component
 
         $state = $this->resolveState();
 
-        $props['value'] = $this->serializeCell($state, $this->record);
+        $props['value'] = $this->serializeCell($state, $this->readableRecord());
 
         return $props;
     }

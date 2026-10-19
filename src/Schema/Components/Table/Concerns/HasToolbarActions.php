@@ -24,8 +24,6 @@ trait HasToolbarActions
      */
     public function toolbarActions(array $actions): static
     {
-        Action::refuseRecordConditionsAt($actions, 'in the table toolbar');
-
         foreach ($actions as $action) {
             $this->assertNoPlaceholder($action);
             $action->placeholderScope(PlaceholderScope::Toolbar);

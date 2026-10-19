@@ -205,9 +205,7 @@ Slider::make('budget')
     ->maxDifference(800)
 ```
 
-<Warning>
-Both limits are enforced in the browser only. A hand made request can post handles closer or further apart, so repeat the rule in your form request if it matters.
-</Warning>
+A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) refuses handles closer or further apart than the limits, or out of order. A hand written request needs its own rule.
 
 ## Changing how the handles move
 
@@ -256,7 +254,7 @@ A slider changes its value when a drag ends, on a tap and on a key press, not at
 A slider posts a number, or a list of numbers with one per handle. When your form request [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema), the slider contributes rules that keep the value on its track:
 
 - One handle: `required`, `numeric`, `min:` and `max:` at the lowest and highest values the handle can land on, a step rule (`integer` for a step of 1 on whole numbers counted from zero, `multiple_of:` for another whole step, a custom rule counting from the minimum otherwise), then `decimal:0,n` when you set `decimalPlaces()`.
-- Several handles: `required`, `array`, `list` and `size:n` on the key, and `numeric`, the bounds, the step and the decimal places on each value (`budget.*`).
+- Several handles: `required`, `array`, `list` and `size:n` on the key, plus a spacing rule from `minDifference()` and `maxDifference()`, and `numeric`, the bounds, the step and the decimal places on each value (`budget.*`).
 
 Rules you add with `rule()` or `rules()` are composed after these. A request that does not compose from the schema gets none of them, so write the rules yourself.
 

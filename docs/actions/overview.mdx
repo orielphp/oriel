@@ -56,9 +56,11 @@ Action::make('Send test notification')
 
 Pass a path for an endpoint in your own app, which is what `route(..., absolute: false)` returns. A path keeps the same schema working in every environment, with no host to break behind a proxy. Keep a full url for a `url()` link to another site.
 
+A closure passed to `url()` or `action()` returns the url. It runs while the page is drawn, not on click, so a closure that returns anything but a string throws an `InvalidArgumentException`. The work belongs in the route the url names.
+
 ## Setting the request method
 
-`method()` sets the HTTP method an `action()` uses: `post`, `put`, `patch` or `delete`. An action posts when you omit it.
+`method()` sets the HTTP method an `action()` uses: `get`, `post`, `put`, `patch` or `delete`, in any case. An action posts when you omit it. A `url()` action navigates with `GET`, so it refuses `method()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -111,7 +113,7 @@ Action::make('Archive')
     ->link()
 ```
 
-`outlined()` has no effect on a link.
+A link has no fill to take away, so `outlined()` beside `link()` throws an `InvalidArgumentException`.
 
 ## Putting a count on the button
 
@@ -159,7 +161,7 @@ Action::make('Reset demo data')
     ->visible(fn () => config('features.allow_demo_reset'))
 ```
 
-A row action that must hide for individual records is covered under [row actions](/tables/actions/row#hiding-an-action-for-one-record).
+A closure naming `$record` is asked once per row on a row action, as [row actions](/tables/actions/row#hiding-an-action-for-one-record) shows, and against the page's record in a record page's header.
 
 <Warning>
 Hiding a button is not authorization. A hidden action's route is still reachable by anyone who sends the request, so the route must authorize it.
@@ -278,7 +280,7 @@ Flex::make([
   <img className="hidden dark:block" src="/images/actions/overview/flex-row-dark.png" alt="Two gray action buttons, Notify by email and Notify by text message, side by side" />
 </Frame>
 
-`align('end')` pushes the row to the trailing edge, the usual place for page actions. It needs `grow(false)` on the children: a growing child leaves no free space to align in.
+`alignment('end')` pushes the row to the trailing edge, the usual place for page actions. It needs `grow(false)` on the children: a growing child leaves no free space to align in.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -289,7 +291,7 @@ Flex::make([
         ->action('/invoices/1/approve')
         ->grow(false),
 ])
-    ->align('end')
+    ->alignment('end')
 ```
 
 To collect several actions behind one menu, see [action groups](/actions/groups).
@@ -350,36 +352,36 @@ A handler can also return an effect, which closes a modal, opens another or disp
 ### Behavior
 
 - `url(Closure|string $url)` Navigates to a url. Excludes `action()`.
-- `openUrlInNewTab(bool $condition = true)` Opens the url in a new tab.
+- `openUrlInNewTab(bool|Closure $condition = true)` Opens the url in a new tab.
 - `action(Closure|string $url)` Posts to a route. Excludes `url()`.
-- `method(string $method)` Sets the request method: `post`, `put`, `patch` or `delete`.
+- `method(string $method)` Sets the request method: `get`, `post`, `put`, `patch` or `delete`. Refused beside `url()`.
 - `key(string $key)` Names the action, which a per record condition and a row's hidden actions need.
 
 ### Appearance
 
 - `label(Closure|string $label)` Sets the button text.
-- `color(string $color)` Sets the color: `primary`, `gray`, `danger`, `success`, `warning` or `info`.
-- `outlined(bool $condition = true)` Draws an outline instead of a solid fill.
+- `color(string|Closure $color)` Sets the color: `primary`, `gray`, `danger`, `success`, `warning` or `info`.
+- `outlined(bool|Closure $condition = true)` Draws an outline instead of a solid fill. Refused on a link.
 - `button()` Draws a solid button, the default.
 - `link()` Draws a text link.
-- `badge(string|int|float|null $badge)` Draws a count or short word in the button.
-- `badgeColor(string $color)` Colors the badge.
+- `badge(string|int|float|Closure|null $badge)` Draws a count or short word in the button.
+- `badgeColor(string|Closure $color)` Colors the badge.
 - `grow(Closure|bool $condition = true)` Lets a flex child take the free width.
 - `extraAttributes(Closure|array $attributes, bool $merge = false)` Adds attributes to the button, written as given.
 
 ### State
 
-- `disabled(bool $condition = true)` Draws the button but blocks it.
+- `disabled(bool|Closure $condition = true)` Draws the button but blocks it.
 - `visible(Closure|bool $condition = true)` Shows the action when true.
 - `hidden(Closure|bool $condition = true)` Hides the action when true.
 
 ### Confirmation
 
 - `requiresConfirmation(bool $condition = true)` Asks the reader to confirm first.
-- `modalHeading(string $heading)` Sets the dialog heading.
-- `modalDescription(string $description)` Sets the text under the heading.
-- `modalSubmitActionLabel(string $label)` Sets the confirm button text.
-- `modalCancelActionLabel(string $label)` Sets the cancel button text.
+- `modalHeading(string|Closure $heading)` Sets the dialog heading.
+- `modalDescription(string|Closure $description)` Sets the text under the heading.
+- `modalSubmitActionLabel(string|Closure $label)` Sets the confirm button text.
+- `modalCancelActionLabel(string|Closure $label)` Sets the cancel button text.
 
 The remaining modal options are on [the modals page](/actions/modals#method-reference).
 

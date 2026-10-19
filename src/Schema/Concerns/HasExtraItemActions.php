@@ -56,7 +56,6 @@ trait HasExtraItemActions
                 }
 
                 $this->guardItemAction($action);
-                Action::refuseRecordConditionsAt([$action], 'as an item action');
                 $action->placeholderScope(PlaceholderScope::Item);
 
                 if ($action->isVisible()) {

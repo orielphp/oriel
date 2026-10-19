@@ -133,7 +133,7 @@ TextInput::make('email')
 </Frame>
 
 <Warning>
-Live validation uses Laravel Precognition. Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it, a live check reaches your controller as an ordinary submission.
+Live validation uses Laravel Precognition. Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it, a [composing request](/forms/validation#composing-rules-from-the-schema) refuses the check, and a hand written one lets it reach your controller as an ordinary submission.
 </Warning>
 
 ## Method reference
@@ -154,7 +154,7 @@ Live validation uses Laravel Precognition. Add the `HandlePrecognitiveRequests` 
 - `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
 - `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
 - `placeholder(string|Closure $placeholder)` Hint inside the empty field.
-- `default(string|Closure $default)` Initial value.
+- `default(string|int|float|Stringable|Closure $default)` Initial value; a number or a `Stringable` becomes a string.
 - `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.
 - `minLength(int|Closure $length)` Minimum length; adds `min:` under composition.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the input element.

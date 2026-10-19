@@ -37,11 +37,11 @@ Hidden::make('token')
 ```
 
 <Warning>
-`label()` and `helperText()` throw an `InvalidArgumentException` on a hidden field, because nothing would draw them. If the value needs a label or guidance text, use a visible field.
+The options that dress a field's frame throw an `InvalidArgumentException` on a hidden field, because nothing would draw them: `label()`, `hiddenLabel()`, `inlineLabel()`, `helperText()`, the `hint*()` methods, the content slots such as `aboveContent()` and `belowErrorMessage()`, and `extraFieldWrapperAttributes()`. If the value needs any of them, use a visible field.
 </Warning>
 
 ## Method reference
 
 - `default(string|int|float|bool|Closure $default)` The value the field submits.
 
-Every field also accepts the methods in [the forms overview](/forms/overview#method-reference), except `label()` and `helperText()`, which throw.
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference), except the frame options listed above, which throw.

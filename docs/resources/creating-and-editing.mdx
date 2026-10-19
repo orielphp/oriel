@@ -158,7 +158,7 @@ class StoreProjectRequest extends SchemaFormRequest
 {
     protected function schema(): Form
     {
-        return ProjectResource::prepareForm(ProjectResource::form(Form::make()));
+        return ProjectResource::requestForm();
     }
 }
 ```
@@ -334,24 +334,21 @@ To send an extra notification, create it inside `handleRecordCreation()` or `han
 
 The header row of the Edit page holds the heading, with room for [actions](/actions/overview) beside it. It has none by default. Return them from `getHeaderActions()` on your page subclass.
 
-Header actions receive the page's record, so a closure on an action can type-hint `$record`. To delete the record from the header, post a `delete` request to the resource's destroy route. `routeUrl('destroy', ['record' => $record])` builds the path.
+Header actions receive the page's record, so a closure on an action can type-hint `$record`. To delete the record from the header, give a `DeleteAction` the resource's destroy route. `routeUrl('destroy', ['record' => $record])` builds the path.
 
 ```php app/Resources/Pages/EditProject.php
 namespace App\Resources\Pages;
 
 use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\Pages\EditRecord;
-use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 
 class EditProject extends EditRecord
 {
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('Delete')
-                ->color('danger')
-                ->method('delete')
-                ->requiresConfirmation()
+            DeleteAction::make()
                 ->action(ProjectResource::routeUrl('destroy', ['record' => $this->getRecord()])),
         ];
     }
@@ -360,9 +357,7 @@ class EditProject extends EditRecord
 
 The destroy route deletes the record, flashes "Deleted" and redirects to the index. Leave it out of the resource with `routes(except: ['destroy'])`. Authorization for the delete is covered on [authorization and tenancy](/resources/authorization-and-tenancy).
 
-<Warning>
-`DeleteAction` cannot go in a page header. It declares a per record condition (`hiddenForRecord()`) that only a table row asks, so the page throws a `LogicException` when it draws. Use a plain `Action` as above, and `visible()` or `hidden()` for conditions.
-</Warning>
+`DeleteAction` hides itself when the page's record is trashed. `RestoreAction` and `ForceDeleteAction` show only then, so a header can offer all three and draw the ones that fit the record.
 
 An action that is hidden takes no space, and a header row with no visible actions draws only the heading.
 

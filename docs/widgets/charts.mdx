@@ -98,6 +98,21 @@ Chart::make('Projects')
     ->options(['plugins' => ['legend' => ['display' => false]]])
 ```
 
+### Passing options to one series
+
+The fourth argument of `dataset()` takes Chart.js dataset options for that series alone. It is how you draw a mixed chart, an area chart or one with a second axis. The options sit under the keys `dataset()` sets itself, so `label`, `data` and the colors always win. The axis a series names goes in the chart's own `options()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Revenue and margin')
+    ->chartType('bar')
+    ->labels(['Q1', 'Q2', 'Q3'])
+    ->dataset('Revenue', [120, 150, 180])
+    ->dataset('Margin', [12, 18, 22], 'success', ['type' => 'line', 'yAxisID' => 'y1'])
+    ->options(['scales' => ['y' => ['position' => 'left'], 'y1' => ['position' => 'right']]])
+```
+
 To add behaviour that is code, register a Chart.js plugin in the browser. Call `registerChartPlugins()` once, before the first chart renders. Your plugins register after Oriel's own, so one of yours can replace a built-in.
 
 ```ts
@@ -197,7 +212,7 @@ You may re-read a chart's data on a timer using `pollingInterval()`. It takes a 
 - `make(?string $heading = null)` Creates the chart. The heading is required.
 - `chartType(string $type)` One of `bar` (default), `line`, `pie`, `doughnut`, `polarArea`, `radar`, `scatter` or `bubble`.
 - `labels(array $labels)` One label per value. Not used by `scatter` and `bubble`.
-- `dataset(string $label, array $data, ?string $color = null)` Adds a series. Call again for more.
+- `dataset(string $label, array $data, ?string $color = null, array $options = [])` Adds a series with optional Chart.js dataset options. Call again for more.
 - `description(string|Closure|null $description)` A line under the heading.
 - `maxHeight(?string $maxHeight)` Caps the canvas height with a CSS length.
 - `options(array $options)` Chart.js options merged over the defaults.

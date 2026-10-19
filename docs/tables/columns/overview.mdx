@@ -184,7 +184,7 @@ The alignment applies to the whole column and resolves once, so a closure here c
 
 ### Aligning cells vertically
 
-When a row is taller than its content, `verticalAlignment()` decides where a cell's content sits. Use `start`, `center` or `end`, or the shorthands `verticallyAlignStart()`, `verticallyAlignCenter()` and `verticallyAlignEnd()`. The default is `center`.
+When a row is taller than its content, `verticalAlignment()` decides where a cell's content sits. Use a `VerticalAlignment` case or its string (`start`, `center` or `end`), or the shorthands `verticallyAlignStart()`, `verticallyAlignCenter()` and `verticallyAlignEnd()`. The default is `center`.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -333,7 +333,7 @@ Every column type accepts these methods. Each type also has its own `make(string
 - `alignStart()` Aligns to the start.
 - `alignCenter()` Centers.
 - `alignEnd()` Aligns to the end.
-- `verticalAlignment(Closure|string $alignment)` Sets where cell content sits vertically.
+- `verticalAlignment(VerticalAlignment|Closure|string $alignment)` Sets where cell content sits vertically.
 - `verticallyAlignStart()` Aligns content to the top.
 - `verticallyAlignCenter()` Centers content vertically.
 - `verticallyAlignEnd()` Aligns content to the bottom.

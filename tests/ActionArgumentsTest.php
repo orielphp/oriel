@@ -217,8 +217,8 @@ it('seals under the key the application parsed, never an empty one', function ()
         ->and(fn () => aaDelete(0)->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $forged])))->toThrow(ValidationException::class);
 });
 
-it('treats a GET or a HEAD in any case as posting nothing, and keeps a float a float', function (): void {
-    foreach (['GET', 'Get', 'head'] as $method) {
+it('treats a GET in any case as posting nothing, and keeps a float a float', function (): void {
+    foreach (['GET', 'Get'] as $method) {
         expect(aaProps(Action::make('A')->key('a')->action('/aa/look')->method($method)->arguments(['x' => 1])))->not->toHaveKey('arguments');
     }
 

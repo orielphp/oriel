@@ -34,7 +34,7 @@ The field displays one string and submits a different one.
 
 The submitted value is a decimal string in major units. It is a string so the amount never passes through a float, and it is in major units because that is what the user typed. Oriel converts nothing on the way in: a stored `1234.50` that the user never touches comes back as exactly `1234.50`, trailing zero included.
 
-Validate the amount in your form request. The `decimal` rule keeps the precision in check, and with `numeric` it rejects a formatted value such as `1,234.50` with a 422 instead of letting it be cast to `1`.
+A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) adds `numeric`, `min:0` unless you call `allowNegative()`, and `decimal:0,n` when you set `decimalPlaces()`. A hand written request needs the same rules. The `decimal` rule keeps the precision in check, and with `numeric` it rejects a formatted value such as `1,234.50` with a 422 instead of letting it be cast to `1`.
 
 ```php
 public function rules(): array

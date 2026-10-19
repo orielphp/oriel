@@ -189,6 +189,8 @@ Builder::make('sections')
     ->addBetweenAction()
 ```
 
+`addBetweenAction()` takes a condition. A closure that expects an `$action` to modify throws, because the renderer draws the pickers itself.
+
 A builder holding three blocks draws two between pickers. Nothing is drawn after the last block, because the add control already sits there. Each picker offers the same types, limits, columns and width as the main one, and is named for its position, such as "Add a block after block 2".
 
 ## Limiting the number of blocks
@@ -209,7 +211,7 @@ Builder::make('sections')
     ->maxItems(6)
 ```
 
-These limits shape the controls, not what the server accepts. A [composing request](/forms/validation) turns the builder's `minItems()` and `maxItems()` into `min:` and `max:` rules. A block's own `maxItems()` is not checked on the server, so enforce it in your form request if it matters.
+In the browser these limits are controls. A [composing request](/forms/validation) turns the builder's `minItems()` and `maxItems()` into `min:` and `max:` rules, and refuses more blocks of a type than the block's own `maxItems()` allows. A hand written request needs those rules itself.
 
 ## Reordering blocks
 
@@ -437,9 +439,7 @@ class PinNoteController
         $notes = Builder::make('blocks')
             ->blocks([Block::make('note')->schema([TextInput::make('text')->required()])]);
 
-        $item = MountedItem::fromRequest($request, $notes);
-
-        abort_if($item === null, 409);
+        $item = MountedItem::fromRequestOrFail($request, $notes);
 
         $blocks = $item->getState();
         $pinned = array_splice($blocks, $item->getIndex(), 1);
@@ -461,8 +461,8 @@ An answer cannot add or remove blocks when `addable(false)` or `deletable(false)
 - `blockLabels(bool|Closure $condition = true)` Show the heading text in the header. `false` keeps the controls.
 - `blockNumbers(bool|Closure $condition = true)` Show the position in the heading.
 - `truncateBlockLabel(bool|Closure $condition = true)` Cut a long heading to one line. On by default.
-- `blockPickerColumns(int|array $columns = 2)` Arrange the picker entries in columns.
-- `blockPickerWidth(Width $width)` Width of the picker menu.
+- `blockPickerColumns(int|array|Closure $columns = 2)` Arrange the picker entries in columns.
+- `blockPickerWidth(Width|Closure $width)` Width of the picker menu.
 - `searchable(bool|Closure $condition = true)` Add a search box to the picker.
 - `searchPrompt(string|Closure $message)` Placeholder of the search box. Needs `searchable()`.
 - `noSearchResultsMessage(string|Closure $message)` Text shown when no block matches. Needs `searchable()`.
@@ -491,5 +491,5 @@ Every field also accepts the methods in [the forms overview](/forms/overview#met
 - `icon(string|Closure $icon)` Icon beside the label in the picker. Register names outside the core set with `registerIcons()`.
 - `schema(array $components)` The block's own fields.
 - `columns(int|array $columns = 2)` Grid columns for the block's fields. One column by default.
-- `maxItems(int|Closure $count)` Most blocks of this type. Greys the type out in the picker and is not checked on the server.
+- `maxItems(int|Closure $count)` Most blocks of this type. Greys the type out in the picker and is enforced under composition.
 - `disabled(bool|Closure $condition = true)` Disable every field in the block.

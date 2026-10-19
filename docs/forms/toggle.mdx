@@ -72,5 +72,7 @@ Toggle::make('notifications')
 - `onColor(string|Closure|null $color)` Track color when on. Defaults to `primary`.
 - `offColor(string|Closure|null $color)` Track color when off. Defaults to `gray`.
 - `inline(bool|Closure $condition = true)` Label beside the switch (default) or, with `false`, above it.
+- `accepted(bool|Closure $condition = true)` Require the switch to be on; adds the `accepted` rule.
+- `declined(bool|Closure $condition = true)` Require the switch to be off; adds the `declined` rule.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

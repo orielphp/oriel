@@ -58,7 +58,7 @@ DatePicker::make('reminder')
 
 ## Restricting the selectable range
 
-You may bound the selectable dates using `minDate()` and `maxDate()`, each an ISO `Y-m-d` string. On a native input they become its `min` and `max`, and on a calendar they gray out the dates outside the range. A date time picker's native input accepts every moment of both bounding days.
+You may bound the selectable dates using `minDate()` and `maxDate()`, each an ISO `Y-m-d` string or a date instance such as `now()`. On a native input they become its `min` and `max`, and on a calendar they gray out the dates outside the range. A date time picker accepts every moment of both bounding days.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
@@ -68,9 +68,7 @@ DateTimePicker::make('appointment')
     ->maxDate('2026-12-31')
 ```
 
-<Warning>
-A native input still lets the reader type a date outside the range, so enforce it with `after_or_equal` and `before_or_equal` rules in your form request. A time picker has no date, so it has neither method.
-</Warning>
+A native input still lets the reader type a date outside the range. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) adds `after_or_equal` and `before_or_equal` rules for the bounds, and a hand written request needs them too. A time picker has no date, so it has neither method.
 
 ## Formatting the displayed date
 
@@ -146,7 +144,9 @@ A `firstDayOfWeek()` outside `0` to `7` is refused when you declare it.
 
 ## Setting an initial value
 
-You may set the value before the user touches the field using `default()`. Give it a string in the format the field stores: `Y-m-d` for a date picker, and for the other two the local date and time or time of day in the [stored format](#validating-the-stored-value). Without it, the field starts empty.
+You may set the value before the user touches the field using `default()`. Give it a date instance, which is formatted for you, or a string in the format the field stores: `Y-m-d` for a date picker, and for the other two the local date and time or time of day in the [stored format](#validating-the-stored-value). Without it, the field starts empty.
+
+When you fill the form from a record, a date instance is formatted the same way, and a string in another shape (such as the ISO string `attributesToArray()` gives a date cast) is read in your application's time zone and reformatted. A string that cannot be read is kept, so validation names it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
@@ -259,7 +259,7 @@ The reverse, `format('H:i')` while the seconds unit is shown, is refused when th
 
 ## Validating the stored value
 
-Oriel never sees your form's submit. The browser posts straight to your route, so the stored format is a contract your form request enforces, and `date_format` is the rule that enforces it. Name the format the field actually stores, which means accounting for `seconds()` and `format()`.
+The stored format is a contract your form request enforces, and `date_format` is the rule that enforces it. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives it from the field. A hand written request names the format the field actually stores, which means accounting for `seconds()` and `format()`.
 
 ```php
 namespace App\Http\Requests;
@@ -296,7 +296,7 @@ Values are stored as local strings, and the pickers do no time zone conversion. 
 
 ### Shared
 
-- `default(string|Closure $default)` Initial value, in the format the field stores.
+- `default(string|DateTimeInterface|Closure $default)` Initial value, in the format the field stores; a date instance is formatted.
 - `native(bool|Closure $native = true)` Draw the browser's control, or `false` for the calendar or unit inputs.
 - `placeholder(string|Closure $placeholder)` Prompt shown on the calendar trigger while empty; a time picker has none.
 - `prefix(string|Closure|null $label)` Text before the control.
@@ -307,23 +307,23 @@ Values are stored as local strings, and the pickers do no time zone conversion. 
 - `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the native input.
 - `extraTriggerAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the calendar trigger button. Not on `TimePicker`.
-- `minDate(string|Closure $date)` Earliest selectable date. Not on `TimePicker`.
-- `maxDate(string|Closure $date)` Latest selectable date. Not on `TimePicker`.
+- `minDate(string|DateTimeInterface|Closure $date)` Earliest selectable date; adds `after_or_equal:` under composition. Not on `TimePicker`.
+- `maxDate(string|DateTimeInterface|Closure $date)` Latest selectable date; adds `before_or_equal:` under composition. Not on `TimePicker`.
 - `displayFormat(string|Closure $format)` How the calendar shows the value. Not on `TimePicker`.
 - `captionLayout(string|Closure $layout = 'month-and-year')` Month and year dropdowns: `month-and-year`, `month-only` or `year-only`. Not on `TimePicker`.
 - `closeOnDateSelection(bool|Closure $condition = true)` Close the calendar after a date is chosen. Not on `TimePicker`.
-- `defaultFocusedDate(string|Closure $date)` Month an empty calendar opens on. Not on `TimePicker`.
+- `defaultFocusedDate(string|DateTimeInterface|Closure $date)` Month an empty calendar opens on. Not on `TimePicker`.
 - `disabledDates(array|Closure $dates)` ISO dates that cannot be chosen. Not on `TimePicker`.
-- `firstDayOfWeek(?int $day)` First weekday, `1` (Monday) to `7` (Sunday). Not on `TimePicker`.
+- `firstDayOfWeek(int|Closure|null $day)` First weekday, `1` (Monday) to `7` (Sunday). Not on `TimePicker`.
 - `weekStartsOnMonday()` Shorthand for `firstDayOfWeek(1)`. Not on `TimePicker`.
 - `weekStartsOnSunday()` Shorthand for `firstDayOfWeek(7)`. Not on `TimePicker`.
 - `resetFirstDayOfWeek()` Clear the first weekday so the locale decides. Not on `TimePicker`.
 - `locale(string|Closure $locale)` BCP 47 tag for month and weekday names. Not on `TimePicker`.
-- `seconds(bool $condition = true)` Show the seconds unit. Not on `DatePicker`.
-- `hoursStep(int $step = 1)` Hours per increment. Not on `DatePicker`.
-- `minutesStep(int $step = 1)` Minutes per increment. Not on `DatePicker`.
-- `secondsStep(int $step = 1)` Seconds per increment. Not on `DatePicker`.
-- `format(string $format)` Stored format. Not on `DatePicker`.
+- `seconds(bool|Closure $condition = true)` Show the seconds unit. Not on `DatePicker`.
+- `hoursStep(int|Closure $step = 1)` Hours per increment. Not on `DatePicker`.
+- `minutesStep(int|Closure $step = 1)` Minutes per increment. Not on `DatePicker`.
+- `secondsStep(int|Closure $step = 1)` Seconds per increment. Not on `DatePicker`.
+- `format(string|Closure $format)` Stored format. Not on `DatePicker`.
 
 ### DatePicker
 

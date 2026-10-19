@@ -62,7 +62,7 @@ The icon's accessible text is `Yes` or `No` in boolean mode, and the value itsel
 
 ## Showing an image
 
-`ImageEntry` draws the image whose URL the attribute holds. `circular()` clips it to a circle, and `size()` sets its width and height together, as an integer for pixels or a CSS length with a unit such as `'2.5rem'`. Without a size the image is `2.5rem` square.
+`ImageEntry` draws the image whose URL the attribute holds. `circular()` clips it to a circle, and `imageSize()` sets its width and height together, as an integer for pixels or a CSS length with a unit such as `'2.5rem'`. `imageWidth()` and `imageHeight()` set one side each. Without a size the image is `2.5rem` square. `size()` is the deprecated name for `imageSize()`.
 
 ```php
 use Oriel\Oriel\Schema\Entries\ImageEntry;
@@ -70,10 +70,21 @@ use Oriel\Oriel\Schema\Entries\ImageEntry;
 ImageEntry::make('owner.avatar')
     ->label('Owner avatar')
     ->circular()
-    ->size(24)
+    ->imageSize(24)
     ->placeholder('No avatar')
 ```
 
+When the attribute holds a path in storage rather than a URL, name the disk using `disk()` and Oriel builds the URL for you, checking first that the file exists. A URL or a `data:` value is used as it is. `visibility('private')` asks for a signed URL where the disk can sign one, and without `visibility()` any disk but the one named `public` is treated as private. `defaultImageUrl()` is drawn when the value is blank or the file is missing, and `checkFileExistence(false)` skips the check on a remote disk, so a missing file then draws as a broken image. Without `disk()` or `visibility()`, the value is the URL.
+
+```php
+use Oriel\Oriel\Schema\Entries\ImageEntry;
+
+ImageEntry::make('avatar_path')
+    ->label('Avatar')
+    ->disk('s3')
+    ->visibility('private')
+    ->defaultImageUrl('/img/anonymous.png')
+```
 
 An image always has alternative text. It defaults to the entry's label, and `alt()` replaces it, as a string or as a closure that receives the state and the record.
 
@@ -96,7 +107,7 @@ ImageEntry::make('members.avatar')
     ->limitedRemainingText()
 ```
 
-`overlap()` and `ring()` throw unless `stacked()` is called before them, and `limit()` and `limitedRemainingText()` only act on a stacked entry. `extraImgAttributes()` adds HTML attributes to each image element, and they reach it as given, `src` and `alt` included.
+`overlap()`, `ring()` and `limit()` throw unless `stacked()` is called before them, and `limitedRemainingText()` only acts on a stacked entry. `extraImgAttributes()` adds HTML attributes to each image element, and they reach it as given, `src` and `alt` included.
 
 ## Showing a color swatch
 
@@ -220,12 +231,19 @@ Beyond the methods below, each entry accepts [the methods every entry shares](/i
 ### ImageEntry
 
 - `circular(Closure|bool $condition = true)` Clip the image to a circle.
-- `size(string|int|null $size)` Width and height, as pixels or a CSS length with a unit.
+- `imageSize(string|int|Closure|null $size)` Width and height, as pixels or a CSS length with a unit.
+- `imageWidth(string|int|Closure|null $width)` Width alone.
+- `imageHeight(string|int|Closure|null $height)` Height alone.
+- `size(string|int|Closure|null $size)` Deprecated name for `imageSize()`.
+- `disk(string|Closure|null $disk)` Read a stored path from this disk. Without `disk()` or `visibility()` the value is used as the URL.
+- `visibility(string|Closure|null $visibility)` `public` or `private`. A private file gets a signed URL where the disk can sign one.
+- `defaultImageUrl(string|Closure|null $url)` Drawn when the value is blank or the file is missing.
+- `checkFileExistence(Closure|bool $condition = true)` Check a stored path exists before building its URL. On by default.
 - `alt(Closure|string $alt)` Alternative text. Defaults to the label.
 - `stacked(Closure|bool $condition = true)` Overlap a list of images.
 - `overlap(int $overlap)` How far each image overlaps the last, from `1` to `8`. Needs `stacked()`.
 - `ring(int $ring)` Edge width around stacked images: `0`, `1`, `2` or `4`. Needs `stacked()`.
-- `limit(int $limit = 3)` Show only the first images of a stack.
+- `limit(int $limit = 3)` Show only the first images of a stack. Needs `stacked()`.
 - `limitedRemainingText(Closure|bool $condition = true)` Show a counter for the hidden images.
 - `extraImgAttributes(Closure|array $attributes, bool $merge = false)` HTML attributes on each image.
 

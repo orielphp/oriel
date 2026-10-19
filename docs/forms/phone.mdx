@@ -35,7 +35,7 @@ The submitted value is canonical E.164: a `+`, then digits, and nothing else.
 
 Spaces, dashes and parentheses are dropped as the user types, so the value the field holds and the value the request carries are the same string at every moment.
 
-The field does not check that a number is valid for its country. Validate in your form request, with a pattern like the one below or with a package such as `propaganistas/laravel-phone` for per-country rules.
+A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) refuses any other shape. It does not check that a number is valid for its country. Validate that in your form request, with a pattern like the one below or with a package such as `propaganistas/laravel-phone` for per-country rules.
 
 ```php
 public function rules(): array
@@ -92,8 +92,8 @@ The picker is the browser's own select, so it is keyboard operable with typeahea
 
 ## Method reference
 
-- `defaultCountry(string $code)` Country the picker starts on and the tie-breaker for shared dial codes.
-- `countries(array $codes)` Limit the picker to these ISO codes.
+- `defaultCountry(string|Closure $code)` Country the picker starts on and the tie-breaker for shared dial codes.
+- `countries(array|Closure $codes)` Limit the picker to these ISO codes.
 - `default(string|Closure $default)` Starting number in E.164.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

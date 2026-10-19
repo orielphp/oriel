@@ -41,10 +41,17 @@ trait CanBeCopied
         return $this;
     }
 
-    /** The confirmation announced after a successful copy. */
+    /**
+     * The confirmation announced after a successful copy. A message implies copyable() unless one
+     * is declared already, as on Text; null clears it and implies nothing.
+     */
     public function copyMessage(string|Closure|null $message): static
     {
         $this->copyMessage = $message;
+
+        if ($message !== null && $this->copyable === false) {
+            $this->copyable();
+        }
 
         return $this;
     }

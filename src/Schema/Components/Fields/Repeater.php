@@ -78,7 +78,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      */
     private array|Closure|null $tableColumns = null;
 
-    private int $defaultItems = 1;
+    private int|Closure $defaultItems = 1;
 
     /**
      * Kept off the props bag: resolveProps() evaluates props with only the record in scope, and
@@ -159,16 +159,33 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         return $this->simpleField !== null;
     }
 
-    /** v5's default of 1. Never on the wire: the server has already expanded that many items. */
-    public function defaultItems(int $count): static
+    /**
+     * v5's default of 1. Never on the wire: the server has already expanded that many items. A
+     * closure resolves at serialization.
+     */
+    public function defaultItems(int|Closure $count): static
     {
-        if ($count < 0) {
-            throw new InvalidArgumentException('defaultItems() cannot be negative; a repeater starts with zero items or more.');
+        if (is_int($count)) {
+            self::guardDefaultItemCount($count);
         }
 
         $this->defaultItems = $count;
 
         return $this;
+    }
+
+    private static function guardDefaultItemCount(mixed $count): int
+    {
+        if (! is_int($count) || $count < 0) {
+            throw new InvalidArgumentException(sprintf('defaultItems() takes a count of zero items or more; got %s.', json_encode($count)));
+        }
+
+        return $count;
+    }
+
+    private function resolvedDefaultItems(): int
+    {
+        return self::guardDefaultItemCount($this->evaluate($this->defaultItems, $this->evaluationBag()));
     }
 
     /**
@@ -392,7 +409,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
         if ($this->simpleField instanceof Field) {
             $source = $this->simpleField;
-            $rows = $this->itemState ?? array_fill(0, $this->defaultItems, null);
+            $rows = $this->itemState ?? array_fill(0, $this->resolvedDefaultItems(), null);
             $filled = $this->itemState !== null;
 
             // Reached past this class's own schema() override, so the children
@@ -404,7 +421,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
             $this->slot('template', [$this->simpleItemFor($source, self::INDEX_WILDCARD, null, false)]);
         } else {
-            $rows = $this->itemState ?? array_fill(0, $this->defaultItems, []);
+            $rows = $this->itemState ?? array_fill(0, $this->resolvedDefaultItems(), []);
 
             parent::schema(array_map(
                 fn (int $index): Component => $this->itemFor((string) $index, is_array($rows[$index]) ? $rows[$index] : []),
@@ -693,13 +710,14 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     {
         $min = is_int($props['minItems'] ?? null) ? $props['minItems'] : null;
         $max = is_int($props['maxItems'] ?? null) ? $props['maxItems'] : null;
+        $count = $this->resolvedDefaultItems();
 
-        if ($max !== null && $this->itemState === null && $this->defaultItems > $max && ! $this->countIsDecidedLater('maxItems')) {
-            throw new InvalidArgumentException('defaultItems('.$this->defaultItems.') is above maxItems('.$max.'), so the field would render over its own limit.');
+        if ($max !== null && $this->itemState === null && $count > $max && ! $this->countIsDecidedLater('maxItems')) {
+            throw new InvalidArgumentException('defaultItems('.$count.') is above maxItems('.$max.'), so the field would render over its own limit.');
         }
 
-        if ($min !== null && $this->itemState === null && $this->defaultItems < $min && ! $this->countIsDecidedLater('minItems')) {
-            throw new InvalidArgumentException('defaultItems('.$this->defaultItems.') is below minItems('.$min.'), so the field would render under its own limit.');
+        if ($min !== null && $this->itemState === null && $count < $min && ! $this->countIsDecidedLater('minItems')) {
+            throw new InvalidArgumentException('defaultItems('.$count.') is below minItems('.$min.'), so the field would render under its own limit.');
         }
     }
 

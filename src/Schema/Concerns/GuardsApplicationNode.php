@@ -50,6 +50,18 @@ trait GuardsApplicationNode
     }
 
     /**
+     * Runs once at the end of every make(), after a subclass's construction sugar and a holder's
+     * type are in place, so the refusal lands where the type is declared rather than at
+     * serialization.
+     */
+    protected function configure(): void
+    {
+        $this->type();
+
+        parent::configure();
+    }
+
+    /**
      * Every prop an application sets passes through here: a subclass's typed setters call it, and
      * Custom widens it to public so a one-off can set a prop without subclassing. It also covers
      * `propUnless()` and `propUnlessResolved()`, which route through `prop()`.

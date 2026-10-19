@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Notifications;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Notifications\DatabaseNotification as LaravelDatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification as NotificationSender;
 use InvalidArgumentException;
@@ -43,6 +46,9 @@ final class Notification
      * must scope on it or render a mail receipt as a toast.
      */
     public const string FORMAT = 'oriel';
+
+    /** @var list<string> */
+    public const array STATUSES = ['success', 'warning', 'danger', 'info'];
 
     private ?string $id = null;
 
@@ -201,6 +207,18 @@ final class Notification
         return $this;
     }
 
+    /** One of the four the toaster draws; null clears it. */
+    public function status(?string $status): self
+    {
+        if ($status !== null && ! in_array($status, self::STATUSES, true)) {
+            throw new InvalidArgumentException(sprintf('The notification status "%s" is not one the toaster draws; use one of %s.', $status, implode(', ', self::STATUSES)));
+        }
+
+        $this->status = $status;
+
+        return $this;
+    }
+
     public function success(): self
     {
         return $this->status('success');
@@ -225,7 +243,7 @@ final class Notification
      * Appends the payload to the flashed channel, so several notifications sent in one request
      * stack in order and arrive on the next response.
      */
-    public function send(): void
+    public function send(): static
     {
         $session = session();
 
@@ -234,6 +252,8 @@ final class Notification
         $pending[] = $this->toArray();
 
         $session->flash(self::FLASH_KEY, $pending);
+
+        return $this;
     }
 
     /**
@@ -289,6 +309,26 @@ final class Notification
         unset($payload['id'], $payload['duration']);
 
         return [...$payload, 'duration' => self::PERSISTENT, 'format' => self::FORMAT];
+    }
+
+    /**
+     * The notifiable's stored Oriel notifications: its own `notifications()` relation, narrowed to
+     * the rows Oriel wrote, so no filter, sort or selection on top can reach another recipient's.
+     *
+     * @return Builder<LaravelDatabaseNotification>
+     */
+    public static function storedFor(Model|Authenticatable $notifiable): Builder
+    {
+        $relation = method_exists($notifiable, 'notifications') ? $notifiable->notifications() : null;
+
+        if (! $relation instanceof MorphMany) {
+            throw new InvalidArgumentException(sprintf('%s has no notifications() relation to read stored notifications from. Use Laravel\'s Notifiable trait on it.', get_debug_type($notifiable)));
+        }
+
+        /** @var Builder<LaravelDatabaseNotification> $query */
+        $query = $relation->getQuery()->where('data->format', self::FORMAT);
+
+        return $query;
     }
 
     /**
@@ -355,12 +395,5 @@ final class Notification
         }
 
         return $payload;
-    }
-
-    private function status(string $status): self
-    {
-        $this->status = $status;
-
-        return $this;
     }
 }

@@ -24,17 +24,26 @@ it('resolves a named status into a colour, an icon and an announcement', functio
 ]);
 
 /**
- * `status()` takes any string. A status outside v5's four colours the surface and resolves neither
- * a default icon nor an announcement, as in v5: its `getIcon()` match falls through, and it drops
- * a label it has no translation for rather than reading out a raw key. The four-status case above
- * is the positive control.
+ * `status()` takes the four names v5 gives an icon, a colour and an announcement, and refuses the
+ * rest: v5 accepts any string and draws a bare callout, which hides a typo. The four-status case
+ * above is the positive control.
  */
-it('accepts a status outside the four and resolves no icon or announcement for it', function () {
-    expect(Callout::make('Heads up')->status('error')->toNode()['props'])->toBe([
-        'heading' => 'Heads up',
-        'status' => 'error',
-        'color' => 'error',
-    ]);
+it('refuses a status outside the four, naming them and pointing error at danger', function () {
+    expect(fn (): Callout => Callout::make('Heads up')->status('error'))
+        ->toThrow(InvalidArgumentException::class, 'Unknown callout status "error"; expected one of danger, info, success, warning. There is no "error" alias; use "danger".')
+        ->and(fn (): Callout => Callout::make('Heads up')->status('notice'))
+        ->toThrow(InvalidArgumentException::class, 'Unknown callout status "notice"; expected one of danger, info, success, warning.');
+});
+
+it('refuses a status closure that resolves outside the four, once it resolves', function () {
+    $callout = Callout::make('Heads up')->status(fn (): string => 'error');
+
+    expect(fn (): array => $callout->toNode())
+        ->toThrow(InvalidArgumentException::class, 'Unknown callout status "error"')
+        ->and(Callout::make('Heads up')->status(fn (): string => 'warning')->toNode()['props'])
+        ->toMatchArray(['status' => 'warning', 'icon' => 'circle-alert', 'statusLabel' => 'Warning'])
+        ->and(Callout::make('Heads up')->status(fn (): ?string => null)->toNode()['props'])
+        ->toBe(['heading' => 'Heads up']);
 });
 
 it('ships no error alias, so the consumer name reaches the wire unchanged', function () {

@@ -96,15 +96,20 @@ final class ToggleButtons extends Field
         return $this->propUnlessResolved('fullWidth', $condition, false);
     }
 
-    /** v5's five button sizes; `md` is the default and is omitted. */
-    public function size(Size|string $size): static
+    /** v5's five button sizes; `md` is the default and is omitted. A closure is checked when it resolves. */
+    public function size(Size|string|Closure $size): static
     {
-        if (is_string($size)) {
-            $size = Size::tryFrom($size)
-                ?? throw new InvalidArgumentException(sprintf('A toggle button size is one of %s, not "%s".', implode(', ', array_column(Size::cases(), 'value')), $size));
+        return $this->propUnlessResolved('size', $size instanceof Closure ? $size : self::sizeValue($size), Size::Medium->value);
+    }
+
+    private static function sizeValue(mixed $size): string
+    {
+        if ($size instanceof Size) {
+            return $size->value;
         }
 
-        return $this->propUnless('size', $size->value, Size::Medium->value);
+        return (is_string($size) ? Size::tryFrom($size)?->value : null)
+            ?? throw new InvalidArgumentException(sprintf('A toggle button size is one of %s, not "%s".', implode(', ', array_column(Size::cases(), 'value')), is_string($size) ? $size : get_debug_type($size)));
     }
 
     /**
@@ -142,12 +147,12 @@ final class ToggleButtons extends Field
 
     /**
      * v5's boolean(): options 1 and 0 with success/danger colours and check/cross icons, each
-     * overridable afterwards. Pair it with a `boolean` rule; the derived whitelist is dropped, as
-     * Radio drops it.
+     * overridable afterwards. Composition derives `boolean` in place of the whitelist, as on
+     * Radio.
      */
     public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null): static
     {
-        return $this->withoutOptionWhitelist()
+        return $this->withBooleanOptions()
             ->options([
                 ['value' => 1, 'label' => $trueLabel === null ? $this->chrome('forms.boolean_true') : $this->evaluate($trueLabel)],
                 ['value' => 0, 'label' => $falseLabel === null ? $this->chrome('forms.boolean_false') : $this->evaluate($falseLabel)],
@@ -167,6 +172,15 @@ final class ToggleButtons extends Field
     protected function resolveProps(): array
     {
         $props = $this->withNormalizedOptions(parent::resolveProps());
+
+        // A closure size answered after the default comparison, so it is checked and folded here.
+        if (array_key_exists('size', $props)) {
+            $props['size'] = self::sizeValue($props['size']);
+
+            if ($props['size'] === Size::Medium->value) {
+                unset($props['size']);
+            }
+        }
 
         // Column is the default, so only Row travels, as on CheckboxList.
         $direction = $props['gridDirection'] ?? null;

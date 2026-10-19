@@ -59,7 +59,7 @@ The date, time, number and money methods all install the entry's single formatte
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
-TextEntry::make('visits')->numeric(decimals: 0)
+TextEntry::make('visits')->numeric(decimalPlaces: 0)
 ```
 
 `money()` formats a number as currency. It takes the currency code, an optional divisor, a locale and the decimal places. Set `divideBy` to `100` for a column that stores cents.
@@ -177,7 +177,7 @@ TextEntry::make('storage_used')
 
 ## Making the value copyable
 
-`copyable()` makes the value a button that copies it to the clipboard. `copyMessage()` sets the confirmation the reader hears.
+`copyable()` makes the value a button that copies it to the clipboard. `copyMessage()` sets the confirmation the reader hears, and implies `copyable()` unless you already declared it.
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -230,6 +230,20 @@ TextEntry::make('body')
 
 `html()` cannot be combined with `limit()`, `words()` or `badge()`, because cutting markup breaks its tags. Each throws when the schema is built.
 
+## Displaying markdown
+
+`markdown()` renders the value as markdown: the text becomes HTML, and the server sanitizes that HTML the way it does for `html()`, so a script tag or a `javascript:` link in the source comes out inert. It suits text a reader typed into a [markdown editor](/forms/markdown-editor).
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('notes')
+    ->label('Notes')
+    ->markdown()
+```
+
+`markdown()` has the same limits as `html()`: it cannot be combined with `limit()`, `words()` or `badge()`. `mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` still need `html()` itself, because markdown cannot spell what they fill in. A formatter set with `formatStateUsing()` runs first, so it may return markdown.
+
 ## Method reference
 
 Beyond the methods below, a text entry accepts [the methods every entry shares](/infolists/overview#method-reference).
@@ -245,7 +259,7 @@ Beyond the methods below, a text entry accepts [the methods every entry shares](
 - `dateTimeTooltip(string $format = 'M j, Y H:i')` Date and time shown on hover.
 - `timeTooltip(string $format = 'H:i')` Time shown on hover.
 - `sinceTooltip()` Relative phrase shown on hover.
-- `numeric(?int $decimals = null, ?string $locale = null)` Format as a number.
+- `numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null)` Format as a number.
 - `money(string $currency = 'USD', int $divideBy = 0, ?string $locale = null, ?int $decimalPlaces = null)` Format as currency.
 - `limit(int|Closure $length)` Cut to a number of characters.
 - `words(int|Closure $count)` Cut to a number of words.
@@ -276,8 +290,9 @@ Beyond the methods below, a text entry accepts [the methods every entry shares](
 ### Behavior
 
 - `copyable(bool|Closure $condition = true)` Copy the value on click.
-- `copyMessage(string|Closure|null $message)` Confirmation after copying.
+- `copyMessage(string|Closure|null $message)` Confirmation after copying. Implies `copyable()` unless declared; `null` clears it.
 - `html(bool|Closure $condition = true)` Render sanitized markup.
+- `markdown(bool|Closure $condition = true)` Render markdown as sanitized markup.
 - `mergeTags(array|Closure|null $tags)` Values for the content's merge tags. Needs `html()`.
 - `textColors(array|Closure|null $colors)` Palette for the content's text colors. Needs `html()`.
 - `getFileAttachmentUrlUsing(?Closure $callback)` Resolve attachment URLs. Needs `html()`.

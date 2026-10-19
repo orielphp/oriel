@@ -52,10 +52,26 @@ final class Block extends Component
         return $this->prop('icon', $icon);
     }
 
-    /** v5's per-block maxItems(): greys the type out in the picker; the FormRequest enforces it. */
+    /** v5's per-block maxItems(): greys the type out in the picker; composition enforces it. */
     public function maxItems(int|Closure $count): static
     {
         return $this->prop('maxItems', $count);
+    }
+
+    /** @internal For the composed rule. */
+    public function getMaxItems(): ?int
+    {
+        $count = $this->evaluate($this->propValue('maxItems'), $this->evaluationBag());
+
+        return is_int($count) ? $count : null;
+    }
+
+    /** @internal The label a message names the block by: its own, else v5's headline of the name. */
+    public function resolvedLabel(): string
+    {
+        $label = $this->evaluate($this->propValue('label'), $this->evaluationBag());
+
+        return is_string($label) && $label !== '' ? $label : Str::headline($this->blockType());
     }
 
     /** The stored discriminator this block answers to. */

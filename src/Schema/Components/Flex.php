@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
+use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Support\FlexVocabulary;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
@@ -56,8 +57,8 @@ final class Flex extends Component implements CanEntangleWithSingularRelationshi
         );
     }
 
-    /** "start" is omitted. */
-    public function align(string|Closure $alignment): static
+    /** "start" is omitted. v5's name; null folds onto the default. */
+    public function alignment(Alignment|string|Closure|null $alignment): static
     {
         return $this->boundedProp(
             'align',
@@ -65,6 +66,12 @@ final class Flex extends Component implements CanEntangleWithSingularRelationshi
             FlexVocabulary::normalizeAlignment(...),
             default: 'start',
         );
+    }
+
+    /** @deprecated Use alignment(). */
+    public function align(Alignment|string|Closure|null $alignment): static
+    {
+        return $this->alignment($alignment);
     }
 
     /** "start" is Oriel's default (panels of unequal height top-aligned) and is omitted. */
@@ -90,15 +97,15 @@ final class Flex extends Component implements CanEntangleWithSingularRelationshi
     }
 
     /**
-     * A literal is guarded and compared to its default now; a closure is guarded once it resolves,
-     * a null resolution folding onto the default.
+     * A literal is guarded and compared to its default now; a closure is guarded once it resolves.
+     * A null, literal or resolved, folds onto the default.
      *
      * @param  Closure(string): ?string  $normalize
      */
-    private function boundedProp(string $name, string|Closure $value, Closure $normalize, ?string $default): static
+    private function boundedProp(string $name, Alignment|string|Closure|null $value, Closure $normalize, ?string $default): static
     {
         if (! $value instanceof Closure) {
-            return $this->propUnless($name, $normalize($value), $default);
+            return $this->propUnless($name, $value === null ? $default : $normalize(self::vocabularyName($value)), $default);
         }
 
         /** @return string|null */
@@ -109,14 +116,19 @@ final class Flex extends Component implements CanEntangleWithSingularRelationshi
                 return $default;
             }
 
-            if (! is_string($resolved)) {
+            if (! is_string($resolved) && ! $resolved instanceof Alignment) {
                 throw new InvalidArgumentException(sprintf('A %s() closure must resolve to a string or null.', $name));
             }
 
-            return $normalize($resolved);
+            return $normalize(self::vocabularyName($resolved));
         };
 
         return $this->propUnlessResolved($name, $resolve, $default);
+    }
+
+    private static function vocabularyName(Alignment|string $value): string
+    {
+        return $value instanceof Alignment ? $value->value : $value;
     }
 
     protected function type(): string

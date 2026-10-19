@@ -228,3 +228,9 @@ it('hands a non-navigating save no hidden, conditionally hidden or row-level dis
 
     expect($admin->validateSave(Request::create('/x/save', 'POST', ['name' => 'N', 'role' => 'admin', 'discount' => '5'])))->toBe(['name' => 'N', 'role' => 'admin', 'discount' => '5']);
 });
+
+it('takes v5\'s parameter name for disabled(), on a field and on a container', function (): void {
+    expect(TextInput::make('code')->disabled(condition: true)->toNode()['props']['disabled'])->toBeTrue()
+        ->and(TextInput::make('code')->disabled(condition: false)->toNode()['props'])->not->toHaveKey('disabled')
+        ->and(Form::make('/x')->schema([Section::make('S')->disabled(condition: true)->schema([TextInput::make('code')])])->toNode()['children'][0]['children'][0]['props']['disabled'])->toBeTrue();
+});

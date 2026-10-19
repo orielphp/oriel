@@ -91,9 +91,9 @@ abstract class Field extends Component
         return $this->pushExtraAttributes('fieldWrapper', $attributes, $merge);
     }
 
-    public function disabled(bool|Closure $disabled = true): static
+    public function disabled(bool|Closure $condition = true): static
     {
-        return $this->propUnlessResolved('disabled', $disabled, false);
+        return $this->propUnlessResolved('disabled', $condition, false);
     }
 
     /**

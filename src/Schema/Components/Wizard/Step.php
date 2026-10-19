@@ -10,27 +10,27 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
-use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Concerns\InheritsColumns;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
- * v5's Wizard\Step: a required label, its own schema and grid, and description, icon and
- * completedIcon. Its node key comes from the label, as Tab's does. hiddenLabel() keeps the label
- * as the button's accessible name and hides only the pixels, as v5 does. v5's
- * beforeValidation()/afterValidation() hooks are absent: they run inside a Livewire component, and
- * the gate here is a stateless Precognition request. deferLoading() is v5's `Schema::deferLoading()`
- * on the step's child schema: the step keeps its label, icon and key and sends its fields when it
- * is named.
+ * v5's Wizard\Step: a required label, its own schema and grid (one column, or the Wizard's), and
+ * description, icon and completedIcon. Its node key comes from the label, as Tab's does.
+ * hiddenLabel() keeps the label as the button's accessible name and hides only the pixels, as v5
+ * does. v5's beforeValidation()/afterValidation() hooks are absent: they run inside a Livewire
+ * component, and the gate here is a stateless Precognition request. deferLoading() is v5's
+ * `Schema::deferLoading()` on the step's child schema: the step keeps its label, icon and key and
+ * sends its fields when it is named.
  */
 final class Step extends Component implements DefersLoading
 {
     use CanBeDisabled;
     use CanDeferLoading;
-    use HasColumns;
     use HasInlineLabel;
     use HasLabel;
+    use InheritsColumns;
 
     /**
      * Required, as v5's make(string $label); nullable only for the base signature. It names the
@@ -85,9 +85,12 @@ final class Step extends Component implements DefersLoading
         return $slug === '' ? $this : $this->key($slug);
     }
 
-    protected function columnsWireDefault(): int
+    /**
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
     {
-        return 2;
+        return $this->withInheritedColumns(parent::resolveProps());
     }
 
     protected function type(): string

@@ -18,31 +18,31 @@ use Oriel\Oriel\Schema\Enums\Width;
  */
 trait CanOpenModal
 {
-    /** @var array<string, string> */
+    /** @var array<string, string|Width|Closure> */
     private array $modal = [];
 
-    private bool $isModalSlideOver = false;
+    private bool|Closure $isModalSlideOver = false;
 
     /**
      * Null inherits the default, which is true in v5 and here; only an explicit false reaches the
      * wire.
      */
-    private ?bool $closeModalByClickingAway = null;
+    private bool|Closure|null $closeModalByClickingAway = null;
 
-    private ?bool $closeModalByEscaping = null;
+    private bool|Closure|null $closeModalByEscaping = null;
 
-    /** Each flag is nullable or false-defaulted, so a modal asking for none carries none of them. */
-    private bool $isModalHeaderSticky = false;
+    /** Each flag keeps its default until set, so a modal asking for none carries none of them. */
+    private bool|Closure $isModalHeaderSticky = false;
 
-    private bool $isModalFooterSticky = false;
+    private bool|Closure $isModalFooterSticky = false;
 
-    private bool $hasModalCloseButton = true;
+    private bool|Closure $hasModalCloseButton = true;
 
-    private bool $isModalAutofocused = true;
+    private bool|Closure $isModalAutofocused = true;
 
-    private bool $isModalHidden = false;
+    private bool|Closure $isModalHidden = false;
 
-    private bool $isModalClickThrough = false;
+    private bool|Closure $isModalClickThrough = false;
 
     private ?bool $hasModalSubmitAction = null;
 
@@ -63,27 +63,27 @@ trait CanOpenModal
         return array_key_exists($key, $this->modal);
     }
 
-    public function modalHeading(string $heading): static
+    public function modalHeading(string|Closure $heading): static
     {
         return $this->setModal('heading', $heading);
     }
 
-    public function modalDescription(string $description): static
+    public function modalDescription(string|Closure $description): static
     {
         return $this->setModal('description', $description);
     }
 
-    public function modalWidth(Width $width): static
+    public function modalWidth(Width|Closure $width): static
     {
-        return $this->setModal('width', $width->value);
+        return $this->setModal('width', $width);
     }
 
-    public function modalSubmitActionLabel(string $label): static
+    public function modalSubmitActionLabel(string|Closure $label): static
     {
         return $this->setModal('submitLabel', $label);
     }
 
-    public function modalCancelActionLabel(string $label): static
+    public function modalCancelActionLabel(string|Closure $label): static
     {
         return $this->setModal('cancelLabel', $label);
     }
@@ -94,7 +94,7 @@ trait CanOpenModal
      * `DialogRoot`, so the focus trap, the dismissal guard and the close transition are shared.
      * v5's `slideOverPosition()` is not ported: the sheet defaults to the end edge.
      */
-    public function slideOver(bool $condition = true): static
+    public function slideOver(bool|Closure $condition = true): static
     {
         $this->isModalSlideOver = $condition;
 
@@ -105,14 +105,14 @@ trait CanOpenModal
      * Pins the modal's heading while its body scrolls, v5's `stickyModalHeader()`. Worth having on
      * a long form, where the heading says what the fields belong to.
      */
-    public function stickyModalHeader(bool $condition = true): static
+    public function stickyModalHeader(bool|Closure $condition = true): static
     {
         $this->isModalHeaderSticky = $condition;
 
         return $this;
     }
 
-    public function stickyModalFooter(bool $condition = true): static
+    public function stickyModalFooter(bool|Closure $condition = true): static
     {
         $this->isModalFooterSticky = $condition;
 
@@ -126,7 +126,7 @@ trait CanOpenModal
      * still dismiss unless those are opted out too; an author who takes all three away has built a
      * dialog with no way out.
      */
-    public function modalCloseButton(bool $condition = true): static
+    public function modalCloseButton(bool|Closure $condition = true): static
     {
         $this->hasModalCloseButton = $condition;
 
@@ -138,7 +138,7 @@ trait CanOpenModal
      * Shipped on the close button's reasoning, and costlier to a keyboard reader: focus stays
      * where it was, though the dialog still traps it, so a tab reaches it.
      */
-    public function modalAutofocus(bool $condition = true): static
+    public function modalAutofocus(bool|Closure $condition = true): static
     {
         $this->isModalAutofocused = $condition;
 
@@ -150,7 +150,7 @@ trait CanOpenModal
      * author wants to skip under a condition without writing two actions. The endpoint, chrome and
      * schema stay declared, and the click fires straight through.
      */
-    public function modalHidden(bool $condition = true): static
+    public function modalHidden(bool|Closure $condition = true): static
     {
         $this->isModalHidden = $condition;
 
@@ -165,7 +165,7 @@ trait CanOpenModal
      * Closing by clicking away is disabled with it, as in v5: a backdrop that dismisses is what
      * the reader is being given a page to click instead.
      */
-    public function modalClickThrough(bool $condition = true): static
+    public function modalClickThrough(bool|Closure $condition = true): static
     {
         $this->isModalClickThrough = $condition;
 
@@ -231,7 +231,7 @@ trait CanOpenModal
      * Opts out of dismiss-on-backdrop. The in-flight submit guard already blocks a dismissal while
      * a submit is on the wire; this is the always-on version.
      */
-    public function closeModalByClickingAway(bool $condition = true): static
+    public function closeModalByClickingAway(bool|Closure $condition = true): static
     {
         $this->closeModalByClickingAway = $condition;
 
@@ -242,7 +242,7 @@ trait CanOpenModal
      * Opts out of dismiss-on-Escape, v5's paired flag. A dialog with no keyboard exit is an
      * accessibility cost the author takes deliberately.
      */
-    public function closeModalByEscaping(bool $condition = true): static
+    public function closeModalByEscaping(bool|Closure $condition = true): static
     {
         $this->closeModalByEscaping = $condition;
 
@@ -336,7 +336,7 @@ trait CanOpenModal
         return $this->opensFormModal() || $this->requiresConfirmation || $this->modalContent !== [];
     }
 
-    private function setModal(string $key, string $value): static
+    private function setModal(string $key, string|Width|Closure $value): static
     {
         $this->modal[$key] = $value;
 
@@ -356,6 +356,27 @@ trait CanOpenModal
     }
 
     /**
+     * The author's modal text and width, each closure resolved; a closure resolving to null leaves
+     * its key unset, so a confirmation's default still applies.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolvedModalChrome(): array
+    {
+        $chrome = [];
+
+        foreach ($this->modal as $key => $value) {
+            $resolved = $this->evaluate($value);
+
+            if ($resolved !== null) {
+                $chrome[$key] = $resolved instanceof Width ? $resolved->value : $resolved;
+            }
+        }
+
+        return $chrome;
+    }
+
+    /**
      * The chrome flags, folded into the `modal` prop rather than given props of their own, as
      * prefill and keepOpen are. Only non-defaults are emitted.
      *
@@ -363,51 +384,22 @@ trait CanOpenModal
      */
     private function modalFlags(): array
     {
-        $flags = [];
+        $on = fn (bool|Closure|null $flag): bool => (bool) $this->evaluate($flag);
+        $off = fn (bool|Closure|null $flag): bool => $flag !== null && ! (bool) $this->evaluate($flag);
 
-        if ($this->isModalSlideOver) {
-            $flags['slideOver'] = true;
-        }
-
-        if ($this->closeModalByClickingAway === false) {
-            $flags['closeByClickingAway'] = false;
-        }
-
-        if ($this->closeModalByEscaping === false) {
-            $flags['closeByEscaping'] = false;
-        }
-
-        if ($this->isModalHeaderSticky) {
-            $flags['stickyHeader'] = true;
-        }
-
-        if ($this->isModalFooterSticky) {
-            $flags['stickyFooter'] = true;
-        }
-
-        if (! $this->hasModalCloseButton) {
-            $flags['closeButton'] = false;
-        }
-
-        if (! $this->isModalAutofocused) {
-            $flags['autofocus'] = false;
-        }
-
-        if ($this->isModalHidden) {
-            $flags['hidden'] = true;
-        }
-
-        if ($this->isModalClickThrough) {
-            $flags['clickThrough'] = true;
-        }
-
-        if ($this->hasModalSubmitAction === false) {
-            $flags['submitAction'] = false;
-        }
-
-        if ($this->hasModalCancelAction === false) {
-            $flags['cancelAction'] = false;
-        }
+        $flags = array_filter([
+            'slideOver' => $on($this->isModalSlideOver) ? true : null,
+            'closeByClickingAway' => $off($this->closeModalByClickingAway) ? false : null,
+            'closeByEscaping' => $off($this->closeModalByEscaping) ? false : null,
+            'stickyHeader' => $on($this->isModalHeaderSticky) ? true : null,
+            'stickyFooter' => $on($this->isModalFooterSticky) ? true : null,
+            'closeButton' => $off($this->hasModalCloseButton) ? false : null,
+            'autofocus' => $off($this->isModalAutofocused) ? false : null,
+            'hidden' => $on($this->isModalHidden) ? true : null,
+            'clickThrough' => $on($this->isModalClickThrough) ? true : null,
+            'submitAction' => $this->hasModalSubmitAction === false ? false : null,
+            'cancelAction' => $this->hasModalCancelAction === false ? false : null,
+        ], static fn (?bool $flag): bool => $flag !== null);
 
         // The two attribute bags ride the same chrome object as every other modal key.
         $window = $this->resolvedExtraAttributes('modalWindow');
@@ -431,39 +423,28 @@ trait CanOpenModal
      */
     private function assertModalCapabilitiesHaveAModal(): void
     {
-        $declared = [];
+        $setters = ['heading' => 'modalHeading()', 'description' => 'modalDescription()', 'width' => 'modalWidth()', 'submitLabel' => 'modalSubmitActionLabel()', 'cancelLabel' => 'modalCancelActionLabel()'];
 
-        if ($this->isModalSlideOver) {
-            $declared[] = 'slideOver()';
-        }
-
-        if ($this->closeModalByClickingAway !== null) {
-            $declared[] = 'closeModalByClickingAway()';
-        }
-
-        if ($this->closeModalByEscaping !== null) {
-            $declared[] = 'closeModalByEscaping()';
-        }
-
-        if ($this->isModalClickThrough) {
-            $declared[] = 'modalClickThrough()';
-        }
-
-        if ($this->hasExtraAttributeSlot('modalWindow')) {
-            $declared[] = 'extraModalWindowAttributes()';
-        }
-
-        if ($this->hasExtraAttributeSlot('modalOverlay')) {
-            $declared[] = 'extraModalOverlayAttributes()';
-        }
-
-        if ($this->modalContentFooter !== []) {
-            $declared[] = 'modalContentFooter()';
-        }
-
-        if ($this->extraModalFooterActions !== []) {
-            $declared[] = 'extraModalFooterActions()';
-        }
+        $declared = [
+            ...array_values(array_intersect_key($setters, $this->modal)),
+            ...array_keys(array_filter([
+                'slideOver()' => $this->isModalSlideOver !== false,
+                'closeModalByClickingAway()' => $this->closeModalByClickingAway !== null,
+                'closeModalByEscaping()' => $this->closeModalByEscaping !== null,
+                'stickyModalHeader()' => $this->isModalHeaderSticky !== false,
+                'stickyModalFooter()' => $this->isModalFooterSticky !== false,
+                'modalCloseButton()' => $this->hasModalCloseButton !== true,
+                'modalAutofocus()' => $this->isModalAutofocused !== true,
+                'modalHidden()' => $this->isModalHidden !== false,
+                'modalClickThrough()' => $this->isModalClickThrough !== false,
+                'modalSubmitAction()' => $this->hasModalSubmitAction !== null,
+                'modalCancelAction()' => $this->hasModalCancelAction !== null,
+                'extraModalWindowAttributes()' => $this->hasExtraAttributeSlot('modalWindow'),
+                'extraModalOverlayAttributes()' => $this->hasExtraAttributeSlot('modalOverlay'),
+                'modalContentFooter()' => $this->modalContentFooter !== [],
+                'extraModalFooterActions()' => $this->extraModalFooterActions !== [],
+            ])),
+        ];
 
         if ($declared === [] || $this->opensModal()) {
             return;

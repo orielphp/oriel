@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
-use Closure;
-use DateTimeInterface;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeNative;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\FormatsTemporalState;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasDateTuners;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasTriggerAttributes;
@@ -21,30 +20,17 @@ use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 final class DatePicker extends Field
 {
     use CanBeNative;
+    use FormatsTemporalState;
     use HasAffixes;
     use HasDateTuners;
     use HasExtraInputAttributes;
     use HasPlaceholder;
     use HasTriggerAttributes;
 
-    /** An ISO Y-m-d string. */
-    public function default(string|Closure $default): static
+    /** Always an ISO Y-m-d string. */
+    public function storageFormat(): string
     {
-        return $this->propUnlessResolved('default', $default, '');
-    }
-
-    /** Fill: a date instance formats to ISO; a string passes through; anything else is ignored. */
-    protected function fillDefault(mixed $value): void
-    {
-        if ($value instanceof DateTimeInterface) {
-            $this->default($value->format('Y-m-d'));
-
-            return;
-        }
-
-        if (is_string($value)) {
-            $this->default($value);
-        }
+        return 'Y-m-d';
     }
 
     protected function type(): string
@@ -57,10 +43,20 @@ final class DatePicker extends Field
      */
     protected function resolveProps(): array
     {
-        $props = parent::resolveProps();
+        $props = $this->withIsoDates(parent::resolveProps());
+
+        if (array_key_exists('default', $props)) {
+            $props['default'] = $this->formattedDefaultProp($props['default']);
+        }
 
         $this->refuseInputBagUnlessNative($props, 'extraInputAttributes() reaches the native input, and a calendar picker draws a trigger button instead. Use extraTriggerAttributes() for that button, or keep native().');
 
         return $props + $this->affixProps() + $this->triggerAttributeProps($props);
+    }
+
+    /** @return list<mixed> */
+    protected function derivedFormatRules(): array
+    {
+        return [$this->storageFormatRule(), ...$this->dateBoundRules()];
     }
 }

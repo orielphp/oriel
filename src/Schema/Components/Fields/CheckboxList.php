@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasPivotData;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithRelationship;
@@ -24,6 +25,7 @@ use Oriel\Oriel\Schema\Enums\GridDirection;
  */
 final class CheckboxList extends Field implements CanSaveThroughRelationship
 {
+    use CanLimitItemsLength;
     use HasExtraInputAttributes;
     use HasPivotData;
     use InteractsWithRelationship;
@@ -137,7 +139,8 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
      */
     protected function resolveProps(): array
     {
-        $props = parent::resolveProps();
+        // v5's minItems()/maxItems() are validation only: the renderer draws no limit.
+        $props = array_diff_key(parent::resolveProps(), ['minItems' => true, 'maxItems' => true]);
 
         if ($this->relationshipName !== null) {
             $props = $this->withRelationshipOptions($props);

@@ -26,6 +26,6 @@ class DeleteAction extends Action
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
-            ->hiddenForRecord(static fn (mixed $record): bool => SoftDeleteState::isTrashed($record));
+            ->hidden(static fn (mixed $record): bool => SoftDeleteState::isTrashed($record));
     }
 }

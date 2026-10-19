@@ -16,7 +16,7 @@ The field starts with no rows and an add button. Each row has a key input, a val
 
 ## Labeling the columns
 
-You may set the headings above the key and value inputs using `keyLabel()` and `valueLabel()`. The same text is the placeholder and the accessible name of each input. The headings appear once the field has at least one row. Without these methods, the field uses a translated default.
+You may set the headings above the key and value inputs using `keyLabel()` and `valueLabel()`. The same text is the accessible name of each input, and its placeholder unless you set one. The headings appear once the field has at least one row. Without these methods, the field uses a translated default.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -24,6 +24,18 @@ use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 KeyValue::make('metadata')
     ->keyLabel('Property')
     ->valueLabel('Detail')
+```
+
+## Adding placeholder text
+
+You may set the placeholder of each input using `keyPlaceholder()` and `valuePlaceholder()`. Without them, each input shows its column's label.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+
+KeyValue::make('metadata')
+    ->keyPlaceholder('e.g. environment')
+    ->valuePlaceholder('e.g. production')
 ```
 
 ## Labeling the add button
@@ -100,8 +112,10 @@ A locked input is read only rather than disabled, so it stays in the tab order a
 ## Method reference
 
 - `default(array|Closure $default)` Pairs the field starts with, as a map of key to value.
-- `keyLabel(string|Closure $label)` Heading and placeholder of the key column.
-- `valueLabel(string|Closure $label)` Heading and placeholder of the value column.
+- `keyLabel(string|Closure $label)` Heading of the key column, and its placeholder by default.
+- `valueLabel(string|Closure $label)` Heading of the value column, and its placeholder by default.
+- `keyPlaceholder(string|Closure|null $placeholder)` Placeholder of each key input.
+- `valuePlaceholder(string|Closure|null $placeholder)` Placeholder of each value input.
 - `addActionLabel(string|Closure $label)` Text of the add button.
 - `reorderable(bool|Closure $reorderable = true)` Let the user drag rows into a new order.
 - `editableKeys(bool|Closure $condition = true)` Whether the user may edit keys.

@@ -141,7 +141,7 @@ Give each row a `_key` when your source has one. A row without one, or with a `_
 
 ## Selecting records
 
-A closure returns one page, and nothing can list the rest of the set, so a selectable closure table must declare `selectCurrentPageOnly()`. Without it the table throws a `LogicException` as it is built, because "Select all" would offer rows no request can resolve.
+A closure returns one page, and nothing can list the rest of the set, so a selectable closure table is page only by construction and never offers "Select all". You need not call `selectCurrentPageOnly()`: it is implied.
 
 In your bulk action's handler, `selectedKeys()` resolves the selection against the page the reader is on, by running your closure again with the request's state. A row ticked on another page is not resolved. To resolve a selection across pages, give the table `resolveSelectedRecordsUsing()`. It receives the claimed `$keys`, the `$deselectedKeys` and `$isTrackingDeselectedKeys`, and returns the selected rows. The table still drops any row `checkIfRecordIsSelectableUsing()` refuses and still enforces `maxSelectableRecords()`.
 
@@ -155,7 +155,6 @@ Table::make('catalogue')
     ->columns([
         TextColumn::make('title'),
     ])
-    ->selectCurrentPageOnly()
     ->resolveSelectedRecordsUsing(fn (array $keys): array => array_map(fn (string $key): array => ['_key' => $key], $keys))
     ->toolbarActions([
         BulkAction::make('Reserve')->action('/catalogue/reserve'),
@@ -175,9 +174,8 @@ Each of these would do nothing on a closure table, so the table throws as it is 
 - `groups()`, because the closure is not told which group the reader picked.
 - A column's `summarize()`, because a summary aggregates the whole matching set and the closure returns one page of it.
 - `reorderable()`, because a new order is written to a database column the closure does not own.
-- A bulk action without `selectCurrentPageOnly()`.
 - `searchUsing()`, a column's `searchable()` closure, a column's `sortUsing`, a relationship aggregate such as `counts()`, and `jsonPath()`, because each shapes an Eloquent query the closure never builds.
-- A `Filter` with `query()`, a `TernaryFilter` with `queries()` and a query builder filter, because each only runs against a builder. A plain `Filter` needs no `query()` here, since the closure reads its state from `$filters`. A relationship `SelectFilter` needs a model and is refused.
+- A `Filter` or a `SelectFilter` with `query()`, a `TernaryFilter` with `queries()` and a query builder filter, because each only runs against a builder. A plain `Filter` needs no `query()` here, since the closure reads its state from `$filters`. A relationship `SelectFilter` needs a model and is refused.
 - A `defaultSort()` naming more than one column, because the closure receives one column and one direction.
 
 Record to record navigation needs the whole ordered set, so `orderedKeys()` and `recordNeighbours()` throw on a closure table. An inline edit works as on any table: your handler fetches the row from the same source and passes it to `validateEdit()`.
@@ -187,10 +185,10 @@ Record to record navigation needs the whole ordered set, so `orderedKeys()` and 
 ### Data source
 
 - `records(Closure|array $records)` A closure that returns one page of rows, or an array of rows.
-- `selectCurrentPageOnly(Closure|bool $condition = true)` Limits "Select all" to the current page. Required on a selectable closure table.
+- `selectCurrentPageOnly(Closure|bool $condition = true)` Limits "Select all" to the current page. Implied on a closure table.
 - `resolveSelectedRecordsUsing(?Closure $callback)` Resolves a selection that spans pages.
 - `paginationMode(PaginationMode|Closure|null $mode)` Sets the pager mode: default, simple or cursor.
-- `queryStringIdentifier(?string $identifier)` Namespaces the table's query string, needed for two tables on a page.
+- `queryStringIdentifier(string|Closure|null $identifier)` Namespaces the table's query string, needed for two tables on a page.
 
 ### Handling a selection
 

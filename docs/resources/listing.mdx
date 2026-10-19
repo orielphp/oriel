@@ -52,7 +52,7 @@ The heading is the plural model label, here `Projects`. The `New project` button
 
 The page serves your `table()` as it is, so everything on the tables pages applies: [columns](/tables/columns/overview), [search](/tables/search), [filters](/tables/filters/overview), [sorting and pagination](/tables/sorting-and-pagination), [row actions](/tables/actions/row) and [bulk actions](/tables/actions/bulk). The table's own heading, description and header actions live in its header region, described under [Tables](/tables/overview#setting-a-heading-and-description). They are separate from the page's heading and header actions below.
 
-The table's id is the resource's slug, and its sort, search and page live in the page's query string.
+The table's id is the resource's slug, and its sort, search and page live in the page's query string. A table that names no data source reads the model's own `query()`, so `query(Project::query())` above may be left out.
 
 ## Linking rows to records
 
@@ -73,7 +73,7 @@ Table::make('projects')
 
 The default applies to a table fed by `query()`. A table fed by `records()` sets its own `recordUrl()`.
 
-A Delete row action is not added for you. Add `DeleteAction::make()->action('/projects/{key}')` to the table's row actions, as shown under [Prebuilt actions](/actions/prebuilt).
+A Delete row action is not added for you. Add `ProjectResource::deleteAction()` to the table's row actions: a [prebuilt](/actions/prebuilt) `DeleteAction` already pointed at the destroy route, with `restoreAction()` and `forceDeleteAction()` beside it. `rowRouteUrl('destroy')` builds the same `/projects/{key}` path for an action of your own.
 
 ## Setting the header actions
 

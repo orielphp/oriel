@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Markdown\MarkdownRenderer;
 use Oriel\Oriel\RichContent\RichContentRenderer;
 
 /**
@@ -29,6 +30,8 @@ trait RendersHtmlState
 {
     protected bool|Closure $isHtml = false;
 
+    protected bool|Closure $isMarkdown = false;
+
     /** @var array<array-key, mixed>|Closure|null */
     protected array|Closure|null $mergeTags = null;
 
@@ -44,6 +47,20 @@ trait RendersHtmlState
     public function html(bool|Closure $condition = true): static
     {
         $this->isHtml = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Renders the value as markdown, v5's name and `bool | Closure` signature. It is html() with a
+     * conversion first: the markdown becomes HTML through {@see MarkdownRenderer}, which escapes
+     * raw HTML and drops unsafe links, and that HTML then crosses the same server side sanitizer
+     * every html cell does, so nothing the author or a reader typed reaches the wire as markup
+     * unsanitized. v5's `commonMarkOptions()` and `commonMarkExtensions()` are not carried.
+     */
+    public function markdown(bool|Closure $condition = true): static
+    {
+        $this->isMarkdown = $condition;
 
         return $this;
     }
@@ -88,10 +105,15 @@ trait RendersHtmlState
         return $this;
     }
 
-    /** Whether this value renders as rich content, v5's name. */
+    /** Whether this value renders as rich content, v5's name: html() or markdown(). */
     public function isHtml(): bool
     {
-        return (bool) $this->evaluate($this->isHtml);
+        return (bool) $this->evaluate($this->isHtml) || $this->isMarkdown();
+    }
+
+    public function isMarkdown(): bool
+    {
+        return (bool) $this->evaluate($this->isMarkdown);
     }
 
     /**
@@ -113,6 +135,10 @@ trait RendersHtmlState
             is_int($formatted), is_float($formatted) => (string) $formatted,
             default => '',
         };
+
+        if ($this->isMarkdown()) {
+            $markup = (new MarkdownRenderer)->render($markup);
+        }
 
         $injections = $this->displayInjections($value, $record);
         $callback = $this->getFileAttachmentUrlUsing;
@@ -163,11 +189,13 @@ trait RendersHtmlState
      */
     protected function guardHtmlCombinations(): void
     {
-        if (! $this->isHtml()) {
-            if ($this->mergeTags !== null || $this->textColors !== null || $this->getFileAttachmentUrlUsing !== null) {
-                throw new InvalidArgumentException(sprintf('mergeTags(), textColors() and getFileAttachmentUrlUsing() on "%s" act on rich content, so they need html().', $this->stateKey()));
-            }
+        // Markdown cannot spell a merge tag, a stored colour or an attachment, so these three need
+        // html() itself, not markdown() standing in for it.
+        if (! (bool) $this->evaluate($this->isHtml) && ($this->mergeTags !== null || $this->textColors !== null || $this->getFileAttachmentUrlUsing !== null)) {
+            throw new InvalidArgumentException(sprintf('mergeTags(), textColors() and getFileAttachmentUrlUsing() on "%s" act on rich content, so they need html().', $this->stateKey()));
+        }
 
+        if (! $this->isHtml()) {
             return;
         }
 
@@ -178,7 +206,7 @@ trait RendersHtmlState
         ]));
 
         if ($conflicts !== []) {
-            throw new InvalidArgumentException(sprintf('html() on "%s" cannot be combined with %s: truncating markup at a character or word count cuts a tag in half, and a badge is a scalar chip rather than a document.', $this->stateKey(), implode(' or ', $conflicts)));
+            throw new InvalidArgumentException(sprintf('html() or markdown() on "%s" cannot be combined with %s: truncating markup at a character or word count cuts a tag in half, and a badge is a scalar chip rather than a document.', $this->stateKey(), implode(' or ', $conflicts)));
         }
     }
 }

@@ -175,11 +175,25 @@ A disabled or hidden list keeps whatever the record already has. Any other relat
 
 An error on one chosen value, such as `interests.1`, appears under the whole field, so you can validate each value with a rule on `interests.*`.
 
+## Limiting the number of choices
+
+You may bound how many options can be ticked using `minItems()` and `maxItems()`. A [composing request](/forms/validation#composing-rules-from-the-schema) turns them into `min:` and `max:` rules beside the `array` rule; the browser does not stop the user at the limit.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+
+CheckboxList::make('interests')
+    ->options(['design' => 'Design', 'code' => 'Code', 'writing' => 'Writing'])
+    ->maxItems(2)
+```
+
 ## Method reference
 
 - `options(array|Closure $options)` The options to choose from.
 - `default(array|Closure $default)` Option values ticked initially.
 - `columns(int|Closure $columns)` Number of columns. Defaults to `1`.
+- `minItems(int|Closure $count)` Fewest ticked options; adds `min:` under composition.
+- `maxItems(int|Closure $count)` Most ticked options; adds `max:` under composition.
 - `gridDirection(GridDirection|string|Closure|null $direction)` `row` fills across; the default fills down each column.
 - `descriptions(array|Closure $descriptions)` A line under each option, keyed by option value.
 - `searchable(bool|Closure $condition = true)` Add a filter box that searches in the browser.

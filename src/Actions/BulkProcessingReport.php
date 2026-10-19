@@ -103,6 +103,12 @@ final class BulkProcessingReport
      */
     public function notify(?string $success = null, ?string $partial = null, ?string $failure = null): void
     {
+        $this->notification($success, $partial, $failure)->send();
+    }
+
+    /** notify()'s notification, unsent, for a body, an action or a duration of your own. */
+    public function notification(?string $success = null, ?string $partial = null, ?string $failure = null): Notification
+    {
         $replace = ['count' => $this->succeeded(), 'total' => $this->total];
 
         $notification = Notification::make();
@@ -119,6 +125,6 @@ final class BulkProcessingReport
                 ->danger(),
         };
 
-        $notification->send();
+        return $notification;
     }
 }

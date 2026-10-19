@@ -27,10 +27,14 @@ use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Routing\RouteShadowing;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use RuntimeException;
 use Stringable;
@@ -104,9 +108,13 @@ abstract class Resource
 
     /**
      * The one authored form, serving Create and Edit: the page hands in a Form with its action,
-     * method and submit label applied, v5's form(Schema $schema): Schema shape.
+     * method and submit label applied, v5's form(Schema $schema): Schema shape. Optional, as in
+     * v5, for an index-only resource.
      */
-    abstract public static function form(Form $form): Form;
+    public static function form(Form $form): Form
+    {
+        return $form;
+    }
 
     /**
      * The list table, receiving Table::make(static::getSlug()), v5's table(Table $table): Table
@@ -145,9 +153,10 @@ abstract class Resource
     }
 
     /**
-     * The configured list table: table() applied to a fresh Table::make(slug). A bulk route
-     * resolves select-all-matching through `YourResource::getTable()->filteredQuery($request)`,
-     * the definition the list page renders, so the two cannot drift.
+     * The configured list table: table() applied to a fresh Table::make(slug), fed by the model's
+     * own query when table() names no source. A bulk route resolves select-all-matching through
+     * `YourResource::getTable()->filteredQuery($request)`, the definition the list page renders, so
+     * the two cannot drift.
      */
     public static function getTable(?Model $parent = null): Table
     {
@@ -155,6 +164,10 @@ abstract class Resource
             ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver(parent: $parent))
             ->exportUrlUsing(static fn (string $action): string => static::routeUrl('export', ['action' => $action], $parent))
             ->importUrlUsing(static fn (string $action): string => static::routeUrl('import', ['action' => $action], $parent));
+
+        if (! $table->hasDataSource()) {
+            $table->query(static::getModel()::query());
+        }
 
         if (! static::isNested()) {
             return $table;
@@ -349,6 +362,15 @@ abstract class Resource
     }
 
     /**
+     * The form a SchemaFormRequest validates against: the authored form, its nested checks and the
+     * preparation the pages give it, so the request validates the schema the page renders.
+     */
+    public static function requestForm(): Form
+    {
+        return static::prepareForm(static::authorForm(Form::make()));
+    }
+
+    /**
      * Prepares an authored form for serialization: gives every relationship select the resource's
      * model, and injects the options route URL into every async-search select without an explicit
      * optionsUrl. The Resource pages call this after form() returns.
@@ -428,6 +450,35 @@ abstract class Resource
         }
 
         return route(static::getSlug().'.'.$name, $parameters, absolute: false);
+    }
+
+    /**
+     * A record route of this resource with the `{key}` placeholder in place of the record, which a
+     * row action fills per row: `rowRouteUrl('destroy')` is `/projects/{key}`.
+     *
+     * @param  array<string, mixed>  $parameters
+     */
+    public static function rowRouteUrl(string $name, array $parameters = [], ?Model $parent = null): string
+    {
+        return str_replace('__KEY__', PlaceholderScope::KEY_PLACEHOLDER, static::routeUrl($name, [...$parameters, 'record' => '__KEY__'], $parent));
+    }
+
+    /** v5's DeleteAction pointed at this resource's destroy route, for the list table's rows. */
+    public static function deleteAction(): DeleteAction
+    {
+        return DeleteAction::make()->action(static::rowRouteUrl('destroy'));
+    }
+
+    /** v5's RestoreAction pointed at this resource's restore route, for the list table's rows. */
+    public static function restoreAction(): RestoreAction
+    {
+        return RestoreAction::make()->action(static::rowRouteUrl('restore'));
+    }
+
+    /** v5's ForceDeleteAction pointed at this resource's forceDelete route, for the list table's rows. */
+    public static function forceDeleteAction(): ForceDeleteAction
+    {
+        return ForceDeleteAction::make()->action(static::rowRouteUrl('forceDelete'));
     }
 
     /**

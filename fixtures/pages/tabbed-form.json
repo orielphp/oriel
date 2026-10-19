@@ -109,8 +109,7 @@
                                 "type": "tab",
                                 "key": "access",
                                 "props": {
-                                    "label": "Access",
-                                    "columns": 1
+                                    "label": "Access"
                                 },
                                 "children": [
                                     {

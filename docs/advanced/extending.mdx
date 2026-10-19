@@ -34,7 +34,7 @@ Section::make('Application-owned components')
 
 Core types are plain kebab-case names such as `text-input`. Your own types carry a vendor namespace: a prefix, a colon and a name, such as `acme:stat-card`.
 
-The namespace is required. `Custom::make('text')` throws, and so does a `CustomComponent` or `CustomField` subclass whose `nodeType()` returns a name without a colon, because a name without a colon belongs to Oriel. Both the prefix and the name are lowercase kebab-case. A subclass throws when it serializes rather than when you build it.
+The namespace is required. `Custom::make('text')` throws, and so does a `CustomComponent` or `CustomField` subclass whose `nodeType()` returns a name without a colon, because a name without a colon belongs to Oriel. Both the prefix and the name are lowercase kebab-case. A subclass throws when you build it with `make()`.
 
 ## Declaring a one-off node
 
@@ -382,13 +382,13 @@ Whatever you add travels on the same wire as the core components. A node has a `
 
 `CustomComponent`:
 
-- `nodeType()` Abstract and protected. Returns the namespaced type.
+- `nodeType()` Abstract and protected. Returns the namespaced type, which `make()` checks.
 - `prop(string $name, mixed $value)` Protected. Call it from your typed setters.
 
 `CustomField`:
 
 - `make(?string $name = null)` Starts a field. Throws on an empty name.
-- `nodeType()` Abstract and protected. Returns the namespaced type.
+- `nodeType()` Abstract and protected. Returns the namespaced type, which `make()` checks.
 - `prop(string $name, mixed $value)` Protected. Call it from your typed setters.
 
 Every other method on these classes is shared with all components, or with all fields: see the [schema method reference](/schemas/overview#method-reference).

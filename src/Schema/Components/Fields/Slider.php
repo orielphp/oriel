@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\Behavior;
 use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\PipsMode;
+use Oriel\Oriel\Schema\Components\Fields\Slider\Rules\HandleSpacing;
 use Oriel\Oriel\Schema\Components\Fields\Slider\Rules\OnTheTrack;
 
 /**
@@ -268,7 +269,15 @@ final class Slider extends Field
         }
 
         // Past v5, which validates each value but not the count: exactly one value per handle.
-        return ['array', 'list', 'size:'.$this->handleCount()];
+        $rules = ['array', 'list', 'size:'.$this->handleCount()];
+        $min = $this->resolve('minDifference');
+        $max = $this->resolve('maxDifference');
+
+        if (is_int($min) || is_int($max)) {
+            $rules[] = new HandleSpacing(is_int($min) ? $min : null, is_int($max) ? $max : null);
+        }
+
+        return $rules;
     }
 
     /** @return list<mixed> */

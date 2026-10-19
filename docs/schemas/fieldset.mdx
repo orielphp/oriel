@@ -99,6 +99,7 @@ A deferred fieldset needs a `key()`. The renderer asks for the deferred content 
 - `schema(array $components)` The content.
 - `columns(array|int $columns = 2)` Content grid, two columns by default.
 - `disabled(bool|Closure $condition = true)` Disable every field inside.
+- `disabledOn(Operation|string|array $operations)` Disable every field inside on these operations.
 - `deferLoading(bool|Closure $condition = true)` Load the content when the fieldset scrolls into view; needs `key()`.
 - `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
 - `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the children to a related record, as described in [relationships](/forms/relationships).

@@ -11,7 +11,6 @@ use Oriel\Oriel\Schema\Components\Fields\Country;
 Country::make('country')
     ->label('Country')
     ->placeholder('Where are you based?')
-    ->searchable()
 ```
 
 <Frame>
@@ -23,7 +22,7 @@ The argument to `make()` is the field's name. The label, helper text, validation
 
 ## Making the list searchable
 
-The field does not call `searchable()` for you, and a list of 249 countries is hard to scan without a filter, so you will want it on almost every country field. The options are static, so the browser filters them as the user types. No request goes to the server.
+The field is searchable by default, because a list of 249 countries is hard to scan without a filter. The options are static, so the browser filters them as the user types. No request goes to the server. Call `searchable(false)` for a short, curated list.
 
 <Frame>
   <img className="block dark:hidden" src="/images/forms/country/searchable.png" alt="Country field with the query new typed and matching countries listed below" />
@@ -54,7 +53,6 @@ use Oriel\Oriel\Schema\Components\Fields\Country;
 
 Country::make('pays', 'fr')
     ->label('Pays')
-    ->searchable()
 ```
 
 The `intl` extension is not required. Without it the labels fall back to English names bundled with the package.
@@ -90,6 +88,6 @@ public function rules(): array
 
 ## Method reference
 
-- `Country::make(string $name, ?string $locale = null)` A [select](/forms/select) whose options are every country, keyed by ISO code.
+- `Country::make(string $name, ?string $locale = null)` A searchable [select](/forms/select) whose options are every country, keyed by ISO code.
 
 Every select method also applies to the result.

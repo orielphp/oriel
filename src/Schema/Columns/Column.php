@@ -19,6 +19,7 @@ use Oriel\Oriel\Schema\Concerns\Display\SerializesDisplayValue;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Concerns\HasExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
+use Oriel\Oriel\Schema\Enums\VerticalAlignment;
 use Oriel\Oriel\Schema\Support\FlexVocabulary;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
@@ -113,7 +114,7 @@ abstract class Column
 
     protected bool|Closure $clickDisabled = false;
 
-    protected string|Closure|null $verticalAlignment = null;
+    protected VerticalAlignment|string|Closure|null $verticalAlignment = null;
 
     protected bool|Closure $hidden = false;
 
@@ -467,15 +468,15 @@ abstract class Column
 
     /**
      * How the cell's content sits on the cross axis, v5's `verticalAlignment()` (start, center,
-     * end). The vocabulary is `FlexVocabulary`'s, which folds the writing-direction aliases.
-     * Center is what a table cell already draws, so it is omitted from the wire, as `alignment()`
-     * omits `start`.
+     * end), as a `VerticalAlignment` case or its string. The vocabulary is `FlexVocabulary`'s,
+     * which folds the writing-direction aliases. Center is what a table cell already draws, so it
+     * is omitted from the wire, as `alignment()` omits `start`.
      */
-    public function verticalAlignment(string|Closure $alignment): static
+    public function verticalAlignment(VerticalAlignment|string|Closure $alignment): static
     {
-        $this->verticalAlignment = is_string($alignment)
-            ? FlexVocabulary::normalizeVerticalAlignment($alignment)
-            : $alignment;
+        $this->verticalAlignment = $alignment instanceof Closure
+            ? $alignment
+            : FlexVocabulary::normalizeVerticalAlignment($alignment instanceof VerticalAlignment ? $alignment->value : $alignment);
 
         return $this;
     }
@@ -618,6 +619,7 @@ abstract class Column
         }
 
         $verticalAlignment = $this->evaluate($this->verticalAlignment);
+        $verticalAlignment = $verticalAlignment instanceof VerticalAlignment ? $verticalAlignment->value : $verticalAlignment;
 
         if (is_string($verticalAlignment) && $verticalAlignment !== 'center') {
             $column['verticalAlignment'] = FlexVocabulary::normalizeVerticalAlignment($verticalAlignment);

@@ -260,6 +260,6 @@ it('takes a name of the other family as a no-op and refuses an unknown one', fun
     OrMembersRelationManager::routes(OrProjectResource::class, except: ['attach']);
 
     expect(orRoutes('or-projects.members.'))->toContain('or-projects.members.associate')
-        ->and(fn () => OrMembersRelationManager::routes(OrProjectResource::class, except: ['store']))
-        ->toThrow(InvalidArgumentException::class, 'cannot leave out "store"');
+        ->and(fn () => OrMembersRelationManager::routes(OrProjectResource::class, except: ['show']))
+        ->toThrow(InvalidArgumentException::class, 'cannot leave out "show"');
 });

@@ -39,7 +39,7 @@ trait NormalizesOptions
         return $props;
     }
 
-    private bool $derivesOptionWhitelist = true;
+    private bool $holdsBooleanOptions = false;
 
     /**
      * For v5's implicit `in` rule, so a permissive FormRequest cannot accept a value the reader
@@ -49,7 +49,7 @@ trait NormalizesOptions
      */
     protected function optionValuesForValidation(): ?array
     {
-        if (! $this->derivesOptionWhitelist) {
+        if ($this->holdsBooleanOptions) {
             return null;
         }
 
@@ -66,13 +66,19 @@ trait NormalizesOptions
     }
 
     /**
-     * For fields whose declared values are not the only honest ones: Radio::boolean() declares 1
-     * and 0, and a JSON `false` fails `in` while passing the recommended `boolean` rule.
+     * boolean()'s 1 and 0 are not the only honest values: a JSON `false` fails `in` while passing
+     * `boolean`. So the field derives `boolean` instead of the whitelist.
      */
-    protected function withoutOptionWhitelist(): static
+    protected function withBooleanOptions(): static
     {
-        $this->derivesOptionWhitelist = false;
+        $this->holdsBooleanOptions = true;
 
         return $this;
+    }
+
+    /** @return list<mixed> */
+    protected function derivedFormatRules(): array
+    {
+        return $this->holdsBooleanOptions ? ['boolean'] : [];
     }
 }

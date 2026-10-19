@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\CanBeCompact;
@@ -28,7 +30,9 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     use CanBeCompact;
     use CanBeContained;
     use CanBeDisabled;
-    use CanDeferLoading;
+    use CanDeferLoading {
+        deferLoading as private declareLoadingDeferral;
+    }
     use EntanglesStateWithSingularRelationship;
     use HasColumns;
     use HasContainerIcon;
@@ -49,7 +53,34 @@ final class Section extends Component implements CanEntangleWithSingularRelation
 
     public function heading(string|Closure $heading): static
     {
-        return $this->prop('heading', $heading);
+        $this->prop('heading', $heading);
+
+        return $this->keyDeferredFromHeading();
+    }
+
+    /**
+     * Declares the deferral, and keys the section from its heading when it has no key() of its
+     * own, as v5 does: the renderer asks for the content by that key, so it has to reach the wire.
+     * An explicit key() always wins, and a closure heading derives nothing.
+     */
+    public function deferLoading(bool|Closure $condition = true): static
+    {
+        $this->declareLoadingDeferral($condition);
+
+        return $this->keyDeferredFromHeading();
+    }
+
+    private function keyDeferredFromHeading(): static
+    {
+        $heading = $this->propValue('heading');
+
+        if (! $this->declaresLoadingDeferral() || $this->hasKey() || ! is_string($heading)) {
+            return $this;
+        }
+
+        $slug = Str::slug(Str::transliterate($heading, strict: true));
+
+        return $slug === '' ? $this : $this->key($slug);
     }
 
     public function description(string|Closure $description): static
@@ -124,6 +155,28 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     public function aside(array $components): static
     {
         return $this->slot('aside', $components);
+    }
+
+    /**
+     * A collapsible section is named by its heading, which is the trigger's accessible name, so a
+     * headingless one has nothing to name it by and the renderer would ignore the collapse.
+     * Judged here, once the heading and the condition have both resolved, because either may be
+     * declared after the other or be a closure.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        $props = parent::resolveProps();
+
+        $collapses = ($props['collapsible'] ?? false) === true || ($props['collapsed'] ?? false) === true;
+        $heading = $props['heading'] ?? null;
+
+        if ($collapses && (! is_string($heading) || $heading === '')) {
+            throw new InvalidArgumentException('A collapsible section needs a heading: the heading is the name of its collapse trigger, so without one collapsible(), collapsed() and persistCollapsed() do nothing. Give the section a heading, or drop the collapse.');
+        }
+
+        return $props;
     }
 
     protected function columnsWireDefault(): int

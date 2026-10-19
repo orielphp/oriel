@@ -21,6 +21,24 @@ abstract class CustomField extends Field
 
     abstract protected function nodeType(): string;
 
+    /** Fill: a structured value is kept whole, as a scalar is. */
+    protected function fillDefault(mixed $value): void
+    {
+        if ($value === []) {
+            $this->forgetProp('default');
+
+            return;
+        }
+
+        if (is_array($value)) {
+            $this->prop('default', $value);
+
+            return;
+        }
+
+        parent::fillDefault($value);
+    }
+
     /** Final so a subclass cannot opt out of the namespace invariant. */
     final protected function type(): string
     {

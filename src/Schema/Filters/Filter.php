@@ -16,7 +16,7 @@ final class Filter extends BaseFilter
 {
     private ?Closure $queryCallback = null;
 
-    private bool $toggle = false;
+    private bool|Closure $toggle = false;
 
     /**
      * The query closure, required (Table::filters() rejects a base filter without one). Evaluated
@@ -31,7 +31,7 @@ final class Filter extends BaseFilter
     }
 
     /** Renders the control as a switch instead of a checkbox, v5's toggle(). Presentation only. */
-    public function toggle(bool $condition = true): self
+    public function toggle(bool|Closure $condition = true): self
     {
         $this->toggle = $condition;
 
@@ -143,7 +143,7 @@ final class Filter extends BaseFilter
             'type' => 'base',
         ];
 
-        if ($this->toggle) {
+        if ((bool) $this->evaluate($this->toggle)) {
             $wire['toggle'] = true;
         }
 

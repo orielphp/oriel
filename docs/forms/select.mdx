@@ -125,6 +125,32 @@ Select::make('roles')
 
 A list `default()` needs `multiple()`, and a default on a multiple select must be a list. Either mismatch throws when the field is serialized.
 
+### Limiting the number of choices
+
+You may bound how many values a multiple select accepts using `minItems()` and `maxItems()`. A [composing request](/forms/validation#composing-rules-from-the-schema) turns them into `array`, `min:` and `max:` rules; the browser does not stop the user at the limit. Either one on a select without `multiple()` throws.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('roles')
+    ->options(['admin' => 'Admin', 'editor' => 'Editor', 'viewer' => 'Viewer'])
+    ->multiple()
+    ->minItems(1)
+    ->maxItems(2)
+```
+
+## Choosing yes or no
+
+You may offer a yes or no choice using `boolean()`. The options are `1` labelled "Yes" and `0` labelled "No", with a `-` placeholder, and each label can be replaced. A composing request adds the `boolean` rule. `boolean()` beside `multiple()` throws.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('is_published')
+    ->label('Published')
+    ->boolean()
+```
+
 ## Making a select searchable
 
 You may swap the plain list for a filter box using `searchable()`. Static options are filtered in the browser as the user types, with no request to the server. This suits long lists such as countries.
@@ -304,7 +330,7 @@ Select::make('reviewer_id')
     ->preload()
 ```
 
-A searchable relationship select that does not preload needs an endpoint. On a resource, the options route is added for you. Anywhere else, give it `optionsUrl()` or call `preload()`, or serialization throws. `preload()` without `relationship()` and `preload(false)` without `searchable()` throw as well, since neither has anything to do.
+A searchable relationship select that does not preload needs an endpoint. On a resource, the options route is added for you. Anywhere else, give it `optionsUrl()` or call `preload()`, or serialization throws. `preload()` without `relationship()` throws as well, since the options already travel with the page. `preload(false)` does nothing where nothing could load later.
 
 ### Searching more than one column
 
@@ -549,6 +575,9 @@ The select is always drawn as a listbox or combobox. There is no native browser 
 - `options(array|Closure $options)` Value to label map, plain list, or list of `value` and `label` pairs.
 - `default(string|int|float|array|Closure $default)` Initial value; a list under `multiple()`.
 - `multiple(bool|Closure $condition = true)` Chips and a list value.
+- `minItems(int|Closure $count)` Fewest values under `multiple()`; adds `min:` under composition.
+- `maxItems(int|Closure $count)` Most values under `multiple()`; adds `max:` under composition.
+- `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null, string|Closure|null $placeholder = null)` Yes and no options, `1` and `0`.
 - `searchable(bool|array|Closure $condition = true)` Filter box; an array names the relationship columns the server searches.
 - `placeholder(string|Closure $placeholder)` Prompt shown while nothing is chosen.
 - `prefix(string|Closure|null $label)` Text before the control.
@@ -589,6 +618,6 @@ The select is always drawn as a listbox or combobox. There is no native browser 
 - `editOptionModalHeading(string|Closure $heading)` Title of the edit modal.
 - `manageOptionForm(array $components)` Create and edit forms from one set of fields.
 - `optionModalSubmitActionLabel(string|Closure $label)` Submit button text on both modals.
-- `optionModalWidth(Width $width)` Width of both modals.
+- `optionModalWidth(Width|Closure $width)` Width of both modals.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

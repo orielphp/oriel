@@ -337,12 +337,18 @@ describe('preload()', function () {
         Select::make('status')->options(['a' => 'A'])->preload()->toNode();
     })->throws(InvalidArgumentException::class, 'nothing to preload');
 
-    it('refuses preload(false) without searchable(), where v5 accepts it and does nothing', function () {
+    it('takes preload(false) as the no-op it is wherever nothing could be lazy, as v5 does', function () {
         $select = Select::make('team_id')->relationship('team', 'name')->preload(false);
         $select->resolveUsingModel(SelectBreadthUser::class);
+        $plain = Select::make('team_id')->relationship('team', 'name');
+        $plain->resolveUsingModel(SelectBreadthUser::class);
 
-        $select->toNode();
-    })->throws(InvalidArgumentException::class, 'would do nothing');
+        // A non-searchable relationship select embeds its options either way, and a static one
+        // has nothing to preload.
+        expect($select->toNode()['props']['options'])->toBe($plain->toNode()['props']['options'])
+            ->and(Select::make('status')->options(['a' => 'A'])->preload(false)->toNode()['props'])
+            ->toBe(Select::make('status')->options(['a' => 'A'])->toNode()['props']);
+    });
 });
 
 describe('relationship() and model context', function () {

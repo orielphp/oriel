@@ -27,18 +27,18 @@ trait HasFilters
     private array $filters = [];
 
     /** Deferred behind Apply by default, as in v5. */
-    private bool $deferFilters = true;
+    private bool|Closure $deferFilters = true;
 
     /** The renderer's default glyph; the icon is minimised against it. */
     private const string FILTERS_TRIGGER_ICON = 'list-filter';
 
     private ?Closure $modifyFiltersTriggerUsing = null;
 
-    private ?Closure $modifyFiltersApplyUsing = null;
+    private Closure|string|null $modifyFiltersApplyUsing = null;
 
-    private ?Closure $modifyFiltersResetUsing = null;
+    private Closure|string|null $modifyFiltersResetUsing = null;
 
-    private ?Closure $modifyFiltersRemoveAllUsing = null;
+    private Closure|string|null $modifyFiltersRemoveAllUsing = null;
 
     private bool|Closure $hiddenFilterIndicators = false;
 
@@ -67,7 +67,7 @@ trait HasFilters
         return $this;
     }
 
-    public function deferFilters(bool $condition = true): static
+    public function deferFilters(bool|Closure $condition = true): static
     {
         $this->deferFilters = $condition;
 
@@ -87,18 +87,23 @@ trait HasFilters
 
     /**
      * Label only: v5's other levers are Action variants, and the button exists only under deferred
-     * filters in both.
+     * filters in both. Takes the replacement text, or a closure that receives the default and
+     * returns it.
      */
-    public function filtersApplyAction(?Closure $callback): static
+    public function filtersApplyAction(Closure|string|null $callback): static
     {
+        self::assertLabelText('filtersApplyAction', $callback);
+
         $this->modifyFiltersApplyUsing = $callback;
 
         return $this;
     }
 
     /** Label only, as filtersApplyAction(): v5's other levers are Action variants. */
-    public function filtersResetAction(?Closure $callback): static
+    public function filtersResetAction(Closure|string|null $callback): static
     {
+        self::assertLabelText('filtersResetAction', $callback);
+
         $this->modifyFiltersResetUsing = $callback;
 
         return $this;
@@ -108,8 +113,10 @@ trait HasFilters
      * Renames the control only: v5's also clears the search terms, which Oriel's clear-all
      * deliberately does not.
      */
-    public function filtersRemoveAllAction(?Closure $callback): static
+    public function filtersRemoveAllAction(Closure|string|null $callback): static
     {
+        self::assertLabelText('filtersRemoveAllAction', $callback);
+
         $this->modifyFiltersRemoveAllUsing = $callback;
 
         return $this;
@@ -170,7 +177,7 @@ trait HasFilters
             $props['hiddenFilterIndicators'] = true;
         }
 
-        if ($this->filtersResetPosition !== null && $this->filtersLayout === FiltersLayout::Modal) {
+        if ($this->filtersResetPosition !== null && $this->resolvedFiltersLayout() === FiltersLayout::Modal) {
             throw new InvalidArgumentException('filtersResetActionPosition() has no effect on FiltersLayout::Modal: the modal draws its reset in its own footer, after Apply, which is where Filament puts it too. Drop the call, or choose a layout that reads it.');
         }
 
@@ -203,12 +210,19 @@ trait HasFilters
         return $resolved;
     }
 
+    private static function assertLabelText(string $setter, Closure|string|null $callback): void
+    {
+        if ($callback === '') {
+            throw new InvalidArgumentException(sprintf('%s() takes the replacement text, and an empty string would draw a control with no label. Pass the text, or null to keep the default.', $setter));
+        }
+    }
+
     /**
-     * The closure receives the resolved default and returns the replacement.
+     * A string is the replacement; a closure receives the resolved default and returns it.
      *
-     * @param  Closure(string): mixed  $callback
+     * @param  Closure(string): mixed|string  $callback
      */
-    private function resolvedChromeLabel(Closure $callback, string $key): string
+    private function resolvedChromeLabel(Closure|string $callback, string $key): string
     {
         [$chromeKey, $setter] = match ($key) {
             'filtersApply' => ['tables.filters_apply', 'filtersApplyAction'],
@@ -216,7 +230,7 @@ trait HasFilters
             default => ['tables.clear_filters', 'filtersRemoveAllAction'],
         };
 
-        $resolved = $callback($this->chrome($chromeKey));
+        $resolved = $callback instanceof Closure ? $callback($this->chrome($chromeKey)) : $callback;
 
         if (! is_string($resolved) || $resolved === '') {
             throw new InvalidArgumentException(sprintf(
@@ -231,7 +245,7 @@ trait HasFilters
 
     private function isDeferredFilters(): bool
     {
-        return $this->deferFilters;
+        return (bool) $this->evaluate($this->deferFilters);
     }
 
     /**

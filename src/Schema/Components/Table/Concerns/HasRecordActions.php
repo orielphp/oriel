@@ -31,6 +31,28 @@ trait HasRecordActions
 
     private Alignment|Closure|null $recordActionsAlignment = null;
 
+    private string|Closure|null $recordActionsColumnLabel = null;
+
+    /**
+     * v5's recordActionsColumnLabel(): the actions column's heading, which the header draws as an
+     * assistive-only label. Null, or a value that resolves to nothing, keeps the translated
+     * default.
+     */
+    public function recordActionsColumnLabel(string|Closure|null $label): static
+    {
+        $this->recordActionsColumnLabel = $label;
+
+        return $this;
+    }
+
+    /** Null while the translated default applies. */
+    private function resolvedRecordActionsColumnLabel(): ?string
+    {
+        $label = $this->evaluate($this->recordActionsColumnLabel);
+
+        return is_string($label) && $label !== '' ? $label : null;
+    }
+
     /**
      * v5's recordActionsPosition(); a string is accepted as v5's recordActions(..., $position)
      * does. `after-cells` is refused by name: it equals `after-columns` while the selection cell

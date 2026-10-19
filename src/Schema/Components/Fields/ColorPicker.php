@@ -20,7 +20,6 @@ final class ColorPicker extends Field
 
     private const array FORMATS = ['hex', 'hsl', 'rgb', 'rgba'];
 
-    /** Omitted at its "hex" default. */
     /** A string in the declared format(). */
     public function default(string|Closure $default): static
     {
@@ -35,17 +34,28 @@ final class ColorPicker extends Field
         }
     }
 
-    public function format(string $format): static
+    /** Omitted at its "hex" default. A closure is checked when it resolves. */
+    public function format(string|Closure $format): static
     {
-        if (! in_array($format, self::FORMATS, true)) {
+        return $this->propUnlessResolved('format', $format instanceof Closure ? $format : self::knownFormat($format), 'hex');
+    }
+
+    private static function knownFormat(mixed $format): string
+    {
+        if (! is_string($format) || ! in_array($format, self::FORMATS, true)) {
             throw new InvalidArgumentException(sprintf(
                 'Color format must be one of %s, got "%s".',
                 implode(', ', self::FORMATS),
-                $format,
+                is_string($format) ? $format : get_debug_type($format),
             ));
         }
 
-        return $this->propUnless('format', $format, 'hex');
+        return $format;
+    }
+
+    private function resolvedFormat(): string
+    {
+        return self::knownFormat($this->evaluate($this->propValue('format'), $this->evaluationBag()) ?? 'hex');
     }
 
     public function hex(): static
@@ -68,6 +78,26 @@ final class ColorPicker extends Field
         return $this->format('rgba');
     }
 
+    /**
+     * The shape the swatch writes in each format (vue3 lib/colorFormat.ts formatColor()), with the
+     * spacing a typed value may vary.
+     *
+     * @return list<mixed>
+     */
+    protected function derivedFormatRules(): array
+    {
+        $channel = '(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)';
+        $percent = '(?:100|[1-9]?\d)%';
+        $alpha = '(?:0|1|0?\.\d+|1\.0+)';
+
+        return match ($this->resolvedFormat()) {
+            'rgb' => ['regex:/^rgb\(\s*'.$channel.'\s*,\s*'.$channel.'\s*,\s*'.$channel.'\s*\)$/i'],
+            'rgba' => ['regex:/^rgba\(\s*'.$channel.'\s*,\s*'.$channel.'\s*,\s*'.$channel.'\s*,\s*'.$alpha.'\s*\)$/i'],
+            'hsl' => ['regex:/^hsl\(\s*(?:360|3[0-5]\d|[12]?\d?\d)\s*,\s*'.$percent.'\s*,\s*'.$percent.'\s*\)$/i'],
+            default => ['hex_color'],
+        };
+    }
+
     protected function type(): string
     {
         return 'color-picker';
@@ -78,6 +108,8 @@ final class ColorPicker extends Field
      */
     protected function resolveProps(): array
     {
+        $this->resolvedFormat();
+
         return parent::resolveProps() + $this->affixProps();
     }
 }

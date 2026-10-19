@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * v5's Wizard: steps(), startOnStep(), skippable(), persistStepInQueryString() and the two footer
@@ -24,6 +25,9 @@ final class Wizard extends Component
     use CanBeDisabled;
     use HasInlineLabel;
     use HasLabel;
+
+    /** @var int|non-empty-array<string, int>|null */
+    private int|array|null $stepColumns = null;
 
     /** @var array<string, mixed> */
     private array $nextAction = [];
@@ -66,6 +70,19 @@ final class Wizard extends Component
         }
 
         return $this->schema($steps);
+    }
+
+    /**
+     * The grid every step lays its content out in, v5's. A step is one column unless this or the
+     * step's own columns() says otherwise, and the step's own wins.
+     *
+     * @param  int|array<string, int|null>  $columns
+     */
+    public function columns(int|array $columns = 2): static
+    {
+        $this->stepColumns = GridVocabulary::normalizeColumns($columns);
+
+        return $this;
     }
 
     /**
@@ -190,6 +207,12 @@ final class Wizard extends Component
     {
         $props = parent::resolveProps();
 
+        foreach ($this->componentChildren() as $step) {
+            if ($step instanceof Step) {
+                $step->inheritColumns($this->stepColumns);
+            }
+        }
+
         $props['translations'] = [
             'next' => $this->chrome('forms.wizard_next'),
             'previous' => $this->chrome('forms.wizard_previous'),
@@ -234,8 +257,6 @@ final class Wizard extends Component
         if (! $resolved instanceof Action) {
             throw new InvalidArgumentException(sprintf('A %s() closure returns the Action it was given, modified; it returned %s.', $setter, get_debug_type($resolved)));
         }
-
-        Action::refuseRecordConditionsAt([$resolved], sprintf('as the wizard\'s %s control', $setter));
 
         /** @var array<string, mixed> $props */
         $props = $resolved->toNode()['props'] ?? [];

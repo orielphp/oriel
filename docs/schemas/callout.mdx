@@ -39,7 +39,7 @@ Callout::make('Your plan renews tomorrow')
 
 The announcement is "Error", "Information", "Success" or "Warning". It is read before the heading, or before the description when the callout has no heading.
 
-The status names are `danger`, `info`, `success` and `warning`. `status()` accepts any string, but there is no `error` alias: `status('error')` renders with the default surface, no icon and no announcement. Use `danger()` for an error.
+The status names are `danger`, `info`, `success` and `warning`. `status()` throws for any other name, and there is no `error` alias: use `danger()` for an error. A closure is checked once it resolves.
 
 ## Overriding the color and icon
 
@@ -73,7 +73,7 @@ Callout::make('Two seats are unassigned')
     ->actions([
         Flex::make([
             Action::make('Assign seats')->url('/team/seats')->grow(false),
-        ])->align('end'),
+        ])->alignment('end'),
     ])
     ->controls([
         Action::make('Dismiss')->url('/team/seats/dismiss'),
@@ -90,7 +90,7 @@ Callout::make('Two seats are unassigned')
 - `make(?string $heading = null)` Creates the callout, with an optional heading.
 - `heading(string|Closure $heading)` The title.
 - `description(string|Closure $description)` Text under the heading.
-- `status(string|Closure $status)` Any string. `danger`, `info`, `success` and `warning` add a color, an icon and an announcement.
+- `status(string|Closure $status)` One of `danger`, `info`, `success` and `warning`, which add a color, an icon and an announcement. Any other name throws.
 - `danger()` Shortcut for `status('danger')`.
 - `info()` Shortcut for `status('info')`.
 - `success()` Shortcut for `status('success')`.

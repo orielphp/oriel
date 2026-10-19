@@ -35,13 +35,13 @@ trait HasSummaries
     private bool|Closure $allSummary = true;
 
     /**
-     * v5's summaries(). Both on by default; the page row is dropped on a single page, where it
-     * equals the total.
+     * v5's summaries(), under v5's parameter names. Both on by default; the page row is dropped on a
+     * single page, where it equals the total.
      */
-    public function summaries(bool|Closure $page = true, bool|Closure $all = true): static
+    public function summaries(bool|Closure $pageCondition = true, bool|Closure $allTableCondition = true): static
     {
-        $this->pageSummary = $page;
-        $this->allSummary = $all;
+        $this->pageSummary = $pageCondition;
+        $this->allSummary = $allTableCondition;
 
         return $this;
     }

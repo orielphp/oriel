@@ -12,4 +12,11 @@ return [
     // A stepped slider's value that noUiSlider cannot land on: steps are counted from the minimum,
     // not from zero.
     'slider_step' => 'The :attribute field must be :min plus a whole number of steps of :step.',
+
+    // A range slider's minDifference() and maxDifference(): the gap between neighbouring handles.
+    'slider_min_difference' => 'The :attribute handles must be at least :min apart.',
+    'slider_max_difference' => 'The :attribute handles must be at most :max apart.',
+
+    // A builder block's own maxItems(), counted across the builder.
+    'builder_block_max' => 'The :attribute field must not have more than :max :block blocks.',
 ];

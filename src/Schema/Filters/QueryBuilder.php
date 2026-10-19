@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Filters;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
@@ -23,6 +25,14 @@ final class QueryBuilder extends BaseFilter
     public const string RULES_FIELD = 'rules';
 
     private RuleBuilder $ruleBuilder;
+
+    private ?Closure $maxRulesClosure = null;
+
+    private ?Closure $maxNestingDepthClosure = null;
+
+    private ?Closure $constraintPickerColumnsClosure = null;
+
+    private ?Closure $constraintPickerWidthClosure = null;
 
     /**
      * v5's default name, so `QueryBuilder::make()` reads the same in both frameworks; the other
@@ -46,16 +56,25 @@ final class QueryBuilder extends BaseFilter
         return $this;
     }
 
-    public function maxRules(int $count): static
+    /** A Closure resolves when the filter serializes, parses a request or draws its chips. */
+    public function maxRules(int|Closure $count): static
     {
-        $this->ruleBuilder->maxRules($count);
+        $this->maxRulesClosure = $count instanceof Closure ? $count : null;
+
+        if (! $count instanceof Closure) {
+            $this->ruleBuilder->maxRules($count);
+        }
 
         return $this;
     }
 
-    public function maxNestingDepth(int $depth): static
+    public function maxNestingDepth(int|Closure $depth): static
     {
-        $this->ruleBuilder->maxNestingDepth($depth);
+        $this->maxNestingDepthClosure = $depth instanceof Closure ? $depth : null;
+
+        if (! $depth instanceof Closure) {
+            $this->ruleBuilder->maxNestingDepth($depth);
+        }
 
         return $this;
     }
@@ -64,21 +83,72 @@ final class QueryBuilder extends BaseFilter
      * v5 puts the constraint menu's layout on this filter as well as on the field, forwarding both
      * into the rule builder it composes, as these do.
      *
-     * @param  int|array<string, int|null>  $columns
+     * @param  int|array<string, int|null>|Closure  $columns
      */
-    public function constraintPickerColumns(int|array $columns = 2): static
+    public function constraintPickerColumns(int|array|Closure $columns = 2): static
     {
-        $this->ruleBuilder->constraintPickerColumns($columns);
+        $this->constraintPickerColumnsClosure = $columns instanceof Closure ? $columns : null;
+
+        if (! $columns instanceof Closure) {
+            $this->ruleBuilder->constraintPickerColumns($columns);
+        }
 
         return $this;
     }
 
     /** @see RuleBuilder::constraintPickerWidth() */
-    public function constraintPickerWidth(Width $width): static
+    public function constraintPickerWidth(Width|Closure $width): static
     {
-        $this->ruleBuilder->constraintPickerWidth($width);
+        $this->constraintPickerWidthClosure = $width instanceof Closure ? $width : null;
+
+        if (! $width instanceof Closure) {
+            $this->ruleBuilder->constraintPickerWidth($width);
+        }
 
         return $this;
+    }
+
+    /**
+     * Hands the rule builder what each Closure setting resolves to, before anything reads the
+     * builder. A literal went in at the call, so only a Closure is asked here, and what it returns
+     * meets the same checks a literal does.
+     */
+    private function resolveClosureSettings(): void
+    {
+        if ($this->maxRulesClosure !== null) {
+            $count = $this->evaluate($this->maxRulesClosure);
+
+            $this->ruleBuilder->maxRules(is_int($count) ? $count : throw self::notResolved('maxRules()', 'an integer', $count));
+        }
+
+        if ($this->maxNestingDepthClosure !== null) {
+            $depth = $this->evaluate($this->maxNestingDepthClosure);
+
+            $this->ruleBuilder->maxNestingDepth(is_int($depth) ? $depth : throw self::notResolved('maxNestingDepth()', 'an integer', $depth));
+        }
+
+        if ($this->constraintPickerColumnsClosure !== null) {
+            $columns = $this->evaluate($this->constraintPickerColumnsClosure);
+
+            if (! is_int($columns) && ! is_array($columns)) {
+                throw self::notResolved('constraintPickerColumns()', 'an integer or a map of breakpoints', $columns);
+            }
+
+            /** @var int|array<string, int|null> $columns */
+            $this->ruleBuilder->constraintPickerColumns($columns);
+        }
+
+        if ($this->constraintPickerWidthClosure !== null) {
+            $resolved = $this->evaluate($this->constraintPickerWidthClosure);
+            $width = is_string($resolved) ? Width::tryFrom($resolved) : $resolved;
+
+            $this->ruleBuilder->constraintPickerWidth($width instanceof Width ? $width : throw self::notResolved('constraintPickerWidth()', 'a Width case or its string', $resolved));
+        }
+    }
+
+    private static function notResolved(string $setter, string $expected, mixed $given): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf('The %s closure on a query builder filter must resolve to %s, got %s.', $setter, $expected, get_debug_type($given)));
     }
 
     /**
@@ -108,7 +178,7 @@ final class QueryBuilder extends BaseFilter
      */
     protected function resolvedLabel(): string
     {
-        return $this->label ?? $this->chrome('query-builder.label');
+        return $this->resolvedLabelOr(fn (): string => $this->chrome('query-builder.label'));
     }
 
     /**
@@ -118,6 +188,8 @@ final class QueryBuilder extends BaseFilter
      */
     protected function parseTypedState(array $raw): ?RuleTree
     {
+        $this->resolveClosureSettings();
+
         return $this->ruleBuilder->parseFilterState($raw[self::RULES_FIELD] ?? null);
     }
 
@@ -140,6 +212,8 @@ final class QueryBuilder extends BaseFilter
      */
     protected function defaultIndicators(mixed $applied, array $state): array
     {
+        $this->resolveClosureSettings();
+
         $tree = $state[self::RULES_FIELD] ?? [];
         $node = $this->ruleBuilder->toNode();
         $props = is_array($node['props'] ?? null) ? $node['props'] : [];
@@ -288,6 +362,8 @@ final class QueryBuilder extends BaseFilter
      */
     public function toArray(): array
     {
+        $this->resolveClosureSettings();
+
         return [
             'name' => $this->name,
             'label' => $this->resolvedLabel(),

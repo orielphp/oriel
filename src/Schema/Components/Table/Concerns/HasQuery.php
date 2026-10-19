@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\QueryBuilder;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
 use Oriel\Oriel\Schema\Support\GroupedScope;
 
@@ -177,8 +178,9 @@ trait HasQuery
 
     /**
      * Refuses at build time what a records() closure cannot serve, each of which v5 lets go quiet:
-     * select-all-matching, summaries, grouping over an order the closure never saw, reordering,
-     * and the query-shaped declarations that only run against an Eloquent builder.
+     * summaries, grouping over an order the closure never saw, reordering, and the query-shaped
+     * declarations that only run against an Eloquent builder. Select-all-matching is not among
+     * them: a closure table is page-only by construction, as v5's is, and says so on the wire.
      */
     private function assertClosureSourceIsServable(): void
     {
@@ -190,7 +192,6 @@ trait HasQuery
             $this->hasGroups() => 'declares groups(): the closure receives no grouping state, so a group the reader picks could never order the rows it returns',
             $this->hasSummarizedColumn() => 'a column calls summarize(): a summary aggregates the whole matching set, and the closure returns one page of it',
             $this->isReorderable() => 'calls reorderable(): a new order is written to a database column the closure does not own',
-            $this->isSelectionEnabled() && ! $this->selectsCurrentPageOnly() => 'offers "select all matching" through its bulk actions: the closure returns one page, and nothing can enumerate the rest of the matching set. Declare selectCurrentPageOnly(), and resolveSelectedRecordsUsing() to resolve a selection that spans pages',
             default => $this->firstQueryShapedDeclaration(),
         };
 
@@ -242,7 +243,7 @@ trait HasQuery
 
         foreach ($this->filters as $filter) {
             $query = match (true) {
-                $filter instanceof Filter && $filter->hasQueryCallback() => 'passes query()',
+                ($filter instanceof Filter || $filter instanceof SelectFilter) && $filter->hasQueryCallback() => 'passes query()',
                 $filter instanceof TernaryFilter && ! $filter->supportsInMemory() => 'passes queries()',
                 $filter instanceof QueryBuilder => 'is a QueryBuilder, which compiles its rules to SQL',
                 default => null,

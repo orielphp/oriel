@@ -392,13 +392,13 @@ The editor stores HTML only, with no JSON document mode. It has no `linkProtocol
 ## Method reference
 
 - `placeholder(string|Closure $placeholder)` Hint shown in the empty editor.
-- `default(string|Closure $default)` Initial HTML.
+- `default(string|int|float|Stringable|Closure $default)` Initial HTML.
 - `maxLength(int|Closure $length)` Adds a `max:` rule under composition, counted on the HTML.
 - `minLength(int|Closure $length)` Adds a `min:` rule under composition, counted on the HTML.
 - `toolbarButtons(array|Closure|null $buttons)` The toolbar as a list of button groups, clearing earlier disable and enable calls.
 - `disableToolbarButtons(array $buttons = [])` Remove buttons from the toolbar.
 - `enableToolbarButtons(array $buttons = [])` Add buttons back, as a new last group.
-- `disableAllToolbarButtons(bool $condition = true)` Remove the toolbar.
+- `disableAllToolbarButtons(bool|Closure $condition = true)` Remove the toolbar.
 - `textColors(array|Closure|null $colors)` The color palette for the `textColor` button.
 - `customTextColors(bool|Closure $condition = true)` Add a color picker beside the swatches.
 - `resizableImages(bool|Closure $condition = true)` Drag handles and a width field for images.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
+use DateTimeInterface;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\DateDisplayFormat;
 
@@ -16,16 +17,19 @@ trait HasDateTuners
 {
     private const array CAPTION_LAYOUTS = ['month-and-year', 'month-only', 'year-only'];
 
-    /** An ISO Y-m-d string: the native input's min, or the calendar's lower bound. */
-    public function minDate(string|Closure $date): static
+    /**
+     * An ISO Y-m-d string or a date instance: the native input's min, or the calendar's lower
+     * bound. Also `after_or_equal:` under composition, as in v5.
+     */
+    public function minDate(string|DateTimeInterface|Closure $date): static
     {
-        return $this->prop('minDate', $date);
+        return $this->prop('minDate', self::isoDate($date));
     }
 
-    /** An ISO Y-m-d string. */
-    public function maxDate(string|Closure $date): static
+    /** As minDate(), inclusive of the whole day: `before_or_equal:` under composition. */
+    public function maxDate(string|DateTimeInterface|Closure $date): static
     {
-        return $this->prop('maxDate', $date);
+        return $this->prop('maxDate', self::isoDate($date));
     }
 
     /**
@@ -65,10 +69,10 @@ trait HasDateTuners
         return $this->propUnless('closeOnDateSelection', $condition, false);
     }
 
-    /** An ISO Y-m-d string; a Carbon (accepted by v5) is the application's to format. */
-    public function defaultFocusedDate(string|Closure $date): static
+    /** An ISO Y-m-d string or a date instance. */
+    public function defaultFocusedDate(string|DateTimeInterface|Closure $date): static
     {
-        return $this->prop('defaultFocusedDate', $date);
+        return $this->prop('defaultFocusedDate', self::isoDate($date));
     }
 
     /**
@@ -86,16 +90,21 @@ trait HasDateTuners
      * v5's vocabulary: 1 (Monday) to 7 (Sunday), 0 also Sunday; null restores the Monday default.
      * v5 silently nulls an out-of-range day; this refuses it.
      */
-    public function firstDayOfWeek(?int $day): static
+    public function firstDayOfWeek(int|Closure|null $day): static
     {
-        if ($day !== null && ($day < 0 || $day > 7)) {
+        return $this->prop('firstDayOfWeek', $day instanceof Closure ? $day : self::weekday($day));
+    }
+
+    private static function weekday(mixed $day): ?int
+    {
+        if ($day !== null && (! is_int($day) || $day < 0 || $day > 7)) {
             throw new InvalidArgumentException(sprintf(
-                'The first day of the week is 1 (Monday) through 7 (Sunday), with 0 also accepted as Sunday; got %d.',
-                $day,
+                'The first day of the week is 1 (Monday) through 7 (Sunday), with 0 also accepted as Sunday; got %s.',
+                is_int($day) ? $day : get_debug_type($day),
             ));
         }
 
-        return $this->prop('firstDayOfWeek', $day);
+        return $day;
     }
 
     public function weekStartsOnMonday(): static
@@ -121,5 +130,55 @@ trait HasDateTuners
     public function locale(string|Closure $locale): static
     {
         return $this->prop('locale', $locale);
+    }
+
+    /**
+     * The date props as the wire carries them, a closure's date instance included, and a closure
+     * weekday checked.
+     *
+     * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
+     */
+    protected function withIsoDates(array $props): array
+    {
+        foreach (['minDate', 'maxDate', 'defaultFocusedDate'] as $key) {
+            if (array_key_exists($key, $props)) {
+                $props[$key] = self::isoDate($props[$key]);
+            }
+        }
+
+        // A closure weekday is checked when it resolves.
+        if (array_key_exists('firstDayOfWeek', $props)) {
+            $props['firstDayOfWeek'] = self::weekday($props['firstDayOfWeek']);
+        }
+
+        return $props;
+    }
+
+    /**
+     * The bounds as rules. The renderer lets the reader pick any time on the last day, so a
+     * datetime's upper bound runs to its end.
+     *
+     * @return list<string>
+     */
+    protected function dateBoundRules(string $endOfDay = ''): array
+    {
+        $bag = $this->evaluationBag();
+        $rules = [];
+
+        foreach (['minDate' => 'after_or_equal:%s', 'maxDate' => 'before_or_equal:%s'.$endOfDay] as $prop => $rule) {
+            $date = self::isoDate($this->evaluate($this->propValue($prop), $bag));
+
+            if (is_string($date) && $date !== '') {
+                $rules[] = sprintf($rule, $date);
+            }
+        }
+
+        return $rules;
+    }
+
+    private static function isoDate(mixed $date): mixed
+    {
+        return $date instanceof DateTimeInterface ? $date->format('Y-m-d') : $date;
     }
 }

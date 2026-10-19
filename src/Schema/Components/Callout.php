@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 
 /**
- * v5's Callout on Section's container chrome. status() takes any string, as in v5: the four named
- * statuses only add a default icon and colour. There is no `error` alias for "danger".
+ * v5's Callout on Section's container chrome. status() takes one of the four names v5 gives an
+ * icon, a colour and an announcement, `danger`, `info`, `success` and `warning`. v5 accepts any
+ * string and draws a bare callout for the rest; Oriel refuses it. There is no `error` alias for
+ * "danger".
  */
 final class Callout extends Component
 {
@@ -55,10 +58,24 @@ final class Callout extends Component
         return $this->propUnlessResolved('color', $color, 'gray');
     }
 
-    /** Any string; the four v5 names also carry a default icon and a screen-reader announcement. */
+    /** One of the four names, each with a default icon, colour and screen-reader announcement. */
     public function status(string|Closure $status): static
     {
-        return $this->prop('status', $status);
+        return $this->prop('status', $status instanceof Closure ? $status : self::assertStatus($status));
+    }
+
+    private static function assertStatus(string $status): string
+    {
+        if (! isset(self::STATUS_ICONS[$status])) {
+            throw new InvalidArgumentException(sprintf(
+                'Unknown callout status "%s"; expected one of %s.%s',
+                $status,
+                implode(', ', array_keys(self::STATUS_ICONS)),
+                $status === 'error' ? ' There is no "error" alias; use "danger".' : '',
+            ));
+        }
+
+        return $status;
     }
 
     public function danger(): static
@@ -125,8 +142,7 @@ final class Callout extends Component
 
     /**
      * A status resolves server side into its implied colour and icon (when unset) and a
-     * screen-reader announcement, since colour and icon carry it for sighted readers. An unknown
-     * status resolves none of them, as in v5.
+     * screen-reader announcement, since colour and icon carry it for sighted readers.
      *
      * @return array<string, mixed>
      */
@@ -136,21 +152,27 @@ final class Callout extends Component
 
         $status = $props['status'] ?? null;
 
-        if (! is_string($status)) {
+        if ($status === null) {
+            unset($props['status']);
+
             return $props;
         }
+
+        if (! is_string($status)) {
+            throw new InvalidArgumentException(sprintf('A status() closure must resolve to a status name or null, got %s.', get_debug_type($status)));
+        }
+
+        self::assertStatus($status);
 
         if (! isset($props['color'])) {
             $props['color'] = $status;
         }
 
-        if (! isset($props['icon']) && isset(self::STATUS_ICONS[$status])) {
+        if (! isset($props['icon'])) {
             $props['icon'] = self::STATUS_ICONS[$status];
         }
 
-        if (isset(self::STATUS_ICONS[$status])) {
-            $props['statusLabel'] = self::chrome("schemas.callout_status_{$status}");
-        }
+        $props['statusLabel'] = self::chrome("schemas.callout_status_{$status}");
 
         return $props;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
@@ -37,8 +38,14 @@ final class RecordNavigation extends Component
         return $this;
     }
 
-    public function record(string $key): static
+    /** The current record, or its row key. */
+    public function record(Model|int|string $key): static
     {
+        $key = match (true) {
+            $key instanceof Model => is_scalar($key->getKey()) ? (string) $key->getKey() : '',
+            default => (string) $key,
+        };
+
         if ($key === '') {
             throw new InvalidArgumentException('A record navigation needs the current record\'s row key; an empty one cannot be located in the set.');
         }

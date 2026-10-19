@@ -239,7 +239,7 @@ Action::make('View')
     ])
 ```
 
-An infolist inside a [form](/forms/overview) shows a read only value beside editable fields. An entry reads from its infolist's record, so an entry placed directly in a form, with no infolist around it, throws.
+An infolist inside a [form](/forms/overview) shows a read only value beside editable fields. An entry reads from its infolist's record, or, placed directly in a form, from the record the form holds, set with the form's `record()`. A form with no record throws, and so does an entry inside a container bound to a relation, such as a section with `relationship()`: it does not read the related record, so put an infolist there.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -277,8 +277,8 @@ An infolist also accepts the methods every component shares, listed in [the sche
 ### Every entry
 
 - `make(?string $name = null)` Create the entry. The name is the attribute or dot path it reads.
-- `record(mixed $record)` The record the entry reads. The infolist sets this for you.
-- `label(string $label)` Text of the label. Defaults to the attribute name in sentence case.
+- `record(mixed $record)` The record the entry reads. The infolist sets this for you, and an entry placed in a form reads the form's.
+- `label(string|Closure $label)` Text of the label. Defaults to the attribute name in sentence case. A closure resolves when the entry serializes and may return null for the default.
 - `hiddenLabel(bool|Closure $condition = true)` Hide the label visually, keep it as the accessible name.
 - `inlineLabel(bool|Closure|null $condition = true)` Label beside the value.
 - `placeholder(string|Closure|null $placeholder)` Text shown when the value is blank.

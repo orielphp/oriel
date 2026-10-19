@@ -86,7 +86,7 @@ Radio::make('newsletter')
 ```
 
 <Warning>
-The values are the integers `1` and `0`, and no `in` rule is derived for them. Validate the field with `boolean` in your form request, not `in:`.
+The values are the integers `1` and `0`. A composing request derives the `boolean` rule for them instead of `in`, and a hand written request should use `boolean` too.
 </Warning>
 
 ## Method reference

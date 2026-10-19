@@ -263,14 +263,15 @@ it('hides every write action factory and keeps them with the switch off', functi
         RoTagsManager::detachBulkAction($resource, $project),
     ];
 
+    // Asked as a table asks a row action, before any row: the soft delete presets read the record.
     foreach ($built() as $action) {
-        expect($action->isVisible())->toBeFalse();
+        expect($action->askedPerRow()->isVisible())->toBeFalse();
     }
 
     RoTasksManager::$locked = false;
 
     foreach ($built() as $action) {
-        expect($action->isVisible())->toBeTrue();
+        expect($action->askedPerRow()->isVisible())->toBeTrue();
     }
 });
 

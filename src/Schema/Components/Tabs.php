@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * v5's Tabs. The label names the tablist (the APG pattern requires one) and travels as its
@@ -22,6 +23,9 @@ final class Tabs extends Component
     use CanBeDisabled;
     use HasInlineLabel;
     use HasLabel;
+
+    /** @var int|non-empty-array<string, int>|null */
+    private int|array|null $tabColumns = null;
 
     public static function make(?string $label = null): static
     {
@@ -56,6 +60,19 @@ final class Tabs extends Component
         }
 
         return $this->schema($tabs);
+    }
+
+    /**
+     * The grid every tab lays its content out in, v5's. A tab is one column unless this or the
+     * tab's own columns() says otherwise, and the tab's own wins.
+     *
+     * @param  int|array<string, int|null>  $columns
+     */
+    public function columns(int|array $columns = 2): static
+    {
+        $this->tabColumns = GridVocabulary::normalizeColumns($columns);
+
+        return $this;
     }
 
     /** v5's 1-indexed position; 1 is the default and omitted. */
@@ -140,6 +157,12 @@ final class Tabs extends Component
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
+
+        foreach ($this->componentChildren() as $tab) {
+            if ($tab instanceof Tab) {
+                $tab->inheritColumns($this->tabColumns);
+            }
+        }
 
         $props['translations'] = ['hasErrors' => $this->chrome('forms.tab_has_errors')];
 

@@ -713,7 +713,9 @@ function fixtureBuilders(): array
         'nodes/action-modal-opens-after-mount.json' => fn (): Component => Action::make('Assign owner')
             ->key('assign-owner')
             ->action('/invoices/assign')
-            ->mountUsing(fn (?MountedAction $parentAction): ?array => $parentAction?->getValidatedData())
+            ->mountUsing(function (?MountedAction $parentAction): void {
+                $parentAction?->getValidatedData();
+            })
             ->schema([
                 TextInput::make('owner')->label('Owner'),
             ])
@@ -724,12 +726,16 @@ function fixtureBuilders(): array
             ->key('archive-plan')
             ->action('/plans/archive')
             ->requiresConfirmation()
-            ->mountUsing(fn (?MountedAction $parentAction): ?array => $parentAction?->getValidatedData())
+            ->mountUsing(function (?MountedAction $parentAction): void {
+                $parentAction?->getValidatedData();
+            })
             ->reactive('/plans/_oriel/reactive'),
         'nodes/action-modal-content-opens-after-mount.json' => fn (): Component => Action::make('Preview plan')
             ->key('preview-plan')
             ->modalContent([Text::make('What the plan will look like.')])
-            ->mountUsing(fn (?MountedAction $parentAction): ?array => $parentAction?->getValidatedData())
+            ->mountUsing(function (?MountedAction $parentAction): void {
+                $parentAction?->getValidatedData();
+            })
             ->reactive('/plans/_oriel/reactive'),
         // v5's arguments (ADR-0117): the node carries them sealed to its key, an HMAC under the app
         // key, which the renderer posts back on the action's own request. The key is fixed here so
@@ -1099,11 +1105,6 @@ function fixtureBuilders(): array
             ->controlActions([
                 Action::make('Dismiss'),
             ]),
-        // A status outside v5's four still renders: it colours the surface and
-        // resolves neither a default icon nor an announcement, which is v5's
-        // own behaviour rather than a tolerance Oriel added.
-        'nodes/callout-custom-status.json' => fn (): Component => Callout::make('Check the delivery window')
-            ->status('error'),
         // The container chrome, every member on one node. The after-header slot is written by
         // headerActions(), v5's other name for afterHeader() rather than a second region.
         'nodes/section-chrome.json' => fn (): Component => Section::make('Delivery')

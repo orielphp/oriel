@@ -17,6 +17,15 @@ class PageTestUsersPage extends Page
     }
 }
 
+/** A name that merely ends in the letters: the suffix is the word, not the letters. */
+class PageTestHomepage extends Page
+{
+    protected function content(): array
+    {
+        return [];
+    }
+}
+
 /** An explicit $title: exercises the override path. */
 class PageTestTitledPage extends Page
 {
@@ -154,8 +163,12 @@ it('returns the explicit static $title when set', function (): void {
     expect((new PageTestTitledPage)->getTitle())->toBe('Custom Title');
 });
 
-it('falls back to a Str::headline of the class basename when $title is unset', function (): void {
-    expect((new PageTestUsersPage)->getTitle())->toBe('Page Test Users Page');
+it('falls back to a Str::headline of the class basename without its Page suffix when $title is unset', function (): void {
+    expect((new PageTestUsersPage)->getTitle())->toBe('Page Test Users');
+});
+
+it('strips only a trailing capital-P Page, so Homepage keeps its name', function (): void {
+    expect((new PageTestHomepage)->getTitle())->toBe('Page Test Homepage');
 });
 
 it('refuses extraProps() that would replace the envelope or the title, which the page spreads last', function (string $prop): void {

@@ -43,26 +43,36 @@ class Action extends Component
     use HasWizard;
     use InteractsWithSelectedRecords;
 
+    private const array METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+
+    private bool $methodDeclared = false;
+
     private bool $requiresConfirmation = false;
+
+    /** A preset's own confirmation, which gives way to a schema() the author adds. */
+    private bool $confirmationIsDefault = false;
 
     private bool $hasForm = false;
 
     /** @var bool|string|array<string, mixed>|Closure|null */
     private bool|string|array|Closure|null $prefill = null;
 
-    private bool $keepOpen = false;
+    /** Set by fillForm(): the prefill must resolve to data, never to a url. */
+    private bool $prefillIsData = false;
+
+    private bool|Closure $keepOpen = false;
 
     private ?string $variant = null;
 
-    /** A treatment, not a variant value: it combines with button() and link(). */
-    private bool $outlined = false;
+    /** A treatment, not a variant value: it combines with button(). */
+    private bool|Closure $outlined = false;
 
     /** @var list<string> */
     private array $keyBindings = [];
 
-    private string|int|float|null $badge = null;
+    private string|int|float|Closure|null $badge = null;
 
-    private ?string $badgeColor = null;
+    private string|Closure|null $badgeColor = null;
 
     private ?PlaceholderScope $placeholderScope = null;
 
@@ -93,10 +103,6 @@ class Action extends Component
 
     private ?ActionGroup $group = null;
 
-    private ?Closure $visibleForRecord = null;
-
-    private ?Closure $hiddenForRecord = null;
-
     /** The action whose modal form this one submits, set by makeModalSubmitAction(). */
     private ?self $submitsModalOf = null;
 
@@ -107,6 +113,7 @@ class Action extends Component
     {
         // static:: so a subclass's instantiate() override (a preset) is used.
         $action = static::instantiate();
+        $action->confirmationIsDefault = $action->requiresConfirmation;
 
         if ($label !== null) {
             $action->label($label);
@@ -126,12 +133,15 @@ class Action extends Component
             throw new InvalidArgumentException('An action with a modal form submits through action(), so it cannot also navigate with url().');
         }
 
-        return $this->prop('url', $url);
+        $this->prop('url', $url);
+        $this->refuseMethodBesideUrl();
+
+        return $this;
     }
 
-    public function openUrlInNewTab(bool $condition = true): static
+    public function openUrlInNewTab(bool|Closure $condition = true): static
     {
-        return $condition ? $this->prop('urlInNewTab', true) : $this;
+        return $this->propUnlessResolved('urlInNewTab', $condition, false);
     }
 
     /**
@@ -158,6 +168,10 @@ class Action extends Component
 
         if ($this->hasProp('url')) {
             throw new InvalidArgumentException('An action with a modal form submits through action(), so it cannot also navigate with url().');
+        }
+
+        if ($this->requiresConfirmation && $this->confirmationIsDefault && $components !== []) {
+            $this->requiresConfirmation = false;
         }
 
         if ($this->requiresConfirmation) {
@@ -205,19 +219,36 @@ class Action extends Component
         }
     }
 
+    /** The HTTP verb action() sends, lowercased; a url() navigates with GET, so it takes none. */
     public function method(string $method): static
     {
-        return $this->propUnless('method', $method, 'post');
+        $normalized = strtolower(trim($method));
+
+        if (! in_array($normalized, self::METHODS, true)) {
+            throw new InvalidArgumentException(sprintf('The method "%s" is not one an action sends; use one of %s.', $method, implode(', ', self::METHODS)));
+        }
+
+        $this->methodDeclared = true;
+        $this->refuseMethodBesideUrl();
+
+        return $this->propUnless('method', $normalized, 'post');
     }
 
-    public function color(string $color): static
+    private function refuseMethodBesideUrl(): void
     {
-        return $this->propUnless('color', $color, 'primary');
+        if ($this->methodDeclared && $this->hasProp('url')) {
+            throw new InvalidArgumentException('An action with url() navigates with GET, so method() would reach nothing. Drop method(), or post through action() instead.');
+        }
     }
 
-    public function disabled(bool $condition = true): static
+    public function color(string|Closure $color): static
     {
-        return $condition ? $this->prop('disabled', true) : $this;
+        return $this->propUnlessResolved('color', $color, 'primary');
+    }
+
+    public function disabled(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('disabled', $condition, false);
     }
 
     protected function cutsDisabledCascade(): bool
@@ -225,27 +256,24 @@ class Action extends Component
         return true;
     }
 
+    /** A closure reading form state counts as enabled here, as a field's does, since no state is held. */
     public function isDisabled(): bool
     {
-        return $this->propValue('disabled') === true;
+        $disabled = $this->propValue('disabled');
+
+        return ! ($disabled instanceof Closure && self::readsState($disabled)) && (bool) $this->evaluate($disabled);
     }
 
-    /**
-     * A row action serializes once per table, so a per-record condition is evaluated per row (with
-     * `record` injected) and rides the row, not the node.
-     */
+    /** @deprecated Use visible(): a closure naming `$record` is asked once per row, and against the page record in a header. */
     public function visibleForRecord(Closure $callback): static
     {
-        $this->visibleForRecord = $callback;
-
-        return $this;
+        return $this->visible($callback);
     }
 
+    /** @deprecated Use hidden(), as visibleForRecord() says. */
     public function hiddenForRecord(Closure $callback): static
     {
-        $this->hiddenForRecord = $callback;
-
-        return $this;
+        return $this->hidden($callback);
     }
 
     /** Whether every group around this action, at any depth, is visible for the record. @internal */
@@ -274,23 +302,12 @@ class Action extends Component
      */
     public function hasRecordVisibility(): bool
     {
-        return $this->visibleForRecord !== null || $this->hiddenForRecord !== null || $this->isAskedPerRow();
+        return $this->isAskedPerRow();
     }
 
-    /** Mirrors isVisible()'s shape: visible AND not hidden. An unset condition does not vote. */
     public function isVisibleForRecord(mixed $record): bool
     {
-        if (! $this->recordConditionsHold($record)) {
-            return false;
-        }
-
-        $bag = ['record' => $record];
-
-        if ($this->visibleForRecord !== null && ! (bool) $this->evaluate($this->visibleForRecord, $bag)) {
-            return false;
-        }
-
-        return ! ($this->hiddenForRecord !== null && (bool) $this->evaluate($this->hiddenForRecord, $bag));
+        return $this->recordConditionsHold($record);
     }
 
     /**
@@ -309,6 +326,7 @@ class Action extends Component
         }
 
         $this->requiresConfirmation = $condition;
+        $this->confirmationIsDefault = false;
 
         return $this;
     }
@@ -324,12 +342,27 @@ class Action extends Component
     public function prefill(bool|string|array|Closure $prefill = true): static
     {
         $this->prefill = $prefill;
+        $this->prefillIsData = false;
+
+        return $this;
+    }
+
+    /**
+     * v5's fillForm(): prefill() with data only, an array or a closure returning one, which rides
+     * the node. Null clears it.
+     *
+     * @param  array<string, mixed>|Closure|null  $data
+     */
+    public function fillForm(array|Closure|null $data): static
+    {
+        $this->prefill = $data;
+        $this->prefillIsData = $data !== null;
 
         return $this;
     }
 
     /** Keeps a form modal open after a successful submit (create another). */
-    public function keepOpen(bool $condition = true): static
+    public function keepOpen(bool|Closure $condition = true): static
     {
         $this->keepOpen = $condition;
 
@@ -355,10 +388,10 @@ class Action extends Component
     }
 
     /**
-     * Ignored on a link. The colour still applies: the outline variant is colour neutral, so the
-     * renderer adds the colour's foreground class.
+     * Refused on a link, which has no fill to take away. The colour still applies: the outline
+     * variant is colour neutral, so the renderer adds the colour's foreground class.
      */
-    public function outlined(bool $condition = true): static
+    public function outlined(bool|Closure $condition = true): static
     {
         $this->outlined = $condition;
 
@@ -393,8 +426,8 @@ class Action extends Component
         return $this->keyBindings !== [];
     }
 
-    /** `badge(null)` clears the badge. */
-    public function badge(string|int|float|null $badge): static
+    /** `badge(null)` clears the badge, as does a closure resolving to null. */
+    public function badge(string|int|float|Closure|null $badge): static
     {
         $this->badge = $badge;
 
@@ -402,7 +435,7 @@ class Action extends Component
     }
 
     /** Refused at serialization without a badge. */
-    public function badgeColor(string $color): static
+    public function badgeColor(string|Closure $color): static
     {
         $this->badgeColor = $color;
 
@@ -441,6 +474,10 @@ class Action extends Component
         $props = $node['props'] ?? [];
         $props['variant'] = $this->variant ?? 'link';
         $node['props'] = $props;
+
+        if ($props['variant'] === 'link' && ($props['outlined'] ?? false) === true) {
+            throw new InvalidArgumentException(sprintf('The action "%s" is outlined() and a toast draws it as a link, which has no fill to take away. Call button() as well, or drop outlined().', $this->reactiveScopeLabel()));
+        }
 
         return $node;
     }
@@ -571,9 +608,9 @@ class Action extends Component
     {
         $url = $this->evaluate($this->propValue('action'));
         $method = $this->propValue('method');
-        $method = is_string($method) ? strtolower($method) : 'post';
+        $method = is_string($method) ? $method : 'post';
 
-        return is_string($url) && $url !== '' && ! in_array($method, ['get', 'head'], true) ? $method.' '.$url : null;
+        return is_string($url) && $url !== '' && $method !== 'get' ? $method.' '.$url : null;
     }
 
     /**
@@ -663,7 +700,7 @@ class Action extends Component
         return [
             'submitsModal' => true,
             ...($arguments === [] ? [] : ['arguments' => SealedArguments::seal($parent->requireArgumentsTarget(), $arguments, $label)]),
-            ...($this->keepOpen ? ['keepsModalOpen' => true] : []),
+            ...((bool) $this->evaluate($this->keepOpen) ? ['keepsModalOpen' => true] : []),
         ];
     }
 
@@ -757,90 +794,6 @@ class Action extends Component
     public function asksRow(): bool
     {
         return $this->asksLentRow() || $this->isAskedPerRow() || $this->hiddenWithItsGroup() || $this->hasRecordVisibility() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
-    }
-
-    /** @internal */
-    public function declaresRecordConditions(): bool
-    {
-        return $this->visibleForRecord !== null || $this->hiddenForRecord !== null;
-    }
-
-    /**
-     * Refuses visibleForRecord() and hiddenForRecord() on actions drawn where no table asks them:
-     * a page's header or body, a repeater or builder item, a wizard's step control. A silent
-     * no-op would be a lie, as ADR-0122 D13 found for an action a modal draws.
-     *
-     * @internal
-     *
-     * @param  iterable<Component>  $drawn  actions and groups, groups searched at any depth
-     *
-     * @throws LogicException
-     */
-    public static function refuseRecordConditionsAt(iterable $drawn, string $where): void
-    {
-        $pending = [...$drawn];
-
-        while (($next = array_shift($pending)) !== null) {
-            if ($next instanceof ActionGroup) {
-                array_push($pending, ...$next->componentChildren());
-
-                continue;
-            }
-
-            if ($next instanceof self && $next->declaresRecordConditions() && ! $next->drawsTable()) {
-                throw new LogicException(sprintf(
-                    'The action "%s" is drawn %s and declares visibleForRecord() or hiddenForRecord(), which only a table asks, once per row, of the row actions it draws; here it would never run. Use visible() or hidden() instead.',
-                    $next->reactiveScopeLabel(),
-                    $where,
-                ));
-            }
-        }
-    }
-
-    /** A table in this action's modal is the one case a page asks the conditions of a non-row action: a round trip from it names the outer row. */
-    private function drawsTable(): bool
-    {
-        foreach ($this->subtreeComponents() as $component) {
-            if ($component instanceof Table) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * visibleForRecord() and hiddenForRecord() are asked where a table draws its row actions, once
-     * per row. An action a modal draws is never asked them, so the condition would silently do
-     * nothing; visible() and hidden() read the row a modal lends instead.
-     */
-    private function refuseRecordConditionsInSlots(): void
-    {
-        $pending = $this->slotActions();
-
-        foreach ($this->componentChildren() as $child) {
-            foreach ($child->subtreeComponents() as $component) {
-                if ($component instanceof self || $component instanceof ActionGroup) {
-                    $pending[] = $component;
-                }
-            }
-        }
-
-        while (($drawn = array_shift($pending)) !== null) {
-            if ($drawn instanceof ActionGroup) {
-                array_push($pending, ...array_filter($drawn->componentChildren(), static fn (Component $member): bool => $member instanceof self || $member instanceof ActionGroup));
-
-                continue;
-            }
-
-            if ($drawn->declaresRecordConditions()) {
-                throw new LogicException(sprintf(
-                    'The action "%s" is drawn in the modal of "%s" and declares visibleForRecord() or hiddenForRecord(), which only a table asks, once per row, of the row actions it draws; here it would never run. Use visible() or hidden() with a closure reading $record, which a row action\'s modal lends to what it draws.',
-                    $drawn->reactiveScopeLabel(),
-                    $this->reactiveScopeLabel(),
-                ));
-            }
-        }
     }
 
     /**
@@ -1057,12 +1010,27 @@ class Action extends Component
     {
         $props = parent::resolveProps();
 
+        foreach (['url', 'action'] as $key) {
+            if (array_key_exists($key, $props) && ! is_string($props[$key])) {
+                throw new InvalidArgumentException(sprintf('The %s() closure of the action "%s" resolved to %s. It is asked for the url while the page draws, not run on click, so return the url as a string and do the work in the route it names.', $key, $this->reactiveScopeLabel(), get_debug_type($props[$key])));
+            }
+        }
+
+        foreach (['disabled', 'urlInNewTab'] as $flag) {
+            if (array_key_exists($flag, $props)) {
+                $props[$flag] = (bool) $props[$flag];
+
+                if (! $props[$flag]) {
+                    unset($props[$flag]);
+                }
+            }
+        }
+
         // The page may wire an endpoint onto this schema after schema() runs, so the modal scope
         // is resolved here. A row's modal reading its record is drawn only once the row names it.
         $this->refuseRecordItCannotFetch();
         $this->refuseMountItCannotRun();
         $this->refuseParentReadersInSlots();
-        $this->refuseRecordConditionsInSlots();
         $props = [...$props, ...($this->withholdsChildren() ? $this->withheldProps() : $this->prepareModalScope($this->modalOperation($props)))];
 
         $this->refuseDeferredContainersInSchema();
@@ -1083,14 +1051,13 @@ class Action extends Component
             );
         }
 
-        if (($this->prefill !== null || ($this->keepOpen && $this->submitsModalOf === null)) && ! $this->hasForm) {
-            throw new InvalidArgumentException('prefill() and keepOpen() apply only to a form modal, so declare a schema().');
+        if (($this->prefill !== null || ($this->keepOpen !== false && $this->submitsModalOf === null)) && ! $this->hasForm) {
+            throw new InvalidArgumentException('prefill(), fillForm() and keepOpen() apply only to a form modal, so declare a schema().');
         }
 
         $props = [...$props, ...$this->argumentProps($props)];
 
-        /** @var array<string, mixed> $chrome */
-        $chrome = $this->modal;
+        $chrome = $this->resolvedModalChrome();
 
         if ($this->requiresConfirmation) {
             $chrome['heading'] ??= $this->chrome('actions.confirm_heading');
@@ -1100,6 +1067,10 @@ class Action extends Component
 
         if ($this->prefill !== null) {
             $prefill = $this->evaluate($this->prefill);
+
+            if ($this->prefillIsData && $prefill !== null && ! is_array($prefill)) {
+                throw new InvalidArgumentException(sprintf('The fillForm() closure of the action "%s" resolved to %s. fillForm() takes the data itself; to fetch it from a url, use prefill().', $this->reactiveScopeLabel(), get_debug_type($prefill)));
+            }
 
             if ($prefill === true) {
                 $chrome['prefill'] = true;
@@ -1113,7 +1084,7 @@ class Action extends Component
         }
 
         // A second submit keeps its parent's modal open with `keepsModalOpen`; it has none of its own.
-        if ($this->keepOpen && $this->submitsModalOf === null) {
+        if ($this->submitsModalOf === null && (bool) $this->evaluate($this->keepOpen)) {
             $chrome['keepOpen'] = true;
         }
 
@@ -1137,7 +1108,11 @@ class Action extends Component
             $props['keyBindings'] = $this->keyBindings;
         }
 
-        if ($this->outlined) {
+        if ((bool) $this->evaluate($this->outlined)) {
+            if ($this->variant === 'link') {
+                throw new InvalidArgumentException(sprintf('The action "%s" is both link() and outlined(), and a link has no fill to take away. Drop one of them.', $this->reactiveScopeLabel()));
+            }
+
             $props['outlined'] = true;
         }
 
@@ -1151,11 +1126,15 @@ class Action extends Component
             throw new InvalidArgumentException('badgeColor() colours a badge, and this action has none. Set badge() as well, or drop the colour: a colour with nothing to colour would ship a prop nothing reads.');
         }
 
-        if ($this->badge !== null) {
-            $props['badge'] = $this->badge;
+        $badge = $this->evaluate($this->badge);
 
-            if ($this->badgeColor !== null) {
-                $props['badgeColor'] = $this->badgeColor;
+        if ($badge !== null) {
+            $props['badge'] = $badge;
+
+            $badgeColor = $this->evaluate($this->badgeColor);
+
+            if ($badgeColor !== null) {
+                $props['badgeColor'] = $badgeColor;
             }
         }
 

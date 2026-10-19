@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Schema\Support\StatePath;
 
 /**
  * Field conditionality and reactive state.
@@ -366,6 +367,36 @@ it('reads an absolute path from inside an item when asked', function () {
         ->and(fieldNames(reactiveNode($form, ['mode' => 'none', 'items.0.note' => 'x'])))
         ->not->toContain('items.0.note');
 });
+
+it('reads a value outside the row with v5\'s leading slash and parent segments', function (string $path) {
+    $form = Form::make('/store')
+        ->reactive('/re-evaluate')
+        ->schema([
+            Select::make('mode')->options(['all' => 'All', 'none' => 'None'])->live(),
+            Repeater::make('items')->schema([
+                TextInput::make('note')->visible(fn (Get $get): bool => $get($path) === 'all'),
+            ]),
+        ])
+        ->fill(['items' => [['note' => 'x']]]);
+
+    expect(fieldNames(reactiveNode($form, ['mode' => 'all', 'items.0.note' => 'x'])))
+        ->toContain('items.0.note')
+        ->and(fieldNames(reactiveNode($form, ['mode' => 'none', 'items.0.note' => 'x'])))
+        ->not->toContain('items.0.note');
+})->with(['/mode', '../../mode']);
+
+it('resolves a path the way v5 resolves it, from the calling container', function (string $prefix, string $path, string $resolved) {
+    expect(StatePath::resolve($prefix, $path, false))->toBe($resolved);
+})->with([
+    'bare in a row' => ['lines.2', 'kind', 'lines.2.kind'],
+    'leading slash' => ['lines.2', '/total', 'total'],
+    'one level up' => ['lines.2', '../count', 'lines.count'],
+    'two levels up' => ['lines.2', '../../total', 'total'],
+    'past the root' => ['lines.2', '../../../total', 'total'],
+    'the container itself' => ['lines.2', '../', 'lines'],
+    'empty stays empty' => ['lines.2', '', ''],
+    'top level' => ['', '../total', 'total'],
+]);
 
 it('hides a conditional field in the blank template, since a new row has chosen nothing', function () {
     $form = Form::make('/store')->schema([

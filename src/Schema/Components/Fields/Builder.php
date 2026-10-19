@@ -9,6 +9,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCloned;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
@@ -22,6 +23,8 @@ use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
+use ReflectionFunction;
+use ReflectionNamedType;
 
 /**
  * Ordered, typed blocks: a Repeater whose items are typed (shared code in ExpandsItemSchemas).
@@ -34,7 +37,9 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
 {
     use CanBeCloned;
     use CanBeCollapsed;
-    use CanLimitItemsLength;
+    use CanLimitItemsLength {
+        derivedShapeRules as private itemCountRules;
+    }
     use ExpandsItemSchemas;
     use HasExtraItemActions;
     use HasItemChrome;
@@ -64,12 +69,12 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     /**
      * The picker menu's own column count, normalized, or null when undeclared.
      *
-     * @var int|non-empty-array<string, int>|null
+     * @var int|non-empty-array<string, int>|Closure|null
      */
-    private array|int|null $blockPickerColumns = null;
+    private array|int|Closure|null $blockPickerColumns = null;
 
     /** The picker menu's declared width, or null to derive it (see below). */
-    private ?Width $blockPickerWidth = null;
+    private Width|Closure|null $blockPickerWidth = null;
 
     private string|Closure|null $searchPrompt = null;
 
@@ -167,10 +172,28 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     /**
      * v5's addBetweenAction(). Opt-in here, where v5 draws it whenever addable: it adds a trigger
      * per gap. Each trigger names the block above it, where v5 repeats one label for every gap.
+     * The closure is a condition: v5's form, which modifies an Action, has no action to receive.
      */
     public function addBetweenAction(bool|Closure $condition = true): static
     {
+        if ($condition instanceof Closure && self::asksForAction($condition)) {
+            throw new InvalidArgumentException(sprintf('Builder::make(\'%s\')->addBetweenAction() takes a condition, not v5\'s closure that modifies an Action: the renderer draws the insert triggers itself, so there is no action to hand it. Pass true, false or a closure returning a boolean.', $this->fieldName() ?? ''));
+        }
+
         return $this->propUnlessResolved('addBetween', $condition, false);
+    }
+
+    private static function asksForAction(Closure $closure): bool
+    {
+        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
+            $type = $parameter->getType();
+
+            if ($parameter->getName() === 'action' || ($type instanceof ReflectionNamedType && is_a($type->getName(), Action::class, true))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function truncateBlockLabel(bool|Closure $condition = true): static
@@ -182,20 +205,37 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      * v5 stores a bare integer as its lg entry. The menu width derives from the count unless
      * blockPickerWidth() sets one, as in v5.
      *
-     * @param  int|array<string, int|null>  $columns
+     * @param  int|array<string, int|null>|Closure  $columns
      */
-    public function blockPickerColumns(int|array $columns = 2): static
+    public function blockPickerColumns(int|array|Closure $columns = 2): static
     {
-        $this->blockPickerColumns = GridVocabulary::normalizeColumns($columns);
+        $this->blockPickerColumns = $columns instanceof Closure ? $columns : GridVocabulary::normalizeColumns($columns);
 
         return $this;
     }
 
-    public function blockPickerWidth(Width $width): static
+    public function blockPickerWidth(Width|Closure $width): static
     {
         $this->blockPickerWidth = $width;
 
         return $this;
+    }
+
+    /** @return int|non-empty-array<string, int>|null */
+    private function resolvedBlockPickerColumns(): int|array|null
+    {
+        if (! $this->blockPickerColumns instanceof Closure) {
+            return $this->blockPickerColumns;
+        }
+
+        $columns = $this->evaluate($this->blockPickerColumns, $this->evaluationBag());
+
+        if (! is_int($columns) && ! is_array($columns)) {
+            throw new InvalidArgumentException(sprintf('Builder::make(\'%s\')->blockPickerColumns() must resolve to a column count or a breakpoint map; it resolved to %s.', $this->fieldName() ?? '', get_debug_type($columns)));
+        }
+
+        /** @var int|array<string, int|null> $columns */
+        return GridVocabulary::normalizeColumns($columns);
     }
 
     /** v5's block picker search: filters the entries by label in the browser, as v5's Alpine does. */
@@ -298,15 +338,23 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      */
     private function resolvedBlockPickerWidth(): ?string
     {
-        if ($this->blockPickerWidth !== null) {
-            return $this->blockPickerWidth->value;
+        $width = $this->evaluate($this->blockPickerWidth, $this->evaluationBag());
+
+        if ($width !== null && ! $width instanceof Width) {
+            throw new InvalidArgumentException(sprintf('Builder::make(\'%s\')->blockPickerWidth() must resolve to a Width; it resolved to %s.', $this->fieldName() ?? '', get_debug_type($width)));
         }
 
-        if ($this->blockPickerColumns === null) {
+        if ($width !== null) {
+            return $width->value;
+        }
+
+        $columns = $this->resolvedBlockPickerColumns();
+
+        if ($columns === null) {
             return null;
         }
 
-        $count = is_int($this->blockPickerColumns) ? $this->blockPickerColumns : max($this->blockPickerColumns);
+        $count = is_int($columns) ? $columns : max($columns);
 
         return match ($count) {
             2 => Width::Medium->value,
@@ -501,8 +549,10 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         } else {
             $props['addActionLabel'] ??= $this->chrome('forms.builder_add');
 
-            if ($this->blockPickerColumns !== null) {
-                $props['blockPickerColumns'] = $this->blockPickerColumns;
+            $columns = $this->resolvedBlockPickerColumns();
+
+            if ($columns !== null) {
+                $props['blockPickerColumns'] = $columns;
             }
 
             $pickerWidth = $this->resolvedBlockPickerWidth();
@@ -551,6 +601,42 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         }
 
         return $this->itemFor($index, is_array($row) ? $row : []);
+    }
+
+    /**
+     * The builder's own counts, then each block's maxItems(), which the picker enforces by greying
+     * the type out and composition enforces here.
+     *
+     * @return list<mixed>
+     */
+    protected function derivedShapeRules(): array
+    {
+        $limits = [];
+
+        foreach ($this->blocks as $type => $block) {
+            $max = $block->getMaxItems();
+
+            if ($max !== null) {
+                $limits[$type] = [$max, $block];
+            }
+        }
+
+        if ($limits === []) {
+            return $this->itemCountRules();
+        }
+
+        return [...$this->itemCountRules(), static function (string $attribute, mixed $value, Closure $fail) use ($limits): void {
+            $counts = array_count_values(array_filter(array_map(
+                static fn (mixed $row): mixed => is_array($row) ? ($row['type'] ?? null) : null,
+                is_array($value) ? $value : [],
+            ), is_string(...)));
+
+            foreach ($limits as $type => [$max, $block]) {
+                if (($counts[$type] ?? 0) > $max) {
+                    $fail('oriel::validation.builder_block_max')->translate(['max' => (string) $max, 'block' => $block->resolvedLabel()]);
+                }
+            }
+        }];
     }
 
     /**

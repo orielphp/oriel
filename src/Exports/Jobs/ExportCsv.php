@@ -54,6 +54,7 @@ class ExportCsv implements ShouldQueue
         protected int $page,
         protected array $columnMap,
         protected array $options = [],
+        protected ?string $csvDelimiter = null,
     ) {
         $this->exporter = $this->export->getExporter($this->columnMap, $this->options);
     }
@@ -82,7 +83,7 @@ class ExportCsv implements ShouldQueue
             $successful = 0;
 
             $csv = Writer::from(new SplTempFileObject);
-            $csv->setDelimiter($this->exporter::getCsvDelimiter());
+            $csv->setDelimiter($this->csvDelimiter ?? $this->exporter::getCsvDelimiter());
 
             /** @var Builder<Model> $query */
             $query = EloquentSerializeFacade::unserialize($this->query);
