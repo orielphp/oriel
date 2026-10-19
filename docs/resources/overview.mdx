@@ -52,7 +52,7 @@ class ProjectResource extends Resource
 
 ## Creating a resource
 
-A resource extends `Oriel\Oriel\Resources\Resource`. There is no command that generates one: the class above is the whole starting point, and the `$model` property, `form()` and `table()` are the only required members.
+A resource extends `Oriel\Oriel\Resources\Resource`. There is no command that generates one: the class above is the whole starting point, and the `$model` property, `$storeRequest`, `$updateRequest`, `form()` and `table()` are the required members.
 
 `$model` names the Eloquent model, and a resource without it throws a `RuntimeException`. `form()` receives a form that the page has already configured, with its action, method and submit label set, so you only declare the fields and layout. The same `form()` serves both the create and the edit page: the edit page fills it from the record, so there is no second form to keep in sync. [Forms](/forms/overview) covers the fields.
 

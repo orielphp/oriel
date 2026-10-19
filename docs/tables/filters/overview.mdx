@@ -40,7 +40,7 @@ Table::make('users')
   <img className="hidden dark:block" src="/images/tables/filters/overview/active-filters-dark.png" alt="Active filter chips reading Role: Admin and Verified: Verified users beside a Clear filters control" />
 </Frame>
 
-Every filter takes a name in `make()`, which names it in the URL and is the column it matches unless you say otherwise. The label above its control is the humanized name unless you set `label()`.
+Every filter takes a name in `make()`, which names it in the URL and, for a select or ternary filter, is the column it matches unless you say otherwise. The label above its control is the humanized name unless you set `label()`.
 
 The sections below cover each filter type. Where the filter form appears and what its buttons say are on [the filter layout page](/tables/filters/layout), and a filter built from nested rules is a query builder filter, which has [its own page](/tables/filters/query-builder).
 
@@ -256,7 +256,7 @@ A preloaded list is not capped by `optionsLimit()`. `preload()` without `relatio
 
 ### Loading options from an endpoint
 
-`optionsUrl()` points a filter at an endpoint for a set too large to send at all. Once the reader has typed at least one character and paused (1000 milliseconds), the filter sends a `GET` request to the URL with the text in a `search` query parameter, and the endpoint answers with a JSON array of `{value, label}` objects. [The select field](/forms/select#loading-options-from-the-server) describes the same contract.
+`optionsUrl()` points a filter at an endpoint for a set too large to send at all. Once the reader has typed at least one character and paused (1000 milliseconds), the filter sends a `GET` request to the URL with the text in a `search` query parameter, and the endpoint answers with a JSON array of `{value, label}` objects. A searchable relationship filter also asks for its first page when the panel opens. [The select field](/forms/select#loading-options-from-the-server) describes the same contract.
 
 ```php
 use App\Models\User;
@@ -451,7 +451,7 @@ The table ignores anything it did not declare. A filter key you never registered
 
 ## Seeing and removing active filters
 
-While a filter is active, the table shows a row of chips under the toolbar. A select reads as its label followed by the choice, such as `Role: Admin`, and a multiple select joins its choices into one chip. A ternary shows its true or false label, a plain `Filter` shows its label alone, and a query builder filter shows one chip per rule.
+While a filter is active, the table shows a row of chips under the toolbar. A select reads as its label followed by the choice, such as `Role: Admin`, and a multiple select joins its choices into one chip. A ternary reads as its label followed by the true or false label, a plain `Filter` shows its label alone, and a query builder filter shows one chip per rule.
 
 Each chip has a remove control, and the row has a clear all that removes every filter at once. Neither touches the search: the search term stays in the search box, which is where the reader changes it.
 

@@ -5,6 +5,11 @@ description: "Search every resource from one field in your layout, with grouped 
 
 Global search lets a reader type one term and find records across every resource. A single endpoint answers with results grouped by resource, each with a title, a link and optional details. You choose which resources take part, register the route, and mount the search field once in your layout.
 
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/global-search/results.png" alt="Global search field in the page header with a results panel listing a project with its actions and two users with their team and role" />
+  <img className="hidden dark:block" src="/images/advanced/global-search/results-dark.png" alt="Global search field in the page header with a results panel listing a project with its actions and two users with their team and role" />
+</Frame>
+
 A resource joins by declaring the attributes the term runs against:
 
 ```php
@@ -21,16 +26,11 @@ final class UserResource extends Resource
 }
 ```
 
-<Frame>
-  <img className="block dark:hidden" src="/images/advanced/global-search/results.png" alt="Global search field in the page header with a results panel listing a project with its actions and two users with their team and role" />
-  <img className="hidden dark:block" src="/images/advanced/global-search/results-dark.png" alt="Global search field in the page header with a results panel listing a project with its actions and two users with their team and role" />
-</Frame>
-
 ## Choosing the searchable attributes
 
 `getGloballySearchableAttributes()` returns the attributes a term is matched against. A resource that returns an empty list never appears in results and never runs a query. Each attribute is matched with a `like` against the resource's own table.
 
-A dot path crosses one relationship, so `team.name` searches the name of the related team. Dot paths cross a single relationship, not a chain of them.
+A dot path searches a related model, so `team.name` searches the name of the related team.
 
 The default is the resource's record title. A resource that declares `$recordTitleAttribute` searches that attribute and needs no `getGloballySearchableAttributes()` of its own:
 
@@ -160,7 +160,7 @@ No shortcut is bound by default. Pass `keyBindings` to focus the field and open 
   <img className="hidden dark:block" src="/images/advanced/global-search/shortcut-hint-dark.png" alt="Global search field with a keyboard shortcut hint at its trailing edge" />
 </Frame>
 
-`keyBindingSuffix` draws a hint from the first binding, written for the reader's machine: `⌘K` on a Mac, `Ctrl+K` elsewhere. Pass `suffix` to draw your own text instead. When both are set, `suffix` wins. The hint is decorative and hidden from assistive technology. The shortcut itself is announced through `aria-keyshortcuts` on the field whenever `keyBindings` is set.
+`keyBindingSuffix` draws a hint from the first binding, written for the reader's machine: `meta+k` reads `⌘K` on a Mac and `Meta+K` elsewhere. Pass `suffix` to draw your own text instead. When both are set, `suffix` wins. The hint is decorative and hidden from assistive technology. The shortcut itself is announced through `aria-keyshortcuts` on the field whenever `keyBindings` is set.
 
 ## Navigating with the keyboard
 

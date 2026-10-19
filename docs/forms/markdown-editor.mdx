@@ -132,7 +132,7 @@ public function preview(Request $request)
 
 `renderPreview()` reads the markdown from the request, converts it and sanitizes the result. Build the field in your controller from the same declaration as the form, so the endpoint cannot drift from it.
 
-Raw HTML in the source is escaped, so a `<script>` block renders as visible text. A `javascript:` or `data:` link loses its `href` and keeps its text. Links are limited to `http`, `https` and `mailto`, images to `http` and `https`, and every link carries `rel="noopener noreferrer"`.
+Raw HTML in the source is escaped, so a `<script>` block renders as visible text. A `javascript:` or `data:` link loses its `href` and keeps its text. Links are limited to `http`, `https` and `mailto`, images to `http` and `https`, and every link carries `rel="noopener noreferrer"`. Relative URLs are kept.
 
 ## Accepting attachments
 
@@ -147,7 +147,7 @@ MarkdownEditor::make('description')
     ->fileAttachmentsMaxSize(2048)
 ```
 
-The accepted types default to `image/png`, `image/jpeg`, `image/gif` and `image/webp`, and the size defaults to 12288 kilobytes. `fileAttachmentsMaxSize()` is in kilobytes. Both limits narrow the file picker and refuse a file in the browser, and `validateFileAttachment()` checks them again on the server, which is where they are enforced. An empty types list means any type is accepted.
+The accepted types default to `image/png`, `image/jpeg`, `image/gif` and `image/webp`, and the size defaults to 12288 kilobytes. `fileAttachmentsMaxSize()` is in kilobytes. The types narrow the file picker. Both limits refuse a file in the browser once it is chosen, and `validateFileAttachment()` checks them again on the server, which is where they are enforced. An empty types list means any type is accepted.
 
 Your endpoint validates the upload through the field, stores the file wherever you like and returns the URL:
 
@@ -168,7 +168,7 @@ public function attach(Request $request)
 }
 ```
 
-The editor inserts `![name](url)` at the cursor. A file uploads the moment it is chosen, not when the form submits, because the URL lives inside the stored text and must keep working wherever that text is displayed. Abandoned drafts leave their files behind, so sweeping unreferenced attachments is your application's job.
+The editor inserts `![name](url)` at the cursor. It uses image syntax for every file, so keep the accepted types to images. A file uploads the moment it is chosen, not when the form submits, because the URL lives inside the stored text and must keep working wherever that text is displayed. Abandoned drafts leave their files behind, so sweeping unreferenced attachments is your application's job.
 
 Attachments follow the endpoint: declaring one turns them on. `fileAttachments(false)` turns them off even when an endpoint is declared, and to disable them by omission, declare no endpoint.
 
@@ -201,7 +201,7 @@ public function rules(): array
 
 ## Rendering the stored markdown
 
-Oriel stores the markdown verbatim and offers no display component for it. To show it elsewhere in your application, convert it with Laravel's [`Str::markdown()`](https://laravel.com/docs/strings#method-str-markdown) and keep the safe settings that `renderPreview()` uses:
+Oriel stores the markdown verbatim and offers no display component for it. To show it elsewhere in your application, convert it with Laravel's [`Str::markdown()`](https://laravel.com/docs/strings#method-str-markdown) and keep the parser settings that `renderPreview()` uses:
 
 ```php
 use Illuminate\Support\Str;
@@ -212,7 +212,7 @@ $html = Str::markdown('# Release notes', [
 ]);
 ```
 
-Treat the text as untrusted input: a writer typed it, and Laravel's defaults pass raw HTML and unsafe links through.
+Treat the text as untrusted input: a writer typed it, and Laravel's defaults pass raw HTML and unsafe links through. Sanitize the output too, for example with `symfony/html-sanitizer`, as `renderPreview()` does.
 
 ## Generating fake content in tests
 
@@ -272,9 +272,9 @@ $rendered = $faker->toRenderedHtml();
 - `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.
 - `minHeight(string|Closure $height)` Minimum editor height as a CSS length. Defaults to `11.25rem`.
 - `maxHeight(string|Closure $height)` Height above which the editor scrolls. Unset by default.
-- `toolbarButtons(array|Closure|null $buttons)` Replace the toolbar with a list of button groups.
+- `toolbarButtons(array|Closure|null $buttons)` Replace the toolbar with a list of button groups, clearing earlier disable and enable calls.
 - `disableToolbarButtons(array $buttons = [])` Remove named buttons from the toolbar.
-- `enableToolbarButtons(array $buttons = [])` Put named buttons back.
+- `enableToolbarButtons(array $buttons = [])` Add named buttons back, as a new last group.
 - `disableAllToolbarButtons(bool $condition = true)` Remove the toolbar.
 - `previewUsing(string|Closure $url, string $method = 'post')` Endpoint that renders the preview. Without it there is no preview.
 - `renderPreview(Request $request)` In your preview endpoint, convert the posted markdown to sanitized HTML.

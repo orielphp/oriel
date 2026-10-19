@@ -50,7 +50,7 @@ Table::make('projects')
     ])
 ```
 
-`records()` accepts an array of rows you already have. The table shows them on a single page, which suits a fixed list. Each row is an associative array keyed by your column keys.
+`records()` accepts an array of rows you already have. The table shows them on a single page, as given, which suits a fixed list: it does not sort, search, filter or page them. Each row is an associative array keyed by your column keys.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -140,7 +140,7 @@ Both the heading and the description accept a closure. A table that sets neither
 
 `toolbarActions()` holds the actions that sit beside the search box and the filters, and it is where a bulk action goes. A bulk action appears only while rows are selected, and the header region never appears or disappears, so a bulk action in `headerActions()` throws an `InvalidArgumentException` that names `toolbarActions()`.
 
-A header action that needs the selection is a plain action that calls `accessSelectedRecords()`. It stays visible and is disabled while nothing is selected.
+A header action that needs the selection is a plain action that calls `accessSelectedRecords()`. It stays visible and is disabled while nothing is selected. The table needs checkboxes for it, from `selectable()` or a bulk action.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -228,7 +228,7 @@ Table::make('projects')
     ->records([])
 ```
 
-To add a column to every table, call `pushColumns()` inside a `Table::configureUsing()` callback. The callback runs when `make()` is called, before the table's own `columns()`, and a later `columns()` call discards the pushed columns. A pushed column whose key matches a declared one throws, because a row holds one value per key. Each column's options are on [the columns overview](/tables/columns/overview).
+Push after `columns()`, because a later `columns()` call discards the pushed columns. A pushed column whose key matches a declared one throws, because a row holds one value per key. Each column's options are on [the columns overview](/tables/columns/overview).
 
 ## Striping the rows
 
@@ -249,16 +249,11 @@ Table::make('projects')
     ])
 ```
 
-<Frame>
-  <img className="block dark:hidden" src="/images/tables/overview/striped.png" alt="Striped table of projects with every second row tinted" />
-  <img className="hidden dark:block" src="/images/tables/overview/striped-dark.png" alt="Striped table of projects with every second row tinted" />
-</Frame>
-
-It accepts a closure, so you can stripe a table under a condition. When the table is grouped, the pattern restarts at each group header. Calling `striped()` on a table with layout columns throws an `InvalidArgumentException`, because layout columns draw no table rows.
+It accepts a closure, so you can stripe a table under a condition. When the table is grouped, the pattern restarts at each group header. A striped table with layout columns throws an `InvalidArgumentException` when it is built, because layout columns draw no table rows.
 
 ## Classing a row
 
-`recordClasses()` adds CSS classes to a row, decided per record. It accepts a string applied to every row, an array whose string keys are classes applied when their value is truthy, a closure returning either, or `null`.
+`recordClasses()` adds CSS classes to a row, decided per record. It accepts a string applied to every row, an array whose string keys are classes applied when their value is truthy, a closure returning either, or `null`. A `null` value inside the array throws, so cast a nullable attribute with `(bool)`.
 
 ```php
 use App\Models\Project;
@@ -309,7 +304,7 @@ One table on a page may stay without an identity. Give every other one its own. 
 
 ## Acting on rows
 
-A table can carry actions as well as columns. A row action sits on each row and acts on that record. A toolbar action sits above the table: a bulk action acts on the selected rows, and a plain action such as a create button is always available. Both are registered with `toolbarActions()`.
+A table can carry actions as well as columns. A [row action](/tables/actions/row) sits on each row, acts on that record and is registered with `recordActions()`. A toolbar action sits above the table and is registered with `toolbarActions()`: a [bulk action](/tables/actions/bulk) acts on the selected rows, and a plain action such as a create button is always available.
 
 ## Method reference
 

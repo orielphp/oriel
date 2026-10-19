@@ -104,10 +104,10 @@ Action::make('Reset demo data')
 
 `visible()` and `hidden()` are independent. A component appears only when `visible()` resolves true and `hidden()` resolves false, so calling both is redundant rather than contradictory. Both default to showing the component.
 
-Inside a form, the closure may also ask for `$operation`, `$record` and `$get`. Reading other fields through `$get` needs a reactive form, covered in [the forms overview](/forms/overview).
+Inside a form, the closure may also ask for `$operation`, `$record` and `$get`. Reading other fields through `$get` needs a reactive form, covered in [reactivity](/advanced/reactivity).
 
 <Warning>
-Inside a table's row actions, `visible()` and `hidden()` run once for the whole table, not once per row. A group whose members are all hidden still renders its trigger.
+Inside a table's row actions, a closure that names `$record` is asked for each row and any other runs once for the whole table; see [row actions](/tables/actions/row#hiding-an-action-for-one-record). A group with no visible member hides itself.
 </Warning>
 
 ## Showing components by operation

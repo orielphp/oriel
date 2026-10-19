@@ -17,6 +17,7 @@ Form::make('/workspaces/1')
         Toggle::make('notifications_enabled')
             ->label('Email notifications')
             ->helperText('Commits the moment you flip it. No submit, no page visit.')
+            ->default()
             ->savesOnChange(),
     ])
 ```
@@ -93,10 +94,12 @@ Section::make()
     ->schema([
         Select::make('visibility')
             ->label('Visibility')
-            ->options(['private' => 'Private', 'team' => 'Team', 'public' => 'Public']),
+            ->options(['private' => 'Private', 'team' => 'Team', 'public' => 'Public'])
+            ->default('team'),
         TextInput::make('seat_limit')
             ->label('Seat limit')
-            ->inputType('number'),
+            ->inputType('number')
+            ->default('25'),
     ])
     ->footer([
         Action::make('Save access')->savesForm()->button(),
@@ -214,7 +217,7 @@ The renderer tells the reader about the failures they can do something about, an
 | `422` | The messages land beside the fields, and the reader's input is kept so they can fix it. |
 | `401`, `419` | The change is put back and the reader is told to reload. |
 | `429` | The change is put back and the reader is told to wait. |
-| `500`, no network | The change is put back, silently. |
+| Any other status, no network | The change is put back, silently. |
 
 Only fields the reader has not touched since the request left are put back, so a keystroke that raced the response survives it.
 

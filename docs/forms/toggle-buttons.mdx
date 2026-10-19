@@ -141,7 +141,7 @@ ToggleButtons::make('review')
 
 ## Using the yes or no shorthand
 
-You may use `boolean()` for a yes or no choice. It declares the options `1` and `0` with the localized "Yes" and "No" labels, a success color and a check icon for yes, and a danger color and a cross icon for no. Call `colors()` or `icons()` after it to change any of them.
+You may use `boolean()` for a yes or no choice. It declares the options `1` and `0` with the localized "Yes" and "No" labels, a success color and a check icon for yes, and a danger color and a cross icon for no. Call `colors()` or `icons()` after it to change them. Each replaces the whole map, so give both `1` and `0`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;

@@ -5,6 +5,11 @@ description: "Let readers pick, save and delete named table states: the views pi
 
 A saved view is a named table state a reader selects from a "Views" control in the table toolbar. It stores the sort, search, filters, grouping and page size they were looking at, so "Unverified members" becomes something they pick rather than rebuild.
 
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/saved-views/picker.png" alt="Open views menu listing four saved views with Default and Shared badges, a delete control on each row and a Save current view item" />
+  <img className="hidden dark:block" src="/images/advanced/saved-views/picker-dark.png" alt="Open views menu listing four saved views with Default and Shared badges, a delete control on each row and a Save current view item" />
+</Frame>
+
 Oriel draws the picker, captures the state and validates every write. Your application owns the storage: a table, a model and two routes.
 
 ```php
@@ -29,11 +34,6 @@ Table::make('members')
             ->shared(),
     ])
 ```
-
-<Frame>
-  <img className="block dark:hidden" src="/images/advanced/saved-views/picker.png" alt="Open views menu listing four saved views with Default and Shared badges, a delete control on each row and a Save current view item" />
-  <img className="hidden dark:block" src="/images/advanced/saved-views/picker-dark.png" alt="Open views menu listing four saved views with Default and Shared badges, a delete control on each row and a Save current view item" />
-</Frame>
 
 Choosing a view navigates to the table with that view applied, and the toolbar button then shows the view's name. The page number is never part of a view, so applying one returns the reader to the first page. "Clear view" drops the view and every other table parameter, leaving the table as you declared it.
 

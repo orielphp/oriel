@@ -65,7 +65,7 @@ The closure resolves once, when the table serializes, so it cannot read the row.
 
 ## Choosing between a toggle and a checkbox
 
-`ToggleColumn` and `CheckboxColumn` take the same options and commit the same way, immediately on change. They differ in what a screen reader announces. A toggle is a setting: it is announced as a switch, and Enter flips it. A checkbox is a selection: it is announced as a checkbox, and Enter does nothing. Pick the one that matches the question the column asks. "Featured" is a setting; "Done" is a selection.
+`ToggleColumn` and `CheckboxColumn` share the editing options and commit the same way, immediately on change. They differ in what a screen reader announces. A toggle is a setting: it is announced as a switch, and Enter flips it. A checkbox is a selection: it is announced as a checkbox, and Enter does nothing. Pick the one that matches the question the column asks. "Featured" is a setting; "Done" is a selection.
 
 ```php
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
@@ -206,7 +206,7 @@ class ProjectReviewerOptionsController extends Controller
 }
 ```
 
-The cell requests `GET {url}?search=` once each time it opens. `editOptions()` filters on the label, case insensitively. The list a reader is offered and the list the server accepts come from the one closure, so they cannot drift apart.
+The cell requests `GET {url}?search=` the first time it opens, and again for each term typed into a searchable cell. `editOptions()` filters on the label, case insensitively. The list a reader is offered and the list the server accepts come from the one closure, so they cannot drift apart.
 
 A table-wide array cannot use `optionsUrl()`, because that list is sent once already, and a url without `{key}` would give every row the same options. Both throw.
 
@@ -220,11 +220,10 @@ use Oriel\Oriel\Schema\Columns\SelectColumn;
 SelectColumn::make('country')
     ->options(['lk' => 'Sri Lanka', 'in' => 'India', 'nl' => 'Netherlands'])
     ->searchableOptions()
-    ->optionsSearchDebounce(250)
     ->updateStateUsing('/members/{key}/cell', 'patch')
 ```
 
-Where the search runs follows from the option source. A column with `optionsUrl()` sends the term to that route. A column whose options are already in the page filters them in the browser, with no request. `optionsSearchDebounce()` sets the wait before a term is sent, in milliseconds. The default is 1000, and the method throws without `searchableOptions()`.
+Where the search runs follows from the option source. A column with `optionsUrl()` sends the term to that route. A column whose options are already in the page filters them in the browser, with no request. `optionsSearchDebounce()` sets the wait before a term is sent to `optionsUrl()`, in milliseconds. The default is 1000, and a column with it but no `searchableOptions()` throws.
 
 ### Creating an option from a cell
 
@@ -315,7 +314,7 @@ SelectColumn::make('colour')
   <img className="hidden dark:block" src="/images/tables/columns/editable/native-dark.png" alt="Select column drawn as the browser's native select" />
 </Frame>
 
-A native select cannot fetch options, so it throws beside `optionsUrl()`. It also throws beside `position()` and `wrapOptionLabels(false)`, because the browser places and wraps its own list. `searchableOptions()` wins over `native()`, since a native select has no filter input.
+A native select cannot fetch options, so it throws beside `optionsUrl()`. It also throws beside `position()`, `wrapOptionLabels(false)` and `optionsLimit()`, because the browser places, wraps and lists its own options. `searchableOptions()` wins over `native()`, since a native select has no filter input.
 
 ### Positioning and limiting the list
 
@@ -334,7 +333,7 @@ SelectColumn::make('priority')
 
 ### Taking options from a relationship
 
-`optionsRelationship()` takes the options from a `BelongsTo` relationship on the table's model. Pass the relationship name, the title attribute and, optionally, a closure that scopes the related query. The cell writes the related record's key, so the column is the foreign key.
+`optionsRelationship()` takes the options from a `BelongsTo` relationship on the table's model. Pass the relationship name, the title attribute (which you may omit when `getOptionLabelFromRecordUsing()` labels the records) and, optionally, a closure that scopes the related query. The cell writes the related record's key, so the column is the foreign key.
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -373,9 +372,9 @@ Route::get('projects/owner-options', function (Request $request) {
 });
 ```
 
-The route answers up to 50 options unless you set `optionsLimit()`, and a `%` or `_` in the term matches itself. Use `searchableOptions(['name', 'email'])` to search several columns, where a dot reaches into a relationship. Call `preloadOptions()` to embed the list in the page instead of fetching it. `forceOptionsSearchCaseInsensitive()` compares lowercased text, which is the default on PostgreSQL and off elsewhere.
+The route answers up to 50 options unless you set `optionsLimit()`, and a `%` or `_` in the term matches itself. Use `searchableOptions(['name', 'email'])` to search several columns, where a dot reaches into a relationship. Call `preloadOptions()` to embed the list, up to the same limit, in the page instead of fetching it. `forceOptionsSearchCaseInsensitive()` compares lowercased text, which is the default on PostgreSQL and off elsewhere.
 
-These combinations throw, each with a message naming the fix: `options()` beside `optionsRelationship()`, a searchable relationship column with neither `optionsUrl()` nor `preloadOptions()`, `preloadOptions()` beside `optionsUrl()`, and `preloadOptions()` or `forceOptionsSearchCaseInsensitive()` on a column that runs no relationship search.
+These combinations throw, each with a message naming the fix: `options()` beside `optionsRelationship()`; `preloadOptions()`, `searchableOptions([...])` or `forceOptionsSearchCaseInsensitive()` without `optionsRelationship()`; a searchable relationship column with neither `optionsUrl()` nor `preloadOptions()`; `preloadOptions()` beside `optionsUrl()`; and `searchableOptions([...])` or `forceOptionsSearchCaseInsensitive()` without `optionsUrl()`.
 
 ### Changing the messages
 
@@ -468,9 +467,9 @@ class ProjectCellController extends Controller
 3. For a select column, a value outside the options declared for that row.
 4. A value the column's rules reject.
 
-The first two refusals look identical to the caller, because both mean the column may not be written. Pass `null` for the record only when every editable select in the table has table-wide options or takes them from a relationship. A per-row column reached with `null` throws, because falling back to a wider list would let a row accept another row's values.
+The first two refusals look identical to the caller, because both mean the column may not be written. Pass `null` for the record only when every editable select in the table has table-wide options or takes them from a relationship. A `disableOptionWhen()` closure makes a column per-row too. A per-row column reached with `null` throws, because falling back to a wider list would let a row accept another row's values.
 
-Answer a successful edit with `200` and the column's re-serialized cell under `cell`. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name.
+Answer a successful edit with `200` and the column's re-serialized cell under `cell`. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name, or by `column` when the column may not be written.
 
 ### Authorizing the write
 
@@ -525,7 +524,7 @@ A hook on a column with no `updateStateUsing()` throws when the table serializes
 
 ### Reporting an outcome to the reader
 
-The cell updates as soon as the reader acts. When the server rejects the edit, the cell returns to its previous value and a toast shows the first validation message. Two quick edits to the same cell settle on the second.
+The cell updates as soon as the reader acts. When the server rejects the edit, the cell returns to its previous value and a toast shows the first validation message. The cell is inert while its edit is in flight.
 
 An expired session (a `419` or `401`) rolls the cell back and tells the reader to reload the page. A `429` rolls it back and tells the reader to wait. Neither is retried, and rate limiting the route is up to you.
 
@@ -538,7 +537,7 @@ To show your own toast, return the notification inline under an `oriel` key, as 
 These apply to `ToggleColumn`, `CheckboxColumn`, `SelectColumn` and `TextInputColumn`.
 
 - `updateStateUsing(string $url, string $method = 'post')` Route the edit posts to, with `post`, `put` or `patch`. The column is read-only without it.
-- `name(string $name)` Name of the hidden input a control adds inside a form.
+- `name(string $name)` Name of the hidden input a toggle or checkbox adds inside a form.
 - `disabled(Closure|bool $condition = true)` Block editing without hiding the value.
 - `rules(array $rules)` Validation rules, enforced by `validateEdit()`.
 - `validationMessages(array $messages)` Messages that replace the default ones.

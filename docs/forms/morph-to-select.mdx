@@ -27,8 +27,8 @@ MorphToSelect::make('assignable')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/morph-to-select/plain.png" alt="Morph-to select labelled Assigned to with Person and Team buttons above a record select" />
-  <img className="hidden dark:block" src="/images/forms/morph-to-select/plain-dark.png" alt="Morph-to select labelled Assigned to with Person and Team buttons above a record select" />
+  <img className="block dark:hidden" src="/images/forms/morph-to-select/plain.png" alt="Morph-to select labelled Assigned to with Person and Team buttons beside a record select" />
+  <img className="hidden dark:block" src="/images/forms/morph-to-select/plain-dark.png" alt="Morph-to select labelled Assigned to with Person and Team buttons beside a record select" />
 </Frame>
 
 The argument to `make()` is the name of the `morphTo` relation, not a field name. The field writes two columns, `assignable_type` and `assignable_id`, and derives both names from it. Here the Person kind searches its records on the server as the user types, and the Team kind carries its few records with the page.
@@ -96,8 +96,8 @@ MorphToSelect::make('assignable')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/morph-to-select/no-kind.png" alt="Morph-to select labelled Assigned to with an empty kind select above a disabled record select" />
-  <img className="hidden dark:block" src="/images/forms/morph-to-select/no-kind-dark.png" alt="Morph-to select labelled Assigned to with an empty kind select above a disabled record select" />
+  <img className="block dark:hidden" src="/images/forms/morph-to-select/no-kind.png" alt="Morph-to select labelled Assigned to with an empty kind select beside a disabled record select" />
+  <img className="hidden dark:block" src="/images/forms/morph-to-select/no-kind-dark.png" alt="Morph-to select labelled Assigned to with an empty kind select beside a disabled record select" />
 </Frame>
 
 ### Pinning the stored alias
@@ -124,7 +124,7 @@ Form::make('/tasks/1')
 
 ## Naming the columns
 
-`MorphToSelect::make('assignable')` writes `assignable_type` and `assignable_id`, Eloquent's default names. Your form request validates them as two ordinary keys. Write the `Rule::in()` for the type column yourself, so only the kinds you offer can be stored. It lists the stored aliases, which are class names unless you use a morph map.
+`MorphToSelect::make('assignable')` writes `assignable_type` and `assignable_id`, Eloquent's default names. Your form request validates them as two ordinary keys. A request that composes its rules from the schema derives the type column's `in` rule from your types. In a hand-written request, write the `Rule::in()` yourself, listing the stored aliases, which are class names unless you use a morph map.
 
 ```php
 use App\Models\Team;
@@ -217,7 +217,7 @@ A type that declares `options()` carries its records with the page. A type that 
 
 When the picker is `searchable()`, a model type is searched on the server as the user types, so a kind with thousands of records adds nothing to the page. The search matches the columns in `searchColumns()`, or the title attribute when you name none, and treats `%` and `_` as ordinary characters. It returns at most `optionsLimit()` records, 50 unless you say otherwise.
 
-The options route that serves the search exists on resources and relation managers. On a form in a page, give a searchable picker types that use `options()`, or leave it unsearchable. A model type on an unsearchable picker carries its first `optionsLimit()` records with the page.
+The options route that serves the search exists on resources and relation managers. On a form in a page, a searchable picker with a model type throws, so give it types that use `options()`, or leave it unsearchable. A model type on an unsearchable picker carries its first `optionsLimit()` records with the page.
 
 ### Scoping the records
 
@@ -269,11 +269,11 @@ MorphToSelect::make('assignable')
 
 ### Showing the stored record
 
-An edit screen shows the label of the stored record even when no search listed it. The label comes from the type's own query, so a stored record your scope now excludes shows as its raw key rather than its label. You may replace that lookup using `getOptionLabelUsing()`, which receives the key as `$value`, as in the example above.
+An edit screen shows the label of the stored record even when no search listed it. The label comes from the type's own query, so a stored record your scope now excludes shows as its raw key rather than its label. You may replace that lookup using `getOptionLabelUsing()`, which receives the key as `$value`, as in the example above, where a search closure leaves no query to read.
 
 ### Validating the record
 
-For a type that reads its model, the record select validates against the type's query, with `modifyOptionsQueryUsing()` applied, rather than against a fixed list. A type with `options()` validates against its options, and with no kind chosen only an empty record passes. The type column still needs the rule in your form request.
+For a type that reads its model, the record select validates against the type's query, with `modifyOptionsQueryUsing()` applied, rather than against a fixed list. A type with `options()` validates against its options, and with no kind chosen only an empty record passes.
 
 ### Matching case in the search
 
@@ -301,7 +301,7 @@ MorphToSelect::make('assignable')
 
 You may change the kind select with `modifyTypeSelectUsing()` and the record select with `modifyKeySelectUsing()`. Each receives the control and returns it. The kind control is `$select`, or `$toggleButtons` when the kind is drawn as buttons, and the record control is `$select`.
 
-Both run once, when the field is built, before any form state exists, so they cannot read `$get`.
+Both run as the field is built, possibly more than once, before any form state exists, so they cannot read `$get`.
 
 ```php
 use App\Models\Team;
@@ -326,8 +326,8 @@ MorphToSelect::make('assignable')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/morph-to-select/locked-kind.png" alt="Morph-to select on an edit page with the kind select disabled above a record select" />
-  <img className="hidden dark:block" src="/images/forms/morph-to-select/locked-kind-dark.png" alt="Morph-to select on an edit page with the kind select disabled above a record select" />
+  <img className="block dark:hidden" src="/images/forms/morph-to-select/locked-kind.png" alt="Morph-to select on an edit page with the kind select disabled beside a record select" />
+  <img className="hidden dark:block" src="/images/forms/morph-to-select/locked-kind-dark.png" alt="Morph-to select on an edit page with the kind select disabled beside a record select" />
 </Frame>
 
 The example locks the kind once a record exists. The record select keeps searching the kind that was stored.

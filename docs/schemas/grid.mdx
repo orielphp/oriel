@@ -154,7 +154,7 @@ Column counts and spans run from 1 to 12. Orders and starts run from 1 to 12 or 
 
 ## Deferring the loading of content
 
-You may withhold a grid's children until it scrolls into view using `deferLoading()`. The grid renders at once and its content arrives in a follow up request. If that request fails, leaving the viewport and returning tries again.
+You may withhold a grid's children until it scrolls into view using `deferLoading()`. The grid renders at once and its content arrives in a follow up request. If that request fails, leaving the viewport and returning tries again. Some placements refuse it; [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them.
 
 ```php
 use Oriel\Oriel\Schema\Components\Grid;

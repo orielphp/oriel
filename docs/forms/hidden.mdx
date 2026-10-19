@@ -3,7 +3,7 @@ title: "Hidden"
 description: "A field with no visible control that carries a value through the form, such as a parent record id or a signed token."
 ---
 
-The hidden field carries a value through a form with nothing on screen. The value still lives in form state, submits with the form and validates like any other field, which makes it the right choice for something the user should neither see nor edit, such as a parent record id or a signed token.
+The hidden field carries a value through a form with nothing on screen. The value still lives in form state, submits with the form and validates like any other field, which makes it the right choice for a value the user has no reason to see or edit, such as a parent record id or a signed token. The user can still read and change it in the browser, so validate it on the server.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Hidden;

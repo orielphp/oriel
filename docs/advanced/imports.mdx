@@ -67,7 +67,7 @@ A row passes through six steps: it is remapped from the file's headers to your c
 
 ## Choosing the record a row writes
 
-`resolveRecord()` decides which record a row writes. Return a new model to create one, find an existing one to update it, or return `null` to skip the row.
+`resolveRecord()` decides which record a row writes. Return a new model to create one, find an existing one to update it, or return `null` to skip the row, which still counts toward `successful_rows`.
 
 ```php
 use App\Models\Project;

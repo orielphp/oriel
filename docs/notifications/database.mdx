@@ -301,7 +301,7 @@ Every Inertia visit refreshes a shared prop, so marking notifications as read up
 
 ## Limits of database notifications
 
-- There is no `sendToBroadcast()`. Use Laravel's own broadcast channel if you need pushed notifications; it writes to the same table.
+- There is no `sendToBroadcast()`. Use Laravel's own broadcast channel if you need pushed notifications.
 - A stored notification cannot carry actions. Declare actions on the reader table.
 - The reader does not poll. It shows what was there when the page rendered, and refreshes when the reader navigates or reloads.
 

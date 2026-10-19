@@ -88,7 +88,7 @@ Select::make('billing_period')
   <img className="hidden dark:block" src="/images/advanced/reactivity/disabled-dark.png" alt="Billing period select disabled, with helper text saying a company account is billed annually" />
 </Frame>
 
-A disabled field is left out of the saved data, unlike a hidden field, which submits nothing at all. Call `dehydrated()` on it to write its posted value anyway.
+A disabled field is [left out of `validated()`](/forms/validation#excluding-fields-from-validation) when your form request composes its rules, unless you also call `dehydrated()`.
 
 ## Computing one field from another
 

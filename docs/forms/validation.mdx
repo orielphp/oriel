@@ -109,6 +109,7 @@ Form::make('/account')->schema([
         ->required(),
     TextInput::make('company_name')
         ->label('Company name')
+        ->required()
         ->maxLength(255)
         ->rules(['string'])
         ->validationMessages(['required' => 'Name the company.']),
@@ -139,7 +140,7 @@ Some fields derive an `exclude` rule instead of their own rules, which drops the
 
 The server decides this from the values that were posted, never from what the browser claims was visible. A `required()` field that is not on screen can never fail with an error the user cannot see. Sibling rules still read an excluded field's posted value, which is how `confirmed` works against `password_confirmation` above.
 
-A disabled field, or one marked `dehydrated(false)`, posts a value the form did not let the user write. Conditions that read such a field see its default value instead of the posted one.
+A disabled field, or one marked `dehydrated(false)`, posts a value the form did not let the user write. Conditions that read such a field see the record's value, or its default when there is none, instead of the posted one.
 
 Composition widens `validated()`. The derived rules name every field in the schema, so a request that mass assigns `validated()` writes every schema field. Narrow it with `dehydrated(false)` on the field, or with an `ownRules()` entry of `['exclude']` for the key.
 
@@ -204,8 +205,8 @@ class ContactController
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/validation/errors.png" alt="Contact form showing validation errors under four fields" />
-  <img className="hidden dark:block" src="/images/forms/validation/errors-dark.png" alt="Contact form showing validation errors under four fields" />
+  <img className="block dark:hidden" src="/images/forms/validation/errors.png" alt="Contact form showing a required error under the Your name and Email address fields" />
+  <img className="hidden dark:block" src="/images/forms/validation/errors-dark.png" alt="Contact form showing a required error under the Your name and Email address fields" />
 </Frame>
 
 Errors return through Inertia's error bag keyed by field name. Because a field's name is also its rule key, nothing maps one to the other.
@@ -214,7 +215,7 @@ Editing a field clears its own message right away, along with any child messages
 
 ## Validating live
 
-You may validate a field before the form is submitted using `live()`. `live(onBlur: true)` validates when the user leaves the field, and `live(debounce: 500)` validates once typing pauses. Both avoid an error appearing halfway through an email address.
+You may validate a field before the form is submitted using `live()`. A text field validates when the user leaves it, so an error never appears halfway through an email address. `onBlur` and `debounce` only change when the form's conditions are re-evaluated, as [reactivity](/advanced/reactivity#choosing-when-a-field-reacts) describes.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -229,7 +230,7 @@ TextInput::make('email')
 Live validation runs through Laravel Precognition. A precognitive request returns after validation and never reaches your controller.
 
 <Warning>
-Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it the form still submits and validates normally, but fields do not validate live.
+Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it a live field's validation request reaches your controller as an ordinary submission.
 </Warning>
 
 ```php
@@ -283,8 +284,6 @@ A failure on the second row comes back as `line_items.1.description`. The messag
 
 A composing request derives these keys itself. Each row's fields are validated against that row's own values, so a field hidden by its row's condition is excluded for that row alone. Rows past `maxItems()` are not validated, and the repeater's own `max:` rule reports the excess. A builder also requires each block's `type` to name a declared block. In the messages, a failing field reads as its label, not its row, so the third row reads "The hours field is required."
 
-Inside a wizard step, send the repeater's row patterns explicitly, as described on the repeater page.
-
 ## Validating uploads
 
 The value of an upload field is a token your own upload endpoint issued after storing the file, not the file itself. The endpoint validates the file. Your form request validates the token with the `SignedUpload` rule.
@@ -318,7 +317,7 @@ Compound field errors count too: a failure keyed `skills.1` reveals the tab hold
 
 ## Validating wizard steps
 
-A wizard checks each step through the same form request. Next sends a validate only request to the form's action, Laravel keeps only the rules for that step's fields, and the wizard advances when the step is clean. Your controller does not run, and the rules that gate a step are the ones that run on the final submit.
+A wizard checks each step through the same form request. Next sends a validate only request to the form's action, which needs the `HandlePrecognitiveRequests` middleware described above. Laravel keeps only the rules for that step's fields, the wizard advances when the step is clean, and your controller does not run. The rules that gate a step are the ones that run on the final submit.
 
 Put a rule that spans two steps on the later field. The validator sees the whole payload, so `different:contact_email` on a field in step three compares against step one's value. The same rule on step one would run while the field it names is still empty.
 

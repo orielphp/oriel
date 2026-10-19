@@ -118,7 +118,7 @@ class ContractRequest extends FormRequest
 
 ## Storing the claimed file
 
-The token is not a path. Claiming it moves the file out of the temporary store and returns the path to save on your record. Do it wherever you handle the submit. On a resource, `mutateFormDataBeforeSave()` is the natural place.
+The token is not a path. Claiming it moves the file out of the temporary store and returns the path to save on your record. Do it wherever you handle the submit. On a resource, that is `mutateFormDataBeforeCreate()` for the create page and `mutateFormDataBeforeSave()` for the edit page.
 
 ```php
 namespace App\Resources;
@@ -195,17 +195,17 @@ FileUpload::make('brief')
     ->maxSize(2048)
 ```
 
-These limits narrow the file picker and refuse a file in the browser before any request is made. That is a courtesy to the reader, not enforcement. Your upload endpoint must apply the same limits.
+The type limits narrow the file picker, and all of them refuse a file in the browser before any request is made. That is a courtesy to the reader, not enforcement. Your upload endpoint must apply the same limits.
 
 ## Previewing, opening and downloading files
 
-An image shows a thumbnail while it uploads and when it is loaded from a record. Turn the thumbnail off with `previewable(false)`. `openable()` and `downloadable()` add a link to each file. A file that is an SVG or an HTML page never gets the open link, because a public disk would serve it from your origin.
+An image shows a thumbnail while it uploads and when it is loaded from a record. Turn the thumbnail off with `previewable(false)`. `openable()` and `downloadable()` add a link to each file that has a URL: a stored file shown through `disk()` or `files()`, or an image picked on the page. SVG, HTML and other XML files, and files of unknown type, never get the open link, because a public disk would serve them from your origin.
 
 Settled files can be removed. `deletable(false)` hides the remove control, and a file still uploading can always be cancelled. `pasteable()` lets the reader paste an image from the clipboard while focus is in the field. It is on by default and turned off with `pasteable(false)`. `placeholder()` replaces the main line of the drop zone.
 
 ### Choosing a panel layout
 
-`panelLayout()` takes `integrated`, `compact`, `circle`, `compact circle` or `grid`. The default is `compact`. A grid draws each file as a tile, 1:1 unless you set `itemPanelAspectRatio()`. `panelAspectRatio()` and `itemPanelAspectRatio()` take a ratio written `1:1` or `1/1`, and the item one also takes a number. `imagePreviewHeight()` takes a CSS length such as `120px` or `8rem`. A length or ratio in any other shape throws when the form is built.
+`panelLayout()` takes `integrated`, `compact`, `circle`, `compact circle` or `grid`. The default is `compact`. A grid draws each file as a tile, 1:1 unless you set `itemPanelAspectRatio()`. `panelAspectRatio()` and `itemPanelAspectRatio()` take a ratio written `1:1` or `1/1`, and the item one also takes a number. `imagePreviewHeight()` takes a length in `px`, `rem`, `em`, `vh` or `%`, such as `120px`, and applies to the `compact` and `integrated` layouts. A length or ratio in any other shape throws when the form is built.
 
 ### Reordering files
 
@@ -232,13 +232,13 @@ FileUpload::make('photos')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/file-upload/photos.png" alt="File upload for photos in a grid layout with a drop zone and helper text" />
-  <img className="hidden dark:block" src="/images/forms/file-upload/photos-dark.png" alt="File upload for photos in a grid layout with a drop zone and helper text" />
+  <img className="block dark:hidden" src="/images/forms/file-upload/photos.png" alt="File upload for photos with a drop zone and helper text" />
+  <img className="hidden dark:block" src="/images/forms/file-upload/photos-dark.png" alt="File upload for photos with a drop zone and helper text" />
 </Frame>
 
 ## Uploading an avatar
 
-`avatar()` sets up a profile picture: it accepts images, crops them to a square, resizes them to 500 by 500 pixels without enlarging a smaller image, and draws the field as a circle. Combine it with `imageEditor()` and `circleCropper()` to let the reader adjust the crop.
+`avatar()` sets up a profile picture: it accepts images, crops them to a square, resizes them to 500 by 500 pixels without enlarging a smaller image, and draws the field as a circle. Combine it with `imageEditor()` to let the reader adjust the crop, and `circleCropper()` to save the edit masked to a circle as a PNG.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -265,7 +265,7 @@ These options run in the browser before the upload, so the endpoint still valida
 
 `imageAspectRatio()` takes one ratio written `16:9` or `16/9`, or a list of them. An image that does not match is refused with a message beside it, unless the field crops or opens the editor. `automaticallyCropImagesToAspectRatio()` crops to the first ratio and throws when there is none.
 
-`automaticallyResizeImagesMode()` takes `cover`, `contain` or `force`. `automaticallyResizeImagesToWidth()` and `automaticallyResizeImagesToHeight()` take whole numbers of pixels. `automaticallyUpscaleImagesWhenResizing()` and `orientImagesFromExif()` are on by default and turned off with `false`.
+`automaticallyResizeImagesMode()` takes `cover`, `contain` or `force`. `automaticallyResizeImagesToWidth()` and `automaticallyResizeImagesToHeight()` take whole numbers of pixels and need a mode. `automaticallyUpscaleImagesWhenResizing()` and `orientImagesFromExif()` are on by default, act only while an image is cropped or resized, and are turned off with `false`. SVG and GIF files are never cropped or resized.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -284,7 +284,7 @@ FileUpload::make('cover')
 
 `imageEditor()` adds an Edit button to each image. It opens a dialog that crops, rotates, flips and zooms the image, then uploads the result as a new file through the same endpoint, so the edited file is validated like any other.
 
-`imageEditorAspectRatioOptions()` lists the ratios the dialog offers, with `null` meaning no fixed ratio. The dialog offers a choice only when two or more ratios end up on the list, counting the ratio of an automatic crop. `imageEditorMode()` takes 1, 2 or 3, the cropper's view modes. `imageEditorEmptyFillColor()` fills any area the image does not cover, and takes a hex, `rgb()`, `hsl()` or lowercase named color. `imageEditorViewportWidth()` and `imageEditorViewportHeight()` size the cropping area, though a resize target or crop ratio on the field takes precedence.
+`imageEditorAspectRatioOptions()` lists the ratios the dialog offers, with `null` meaning no fixed ratio. The dialog offers a choice only when two or more ratios end up on the list, counting the ratio of an automatic crop. `imageEditorMode()` takes 1, 2 or 3, the cropper's view modes. `imageEditorEmptyFillColor()` fills any area the image does not cover, and takes a hex, `rgb()`, `hsl()` or lowercase named color. Together, `imageEditorViewportWidth()` and `imageEditorViewportHeight()` set the crop box's starting aspect ratio, and one alone does nothing. A resize target or crop ratio on the field takes precedence.
 
 ### Opening the editor for the wrong shape
 
@@ -326,7 +326,7 @@ FileUpload::make('logo')
 
 ## Handling the security of upload tokens
 
-A token is signed, so it cannot be forged or edited. It is bound to its field, so a token issued for `avatar` does not claim into `attachments`. It stops being claimable when `ttl` passes. It is not tied to the user who received it, so anyone holding a token can claim it within that time. Keep tokens out of logs and URLs, and put your authorization on the routes that mint and consume them.
+A token is signed, so it cannot be forged or edited. It is bound to its field, so a token issued for `avatar` does not claim into `attachments`. A fresh upload's token stops being claimable when `ttl` passes, and the token for a file the record already holds never expires. It is not tied to the user who received it, so anyone holding a token can claim it within that time. Keep tokens out of logs and URLs, and put your authorization on the routes that mint and consume them.
 
 ## Using options that are not supported
 
@@ -368,14 +368,14 @@ Setters that choose where and under what name a file is stored throw when called
 - `automaticallyUpscaleImagesWhenResizing(bool|Closure $condition = true)` Enlarge small images when resizing. On by default.
 - `orientImagesFromExif(bool|Closure $condition = true)` Rotate images by their EXIF orientation. On by default.
 - `imageEditor(bool|Closure $condition = true)` Add the Edit button and dialog.
-- `circleCropper(bool|Closure $condition = true)` Draw a circular crop guide.
+- `circleCropper(bool|Closure $condition = true)` Save edited images masked to a circle, as a PNG.
 - `editableSvgs(bool|Closure $condition = true)` Allow editing SVGs. On by default.
 - `confirmSvgEditing(bool|Closure $condition = true)` Ask before saving an edited SVG as a PNG.
 - `automaticallyOpenImageEditorForAspectRatio(bool|Closure $condition = true)` Open the editor for an image of the wrong shape.
 - `imageEditorAspectRatioOptions(array|Closure $ratios)` Ratios the dialog offers, with `null` for none.
 - `imageEditorMode(int $mode)` Cropper view mode: 1, 2 or 3.
 - `imageEditorEmptyFillColor(string|Closure|null $color)` Color for areas the image does not cover.
-- `imageEditorViewportWidth(int|Closure|null $width)` Width of the cropping area.
-- `imageEditorViewportHeight(int|Closure|null $height)` Height of the cropping area.
+- `imageEditorViewportWidth(int|Closure|null $width)` Width part of the crop box's starting aspect ratio.
+- `imageEditorViewportHeight(int|Closure|null $height)` Height part of the crop box's starting aspect ratio.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

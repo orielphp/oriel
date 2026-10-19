@@ -46,11 +46,11 @@ ActionGroup::make([
     ->label('More actions')
 ```
 
-A group has no icon option, and `hiddenLabel()` on one throws. Keep the ellipsis by leaving the label off, and name it with a tooltip.
+A group has no icon option, and `hiddenLabel()` on one throws. Keep the ellipsis by leaving the label off, and add a hover hint with `tooltip()`.
 
 ## Adding a tooltip
 
-`tooltip()` puts a hint on the trigger, shown on hover and on focus. It earns its place most on the unlabeled ellipsis, since it says what the menu holds without spending the width a label would.
+`tooltip()` puts a hint on the trigger, shown on hover. It earns its place most on the unlabeled ellipsis, since it says what the menu holds without spending the width a label would.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -94,15 +94,15 @@ Table::make('users')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/actions/groups/button-group.png" alt="Table header with an Invite member button joined to a Workspace menu button" />
-  <img className="hidden dark:block" src="/images/actions/groups/button-group-dark.png" alt="Table header with an Invite member button joined to a Workspace menu button" />
+  <img className="block dark:hidden" src="/images/actions/groups/button-group.png" alt="Table header with an Invite member button followed by a Workspace menu trigger" />
+  <img className="hidden dark:block" src="/images/actions/groups/button-group-dark.png" alt="Table header with an Invite member button followed by a Workspace menu trigger" />
 </Frame>
 
 ## Placing and sizing the menu
 
 `dropdownPlacement()` says where the menu opens: a side (`top`, `right`, `bottom` or `left`), optionally followed by `-start` or `-end`. `top`, `bottom-end` and `left-start` are all valid, and a bare side centers the menu on it. An unknown value throws as you build it.
 
-`dropdownAutoPlacement()` lets the menu pick another side when the one you asked for would run off the screen. `dropdownOffset()` sets the gap in pixels between the trigger and the menu and rejects a negative number. `dropdownWidth()` takes a `Width` case, and `dropdownMaxHeight()` caps the height with a CSS length, past which the menu scrolls. Without a width the menu sizes itself to its longest item.
+`dropdownAutoPlacement()` lets the menu pick another side when the one you asked for would run off the screen. Call it after `dropdownPlacement()`, which turns it off. `dropdownOffset()` sets the gap in pixels between the trigger and the menu and rejects a negative number. `dropdownWidth()` takes a `Width` case, and `dropdownMaxHeight()` caps the height with a CSS length, past which the menu scrolls. Without a width the menu sizes itself to its longest item.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -110,10 +110,7 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Enums\Width;
 
 ActionGroup::make([
-    Action::make('Export CSV')
-        ->url('/oriel-users?export=csv')
-        ->badge(53)
-        ->badgeColor('info'),
+    Action::make('Export CSV')->url('/oriel-users?export=csv'),
     Action::make('Billing')->url('/settings/profile'),
 ])
     ->label('Workspace')
@@ -126,8 +123,8 @@ ActionGroup::make([
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/actions/groups/placement.png" alt="Workspace menu open below its trigger listing Export CSV with a badge reading 53 and Billing" />
-  <img className="hidden dark:block" src="/images/actions/groups/placement-dark.png" alt="Workspace menu open below its trigger listing Export CSV with a badge reading 53 and Billing" />
+  <img className="block dark:hidden" src="/images/actions/groups/placement.png" alt="Workspace menu open below its trigger listing Export CSV and Billing" />
+  <img className="hidden dark:block" src="/images/actions/groups/placement-dark.png" alt="Workspace menu open below its trigger listing Export CSV and Billing" />
 </Frame>
 
 ## Nesting a group as a submenu

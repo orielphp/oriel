@@ -38,7 +38,7 @@ Table::make('users')
 
 ## Letting a reader hide a column
 
-Mark a column `toggleable()` to list it in the manager. A button at the end of the table toolbar opens the list, with one checkbox per toggleable column. A table with no toggleable column has no button.
+Mark a column `toggleable()` to list it in the manager. A button at the end of the table toolbar opens the list, with one checkbox per toggleable column. A table with neither a toggleable column nor `reorderableColumns()` has no button.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -47,7 +47,7 @@ TextColumn::make('email')
     ->toggleable()
 ```
 
-To start a column hidden, pass `isToggledHiddenByDefault: true` or call `toggledHiddenByDefault()`. The column stays out of the table and its header until the reader ticks it in the manager.
+To start a column hidden, pass `isToggledHiddenByDefault: true`, or call `toggledHiddenByDefault()` after `toggleable()`. The column stays out of the table and its header until the reader ticks it in the manager.
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -154,9 +154,12 @@ Table::make('projects')
             ->label('Owner')
             ->sortable()
             ->toggleable(isToggledHiddenByDefault: true),
+        TextColumn::make('tasks_count')
+            ->label('Tasks')
+            ->toggleable(isToggledHiddenByDefault: true),
     ])
     ->records([
-        ['_key' => '1', 'name' => 'Apollo', 'due_date' => '2026-12-01', 'owner' => ['name' => 'Ada Lovelace']],
+        ['_key' => '1', 'name' => 'Apollo', 'due_date' => '2026-12-01', 'owner' => ['name' => 'Ada Lovelace'], 'tasks_count' => 4],
     ])
     ->columnManagerLayout(ColumnManagerLayout::Modal)
     ->columnManagerColumns(2)
@@ -171,7 +174,7 @@ Table::make('projects')
 
 ## Renaming the trigger
 
-`columnManagerTriggerAction()` receives the trigger, an icon button labelled "Columns", and returns it changed. It honours `label()`, which names the button for screen readers and titles the modal, and `icon()`, which takes a [Lucide](https://lucide.dev/icons) icon name. A closure that returns anything other than the trigger it was given throws as you build the table.
+`columnManagerTriggerAction()` receives the trigger, an icon button labelled "Columns", and returns it changed. It honours `label()`, which names the button for screen readers and titles the modal, and `icon()`, which takes an [icon name](/tables/columns/icon#using-icon-names). A closure that returns anything other than the trigger it was given throws as you build the table.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;

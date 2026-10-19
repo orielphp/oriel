@@ -112,7 +112,7 @@ A page has no header of its own. The row at the top of `content()` above holds t
 
 ## Laying out the grid
 
-A grid of stats takes one column per tile from the `lg` breakpoint up and a single column below it, so it stacks on a phone. Put a chart in the same grid beside the tiles, or below the grid for a full width chart. `columnSpan()` and `columnSpanFull()` widen a child. [The grid page](/schemas/grid) covers breakpoints and spans.
+`Grid::make(3)` takes three columns from the `lg` breakpoint up and a single column below it, so a row of stats stacks on a phone. Put a chart in the same grid beside the tiles, or below the grid for a full width chart. `columnSpan()` and `columnSpanFull()` widen a child. [The grid page](/schemas/grid) covers breakpoints and spans.
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -249,7 +249,7 @@ Stat::make('Imported rows', 1284)
 
 ### Understanding the interval
 
-A region that keeps answering successfully lengthens its own interval, one step per run of four successes, to at most four times the one you declared. It returns to the declared interval on the first error and when the reader comes back to the tab. The interval you declare is therefore the shortest gap between fetches, not a promise of how often one happens. For a steadier cadence, declare a shorter interval.
+A region that keeps answering successfully lengthens its own interval, one step per run of four successes, to at most four times the one you declared. The lengthening resets when the reader comes back to the tab, and an error replaces it with the backoff above. The interval you declare is therefore the shortest gap between fetches, not a promise of how often one happens. For a steadier cadence, declare a shorter interval.
 
 ## Deferring slow stats
 

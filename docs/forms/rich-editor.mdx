@@ -58,6 +58,7 @@ RichEditor::make('body')
         ['table', 'attachFiles'],
         ['undo', 'redo'],
     ])
+    ->fileAttachmentsUsing('/projects/1/rich/attachments')
 ```
 
 <Frame>
@@ -71,7 +72,7 @@ Without `toolbarButtons()`, the toolbar has six groups: formatting (`bold`, `ita
 
 To adjust the default set, use `disableToolbarButtons(['table', 'undo', 'redo'])` and `enableToolbarButtons()`.
 
-`disableAllToolbarButtons()` removes the toolbar. Both methods throw when `toolbarButtons()` was given a closure; leave the buttons out of what the closure returns instead.
+`disableAllToolbarButtons()` removes the toolbar. `disableToolbarButtons()` and `enableToolbarButtons()` throw when `toolbarButtons()` was given a closure; leave the buttons out of what the closure returns instead.
 
 ### Working with tables
 
@@ -85,7 +86,7 @@ These buttons are not in the default toolbar. Name them in `toolbarButtons()` to
 - `highlight` and `small` are marks, stored as `<mark>` and `<small>`.
 - `lead` wraps paragraphs in an introduction block, stored as `<div class="oriel-lead">`.
 - `details` wraps the selection in a collapsible block, stored as a native `<details>` element. Pressing it inside one removes the block.
-- `grid` opens a panel that inserts a column layout: two to five equal columns, or two columns of different widths, and the breakpoint from which they sit side by side. Below the breakpoint the columns stack, and `default` keeps them side by side at every width. `gridDelete` removes the layout the caret is in.
+- `grid` opens a panel that inserts a column layout: two to twelve equal columns, or two columns of different widths, and the breakpoint from which they sit side by side. Below the breakpoint the columns stack, and `default` keeps them side by side at every width. `gridDelete` removes the layout the caret is in.
 
 ## Coloring text
 
@@ -106,9 +107,9 @@ RichEditor::make('body')
 
 Each key is the name the editor stores. You may also key a plain color to its label, such as `['#ef4444' => 'Red']`. Use `customTextColors()` to add a color picker beside the swatches.
 
-A color is a hex value, a keyword, or one of `rgb`, `hsl`, `hwb`, `lab`, `lch`, `oklab`, `oklch` or `color` with numeric arguments. Any other value throws when you declare the palette.
+A color is a hex value, a keyword, or one of `rgb`, `rgba`, `hsl`, `hsla`, `hwb`, `lab`, `lch`, `oklab`, `oklch` or `color` with numeric arguments. Any other value throws.
 
-The content stores the color's name, and the display side looks it up again, so pass the same palette to `html()` where you display the content. Without it the defaults apply. A mail or a PDF has no dark mode, so it uses the light shade.
+The content stores the color's name, and the display side looks it up again, so pass the same palette to `html()` where you display the content. Without it the defaults apply. The color rides CSS custom properties, so a mail or a PDF needs its own `.oriel-color { color: var(--color) }` rule.
 
 ## Resizing images and editing alt text
 
@@ -143,7 +144,7 @@ Sticky positioning needs every ancestor to leave overflow visible. A contained [
 
 ## Accepting attachments
 
-You may let users attach files by declaring an endpoint with `fileAttachmentsUsing()`. The editor posts the file to your endpoint, which answers with JSON the editor uses to insert the image at the cursor. Declaring the endpoint turns attachments on and adds the `attachFiles` button. Pass the HTTP method as a second argument (`post` by default), or call `fileAttachments(false)` to turn attachments off.
+You may let users attach files by declaring an endpoint with `fileAttachmentsUsing()`. The editor posts the file to your endpoint, which answers with JSON the editor uses to insert the image at the cursor. Declaring the endpoint turns attachments on and adds the `attachFiles` button to the default toolbar; a toolbar you declare must list it. Pass the HTTP method as a second argument (`post` by default), or call `fileAttachments(false)` to turn attachments off.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
@@ -155,7 +156,7 @@ RichEditor::make('body')
     ->fileAttachmentsMaxSize(2048)
 ```
 
-`fileAttachmentsMaxSize()` is in kilobytes and defaults to 12288. The accepted types default to `image/png`, `image/jpeg`, `image/gif` and `image/webp`. Both narrow the file picker, and your endpoint enforces them again on the server. An empty list of types means no restriction.
+`fileAttachmentsMaxSize()` is in kilobytes and defaults to 12288. The accepted types default to `image/png`, `image/jpeg`, `image/gif` and `image/webp`. The types narrow the file picker, and your endpoint enforces both again on the server. An empty list of types means no restriction.
 
 Your endpoint hands the request to the field. `validateFileAttachment()` checks the file against the declared types and size, and `saveUploadedFileAttachment()` stores it using the disk, directory and visibility you declared and returns the JSON the editor expects.
 
@@ -282,7 +283,7 @@ TextEntry::make('body')
   <img className="hidden dark:block" src="/images/forms/rich-editor/displayed-dark.png" alt="Text entry showing stored rich content with a lead paragraph, colored words, headings, columns and a collapsible block" />
 </Frame>
 
-An allow-list sanitizer keeps only elements the toolbar can produce, so a `script` block, an `onclick` handler or a `javascript:` link comes out dropped or inert. Links may use `http`, `https` and `mailto`, images `http` and `https`, and every link gets `rel="noopener noreferrer"`. A second filter keeps only the classes, styles and `data-` attributes the editor writes, so content cannot reach your page's own utility classes. Neither is configurable, and only the first 20,000 bytes of the stored HTML are read.
+An allow-list sanitizer keeps only safe elements, so a `script` block, an `onclick` handler or a `javascript:` link comes out dropped or inert. Links may use `http`, `https`, `mailto` or a relative URL, images `http`, `https` or a relative URL, and every link gets `rel="noopener noreferrer"`. A second filter keeps only the classes, styles and `data-` attributes the editor writes, so content cannot reach your page's own utility classes. Neither is configurable, and only the first 20,000 bytes of the stored HTML are read.
 
 For your own output, such as a mail or a PDF, `RichContentRenderer` applies the same rules. Its `render()` returns sanitized HTML, and `toText()` returns plain text with merge tags resolved.
 
@@ -394,9 +395,9 @@ The editor stores HTML only, with no JSON document mode. It has no `linkProtocol
 - `default(string|Closure $default)` Initial HTML.
 - `maxLength(int|Closure $length)` Adds a `max:` rule under composition, counted on the HTML.
 - `minLength(int|Closure $length)` Adds a `min:` rule under composition, counted on the HTML.
-- `toolbarButtons(array|Closure|null $buttons)` The toolbar as a list of button groups.
-- `disableToolbarButtons(array $buttons)` Remove buttons from the toolbar.
-- `enableToolbarButtons(array $buttons)` Add buttons back.
+- `toolbarButtons(array|Closure|null $buttons)` The toolbar as a list of button groups, clearing earlier disable and enable calls.
+- `disableToolbarButtons(array $buttons = [])` Remove buttons from the toolbar.
+- `enableToolbarButtons(array $buttons = [])` Add buttons back, as a new last group.
 - `disableAllToolbarButtons(bool $condition = true)` Remove the toolbar.
 - `textColors(array|Closure|null $colors)` The color palette for the `textColor` button.
 - `customTextColors(bool|Closure $condition = true)` Add a color picker beside the swatches.

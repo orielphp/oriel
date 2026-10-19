@@ -126,7 +126,7 @@ Notification::make()
   <img className="hidden dark:block" src="/images/notifications/overview/icon-dark.png" alt="Persistent toast with a circle-alert icon in the info color" />
 </Frame>
 
-The renderer resolves icon names from a registry, so only registered names draw. An unknown name renders no icon rather than failing. Register an icon the renderer does not ship once, where you mount the toaster.
+The renderer resolves icon names from a registry, so only registered names draw. An unknown name is ignored, and a toast with a status keeps its status icon. Register an icon the renderer does not ship once, where you mount the toaster.
 
 ```ts
 import { registerIcons } from '@oriel/vue3';
@@ -239,13 +239,13 @@ Flash lasts one response, not one `send()`. If a client makes two POST requests 
 
 ## Reporting failed background requests
 
-A modal's prefill fetch, a live validating field and an inline cell edit are not page visits. When one fails, the renderer raises a toast of its own for the failures the reader can act on:
+A modal's prefill fetch and a live validating field are not page visits. When one fails, the renderer raises a toast of its own for the failures the reader can act on:
 
 - A 401 or 419 means the session expired, and the toast tells the reader to reload.
 - A 429 means the request was throttled, and the toast tells the reader to wait. Nothing retries automatically.
 - A 403 means the reader may not make the change, and the toast says so.
 
-A validation error, a server error and a dead network are handled by each surface in its own way and raise no toast. Rate limiting is your application's job, because the routes are yours.
+A validation error, a server error and a dead network raise no toast there, and the surface shows its own error state. An [inline cell edit](/tables/columns/editable) toasts every rejected edit the server did not explain with a notification of its own. Rate limiting is your application's job, because the routes are yours.
 
 ## Method reference
 

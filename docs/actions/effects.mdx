@@ -13,7 +13,7 @@ use Oriel\Oriel\Schema\Components\Fields\Radio;
 $step = Action::make('Step one')
     ->action('/setup/one')
     ->modalHeading('What are you setting up?')
-    ->modalDescription('The next step is chosen from this answer.')
+    ->modalDescription('The next step is chosen from this answer, which is why this is a chain rather than a wizard.')
     ->modalSubmitActionLabel('Continue')
     ->schema([
         Radio::make('kind')
@@ -202,4 +202,5 @@ Closing an id that is not on screen does nothing and reports nothing, since the 
 
 ### Sending
 
+- `id(string $id)` Sets the effect's id, random by default. The renderer acts on each id once.
 - `send()` Queues the effect on the session so it rides the next response once.

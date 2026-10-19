@@ -123,13 +123,13 @@ Action::make('Reset demo data')
     ->visible(fn () => config('features.allow_demo_reset', false))
 ```
 
-A table's row actions ask the closure once for the whole table, unless it names `$record`. Then the row asks it for each record; see [row actions](/tables/actions/row). A group whose members are all hidden still draws its trigger.
+A table's row actions ask the closure once for the whole table, unless it names `$record`. Then the row asks it for each record; see [row actions](/tables/actions/row). A group whose members are all hidden is left out.
 
 ## Running once per serialization
 
 A closure runs once each time the tree serializes. Oriel does not cache the result, so serializing the same tree twice runs it twice.
 
-Most closures read a value once, at that moment. `recordUrl()` and `formatStateUsing()` are the exceptions: they run once for every row, with that row's record.
+Most closures read a value once, at that moment. Closures that receive a table row, such as `recordUrl()`, `formatStateUsing()` and a column's `color()`, run once for every row, with that row's record.
 
 A closure is not reactive. It does not run again until the next request that serializes the page. A value that must change as the reader types belongs in a field with `live()`; see [reactivity](/advanced/reactivity).
 
@@ -145,7 +145,7 @@ Names are matched against parameter names, so `$record` and `$state` must be spe
 | `$context` | The same value as `$operation` | Schema components |
 | `$record` | The model, or `null` when there is none | Schema components, actions, row closures, column and entry closures |
 | `$model` | The record's class, or the form's model class | Schema components, actions |
-| `$state` | The field's value, or the cell or entry value | Fields, layout components in a form, columns, entries, stats, filters |
+| `$state` | The field's value, or the cell or entry value | Fields, layout components in a form, columns, entries, filters |
 | `$rawState` | The value as the form holds it | Fields, layout components in a form, entries |
 | `$component` | The component evaluating the closure | Schema components |
 | `$parentRepeaterItemIndex` | Position of the enclosing repeater row, `0` outside one | Schema components |
@@ -155,7 +155,6 @@ Names are matched against parameter names, so `$record` and `$state` must be spe
 | `$mountedActions` | The chain of open actions, root first | Actions in a nested modal, including `mountUsing()` |
 | `$column` | The column | `formatStateUsing()` and the editable column hooks |
 | `$entry` | The entry | Entry display closures |
-| `$stat` | The stat | Stat display closures |
 | `$query` | The Eloquent query to narrow | A filter's `query()` |
 | `$data` | The filter's form state | A filter's `query()` and indicators |
 | `$filter` | The filter | A filter's indicators |
