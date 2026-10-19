@@ -63,7 +63,7 @@ Additive, low risk, no design question. One line each: what, why, size, evidence
 
 ## 2. Decisions
 
-Round plan, 42 decisions in 3 rounds:
+Round plan, 42 decisions in 3 rounds. Round 1 elected 2026-10-19, every decision as recommended (A).
 
 * Round 1 (8): the rules later entries inherit. D1 closure sweep, D2 parameter names, D3 reorderable positions, D4 inert configuration, D5 refusals whose ground is gone, D6 default flips, D7 derived rules under composition, D8 record conditions in a header.
 * Round 2 (18): questions that inherit round 1 and do not depend on each other. D9 to D26.
@@ -76,28 +76,33 @@ A. Widen every non record setter now, resolved once at serialization; a row acti
 B. Widen only labels and Action chrome. Smaller, leaves the inconsistency elsewhere.
 C. Keep the curated set. No work, docs keep overpromising.
 Recommend A. Evidence: src/Schema/Components/Action.php:213, :218; src/Schema/Concerns/Display/HasDisplayLabel.php:18 vs src/Schema/Columns/ColumnGroup.php:65; v5/actions/src/Concerns/CanBeDisabled.php:11.
+**Elected 2026-10-19: A.**
 
 **D2. Parameter names to v5** (fs#11 `$disabled`, ld#5 with tc#2 `$decimals`, tc#1 `$page/$all`). BREAKING for named argument callers only.
 A. Rename to `$condition`, `$decimalPlaces`, `$pageCondition/$allTableCondition`. Breaks `disabled(disabled:)`, `numeric(decimals:)`, `summaries(page:, all:)`; cost is a grep, docs/infolists/text-entry.mdx:62 and the summaries snippets.
 B. Keep. Ported v5 calls fail with unknown named parameter.
 Recommend A. Amends ADR-0034:36 (false v5 claim). Evidence: src/Schema/Components/Fields/Field.php:94; src/Schema/Concerns/Display/FormatsNumericState.php:20 vs :40; src/Schema/Components/Table/Concerns/HasSummaries.php:41; v5/tables/src/Table/Concerns/CanSummarizeRecords.php:14.
+**Elected 2026-10-19: A.**
 
 **D3. reorderable() positions** (tc#14). v5 is `($column, $condition, $direction)`; Oriel's second argument is the direction.
 A. BREAKING: adopt v5 order with a Closure condition. Breaks positional `reorderable('x', 'desc')`; only tests/TableReorderTest.php:244, :344 do it.
 B. Additive: keep order, add `condition:` third. No break, but v5's second argument still changes meaning.
 Recommend A. Amends ADR-0055:114 (false premise). Evidence: src/Schema/Components/Table/Concerns/CanReorderRecords.php:61; v5/tables/src/Table/Concerns/CanReorderRecords.php:37.
+**Elected 2026-10-19: A.**
 
 **D4. Refuse inert configuration at build** (ld#11, ld#14, ld#17, an#8, ff#8, an#10, adv#11). BREAKING only for calls that already do nothing: collapsible on a headingless section; Callout status outside the four names (enum or string); image `limit()` without `stacked()`; modal chrome without a modal and `outlined()` on a link; Hidden's remaining chrome setters; a mountUsing closure with a declared non void return; `href` in `extraRecordLinkAttributes()`. Migration: delete the call.
 A. Refuse all seven. One doctrine, removes seven Warnings.
 B. All but ld#14 and adv#11, which narrow an author value (ADR-0086 status, ADR-0134:88 href). Keeps recorded tolerances.
 C. Keep the Warnings.
 Recommend A (for ld#17 the alternative is to make limit() work unstacked, v5 behaviour; pick refusal unless D6 wants v5). Interacts with D14 (form modal cancel). Evidence: src/Schema/Concerns/CanBeCollapsed.php:27; src/Schema/Components/Callout.php:58; src/Schema/Concerns/Display/HasImageDisplay.php:303; src/Schema/Concerns/CanOpenModal.php:432; src/Schema/Components/Fields/Hidden.php:35; src/Schema/Concerns/CanBeMounted.php:76; docs/adr/0134-the-attribute-bag-surfaces.md:88.
+**Elected 2026-10-19: A.**
 
 **D5. Lift refusals whose recorded ground is gone** (adv#10, ld#3, tc#6, tc#13, tfa#7, tfa#10, ff#7, ff#14, an#12). Each refusal's reason was superseded: working ExportAction `csvDelimiter()` (ADR-0106:55); a deferred Section keyed from its heading inside `deferredLoadingKey()` only, no wire change (ADR-0099:122, v5 Section.php:104); lift the first column summarizer throw the renderer already handles (ADR-0034:94, vue3/src/components/table/OrielTableSummaryRow.vue:66); imply `selectCurrentPageOnly()` on a closure source (ADR-0102:66, v5 HasBulkActions.php:131); `SelectFilter::query()` (ADR-0012 D3); `preload(false)` as a no op (ADR-0061:47); `accepted()/declined()` (ADR-0060:19); MarkdownEditor attachment storage (ADR-0056:84 vs ADR-0110); `fillForm()` as a data only alias of `prefill()` (ADR-0018:159 vs ADR-0065). All additive.
 A. Lift all nine, one amendment per record. 
 B. Lift all but adv#10 (lowest value).
 C. Keep.
 Recommend A.
+**Elected 2026-10-19: A.**
 
 **D6. Default flips** (ld#4, ff#9, ld#18, tc#4). BREAKING output only.
 * Tab and Step lay out one column and inherit a new `Tabs::columns()`/`Wizard::columns()` (v5). Breaks two column tabs; add `->columns(2)` per container. src/Schema/Components/Tabs/Tab.php:135; v5/schemas/src/Components/Tabs/Tab.php:71; ADR-0032:23 misread v5.
@@ -106,18 +111,21 @@ Recommend A.
 * IconColumn boolean draws nothing for null instead of a red "No" (src/Schema/Concerns/Display/HasIconDisplay.php:140; v5 IconColumn.php:182).
 A. Flip all four. B. Flip the last three, keep two column tabs. C. None.
 Recommend A (v5 is the tiebreaker; the null case is an accessibility fix).
+**Elected 2026-10-19: A.**
 
 **D7. Derive the remaining contract rules under composition** (fs#9, ff#1, ff#3, ff#5, ff#12, ff#16, ff#22). Additive for hand written requests; a composing request starts refusing values the field cannot produce: Block `maxItems()`, date_format plus min/max date bounds, `array` on TagsInput and KeyValue, `boolean` on `Radio/ToggleButtons::boolean()`, SignedUpload and file counts, Phone/Currency/ColorPicker shape rules, Slider differences.
 A. All seven, each format rule tested against the value the renderer actually submits.
 B. Shape and security rules only (fs#9, ff#3, ff#5, ff#12); value formats later.
 C. None.
 Recommend A. Amends ADR-0073, ADR-0066:86, ADR-0042:62, ADR-0076:55. Evidence: src/Schema/Components/Fields/Concerns/CanBeValidated.php:295; src/Schema/Components/Builder/Block.php:55 (docblock already claims enforcement); src/Uploads/Rules/SignedUpload.php:12.
+**Elected 2026-10-19: A.**
 
 **D8. Record conditions in a page header** (res#4 canonical with tfa#0). DeleteAction/RestoreAction/ForceDeleteAction throw in an Edit header because the presets use `hiddenForRecord()`.
 A. Presets switch to `hidden()/visible()` reading `$record` (asked per row since ADR-0118, lent the page record in a header); `*ForRecord` become deprecated aliases. v5 shape.
 B. Keep `*ForRecord`, ask them against the page record on record pages. Smaller, keeps two pairs.
 C. Keep the refusal.
 Recommend A. Amends ADR-0080 D1, ADR-0123 I12. Evidence: src/Schema/Components/DeleteAction.php:29; src/Resources/Pages/InteractsWithHeader.php:121; src/Schema/Component.php:473; v5/actions/src/DeleteAction.php:43.
+**Elected 2026-10-19: A.**
 
 ### Round 2
 
