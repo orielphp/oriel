@@ -185,3 +185,7 @@ The tenth election's bundle 2, and the last of the M sizing. D4's notice shipped
 **The L-falsifier is UNTOUCHED and nothing in this session pulled toward it.** M held while an app-owned node is a DISPLAY node, and every member here is a display member. An app-owned node participating in FORM STATE still needs `fieldDefault`, `ownsSubtreeState`, the ADR-0027 leaf contract and the ADR-0073 rules seam documented and tested at depth, plus a PHP-side field base carrying `name`. That is a field-authoring ADR and it stays filed.
 
 **Filed by this session.** `App\Schema\UnregisteredNode` overrides `make()` with a body identical to the one it inherits (`self::instantiate()` then `configure()`), which `Component::make()` already does. Harmless and redundant; XS to delete, and it is left alone here because deleting it would touch the D4 demo while its own record's amendment is being written.
+
+## Amended by ADR-0145 (2026-10-19)
+
+A `CustomComponent` or `CustomField` subclass whose `nodeType()` is invalid throws when it is built, through a `configure()` override in `GuardsApplicationNode`, and not only when it serializes.

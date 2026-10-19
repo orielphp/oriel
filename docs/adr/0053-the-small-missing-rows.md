@@ -213,3 +213,7 @@ threaded from the button through the modal into the form's success handler, whic
 is new machinery on a shipped seam rather than composition. Filed with that
 finding attached, so the next session sizes it from the code rather than from the
 row.
+
+## Amended by ADR-0145 (2026-10-19)
+
+`TextEntry` and `TextColumn` gain `markdown()`, which converts through `MarkdownRenderer` and then crosses the same sanitizing belt as `html()`.

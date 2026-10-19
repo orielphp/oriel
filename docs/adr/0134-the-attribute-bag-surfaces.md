@@ -105,3 +105,7 @@ Per slice: the core test written red against a missing setter and green after, t
 ## Consequences
 
 Twelve of v5's eighteen setters are built and six are refused, so the row stays `partial` on the base setter's remainder and the rich editor and per-record arms, all named and sized above. The security audit lists each new landing point, the extra attributes page names what each setter reaches and what it refuses, and the gap map's cell is rewritten whole.
+
+## Amended by ADR-0145 (2026-10-19)
+
+The record anchor's `href` recorded at :88 as the author's own value is now refused: an `href` key in `extraRecordLinkAttributes()` throws, and the address is `recordUrl()`.

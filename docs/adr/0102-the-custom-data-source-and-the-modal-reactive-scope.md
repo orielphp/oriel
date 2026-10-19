@@ -155,3 +155,7 @@ The refuters' clean probes held on re-run: one closure run per render and none f
 ## Verification
 
 Recorded in the session report: the three repos' green bars, the browser suite whole in both modes with the axe verifier after each, and every mutation check with its served literals.
+
+## Amended by ADR-0145 (2026-10-19)
+
+The refusal at :66 is lifted: a closure source implies `selectCurrentPageOnly()`, which now rides the wire for such a table.

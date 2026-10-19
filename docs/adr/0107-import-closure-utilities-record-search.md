@@ -93,3 +93,7 @@ The whole browser suite ran in both modes with the axe verifier after each: 847 
 
 - `ImportAction / ExportAction` moves `partial` to `settled`: both halves ship, and the one refused member is the export picker's select-all and deselect-all links. `Closure utility injection` moves `partial` to `full`. `RelationManagers` stays `partial` and gains the manager form's options route. The board reads 256 rows, 171 full, 11 partial, 7 missing, 24 rejected, 18 settled and 25 oriel-only; the gap is 18 rows, 7 missing and 11 partial.
 - Six premises failed at source and are corrected: the `CanImportRecords` path, the mapper as half of the size, the composed validation of imported rows, the export as v5's without its polymorphic user, the playground CI's red commit (`2beffac` on main since 2026-09-18, where `b223f14` is a Dependabot branch), and the gap map's import falsifier, whose premise held (the mapper drew as an ordinary reactive form with no endpoint of its own).
+
+## Amended by ADR-0145 (2026-10-19)
+
+`OrielImports::tableRoutes()` registers the three import routes of a table on an application's own page as one group that takes middleware together.

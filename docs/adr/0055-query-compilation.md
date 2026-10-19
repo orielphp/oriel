@@ -230,3 +230,7 @@ The endpoint design is confirmed as the template for a second non-navigating mut
 ## Amendment 2026-09-24: the default page-size list is v5's (ADR-0100 D7)
 
 This record cited v5's default `[5, 10, 25, 50]` while Oriel's default stayed `[10, 25, 50]`, and no record elected the difference. The position-8 sitting elected v5's list and executed it in session ("Adopt and execute now"), a BREAKING wire change moving the 42 fixtures that carry the default. The starting size stays ten.
+
+## Amended by ADR-0145 (2026-10-19)
+
+The claim at :114 that the second parameter matches v5's positional meaning was false: `reorderable()` takes `($column, $condition, $direction)`, and the old positional direction form is refused with the named argument spelling.

@@ -156,3 +156,7 @@ The demo converts the tasks relation manager's `done` column, which is what a ch
 | Record reordering | S-M | S-M | held, on different evidence: the pivot vocabulary, not the validate/apply twins |
 | Async and live table loading | S-M | S-M | held; the number was right and the reason under it was the poll member alone |
 | Builder's `addBetweenAction()` | M | **S** | down — the insert primitive is `duplicateItem()`'s own splice |
+
+## Amended by ADR-0145 (2026-10-19)
+
+`Builder::addBetweenAction()` refuses a closure typed `Action` or with a parameter named `$action`, naming the fix.

@@ -231,3 +231,7 @@ The section above has stood since 2026-08-09 as the home record of what later el
 **The renderer's copy of the record-link predicate had drifted.** `lib/recordLink.ts` kept its own editable type list without `checkbox`, so a table whose only other columns were non-text could hang the row anchor on a checkbox column and nest a control inside the link. The server's `Column::isRecordLinkEligible()` already excluded every `Editable`. The renderer now reuses `isEditableCell()`, one list.
 
 **A `TextInputColumn` input collapsed to its header's width.** The input carried `min-w-0` inside an auto-layout table, so the Code column painted at 35px and clipped its value. v5 floors both its text input and select cells at `min-w-48` (`packages/tables/resources/css/columns/text-input.css` and `select.css`, v5.8.4). The input now takes that 12rem floor, a renderer class with no wire change. The select cell keeps its content width; the floor was not asked for there and is recorded as the one difference. Geometry asserted in both modes: painted width at least 192px and no horizontal overflow on an eight-character value.
+
+## Amended by ADR-0145 (2026-10-19)
+
+The handler recipe no longer rebuilds the response by hand: `completeEdit()` returns the `{cell}` body.

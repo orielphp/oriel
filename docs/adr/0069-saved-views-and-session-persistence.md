@@ -125,3 +125,7 @@ An application adopting this writes a table, a model and two routes, and never p
 ## References
 
 - ADR-0011 D1/D3 (the URL dialect and the security boundary this inherits, and the record that deferred saved views by name), ADR-0022 (the ride-along a view rides, and the render-equals-resolution property), ADR-0025 D4 (the localStorage divergence D3 completes; see its amendment below), ADR-0031 D7 (the async whitelist opt-out that bounds D2), ADR-0037 T1 (the single state read the expansion hooks into, and the correction above), ADR-0051 D1/D4a (the field-keyed filter dialect and the elected breaking drift cost), ADR-0054 D2 (the one boundary that throws), ADR-0068 D1/D3 (the write lineage, the endpoint idiom and the literal-true authorization discipline this reuses unchanged), ADR-0009 (the accessibility gate that caught the menu-child defect), the security audit's L1 and M2.
+
+## Amended by ADR-0145 (2026-10-19)
+
+A saved view whose authorization closure refuses its delete is marked `undeletable` on the wire, and the picker draws no delete control for it.

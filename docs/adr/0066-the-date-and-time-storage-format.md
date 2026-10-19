@@ -131,3 +131,7 @@ The mutation seam is the client write path, asserted at the RAW submitted body *
 - **A tolerant validation rule is worse than a missing one.** `'date'` on `call_at` guaranteed that no separator mismatch could ever fail, which is how a defect stayed invisible through four records.
 - **A file-scope constant in a Pest browser test shares one global namespace across the whole suite.** A generic `RECORD_BODIES_JS` collided with `OrielCreateOptionTest`'s own; the first definition wins, so the test installed the other file's probe, read a window variable nothing wrote, and passed in isolation while reading `null` in the suite. Prefix every probe, as this suite's other four already do.
 - **`agent-browser set viewport` needs its arguments word-split, and this shell does not split them.** `set -- $vp` under zsh passes `"1280 900"` as one argument, which silently no-ops and leaves the previous viewport in place — so a "measured at 390" claim was measured at 1280 four times over. The viewport also applies immediately and persists across `open`, so it must be set per state and re-read, never assumed. This is the second time the same flag has produced a false visual pass.
+
+## Amended by ADR-0145 (2026-10-19)
+
+A composing request now derives `date_format:<storage format>` and the min and max bounds, so the contract the docs hand the FormRequest is also derived. Oriel still converts nothing on the way in, but a filled string in another shape is reformatted on the way out.

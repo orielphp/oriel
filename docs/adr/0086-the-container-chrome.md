@@ -102,3 +102,7 @@ Recorded in the session report. The three that falsified the vendored-edit guard
 - **EmptyState prime (generic)** — `missing` to **`full`**. The chrome, a required heading and a footer, as its own node rather than the table's.
 - **Text / Badge display components** — `partial` to **`full`**. Every member of v5's `Text` but `js()`, which is the JS-expression row's standing refusal reached from another side, plus the recorded badge-as-a-node divergence.
 - **Icon / Image / UnorderedList primes** — `missing` to **`full`**. Three nodes, none of them a stateless mode of the record-bound entry beside it.
+
+## Amended by ADR-0145 (2026-10-19)
+
+A Callout `status()` outside danger, info, success and warning is refused, and `collapsible()`, `collapsed()` and `persistCollapsed()` on a Section with no heading are refused at serialization.

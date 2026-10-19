@@ -110,3 +110,7 @@ Recorded, not changed: two activations inside one JavaScript task revert each ot
 
 - **Counts follow D5.** A contradiction between `minItems()`, `maxItems()` and `defaultItems()` that a closure decides is no longer refused at build; plain contradictions still are. This record's "a numeric closure is still checked on its value" is withdrawn. The verdict that sent it here assumed validation already enforced a closure count, and it did not: `derivedShapeRules()` compiled `min:`/`max:` only for literal ints, so a closure count was a client affordance the server never held, and a closure `maxItems()` did not cap the rows validation compiles. Both evaluate through `getMinItems()` and `getMaxItems()` now, v5's names.
 - **A declared item field named after a column the relation writes is refused** (the foreign key, the related record's key, a morph type), where the relation is resolved and at build once the form names its record or model, as a dotted item name is. R3's strip dropped it in silence with the reader's value, and is removed as unreachable.
+
+## Amended by ADR-0145 (2026-10-19)
+
+`Repeater::defaultItems()` takes `int|Closure`, with the guards run on the resolved count.

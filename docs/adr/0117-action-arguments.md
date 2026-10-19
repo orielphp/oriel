@@ -95,3 +95,7 @@ Both handlers were clicked live on `https://oriel-playground.test/` through agen
 ## Amendment 2026-09-29: R3-3 built by measurement
 
 The filed url refusal (R3-3) shipped with the actions residue (ADR-0118, member 8). The name-based refusal is replaced rather than widened, since the widening's parameter-type reading was what R4-2 falsified: the page draws the url once with the declared arguments and once with them cleared, which is what the handler rebuilds, and refuses a difference or a url that cannot be drawn without them. A closure reaching the arguments by name, off the action or `$component`, or through `use` is refused; one reading only its record, or asking for `$arguments` and drawing the same url, seals. The url closure runs three times per node. The residue's review found a url that changes between calls refused under the arguments message, which now names both, and a closure memoising its first result passing the check, which its handler still refuses with a 422.
+
+## Amended by ADR-0145 (2026-10-19)
+
+The `head` verb is gone: `method()` takes get, post, put, patch or delete, lowercased, and is refused beside `url()`, so `argumentsTarget()` no longer handles `head`.

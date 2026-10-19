@@ -192,3 +192,6 @@ Two rendering modes disagreeing about what is legal is its own trap besides. An 
 
 So the check moves out of `guardLayoutColumns()` into its own `guardUniqueColumnKeys()`, called unconditionally from `columns()`, and its message drops "in this layout tree" for "in this table". A pre-1.0 behaviour change with no consumers: the workspace was checked first, and no table in the playground declares a key twice, so nothing migrates. The layout-mode assertion is unchanged and still passes, since it matches on the stable half of the message.
 
+## Amended by ADR-0145 (2026-10-19)
+
+The claim at :36 that v5 names the parameters `$page` and `$all` was false: `summaries()` takes `$pageCondition` and `$allTableCondition`, and `numeric()` takes `$decimalPlaces`. The first column guard at :94 is lifted, since the renderer shares the heading cell with a summary value.

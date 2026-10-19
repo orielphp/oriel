@@ -63,3 +63,7 @@ Three Opus reviewers ran by execution against the committed fixes and found seve
 ## Amendments
 
 **2026-10-01, D10 corrected (ADR-0123).** The cause D10 gave, that the mapper reads the upload through an action instance with another key or url, does not hold: the four instances carry the same importer, key and url. The reverted binding failed the browser tests because the playground's browser harness minted an importer only token. L16 is fixed by binding the token to the importer, key and url, with the harness minting the real binding.
+
+## Amended by ADR-0145 (2026-10-19)
+
+D13's refusal of `hiddenForRecord()` in a modal is superseded by the `hidden()` and `visible()` semantics of ADR-0145 D8: a record closure is asked per row where there is a row and lent the page record on a record page.

@@ -244,3 +244,7 @@ Two suspicions needed Chromium and were run live: a real double-click on a confi
 ## Amendment 2026-09-29: the carried members and the filed items, built
 
 The three members this record carried on `Nested action parent data` shipped with the actions residue, and the row is `settled` (ADR-0118): an opener holding its own record lends it in place of the row, through a lineage taken at registration; every component is asked its visibility against the record it was drawn with, the page fetching the row first and lending it along the chain, and what it holds names the row to be asked again; a table in a row's modal names the outer row, whose row action's record visibility is asked before the inner row is answered. The second amendment's three filed items shipped with it: F2, an orphan `savesForm()` refused by name; F5, a confirmation drawing its content, content footer and footer actions; F6, a group item's key bindings bound. The residue's review found record visibility asked here of nested actions the drawing never asks it of, and it is asked of the table's own row actions alone now.
+
+## Amended by ADR-0145 (2026-10-19)
+
+A `mountUsing()` closure with a declared return type other than void, never or null is refused at the call.
