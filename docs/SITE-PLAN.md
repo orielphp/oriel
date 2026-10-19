@@ -6,9 +6,11 @@ The plan for Oriel's Mintlify site: the navigation tree, the screenshot pipeline
 
 The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in folders that mirror the navigation (`forms/text-input.mdx`), images under `docs/images/`. `.mintignore` excludes every `.md` file, `adr/`, `bin/` and the generated parity HTML, so the legacy pages, the instruments and the decision records are never published, indexed or reachable by URL. Mintlify serves `llms.txt` and its MCP server from the published pages automatically.
 
-To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
+To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner, Mintlify's strict build validation and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
 
-Batches 1 to 13 are finished: one hundred and seven pages are live in `docs.json`, every page in the tree except the release notes. Every legacy page is deleted except `releases/`, which batch 14 turns into the release notes page once the maintainer tags. `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Hosting (not set up yet): Mintlify builds from the GitHub repository. Turn on the "docs.json is in a subdirectory" toggle in the dashboard's Git Settings with the path `/docs`; after that every push to `main` deploys. The site serves at `<subdomain>.mintlify.site` until a custom domain is added under Custom domain setup (two TXT records, then a CNAME to `cname.mintlify.builders`).
+
+Batches 1 to 13 are finished: all one hundred and seven pages in the tree are live in `docs.json`, and every legacy page is deleted. Release notes are not site content (see the Release notes section). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -178,11 +180,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 ### Release notes
 
-| Page | Purpose | Sources | Screenshots | Size | Batch |
-|---|---|---|---|---|---|
-| `releases/1-0` | What 1.0 contains, upgrading | releases/1.0 (rewritten with no decision record references) | none | S | 14, held until the maintainer tags |
-
-`releases/tag-gate.md` is a maintainer runbook and is not site content.
+Not on the site, by election (2026-10-19): Filament's documentation carries no release notes either. `releases/1.0.md` and `releases/tag-gate.md` stay maintainer material, excluded by `.mintignore`.
 
 ## Screenshot pipeline
 
@@ -250,9 +248,8 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 4 (done) | Repeater, builder, modal table select, relationships, saving in place, reactivity (6) | 3 M, 3 S | Depends on the forms overview and validation. |
 | 6 (done) | Display primitives and infolists (7) | 4 S, 3 XS | Small pages, fast batch. |
 | 9 (done) | Table depth and saved views (10) | 1 M, 8 S, 1 XS | Less common table features. |
-| 12 | Pages, regions, widgets, global search (6) | 1 M, 5 S | Shell level features. |
-| 13 | Advanced (10) | 1 M, 7 S, 2 XS | Reference material for experienced users. |
-| 14 | Release notes (1) | S | Waits for the tag. |
+| 12 (done) | Pages, regions, widgets, global search (6) | 1 M, 5 S | Shell level features. |
+| 13 (done) | Advanced (10) | 1 M, 7 S, 2 XS | Reference material for experienced users. |
 
 Each batch regenerates its screenshots through the pipeline, files any missing demo it needs, and runs `docs/bin/check`.
 
