@@ -33,7 +33,7 @@ ColorPicker::make('overlay')
     ->default('rgba(15, 23, 42, 0.9)')
 ```
 
-A color picked with the swatch is written in the declared format and keeps the alpha value the field already holds. Picking a new color on the value above keeps the `0.9`.
+A color picked with the swatch is written in the declared format, and `rgba()` and `hex()` keep the alpha value the field already holds. Picking a new color on the value above keeps the `0.9`.
 
 The text input accepts whatever the user types, so check the format in your form request if the stored value matters. There is no `hsla` format, and `format()` throws an `InvalidArgumentException` naming the allowed formats when you pass anything else.
 

@@ -14,7 +14,7 @@ Oriel lets you build a Laravel app's interface in PHP. You describe a page with 
 - Tailwind CSS 4 with the shadcn token set
 
 <Note>
-If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/inertia.php`. Without it, the browser rounds those keys to a neighbouring number.
+If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/inertia.php` and use `@inertiajs/vue3` 3.8.0 or newer, which keeps those keys whole. Without the option, the browser rounds those keys to a neighbouring number.
 </Note>
 
 ## Installing the packages
@@ -71,7 +71,7 @@ Add one line to your main stylesheet, after Tailwind:
 @import '@oriel/vue3/oriel.css';
 ```
 
-This registers the class names, variants and colors the components use. It expects your app to define the shadcn base tokens.
+This registers the class names, variants and colors the components use. It expects your app to define the shadcn base tokens and its own `dark` variant. Markdown fields also need [EasyMDE's stylesheet](/forms/markdown-editor).
 </Step>
 <Step title="Mount the toaster and the modal host">
 Notifications and modals render into two components you mount once, in a layout that persists across visits:
@@ -169,6 +169,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/link-check', LinkCheckPage::class);
 ```
+
+Register a page that holds a reactive form or modal with [`Page::route()`](/pages/overview#binding-a-page-to-a-route) instead.
 
 Visit `/link-check` and the renderer draws the section:
 

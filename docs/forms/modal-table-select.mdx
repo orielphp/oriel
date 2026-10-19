@@ -24,8 +24,8 @@ Form::make('/tasks/1')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/modal-table-select/plain.png" alt="Modal table select labelled Project showing the chosen project with an edit button beside it" />
-  <img className="hidden dark:block" src="/images/forms/modal-table-select/plain-dark.png" alt="Modal table select labelled Project showing the chosen project with an edit button beside it" />
+  <img className="block dark:hidden" src="/images/forms/modal-table-select/plain.png" alt="Modal table select showing the chosen project, Wire protocol v2, with an edit button beside it" />
+  <img className="hidden dark:block" src="/images/forms/modal-table-select/plain-dark.png" alt="Modal table select showing the chosen project, Wire protocol v2, with an edit button beside it" />
 </Frame>
 
 The argument to `make()` is the field's name, the key the value is submitted and validated under. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview). Because the field reads a relationship, the form needs to know which model the relation lives on: call `model()` after the schema on a standalone form. A resource supplies its model for you.
@@ -63,8 +63,8 @@ final class ProjectsPickerTable
 The field draws the current record's label, or its placeholder while empty, and a "Select" link. Once a record is chosen the link becomes an edit button. Both open the slide-over with the current record ticked.
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/modal-table-select/open.png" alt="Slide-over titled Project with a searchable table of projects, one row ticked, and Select and Cancel buttons" />
-  <img className="hidden dark:block" src="/images/forms/modal-table-select/open-dark.png" alt="Slide-over titled Project with a searchable table of projects, one row ticked, and Select and Cancel buttons" />
+  <img className="block dark:hidden" src="/images/forms/modal-table-select/open.png" alt="Slide-over titled Project with a searchable table of projects, pagination, and Select and Cancel buttons" />
+  <img className="hidden dark:block" src="/images/forms/modal-table-select/open-dark.png" alt="Slide-over titled Project with a searchable table of projects, pagination, and Select and Cancel buttons" />
 </Frame>
 
 Ticking another row replaces the choice, because the field holds one record. "Select" writes the pick into the field and "Cancel" leaves it as it was. Nothing is saved until the form is.
@@ -108,8 +108,8 @@ ModalTableSelect::make('collaborators')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/modal-table-select/multiple.png" alt="Modal table select labelled Collaborators showing each chosen person as a badge beside a Select link" />
-  <img className="hidden dark:block" src="/images/forms/modal-table-select/multiple-dark.png" alt="Modal table select labelled Collaborators showing each chosen person as a badge beside a Select link" />
+  <img className="block dark:hidden" src="/images/forms/modal-table-select/multiple.png" alt="Modal table select showing each chosen person as a badge beside a Select link" />
+  <img className="hidden dark:block" src="/images/forms/modal-table-select/multiple-dark.png" alt="Modal table select showing each chosen person as a badge beside a Select link" />
 </Frame>
 
 `maxItems()` caps the table's selection as well as the value, and `minItems()` sets the fewest records the value may hold. The table offers its select page checkbox and a selection count, but not an offer to select every matching record, since a field holds a list of records rather than a query. The trigger stays a "Select" link while the field holds records.
@@ -195,7 +195,7 @@ What the field writes depends on the relationship it names.
 | `BelongsTo` named otherwise | Associated after the record is saved. |
 | `HasOne` or `MorphOne` | Re-parented after the save: the current child is released and the picked record claimed. A `MorphOne` also gets its type written. |
 | `BelongsToMany` under `multiple()` | Synced, with `pivotData()` written on every row it keeps or adds. |
-| `HasMany` or `MorphMany` under `multiple()` | Re-parented. |
+| `HasMany` or `MorphMany` under `multiple()` | Re-parented: every current child is released, then the picked records claimed, so the foreign key must be nullable. |
 | `HasOneThrough`, `BelongsToThrough`, `HasManyThrough` | Shown and filled, never written. |
 
 A picker that is hidden, disabled or `dehydrated(false)` keeps what the record already has.
@@ -211,7 +211,7 @@ $form->saveRelationships($task, $validated);
 
 ## Limitations
 
-The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships). It throws when it sits in an action's modal, a repeater item, a builder block, a select's option form or a deferred container or region, because the table loads on the page's own requests and those redraw neither a modal nor a row.
+The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it must be a `BelongsTo` named for its foreign key. It throws when it sits in an action's modal, a repeater item, a builder block, a select's option form or a deferred container or region, because the table loads on the page's own requests and those redraw neither a modal nor a row.
 
 A relationship picker's name must not contain a dot: use the relation's foreign key, or the relation's own name. A `MorphTo` relationship and a nested relationship name such as `category.parent` are refused. Oriel has no separate table select component, so `tableSelect()` throws: the table settings are this field's own.
 

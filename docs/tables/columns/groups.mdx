@@ -6,16 +6,15 @@ description: "Put one heading over several table columns with ColumnGroup, and c
 `ColumnGroup` draws one heading over a run of columns, in a header row of its own above the column headers. Pass it to `columns()` beside ordinary columns, in the place the group should sit.
 
 ```php
+use App\Models\Project;
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 Table::make('projects')
-    ->records([
-        ['_key' => '1', 'name' => 'Apollo', 'status' => 'active', 'due_date' => '2026-11-01', 'budget' => 120000, 'code' => 'AP-100', 'description' => 'Crew capsule integration and flight software.'],
-        ['_key' => '2', 'name' => 'Borealis', 'status' => 'planned', 'due_date' => '2027-02-15', 'budget' => 80000, 'code' => 'BO-200', 'description' => 'Aurora monitoring network.'],
-    ])
+    ->query(Project::query())
+    ->selectable()
     ->reorderableColumns()
     ->columns([
         TextColumn::make('name')
@@ -92,7 +91,7 @@ ColumnGroup::make('Money', [
   <img className="hidden dark:block" src="/images/tables/columns/groups/aligned-dark.png" alt="Money column group with its heading centered over the Budget and Code columns" />
 </Frame>
 
-`alignment()` takes an `Alignment` case or one of `start`, `center` and `end`. Any other value throws.
+`alignment()` takes an `Alignment` case or its string value, and the heading draws `start`, `center` and `end`. A string that is not an `Alignment` value throws.
 
 ## Hiding a group on some screen sizes
 

@@ -102,7 +102,7 @@ TextColumn::make('due_date')
     ->toggleable(isToggledHiddenByDefault: true)
 ```
 
-`toggledHiddenByDefault()` sets the same flag on its own. The choice lives in the reader's browser, and a hidden column is still read and serialized by the server. If the reader has saved a preference for the table, their choice wins over the default.
+`toggledHiddenByDefault()` sets the same flag when called after `toggleable()`. The choice lives in the reader's browser, and a hidden column is still read and serialized by the server. If the reader has saved a preference for the table, their choice wins over the default.
 
 ## Hiding a column yourself
 
@@ -238,7 +238,7 @@ TextColumn::make('owner.name')
         : '/users/'.$record->owner->id);
 ```
 
-When the table also has a `recordUrl()` row link, a cell link wins for its column and the row link moves to the next column that has nothing interactive in it. If no such column remains, the table draws no row link and clicking elsewhere in the row still navigates.
+When the table also has a `recordUrl()` row link, a cell link wins for its column and the row link moves to the first column, preferring a text column, that has nothing interactive in it. If no such column remains, the table draws no row link and clicking elsewhere in the row still navigates.
 
 ### Triggering an action from a cell
 
@@ -268,7 +268,7 @@ A cell has a link or an action, never both: setting the second throws.
 
 ### Making a cell unclickable
 
-You may remove a cell's click using `disabledClick()`. It removes the column's own `url()` or `action()` and the table's `recordUrl()` link from that column, so the cell is plain content while the rest of the row keeps its link. The row link moves to the next column that can carry it.
+You may remove a cell's click using `disabledClick()`. It removes the column's own `url()` or `action()` and the table's `recordUrl()` link from that column, so the cell is plain content while the rest of the row keeps its link. The row link moves to the first column that can carry it.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;

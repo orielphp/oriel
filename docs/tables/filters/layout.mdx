@@ -63,7 +63,7 @@ Table::make('users')
 - `AboveContent` shows the form between the table's header region and its toolbar, always visible.
 - `AboveContentCollapsible` shows the same block behind a toggle of its own.
 - `BelowContent` shows the form after the pagination bar, inside the table container, with no filter button.
-- `BeforeContent` and `AfterContent` show a block before or after the table, bounded in width.
+- `BeforeContent` and `AfterContent` show a block before or after the table.
 - `BeforeContentCollapsible` and `AfterContentCollapsible` put those blocks behind the toolbar's filter button, which toggles them.
 
 The filter button appears for `Dropdown`, `Modal` and the four before and after layouts. With `BeforeContent` and `AfterContent` the button is drawn but toggles nothing, because the block is always visible. Choose the collapsible variants when the button should open and close the block.
@@ -124,7 +124,7 @@ Table::make('users')
 
 ### Showing the filters beside the table
 
-`FiltersLayout::BeforeContent` and `FiltersLayout::AfterContent` draw the form as a block of limited width before or after the table, which is where `filtersFormWidth()` matters.
+`FiltersLayout::BeforeContent` and `FiltersLayout::AfterContent` draw the form as a block before or after the table, which is where `filtersFormWidth()` matters.
 
 ```php
 use App\Models\User;
@@ -203,7 +203,7 @@ Without it, `AboveContent`, `AboveContentCollapsible` and `BelowContent` use a r
 
 ## Setting the form's width
 
-`filtersFormWidth()` bounds the box the form sits in, using the same `Width` cases a modal uses. It applies to `Dropdown`, `Modal` and the before and after layouts.
+`filtersFormWidth()` bounds the box the form sits in, using the same `Width` cases a modal uses. It applies to `Modal` and the before and after layouts.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;

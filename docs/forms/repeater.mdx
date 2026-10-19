@@ -67,7 +67,7 @@ Repeater::make('checklist_items')
 
 A string heading is the same for every row, so a row the reader adds has it at once. A closure runs on the server, once per row, against the values the server knew when it drew the page. It does not follow what the reader types, and a row the reader adds is headed by the closure's answer for an empty row.
 
-When no heading resolves, the row is headed by its position, "Item 1", "Item 2" and so on. Return `null` for a blank row rather than a constant, or every new row carries the same words. To ask for numbering yourself, use `itemLabel(fn (?int $index): string => 'Step '.($index + 1))`.
+When no heading resolves, the row is headed by its position, "Item 1", "Item 2" and so on. Return `null` for a blank row rather than a constant, or every new row carries the same words.
 
 Headings truncate to one line. Use `truncateItemLabel(false)` to let a long heading wrap.
 
@@ -79,7 +79,7 @@ Headings truncate to one line. Use `truncateItemLabel(false)` to let a long head
 
 `defaultItems()` sets how many blank rows an unfilled field starts with, and defaults to 1. It applies only when there is no state to show: a record whose list is empty renders no rows. `minItems()` and `maxItems()` set the smallest and largest list, and at the limits the browser hides the add control and disables removal.
 
-These limits are controls, not enforcement. Your form request decides how many rows a submission may hold, using `min:` and `max:` rules on the field's own key. A `defaultItems()` above `maxItems()` or below `minItems()` throws while the page is built.
+In the browser these limits are controls. A request that composes its rules from the schema derives `min:` and `max:` from them, and a hand-written request needs those rules on the field's own key. A `defaultItems()` above `maxItems()` or below `minItems()` throws while the page is built, and the default of 1 counts, so `minItems(2)` needs a `defaultItems()` too.
 
 ## Adding, deleting and cloning items
 
@@ -123,6 +123,8 @@ Repeater::make('agenda')
     ->reorderableWithButtons()
 ```
 
+Filled with three topics, it draws:
+
 <Frame>
   <img className="block dark:hidden" src="/images/forms/repeater/reorder-buttons.png" alt="Repeater labelled Agenda with three rows, each showing a drag handle and move up and move down buttons" />
   <img className="hidden dark:block" src="/images/forms/repeater/reorder-buttons-dark.png" alt="Repeater labelled Agenda with three rows, each showing a drag handle and move up and move down buttons" />
@@ -153,7 +155,7 @@ Repeater::make('contacts')
     ])
 ```
 
-Every field type works inside an item, including a file upload, a select that loads its options from a URL and a key value field. A repeater cannot contain another repeater, and asking for one throws while the page is built.
+Every field type works inside an item, including a file upload, a select that loads its options from a URL and a key value field. A repeater cannot contain another repeater or a builder, and asking for one throws while the page is built.
 
 ## Putting labels beside the fields of an item
 
@@ -206,8 +208,8 @@ Repeater::make('attendee_emails')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/repeater/simple.png" alt="Simple repeater labelled Attendee emails with one email input per row and an Add attendee button" />
-  <img className="hidden dark:block" src="/images/forms/repeater/simple-dark.png" alt="Simple repeater labelled Attendee emails with one email input per row and an Add attendee button" />
+  <img className="block dark:hidden" src="/images/forms/repeater/simple.png" alt="Simple repeater labelled Attendee emails with two added rows, one email input each, and an Add attendee button" />
+  <img className="hidden dark:block" src="/images/forms/repeater/simple-dark.png" alt="Simple repeater labelled Attendee emails with two added rows, one email input each, and an Add attendee button" />
 </Frame>
 
 The submitted value is `["ada@example.com", "grace@example.com"]`, so the rules address the values themselves: `attendee_emails` for the list and `attendee_emails.*` for each value. An error comes back keyed `attendee_emails.1` and lands on that row.
@@ -247,8 +249,8 @@ Repeater::make('budget_lines')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/repeater/table.png" alt="Table repeater labelled Budget lines with a row under the column headings Item, Kind and Amount" />
-  <img className="hidden dark:block" src="/images/forms/repeater/table-dark.png" alt="Table repeater labelled Budget lines with a row under the column headings Item, Kind and Amount" />
+  <img className="block dark:hidden" src="/images/forms/repeater/table.png" alt="Table repeater labelled Budget lines with two added rows under the column headings Item, Kind and Amount" />
+  <img className="hidden dark:block" src="/images/forms/repeater/table-dark.png" alt="Table repeater labelled Budget lines with two added rows under the column headings Item, Kind and Amount" />
 </Frame>
 
 Columns pair with the schema fields by position, and the counts must match: a mismatch throws, naming both counts. A `Hidden` field takes no column and is always submitted.
@@ -291,6 +293,8 @@ Repeater::make('members')
     ])
 ```
 
+Filled with three members, it draws:
+
 <Frame>
   <img className="block dark:hidden" src="/images/forms/repeater/item-actions.png" alt="Repeater labelled Members with three rows, each header showing Send invite, Move to top and Remove access actions" />
   <img className="hidden dark:block" src="/images/forms/repeater/item-actions-dark.png" alt="Repeater labelled Members with three rows, each header showing Send invite, Move to top and Remove access actions" />
@@ -313,7 +317,11 @@ class InviteMemberController
         $members = Repeater::make('members')
             ->schema([TextInput::make('email')->email()->required()]);
 
-        $member = MountedItem::fromRequest($request, $members)->getItemState();
+        $item = MountedItem::fromRequest($request, $members);
+
+        abort_if($item === null, 409);
+
+        $member = $item->getItemState();
 
         return response()->json([
             'oriel' => ['notifications' => [Notification::make()->title('Invite sent')->body($member['email'])->success()->toArray()]],
@@ -336,7 +344,7 @@ The position and the rows come from the reader's browser, so treat them as you w
 
 ### Limits of an item action
 
-An item action posts from the row to its handler, so it needs `action()`. It cannot carry `url()`, `savesForm()`, a modal with a form of its own, `keyBindings()` or a `visible()` that reads `$record`. Each throws when the page is built. A confirmation with `requiresConfirmation()` is fine and asks before the post.
+An item action posts from the row to its handler, so it needs `action()`. It cannot carry `url()`, `savesForm()`, a `get` or `delete` method, a modal of its own, `keyBindings()` or a `visible()` that reads `$record`. Each throws when the page is built. A confirmation with `requiresConfirmation()` is fine and asks before the post.
 
 ## Saving to a relationship
 
@@ -387,12 +395,12 @@ class ProjectTasksController
 }
 ```
 
-Declare the same `relationship()` and `orderColumn()` in the controller as on the page, because the check reads them off the field.
+Declare the same `schema()`, `relationship()` and `orderColumn()` in the controller as on the page, because the check reads them off the field. The save uses `fill()` and `create()`, so those fields and the order column must be fillable on the related model.
 
-Each submitted row carries its record key under `Repeater::RECORD_KEY`. Give it a rule, or `validated()` strips it and every save duplicates your records. Make it `nullable`, because a row just added has none. In your form request that is `'tasks' => ['present', 'array']` and `'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer']`, beside your rules for each field.
+Each submitted row carries its record key under `Repeater::RECORD_KEY`, which `validateRelationship()` reads from the request. If you build rows from `validated()` instead, give the key a rule such as `'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer']`, or it is stripped and every save duplicates your records.
 
 <Warning>
-A record that exists in the relation and that no submitted row claims is deleted, through the model, so events fire and a soft deleting model soft deletes. A submission that omits the array empties the relation, so mark the field `present`.
+A record that exists in the relation and that no submitted row claims is deleted, through the model, so events fire and a soft deleting model soft deletes. An empty list empties the relation.
 </Warning>
 
 A row that claims a record is updated in place, so its primary key, timestamps and foreign keys survive a save that changed nothing.

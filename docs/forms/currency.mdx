@@ -12,6 +12,7 @@ Currency::make('retainer')
     ->label('Monthly retainer')
     ->currency('NZD')
     ->locale('en-NZ')
+    ->default('1234.50')
     ->helperText('Formatted as you type; submitted as a plain decimal.')
 ```
 
@@ -50,7 +51,7 @@ If your application stores minor units such as cents, convert the string yoursel
 
 You may set the currency using `currency()` with an ISO 4217 code. The code is configuration, never a second submitted value, so the field still submits one amount. It defaults to `USD`, and a value that is not three uppercase letters throws.
 
-You may format the amount for a locale using `locale()`. Without it, the field uses the page's own locale. The browser derives the symbol, its position, the separators and the number of decimals from the code and locale, so `JPY` gets no decimals, `USD` two and `BHD` three.
+You may format the amount for a locale using `locale()`. Without it, the field uses the reader's browser locale. The browser derives the symbol, its position, the separators and the number of decimals from the code and locale, so `JPY` gets no decimals, `USD` two and `BHD` three.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Currency;
@@ -86,7 +87,7 @@ Currency::make('adjustment')
 
 ## Setting a default amount
 
-You may pass `default()` a string, an integer or a float. A string is used as written. A number is converted to its decimal string, so a model attribute cast to `decimal:2` (a string) and a plain column (a float) behave the same.
+You may pass `default()` a string, an integer or a float. A string is used as written. A number is converted to its shortest decimal string, so a float `1234.5` becomes `"1234.5"`, not `"1234.50"`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Currency;
@@ -104,7 +105,7 @@ The live formatting comes from `vue-currency-input`, an optional peer dependency
 npm install vue-currency-input
 ```
 
-It loads only on pages that contain a currency field. Without it the field still works as a plain decimal input with the same submitted value, but it does not group digits or add the symbol as the user types.
+It loads only on pages that contain a currency field. Without it the field is a plain text input that submits whatever the user typed, with no formatting, decimal limit or negative check.
 
 ## Method reference
 

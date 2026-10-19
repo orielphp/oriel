@@ -138,10 +138,10 @@ You may place schema components, such as badges, text or actions, at eight posit
 
 | Method | Where the components render |
 |---|---|
-| `aboveLabel()` | On a line above the label |
+| `aboveLabel()` | Before the label text, ahead of `beforeLabel()` |
 | `beforeLabel()` | Before the label text |
 | `afterLabel()` | After the label text |
-| `belowLabel()` | On a line below the label |
+| `belowLabel()` | After the label text, after `afterLabel()` |
 | `aboveContent()` | Above the value |
 | `beforeContent()` | Immediately before the value |
 | `afterContent()` | Immediately after the value |
@@ -209,7 +209,7 @@ TextEntry::make('status')->tooltip('Set by the project owner')
 
 ## Aligning and wrapping
 
-`alignment()` aligns the value with `start`, `left`, `center`, `end`, `right`, `justify` or `between`. `alignStart()`, `alignCenter()` and `alignEnd()` are shortcuts. `wrap()` lets a long value flow onto several lines.
+`alignment()` aligns the value with `start`, `center` or `end`. `alignStart()`, `alignCenter()` and `alignEnd()` are shortcuts. `wrap()` lets a long value flow onto several lines.
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -287,7 +287,7 @@ An infolist also accepts the methods every component shares, listed in [the sche
 - `openUrlInNewTab(bool|Closure $condition = true)` Open the link in a new tab.
 - `action(Action $action)` Make the value the trigger for an action.
 - `tooltip(string|Closure|null $tooltip)` Text shown on hover.
-- `alignment(Alignment|Closure|string|null $alignment)` One of `start`, `left`, `center`, `end`, `right`, `justify` or `between`.
+- `alignment(Alignment|Closure|string|null $alignment)` One of `start`, `center` or `end`.
 - `alignStart()`, `alignCenter()`, `alignEnd()` Shortcuts for `alignment()`.
 - `wrap(bool|Closure $condition = true)` Let the value wrap onto several lines.
 - `extraEntryWrapperAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the entry's wrapper.

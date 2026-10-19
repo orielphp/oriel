@@ -224,7 +224,7 @@ TextInput::make('name')
 
 ## Disabling a field
 
-You may stop the user from editing a field using `disabled()`. A disabled field is left out of the submission unless you also call `dehydrated()`. `disabled()` on a form or a layout component disables every field inside it, and a field's own `disabled(false)` does not lift that.
+You may stop the user from editing a field using `disabled()`. A disabled field is [left out of `validated()`](/forms/validation#excluding-fields-from-validation) unless you also call `dehydrated()`. `disabled()` on a form or a layout component disables every field inside it, and a field's own `disabled(false)` does not lift that.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -234,7 +234,7 @@ TextInput::make('email')
     ->disabled()
 ```
 
-`dehydrated(false)` keeps a field on screen but leaves its value out of the submission.
+`dehydrated(false)` keeps a field on screen but leaves its value out of `validated()` in the same way.
 
 ## Hiding a field
 
@@ -321,9 +321,9 @@ The label, required marker, hint and label positions stay in the label column. H
 - `live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true)` Validate and react while the user types.
 - `afterStateUpdated(?Closure $callback)` Run a callback on the server when the value changes.
 - `savesOnChange(bool $onBlur = false, bool|Closure $condition = true)` Save the form when this field changes.
-- `disabled(bool|Closure $disabled = true)` Prevent editing and leave the value out of the submission.
+- `disabled(bool|Closure $disabled = true)` Prevent editing and leave the value out of `validated()`.
 - `disabledOn(Operation|string|array $operations)` Disable on the given operations, such as `edit`.
-- `dehydrated(bool|Closure $condition = true)` Include or leave out the value from the submission.
+- `dehydrated(bool|Closure $condition = true)` Include the value in `validated()` or leave it out.
 - `visible(bool|Closure $condition = true)` Show the field when the condition holds.
 - `hidden(bool|Closure $condition = true)` Hide the field when the condition holds.
 - `visibleOn(Operation|string|array $operations)` Show only on the given operations.

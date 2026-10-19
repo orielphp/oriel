@@ -102,7 +102,7 @@ TextEntry::make('description')
 
 When the value is an array, `bulleted()` shows one bullet per item and `listWithLineBreaks()` shows one line per item. Without either, the array displays as one string.
 
-`limitList()` shows only the first items (three by default), and `expandableLimitedList()` adds a button that reveals the rest.
+`limitList()` shows only the first items of such a list (three by default), and `expandableLimitedList()` adds a button that reveals the rest.
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -137,8 +137,8 @@ TextEntry::make('status')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/text-entry/badge.png" alt="Text entry labelled Status showing a gray badge" />
-  <img className="hidden dark:block" src="/images/infolists/text-entry/badge-dark.png" alt="Text entry labelled Status showing a gray badge" />
+  <img className="block dark:hidden" src="/images/infolists/text-entry/badge.png" alt="Text entry labelled Status showing a blue badge reading active" />
+  <img className="hidden dark:block" src="/images/infolists/text-entry/badge-dark.png" alt="Text entry labelled Status showing a blue badge reading active" />
 </Frame>
 
 Without `badge()`, `color()` colors the text. `weight()` sets the font weight (`thin`, `extralight`, `light`, `normal`, `medium`, `semibold`, `bold`, `extrabold` or `black`) and `size()` sets the type size (`xs`, `sm`, `md` or `lg`).

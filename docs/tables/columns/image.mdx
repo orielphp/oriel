@@ -77,7 +77,7 @@ ImageColumn::make('avatar')
 
 ## Stacking several images
 
-When the value is a list of sources, `stacked()` draws them as an overlapping row. Use `limit()` to show at most that many (three by default), and `limitedRemainingText()` to add a `+N` counter for the rest.
+When the value is a list of sources, `stacked()` draws them as an overlapping row. Use `limit()` to show at most that many (three when called bare), and `limitedRemainingText()` to add a `+N` counter for the rest.
 
 ```php
 use App\Models\Project;
@@ -94,13 +94,13 @@ ImageColumn::make('collaborator_avatars')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/tables/columns/image/stacked.png" alt="Image column showing stacked collaborator avatars with a plus counter" />
-  <img className="hidden dark:block" src="/images/tables/columns/image/stacked-dark.png" alt="Image column showing stacked collaborator avatars with a plus counter" />
+  <img className="block dark:hidden" src="/images/tables/columns/image/stacked.png" alt="Image column showing stacked collaborator avatars" />
+  <img className="hidden dark:block" src="/images/tables/columns/image/stacked-dark.png" alt="Image column showing stacked collaborator avatars" />
 </Frame>
 
 The `alt()` closure runs once per image and also receives the image's `$index`, so each avatar in a stack gets its own name.
 
-`overlap()` sets how far each image covers the one before it, from `1` to `8` (`2` by default). `ring()` sets the width of the separating ring, `0`, `1`, `2` or `4` (`2` by default). Both need `stacked()`, and setting either without it throws.
+`overlap()` sets how far each image covers the one before it, from `1` to `8` (`2` by default). `ring()` sets the width of the separating ring, `0`, `1`, `2` or `4` (`2` by default). Both need `stacked()` called first, and setting either before it throws.
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;

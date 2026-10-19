@@ -92,15 +92,15 @@ use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Text;
 
 Flex::make([
-    Text::make('Left'),
-    Text::make('Right'),
+    Text::make('Left')->grow(false),
+    Text::make('Right')->grow(false),
 ])
     ->from('md')
     ->align('between')
     ->verticalAlignment('center')
 ```
 
-Children grow by default, so there is no free space left to distribute. Use `grow(false)` on a child to give `align()` room to move it.
+Children grow by default, so there is no free space left to distribute. `grow(false)` on a child gives `align()` room to move it, as in the example.
 
 ## Keeping a row in view
 
@@ -121,21 +121,21 @@ The pinned row keeps its own background, so the content behind it does not show 
 
 ## Ordering children
 
-A flex child is not a grid item, so `columnSpan()` and `columnStart()` are ignored inside a flex row. `columnOrder()` works, because ordering applies to flex children as well.
+A flex child is not a grid item, so `columnSpan()` and `columnStart()` are ignored inside a flex row. `columnOrder()` works, because ordering applies to flex children as well. A bare value applies from `lg` upward, as on [a grid](/schemas/grid#reordering-children).
 
 ```php
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Text;
 
 Flex::make([
-    Text::make('Declared first, shown second')->columnOrder(2),
-    Text::make('Declared second, shown first')->columnOrder(1),
+    Text::make('Declared first, shown second')->columnOrder(['default' => 2]),
+    Text::make('Declared second, shown first')->columnOrder(['default' => 1]),
 ])
 ```
 
 ## Deferring the loading of content
 
-You may withhold a row's children until it scrolls into view using `deferLoading()`. The row renders at once and its content arrives in a follow up request. If that request fails, leaving the viewport and returning tries again.
+You may withhold a row's children until it scrolls into view using `deferLoading()`. The row renders at once and its content arrives in a follow up request. If that request fails, leaving the viewport and returning tries again. Some placements refuse it; [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them.
 
 ```php
 use Oriel\Oriel\Schema\Components\Flex;
