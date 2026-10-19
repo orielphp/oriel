@@ -1,8 +1,0 @@
-{
-    "type": "callout",
-    "props": {
-        "heading": "Check the delivery window",
-        "status": "error",
-        "color": "error"
-    }
-}

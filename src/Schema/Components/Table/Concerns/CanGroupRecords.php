@@ -26,6 +26,9 @@ trait CanGroupRecords
 
     private ?string $defaultGroupId = null;
 
+    /** @var 'asc'|'desc' */
+    private string $defaultGroupDirection = 'asc';
+
     private bool|Closure $collapsedGroupsByDefault = false;
 
     private bool|Closure $groupingSettingsHidden = false;
@@ -35,14 +38,15 @@ trait CanGroupRecords
     private bool|Closure $isGroupsOnly = false;
 
     /**
-     * The groupings offered to the reader in the toolbar.
+     * The groupings offered to the reader in the toolbar. A bare string is v5's shorthand for
+     * `Group::make($string)`.
      *
      *     ->groups([
-     *         Group::make('status'),
+     *         'status',
      *         Group::make('owner.name')->label('Owner')->collapsible(),
      *     ])
      *
-     * @param  list<Group>  $groups
+     * @param  list<Group|string>  $groups
      */
     public function groups(array $groups): static
     {
@@ -53,6 +57,8 @@ trait CanGroupRecords
         $keyed = [];
 
         foreach ($groups as $group) {
+            $group = $group instanceof Group ? $group : Group::make($group);
+
             if (array_key_exists($group->getId(), $keyed)) {
                 throw new InvalidArgumentException(sprintf('The group id "%s" is declared twice, and an id is what the query string and the collapse state ride, so two groups cannot share one.', $group->getId()));
             }
@@ -66,24 +72,38 @@ trait CanGroupRecords
     }
 
     /**
+     * The group applied until the reader picks another, and the direction it runs in, v5's pair.
      * An undeclared id is refused, where v5 builds an ad-hoc group for it: the selector could
-     * never offer it back.
+     * never offer it back. The pair is checked at serialization, so it does not matter whether
+     * groups() or defaultGroup() comes first.
      */
-    public function defaultGroup(string|Group $group): static
+    public function defaultGroup(string|Group $group, string $direction = 'asc'): static
     {
-        $id = $group instanceof Group ? $group->getId() : $group;
+        $normalized = strtolower($direction);
 
-        if ($this->groups === []) {
-            throw new InvalidArgumentException('defaultGroup() names one of the groups this table declares, so groups() comes first.');
+        if ($normalized !== 'asc' && $normalized !== 'desc') {
+            throw new InvalidArgumentException(sprintf('The default group direction "%s" is not one of asc, desc.', $direction));
         }
 
-        if (! array_key_exists($id, $this->groups)) {
-            throw new InvalidArgumentException(sprintf('defaultGroup("%s") names no declared group. The declared ids are [%s].', $id, implode(', ', array_keys($this->groups))));
-        }
-
-        $this->defaultGroupId = $id;
+        $this->defaultGroupId = $group instanceof Group ? $group->getId() : $group;
+        $this->defaultGroupDirection = $normalized;
 
         return $this;
+    }
+
+    private function assertDefaultGroupIsDeclared(): void
+    {
+        if ($this->defaultGroupId === null) {
+            return;
+        }
+
+        if ($this->groups === []) {
+            throw new InvalidArgumentException(sprintf('defaultGroup("%s") names one of the groups this table declares, and the table declares none. Declare it with groups().', $this->defaultGroupId));
+        }
+
+        if (! array_key_exists($this->defaultGroupId, $this->groups)) {
+            throw new InvalidArgumentException(sprintf('defaultGroup("%s") names no declared group. The declared ids are [%s].', $this->defaultGroupId, implode(', ', array_keys($this->groups))));
+        }
     }
 
     public function collapsedGroupsByDefault(bool|Closure $condition = true): static
@@ -247,6 +267,8 @@ trait CanGroupRecords
      */
     private function resolveGrouping(array $state): ?array
     {
+        $this->assertDefaultGroupIsDeclared();
+
         if (! $this->hasGroups() || $this->isReordering($state)) {
             return null;
         }
@@ -263,7 +285,7 @@ trait CanGroupRecords
             return null;
         }
 
-        $direction = $requested['direction'] ?? 'asc';
+        $direction = $requested['direction'] ?? $this->defaultGroupDirection;
 
         // Resolved here so the wire's `group` and the SQL agree.
         $sort = $this->requestedSort($state);

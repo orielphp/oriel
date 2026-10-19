@@ -12,7 +12,6 @@ use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\RichContent\TextColor;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasFileAttachments;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
-use RuntimeException;
 
 /**
  * The state is an HTML string, v5's default, so this is a TextField and the server needs no
@@ -62,10 +61,6 @@ final class RichEditor extends TextField
     private string|Closure|null $noMergeTagSearchResultsMessage = null;
 
     private string|Closure|null $uploadingFileMessage = null;
-
-    private string|Closure|null $fileAttachmentsDisk = null;
-
-    private string|Closure|null $fileAttachmentsDirectory = null;
 
     private string|Closure|null $fileAttachmentsVisibility = null;
 
@@ -321,20 +316,6 @@ final class RichEditor extends TextField
         return is_string($message) ? $message : $this->chrome('forms.rich_attaching');
     }
 
-    public function fileAttachmentsDisk(string|Closure|null $disk): static
-    {
-        $this->fileAttachmentsDisk = $disk;
-
-        return $this;
-    }
-
-    public function fileAttachmentsDirectory(string|Closure|null $directory): static
-    {
-        $this->fileAttachmentsDirectory = $directory;
-
-        return $this;
-    }
-
     /** `public`, v5's default, or `private`, whose attachments get temporary URLs. */
     public function fileAttachmentsVisibility(string|Closure|null $visibility): static
     {
@@ -360,14 +341,7 @@ final class RichEditor extends TextField
      */
     public function getFileAttachmentsDiskName(): string
     {
-        $disk = $this->evaluate($this->fileAttachmentsDisk);
-        $name = is_string($disk) ? $disk : config('filesystems.default');
-
-        if (! is_string($name)) {
-            throw new InvalidArgumentException(sprintf('Rich editor "%s" has no disk for its attachments.', $this->stateKey()));
-        }
-
-        return $name === 'local' && $this->getFileAttachmentsVisibility() === 'public' ? 'public' : $name;
+        return $this->attachmentDiskName($this->getFileAttachmentsVisibility());
     }
 
     /**
@@ -382,30 +356,15 @@ final class RichEditor extends TextField
     }
 
     /**
-     * Validates and stores an attachment and answers the endpoint's JSON: the URL the editor shows
-     * now, and the id it stores on the image. Named by content, as `store()` names it, with the type
-     * the content was sniffed as. It validates itself, so skipping `validateFileAttachment()` cannot
-     * store a page as an image.
+     * Validates and stores an attachment (see storeAttachedFile()) and answers the endpoint's JSON:
+     * the URL the editor shows now, and the id it stores on the image.
      *
      * @return array{url: string, id: string}
      */
     public function saveUploadedFileAttachment(UploadedFile $file): array
     {
-        $this->validateAttachedFile($file);
-
-        $disk = $this->getFileAttachmentsDiskName();
         $visibility = $this->getFileAttachmentsVisibility();
-        $directory = $this->evaluate($this->fileAttachmentsDirectory);
-
-        $path = $file->store(is_string($directory) ? $directory : '', [
-            'disk' => $disk,
-            'visibility' => $visibility,
-            'mimetype' => $file->getMimeType(),
-        ]);
-
-        if (! is_string($path) || $path === '') {
-            throw new RuntimeException(sprintf('The attachment for rich editor "%s" could not be stored.', $this->stateKey()));
-        }
+        [$disk, $path] = $this->storeAttachedFile($file, $visibility);
 
         return [
             'url' => RichContentRenderer::fileAttachmentUrl($disk, $path, $visibility),

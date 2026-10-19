@@ -415,7 +415,7 @@ An editable column posts to an ordinary route in your `web` middleware group, so
 Never add the edit route to the CSRF exceptions. A 419 means the session cookie or the token did not arrive, so fix that instead: the route changes a record from an authenticated session, which is what CSRF protects.
 </Warning>
 
-The route rebuilds the table that rendered the page and asks it to validate the edit with `validateEdit()`. Call `completeEdit()` after the save, then return the re-serialized cell.
+The route rebuilds the table that rendered the page and asks it to validate the edit with `validateEdit()`. Call `completeEdit()` after the save and return what it gives you: the `{cell}` body the response is.
 
 ```php
 use App\Http\Controllers\ProjectCellController;
@@ -451,11 +451,7 @@ class ProjectCellController extends Controller
 
         $project->forceFill([$column => $value])->save();
 
-        $table->completeEdit($column, $value, $project);
-
-        return response()->json([
-            'cell' => $table->findColumn($column)?->serializeCell($project->getAttribute($column), $project),
-        ]);
+        return response()->json($table->completeEdit($column, $value, $project));
     }
 }
 ```
@@ -469,7 +465,7 @@ class ProjectCellController extends Controller
 
 The first two refusals look identical to the caller, because both mean the column may not be written. Pass `null` for the record only when every editable select in the table has table-wide options or takes them from a relationship. A `disableOptionWhen()` closure makes a column per-row too. A per-row column reached with `null` throws, because falling back to a wider list would let a row accept another row's values.
 
-Answer a successful edit with `200` and the column's re-serialized cell under `cell`. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name, or by `column` when the column may not be written.
+Answer a successful edit with `200` and the column's re-serialized cell under `cell`, which is exactly what `completeEdit()` returns. It serializes the cell from the record after the after hook ran, so a hook that changed the record shows in the cell. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name, or by `column` when the column may not be written.
 
 ### Authorizing the write
 
@@ -537,11 +533,11 @@ To show your own toast, return the notification inline under an `oriel` key, as 
 These apply to `ToggleColumn`, `CheckboxColumn`, `SelectColumn` and `TextInputColumn`.
 
 - `updateStateUsing(string $url, string $method = 'post')` Route the edit posts to, with `post`, `put` or `patch`. The column is read-only without it.
-- `name(string $name)` Name of the hidden input a toggle or checkbox adds inside a form.
+- `name(string|Closure $name)` Name of the hidden input a toggle or checkbox adds inside a form.
 - `disabled(Closure|bool $condition = true)` Block editing without hiding the value.
-- `rules(array $rules)` Validation rules, enforced by `validateEdit()`.
-- `validationMessages(array $messages)` Messages that replace the default ones.
-- `validationAttribute(?string $label)` Name used in validation messages.
+- `rules(array|Closure $rules)` Validation rules, enforced by `validateEdit()`.
+- `validationMessages(array|Closure $messages)` Messages that replace the default ones.
+- `validationAttribute(string|Closure|null $label)` Name used in validation messages.
 - `beforeStateUpdated(?Closure $callback)` Runs at the end of validation, and may refuse the write.
 - `afterStateUpdated(?Closure $callback)` Runs when `completeEdit()` is called.
 

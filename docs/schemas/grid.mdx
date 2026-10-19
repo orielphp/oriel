@@ -177,6 +177,7 @@ A deferred grid needs a `key()`, because the renderer asks for the content by th
 - `columns(int|array $columns = 2)` Change the column count after construction.
 - `deferLoading(bool|Closure $condition = true)` Load the children when the grid scrolls into view. Needs `key()`.
 - `disabled(bool|Closure $condition = true)` Disable every field inside. A field's own `disabled(false)` does not lift it.
+- `disabledOn(Operation|string|array $operations)` Disable every field inside on these operations.
 - `inlineLabel(bool|Closure|null $condition = true)` Draw the labels of the fields inside beside their controls.
 - `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the children to a related record.
 

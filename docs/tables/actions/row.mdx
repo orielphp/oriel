@@ -244,6 +244,28 @@ It takes the same `Alignment` values a column's `alignment()` takes. `Start`, `C
 
 The default follows the position: a trailing cell ends its buttons at the table's edge, and a leading cell starts them at the start edge. A cell with no alignment shrinks to fit its buttons. Setting an alignment lets the cell take the leftover width, so centered buttons can sit well away from the edge.
 
+## Naming the actions column
+
+The actions column has no visible heading. Its header cell carries a label for screen readers, which reads `Actions` in the application locale. `recordActionsColumnLabel()` replaces it, with a string or a closure. A value that resolves to an empty string keeps the default.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('labels')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->recordActions([
+        Action::make('Edit')->url('/labels/{key}/edit'),
+    ])
+    ->recordActionsColumnLabel('Manage')
+    ->records([
+        ['_key' => '1', 'name' => 'Backend'],
+    ])
+```
+
 ## Method reference
 
 ### Row actions
@@ -253,6 +275,7 @@ The default follows the position: a trailing cell ends its buttons at the table'
 - `modifyUngroupedRecordActionsUsing(?Closure $callback)` Runs a closure over each ungrouped row action as it is declared.
 - `recordActionsPosition(RecordActionsPosition|Closure|string|null $position)` Sets where the actions column sits.
 - `recordActionsAlignment(Alignment|Closure|string|null $alignment)` Sets how the buttons justify inside their cell.
+- `recordActionsColumnLabel(string|Closure|null $label)` Sets the actions column's label for screen readers.
 
 ### Record urls
 

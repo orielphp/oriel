@@ -20,11 +20,11 @@ trait CanPaginateRecords
     /** v5's literal for every matching row on one page. */
     public const string ALL_PAGES = 'all';
 
-    /** @var list<int|'all'> */
-    private array $paginationPageOptions = [5, 10, 25, 50];
+    /** @var list<int|'all'>|Closure */
+    private array|Closure $paginationPageOptions = [5, 10, 25, 50];
 
-    /** @var int|'all'|null */
-    private int|string|null $defaultPaginationPageOption = null;
+    /** @var int|'all'|Closure|null */
+    private int|string|Closure|null $defaultPaginationPageOption = null;
 
     private bool|Closure $hasExtremePaginationLinks = false;
 
@@ -56,18 +56,44 @@ trait CanPaginateRecords
     }
 
     /**
-     * `'all'` is a legal member, not in the default list, as in v5.
+     * `'all'` is a legal member, not in the default list, as in v5. A Closure resolves wherever the
+     * options are read, with no record.
      *
-     * @param  array<int|string>  $options
+     * @param  array<int|string>|Closure  $options
      */
-    public function paginationPageOptions(array $options): static
+    public function paginationPageOptions(array|Closure $options): static
     {
-        $this->paginationPageOptions = array_values(array_map(
-            static fn (int|string $option): int|string => $option === self::ALL_PAGES ? self::ALL_PAGES : (int) $option,
-            $options,
-        ));
+        $this->paginationPageOptions = $options instanceof Closure
+            ? $options
+            : array_values(array_map(self::normalizePageOption(...), $options));
 
         return $this;
+    }
+
+    /**
+     * The declared page sizes, a Closure resolved.
+     *
+     * @return list<int|'all'>
+     */
+    private function resolvedPaginationPageOptions(): array
+    {
+        $options = $this->evaluate($this->paginationPageOptions);
+
+        if (! is_array($options)) {
+            throw new InvalidArgumentException(sprintf('The paginationPageOptions() closure on the table "%s" must resolve to an array of page sizes, got %s.', $this->id, get_debug_type($options)));
+        }
+
+        /** @var list<int|'all'> */
+        return array_values(array_map(
+            static fn (mixed $option): int|string => is_int($option) || is_string($option) ? self::normalizePageOption($option) : throw new InvalidArgumentException('A page size is an integer or "all".'),
+            $options,
+        ));
+    }
+
+    /** @return int|'all' */
+    private static function normalizePageOption(int|string $option): int|string
+    {
+        return $option === self::ALL_PAGES ? self::ALL_PAGES : (int) $option;
     }
 
     /** v5's extremePaginationLinks(), off by default: two controls, no query change. */
@@ -101,9 +127,9 @@ trait CanPaginateRecords
         return $mode instanceof PaginationMode ? $mode : PaginationMode::Default;
     }
 
-    public function defaultPaginationPageOption(int|string $option): static
+    public function defaultPaginationPageOption(int|string|Closure $option): static
     {
-        $this->defaultPaginationPageOption = $option === self::ALL_PAGES ? self::ALL_PAGES : (int) $option;
+        $this->defaultPaginationPageOption = $option instanceof Closure ? $option : self::normalizePageOption($option);
 
         return $this;
     }
@@ -115,11 +141,23 @@ trait CanPaginateRecords
      */
     public function getDefaultPaginationPageOption(): int|string
     {
-        if ($this->defaultPaginationPageOption !== null) {
-            return $this->defaultPaginationPageOption;
+        $declared = $this->declaredDefaultPaginationPageOption();
+
+        if ($declared !== null) {
+            return $declared;
         }
 
-        return in_array(10, $this->paginationPageOptions, true) ? 10 : ($this->paginationPageOptions[0] ?? 10);
+        $options = $this->resolvedPaginationPageOptions();
+
+        return in_array(10, $options, true) ? 10 : ($options[0] ?? 10);
+    }
+
+    /** @return int|'all'|null */
+    private function declaredDefaultPaginationPageOption(): int|string|null
+    {
+        $default = $this->evaluate($this->defaultPaginationPageOption);
+
+        return is_int($default) || is_string($default) ? self::normalizePageOption($default) : null;
     }
 
     /**
@@ -128,16 +166,17 @@ trait CanPaginateRecords
      */
     private function assertDefaultPageOptionIsOffered(): void
     {
-        $default = $this->defaultPaginationPageOption;
+        $default = $this->declaredDefaultPaginationPageOption();
+        $options = $this->resolvedPaginationPageOptions();
 
-        if ($default === null || ! $this->isPaginated() || in_array($default, $this->paginationPageOptions, true)) {
+        if ($default === null || ! $this->isPaginated() || in_array($default, $options, true)) {
             return;
         }
 
         throw new InvalidArgumentException(sprintf(
             'The table calls defaultPaginationPageOption(%s), but paginationPageOptions() offers [%s]: the per-page select would show no choice. Add the size to the options or drop the default.',
             var_export($default, true),
-            implode(', ', array_map(static fn (int|string $option): string => var_export($option, true), $this->paginationPageOptions)),
+            implode(', ', array_map(static fn (int|string $option): string => var_export($option, true), $options)),
         ));
     }
 

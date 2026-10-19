@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
@@ -45,13 +46,28 @@ trait HasRecordUrl
      * ADR-0085. One bag for the table, resolved once: v5 evaluates it per record, which Oriel does
      * not carry. A table with no record url draws no anchor, so the bag reaches nothing there, and
      * it is not refused because a resource's table is built before its list page applies the
-     * default record url.
+     * default record url. An `href` is refused: the anchor's address is recordUrl(), and a second
+     * one would send a middle click or a new tab somewhere the row click does not go.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
     public function extraRecordLinkAttributes(array|Closure $attributes, bool $merge = false): static
     {
+        if (is_array($attributes)) {
+            self::refuseRecordLinkHref($attributes);
+        }
+
         return $this->pushExtraAttributes('recordLink', $attributes, $merge);
+    }
+
+    /** @param  array<mixed>  $attributes */
+    private static function refuseRecordLinkHref(array $attributes): void
+    {
+        foreach (array_keys($attributes) as $name) {
+            if (is_string($name) && strtolower($name) === 'href') {
+                throw new InvalidArgumentException('extraRecordLinkAttributes() cannot carry an href: the record link\'s address is recordUrl(), and a second one would send a middle click or a new tab somewhere the row click does not go. Set the address with recordUrl() and drop the href key.');
+            }
+        }
     }
 
     /**
@@ -66,6 +82,8 @@ trait HasRecordUrl
         $this->refuseRecordReadingBag('recordLink', 'record link');
 
         $attributes = $this->resolvedExtraAttributes('recordLink');
+
+        self::refuseRecordLinkHref($attributes);
 
         return $attributes === [] ? [] : ['extraRecordLinkAttributes' => (object) $attributes];
     }

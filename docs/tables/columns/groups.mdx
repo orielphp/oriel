@@ -174,7 +174,7 @@ A group holds table columns only, and each column belongs to at most one group. 
 
 - `make(Closure|string $label, array|Closure $columns = [])` Create a group with a heading and its columns.
 - `label(Closure|string $label)` Replace the heading text.
-- `translateLabel(bool $shouldTranslateLabel = true)` Pass the label through Laravel's translator.
+- `translateLabel(bool|Closure $shouldTranslateLabel = true)` Pass the label through Laravel's translator.
 - `columns(array|Closure $columns)` Replace the group's columns.
 - `alignment(Alignment|Closure|string|null $alignment)` Place the heading over its columns: `start`, `center` or `end`.
 - `alignStart()` Align the heading to the start.

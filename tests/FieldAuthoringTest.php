@@ -178,6 +178,25 @@ it('holds a structured value under one name, which is the object-valued leaf', f
     expect($node['props']['default'])->toBe(['street' => '1 Main St', 'city' => 'Colombo']);
 });
 
+it('keeps a structured value a form fill hands it, beside the scalar a fill already kept', function () {
+    $form = Form::make('/save')->schema([AuthoredAddress::make('address'), AuthoredRating::make('score')])
+        ->fill(['address' => ['street' => '1 Main St', 'city' => 'Colombo'], 'score' => 4]);
+
+    $children = $form->toNode()['children'];
+
+    expect($children[0]['props']['default'])->toBe(['street' => '1 Main St', 'city' => 'Colombo'])
+        ->and($children[1]['props']['default'])->toBe(4);
+});
+
+it('clears the default when the fill holds an empty structure', function () {
+    $node = Form::make('/save')->schema([AuthoredAddress::make('address')->default(['city' => 'Colombo'])])
+        ->fill(['address' => []])
+        ->toNode();
+
+    expect($node['children'][0]['props'])->not->toHaveKey('default')
+        ->and(AuthoredAddress::make('address')->default(['city' => 'Colombo'])->toNode()['props'])->toHaveKey('default');
+});
+
 it('is a leaf in the seed walk, so it never declares names beneath itself', function () {
     $field = AuthoredAddress::make('address');
 

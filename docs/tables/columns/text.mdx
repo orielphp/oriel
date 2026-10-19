@@ -74,7 +74,7 @@ TextColumn::make('created_at')
 
 ## Formatting numbers
 
-`numeric()` formats the value as a number with the grouping of a locale. Pass the number of decimal places and, optionally, a locale.
+`numeric()` formats the value as a number with the grouping of a locale. Pass the number of decimal places (`decimalPlaces`) and, optionally, a locale.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -123,6 +123,15 @@ TextColumn::make('metadata.retainer_cents')
   <img className="block dark:hidden" src="/images/tables/columns/text/money-minor-units.png" alt="Text column showing a retainer converted from cents to euros" />
   <img className="hidden dark:block" src="/images/tables/columns/text/money-minor-units-dark.png" alt="Text column showing a retainer converted from cents to euros" />
 </Frame>
+
+When each row names its own currency, pass a closure for the currency. It runs only for a row that has an amount, so an empty row stays empty.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('amount')
+    ->money(fn (array $record): string => $record['currency'])
+```
 
 Formatting changes what the cell displays, never what the table sorts or searches. A money column still orders by the stored integer.
 
@@ -240,6 +249,19 @@ Content that uses merge tags, text colors or private attachments needs the same 
 
 `html()` cannot be combined with `limit()`, `words()` or `badge()`. Truncating markup would cut a tag in half, so the table throws when it is built. An `html()` cell also carries no tooltip, copy button, link or per-row color.
 
+## Showing markdown
+
+`markdown()` renders a markdown value as formatted text. It converts the markdown to HTML and then sends it through the same server side sanitizer `html()` uses, so raw HTML in the value is escaped and unsafe links are dropped.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('summary')
+    ->markdown()
+```
+
+A markdown cell follows the `html()` rules: no `limit()`, `words()` or `badge()`, and no tooltip, copy button, link or per-row color.
+
 ## Wrapping long text
 
 A cell stays on one line by default. You may let it wrap onto more lines using `wrap()`, one of the methods every column shares, listed in [the columns overview](/tables/columns/overview#method-reference).
@@ -264,8 +286,8 @@ TextColumn::make('summary')
 - `dateTimeTooltip(string $format = 'M j, Y H:i')` Date and time shown on hover.
 - `timeTooltip(string $format = 'H:i')` Time shown on hover.
 - `sinceTooltip()` Relative time shown on hover.
-- `numeric(?int $decimals = null, ?string $locale = null)` Format as a number.
-- `money(string $currency = 'USD', int $divideBy = 0, ?string $locale = null, ?int $decimalPlaces = null)` Format as currency; `divideBy` converts minor units.
+- `numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null)` Format as a number.
+- `money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null)` Format as currency; `divideBy` converts minor units.
 - `limit(Closure|int $length)` Truncate to a number of characters.
 - `words(Closure|int $count)` Truncate to a number of words.
 - `badge(Closure|bool $condition = true)` Show the value as a pill.
@@ -278,6 +300,7 @@ TextColumn::make('summary')
 - `copyable(Closure|bool $condition = true)` Copy the value on click.
 - `copyMessage(Closure|string|null $message)` Confirmation shown after copying.
 - `html(Closure|bool $condition = true)` Render the value as sanitized HTML.
+- `markdown(Closure|bool $condition = true)` Render the value as sanitized markdown.
 - `mergeTags(Closure|array|null $tags)` Values for the merge tags in HTML content.
 - `textColors(Closure|array|null $colors)` Color palette for HTML content.
 - `getFileAttachmentUrlUsing(?Closure $callback)` URL for an attachment in HTML content.

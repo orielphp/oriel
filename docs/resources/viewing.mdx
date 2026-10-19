@@ -92,7 +92,7 @@ class ViewProject extends ViewRecord
   <img className="hidden dark:block" src="/images/resources/viewing/header-actions-dark.png" alt="View page header with the project heading and the Work items and Edit buttons" />
 </Frame>
 
-Header actions receive the page's record. An action that is hidden takes no space, and a header with no visible actions draws only the heading. Use `visible()` or `hidden()` for conditions. A per record condition such as `hiddenForRecord()` is refused in a header, because only a table row asks it. See [actions](/actions/overview) for what an action can do.
+Header actions receive the page's record, and a `visible()` or `hidden()` closure naming `$record` is asked of it. An action that is hidden takes no space, and a header with no visible actions draws only the heading. See [actions](/actions/overview) for what an action can do.
 
 ## Showing stats on the page
 
@@ -135,14 +135,12 @@ class ViewProject extends ViewRecord
 
 `RecordNavigation` draws Previous and Next links with the reader's position, such as "3 of 40". It resolves them from the list table's own filtered, sorted set, so a reader who opened a record from a filtered list moves through that list and not the whole table.
 
-It takes the table that defines the set, the key of the current record, and a url for a neighbour. Place it in `content()`. This example moves the heading above it, so the navigation sits under the title.
+On a view or edit page, `recordNavigation()` builds it from what the page already knows: the resource's list table, the page's record, and a url opening the same page for a neighbour. Place it in `content()`. This example moves the heading above it, so the navigation sits under the title.
 
 ```php app/Resources/Pages/ViewProject.php
 namespace App\Resources\Pages;
 
-use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
-use Oriel\Oriel\Schema\Components\RecordNavigation;
 
 class ViewProject extends ViewRecord
 {
@@ -153,22 +151,21 @@ class ViewProject extends ViewRecord
 
         return [
             $header,
-            RecordNavigation::make()
-                ->table(ProjectResource::getTable())
-                ->record((string) $this->getRecord()->getKey())
-                ->url(fn (string $key): string => ProjectResource::getUrl('view', ['record' => $key])),
+            $this->recordNavigation(),
             ...$base,
         ];
     }
 }
 ```
 
+Anywhere else, `RecordNavigation::make()` takes the three yourself: `table()`, `record()` with the current record or its key, and `url()`.
+
 <Frame>
   <img className="block dark:hidden" src="/images/resources/viewing/record-navigation.png" alt="Record navigation showing a Previous record button, the reader's position, and a Next record button" />
   <img className="hidden dark:block" src="/images/resources/viewing/record-navigation-dark.png" alt="Record navigation showing a Previous record button, the reader's position, and a Next record button" />
 </Frame>
 
-The `url()` literal may contain `{key}`, or you may pass a closure that receives the neighbour's key. The same node works on the edit page. Point its url at the `edit` page there.
+The `url()` literal may contain `{key}`, or you may pass a closure that receives the neighbour's key.
 
 ### Carrying the list's state
 
@@ -296,13 +293,14 @@ The rest of the `Resource` reference is on [the resources overview](/resources/o
 - `getFooterWidgets(): array` Components in the band after the infolist.
 - `getFooterWidgetsColumns(): int|array` Columns of the footer band. Default 2.
 - `protected relationTable(string $manager): Table` A relation manager's table for the record, drawn read only.
+- `protected recordNavigation(): RecordNavigation` Previous and next record in the list table's set, each opening this page.
 - `content(): array` The page's components.
 
 ### RecordNavigation
 
 - `RecordNavigation::make()` Creates the navigation node.
 - `table(Table $table)` The table whose filtered, ordered set the reader moves through.
-- `record(string $key)` The key of the current record.
+- `record(Model|int|string $key)` The current record, or its key.
 - `url(string|Closure $url)` Where a neighbour opens. A literal may contain `{key}`; a closure receives the key.
 
 ### Table

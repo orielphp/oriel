@@ -153,7 +153,7 @@ Table::make('collaborators')
 
 With a cap, a checkbox that would take the selection past it is disabled and its tooltip says why. Select all on the page is refused whole rather than ticking as many as fit, and the "Select all N" offer is withheld when more records match than the cap allows. Unticking is always allowed. A cap of one selects a single row at a time and draws no page checkbox.
 
-On the server, `selectedKeys()` and `filteredQuery()` throw a `LogicException` when the selection exceeds the cap. The browser refuses the click first, so a request that reaches this bypassed the interface. A request that claims more than 10,000 keys, selected or excluded, is answered with a 413 before any query runs, cap or not.
+On the server, `selectedKeys()`, `selectedQuery()` and `filteredQuery()` throw a `LogicException` when the selection exceeds the cap. The browser refuses the click first, so a request that reaches this bypassed the interface. A request that claims more than 10,000 keys, selected or excluded, is answered with a 413 before any query runs, cap or not.
 
 ## Selecting without a bulk action
 
@@ -309,27 +309,27 @@ The page returns the factory's table from its `content()`, and the route calls t
 
 ### Processing a large selection
 
-`selectedKeys()` loads every key into memory, which suits a modest selection. For a large one, `filteredQuery(Request $request)` returns the table's query with search and filters applied and sort and pagination left off. It is a builder, so you can chunk it.
+`selectedKeys()` loads every key into memory, which suits a modest selection. For a large one, `selectedQuery(Request $request)` returns the selection as a query builder, so you can update it or chunk it. Explicit mode is the posted keys held to the same checks as `selectedKeys()`. All mode is the table's query with search and filters applied, less the keys the reader excluded, and it stays a query however many rows match.
 
 ```php
-use App\Models\User;
 use App\Tables\UsersTable;
 use Illuminate\Http\Request;
 
 public function deactivate(Request $request)
 {
     UsersTable::make()
-        ->filteredQuery($request)
-        ->when($request->input('deselected', []), fn ($query, array $keys) => $query->whereKeyNot($keys))
+        ->selectedQuery($request)
         ->chunkById(250, fn ($users) => $users->each->deactivate());
 
     return back();
 }
 ```
 
-This handles all mode, so branch on `mode` and send explicit selections through `selectedKeys()`. The excluded keys go through `whereKeyNot()`, which can only shrink the set, so a forged one excludes nothing. `filteredQuery()` returns `null` for a `records()` table.
+The query is a copy, so reading it stacks nothing on the table. It throws the same `LogicException` as `filteredQuery()` when an all mode selection matches more than `maxSelectableRecords()`, and it returns `null` for a table fed by `records()`.
 
-A table with `checkIfRecordIsSelectableUsing()` makes `filteredQuery()` throw a `LogicException`, because a PHP closure cannot ride a query builder. Use `matchingKeys(Request $request)` there. It returns every matching key that passes the closure, and you chunk the keys yourself.
+A table with `checkIfRecordIsSelectableUsing()` resolves its selection through the keys instead, because a PHP closure cannot ride a query builder, so there the query holds exactly the keys `selectedKeys()` returns.
+
+To work from the filtered set yourself, `filteredQuery(Request $request)` returns the table's query with search and filters applied and sort and pagination left off, and `matchingKeys(Request $request)` returns every matching key that passes the closure. Excluded keys go through `whereKeyNot()`, which can only shrink the set, so a forged one excludes nothing.
 
 ### Authorizing individual records
 
@@ -401,6 +401,7 @@ Do not call it for an action with `deselectRecordsAfterCompletion()`, which alre
 - `selectedKeys(Request $request)` Returns the selected keys for either mode, checked against the table.
 - `matchingKeys(Request $request)` Returns every key matching the search and filters that is selectable.
 - `filteredQuery(Request $request)` Returns the filtered query, for chunking.
+- `selectedQuery(Request $request)` Returns the selection as a query, for either mode.
 - `reconcileSelection(Request $request)` Sends the surviving selection back to the table after the work.
 
 Row actions are on [the row actions page](/tables/actions/row#method-reference). Header actions are on [the tables overview](/tables/overview#method-reference).

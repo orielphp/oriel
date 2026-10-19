@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Closure;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
@@ -17,19 +18,17 @@ use InvalidArgumentException;
  */
 trait HasQueryStringIdentifier
 {
-    private ?string $queryStringIdentifier = null;
+    private string|Closure|null $queryStringIdentifier = null;
 
     /**
      * Null restores the bare keys. Refused: an empty string, and a bracket, which would nest a
-     * level nothing reads.
+     * level nothing reads. A Closure resolves wherever the identity is read, with no record, and
+     * what it returns meets the same refusals.
      */
-    public function queryStringIdentifier(?string $identifier): static
+    public function queryStringIdentifier(string|Closure|null $identifier): static
     {
-        if ($identifier !== null && ($identifier === '' || str_contains($identifier, '[') || str_contains($identifier, ']'))) {
-            throw new InvalidArgumentException(sprintf(
-                'The query string identifier "%s" is not usable: it must be a non-empty string containing no brackets.',
-                $identifier,
-            ));
+        if (is_string($identifier)) {
+            self::assertIdentifier($identifier);
         }
 
         $this->queryStringIdentifier = $identifier;
@@ -39,7 +38,25 @@ trait HasQueryStringIdentifier
 
     public function getQueryStringIdentifier(): ?string
     {
-        return $this->queryStringIdentifier;
+        $identifier = $this->evaluate($this->queryStringIdentifier);
+
+        if (! is_string($identifier)) {
+            return null;
+        }
+
+        self::assertIdentifier($identifier);
+
+        return $identifier;
+    }
+
+    private static function assertIdentifier(string $identifier): void
+    {
+        if ($identifier === '' || str_contains($identifier, '[') || str_contains($identifier, ']')) {
+            throw new InvalidArgumentException(sprintf(
+                'The query string identifier "%s" is not usable: it must be a non-empty string containing no brackets.',
+                $identifier,
+            ));
+        }
     }
 
     /**
@@ -64,11 +81,13 @@ trait HasQueryStringIdentifier
      */
     private function rawTableState(Request $request): array
     {
-        if ($this->queryStringIdentifier === null) {
+        $identifier = $this->getQueryStringIdentifier();
+
+        if ($identifier === null) {
             return $request->query();
         }
 
-        $state = $request->query($this->queryStringIdentifier);
+        $state = $request->query($identifier);
 
         return is_array($state) ? $state : [];
     }
@@ -79,8 +98,8 @@ trait HasQueryStringIdentifier
      */
     private function pageParameterName(): string
     {
-        return $this->queryStringIdentifier === null
-            ? 'page'
-            : "{$this->queryStringIdentifier}[page]";
+        $identifier = $this->getQueryStringIdentifier();
+
+        return $identifier === null ? 'page' : "{$identifier}[page]";
     }
 }

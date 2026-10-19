@@ -27,9 +27,9 @@ final class Heading extends Component
         return $this->prop('content', $content);
     }
 
-    public function level(int $level): static
+    public function level(int|Closure $level): static
     {
-        return $this->prop('level', $level);
+        return $this->propUnlessResolved('level', $level, null);
     }
 
     protected function type(): string

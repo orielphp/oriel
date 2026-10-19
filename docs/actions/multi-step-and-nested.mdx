@@ -63,7 +63,7 @@ Route::post('setup', [SetupController::class, 'store'])
 ```
 
 <Warning>
-Without `HandlePrecognitiveRequests` on the route, Next cannot validate a step.
+Without `HandlePrecognitiveRequests` on the route, Next cannot validate a step: a composing form request such as `SchemaFormRequest` refuses the check with a `LogicException`, and a hand written one lets it reach your controller as an ordinary submission.
 </Warning>
 
 ## Chaining one modal into the next
@@ -247,7 +247,7 @@ class PlanPage extends Page
                     ->color('gray')
                     ->action(route('plan.review', absolute: false))
                     ->modalDescription('A reviewer is asked to look over the task you are planning.')
-                    ->mountUsing(fn (MountedAction $parentAction): array => $parentAction->getValidatedData())
+                    ->mountUsing(fn (MountedAction $parentAction) => $parentAction->getValidatedData())
                     ->schema([
                         TextInput::make('reviewer')->label('Reviewer')->required()->maxLength(40),
                         TextInput::make('subject')
@@ -264,7 +264,7 @@ class PlanPage extends Page
                     ->modalHeading('Share this plan?')
                     ->modalDescription('The team is told about the task you are planning.')
                     ->modalSubmitActionLabel('Share')
-                    ->mountUsing(fn (MountedAction $parentAction): array => $parentAction->getValidatedData()),
+                    ->mountUsing(fn (MountedAction $parentAction) => $parentAction->getValidatedData()),
             ]);
     }
 
@@ -341,7 +341,7 @@ A nested modal often only makes sense for a valid parent. Declare `mountUsing()`
   <img className="hidden dark:block" src="/images/actions/multi-step-and-nested/mount-refused-dark.png" alt="Plan a task modal with a required error on the Title field after Request a review was clicked with no title" />
 </Frame>
 
-`mountUsing()` receives `$parentAction`, `$mountedActions` and `$record`. What it returns is ignored and it writes nothing, so use `fillData()` in the handler for that. Because the check runs first, a default drawn from the parent, like the review subject above, is already right when the reader sees the modal.
+`mountUsing()` receives `$parentAction`, `$mountedActions` and `$record`. What it returns is ignored and it writes nothing, so use `fillData()` in the handler for that. A closure that declares a return type other than `void` throws a `LogicException` as you pass it. Because the check runs first, a default drawn from the parent, like the review subject above, is already right when the reader sees the modal.
 
 It works on a nested action whose own modal is a form, a confirmation or content only, as "Share the plan" is a confirmation. An action with no modal throws when it declares `mountUsing()`, so validate the parent in its handler instead. It also throws beside `prefill()` on the same action, and it takes no `$schema`, `$get` or `$set`.
 

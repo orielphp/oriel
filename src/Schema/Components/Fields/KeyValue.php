@@ -45,6 +45,18 @@ final class KeyValue extends Field implements ParsesFilterState
         return $this->prop('valueLabel', $label);
     }
 
+    /** v5's name. Unset, the key column's label stands in. */
+    public function keyPlaceholder(string|Closure|null $placeholder): static
+    {
+        return $this->propUnlessResolved('keyPlaceholder', $placeholder, null);
+    }
+
+    /** v5's name. Unset, the value column's label stands in. */
+    public function valuePlaceholder(string|Closure|null $placeholder): static
+    {
+        return $this->propUnlessResolved('valuePlaceholder', $placeholder, null);
+    }
+
     public function addActionLabel(string|Closure $label): static
     {
         return $this->prop('addActionLabel', $label);
@@ -105,6 +117,16 @@ final class KeyValue extends Field implements ParsesFilterState
         }
 
         return $pairs;
+    }
+
+    /**
+     * The renderer writes a map, so a forged scalar is refused under composition.
+     *
+     * @return list<mixed>
+     */
+    protected function derivedShapeRules(): array
+    {
+        return ['array'];
     }
 
     protected function type(): string

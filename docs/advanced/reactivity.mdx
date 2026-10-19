@@ -270,7 +270,7 @@ Form::make(route('orders.update', absolute: false))
   <img className="hidden dark:block" src="/images/advanced/reactivity/repeater-dark.png" alt="Saved lines repeater where the hourly line shows a Worked hours field and the fixed price line does not" />
 </Frame>
 
-To read a field outside the item, pass `isAbsolute: true` with the full path, as in `$get('mode', isAbsolute: true)`.
+To read a field outside the item, start the path with `/` or pass `isAbsolute: true`, as in `$get('/mode')`. Each leading `../` climbs one level instead, so `$get('../../mode')` from a field in a row reads the form's `mode`.
 
 A form filled from a record paints each row in its correct shape on the first render, before any request. A row the reader has just added shows its short shape until its first reaction, because adding a row happens in the browser with no request. Choosing the value that reveals a field is that first reaction, so the reveal arrives with the choice.
 
@@ -330,11 +330,11 @@ The URL must answer a `POST` request. Register a page with `Page::route()` and i
 - `hidden(bool|Closure $condition = true)` Hide when the condition holds.
 - `visibleOn(Operation|string|array $operations)` Show only on the given operations.
 - `hiddenOn(Operation|string|array $operations)` Hide on the given operations.
-- `disabled(bool|Closure $disabled = true)` Prevent editing, from a closure if you like.
+- `disabled(bool|Closure $condition = true)` Prevent editing, from a closure if you like.
 - `disabledOn(Operation|string|array $operations)` Disable on the given operations.
 - `dehydrated(bool|Closure $condition = true)` Write a disabled field's value anyway.
 - `key(string $key)` Name a reactive form so the page can address it.
 - `Form::reactive(string $url)` The URL a hand-assembled form posts its state to.
 - `Form::operation(Operation|string|null $operation)` The operation the `*On()` methods check.
-- `$get(string $path = '', bool $isAbsolute = false)` Read a field's current value. Paths are relative to a repeater item.
-- `$set(string $path, mixed $state, bool $isAbsolute = false, bool $shouldCallUpdatedHooks = false)` Write a field's value from a hook.
+- `$get(string $path = '', bool $isAbsolute = false)` Read a field's current value. Paths are relative to a repeater item; a leading `/` is absolute and each `../` climbs a level.
+- `$set(string $path, mixed $state, bool $isAbsolute = false, bool $shouldCallUpdatedHooks = false)` Write a field's value from a hook, with the same paths as `$get`.

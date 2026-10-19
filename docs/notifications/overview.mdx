@@ -59,7 +59,7 @@ Notification::make()
 
 ## Choosing a status
 
-Four methods set the status, which colors the toast and picks its icon: `success()`, `warning()`, `danger()` and `info()`. A notification with no status is neutral. The negative status is `danger()`, matching the color palette, not `error()`.
+Four methods set the status, which colors the toast and picks its icon: `success()`, `warning()`, `danger()` and `info()`. A notification with no status is neutral. The negative status is `danger()`, matching the color palette, not `error()`. `status()` takes the same four names as a string, which suits a status you compute, and `status(null)` clears it. Any other name throws an `InvalidArgumentException`.
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -259,6 +259,7 @@ A validation error, a server error and a dead network raise no toast there, and 
 - `warning()` Sets the warning status.
 - `danger()` Sets the danger status.
 - `info()` Sets the info status.
+- `status(?string $status)` Sets one of the four statuses by name, or clears it.
 - `icon(string $icon)` Names a registered icon.
 - `iconColor(string $iconColor)` Colors the icon.
 - `actions(array $actions)` Adds up to two action buttons.
@@ -268,7 +269,7 @@ A validation error, a server error and a dead network raise no toast there, and 
 
 ### Sending
 
-- `send()` Queues the notification for the next response.
+- `send()` Queues the notification for the next response and returns it.
 - `sendToDatabase(Model|Authenticatable|Collection|array $recipients)` Stores the notification for one or more recipients. See [database notifications](/notifications/database).
 - `downloads(array $downloads)` Attaches label and url pairs, which a stored notification keeps as data.
 - `configureUsing(Closure $callback)` Registers a default applied to every new notification.

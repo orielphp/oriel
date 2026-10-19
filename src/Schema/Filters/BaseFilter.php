@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Filters;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -27,7 +28,7 @@ abstract class BaseFilter
     use HasIndicators;
     use ResolvesChrome;
 
-    protected ?string $label = null;
+    protected string|Closure|null $label = null;
 
     protected mixed $default = null;
 
@@ -46,7 +47,7 @@ abstract class BaseFilter
         return new static($name);
     }
 
-    public function label(?string $label): static
+    public function label(string|Closure|null $label): static
     {
         $this->label = $label;
 
@@ -448,7 +449,20 @@ abstract class BaseFilter
 
     protected function resolvedLabel(): string
     {
-        return $this->label ?? Str::headline($this->name);
+        return $this->resolvedLabelOr(fn (): string => Str::headline($this->name));
+    }
+
+    /**
+     * The author's label, resolved once, or the filter's own default when none was set or a Closure
+     * resolved to nothing usable.
+     *
+     * @param  Closure(): string  $default
+     */
+    protected function resolvedLabelOr(Closure $default): string
+    {
+        $label = $this->evaluate($this->label);
+
+        return is_string($label) && $label !== '' ? $label : $default();
     }
 
     /**

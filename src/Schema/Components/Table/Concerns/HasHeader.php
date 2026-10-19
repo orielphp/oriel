@@ -53,8 +53,6 @@ trait HasHeader
      */
     public function headerActions(array $actions, HeaderActionsPosition|Closure|null $position = null): static
     {
-        Action::refuseRecordConditionsAt($actions, 'in the table header');
-
         foreach ($actions as $action) {
             $this->assertNotBulk($action);
             $this->assertNoPlaceholder($action);

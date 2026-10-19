@@ -26,7 +26,7 @@ Table::make('members')
   <img className="hidden dark:block" src="/images/tables/columns/icon/boolean-dark.png" alt="Icon column showing a green check and a red cross for subscribed users" />
 </Frame>
 
-Every icon carries a label for screen readers, so the state is announced instead of being conveyed by the icon alone. For a boolean column the label is `Yes` or `No`, translated into the application locale.
+Every icon carries a label for screen readers, so the state is announced instead of being conveyed by the icon alone. For a boolean column the label is `Yes` or `No`, translated into the application locale. A `null` value draws nothing, since the row has no answer to show, and a `false` value draws the cross.
 
 ## Changing the boolean icons and colors
 
@@ -44,9 +44,13 @@ IconColumn::make('is_verified')
 
 Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`, and `primary` keeps the surrounding text color.
 
+`color()` also works in boolean mode. A color that resolves wins over `trueColor()` and `falseColor()`, so `IconColumn::make('is_verified')->color('info')` draws both icons in `info`. A closure that returns `null` falls back to the boolean color.
+
+You may pass a closure to `boolean()` to read the value as a boolean only on some rows. A row it answers `false` for draws nothing unless the column also has an `icon()`.
+
 ## Choosing the icon from the value
 
-Pass a closure to `icon()` to pick the icon from the row's value instead. The closure receives the row's `$state`, `$record` and `$column`, and `color()` accepts a closure the same way. Setting `icon()` switches the column out of boolean mode, and `boolean()` switches it back.
+Pass a closure to `icon()` to pick the icon from the row's value instead. The closure receives the row's `$state`, `$record` and `$column`, and `color()` accepts a closure the same way. A plain string draws the same icon on every row. Setting `icon()` switches the column out of boolean mode, and `boolean()` switches it back.
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -60,7 +64,7 @@ In this mode the screen reader label is the value itself, so `status` announces 
 
 ## Sizing the icon
 
-You may set the size using `size()`. It takes an `IconSize` case or its string: `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. The default is `md`, and any other value throws.
+You may set the size using `size()`. It takes an `IconSize` case or its string: `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. The default is `md`, and any other value throws. A closure is resolved once when the table serializes, so it cannot read a row.
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -84,13 +88,13 @@ Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a sm
 ## Method reference
 
 - `make(string $key)` Create an icon column that reads the attribute or array key.
-- `boolean(bool $condition = true)` Read the value as a boolean; the default.
-- `trueIcon(string $icon)` Icon for a true value, `circle-check` by default.
-- `falseIcon(string $icon)` Icon for a false value, `circle-x` by default.
-- `trueColor(string $color)` Color for a true value, `success` by default.
-- `falseColor(string $color)` Color for a false value, `danger` by default.
-- `icon(Closure $icon)` Choose the icon from the row; leaves boolean mode.
-- `color(Closure|string|null $color)` Color of the icon outside boolean mode.
-- `size(IconSize|string|null $size)` Icon size, `md` by default.
+- `boolean(bool|Closure $condition = true)` Read the value as a boolean; the default.
+- `trueIcon(string|Closure $icon)` Icon for a true value, `circle-check` by default.
+- `falseIcon(string|Closure $icon)` Icon for a false value, `circle-x` by default.
+- `trueColor(string|Closure $color)` Color for a true value, `success` by default.
+- `falseColor(string|Closure $color)` Color for a false value, `danger` by default.
+- `icon(string|Closure $icon)` Draw one icon, or choose it from the row; leaves boolean mode.
+- `color(string|Closure|null $color)` Color of the icon. Wins over the true and false colors.
+- `size(IconSize|string|Closure|null $size)` Icon size, `md` by default.
 
 Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).

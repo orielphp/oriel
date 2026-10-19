@@ -45,8 +45,8 @@ abstract class Page
     use WalksSerializedNodes;
 
     /**
-     * Left unset, `getTitle()` falls back to a headline of the class basename, as v5's `BasePage`
-     * does.
+     * Left unset, `getTitle()` falls back to a headline of the class basename without its `Page`
+     * suffix, so `UsersPage` reads "Users". v5's `BasePage` keeps the suffix.
      */
     protected static ?string $title = null;
 
@@ -246,7 +246,6 @@ abstract class Page
     {
         $content = $this->content();
 
-        $this->refuseRecordConditionsInBody($content);
         $this->prepareReactiveForms($content);
         $this->prepareDeferredNodes($content, inDeferredRegion: false);
 
@@ -255,32 +254,6 @@ abstract class Page
             array_keys($this->regions()),
             $this->deferredRegionTriggers(),
         );
-    }
-
-    /**
-     * An action the page body draws outside any table is never asked visibleForRecord() or
-     * hiddenForRecord(), so the build refuses them (the walk stops at an action, whose modal has
-     * its own check, and at a table, which asks them per row).
-     *
-     * @param  array<Component>  $content
-     */
-    private function refuseRecordConditionsInBody(array $content): void
-    {
-        $pending = $content;
-
-        while (($next = array_shift($pending)) !== null) {
-            if ($next instanceof Action || $next instanceof ActionGroup) {
-                Action::refuseRecordConditionsAt([$next], 'in the page body');
-
-                continue;
-            }
-
-            if ($next instanceof Table) {
-                continue;
-            }
-
-            array_push($pending, ...$next->actionSearchChildren());
-        }
     }
 
     /**
@@ -1392,7 +1365,10 @@ abstract class Page
 
     public function getTitle(): string
     {
-        return static::$title ?? Str::headline(class_basename(static::class));
+        $name = class_basename(static::class);
+        $stem = Str::chopEnd($name, 'Page');
+
+        return static::$title ?? Str::headline($stem === '' ? $name : $stem);
     }
 
     /**

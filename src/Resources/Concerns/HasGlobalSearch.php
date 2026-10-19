@@ -31,6 +31,17 @@ trait HasGlobalSearch
     protected static ?int $globalSearchSort = null;
 
     /**
+     * Whether the search folds case, v5's name. Null follows v5's default: on for PostgreSQL, whose
+     * LIKE is case sensitive, off elsewhere.
+     */
+    protected static ?bool $isGlobalSearchForcedCaseInsensitive = null;
+
+    public static function isGlobalSearchForcedCaseInsensitive(): ?bool
+    {
+        return static::$isGlobalSearchForcedCaseInsensitive;
+    }
+
+    /**
      * The attributes `?search=` runs against. Dot notation crosses one
      * relationship, matching v5 (`author.name`), and is resolved through the
      * same whereHas form.
@@ -202,18 +213,17 @@ trait HasGlobalSearch
     }
 
     /**
-     * @param  Builder<covariant Model>  $query
-     */
-    /**
-     * The comparison is LikeTerm's, so a reader's `%` matches a literal percent sign, as in a
-     * table's own search.
+     * The comparison is LikeTerm's, so a reader's `%` matches a literal percent sign and case folds
+     * under the same rule, as in a table's own search.
      *
      * @param  Builder<covariant Model>  $query
      */
     protected static function applyGlobalSearchAttributeConstraint(Builder $query, string $attribute, string $word, bool $isFirst): void
     {
+        $folds = static fn (Builder $on): bool => LikeTerm::foldsCaseInsensitively(static::isGlobalSearchForcedCaseInsensitive(), $on->getModel()->getConnection()->getDriverName());
+
         if (! str_contains($attribute, '.')) {
-            LikeTerm::contains($query, $query->qualifyColumn($attribute), $word, $isFirst ? 'and' : 'or');
+            LikeTerm::contains($query, $query->qualifyColumn($attribute), $word, $isFirst ? 'and' : 'or', $folds($query));
 
             return;
         }
@@ -223,8 +233,8 @@ trait HasGlobalSearch
 
         $query->{$isFirst ? 'whereHas' : 'orWhereHas'}(
             $relationship,
-            static function (Builder $related) use ($column, $word): void {
-                LikeTerm::contains($related, $related->qualifyColumn($column), $word);
+            static function (Builder $related) use ($column, $word, $folds): void {
+                LikeTerm::contains($related, $related->qualifyColumn($column), $word, caseInsensitive: $folds($related));
             },
         );
     }

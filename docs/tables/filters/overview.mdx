@@ -87,6 +87,29 @@ SelectFilter::make('role')
     ->multiple()
 ```
 
+## Writing your own query for a select
+
+A select matches its column by equality, or with `whereIn()` under `multiple()`. When the choice means something no single column comparison says, `query()` replaces that application with a closure of your own.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('activity')
+    ->options([
+        'recent' => 'Active this week',
+        'dormant' => 'Dormant',
+    ])
+    ->query(fn (Builder $query, array $data): Builder => match ($data['value']) {
+        'recent' => $query->where('last_seen_at', '>=', now()->subWeek()),
+        default => $query->where('last_seen_at', '<', now()->subMonths(3)),
+    })
+```
+
+The closure receives the builder as `$query` and the choice as `$data`, with `$state` as an alias. A single select hands over `['value' => 'recent']`, and a `multiple()` select `['values' => ['recent', 'dormant']]`. It runs only while the filter has a value, and that value is always one of the declared options, so a forged query string never reaches it. The options themselves, a relationship's included, stay as declared. A closure that returns anything other than a builder or nothing throws an `InvalidArgumentException` naming the filter.
+
+A `query()` select cannot be resolved against a `records()` array or feed a `records()` closure, which have no builder for it to shape. The table throws as it is built or resolved.
+
 ## Filtering by true, false or either
 
 `TernaryFilter` offers three states: true, false and a blank state that means either. It suits a boolean column, and with `nullable()` it suits a column whose truth is whether a value is present at all.
@@ -538,7 +561,7 @@ Filter::make('recent')
 ### Shared by every filter
 
 - `make(string $name)` Creates the filter. The name is its URL key and default column.
-- `label(?string $label)` Sets the label above the filter's control.
+- `label(string|Closure|null $label)` Sets the label above the filter's control.
 - `default(mixed $default = true)` Sets the value applied when the URL says nothing.
 - `schema(array $components)` Replaces the control with a form (`Filter` only).
 - `indicator(Indicator|Closure|string|null $indicator)` Sets the chip's prefix or the whole chip.
@@ -547,27 +570,28 @@ Filter::make('recent')
 ### SelectFilter
 
 - `options(array $options)` Maps stored values to labels.
-- `attribute(?string $attribute)` Sets the column the filter matches.
-- `multiple(bool $condition = true)` Lets the reader pick several options.
+- `attribute(string|Closure|null $attribute)` Sets the column the filter matches.
+- `multiple(bool|Closure $condition = true)` Lets the reader pick several options.
+- `query(Closure $callback)` Replaces the equality or `whereIn()` with your own closure.
 - `relationship(string $name, string $titleAttribute, ?Closure $modifyQueryUsing = null)` Uses a relationship's records as the options.
-- `searchable(bool $condition = true)` Turns the control into a combobox.
+- `searchable(bool|Closure $condition = true)` Turns the control into a combobox.
 - `preload(bool|Closure $condition = true)` Sends a searchable relationship filter's options with the page.
 - `optionsUrl(string|Closure $url)` Loads options from an endpoint.
 - `optionsLimit(int|Closure $limit)` Caps one page of search results.
 
 ### TernaryFilter
 
-- `attribute(?string $attribute)` Sets the column the filter matches.
-- `nullable(bool $condition = true)` Reads true as not null and false as null.
+- `attribute(string|Closure|null $attribute)` Sets the column the filter matches.
+- `nullable(bool|Closure $condition = true)` Reads true as not null and false as null.
 - `queries(Closure $true, Closure $false, ?Closure $blank = null)` Replaces the column mapping with a closure per state.
-- `trueLabel(?string $label)` Names the true state.
-- `falseLabel(?string $label)` Names the false state.
-- `placeholder(?string $placeholder)` Names the blank state.
+- `trueLabel(string|Closure|null $label)` Names the true state.
+- `falseLabel(string|Closure|null $label)` Names the false state.
+- `placeholder(string|Closure|null $placeholder)` Names the blank state.
 
 ### Filter
 
 - `query(Closure $callback)` Sets the closure that narrows the query.
-- `toggle(bool $condition = true)` Shows the control as a switch.
+- `toggle(bool|Closure $condition = true)` Shows the control as a switch.
 
 ### Indicator
 
@@ -580,7 +604,7 @@ Filter::make('recent')
 ### Table
 
 - `filters(array $filters)` Declares the table's filters.
-- `deferFilters(bool $condition = true)` Applies changes behind an Apply button (the default) or live.
+- `deferFilters(bool|Closure $condition = true)` Applies changes behind an Apply button (the default) or live.
 - `hiddenFilterIndicators(bool|Closure $condition = true)` Hides the row of chips.
 
 Layout, trigger and button methods are on [the filter layout page](/tables/filters/layout#method-reference).

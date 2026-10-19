@@ -71,7 +71,7 @@ TextColumn::make('data.downloads.0.label')
 
 ## Building a reader table
 
-Oriel ships no reader component. A reader is a table over a query, so you compose it from the table builders. Start with the query, and scope it to the signed in user.
+Oriel ships no reader component. A reader is a table over a query, so you compose it from the table builders. Start with the query, scoped to the signed in user. `Notification::storedFor()` returns it: the recipient's own `notifications()` relation, narrowed to the rows Oriel wrote.
 
 ```php app/Tables/NotificationsTable.php
 namespace App\Tables;
@@ -89,10 +89,7 @@ final class NotificationsTable
 {
     public static function query(): Builder
     {
-        return auth()->user()
-            ->notifications()
-            ->getQuery()
-            ->where('data->format', Notification::FORMAT);
+        return Notification::storedFor(auth()->user());
     }
 
     public static function make(): Table
@@ -140,10 +137,10 @@ final class NotificationsTable
 ```
 
 <Warning>
-Always start from `auth()->user()->notifications()`, the relation Laravel's `Notifiable` trait gives you. Never start from `DatabaseNotification::query()`. Every recipient's rows share one table, so a query on the table lets one user read another user's notifications. Scoping at the source means no filter, sort or selection can widen the set later.
+Never start from `DatabaseNotification::query()`. Every recipient's rows share one table, so a query on the table lets one user read another user's notifications. `storedFor()` scopes at the source, so no filter, sort or selection can widen the set later.
 </Warning>
 
-`where('data->format', ...)` keeps other packages' rows out of the reader. The table replaces the relation's `latest()` ordering with its own sort, so you do not need to clear it.
+Its `data->format` constraint keeps other packages' rows out of the reader. The table replaces the relation's `latest()` ordering with its own sort, so you do not need to clear it.
 
 `data.title` and `data.body` are dot paths that reach into the JSON payload, and `title` can be `searchable()` because `data` is a JSON cast. The [sorting page](/tables/sorting-and-pagination) covers `SortExpression::nullness()`: the default sort lists unread rows first, newest within each group. Laravel defines unread as `read_at IS NULL`, so a nullable ternary filter over `read_at` filters read state without a custom query.
 
@@ -310,6 +307,7 @@ Every Inertia visit refreshes a shared prop, so marking notifications as read up
 ### Storing
 
 - `sendToDatabase(Model|Authenticatable|Collection|array $recipients)` Stores the notification in Laravel's `notifications` table for each recipient.
+- `Notification::storedFor(Model|Authenticatable $notifiable)` The recipient's stored Oriel notifications, as a query.
 - `downloads(array $downloads)` Attaches `label` and `url` pairs, which are stored in the payload.
 
 Every other builder method is on [the notifications overview](/notifications/overview#method-reference).

@@ -18,9 +18,9 @@ use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
  * Record reordering, and the boundary an app's reorder handler calls before writing. reorderable()
- * names the sequence column and direction, as in v5; reorderUsing() names where to post. The app
- * owns the route and its authorization; v5's reorderable(condition:) and authorizeReorder() are
- * not reproduced, since Oriel does not own the write.
+ * names the sequence column, a condition and the direction, in v5's order; reorderUsing() names
+ * where to post. The app owns the route and its authorization; v5's authorizeReorder() is not
+ * reproduced, since Oriel does not own the write.
  *
  * The write permutes the values the claimed rows already hold rather than v5's 1..N renumbering,
  * so a reorder under a filter, a search or across pages leaves unseen rows' positions intact (v5
@@ -30,8 +30,9 @@ trait CanReorderRecords
 {
     private ?string $reorderColumn = null;
 
-    /** @var 'asc'|'desc' */
-    private string $reorderDirection = 'asc';
+    private string|Closure|null $reorderDirection = null;
+
+    private bool|Closure $reorderCondition = true;
 
     private ?string $reorderUrl = null;
 
@@ -55,11 +56,21 @@ trait CanReorderRecords
     private const string REORDER_DONE_ICON = 'check';
 
     /**
-     * v5's name and positional meaning. The column is author-supplied but reaches SQL as an
-     * identifier, so it is validated.
+     * v5's name and positional order: the sequence column, whether the reorder is on, then the
+     * direction. The column reaches SQL as an identifier, so it is validated. A Closure condition
+     * or direction resolves at serialization and at each request that reads the reorder.
      */
-    public function reorderable(string $column, ?string $direction = null): static
+    public function reorderable(string $column, bool|Closure|string $condition = true, string|Closure|null $direction = null): static
     {
+        if (is_string($condition)) {
+            throw new InvalidArgumentException(sprintf(
+                'The second argument of reorderable() is the condition, as in v5, and "%s" is not one. The direction is the third: reorderable(\'%s\', direction: \'%s\').',
+                $condition,
+                $column,
+                $condition,
+            ));
+        }
+
         if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $column) !== 1) {
             throw new InvalidArgumentException(sprintf(
                 'The reorder column "%s" is not a plain identifier. A sequence column reaches the database by name, so it may hold letters, digits and underscores only.',
@@ -67,16 +78,35 @@ trait CanReorderRecords
             ));
         }
 
-        $normalized = strtolower($direction ?? 'asc');
-
-        if (! in_array($normalized, ['asc', 'desc'], true)) {
-            throw new InvalidArgumentException(sprintf('The reorder direction "%s" is not one of asc, desc.', $direction ?? ''));
+        if (is_string($direction)) {
+            self::normalizeReorderDirection($direction);
         }
 
         $this->reorderColumn = $column;
-        $this->reorderDirection = $normalized;
+        $this->reorderCondition = $condition;
+        $this->reorderDirection = $direction;
 
         return $this;
+    }
+
+    /** @return 'asc'|'desc' */
+    private function resolvedReorderDirection(): string
+    {
+        $direction = $this->evaluate($this->reorderDirection);
+
+        return is_string($direction) ? self::normalizeReorderDirection($direction) : 'asc';
+    }
+
+    /** @return 'asc'|'desc' */
+    private static function normalizeReorderDirection(string $direction): string
+    {
+        $normalized = strtolower($direction);
+
+        if ($normalized !== 'asc' && $normalized !== 'desc') {
+            throw new InvalidArgumentException(sprintf('The reorder direction "%s" is not one of asc, desc.', $direction));
+        }
+
+        return $normalized;
     }
 
     /**
@@ -178,7 +208,7 @@ trait CanReorderRecords
 
     public function isReorderable(): bool
     {
-        return $this->reorderColumn !== null && $this->reorderUrl !== null;
+        return $this->reorderColumn !== null && $this->reorderUrl !== null && (bool) $this->evaluate($this->reorderCondition);
     }
 
     public function getReorderColumn(): ?string
@@ -313,7 +343,7 @@ trait CanReorderRecords
             sort($values);
 
             // Descending: the top row holds the largest value.
-            if ($this->reorderDirection === 'desc') {
+            if ($this->resolvedReorderDirection() === 'desc') {
                 $values = array_reverse($values);
             }
 
@@ -428,7 +458,7 @@ trait CanReorderRecords
     {
         $expression = SortExpression::column((string) $this->reorderColumn);
 
-        return [$this->reorderDirection === 'desc' ? $expression->descending() : $expression->ascending()];
+        return [$this->resolvedReorderDirection() === 'desc' ? $expression->descending() : $expression->ascending()];
     }
 
     /**
@@ -491,6 +521,10 @@ trait CanReorderRecords
      */
     private function assertReorderIsComplete(): void
     {
+        if (! (bool) $this->evaluate($this->reorderCondition)) {
+            return;
+        }
+
         if ($this->reorderColumn !== null && $this->reorderUrl === null) {
             throw new InvalidArgumentException('This table calls reorderable() but no reorderUsing(): Oriel routes nothing, so a reorder has nowhere to post and the handle could never persist anything. Declare the endpoint your application owns.');
         }

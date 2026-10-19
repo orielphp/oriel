@@ -300,7 +300,7 @@ it('runs a using() summarizer once per group on the page, scoped to that group',
         ])
         ->groups([Group::make('status')])
         ->defaultGroup('status')
-        ->summaries(page: false, all: false);
+        ->summaries(pageCondition: false, allTableCondition: false);
 
     expect(summaryByKey(summaryGroups($table)))->toBe([
         'active' => ['budget' => [['label' => 'Top', 'value' => '30']]],
@@ -333,7 +333,7 @@ it('adds no summary on a table with nothing summarized, and still does with the 
 
     // v5 gates group rows on a summarizer existing, not on summaries().
     app()->instance('request', Request::create('/rows'));
-    $props = summaryGroupTable()->summaries(page: false, all: false)->toNode()['props'];
+    $props = summaryGroupTable()->summaries(pageCondition: false, allTableCondition: false)->toNode()['props'];
 
     expect($props)->not->toHaveKey('summaries')
         ->and($props['groups'][0]['summary']['values'])->toBe(['budget' => '60']);

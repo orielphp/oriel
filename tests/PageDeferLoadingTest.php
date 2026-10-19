@@ -349,8 +349,8 @@ it('fills a container nested in a filled container only once the renderer names 
 // Refusals: each would accept deferLoading() and do nothing, or worse.
 // ---------------------------------------------------------------------------
 
-it('refuses a deferred container with no key', function (): void {
-    $page = deferLoadingPage(fn (): array => [Section::make('Activity')->schema([Text::make('x')])->deferLoading()]);
+it('refuses a deferred container with no key, and no heading to key it from', function (): void {
+    $page = deferLoadingPage(fn (): array => [Section::make()->schema([Text::make('x')])->deferLoading()]);
 
     expect(fn () => $page->envelope())->toThrow(LogicException::class, 'A deferred Section has no key.');
 });
@@ -468,7 +468,7 @@ it('accepts a deferred container inside a form, keyed as it must be anywhere', f
     ]);
     $keyless = deferLoadingPage(fn (): array => [
         Form::make('/profile')->schema([
-            Section::make('Address')->deferLoading()->schema([TextInput::make('street')]),
+            Section::make()->deferLoading()->schema([TextInput::make('street')]),
         ]),
     ]);
 

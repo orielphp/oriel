@@ -56,7 +56,7 @@ Table::make('users')
 
 ## Choosing where the filters appear
 
-`filtersLayout()` takes a `FiltersLayout` case. There are nine.
+`filtersLayout()` takes a `FiltersLayout` case or its string, such as `'above-content'`. `null` clears a layout a default set. There are nine cases.
 
 - `Dropdown` is the default: a popover behind the toolbar's filter button.
 - `Modal` shows the same form in a dialog opened by the same button.
@@ -66,7 +66,7 @@ Table::make('users')
 - `BeforeContent` and `AfterContent` show a block before or after the table.
 - `BeforeContentCollapsible` and `AfterContentCollapsible` put those blocks behind the toolbar's filter button, which toggles them.
 
-The filter button appears for `Dropdown`, `Modal` and the four before and after layouts. With `BeforeContent` and `AfterContent` the button is drawn but toggles nothing, because the block is always visible. Choose the collapsible variants when the button should open and close the block.
+The filter button appears for `Dropdown`, `Modal`, `BeforeContentCollapsible` and `AfterContentCollapsible`. `BeforeContent` and `AfterContent` draw no button, because their block is always visible and the button would toggle nothing. Choose the collapsible variants when the button should open and close the block.
 
 The always visible layouts make deferred application visible. The fields hold what the reader has typed, while the chips, the filter button's count and the rows hold what was last applied, and the Apply button brings them together.
 
@@ -176,7 +176,7 @@ Table::make('users')
 
 ## Setting the form's columns
 
-`filtersFormColumns()` sets how many columns the form's fields are laid out in. It takes a number from 1 to 12, or an array keyed by breakpoint (`default`, `sm`, `md`, `lg`, `xl` and `2xl`), the same vocabulary a `Grid` uses.
+`filtersFormColumns()` sets how many columns the form's fields are laid out in. It takes a number from 1 to 12, or an array keyed by breakpoint (`default`, `sm`, `md`, `lg`, `xl` and `2xl`), the same vocabulary a `Grid` uses. `null` clears a value a default set.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -203,7 +203,7 @@ Without it, `AboveContent`, `AboveContentCollapsible` and `BelowContent` use a r
 
 ## Setting the form's width
 
-`filtersFormWidth()` bounds the box the form sits in, using the same `Width` cases a modal uses. It applies to `Modal` and the before and after layouts.
+`filtersFormWidth()` bounds the box the form sits in, using the same `Width` cases a modal uses, as a case or its string. It applies to `Modal` and the before and after layouts.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -229,7 +229,7 @@ Table::make('members')
 
 A form needs room for its fields, so the widths from `Width::Small` to `Width::SixExtraLarge` are accepted. `Width::ExtraSmall`, `Width::SevenExtraLarge` and `Width::Screen` throw an `InvalidArgumentException`.
 
-`AboveContent`, `AboveContentCollapsible` and `BelowContent` draw the form inline at the full width of the table, so there is no box to bound. Setting a width on one of them throws an `InvalidArgumentException` when the table is serialized.
+`AboveContent`, `AboveContentCollapsible` and `BelowContent` draw the form inline at the full width of the table, so there is no box to bound. Setting a width on one of them throws an `InvalidArgumentException` when the table is serialized. When a table configuration default sets a width that an inline layout cannot use, `filtersFormWidth(null)` clears it.
 
 ## Renaming the filter trigger
 
@@ -261,7 +261,7 @@ The trigger carries a label and an icon and nothing else. A closure that returns
 
 ## Renaming the buttons
 
-`filtersApplyAction()`, `filtersResetAction()` and `filtersRemoveAllAction()` each hand you the text the control would otherwise use and take the replacement back as a string.
+`filtersApplyAction()`, `filtersResetAction()` and `filtersRemoveAllAction()` each take the replacement text as a string. Pass a closure instead when the new text builds on the old: it is handed the text the control would otherwise use and returns the replacement. An empty string throws an `InvalidArgumentException`.
 
 - `filtersApplyAction()` renames the Apply button, which only exists while filters are deferred.
 - `filtersResetAction()` renames the reset in the filter form. It clears every filter and the running search.
@@ -308,8 +308,8 @@ Table::make('users')
     ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger
         ->label('Narrow this down')
         ->icon('funnel'))
-    ->filtersApplyAction(fn (string $default): string => 'Save filters to table')
-    ->filtersRemoveAllAction(fn (string $default): string => 'Start over')
+    ->filtersApplyAction('Save filters to table')
+    ->filtersRemoveAllAction('Start over')
 ```
 
 <Frame>
@@ -349,16 +349,16 @@ Table::make('members')
 
 ### Layout
 
-- `filtersLayout(FiltersLayout $layout)` Sets where the filter form appears.
-- `filtersFormColumns(int|array $columns)` Sets the number of columns in the form.
-- `filtersFormWidth(Width $width)` Sets the width of the box the form sits in.
+- `filtersLayout(FiltersLayout|Closure|string|null $layout)` Sets where the filter form appears.
+- `filtersFormColumns(int|array|Closure|null $columns)` Sets the number of columns in the form.
+- `filtersFormWidth(Width|Closure|string|null $width)` Sets the width of the box the form sits in.
 
 ### Trigger and buttons
 
 - `filtersTriggerAction(?Closure $callback)` Changes the filter button's label and icon.
-- `filtersApplyAction(?Closure $callback)` Changes the Apply button's text.
-- `filtersResetAction(?Closure $callback)` Changes the form's reset text.
-- `filtersRemoveAllAction(?Closure $callback)` Changes the chip row's clear all text.
+- `filtersApplyAction(Closure|string|null $callback)` Changes the Apply button's text.
+- `filtersResetAction(Closure|string|null $callback)` Changes the form's reset text.
+- `filtersRemoveAllAction(Closure|string|null $callback)` Changes the chip row's clear all text.
 - `filtersResetActionPosition(FiltersResetPosition|Closure|null $position)` Sets where the reset sits in the form.
 
 ### FiltersTrigger

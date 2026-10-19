@@ -217,7 +217,7 @@ it('refuses a per-record row action that carries no key, because a row could not
         ->columns([TextColumn::make('name')])
         ->recordActions([
             Action::make('Restore')->action('/projects/{key}/restore')
-                ->visibleForRecord(static fn (): bool => true),
+                ->visibleForRecord(static fn (mixed $record): bool => true),
         ]);
 })->throws(InvalidArgumentException::class, 'must carry key()');
 

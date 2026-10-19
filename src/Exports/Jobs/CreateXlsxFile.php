@@ -46,6 +46,7 @@ class CreateXlsxFile implements ShouldQueue
         protected Export $export,
         protected array $columnMap,
         protected array $options = [],
+        protected ?string $csvDelimiter = null,
     ) {
         $this->exporter = $this->export->getExporter($this->columnMap, $this->options);
     }
@@ -64,7 +65,7 @@ class CreateXlsxFile implements ShouldQueue
         $write = function (string $file, ?Style $style, callable $makeRow) use ($disk, $writer): void {
             $stream = $disk->readStream($file) ?? throw new RuntimeException(sprintf('The export file %s cannot be read.', $file));
             $reader = Reader::from($stream);
-            $reader->setDelimiter($this->exporter::getCsvDelimiter());
+            $reader->setDelimiter($this->csvDelimiter ?? $this->exporter::getCsvDelimiter());
 
             foreach ($reader->getRecords() as $values) {
                 /** @var Row $row */

@@ -13,8 +13,8 @@ use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 /**
  * The rules a field declares, under v5's names. A rules source, not an authority: the
  * application's FormRequest composes them through Form::getValidationRules() and wins on any key.
- * Order follows v5: required or nullable, length rules, the option `in` rule, then the author's
- * rules. A closure is a resolver evaluated with the ordinary bag ($get, $operation, $record).
+ * Order follows v5: required or nullable, length rules, the option `in` rule, the value's format,
+ * then the author's rules. A closure is a resolver evaluated with the ordinary bag ($get, $operation, $record).
  */
 trait CanBeValidated
 {
@@ -214,7 +214,7 @@ trait CanBeValidated
             $rules[] = Rule::in($values);
         }
 
-        return [...$rules, ...$this->resolveDeclaredRules($this->validationRules)];
+        return [...$rules, ...$this->derivedFormatRules(), ...$this->resolveDeclaredRules($this->validationRules)];
     }
 
     /**
@@ -293,6 +293,17 @@ trait CanBeValidated
     protected function derivedShapeRules(): array
     {
         return $this->validatesOptionsPerItem() || $this->nestedRecursiveValidationRules !== [] ? ['array'] : [];
+    }
+
+    /**
+     * The shape of the value the field's control writes (a date format, an E.164 number, a signed
+     * upload token), so a composing request refuses what the field cannot produce.
+     *
+     * @return list<mixed>
+     */
+    protected function derivedFormatRules(): array
+    {
+        return [];
     }
 
     /**

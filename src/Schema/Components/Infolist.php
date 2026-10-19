@@ -13,7 +13,7 @@ use Oriel\Oriel\Schema\Entries\Entry;
 /**
  * Provides a record to its entries. v5 reaches it through the Livewire page; here it needs an
  * explicit home so infolists work on any Page and in modals, and entries stay testable on their
- * own.
+ * own. An entry placed directly in a Form needs no Infolist: it reads the form's record.
  */
 final class Infolist extends Component
 {

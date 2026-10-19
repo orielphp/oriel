@@ -73,7 +73,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 Table::make('projects')
-    ->summaries(page: false)
+    ->summaries(pageCondition: false)
     ->columns([
         TextColumn::make('name'),
         TextColumn::make('budget')
@@ -166,6 +166,10 @@ Table::make('project-report')
   <img className="hidden dark:block" src="/images/tables/summaries/groups-dark.png" alt="Table with one row per status group, each showing the total and average budget" />
 </Frame>
 
+## Summarizing the first column
+
+When the first visible column carries a summarizer, its footer cell holds both the row's heading ("This page", "Total") and the value, the heading muted above the value. Otherwise the heading spans the leading columns that have no summary.
+
 ## Understanding what a summary costs
 
 A summarized table runs two extra aggregate queries per render, one for the page row and one for the total. The count is the same however many summarizers you declare, because every built in summarizer folds into one select. A `using()` summarizer cannot fold, so each one adds a query per row. A grouped table adds one more query in total, whatever the number of groups. A table with no summarizer runs none of this.
@@ -178,15 +182,13 @@ A summarized table runs two extra aggregate queries per render, one for the page
 
 ## Limitations
 
-The first column of a table cannot carry a summarizer, because its footer cell holds the row's heading ("This page", "Total"). `summarize()` on it throws as you build the table. If a reader drags a summarized column into first place, the heading and the value share its cell.
-
 A table that declares [layout columns](/tables/layout) has no columns to align a summary under, so a summarizer on one throws.
 
 ## Method reference
 
 ### Table
 
-- `summaries(Closure|bool $page = true, Closure|bool $all = true)` Turns the page row or the total row off.
+- `summaries(Closure|bool $pageCondition = true, Closure|bool $allTableCondition = true)` Turns the page row or the total row off.
 
 ### Columns
 
@@ -199,9 +201,9 @@ A table that declares [layout columns](/tables/layout) has no columns to align a
 - `Count::make()` Counts the records with a value.
 - `Range::make()` Shows the lowest and the highest value.
 - `Summarizer::make()` Creates a summarizer you give a `using()` closure.
-- `label(string $label)` Heading shown beside the value.
+- `label(string|Closure $label)` Heading shown beside the value.
 - `using(Closure $using)` Computes the value yourself.
-- `numeric(?int $decimalPlaces = null, ?string $locale = null)` Formats as a number.
-- `money(string $currency = 'USD', int $divideBy = 0, ?string $locale = null, ?int $decimalPlaces = null)` Formats as currency; `divideBy` converts minor units.
-- `prefix(?string $prefix)` Text before the value.
-- `suffix(?string $suffix)` Text after the value.
+- `numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null)` Formats as a number.
+- `money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null)` Formats as currency; `divideBy` converts minor units.
+- `prefix(string|Closure|null $prefix)` Text before the value.
+- `suffix(string|Closure|null $suffix)` Text after the value.

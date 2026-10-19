@@ -112,7 +112,7 @@ class CollaboratorsRelationManager extends RelationManager
   <img className="hidden dark:block" src="/images/resources/relation-managers/attaching/attach-modal-dark.png" alt="Attach collaborator modal with a Record picker, a Role select and Attach and Attach and attach another buttons" />
 </Frame>
 
-The picker is an ordinary [searchable select](/forms/select) with its options served by a route scoped to this parent. The button reads "Attach" and the modal "Attach collaborator", with the related model's label, which `$modelLabel` or `$recordLabel` sets. Records that are already attached are left out of the picker, unless the manager allows duplicates.
+The picker is an ordinary [searchable select](/forms/select) with its options served by a route scoped to this parent. The button reads "Attach" and the modal "Attach collaborator", with the related model's label, which `$modelLabel` sets. Records that are already attached are left out of the picker, unless the manager allows duplicates.
 
 The action asks the related model's `attach` policy method. A key the picker would not offer is dropped on submit, and so is a key that is already attached.
 
@@ -133,7 +133,7 @@ class CollaboratorsRelationManager extends RelationManager
 
 ### Narrowing what can be attached
 
-`modifyPickerQuery()` receives the picker's query and the typed search, and returns the query with your scope applied. The scope decides what may be attached, not only what the picker lists: a key your scope excludes is dropped on submit exactly as an unknown key is.
+`modifyRecordSelectOptionsQuery()` receives the picker's query and the typed search, and returns the query with your scope applied. The scope decides what may be attached, not only what the picker lists: a key your scope excludes is dropped on submit exactly as an unknown key is.
 
 ```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
 use Illuminate\Database\Eloquent\Builder;
@@ -145,7 +145,7 @@ class CollaboratorsRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    public static function modifyPickerQuery(Builder $query, string $search): Builder
+    public static function modifyRecordSelectOptionsQuery(Builder $query, string $search): Builder
     {
         return $query->where('is_active', true);
     }
@@ -194,7 +194,7 @@ class ProjectLabelsRelationManager extends RelationManager
 }
 ```
 
-The preloaded list is the same one the options route serves, so the exclusion of attached records and your `modifyPickerQuery()` scope apply to it, and `getPickerOptionsLimit()` caps it. A longer list costs only a scroll, because what the picker accepts on submit is worked out again from the scope.
+The preloaded list is the same one the options route serves, so the exclusion of attached records and your `modifyRecordSelectOptionsQuery()` scope apply to it, and `getPickerOptionsLimit()` caps it. A longer list costs only a scroll, because what the picker accepts on submit is worked out again from the scope.
 
 ### Attaching several records at once
 
@@ -327,10 +327,10 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-`associateAction()` takes the same `multiple` and `another` flags as `attachAction()`. Its picker leaves out the rows already associated with this parent. The same `$recordTitleAttribute`, `$recordSelectSearchColumns`, `$preloadRecordSelect` and `modifyPickerQuery()` apply to it.
+`associateAction()` takes the same `multiple` and `another` flags as `attachAction()`. Its picker leaves out the rows already associated with this parent. The same `$recordTitleAttribute`, `$recordSelectSearchColumns`, `$preloadRecordSelect` and `modifyRecordSelectOptionsQuery()` apply to it.
 
 <Warning>
-Associate moves a row away from its current owner without asking that owner's `update` ability or the row's own policy. It accepts any row the picker query can see, which by default is every row not hidden by a global scope. In a multi-tenant app, override `modifyPickerQuery()` to scope the picker to the rows this user may take.
+Associate moves a row away from its current owner without asking that owner's `update` ability or the row's own policy. It accepts any row the picker query can see, which by default is every row not hidden by a global scope. In a multi-tenant app, override `modifyRecordSelectOptionsQuery()` to scope the picker to the rows this user may take.
 </Warning>
 
 ## Using the matching action
@@ -376,7 +376,8 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `protected static ?array $recordSelectSearchColumns = null` The columns the picker searches. Dot paths are allowed.
 - `protected static bool $preloadRecordSelect = false` Sends the picker's options with the modal.
 - `protected static ?bool $forceSearchCaseInsensitive = null` Forces the picker's search to ignore case, or to respect it.
-- `public static function modifyPickerQuery(Builder $query, string $search): Builder` Scopes what the picker lists and what a submit accepts.
+- `public static function modifyRecordSelectOptionsQuery(Builder $query, string $search): Builder` Scopes what the picker lists and what a submit accepts.
+- `public static function modifyPickerQuery(Builder $query, string $search): Builder` Deprecated name of the same hook, still honoured when overridden.
 - `public static function getPickerOptionsLimit(): int` The most options the picker lists. Defaults to 50.
 - `public static function recordSelect(string $resource, Model $parent, bool $multiple = false): Select` The picker field, for a modal you compose yourself.
 - `protected static bool $allowsDuplicates = false` Lets the same record be attached more than once.

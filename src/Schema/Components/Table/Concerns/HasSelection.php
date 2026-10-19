@@ -75,8 +75,9 @@ trait HasSelection
     }
 
     /**
-     * Removes the "Select all :total" offer. v5 implies it for any array-backed table; here
-     * records() supports select-all, so it is never implicit.
+     * Removes the "Select all :total" offer. v5 implies it for any table with no query; here a
+     * records() array supports select-all, so only a records() closure implies it, since a closure
+     * returns one page and nothing can enumerate the rest of the matching set.
      */
     public function selectCurrentPageOnly(bool|Closure $condition = true): static
     {
@@ -129,7 +130,7 @@ trait HasSelection
 
     private function selectsCurrentPageOnly(): bool
     {
-        return (bool) $this->evaluate($this->selectsCurrentPageOnly);
+        return $this->dataSource !== null || (bool) $this->evaluate($this->selectsCurrentPageOnly);
     }
 
     private function selectsGroupsOnly(): bool

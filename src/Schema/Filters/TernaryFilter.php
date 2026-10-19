@@ -17,15 +17,15 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class TernaryFilter extends BaseFilter
 {
-    private ?string $attribute = null;
+    private string|Closure|null $attribute = null;
 
-    private bool $nullable = false;
+    private bool|Closure $nullable = false;
 
-    private ?string $trueLabel = null;
+    private string|Closure|null $trueLabel = null;
 
-    private ?string $falseLabel = null;
+    private string|Closure|null $falseLabel = null;
 
-    private ?string $placeholder = null;
+    private string|Closure|null $placeholder = null;
 
     private ?Closure $trueQuery = null;
 
@@ -34,7 +34,7 @@ final class TernaryFilter extends BaseFilter
     private ?Closure $blankQuery = null;
 
     /** The real column the mapping applies to, defaulting to the filter name as in v5. */
-    public function attribute(?string $attribute): self
+    public function attribute(string|Closure|null $attribute): self
     {
         $this->attribute = $attribute;
 
@@ -45,7 +45,7 @@ final class TernaryFilter extends BaseFilter
      * Swaps to the nullable-column mapping: true is whereNotNull, false is whereNull (the
      * email_verified_at shape).
      */
-    public function nullable(bool $condition = true): self
+    public function nullable(bool|Closure $condition = true): self
     {
         $this->nullable = $condition;
 
@@ -66,21 +66,21 @@ final class TernaryFilter extends BaseFilter
         return $this;
     }
 
-    public function trueLabel(?string $label): self
+    public function trueLabel(string|Closure|null $label): self
     {
         $this->trueLabel = $label;
 
         return $this;
     }
 
-    public function falseLabel(?string $label): self
+    public function falseLabel(string|Closure|null $label): self
     {
         $this->falseLabel = $label;
 
         return $this;
     }
 
-    public function placeholder(?string $placeholder): self
+    public function placeholder(string|Closure|null $placeholder): self
     {
         $this->placeholder = $placeholder;
 
@@ -89,17 +89,31 @@ final class TernaryFilter extends BaseFilter
 
     public function column(): string
     {
-        return $this->attribute ?? $this->name;
+        $attribute = $this->evaluate($this->attribute);
+
+        return is_string($attribute) && $attribute !== '' ? $attribute : $this->name;
     }
 
     public function getTrueLabel(): string
     {
-        return $this->trueLabel ?? $this->chrome('tables.boolean_true');
+        return $this->labelOr($this->trueLabel, 'tables.boolean_true');
     }
 
     public function getFalseLabel(): string
     {
-        return $this->falseLabel ?? $this->chrome('tables.boolean_false');
+        return $this->labelOr($this->falseLabel, 'tables.boolean_false');
+    }
+
+    private function labelOr(string|Closure|null $label, string $chromeKey): string
+    {
+        $resolved = $this->evaluate($label);
+
+        return is_string($resolved) && $resolved !== '' ? $resolved : $this->chrome($chromeKey);
+    }
+
+    private function isNullable(): bool
+    {
+        return (bool) $this->evaluate($this->nullable);
     }
 
     /** v5's "{indicator}: {true or false label}". */
@@ -147,7 +161,7 @@ final class TernaryFilter extends BaseFilter
 
         $truthy = $value === '1';
 
-        if ($this->nullable) {
+        if ($this->isNullable()) {
             return $truthy
                 ? $query->whereNotNull($this->column())
                 : $query->whereNull($this->column());
@@ -206,7 +220,7 @@ final class TernaryFilter extends BaseFilter
         $truthy = $value === '1';
         $cell = $record[$this->column()] ?? null;
 
-        if ($this->nullable) {
+        if ($this->isNullable()) {
             return $truthy ? $cell !== null : $cell === null;
         }
 
@@ -224,7 +238,7 @@ final class TernaryFilter extends BaseFilter
             'type' => 'ternary',
             'trueLabel' => $this->getTrueLabel(),
             'falseLabel' => $this->getFalseLabel(),
-            'placeholder' => $this->placeholder ?? $this->chrome('tables.ternary_placeholder'),
+            'placeholder' => $this->labelOr($this->placeholder, 'tables.ternary_placeholder'),
         ];
 
         return $this->withDefaultMarker($wire);

@@ -48,6 +48,17 @@ final class ProjectResource extends Resource
 
 A term is split on whitespace and each word must match, so `nova platform` finds records matching both words, not either. A word may match any of the searchable attributes. Quoted phrases are not supported, and a term of more than 50 words is refused with a 413 response. A typed `%` or `_` is matched literally, so `%` finds records containing a percent sign.
 
+On PostgreSQL, whose `like` is case sensitive, the search folds case, as a table's search does. Set `$isGlobalSearchForcedCaseInsensitive` to `true` to fold on every driver, or to `false` to never fold.
+
+```php
+use Oriel\Oriel\Resources\Resource;
+
+final class ContactResource extends Resource
+{
+    protected static ?bool $isGlobalSearchForcedCaseInsensitive = true;
+}
+```
+
 You may opt a resource out with `$isGloballySearchable`:
 
 ```php
@@ -391,6 +402,7 @@ Methods on a resource:
 - `getGlobalSearchResultsLimit()` The result cap. Set with `$globalSearchResultsLimit`.
 - `getGlobalSearchSort()` The group order. Set with `$globalSearchSort`.
 - `$isGloballySearchable` Set to `false` to opt a resource out.
+- `isGlobalSearchForcedCaseInsensitive()` Whether the search folds case. Set with `$isGlobalSearchForcedCaseInsensitive`; null folds on PostgreSQL only.
 
 The endpoint:
 

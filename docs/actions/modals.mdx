@@ -28,6 +28,8 @@ The action's own button, its colors, labels and arguments, and confirmations are
 
 `modalHeading()` and `modalDescription()` name the modal. The heading falls back to the action's label when you leave it unset. `modalWidth()` takes a `Width` case: `ExtraSmall`, `Small`, `Medium`, `Large`, `ExtraLarge`, `TwoExtraLarge` up to `SevenExtraLarge`, or `Screen`.
 
+Every modal option needs a modal to sit in. On an action with no `schema()`, `requiresConfirmation()` or `modalContent()`, each one throws an `InvalidArgumentException` when the action is drawn.
+
 ```php
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -436,6 +438,20 @@ Nested data works, so a form holding a repeater can be prefilled whole. A field 
 
 A later `prefill()` replaces an earlier one, so an action prefills from an array or from a url, not both. Data that depends on the clicked row or on a table selection cannot be an array, because the table describes the action once before the reader chooses. Use the url form for those.
 
+`fillForm()` is the data form alone: an array, or a closure that returns one. A closure that returns a url throws, since fetching is `prefill()`'s.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Edit the saved draft')
+    ->action(route('drafts.update'))
+    ->fillForm(fn (): array => ['title' => 'Quarterly report'])
+    ->schema([
+        TextInput::make('title')->label('Title'),
+    ])
+```
+
 ## Handling the submit
 
 The route behind a form modal needs no modal specific code. It validates, saves, sends a notification and redirects back. The modal closes when the route succeeds, and a validation failure keeps it open with the errors under their fields.
@@ -556,35 +572,36 @@ Every method below is on `Action`. [Actions](/actions/overview#method-reference)
 ### Modal content
 
 - `schema(array $components)` Form fields in the modal body.
-- `modalHeading(string $heading)` Modal heading, defaulting to the action's label.
-- `modalDescription(string $description)` Text under the heading.
-- `modalWidth(Width $width)` Modal width, from `ExtraSmall` to `SevenExtraLarge`, or `Screen`.
-- `slideOver(bool $condition = true)` Draw the modal as an edge panel.
+- `modalHeading(string|Closure $heading)` Modal heading, defaulting to the action's label.
+- `modalDescription(string|Closure $description)` Text under the heading.
+- `modalWidth(Width|Closure $width)` Modal width, from `ExtraSmall` to `SevenExtraLarge`, or `Screen`.
+- `slideOver(bool|Closure $condition = true)` Draw the modal as an edge panel.
 - `modalContent(array $components)` Components above the form.
 - `modalContentFooter(array $components)` Components below the form.
 
 ### Footer
 
-- `modalSubmitActionLabel(string $label)` Label of the submit button.
-- `modalCancelActionLabel(string $label)` Label of a confirmation's decline button.
+- `modalSubmitActionLabel(string|Closure $label)` Label of the submit button.
+- `modalCancelActionLabel(string|Closure $label)` Label of a confirmation's decline button.
 - `modalSubmitAction(bool $condition)` Pass `false` to remove the submit button.
 - `modalCancelAction(bool $condition)` Pass `false` to remove a confirmation's decline button.
 - `extraModalFooterActions(array $actions)` Plain actions in the footer.
 - `makeModalSubmitAction(string $name, ?array $arguments = null)` Footer button that submits the same form with its own arguments.
-- `stickyModalHeader(bool $condition = true)` Pin the heading while the body scrolls.
-- `stickyModalFooter(bool $condition = true)` Pin the footer while the body scrolls.
+- `stickyModalHeader(bool|Closure $condition = true)` Pin the heading while the body scrolls.
+- `stickyModalFooter(bool|Closure $condition = true)` Pin the footer while the body scrolls.
 
 ### Dismissal and behavior
 
-- `closeModalByClickingAway(bool $condition = true)` Whether clicking outside closes the modal.
-- `closeModalByEscaping(bool $condition = true)` Whether Escape closes the modal.
-- `modalCloseButton(bool $condition = true)` Whether the corner close button is drawn.
-- `modalAutofocus(bool $condition = true)` Whether focus moves to the first field on open.
-- `modalClickThrough(bool $condition = true)` Leave the page behind the modal usable.
-- `modalHidden(bool $condition = true)` Declare the modal and skip drawing it.
+- `closeModalByClickingAway(bool|Closure $condition = true)` Whether clicking outside closes the modal.
+- `closeModalByEscaping(bool|Closure $condition = true)` Whether Escape closes the modal.
+- `modalCloseButton(bool|Closure $condition = true)` Whether the corner close button is drawn.
+- `modalAutofocus(bool|Closure $condition = true)` Whether focus moves to the first field on open.
+- `modalClickThrough(bool|Closure $condition = true)` Leave the page behind the modal usable.
+- `modalHidden(bool|Closure $condition = true)` Declare the modal and skip drawing it.
 
 ### Prefill and submit
 
 - `prefill(Closure|array|string|bool $prefill = true)` Seed the form by fetching, from a url or from an array.
-- `keepOpen(bool $condition = true)` Keep a form modal open after a successful submit.
+- `fillForm(array|Closure|null $data)` Seed the form from data only.
+- `keepOpen(bool|Closure $condition = true)` Keep a form modal open after a successful submit.
 - `key(string $key)` Name the action, required for a reactive modal.

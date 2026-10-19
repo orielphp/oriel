@@ -224,7 +224,7 @@ TextInput::make('name')
 
 ## Disabling a field
 
-You may stop the user from editing a field using `disabled()`. A disabled field is [left out of `validated()`](/forms/validation#excluding-fields-from-validation) unless you also call `dehydrated()`. `disabled()` on a form or a layout component disables every field inside it, and a field's own `disabled(false)` does not lift that.
+You may stop the user from editing a field using `disabled()`. A disabled field is [left out of `validated()`](/forms/validation#excluding-fields-from-validation) unless you also call `dehydrated()`. `disabled()` on a form or a layout component disables every field inside it, and a field's own `disabled(false)` does not lift that. `disabledOn()` disables a field or a layout component only on the operations you name, such as `edit`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -292,6 +292,7 @@ The label, required marker, hint and label positions stay in the label column. H
 - `fillRelationships(Model $parent)` Fill relationship containers from the parent record.
 - `operation(Operation|string|null $operation)` The operation `visibleOn()`, `hiddenOn()` and `disabledOn()` check.
 - `disabled(bool|Closure $condition = true)` Disable every field in the form.
+- `disabledOn(Operation|string|array $operations)` Disable every field in the form on the given operations.
 - `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field in the form.
 - `reactive(string $url)` Where the form posts its state to rebuild itself. Pages set this for you.
 - `saveUsing(string $url, string $method = 'post')` Save without leaving the page.
@@ -321,7 +322,7 @@ The label, required marker, hint and label positions stay in the label column. H
 - `live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true)` Validate and react while the user types.
 - `afterStateUpdated(?Closure $callback)` Run a callback on the server when the value changes.
 - `savesOnChange(bool $onBlur = false, bool|Closure $condition = true)` Save the form when this field changes.
-- `disabled(bool|Closure $disabled = true)` Prevent editing and leave the value out of `validated()`.
+- `disabled(bool|Closure $condition = true)` Prevent editing and leave the value out of `validated()`.
 - `disabledOn(Operation|string|array $operations)` Disable on the given operations, such as `edit`.
 - `dehydrated(bool|Closure $condition = true)` Include the value in `validated()` or leave it out.
 - `visible(bool|Closure $condition = true)` Show the field when the condition holds.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Closure;
 use Oriel\Oriel\Schema\Component;
 
 final class Badge extends Component
@@ -26,9 +27,9 @@ final class Badge extends Component
     }
 
     /** A Filament color name from the shared vocabulary; "primary" is the default and is omitted. */
-    public function color(string $color): static
+    public function color(string|Closure $color): static
     {
-        return $this->propUnless('color', $color, 'primary');
+        return $this->propUnlessResolved('color', $color, 'primary');
     }
 
     protected function type(): string

@@ -52,11 +52,11 @@ class ProjectResource extends Resource
 
 ## Creating a resource
 
-A resource extends `Oriel\Oriel\Resources\Resource`. There is no command that generates one: the class above is the whole starting point, and the `$model` property, `$storeRequest`, `$updateRequest`, `form()` and `table()` are the required members.
+A resource extends `Oriel\Oriel\Resources\Resource`. There is no command that generates one: the class above is the whole starting point, and the `$model` property, `$storeRequest`, `$updateRequest` and `table()` are the required members, with `form()` for every resource that creates or edits.
 
 `$model` names the Eloquent model, and a resource without it throws a `RuntimeException`. `form()` receives a form that the page has already configured, with its action, method and submit label set, so you only declare the fields and layout. The same `form()` serves both the create and the edit page: the edit page fills it from the record, so there is no second form to keep in sync. [Forms](/forms/overview) covers the fields.
 
-`table()` receives a table whose id is the resource's slug. You set its data source and columns as on any other table. [Tables](/tables/overview) covers what it accepts.
+`table()` receives a table whose id is the resource's slug. You set its columns as on any other table, and a data source when the model's own `query()` is not the one you want: a table that names none reads `$model::query()`. [Tables](/tables/overview) covers what it accepts.
 
 `infolist()` is optional and defines what the view page shows. Without it, the view page renders an empty container. Infolists are covered on the viewing page, [Viewing records](/resources/viewing).
 
@@ -133,7 +133,7 @@ Asking for a page the resource does not declare throws an `InvalidArgumentExcept
 
 Validation stays in ordinary form requests. `$storeRequest` guards the store route and `$updateRequest` guards the update route. Oriel resolves your class through the container, which runs `authorize()` and `rules()` exactly as controller injection does.
 
-A failed request takes Laravel's standard redirect back with the error bag, and each error lands under its field by name. [Validation](/forms/validation) shows a `SchemaFormRequest`, which derives its rules from the form. Build the form through `prepareForm()` so the request validates the schema the page renders:
+A failed request takes Laravel's standard redirect back with the error bag, and each error lands under its field by name. [Validation](/forms/validation) shows a `SchemaFormRequest`, which derives its rules from the form. Build the form through `requestForm()` so the request validates the schema the page renders:
 
 ```php app/Http/Requests/StoreProjectRequest.php
 namespace App\Http\Requests;
@@ -151,7 +151,7 @@ class StoreProjectRequest extends SchemaFormRequest
 
     protected function schema(): Form
     {
-        return ProjectResource::prepareForm(ProjectResource::form(Form::make()));
+        return ProjectResource::requestForm();
     }
 }
 ```
@@ -254,7 +254,7 @@ class UserResource extends Resource
 
 `routes()` then registers only the index route, and requires neither `$storeRequest` nor `$updateRequest`. The list page skips its two defaults, since there is no view or edit page for rows to link to and no create page for a header action to reach. Your `table()` declares its own `recordUrl()`, row actions and header or toolbar actions, and their modal forms post to ordinary Laravel routes that you register and handle yourself. [Row actions](/tables/actions/row) and [Modals](/actions/modals) cover those pieces.
 
-`form()` is unused on an index-only resource, but it is still abstract, so return the form unchanged.
+`form()` is unused on an index-only resource, so leave it out.
 
 ## Sharing the table with other routes
 
@@ -299,16 +299,18 @@ Override `resolveRecord()` to find records by a column other than the key.
 - `protected static bool $isGloballySearchable` Set to `false` to keep the resource out of global search.
 - `protected static int $globalSearchResultsLimit` The most results the resource contributes to global search. Defaults to `50`.
 - `protected static ?int $globalSearchSort` Orders the resource's group among the others in global search.
+- `protected static ?bool $isGlobalSearchForcedCaseInsensitive` Whether global search folds case. Null folds on PostgreSQL only.
 
 ### Definition
 
-- `form(Form $form): Form` Declares the form that serves the create and edit pages.
-- `table(Table $table): Table` Declares the list page's table.
+- `form(Form $form): Form` Declares the form that serves the create and edit pages. Optional.
+- `table(Table $table): Table` Declares the list page's table, read from the model's query unless it names a source.
 - `infolist(Infolist $infolist): Infolist` Declares the view page's infolist. Optional.
 - `getPages(): array` Maps page names to page classes. Must keep `index`.
 - `hasPage(string $page): bool` Whether the resource declares the page.
 - `getTable(?Model $parent = null): Table` The configured list table. A nested resource needs its parent.
-- `prepareForm(Form $form): Form` Readies an authored form for rendering and validation. Use it in a `SchemaFormRequest`.
+- `requestForm(): Form` The form a `SchemaFormRequest` validates against: `form()`, its checks and its preparation.
+- `prepareForm(Form $form): Form` Readies an authored form for rendering and validation.
 - `authorForm(Form $form): Form` Runs `form()` and applies the checks a nested resource owes it.
 
 ### Routes and urls
@@ -316,6 +318,10 @@ Override `resolveRecord()` to find records by a column other than the key.
 - `routes(?string $prefix = null, array $except = []): void` Registers the resource's routes. `except` accepts `destroy`, `restore` and `forceDelete`.
 - `getUrl(string $page = 'index', array $parameters = []): string` The relative url of a page.
 - `routeUrl(string $name, array $parameters = [], ?Model $parent = null): string` The relative url of any named route of the resource.
+- `rowRouteUrl(string $name, array $parameters = [], ?Model $parent = null): string` A record route with `{key}` in place of the record, for a row action.
+- `deleteAction(): DeleteAction` A `DeleteAction` pointed at the destroy route, for the list table's rows.
+- `restoreAction(): RestoreAction` A `RestoreAction` pointed at the restore route.
+- `forceDeleteAction(): ForceDeleteAction` A `ForceDeleteAction` pointed at the force delete route.
 - `getRoutePrefix(): string` The path the routes sit under by default.
 - `getSlug(): string` The slug.
 

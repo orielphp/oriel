@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Concerns\Display;
 
+use Closure;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * The label a display component shows for its value, derived from the attribute name when never
@@ -13,9 +15,14 @@ use Illuminate\Support\Str;
  */
 trait HasDisplayLabel
 {
-    protected ?string $label = null;
+    protected string|Closure|null $label = null;
 
-    public function label(string $label): static
+    /**
+     * A closure resolves each time the label is read, with no record: a label belongs to the
+     * component, not to a row, so a closure asking for `$record` is refused as any other
+     * unresolvable parameter is.
+     */
+    public function label(string|Closure $label): static
     {
         $this->label = $label;
 
@@ -24,11 +31,18 @@ trait HasDisplayLabel
 
     /**
      * v5's column transform: sentence case, keeping the first segment of a two-segment dot key, so
-     * an unlabelled component reads as a Filament user expects. Always present on the wire.
+     * an unlabelled component reads as a Filament user expects. Always present on the wire. A
+     * closure that resolves to null falls back to that derivation.
      */
     public function getLabel(): string
     {
-        return $this->label ?? (string) Str::of($this->stateKey())
+        $label = $this->evaluate($this->label);
+
+        if ($label !== null && ! is_string($label)) {
+            throw new InvalidArgumentException(sprintf('A label closure on "%s" must resolve to a string or null, got %s.', $this->stateKey(), get_debug_type($label)));
+        }
+
+        return $label ?? (string) Str::of($this->stateKey())
             ->beforeLast('.')
             ->afterLast('.')
             ->kebab()

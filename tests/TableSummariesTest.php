@@ -186,7 +186,7 @@ it('windows the page row to the page actually being viewed', function () {
 });
 
 it('suppresses either summary row on request', function () {
-    $table = summaryQueryTable()->defaultPaginationPageOption(2)->paginationPageOptions([2, 10])->summaries(page: false);
+    $table = summaryQueryTable()->defaultPaginationPageOption(2)->paginationPageOptions([2, 10])->summaries(pageCondition: false);
 
     $summaries = summariesOf($table, new Request(['perPage' => 2]));
 
@@ -194,7 +194,7 @@ it('suppresses either summary row on request', function () {
         ->and($summaries[0]['heading'])->toBe('Total');
 
     $noTotal = summariesOf(
-        summaryQueryTable()->defaultPaginationPageOption(2)->paginationPageOptions([2, 10])->summaries(all: false),
+        summaryQueryTable()->defaultPaginationPageOption(2)->paginationPageOptions([2, 10])->summaries(allTableCondition: false),
         new Request(['perPage' => 2]),
     );
 
@@ -414,16 +414,17 @@ it('emits a bare scalar for one unlabelled summarizer and a list otherwise', fun
 
 // ---- the construction guard ----
 
-it('refuses a summarizer on the first declared column', function () {
-    Table::make('projects')->columns([
-        TextColumn::make('name')->summarize(Sum::make()),
-        TextColumn::make('budget'),
-    ]);
-})->throws(InvalidArgumentException::class, 'cannot carry a summarizer');
+it('builds a table whose first column carries a summarizer, leaving the renderer to share the heading cell', function () {
+    $table = Table::make('projects')
+        ->columns([
+            TextColumn::make('budget')->summarize(Sum::make()),
+            TextColumn::make('name'),
+        ])
+        ->records([['_key' => '1', 'name' => 'Apollo', 'budget' => 12000]]);
 
-it('names the offending column in the first-column refusal', function () {
-    expect(fn () => Table::make('projects')->columns([TextColumn::make('budget')->summarize(Sum::make())]))
-        ->toThrow(InvalidArgumentException::class, 'The first column "budget"');
+    // The value is keyed by its column like any other, with no heading geometry beside it.
+    expect(summariesOf($table)[0]['values'])->toBe(['budget' => '12,000'])
+        ->and(array_keys(summariesOf($table)[0]))->toBe(['heading', 'values']);
 });
 
 it('leaves the first column free to render the heading, with a colspan the renderer resolves', function () {

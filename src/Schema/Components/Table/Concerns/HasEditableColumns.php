@@ -153,14 +153,19 @@ trait HasEditableColumns
     }
 
     /**
-     * Fires the after-hook once the application has written. Call it after the save and before
-     * building the response, with the column name, the value validateEdit() returned, and the
-     * record as written (capture the old value in the before-hook). Nothing is caught: a throw
-     * reaches the handler after the write committed, as in v5; the cell then rolls back
-     * optimistically though the row holds the new value, so wrap the call for tolerance. An
-     * undeclared name throws: it already passed validation, so a mismatch is a wiring bug.
+     * Fires the after-hook once the application has written, and returns the `{cell}` body the
+     * edit's response is. Call it after the save and before answering, with the column name, the
+     * value validateEdit() returned, and the record as written (capture the old value in the
+     * before-hook). The cell is serialized from the record after the hook ran, so a hook that
+     * touched the record is reflected, and it carries anything a closure computed for it.
+     * Nothing is caught: a throw reaches the handler after the write committed, as in v5; the cell
+     * then rolls back optimistically though the row holds the new value, so wrap the call for
+     * tolerance. An undeclared name throws: it already passed validation, so a mismatch is a
+     * wiring bug.
+     *
+     * @return array{cell: mixed}
      */
-    public function completeEdit(string $columnName, mixed $value, mixed $record): void
+    public function completeEdit(string $columnName, mixed $value, mixed $record): array
     {
         $column = $this->findEditableColumn($columnName);
 
@@ -172,6 +177,8 @@ trait HasEditableColumns
         }
 
         $column->callAfterStateUpdated($value, $record);
+
+        return ['cell' => $column->serializeCell($this->resolveDisplayState($record, $columnName), $record)];
     }
 
     /**

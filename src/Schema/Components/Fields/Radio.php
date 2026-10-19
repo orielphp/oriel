@@ -40,12 +40,12 @@ final class Radio extends Field
     }
 
     /**
-     * Options 1 and 0, as in v5, labelled from the localized chrome; pair it with a `boolean`
-     * rule.
+     * Options 1 and 0, as in v5, labelled from the localized chrome. Composition derives
+     * `boolean`.
      */
     public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null): static
     {
-        return $this->withoutOptionWhitelist()->options([
+        return $this->withBooleanOptions()->options([
             ['value' => 1, 'label' => $trueLabel === null ? $this->chrome('forms.boolean_true') : $this->evaluate($trueLabel)],
             ['value' => 0, 'label' => $falseLabel === null ? $this->chrome('forms.boolean_false') : $this->evaluate($falseLabel)],
         ]);

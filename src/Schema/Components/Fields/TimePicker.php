@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
-use Closure;
-use DateTimeInterface;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeNative;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\FormatsTemporalState;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasStorageFormat;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasTimeTuners;
@@ -22,34 +21,12 @@ use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 final class TimePicker extends Field
 {
     use CanBeNative;
+    use FormatsTemporalState;
     use HasAffixes;
     use HasExtraInputAttributes;
     use HasPlaceholder;
     use HasStorageFormat;
     use HasTimeTuners;
-
-    /** A string in the declared format(). */
-    public function default(string|Closure $default): static
-    {
-        return $this->propUnlessResolved('default', $default, '');
-    }
-
-    /**
-     * Fill: a date instance formats to the storage format; a string passes through; anything else
-     * is ignored.
-     */
-    protected function fillDefault(mixed $value): void
-    {
-        if ($value instanceof DateTimeInterface) {
-            $this->default($value->format($this->storageFormat()));
-
-            return;
-        }
-
-        if (is_string($value)) {
-            $this->default($value);
-        }
-    }
 
     protected function type(): string
     {
@@ -65,9 +42,19 @@ final class TimePicker extends Field
 
         $props = parent::resolveProps();
 
+        if (array_key_exists('default', $props)) {
+            $props['default'] = $this->formattedDefaultProp($props['default']);
+        }
+
         $this->refuseInputBagUnlessNative($props, 'extraInputAttributes() reaches the native input, and a non-native time picker draws separate unit fields with no single input to land on. Keep native(), or drop the attributes.');
 
         return $props + $this->affixProps() + $this->storageFormatProps();
+    }
+
+    /** @return list<mixed> */
+    protected function derivedFormatRules(): array
+    {
+        return [$this->storageFormatRule()];
     }
 
     /**

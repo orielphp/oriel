@@ -247,13 +247,17 @@ On a resource's list table the action posts to routes the resource registers, so
 
 In a relation manager, give the action the manager's route with `action()`, as its other actions have: `static::getUrl($resource, 'import', $parent)`. Put the parent's key in `options()` for the importer to write. A manager whose owner is a nested resource's record has no import routes, and neither has a nested resource, because the importer writes in a queued job that does not carry the parent chain.
 
-For a table on your own page, the action answers three routes under the URL you give it: the submit, `/upload` for the file and `/example` for the example file. Register all three:
+For a table on your own page, the action answers three routes under the URL you give it: the submit, `/upload` for the file and `/example` for the example file. `OrielImports::tableRoutes()` registers all three, each ending in the action's key. Give it the URL without the key and a closure that builds the table, which runs on every request.
 
 ```php
-Route::post('/projects/import/{action}', fn (Request $request, string $action) => ProjectsPage::projectsTable()->import($action, $request));
-Route::post('/projects/import/{action}/upload', fn (Request $request, string $action) => ProjectsPage::projectsTable()->receiveImportUpload($action, $request));
-Route::get('/projects/import/{action}/example', fn (string $action) => ProjectsPage::projectsTable()->importExample($action));
+use App\Pages\ProjectsPage;
+use Oriel\Oriel\Imports\OrielImports;
+
+OrielImports::tableRoutes('/projects/import', fn () => ProjectsPage::projectsTable())
+    ->middleware('auth');
 ```
+
+`middleware()`, `withoutMiddleware()`, `where()` and `defaults()` on the result apply to all three routes, so none is left open. `name()` names the submit and gives the other two the suffixes `upload` and `example`. The closure receives the request, for a table that depends on a route parameter.
 
 ## Preparing the application
 
@@ -406,3 +410,8 @@ Importer, implemented by your class:
 - `options(Closure|array $options)` Values passed to every row as `$options`.
 - `authGuard(Closure|string|null $authGuard)` The guard the signed failed rows link names.
 - `job(?string $job)` Replace the job that imports a chunk.
+
+`OrielImports` (all static):
+
+- `routes(string $path = 'oriel/imports/{import}/failed-rows/download')` Registers the failed rows download and returns the route.
+- `tableRoutes(string $uri, Closure $table, ?string $name = null)` Registers the submit, `/upload` and `/example` routes of a table on your own page, each ending in the action's key. Returns a group whose `middleware()`, `withoutMiddleware()`, `name()`, `where()` and `defaults()` apply to all three.

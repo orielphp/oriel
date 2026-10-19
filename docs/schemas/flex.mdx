@@ -85,7 +85,7 @@ Flex::make([
 
 ## Aligning the row
 
-`align()` distributes the children along the row and takes `start`, `center`, `end` or `between`. `verticalAlignment()` aligns them across the row and takes `start`, `center` or `end`. Both default to `start`.
+`alignment()` distributes the children along the row and takes `start`, `center`, `end` or `between`, or an `Alignment` case. `align()` is a deprecated name for the same call. `verticalAlignment()` aligns them across the row and takes `start`, `center` or `end`. Both default to `start`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Flex;
@@ -96,11 +96,11 @@ Flex::make([
     Text::make('Right')->grow(false),
 ])
     ->from('md')
-    ->align('between')
+    ->alignment('between')
     ->verticalAlignment('center')
 ```
 
-Children grow by default, so there is no free space left to distribute. `grow(false)` on a child gives `align()` room to move it, as in the example.
+Children grow by default, so there is no free space left to distribute. `grow(false)` on a child gives `alignment()` room to move it, as in the example.
 
 ## Keeping a row in view
 
@@ -113,7 +113,7 @@ use Oriel\Oriel\Schema\Components\Flex;
 Flex::make([
     Action::make('Save')->action('/projects/1'),
 ])
-    ->align('end')
+    ->alignment('end')
     ->sticky()
 ```
 
@@ -155,11 +155,12 @@ A deferred row needs a `key()`, because the renderer asks for the content by tha
 
 - `make(array $schema)` Create the row from its children. At least one is required.
 - `from(string|Closure $breakpoint)` Breakpoint where the row becomes horizontal, stacking below it. `default`, `sm`, `md`, `lg`, `xl` or `2xl`.
-- `align(string|Closure $alignment)` Distribution along the row: `start`, `center`, `end` or `between`.
+- `alignment(Alignment|string|Closure|null $alignment)` Distribution along the row: `start`, `center`, `end` or `between`. `align()` is the deprecated alias.
 - `verticalAlignment(string|Closure $alignment)` Alignment across the row: `start`, `center` or `end`.
 - `sticky(bool|Closure $condition = true)` Pin the row to the bottom of the screen while its place is off screen.
 - `deferLoading(bool|Closure $condition = true)` Load the children when the row scrolls into view. Needs `key()`.
 - `disabled(bool|Closure $condition = true)` Disable every field inside. A field's own `disabled(false)` does not lift it.
+- `disabledOn(Operation|string|array $operations)` Disable every field inside on these operations.
 - `inlineLabel(bool|Closure|null $condition = true)` Draw the labels of the fields inside beside their controls.
 - `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the children to a related record.
 

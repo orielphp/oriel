@@ -112,7 +112,6 @@ trait HasColumns
         $this->guardUniqueColumnKeys();
         $this->guardLayoutColumns();
         $this->guardColumnGroups();
-        $this->guardFirstColumnIsNotSummarized();
 
         return $this;
     }
@@ -300,24 +299,6 @@ trait HasColumns
         }
 
         return $containers;
-    }
-
-    /**
-     * The first column cannot carry a summarizer, as in v5: its footer cell holds the heading and
-     * spans the leading summary-less columns. Checked on the declared order only; a reader can
-     * move columns client side, and the renderer then degrades.
-     */
-    private function guardFirstColumnIsNotSummarized(): void
-    {
-        // The declared order: this runs at push time, with no request.
-        $first = $this->declaredFlatColumns[0] ?? null;
-
-        if ($first !== null && $first->hasSummarizers()) {
-            throw new InvalidArgumentException(sprintf(
-                'The first column "%s" cannot carry a summarizer: its footer cell renders the summary heading.',
-                $first->key,
-            ));
-        }
     }
 
     /**

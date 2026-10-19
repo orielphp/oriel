@@ -187,7 +187,7 @@ it('carries a step decoration set and its own column grid', function () {
             ->description('Say what it is for.')
             ->icon('circle-check')
             ->completedIcon('check')
-            ->columns(1)
+            ->columns(2)
             ->schema([Text::make('x')]),
     ])->toNode()['children'][0]['props'];
 
@@ -196,7 +196,7 @@ it('carries a step decoration set and its own column grid', function () {
         'description' => 'Say what it is for.',
         'icon' => 'circle-check',
         'completedIcon' => 'check',
-        'columns' => 1,
+        'columns' => 2,
     ]);
 });
 

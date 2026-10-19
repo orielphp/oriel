@@ -31,9 +31,9 @@ trait StylesStatelessText
      * colour inherited, so it is omitted, as on Badge and Action. v5 precedent:
      * TextEntry->color().
      */
-    public function color(string $color): static
+    public function color(string|Closure $color): static
     {
-        return $this->propUnless('color', $color, 'primary');
+        return $this->propUnlessResolved('color', $color, 'primary');
     }
 
     /** The font weight, v5's `weight()`. Accepts the enum or its wire string. */
@@ -86,11 +86,12 @@ trait StylesStatelessText
 
     /**
      * What the reader is told after a copy. Implies copyable(), as collapsed() implies
-     * collapsible(): a message about a copy nobody can make is inert.
+     * collapsible(): a message about a copy nobody can make is inert. A copyable() already
+     * declared, a closure included, stays.
      */
     public function copyMessage(string|Closure $message): static
     {
-        return $this->copyable()->prop('copyMessage', $message);
+        return ($this->hasProp('copyable') ? $this : $this->copyable())->prop('copyMessage', $message);
     }
 
     /**

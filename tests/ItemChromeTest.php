@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -201,6 +202,16 @@ describe('the between-item pickers', function (): void {
         // distinguishable, and it is the same vocabulary the reorder, collapse,
         // clone and remove controls on the row above already use.
         expect($word)->toContain(':position');
+    });
+
+    it('refuses v5\'s action-modifying closure by name, and takes a condition closure', function (): void {
+        $message = 'Builder::make(\'content\')->addBetweenAction() takes a condition, not v5\'s closure that modifies an Action: the renderer draws the insert triggers itself, so there is no action to hand it. Pass true, false or a closure returning a boolean.';
+
+        expect(fn () => chromeBuilder()->addBetweenAction(fn (Action $action): Action => $action->label('Insert')))
+            ->toThrow(InvalidArgumentException::class, $message)
+            ->and(fn () => chromeBuilder()->addBetweenAction(fn ($action) => $action))
+            ->toThrow(InvalidArgumentException::class, $message)
+            ->and(chromeBuilder()->addBetweenAction(fn (): bool => true)->toNode()['props']['addBetween'])->toBeTrue();
     });
 
     it('is builder only, because a repeater has one block type and no picker', function (): void {

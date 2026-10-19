@@ -21,15 +21,7 @@ Table::make('members')
     ])
 ```
 
-If your column stores a path rather than a URL, turn it into one with `formatStateUsing()`.
-
-```php
-use Illuminate\Support\Facades\Storage;
-use Oriel\Oriel\Schema\Columns\ImageColumn;
-
-ImageColumn::make('avatar_path')
-    ->formatStateUsing(fn (string $state): string => Storage::url($state))
-```
+If your column stores a path on a disk, name the disk with `disk()` and Oriel turns each path into its URL. See [reading from a disk](#reading-from-a-disk).
 
 ## Making the image circular
 
@@ -49,18 +41,45 @@ ImageColumn::make('avatar')
 
 ## Setting the size
 
-You may set the width and height together using `size()`. Pass an integer for pixels, or a string with a unit (`px`, `rem`, `em`, `%`, `vh`, `vw` or `ch`). Without `size()`, an image is `2.5rem` square, or `2rem` when stacked.
+You may set the width and height together using `imageSize()`. Pass an integer for pixels, or a string with a unit (`px`, `rem`, `em`, `%`, `vh`, `vw` or `ch`). Without it, an image is `2.5rem` square, or `2rem` when stacked.
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 
 ImageColumn::make('avatar')
-    ->size(48)
-    // or ->size('2.5rem')
+    ->imageSize(48)
+    // or ->imageSize('2.5rem')
     ->circular()
 ```
 
-A value that is not a length throws. The old tokens `sm`, `md` and `lg` are refused too; use `24`, `36` and `48` instead.
+`imageWidth()` and `imageHeight()` set one side. A lone width keeps the default height, and a lone height leaves the width automatic, so a wide image keeps its proportions, except on a circular image, where the width follows the height.
+
+A value that is not a length throws. The old tokens `sm`, `md` and `lg` are refused too; use `24`, `36` and `48` instead. `size()` still works as an alias for `imageSize()` and is deprecated.
+
+## Reading from a disk
+
+When the column stores paths, `disk()` names the filesystem disk they live on and the cell shows each file's URL. A value that is already a URL or a `data:` source is left alone, and a bare column with no `disk()` or `visibility()` keeps treating its value as a URL.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('avatar_path')
+    ->disk('s3')
+    ->visibility('private')
+```
+
+`visibility()` takes `public` or `private`. A private file gets a signed temporary URL where the disk can sign one. Without it, a disk named `public` is public and any other is private.
+
+`defaultImageUrl()` draws a fallback when the value is blank or names a file the disk does not hold. Oriel checks that a file exists before building its URL. Call `checkFileExistence(false)` on a remote disk to save that request per image, and a missing file then draws as a broken image instead of the fallback.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('avatar_path')
+    ->disk('s3')
+    ->defaultImageUrl('/images/avatar-placeholder.png')
+    ->checkFileExistence(false)
+```
 
 ## Describing the image
 
@@ -86,7 +105,7 @@ use Oriel\Oriel\Schema\Columns\ImageColumn;
 ImageColumn::make('collaborator_avatars')
     ->label('Collaborators')
     ->circular()
-    ->size(24)
+    ->imageSize(24)
     ->stacked()
     ->limit(3)
     ->limitedRemainingText()
@@ -127,7 +146,14 @@ ImageColumn::make('avatar')
 
 - `make(string $key)` Create an image column that reads the attribute or array key.
 - `circular(Closure|bool $condition = true)` Draw the image as a circle.
-- `size(string|int|null $size)` Width and height: pixels as an integer, or a CSS length.
+- `imageSize(int|string|Closure|null $size)` Width and height: pixels as an integer, or a CSS length.
+- `imageWidth(int|string|Closure|null $width)` Width alone.
+- `imageHeight(int|string|Closure|null $height)` Height alone.
+- `size(int|string|Closure|null $size)` Deprecated alias of `imageSize()`.
+- `disk(string|Closure|null $disk)` Disk a stored path is read from.
+- `visibility(string|Closure|null $visibility)` `public` or `private`; a private file gets a signed URL.
+- `defaultImageUrl(string|Closure|null $url)` Image drawn for a blank value or a missing file.
+- `checkFileExistence(bool|Closure $condition = true)` Check a stored file exists before building its URL.
 - `alt(Closure|string $alt)` Alternative text; the column label by default.
 - `stacked(Closure|bool $condition = true)` Draw a list of sources as an overlapping row.
 - `limit(int $limit = 3)` Show at most this many images; needs `stacked()` to take effect.

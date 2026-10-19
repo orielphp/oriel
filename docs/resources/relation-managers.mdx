@@ -140,7 +140,7 @@ The second argument is the path prefix and defaults to the resource's own route 
 
 `record` is the parent and `child` is the related row. Both names are reserved on these routes. The GET on a child feeds an edit modal's `prefill()`, and the options route serves the searchable selects of the manager's `form()`. A `BelongsToMany` manager also gets the attach family and a `HasMany` manager the associate family, and a related model that soft deletes gets four more. Each export and import action on the manager's table also has its own route.
 
-Every route is bound whether or not an action points at it. Pass `except` to leave unbound the ones you draw no action for: `destroy`, `bulkDestroy`, `attach`, `detach`, `bulkDetach`, `attachable`, `associate`, `dissociate`, `bulkDissociate`, `associatable`, `restore`, `forceDelete`, `bulkRestore` and `bulkForceDelete`. A name from the family your relationship does not use is ignored, and an unknown name throws at registration.
+Every route is bound whether or not an action points at it. Pass `except` to leave unbound the ones you draw no action for: `store`, `update`, `destroy`, `bulkDestroy`, `attach`, `detach`, `bulkDetach`, `attachable`, `associate`, `dissociate`, `bulkDissociate`, `associatable`, `restore`, `forceDelete`, `bulkRestore` and `bulkForceDelete`. A name from the family your relationship does not use is ignored, and an unknown name throws at registration. A manager that leaves out `store` and `update`, such as one that only attaches, declares neither `$storeRequest` nor `$updateRequest`.
 
 ```php
 // routes/web.php
@@ -338,7 +338,6 @@ use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
-use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -373,8 +372,7 @@ class TasksRelationManager extends RelationManager
                     ->schema([
                         TextInput::make('title')->label('Title')->required(),
                     ]),
-                DeleteAction::make()
-                    ->action(static::getUrl($resource, 'destroy', $parent)),
+                static::deleteAction($resource, $parent),
             ]);
     }
 }
@@ -430,11 +428,11 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-Every write route then answers 403 after the parent resolves and before any policy is asked, and nothing is written. The routes covered are store, update, destroy, the attach, associate and soft-delete families, their bulk forms, and the import submit and upload. The manager's own action factories (`attachAction()`, `detachAction()`, `associateAction()`, `dissociateAction()`, their bulk forms and the four soft-delete ones) return hidden actions, and the table draws no reorder toggle. Reads stay open, and so does an export submit. An action you build by hand is refused when clicked, not hidden.
+Every write route then answers 403 after the parent resolves and before any policy is asked, and nothing is written. The routes covered are store, update, destroy, the attach, associate and soft-delete families, their bulk forms, and the import submit and upload. The manager's own action factories (`deleteAction()`, `attachAction()`, `detachAction()`, `associateAction()`, `dissociateAction()`, their bulk forms and the four soft-delete ones) return hidden actions, and the table draws no reorder toggle. Reads stay open, and so does an export submit. An action you build by hand is refused when clicked, not hidden.
 
 ## Naming the table
 
-A manager's title is always the table's heading. Declare `$title`, `$recordLabel`, `$modelLabel` and `$pluralModelLabel` to change the words the manager uses.
+A manager's title is always the table's heading. Declare `$title`, `$modelLabel` and `$pluralModelLabel` to change the words the manager uses.
 
 ```php app/Resources/RelationManagers/WorkItemsRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -453,8 +451,8 @@ class WorkItemsRelationManager extends RelationManager
 
 - `$title` is the table's heading. With none declared it is the relationship name as a headline, so `workItems` heads the table "Work Items". A `heading()` you set in `table()` wins, and `heading(null)` there draws no heading.
 - `$pluralModelLabel` names the empty state ("No work items") and the bulk notifications ("Deleted 2 work items", singular for one). Without a declared label the notifications count "records".
-- `$modelLabel` words the attach and associate actions ("Attach work item") and falls back to `$recordLabel`.
-- `$recordLabel` is the related model's label. It defaults to the lowercased headline of the relationship's singular, such as "work item".
+- `$modelLabel` words the attach and associate actions ("Attach work item"). It defaults to the lowercased headline of the relationship's singular, such as "work item".
+- `$recordLabel` is deprecated. It still words the actions when `$modelLabel` is not declared, but never the empty state or the notifications, so declare `$modelLabel` instead.
 
 ## Showing several tables on one page
 
@@ -504,7 +502,6 @@ use App\Resources\UserResource;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;
-use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\TrashedFilter;
 
@@ -533,7 +530,7 @@ class OwnedProjectsRelationManager extends RelationManager
 
         return static::getTable($parent)
             ->recordActions([
-                DeleteAction::make()->action(static::getUrl($resource, 'destroy', $parent)),
+                static::deleteAction($resource, $parent),
                 static::restoreAction($resource, $parent),
                 static::forceDeleteAction($resource, $parent),
             ])
@@ -545,7 +542,7 @@ class OwnedProjectsRelationManager extends RelationManager
 }
 ```
 
-`restoreAction()`, `forceDeleteAction()`, `restoreBulkAction()` and `forceDeleteBulkAction()` are the soft-delete actions pointed at this parent's routes, and a restore shows only on a trashed row. Only a trashed row can be restored or permanently deleted: a live row answers 404, and in a bulk write it counts as a failure and is left alone. A bulk selection that could only be partly processed says so in its notification.
+`deleteAction()`, `restoreAction()`, `forceDeleteAction()`, `restoreBulkAction()` and `forceDeleteBulkAction()` are the prebuilt actions pointed at this parent's routes, and a restore shows only on a trashed row. Only a trashed row can be restored or permanently deleted: a live row answers 404, and in a bulk write it counts as a failure and is left alone. A bulk selection that could only be partly processed says so in its notification.
 
 A policy that refuses `restore` for one row but allows `restoreAny` does not stop that row in a bulk restore, as with a bulk delete. `routes(except: ['restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete'])` leaves any of them unbound. No manager route copies a row.
 
@@ -608,8 +605,8 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 ### Declaring a manager
 
 - `protected static string $relationship` Names the parent model's relationship method.
-- `protected static ?string $storeRequest = null` Form request that validates the create modal. Required.
-- `protected static ?string $updateRequest = null` Form request that validates the edit modal. Required.
+- `protected static ?string $storeRequest = null` Form request that validates the create modal. Required unless `store` is left out.
+- `protected static ?string $updateRequest = null` Form request that validates the edit modal. Required unless `update` is left out.
 - `abstract public function table(Table $table): Table` Declares the table, already scoped to the relationship.
 - `public function form(Form $form): Form` Declares the create and edit modal fields. Optional.
 - `public static function getTable(Model $parent, bool $readOnly = false): Table` Builds the scoped, identified table for an owner.
@@ -642,8 +639,8 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 ### Titles and labels
 
 - `protected static ?string $title = null` The table's heading.
-- `protected static ?string $recordLabel = null` The related model's label.
 - `protected static ?string $modelLabel = null` The singular noun for the rows.
+- `protected static ?string $recordLabel = null` Deprecated. Declare `$modelLabel`.
 - `protected static ?string $pluralModelLabel = null` The plural noun, used by the empty state and bulk notifications.
 
 ### Read-only and soft deletes
@@ -652,6 +649,7 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `public static function isReadOnly(): bool` Override to decide read-only at run time.
 - `ViewRecord::relationTable(string $manager): Table` Draws a manager's table on a view page without its reorder toggle.
 - `protected static function recordRouteBindingWithoutScopes(): array` Global scopes to drop when resolving a row, such as `SoftDeletingScope`.
+- `public static function deleteAction(string $resource, Model $parent): Action` Deletes one row.
 - `public static function restoreAction(string $resource, Model $parent): Action` Restores one trashed row.
 - `public static function forceDeleteAction(string $resource, Model $parent): Action` Permanently deletes one trashed row.
 - `public static function restoreBulkAction(string $resource, Model $parent): BulkAction` Restores the selected trashed rows.

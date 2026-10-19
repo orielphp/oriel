@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
+use Closure;
 use InvalidArgumentException;
 
 /**
@@ -16,23 +17,15 @@ use InvalidArgumentException;
  */
 trait HasStorageFormat
 {
-    private ?string $declaredStorageFormat = null;
+    private string|Closure|null $declaredStorageFormat = null;
 
     /**
-     * v5's format(). An unknown format is refused here; one whose precision disagrees with
-     * seconds() is refused at serialization, whichever was called first.
+     * v5's format(). An unknown format is refused here, or when a closure resolves; one whose
+     * precision disagrees with seconds() is refused at serialization, whichever was called first.
      */
-    public function format(string $format): static
+    public function format(string|Closure $format): static
     {
-        if (! in_array($format, $this->storageFormats(), true)) {
-            throw new InvalidArgumentException(sprintf(
-                'Storage format must be one of %s, got "%s". Filament v5 accepts any PHP date format here; this bounds the set to the formats both the server and the control can compose, and a presentation format belongs on displayFormat() instead.',
-                implode(', ', array_map(static fn (string $format): string => '"'.$format.'"', $this->storageFormats())),
-                $format,
-            ));
-        }
-
-        $this->declaredStorageFormat = $format;
+        $this->declaredStorageFormat = $format instanceof Closure ? $format : $this->knownStorageFormat($format);
 
         return $this;
     }
@@ -40,13 +33,35 @@ trait HasStorageFormat
     /** The resolved storage format: whatever `format()` declared, else v5's derivation. */
     public function storageFormat(): string
     {
-        return $this->declaredStorageFormat ?? $this->derivedStorageFormat();
+        return $this->resolvedDeclaredStorageFormat() ?? $this->derivedStorageFormat();
+    }
+
+    private function resolvedDeclaredStorageFormat(): ?string
+    {
+        if ($this->declaredStorageFormat === null) {
+            return null;
+        }
+
+        return $this->knownStorageFormat($this->evaluate($this->declaredStorageFormat, $this->evaluationBag()));
+    }
+
+    private function knownStorageFormat(mixed $format): string
+    {
+        if (! is_string($format) || ! in_array($format, $this->storageFormats(), true)) {
+            throw new InvalidArgumentException(sprintf(
+                'Storage format must be one of %s, got "%s". Filament v5 accepts any PHP date format here; this bounds the set to the formats both the server and the control can compose, and a presentation format belongs on displayFormat() instead.',
+                implode(', ', array_map(static fn (string $format): string => '"'.$format.'"', $this->storageFormats())),
+                is_string($format) ? $format : get_debug_type($format),
+            ));
+        }
+
+        return $format;
     }
 
     /** seconds() omits the prop at its true default, so absent means shown. */
     protected function secondsAreShown(): bool
     {
-        return $this->propValue('seconds') !== false;
+        return $this->evaluate($this->propValue('seconds'), $this->evaluationBag()) !== false;
     }
 
     /**
@@ -70,17 +85,15 @@ trait HasStorageFormat
      */
     protected function guardStorageFormat(): void
     {
-        if ($this->declaredStorageFormat === null) {
-            return;
-        }
+        $declared = $this->resolvedDeclaredStorageFormat();
 
-        if (str_ends_with($this->declaredStorageFormat, ':s') || ! $this->secondsAreShown()) {
+        if ($declared === null || str_ends_with($declared, ':s') || ! $this->secondsAreShown()) {
             return;
         }
 
         throw new InvalidArgumentException(sprintf(
             'format("%s") stores no seconds while the control still offers a seconds unit, so every write would discard whatever the reader picked there. Filament v5 permits the pair and drops the seconds at save time; this refuses instead. Add seconds(false) to hide the unit too, or declare a format that keeps them.',
-            $this->declaredStorageFormat,
+            $declared,
         ));
     }
 

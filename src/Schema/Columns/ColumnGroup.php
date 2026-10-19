@@ -30,7 +30,7 @@ final class ColumnGroup
 
     private string|Closure $label;
 
-    private bool $shouldTranslateLabel = false;
+    private bool|Closure $shouldTranslateLabel = false;
 
     /** @var array<Column>|Closure */
     private array|Closure $columns;
@@ -69,7 +69,7 @@ final class ColumnGroup
         return $this;
     }
 
-    public function translateLabel(bool $shouldTranslateLabel = true): self
+    public function translateLabel(bool|Closure $shouldTranslateLabel = true): self
     {
         $this->shouldTranslateLabel = $shouldTranslateLabel;
 
@@ -84,7 +84,7 @@ final class ColumnGroup
             throw new InvalidArgumentException(sprintf('A column group label resolves to a string, and this one resolved to %s.', get_debug_type($label)));
         }
 
-        if (! $this->shouldTranslateLabel) {
+        if (! (bool) $this->evaluate($this->shouldTranslateLabel, $this->evaluationBag())) {
             return $label;
         }
 

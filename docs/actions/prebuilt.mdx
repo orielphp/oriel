@@ -74,7 +74,9 @@ DeleteAction::make()
 
 The action hides itself on a record that is already deleted, since deleting it again does nothing. In a `query()` table a record counts as deleted when its model reports `trashed()`, and a model without the `SoftDeletes` trait never does. In a `records()` table a row counts as deleted when its `deleted_at` value is not null.
 
-On a row action, `{key}` in the route becomes that row's key. See [row actions](/tables/actions/row) for the placeholder and for hiding actions per record.
+The check is a `hidden()` closure reading `$record`, as in Filament. A row asks it of its own record, and a record page's header asks it of the page's record, so the presets work in an edit page header too. Your own `hidden()` replaces it; on `RestoreAction` and `ForceDeleteAction`, whose check is a `visible()` closure, your own `visible()` does.
+
+On a row action, `{key}` in the route becomes that row's key. See [row actions](/tables/actions/row) for the placeholder and for hiding actions per record. A [resource](/resources/listing) builds all three already pointed at its routes: `ProjectResource::deleteAction()`, `restoreAction()` and `forceDeleteAction()`.
 
 ## Restoring a record
 
@@ -136,7 +138,7 @@ public function __invoke(Project $project): RedirectResponse
 
 A preset is an action, so you can change anything it sets by chaining after `make()`. A later `label()`, `color()` or `method()` replaces the preset's own, and `requiresConfirmation(false)` drops the confirmation.
 
-An action opens either a confirmation or a form modal, never both. A preset that confirms therefore throws an `InvalidArgumentException` when you give it a `schema()`. Turn the confirmation off first.
+An action opens either a confirmation or a form modal, never both. A preset's own confirmation gives way when you give it a `schema()`, so the form modal opens instead. A `requiresConfirmation()` you call yourself beside a `schema()` still throws an `InvalidArgumentException`.
 
 ```php
 use Oriel\Oriel\Schema\Components\DeleteAction;
@@ -144,7 +146,6 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 DeleteAction::make()
     ->action('/projects/{key}')
-    ->requiresConfirmation(false)
     ->schema([
         TextInput::make('reason')->label('Reason')->required(),
     ])
@@ -225,7 +226,7 @@ public function __invoke(Request $request): RedirectResponse
 }
 ```
 
-`notify()` sends a success, a warning that names both counts, or a failure, depending on how much of the selection was processed. A run that skipped half its records says so instead of flashing a bare success. For your own wording, read `status()` (a `BulkProcessingStatus` of `Success`, `Partial` or `Failure`) and build the notification yourself, or pass titles to `notify()`. Each title may use `:count` and `:total`.
+`notify()` sends a success, a warning that names both counts, or a failure, depending on how much of the selection was processed. A run that skipped half its records says so instead of flashing a bare success. For your own wording, read `status()` (a `BulkProcessingStatus` of `Success`, `Partial` or `Failure`) and build the notification yourself, or pass titles to `notify()`. Each title may use `:count` and `:total`. `notification()` takes the same titles and returns the notification unsent, so you can add a body or an action before you call `send()`.
 
 Only records that exist, match the current filters and are selectable reach `selectedKeys()`, so the report describes the selection that survived. A per record failure has to be one your operation refuses. The query above drops the soft delete scope, because a restore acts on rows that scope hides.
 
@@ -273,3 +274,4 @@ Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so eac
 - `status()` Returns a `BulkProcessingStatus` of `Success`, `Partial` or `Failure`.
 - `succeeded()`, `failed()`, `total()` The counts behind the status.
 - `notify(?string $success = null, ?string $partial = null, ?string $failure = null)` Sends the notification the status calls for.
+- `notification(?string $success = null, ?string $partial = null, ?string $failure = null)` Returns that notification unsent.

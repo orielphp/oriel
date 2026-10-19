@@ -47,20 +47,22 @@ Inside a container with `inlineLabel()`, the label moves to the label column and
 
 ## Requiring the box to be ticked
 
-`required()` only checks that a value was sent, and an unticked box still sends `false`. To insist the box is ticked, use the `accepted` rule:
+`required()` only checks that a value was sent, and an unticked box still sends `false`. To insist the box is ticked, use `accepted()`, which adds Laravel's `accepted` rule. `declined()` insists it is left unticked.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 
 Checkbox::make('terms')
     ->label('I accept the terms')
-    ->rule('accepted')
+    ->accepted()
 ```
 
 ## Method reference
 
 - `default(bool|Closure $default = true)` Start ticked.
 - `inline(bool|Closure $condition = true)` Label beside the box (default) or, with `false`, below it.
+- `accepted(bool|Closure $condition = true)` Require the box to be ticked.
+- `declined(bool|Closure $condition = true)` Require the box to be left unticked.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the input element.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

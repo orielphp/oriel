@@ -292,6 +292,25 @@ it('treats a field under a container disabled on this operation as not saved on 
     expect(Form::make('/x')->operation(Operation::Edit)->schema([$edit])->getValidationRules(Request::create('/x', 'POST')))->toBe(['code' => ['exclude']]);
 });
 
+it('disables a container only on the operations disabledOn() names, as a field does', function (string $operation, array $expected): void {
+    $form = Form::make('/x')->operation($operation)->schema([
+        Section::make('S')->disabledOn([Operation::Edit, 'view'])->schema([TextInput::make('code')->required()]),
+    ]);
+
+    $node = $form->toNode()['children'][0]['children'][0]['props'];
+
+    expect($form->getValidationRules(Request::create('/x', 'POST')))
+        ->toBe(['code' => $expected])
+        ->and($node['disabled'] ?? false)->toBe($expected === ['exclude']);
+})->with([
+    'edit disables' => ['edit', ['exclude']],
+    'create leaves it writable' => ['create', ['required']],
+]);
+
+it('refuses an operation disabledOn() does not know, on a container too', function (): void {
+    expect(fn () => Grid::make()->disabledOn('archive'))->toThrow(InvalidArgumentException::class, 'Unknown operation "archive". The operations are create, edit, view.');
+});
+
 it('skips a field that calls dehydrated() under a disabled container, as v5 skips the whole child schema', function (): void {
     $form = Form::make('/x')->schema([
         Section::make('S')->disabled()->schema([TextInput::make('opted')->required()->dehydrated()]),

@@ -183,7 +183,7 @@ public static function exportAction(): ExportAction
 
 `fileName()` and `fileDisk()` on the action override `getFileName()` and `getFileDisk()` on the exporter. By default the files go to `oriel.exports.disk`, or your default filesystem disk. The public disk is replaced with the local one, since readers download files through a signed route.
 
-Set the CSV delimiter with `getCsvDelimiter()` on the exporter. The action has no delimiter method.
+`csvDelimiter()` on the action sets the delimiter of that action's files, as one character or a closure returning one. It takes precedence over `getCsvDelimiter()` on the exporter, which sets it for every action that uses the exporter.
 
 The exporter also exposes `getXlsxCellStyle()`, `getXlsxHeaderCellStyle()` and `getXlsxWriterOptions()` to style the XLSX file with OpenSpout, and `getJobQueue()`, `getJobConnection()` and the other `getJob*()` methods to tune the queued jobs.
 
@@ -216,11 +216,17 @@ On a resource's list table the action posts to a route the resource registers, s
 
 In a relation manager, give the action the manager's route with `action()`, as its other actions have: `static::getUrl($resource, 'export', $parent)`, or `static::getUrl($resource, 'export', $parent, ExportBulkAction::KEY)` for the bulk action.
 
-For a table on your own page, register a route that rebuilds the table and hands the request over:
+For a table on your own page, `OrielExports::tableRoutes()` registers the route, ending the URL in the action's key. Give it the URL without the key and a closure that builds the table, which runs on every request.
 
 ```php
-Route::post('/projects/export/{action}', fn (Request $request, string $action) => ProjectsPage::projectsTable()->export($action, $request));
+use App\Pages\ProjectsPage;
+use Oriel\Oriel\Exports\OrielExports;
+
+OrielExports::tableRoutes('/projects/export', fn () => ProjectsPage::projectsTable())
+    ->middleware('auth');
 ```
+
+The result takes `middleware()`, `withoutMiddleware()`, `name()`, `where()` and `defaults()`, as the import routes do. The closure receives the request, for a table that depends on a route parameter.
 
 The export is created for the signed in reader, so the route must sit behind authentication. `authGuard()` names the guard when it is not your default.
 
@@ -342,7 +348,13 @@ Exporter, implemented by your class:
 - `formats(Closure|array|null $formats)` Override the exporter's formats.
 - `fileName(Closure|string|null $name)` Override the exporter's file name.
 - `fileDisk(Closure|string|null $disk)` Override the exporter's disk.
+- `csvDelimiter(Closure|string|null $delimiter)` Override the exporter's delimiter with one character.
 - `modifyQueryUsing(?Closure $callback)` Narrow the exported query.
 - `options(Closure|array $options)` Values passed to every column closure as `$options`.
 - `authGuard(Closure|string|null $authGuard)` The guard the signed download link names.
 - `job(?string $job)` Replace the job that prepares the export.
+
+`OrielExports` (all static):
+
+- `routes(string $path = 'oriel/exports/{export}/download')` Registers the download route and returns it.
+- `tableRoutes(string $uri, Closure $table, ?string $name = null)` Registers the submit route of a table on your own page, ending in the action's key. Returns a group with the same methods as the import routes.

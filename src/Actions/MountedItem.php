@@ -80,6 +80,17 @@ final class MountedItem
         return new self($field, $name, $rows, (int) $index, $record);
     }
 
+    /**
+     * fromRequest() for a route only an item reaches: a request carrying no item is malformed too.
+     *
+     * @throws ValidationException
+     */
+    public static function fromRequestOrFail(Request $request, Repeater|Builder $field, ?Model $record = null): self
+    {
+        return self::fromRequest($request, $field, $record)
+            ?? throw ValidationException::withMessages([self::REQUEST_KEY => [__('oriel::actions.item_malformed')]]);
+    }
+
     /** The position the click came from, counted from zero in the rows as the reader held them. */
     public function getIndex(): int
     {

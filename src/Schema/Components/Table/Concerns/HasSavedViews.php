@@ -503,6 +503,31 @@ trait HasSavedViews
     }
 
     /**
+     * A view's wire object, marked `undeletable` where the authorization closure refuses this
+     * reader the delete, so the picker draws no control that is certain to be refused. The same
+     * closure and the same verdict the delete boundary reaches; a table with no delete endpoint or
+     * no closure marks nothing.
+     *
+     * @return array<string, mixed>
+     */
+    private function savedViewItem(SavedView $view): array
+    {
+        $item = $view->toArray();
+
+        if ($this->savedViewsDelete === null) {
+            return $item;
+        }
+
+        try {
+            $this->authorizeSavedConfiguration(request(), $view, '');
+        } catch (AuthorizationException) {
+            $item['undeletable'] = true;
+        }
+
+        return $item;
+    }
+
+    /**
      * Every key omitted when empty. No stored parameters: applying is a navigation and the server
      * expands.
      *
@@ -517,7 +542,7 @@ trait HasSavedViews
         }
 
         $views = array_map(
-            static fn (SavedView $view): array => $view->toArray(),
+            fn (SavedView $view): array => $this->savedViewItem($view),
             array_values(array_filter(
                 $this->registeredSavedConfigurations(),
                 static fn (object $configuration): bool => $configuration instanceof SavedView,

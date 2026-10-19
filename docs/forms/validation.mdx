@@ -95,8 +95,11 @@ Each of these options contributes to the request that composes the form.
 - `nestedRecursiveRule()` and `nestedRecursiveRules()` add rules for each value of an array field, under `{name}.*`. They are for fields such as a tags input, not for a repeater or a builder.
 - `validationAttribute()` names the field in Laravel's messages. It defaults to the label with its first letter lowercased, so a label of "Company name" reads as "The company name field is required."
 - `validationMessages()` sets custom messages keyed by rule name, such as `['required' => 'Name the company.']`. It replaces the whole map.
-- `maxLength()` and `minLength()` add `max:` and `min:`, and a repeater or builder adds `array` plus `min:` and `max:` from `minItems()` and `maxItems()`.
-- A select with a fixed list of options adds an `in` rule, and a multiple select adds it under `{name}.*`. Options loaded from a URL or a search callback add nothing, because a partial list is not a closed one.
+- `maxLength()` and `minLength()` add `max:` and `min:`. A repeater, a builder, a multiple select and a checkbox list add `array` plus `min:` and `max:` from `minItems()` and `maxItems()`, and a builder enforces each block's own `maxItems()`.
+- A select with a fixed list of options adds an `in` rule, and a multiple select adds it under `{name}.*`. Options loaded from a URL or a search callback add nothing, because a partial list is not a closed one. `boolean()` on a radio, a select or toggle buttons adds `boolean` instead.
+- `accepted()` and `declined()` on a checkbox or a toggle add Laravel's rules of the same name.
+- Fields whose control writes a fixed shape refuse any other. The date and time pickers add `date_format:` with their storage format, and `minDate()` and `maxDate()` add `after_or_equal:` and `before_or_equal:`. A phone field requires a `+` followed by digits, a currency field adds `numeric` and `min:0` (unless `allowNegative()`), plus `decimal:` when you set `decimalPlaces()`, and a colour picker requires its declared format. A tags input and a key value field add `array`, and a range slider keeps its handles apart by `minDifference()` and `maxDifference()`.
+- An upload field adds the `SignedUpload` rule, and a multiple one adds `array` plus `min:` and `max:` from `minFiles()` and `maxFiles()`, with `SignedUpload` under `{name}.*`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -129,10 +132,11 @@ A rule may be a closure. It resolves on the server against the posted state, and
 A field's rules are assembled in a fixed order, which matters when two rules speak about the same value.
 
 1. `required` or `nullable`.
-2. The shape rules: `array`, `min:` and `max:` from a repeater's or builder's item limits.
+2. The shape rules: `array`, `min:` and `max:` from a field's item or file limits.
 3. The length rules from `minLength()` and `maxLength()`.
 4. The `in` rule built from the field's fixed options.
-5. The rules you declared, in declaration order.
+5. The format rules for the shape the field's control writes.
+6. The rules you declared, in declaration order.
 
 ### Excluding fields from validation
 
@@ -230,7 +234,7 @@ TextInput::make('email')
 Live validation runs through Laravel Precognition. A precognitive request returns after validation and never reaches your controller.
 
 <Warning>
-Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it a live field's validation request reaches your controller as an ordinary submission.
+Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it a composing request refuses the live check with a `LogicException`, and a hand written request lets it reach your controller as an ordinary submission.
 </Warning>
 
 ```php
@@ -286,7 +290,7 @@ A composing request derives these keys itself. Each row's fields are validated a
 
 ## Validating uploads
 
-The value of an upload field is a token your own upload endpoint issued after storing the file, not the file itself. The endpoint validates the file. Your form request validates the token with the `SignedUpload` rule.
+The value of an upload field is a token your own upload endpoint issued after storing the file, not the file itself. The endpoint validates the file, which `validateUpload()` on the field does against its declared limits. Your form request validates the token with the `SignedUpload` rule. A composing request derives it, and a hand written one declares it:
 
 ```php
 namespace App\Http\Requests;

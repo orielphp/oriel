@@ -96,6 +96,16 @@ final class TagsInput extends Field
         return $this->propUnlessResolved('reorderable', $condition, false);
     }
 
+    /**
+     * The renderer writes a list, so a forged scalar is refused under composition.
+     *
+     * @return list<mixed>
+     */
+    protected function derivedShapeRules(): array
+    {
+        return ['array'];
+    }
+
     protected function type(): string
     {
         return 'tags-input';

@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
-use Closure;
-use DateTimeInterface;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeNative;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\FormatsTemporalState;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasDateTuners;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasStorageFormat;
@@ -23,6 +22,7 @@ use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 final class DateTimePicker extends Field
 {
     use CanBeNative;
+    use FormatsTemporalState;
     use HasAffixes;
     use HasDateTuners;
     use HasExtraInputAttributes;
@@ -30,29 +30,6 @@ final class DateTimePicker extends Field
     use HasStorageFormat;
     use HasTimeTuners;
     use HasTriggerAttributes;
-
-    /** A string in the declared format(). */
-    public function default(string|Closure $default): static
-    {
-        return $this->propUnlessResolved('default', $default, '');
-    }
-
-    /**
-     * Fill: a date instance formats to the storage format; a string passes through; anything else
-     * is ignored.
-     */
-    protected function fillDefault(mixed $value): void
-    {
-        if ($value instanceof DateTimeInterface) {
-            $this->default($value->format($this->storageFormat()));
-
-            return;
-        }
-
-        if (is_string($value)) {
-            $this->default($value);
-        }
-    }
 
     protected function type(): string
     {
@@ -66,11 +43,21 @@ final class DateTimePicker extends Field
     {
         $this->guardStorageFormat();
 
-        $props = parent::resolveProps();
+        $props = $this->withIsoDates(parent::resolveProps());
+
+        if (array_key_exists('default', $props)) {
+            $props['default'] = $this->formattedDefaultProp($props['default']);
+        }
 
         $this->refuseInputBagUnlessNative($props, 'extraInputAttributes() reaches the native input, and a calendar picker draws a trigger button instead. Use extraTriggerAttributes() for that button, or keep native().');
 
         return $props + $this->affixProps() + $this->storageFormatProps() + $this->triggerAttributeProps($props);
+    }
+
+    /** @return list<mixed> */
+    protected function derivedFormatRules(): array
+    {
+        return [$this->storageFormatRule(), ...$this->dateBoundRules(' 23:59:59')];
     }
 
     /**

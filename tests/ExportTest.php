@@ -102,6 +102,14 @@ class XptMemberExporter extends Exporter
     }
 }
 
+class XptTabExporter extends XptMemberExporter
+{
+    public static function getCsvDelimiter(): string
+    {
+        return "\t";
+    }
+}
+
 class XptOrScopedExporter extends XptMemberExporter
 {
     public static function modifyQuery(Builder $query): Builder
@@ -237,7 +245,7 @@ beforeEach(function (): void {
     $this->other = XptUser::create(['name' => 'Other', 'email' => 'other@example.com']);
 
     Page::route('xpt', XptPage::class);
-    Route::post('/xpt/export/{action}', fn (Request $request, string $action) => xptTable()->export($action, $request));
+    OrielExports::tableRoutes('/xpt/export', fn () => xptTable());
     OrielExports::routes();
 });
 
@@ -733,4 +741,92 @@ it('puts the xlsx style on every cell of a styled row and none on a plain one', 
 
     expect(array_map(static fn ($cell): bool => $cell->style?->fontBold ?? false, $styled->cells))->toBe([true, true])
         ->and(array_map(static fn ($cell): bool => $cell->style?->fontBold ?? false, $plain->cells))->toBe([false, false]);
+});
+
+function xptXlsxRows(Export $export): array
+{
+    $xlsx = new XlsxReader;
+    $xlsx->open(Storage::disk('local')->path($export->getFileDirectory().'/'.$export->file_name.'.xlsx'));
+    $rows = [];
+
+    foreach ($xlsx->getSheetIterator() as $sheet) {
+        foreach ($sheet->getRowIterator() as $row) {
+            $rows[] = $row->toArray();
+        }
+    }
+
+    $xlsx->close();
+
+    return $rows;
+}
+
+describe('csvDelimiter()', function (): void {
+    beforeEach(function (): void {
+        OrielExports::tableRoutes('/xpt/delim', fn () => xptTable()
+            ->headerActions([
+                ExportAction::make()->exporter(XptMemberExporter::class)->action('/xpt/delim/export')->csvDelimiter(';'),
+                ExportAction::make()->key('over-tab')->exporter(XptTabExporter::class)->action('/xpt/delim/over-tab')->csvDelimiter(';'),
+                ExportAction::make()->key('tab')->exporter(XptTabExporter::class)->action('/xpt/delim/tab'),
+                ExportAction::make()->key('closure')->exporter(XptMemberExporter::class)->action('/xpt/delim/closure')->csvDelimiter(fn (): string => '|'),
+                ExportAction::make()->key('bad-closure')->exporter(XptMemberExporter::class)->action('/xpt/delim/bad-closure')->csvDelimiter(fn (): string => '::'),
+            ])
+            ->toolbarActions([ExportBulkAction::make()->exporter(XptMemberExporter::class)->action('/xpt/delim/export-selected')->csvDelimiter('|')]));
+    });
+
+    it('writes the action\'s delimiter into the file and reads it back for the XLSX', function (): void {
+        $this->actingAs($this->reader)->post('/xpt/delim/export?sort=name', ['columnMap' => xptColumnMap()])->assertRedirect();
+
+        $export = Export::query()->sole();
+
+        expect(xptCsv($export))->toBe("\u{FEFF}Name;\"Email address\";Team\nAda;ada@example.com;Red\nAlan;alan@example.com;Red\nGrace;grace@example.com;Blue\n")
+            ->and(xptXlsxRows($export))->toBe([['Name', 'Email address', 'Team'], ['Ada', 'ada@example.com', 'Red'], ['Alan', 'alan@example.com', 'Red'], ['Grace', 'grace@example.com', 'Blue']]);
+    });
+
+    it('applies to an export bulk action, and to a closure', function (): void {
+        $grace = (string) XptMember::query()->where('name', 'Grace')->value('id');
+
+        $this->actingAs($this->reader)->post('/xpt/delim/export-selected', ['records' => [$grace], 'columnMap' => xptColumnMap()])->assertRedirect();
+        $this->actingAs($this->reader)->post('/xpt/delim/closure?search=gr', ['columnMap' => xptColumnMap()])->assertRedirect();
+
+        [$bulk, $closure] = Export::query()->orderBy('id')->get()->all();
+
+        expect(xptCsv($bulk))->toBe("\u{FEFF}Name|\"Email address\"|Team\nGrace|grace@example.com|Blue\n")
+            ->and(xptCsv($closure))->toBe("\u{FEFF}Name|\"Email address\"|Team\nGrace|grace@example.com|Blue\n")
+            ->and(xptXlsxRows($bulk))->toBe([['Name', 'Email address', 'Team'], ['Grace', 'grace@example.com', 'Blue']]);
+    });
+
+    it('takes precedence over the exporter\'s own delimiter, which still applies when the action has none', function (): void {
+        $this->actingAs($this->reader)->post('/xpt/delim/over-tab?search=gr', ['columnMap' => xptColumnMap()])->assertRedirect();
+        $this->actingAs($this->reader)->post('/xpt/delim/tab?search=gr', ['columnMap' => xptColumnMap()])->assertRedirect();
+
+        [$action, $exporter] = Export::query()->orderBy('id')->get()->all();
+
+        expect(xptCsv($action))->toBe("\u{FEFF}Name;\"Email address\";Team\nGrace;grace@example.com;Blue\n")
+            ->and(xptCsv($exporter))->toBe("\u{FEFF}Name\t\"Email address\"\tTeam\nGrace\tgrace@example.com\tBlue\n")
+            ->and(xptXlsxRows($exporter))->toBe([['Name', 'Email address', 'Team'], ['Grace', 'grace@example.com', 'Blue']]);
+    });
+
+    it('refuses anything but a single character, naming the value', function (): void {
+        expect(fn () => ExportAction::make()->csvDelimiter(';;'))
+            ->toThrow(InvalidArgumentException::class, 'csvDelimiter() takes a single character such as ";", ";;" given.')
+            ->and(fn () => ExportAction::make()->csvDelimiter(''))
+            ->toThrow(InvalidArgumentException::class, 'csvDelimiter() takes a single character such as ";", "" given.')
+            ->and(fn () => ExportBulkAction::make()->csvDelimiter(';;'))
+            ->toThrow(InvalidArgumentException::class, 'csvDelimiter() takes a single character');
+
+        expect(ExportAction::make()->csvDelimiter(';'))->toBeInstanceOf(ExportAction::class)
+            ->and(ExportAction::make()->csvDelimiter(null))->toBeInstanceOf(ExportAction::class);
+    });
+
+    it('refuses a closure answer that is not a single character when the export starts, creating no export', function (): void {
+        $this->withoutExceptionHandling();
+
+        expect(fn () => $this->actingAs($this->reader)->post('/xpt/delim/bad-closure', ['columnMap' => xptColumnMap()]))
+            ->toThrow(InvalidArgumentException::class, 'csvDelimiter() takes a single character such as ";", "::" given.')
+            ->and(Export::query()->count())->toBe(0);
+
+        $this->actingAs($this->reader)->post('/xpt/delim/closure', ['columnMap' => xptColumnMap()])->assertRedirect();
+
+        expect(Export::query()->count())->toBe(1);
+    });
 });

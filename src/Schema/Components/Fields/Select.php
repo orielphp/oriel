@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasPivotData;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithRelationship;
@@ -31,6 +32,9 @@ use Oriel\Oriel\Schema\Support\OptionSearch;
  */
 final class Select extends Field implements CanSaveThroughRelationship
 {
+    use CanLimitItemsLength {
+        derivedShapeRules as private itemCountRules;
+    }
     use HasAffixes;
     use HasExtraInputAttributes;
     use HasPivotData;
@@ -102,7 +106,7 @@ final class Select extends Field implements CanSaveThroughRelationship
      */
     private string|Closure|null $optionModalSubmitActionLabel = null;
 
-    private ?Width $optionModalWidth = null;
+    private Width|Closure|null $optionModalWidth = null;
 
     /**
      * Kept separately so each guard can tell which form was declared.
@@ -152,6 +156,20 @@ final class Select extends Field implements CanSaveThroughRelationship
     public function multiple(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('multiple', $condition, false);
+    }
+
+    /**
+     * v5's boolean(): options 1 and 0 labelled from the localized chrome, and v5's `-` placeholder.
+     * Composition derives `boolean` in place of the whitelist, as on Radio.
+     */
+    public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null, string|Closure|null $placeholder = null): static
+    {
+        return $this->withBooleanOptions()
+            ->options([
+                ['value' => 1, 'label' => $trueLabel === null ? $this->chrome('forms.boolean_true') : $this->evaluate($trueLabel)],
+                ['value' => 0, 'label' => $falseLabel === null ? $this->chrome('forms.boolean_false') : $this->evaluate($falseLabel)],
+            ])
+            ->placeholder($placeholder ?? '-');
     }
 
     /**
@@ -208,9 +226,9 @@ final class Select extends Field implements CanSaveThroughRelationship
     /**
      * Whether a relationship's options are embedded at serialization, v5's name and default: a
      * searchable relationship select is lazy unless preload() is called; a non-searchable one
-     * always embeds. Refused where v5 accepts and does nothing: `preload(false)` on a
-     * non-searchable select, and preload() without relationship() (which in v5 re-fetches the
-     * rendered list on every open).
+     * always embeds. preload(false) is a no-op wherever there is nothing to make lazy, as in v5.
+     * Refused: preload() without relationship(), which in v5 re-fetches the rendered list on every
+     * open.
      */
     public function preload(bool|Closure $condition = true): static
     {
@@ -302,7 +320,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /** The Width enum an Action's modalWidth() uses; a free string would paint nothing. */
-    public function optionModalWidth(Width $width): static
+    public function optionModalWidth(Width|Closure $width): static
     {
         $this->optionModalWidth = $width;
 
@@ -513,7 +531,7 @@ final class Select extends Field implements CanSaveThroughRelationship
 
         $searchable = (bool) ($props['searchable'] ?? false);
 
-        $this->guardPreload($searchable);
+        $this->guardPreload();
         $this->guardSearchColumns();
 
         if ($this->relationshipName !== null) {
@@ -543,6 +561,8 @@ final class Select extends Field implements CanSaveThroughRelationship
 
         $multiple = (bool) ($props['multiple'] ?? false);
         $combobox = $multiple || (bool) ($props['searchable'] ?? false) || array_key_exists('optionsUrl', $props);
+
+        $props = $this->withoutItemCounts($props, $multiple);
 
         $this->guardDefaultShape($props, $multiple);
 
@@ -640,20 +660,17 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this->preloaded !== null && (bool) $this->evaluate($this->preloaded);
     }
 
-    /** The two shapes where v5 accepts preload() and nothing happens. */
-    private function guardPreload(bool $searchable): void
+    /**
+     * preload() without relationship() is v5's footgun: declared options already ride the node. A
+     * preload that resolves false asks for nothing and is a no-op anywhere.
+     */
+    private function guardPreload(): void
     {
-        if ($this->preloaded === null) {
+        if ($this->preloaded === null || $this->relationshipName !== null || ! (bool) $this->evaluate($this->preloaded)) {
             return;
         }
 
-        if ($this->relationshipName === null) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares preload() without relationship(), and there is nothing to preload: declared options already ride the node, and an author-supplied optionsUrl cannot be resolved server-side. Drop preload().', $this->fieldName()));
-        }
-
-        if (! $searchable && ! (bool) $this->evaluate($this->preloaded)) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares preload(false) without searchable(), which would do nothing: a select that renders its whole list has no lazy mode to elect. Add searchable(), or drop preload(false).', $this->fieldName()));
-        }
+        throw new InvalidArgumentException(sprintf('The select "%s" declares preload() without relationship(), and there is nothing to preload: declared options already ride the node, and an author-supplied optionsUrl cannot be resolved server-side. Drop preload().', $this->fieldName()));
     }
 
     /**
@@ -808,8 +825,14 @@ final class Select extends Field implements CanSaveThroughRelationship
      */
     private function withOptionModalChrome(array $chrome): array
     {
-        if ($this->optionModalWidth !== null) {
-            $chrome['width'] = $this->optionModalWidth->value;
+        $width = $this->evaluate($this->optionModalWidth, $this->evaluationBag());
+
+        if ($width !== null && ! $width instanceof Width) {
+            throw new InvalidArgumentException(sprintf('The select "%s" has optionModalWidth() resolving to %s, not a Width.', $this->fieldName(), get_debug_type($width)));
+        }
+
+        if ($width !== null) {
+            $chrome['width'] = $width->value;
         }
 
         return $chrome;
@@ -915,6 +938,17 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
+     * v5's minItems()/maxItems() on a multiple select: `array`, `min:` and `max:` under
+     * composition.
+     *
+     * @return list<mixed>
+     */
+    protected function derivedShapeRules(): array
+    {
+        return $this->holdsManyRecords() ? $this->itemCountRules() : parent::derivedShapeRules();
+    }
+
+    /**
      * A relationship select's values must be ones its query returns, as v5 validates them through
      * its label query.
      *
@@ -986,5 +1020,30 @@ final class Select extends Field implements CanSaveThroughRelationship
     protected function holdsManyRecords(): bool
     {
         return $this->evaluate($this->propValue('multiple'), $this->evaluationBag()) === true;
+    }
+
+    /**
+     * The counts are validation only: the renderer draws no limit, so they leave the wire. On a
+     * single select they bound nothing, and boolean() offers one of two values, so either beside
+     * the other shape is refused.
+     *
+     * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
+     */
+    private function withoutItemCounts(array $props, bool $multiple): array
+    {
+        $counts = array_keys(array_intersect_key(['minItems' => true, 'maxItems' => true], $props));
+
+        if (! $multiple && $counts !== []) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares %s without multiple(); a single select holds one value, so there is no count to bound.', $this->fieldName(), implode(' and ', array_map(static fn (string $prop): string => $prop.'()', $counts))));
+        }
+
+        if ($multiple && $this->holdsBooleanOptions) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares boolean() with multiple(); the two values are mutually exclusive, so a multi-select over them cannot mean anything.', $this->fieldName()));
+        }
+
+        unset($props['minItems'], $props['maxItems']);
+
+        return $props;
     }
 }

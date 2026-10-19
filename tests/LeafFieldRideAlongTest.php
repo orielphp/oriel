@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 
 /**
@@ -144,6 +145,36 @@ it('refuses a label, since it renders no control to draw one on', function () {
 it('refuses helper text, since it renders no control to draw it beneath', function () {
     Hidden::make('token')->helperText('Do not edit.');
 })->throws(InvalidArgumentException::class, 'renders no control');
+
+it('refuses every other setter that dresses the field frame, by name', function (string $method, array $arguments) {
+    expect(fn () => Hidden::make('token')->{$method}(...$arguments))
+        ->toThrow(InvalidArgumentException::class, "Hidden renders no control and no field frame, so {$method}() would never be drawn. Remove the call, or use a visible field.");
+
+    // The positive control: the same call dresses a visible field.
+    expect(TextInput::make('token')->{$method}(...$arguments))->toBeInstanceOf(TextInput::class);
+})->with([
+    'hint' => ['hint', ['Shown nowhere']],
+    'hintIcon' => ['hintIcon', ['info']],
+    'hintColor' => ['hintColor', ['danger']],
+    'hiddenLabel' => ['hiddenLabel', []],
+    'inlineLabel' => ['inlineLabel', []],
+    'aboveLabel' => ['aboveLabel', [[]]],
+    'belowLabel' => ['belowLabel', [[]]],
+    'beforeLabel' => ['beforeLabel', [[]]],
+    'afterLabel' => ['afterLabel', [[]]],
+    'aboveContent' => ['aboveContent', [[]]],
+    'belowContent' => ['belowContent', [[]]],
+    'beforeContent' => ['beforeContent', [[]]],
+    'afterContent' => ['afterContent', [[]]],
+    'aboveErrorMessage' => ['aboveErrorMessage', [[]]],
+    'belowErrorMessage' => ['belowErrorMessage', [[]]],
+]);
+
+it('refuses the field wrapper bag when it serializes, since there is no wrapper', function () {
+    expect(fn () => Hidden::make('token')->extraFieldWrapperAttributes(['data-x' => '1'])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'Hidden renders no control and no field frame, so extraFieldWrapperAttributes() would never be drawn. Remove the call, or use a visible field.')
+        ->and(TextInput::make('token')->extraFieldWrapperAttributes(['data-x' => '1'])->toNode()['props'])->toHaveKey('extraFieldWrapperAttributes');
+});
 
 it('carries a value on a Hidden and a ColorPicker, which is what each is for', function () {
     expect(Hidden::make('token')->default('csrf-abc123')->toNode()['props'])
