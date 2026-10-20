@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
@@ -130,4 +132,20 @@ it('gives the entry the same surface as the column', function (): void {
         ->and($props['size'])->toBe('lg')
         ->and($node(IconEntry::make('x')->color('info'), true)['value']['color'])->toBe('info')
         ->and($node(IconEntry::make('x')->boolean(false), true)['value'])->toBeNull();
+});
+
+it('carries a closure url() on an icon and an image cell, as a color cell does', function (): void {
+    $rows = Table::make('people')
+        ->columns([
+            TextColumn::make('name'),
+            IconColumn::make('verified')->url(fn (array $record): string => '/people/'.$record['_key']),
+            ImageColumn::make('avatar')->url(fn (array $record): string => '/people/'.$record['_key'].'/avatar'),
+            ColorColumn::make('tint')->url(fn (array $record): string => '/people/'.$record['_key'].'/tint'),
+        ])
+        ->records([['_key' => '1', 'name' => 'Ada', 'verified' => true, 'avatar' => 'https://example.test/a.png', 'tint' => '#ff0000']])
+        ->toNode()['props']['rows'];
+
+    expect($rows[0]['tint']['url'] ?? null)->toBe('/people/1/tint')
+        ->and($rows[0]['verified']['url'] ?? null)->toBe('/people/1')
+        ->and($rows[0]['avatar']['url'] ?? null)->toBe('/people/1/avatar');
 });
