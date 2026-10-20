@@ -134,7 +134,7 @@ The values a hook receives through `$state`, `$old` and `$get` are posted by the
 
 ## Choosing when a field reacts
 
-`live()` decides when the page tells the server that a value changed. A bare `live()` reacts on every change, which for a text input means every keystroke. `live(onBlur: true)` reacts when the field loses focus, and `live(debounce: 500)` reacts once typing has paused for that many milliseconds. A debounce may also be a duration string such as `'500ms'`.
+`live()` decides when the page tells the server that a value changed. A bare `live()` reacts on every change, which for a text input means every keystroke. `live(onBlur: true)` reacts when the field loses focus, and `live(debounce: 500)` reacts once typing has paused for that many milliseconds. A debounce may also be a duration string such as `'500ms'` or `'2s'`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
