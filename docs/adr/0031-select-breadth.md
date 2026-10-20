@@ -145,3 +145,7 @@ The search term is now the input's text only while the list is open (`OrielSelec
 
 - Filament v5.1.1, verified live at source: `packages/forms/src/Components/Select.php` (the relationship-installed closures, `isSearchable() ?? isMultiple()`, `optionsLimit = 50`), `Concerns/CanBeNative.php` (`isNative = true`), `Concerns/CanBeSearchable.php` (`searchDebounce = 1000`, the message setters), `Concerns/HasLoadingMessage.php`, `resources/views/components/select.blade.php` (`$isNative = (!($isSearchable || $isMultiple) && $isNative())`), `packages/tables/src/Filters/SelectFilter.php` (filter-side searchable/preload/optionsLimit delegation); docs `forms/03-select.md`.
 - ADR-0005 (FormRequest authority), ADR-0006 (pairs encoding, value typing), ADR-0017 (serialization-time closures), ADR-0018 D3 (the sanctioned non-visit GET and its containment), ADR-0021/0022 (the reconstruction insight), ADR-0027 (compound state contract, the tags composition), ADR-0029 (+amendment: `getTable()`, resource routes, `Form::fill`), ADR-0030 (the request-time closure category, filter value doctrine, the D3 trans-at-serialization pattern).
+
+## Amended by ADR-0146 (2026-10-20)
+
+`Form::model()` is no longer "called eagerly after the schema is complete" (line 76). The review's D18 stores a `fill()` or `model()` made on a form with no children and replays it in `schema()`, so either may come first, and the "needs model context" refusal no longer says "after the schema is complete".

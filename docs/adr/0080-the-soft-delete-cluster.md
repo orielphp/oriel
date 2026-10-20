@@ -120,3 +120,7 @@ Answered by the gap map's position 1. Three things are corrected here rather tha
 ## Amended by ADR-0145 (2026-10-19)
 
 D1's refusal of `visibleForRecord()` and `hiddenForRecord()` in a page header is superseded: the soft delete presets use `hidden()` and `visible()` reading `$record`, and the two older names are deprecated aliases.
+
+## Amended by ADR-0146 (2026-10-20)
+
+D1a says a row action that varies by record "must carry a key". The review's D11 relaxed that: where a key is required and none was set, the key is derived as `Str::slug(label)` when the label is a literal string, and stamped on the node. A Closure label or no label still refuses, and a derived key that collides with another throws as an explicit one does. The same derivation serves the keys a reactive modal and a nested parent require. A translated label yields a key per locale.

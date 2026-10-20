@@ -116,3 +116,7 @@ Both Pest layers sit inside Laravel's CSRF exemption, and the ADR-0033 cell edit
 
 The second tier still drops a key naming a disabled field. It now reads `isDehydrated()` alone, which follows `disabled()` unless `dehydrated()` is called, so a disabled field that calls `dehydrated()` is writable here as it is on the submit, v5's own opt-in.
 
+
+## Amended by ADR-0146 (2026-10-20)
+
+"`validateSave()` refuses or hands back exactly what may be written" (line 42) and the two tier bound (line 62) now hold for a FormRequest in the strong sense (the review's D12). When the request is a `FormRequest`, the scoped state is intersected path by path with `$request->validated()` and the values handed back are the validated ones, so a field the request has no rule for is no longer written, where it used to be written raw. A row path already dropped as unwritable stays dropped. A plain `Request` keeps the raw behaviour. Migration: add a rule (`sometimes` or `nullable` at least) for each field the save should write.

@@ -60,3 +60,7 @@ A third spelling of one button. The renderer decides which wins, and both words 
 - Precedence, served: the demo's modal says "Save the setup" and its wizard says "Create the team". Built both sides and read the served page: last step reads **Create the team**; with the fallback order flipped at `OrielWizard.vue:225` and both sides rebuilt, **Save the setup**; reverted and rebuilt, **Create the team**.
 - The cancel, clicked live: dismisses the modal, leaves the reader on `/oriel-wizard`, posts nothing, raises no console error.
 - Axe: both modes, on both steps of the new modal, which is the only surface that paints the cancel.
+
+## Amended by ADR-0146 (2026-10-20)
+
+The line that a form modal draws no worded cancel (line 33) no longer holds. The review's D14 draws v5's worded Cancel last in the footer of every form modal, with `modalCancelActionLabel()` renaming it and `modalCancelAction(false)` removing it. D2's wizard opt in is unchanged: a modal around a wizard draws no modal Cancel and keeps its own first step cancel.
