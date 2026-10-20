@@ -281,7 +281,7 @@ final class RepeatableEntry extends Entry
             default => [],
         };
 
-        return $items;
+        return array_values($items);
     }
 
     /**
