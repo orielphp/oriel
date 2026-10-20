@@ -223,6 +223,11 @@ it('refuses a code that is not ISO 3166-1 at all', function () {
     Phone::make('p')->defaultCountry('ZZ');
 })->throws(InvalidArgumentException::class, 'not an assigned ISO 3166-1');
 
+it('refuses a default country the picker does not offer, and keeps one it does', function () {
+    expect(Phone::make('p')->countries(['NZ', 'AU'])->defaultCountry('AU')->toNode()['props']['defaultCountry'])->toBe('AU')
+        ->and(fn () => Phone::make('p')->countries(['NZ', 'AU'])->defaultCountry('US')->toNode())->toThrow(InvalidArgumentException::class, '"US" is not one of the countries()');
+});
+
 it('refuses an empty picker rather than drawing one', function () {
     Phone::make('p')->countries([]);
 })->throws(InvalidArgumentException::class, 'at least one country');
