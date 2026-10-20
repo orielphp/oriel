@@ -65,7 +65,7 @@ All 52 built on 2026-10-19 (ADR-0145 records the build, its deviations and the m
 
 ## 2. Decisions
 
-Round plan, 42 decisions in 3 rounds. Round 1 elected 2026-10-19, every decision as recommended (A). Round 2 elected 2026-10-20: A for every decision except D16 and D20, which took B.
+Round plan, 42 decisions in 3 rounds. Round 1 elected 2026-10-19, every decision as recommended (A). Round 2 elected 2026-10-20: A for every decision except D16 and D20, which took B. Round 3 elected 2026-10-20, every decision as recommended (A, and B for D35).
 
 * Round 1 (8): the rules later entries inherit. D1 closure sweep, D2 parameter names, D3 reorderable positions, D4 inert configuration, D5 refusals whose ground is gone, D6 default flips, D7 derived rules under composition, D8 record conditions in a header.
 * Round 2 (18): questions that inherit round 1 and do not depend on each other. D9 to D26.
@@ -205,36 +205,52 @@ Recommend A.
 ### Round 3
 
 **D27. Relation manager create, edit, delete and bulk delete factories reusing form()** (res#1, after D24). A. Add, schema from form(), chrome from the model label. B. Keep hand built. Recommend A. v5/filament/src/Resources/RelationManagers/RelationManager.php:386.
+**Elected 2026-10-20: A.**
 
 **D28. Hide Oriel built actions the policy refuses** (res#5, after D8 and D24). Must call the overridable `authorizeMutation()` so button and route agree; v5 does not check attach/detach policies (v5 RelationManager.php:346) but Oriel's routes do. A. Hide defaults and factories. B. Keep (ADR-0125:145 PARK). Recommend A.
+**Elected 2026-10-20: A.**
 
 **D29. Repeater::relationship() scoping** (fs#3, after D25). Today save deletes every unclaimed record of the unscoped relation, so a scoped fill deletes hidden rows. A. `relationship(?name, ?Closure $modifyQueryUsing)` scoping fill, claims and deletes; name defaults to the field. B. Docs only. Recommend A. Amends ADR-0067:91. src/Schema/Components/Fields/Concerns/CanSaveToRelationship.php:43, :198.
+**Elected 2026-10-20: A.**
 
 **D30. mutateRelationshipData* hooks on relation containers** (fs#4, after D25). Resource pages have no author controller. A. Add the three. B. Keep refused. Recommend A. Amends ADR-0104:70.
+**Elected 2026-10-20: A.**
 
 **D31. Section footerActions()/footerActionsAlignment()** (ld#1, after D26). A. Sugar over the D26 row. B. Keep composition. Recommend A. Amends ADR-0086:50.
+**Elected 2026-10-20: A.**
 
 **D32. Opt in header hooks for any Page** (ld#2, after D26). A. Generalise InteractsWithHeader as an opt in trait. B. Keep the recipe. Recommend A. Amends ADR-0100 D1. src/Resources/Pages/InteractsWithHeader.php:109.
+**Elected 2026-10-20: A.**
 
 **D33. Action icon, iconPosition, iconButton, tooltip, size** (an#3, L). A. Build, ActionGroup trigger included; an icon button keeps its label as the name. B. Defer. Recommend A. src/Schema/Components/Action.php:300.
+**Elected 2026-10-20: A.**
 
 **D34. Repeater and Builder item action customisers** (fs#12, M). A. `deleteAction()/cloneAction()/addAction()` in selectAction()'s bounded shape. B. Keep refused. Recommend A. Amends ADR-0062 D4. src/Schema/Components/Fields/ModalTableSelect.php:151.
+**Elected 2026-10-20: A.**
 
 **D35. Repeater inside a Builder block** (fs#14, L). A. One nesting level. B. Keep refused. Recommend B until a consumer asks (cost recorded at ADR-0043:92).
+**Elected 2026-10-20: B (as recommended; stays refused).**
 
 **D36. Filters as components** (tfa#1, M). `visible()/hidden()` dropping a hidden filter from the declared set, `columnSpan()`, `configureUsing()`. A. Build. B. Defer. Recommend A. src/Schema/Filters/BaseFilter.php:24; v5/tables/src/Filters/BaseFilter.php:8.
+**Elected 2026-10-20: A.**
 
 **D37. QueryBuilder depth** (tfa#5 canonical with tfa#6, M). A. Scalar constraints across a relationship plus a searchable RelationshipConstraint picker. B. Relationship constraints only. C. Neither. Recommend A. src/Schema/QueryBuilder/Constraint.php:81 (stale "next slice"); v5/query-builder/src/Constraints/Constraint.php:226.
+**Elected 2026-10-20: A.**
 
 **D38. Options route for Pages** (tfa#12 canonical with ff#17, M). A. `Page::route()` registers `_oriel/options` beside the reactive POST under the same middleware. B. Keep resources only. Recommend A. src/Page.php:164; src/Resources/Resource.php:670.
+**Elected 2026-10-20: A.**
 
 **D39. createOptionUsing() on resource schemas** (ff#18, M). A. Resource route validating with the modal's rules and the create policy. B. Keep createOptionUrl() only. Recommend A. Amends ADR-0046:92.
+**Elected 2026-10-20: A.**
 
 **D40. disableOptionWhen() on the four option fields** (ff#19, M). A. One concern, disabled values subtracted from the in: whitelist (ADR-0091:40, ADR-0061:210). B. Defer. Recommend A.
+**Elected 2026-10-20: A.**
 
 **D41. Rescue whenVisible() regions** (adv#5, M). A. A Rescuable OptionalProp subclass plus renderer error and retry. B. Keep the documented split. Recommend A. src/Page.php:1238; vendor/inertiajs/inertia-laravel/src/OptionalProp.php:5; ADR-0070:108.
+**Elected 2026-10-20: A.**
 
 **D42. Per row disabled() on editable columns** (tc#0, M). A. A record asking closure resolves per cell and in validateEdit(). B. Keep column wide. Recommend A (IsEditable's v5 claim is false). src/Schema/Columns/Concerns/IsEditable.php:93; v5/tables/src/Concerns/HasColumns.php:59.
+**Elected 2026-10-20: A.**
 
 ## 3. Considered and dropped
 
