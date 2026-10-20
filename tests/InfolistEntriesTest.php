@@ -278,3 +278,12 @@ it('emits a repeatable placeholder for an empty collection, and drops it once th
         ->and($filled['props']['placeholder'])->toBe('No steps yet')
         ->and($filled['children'])->toHaveCount(1);
 });
+
+it('hands an entry\'s visible() and hidden() closures the infolist\'s record', function () {
+    $node = Infolist::make()->record(['name' => 'Ada', 'archived' => true])->schema([
+        TextEntry::make('name')->visible(fn (mixed $record): bool => ($record['archived'] ?? null) === true),
+        TextEntry::make('archived')->hidden(fn (mixed $record): bool => ($record['archived'] ?? null) === true),
+    ])->toNode();
+
+    expect(array_column(array_column($node['children'] ?? [], 'props'), 'label'))->toBe(['Name']);
+});
