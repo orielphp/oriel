@@ -85,7 +85,7 @@ trait EvaluatesClosures
                 }
 
                 // A record the bag does not hold is no record: v5 never builds a fresh model.
-                if ((class_exists($className) || interface_exists($className) || app()->bound($className)) && (! is_subclass_of($className, Model::class) || app()->bound($className))) {
+                if ((class_exists($className) || interface_exists($className) || app()->bound($className)) && (! is_a($className, Model::class, true) || app()->bound($className))) {
                     $arguments[] = app()->make($className);
 
                     continue;
