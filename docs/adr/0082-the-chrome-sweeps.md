@@ -118,3 +118,7 @@ The modal setters and `outlined()` are refused when the action opens no modal or
 ## Amended by ADR-0146 (2026-10-20)
 
 `Actions::fullWidth()` is no longer refused. The refusal at line 71 held while `Actions::make()` was only the composition `Flex::make([Action::make(...)])`, where the on state is the default and the off state is `grow(false)` per child. The review's D26 added the row itself: `Actions::make([...])` is a Flex whose children default to `grow(false)`, and `fullWidth()` lets them grow so they share the row. It is built as a Flex subclass and writes no new wire node. ADR-0146 D26 lists what stays unported (hiding the row when every action is hidden, the label and content positions).
+
+## Amended by ADR-0147 (2026-10-20)
+
+The ActionGroup `tooltip()` listed at line 44 no longer renders as a native `title`. ADR-0147 D33 draws it through the vendored tooltip, opened on hover and focus, and the trigger also takes `icon()`, `iconPosition()`, `iconButton()` and `size()`. A flattened group refuses all five, `tooltip()` included, which it used to drop silently.

@@ -80,3 +80,7 @@ The shipped assertion measures the span, with no tolerance, and was verified aga
 The `gridDirection()` refusal in D3 is withdrawn: its ground, no Oriel precedent, fell when CheckboxList shipped the method, and ToggleButtons now carries it in CheckboxList's form, only `row` on the wire. The checkpoint elected v5's defaults for two renders this record shipped: `columns(n)` now fills down each column, where it filled across, and a grid button is as wide as its word, capped at its track so a long word still truncates, where it filled the track. `fullWidth()` and `size()` shipped beside them.
 
 A claim in "What the visual pass caught" was never true of the page: the joined bar's `w-fit` does not apply, because the field frame's `*:w-full` rule overrides it, so the bar's own box has always spanned the field. Nothing paints that box, and its buttons hug their words, so no reader saw it; the browser layer now measures the buttons against the field instead of the box.
+
+## Amended by ADR-0147 (2026-10-20)
+
+The refusal of `disableOptionWhen()` at line 40 is discharged on its own terms: ADR-0147 D40 builds it once, on the shared options concern, for Select, Radio, CheckboxList and ToggleButtons, reusing the `CanDisableOptions` concern SelectColumn already had. A disabled option is drawn off and subtracted from the derived `in:` whitelist.

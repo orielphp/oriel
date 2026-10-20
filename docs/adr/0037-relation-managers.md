@@ -195,3 +195,7 @@ Three properties of the guard, each pinned by a test:
 - **One bare table beside an identified one stays legal**, which is the shipped ADR-0037 shape and the reason the identity is opt-in. Two identified tables are legal too.
 
 The honest limit, stated rather than papered over: the check is envelope-level. Two tables split across two separate envelopes in one Inertia response, or a bare `$table->toNode()` a host wires up itself (still supported per ADR-0021), are outside it. There is no page-level seam below the envelope to hang a broader check on, and inventing one would mean the framework owning response assembly it deliberately does not own.
+
+## Amended by ADR-0147 (2026-10-20)
+
+Create and edit are no longer hand built. ADR-0147 D27 adds `createAction()`, `editAction()` and `deleteBulkAction()` on the manager, mirrored on the owner bound handle, and the create and edit modals are built from the manager's `form()` under the matching operation; the create factory carries v5's "Create & create another" second submit. A manager's table plus the actions the author places is still the anatomy for anything the factories do not cover. ADR-0147 D28 leaves every factory out for a reader whose write the route would refuse.

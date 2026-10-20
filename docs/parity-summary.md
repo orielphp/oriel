@@ -60,7 +60,7 @@ _20 rows: 17 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
 _28 rows: 19 full, 0 partial, 0 missing, 1 rejected, 7 settled, 1 oriel-only._
 
-**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
+**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; trigger icons, icon buttons, tooltips and sizes on actions and group triggers, slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
 **Gap.** None on the rows.
 
@@ -100,9 +100,9 @@ _17 rows: 11 full, 0 partial, 0 missing, 1 rejected, 1 settled, 4 oriel-only._
 
 _27 rows: 12 full, 2 partial, 0 missing, 7 rejected, 2 settled, 4 oriel-only._
 
-**Whole.** The Page primitive, Resources building List/Create/View/Edit from one class with v5's header and widget hooks, RelationManagers with pivot data and the associate family, record navigation, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, and application-owned node and field types. Widget lazy loading and chart chrome is `settled`.
+**Whole.** The Page primitive, Resources building List/Create/View/Edit from one class with v5's header and widget hooks (opt in on any Page), RelationManagers with pivot data, the associate family and create, edit and delete factories over `form()`, Oriel's own actions left out where the route's policy would refuse, record navigation, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, and application-owned node and field types. Widget lazy loading and chart chrome is `settled`.
 
-**Gap.** Two `partial` rows: RelationManagers, on HasManyThrough, nested managers and the whole page for one relation; and nested resources, on a resource under a nested resource, `$relatedResource` and managers on a nested child.
+**Gap.** Two `partial` rows: RelationManagers, on the whole page for one relation and a parked tail (a replicate route, a manager tab component, `$relatedResource`, preset query tabs and the attach form's table picker), with HasManyThrough refused; and nested resources, on the child's index URL from a parent's relation page and `$relatedResource`.
 
 **Refused.** The largest refusal cluster, seven rows: the Panel builder, navigation, the user menu and plugins, multi tenancy, framework owned authorization, the Blade page escape hatch, and a CSP nonce for scripts Oriel never renders. Each rests on the Panel decision or on the application owning its own shell and wiring.
 

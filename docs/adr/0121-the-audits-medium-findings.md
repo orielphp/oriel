@@ -57,3 +57,7 @@ Clean: route methods, spoofing, literal segments swallowed by `{child}` or `{rec
 ## Amendments
 
 None yet.
+
+## Amended by ADR-0147 (2026-10-20)
+
+D1's answerable rule binds the page options endpoint as well. ADR-0147 D38's walk reaches only components not hidden without state, and a hidden or unknown field answers 404, as on a resource.
