@@ -60,7 +60,7 @@ A code that is not an assigned ISO 3166-1 alpha-2 code, or that has no calling c
 
 ## Limiting the countries
 
-The picker offers 242 countries by default, in alphabetical order. You may offer fewer using `countries()`, which takes a list of ISO codes and also throws on an unknown code or one without a calling code. The 242 are the 249 ISO countries minus seven uninhabited or near-uninhabited territories that have no calling code.
+The picker offers 242 countries by default, in alphabetical order. You may offer fewer using `countries()`, which takes a list of ISO codes and also throws on an unknown code or one without a calling code. A `defaultCountry()` outside that list throws when the field is serialized. The 242 are the 249 ISO countries minus seven uninhabited or near-uninhabited territories that have no calling code.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Phone;

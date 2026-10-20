@@ -127,6 +127,10 @@ final class Phone extends Field
 
         if (array_key_exists('defaultCountry', $props)) {
             $props['defaultCountry'] = self::dialableCode($props['defaultCountry']);
+
+            if (! in_array($props['defaultCountry'], $codes, true)) {
+                throw new InvalidArgumentException(sprintf('The default country "%s" is not one of the countries() the picker offers.', $props['defaultCountry']));
+            }
         }
 
         return $props + ['countries' => $countries];
