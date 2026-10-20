@@ -29,6 +29,8 @@ final class Callout extends Component
         'warning' => 'circle-alert',
     ];
 
+    private bool $hasColor = false;
+
     public static function make(?string $heading = null): static
     {
         $callout = self::instantiate();
@@ -55,6 +57,8 @@ final class Callout extends Component
     /** `gray` is the default and is omitted; an explicit colour beats the status's, as in v5. */
     public function color(string|Closure $color): static
     {
+        $this->hasColor = true;
+
         return $this->propUnlessResolved('color', $color, 'gray');
     }
 
@@ -164,7 +168,7 @@ final class Callout extends Component
 
         self::assertStatus($status);
 
-        if (! isset($props['color'])) {
+        if (! $this->hasColor) {
             $props['color'] = $status;
         }
 
