@@ -61,28 +61,31 @@ final class RelationManagerController
         // as v5's CreateAction saves its form's.
         $form = $manager::relationshipForm(Operation::Create, $parent)->model($manager::getRelationship($parent)->getRelated()::class);
 
-        $child = $manager::withOwner($parent, static function () use ($manager, $parent, $form, $data): Model {
-            $creating = $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data));
-            $relation = $manager::getRelationship($parent);
+        // One transaction, so a relation write the form refuses (a forged repeater claim) rolls the child back.
+        $manager::getRelationship($parent)->getRelated()->getConnection()->transaction(static function () use ($manager, $parent, $form, $data): void {
+            $child = $manager::withOwner($parent, static function () use ($manager, $parent, $form, $data): Model {
+                $creating = $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data));
+                $relation = $manager::getRelationship($parent);
 
-            // The pivot half first, as v5's CreateAction splits it: a pivot column name reaching the
-            // related model's create() would be an unknown attribute, a SQL error on an unguarded
-            // model and a silent drop on a guarded one.
-            $columns = $relation instanceof BelongsToMany ? $manager::getEditablePivotColumns($relation) : [];
-            $pivotData = Arr::only($creating, $columns);
+                // The pivot half first, as v5's CreateAction splits it: a pivot column name reaching the
+                // related model's create() would be an unknown attribute, a SQL error on an unguarded
+                // model and a silent drop on a guarded one.
+                $columns = $relation instanceof BelongsToMany ? $manager::getEditablePivotColumns($relation) : [];
+                $pivotData = Arr::only($creating, $columns);
 
-            return $relation instanceof BelongsToMany && $pivotData !== []
-                ? DB::transaction(static function () use ($manager, $parent, $relation, $creating, $columns, $pivotData): Model {
-                    $child = $manager::handleRecordCreation($parent, Arr::except($creating, $columns));
+                return $relation instanceof BelongsToMany && $pivotData !== []
+                    ? DB::transaction(static function () use ($manager, $parent, $relation, $creating, $columns, $pivotData): Model {
+                        $child = $manager::handleRecordCreation($parent, Arr::except($creating, $columns));
 
-                    $manager::handlePivotCreation($relation, $child, $pivotData);
+                        $manager::handlePivotCreation($relation, $child, $pivotData);
 
-                    return $child;
-                })
-                : $manager::handleRecordCreation($parent, $creating);
+                        return $child;
+                    })
+                    : $manager::handleRecordCreation($parent, $creating);
+            });
+
+            $form->saveRelationships($child, $data);
         });
-
-        $form->saveRelationships($child, $data);
         $manager::sendCreatedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -189,24 +192,28 @@ final class RelationManagerController
         /** @var array<string, mixed> $validated */
         $validated = $formRequest->validated();
         $form = $manager::relationshipForm(Operation::Edit, $parent)->model($manager::getRelationship($parent)->getRelated()::class);
-        $record = $manager::withOwner($parent, static function () use ($manager, $parent, $form, $validated, $record): Model {
-            $data = $manager::mutateFormDataBeforeSave($form->withoutRelationships($validated));
+        // One transaction, so a relation write the form refuses (a forged repeater claim) rolls the child back.
+        $manager::getRelationship($parent)->getRelated()->getConnection()->transaction(static function () use ($manager, $parent, $form, $validated, $record): void {
+            $record = $manager::withOwner($parent, static function () use ($manager, $parent, $form, $validated, $record): Model {
+                $data = $manager::mutateFormDataBeforeSave($form->withoutRelationships($validated));
 
-            // The pivot half first, as v5's EditAction splits it: a pivot column name reaching
-            // Model::update() would be an unknown attribute on the related model.
-            $relation = $manager::getRelationship($parent);
+                // The pivot half first, as v5's EditAction splits it: a pivot column name reaching
+                // Model::update() would be an unknown attribute on the related model.
+                $relation = $manager::getRelationship($parent);
 
-            if ($relation instanceof BelongsToMany) {
-                $columns = $manager::getEditablePivotColumns($relation);
+                if ($relation instanceof BelongsToMany) {
+                    $columns = $manager::getEditablePivotColumns($relation);
 
-                $manager::handlePivotUpdate($relation, $record, Arr::only($data, $columns));
+                    $manager::handlePivotUpdate($relation, $record, Arr::only($data, $columns));
 
-                $data = Arr::except($data, $columns);
-            }
+                    $data = Arr::except($data, $columns);
+                }
 
-            return $manager::handleRecordUpdate($record, $data);
+                return $manager::handleRecordUpdate($record, $data);
+            });
+
+            $form->saveRelationships($record, $validated);
         });
-        $form->saveRelationships($record, $validated);
         $manager::sendSavedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);

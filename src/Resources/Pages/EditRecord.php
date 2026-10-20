@@ -84,9 +84,12 @@ class EditRecord extends Page
         // rendered decides.
         $form = $resource::authorForm(Form::make($resource::routeUrl('update', ['record' => $record]))->operation(Operation::Edit)->record($record))->model($resource::getModel());
 
-        $record = $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($form->withoutRelationships($data)));
+        // One transaction, so a relation write the form refuses (a forged repeater claim) rolls the record back.
+        $record->getConnection()->transaction(static function () use ($resource, $form, $record, $data): void {
+            $record = $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($form->withoutRelationships($data)));
 
-        $form->saveRelationships($record, $data);
+            $form->saveRelationships($record, $data);
+        });
 
         Notification::make()
             ->title($this->chrome('resources.saved'))

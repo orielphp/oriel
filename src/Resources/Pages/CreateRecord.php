@@ -71,9 +71,14 @@ class CreateRecord extends Page
         // rendered decides.
         $form = $resource::authorForm(Form::make($resource::routeUrl('store'))->operation(Operation::Create))->model($resource::getModel());
 
-        $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
+        // One transaction, so a relation write the form refuses (a forged repeater claim) rolls the record back.
+        $record = new ($resource::getModel())()->getConnection()->transaction(static function () use ($resource, $form, $data): Model {
+            $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
 
-        $form->saveRelationships($record, $data);
+            $form->saveRelationships($record, $data);
+
+            return $record;
+        });
 
         Notification::make()
             ->title($this->chrome('resources.created'))
