@@ -156,7 +156,7 @@ The field searches 500 milliseconds after the reader stops typing. A blank term 
 
 ## Adding a keyboard shortcut
 
-No shortcut is bound by default. Pass `keyBindings` to focus the field and open the results when a reader presses one. A binding is the modifiers followed by a key, joined with `+`, using `meta`, `ctrl`, `alt` and `shift`. Pass two bindings to cover Mac and other keyboards:
+No shortcut is bound by default. Pass `keyBindings` to focus the field and open the results when a reader presses one. A binding is the modifiers followed by a key, joined with `+`, using `meta`, `ctrl`, `alt` and `shift`, or `mod`, which is Command on a Mac and Control elsewhere. `command`, `control` and `option` are aliases. Pass two bindings to name each keyboard yourself:
 
 ```vue
 <OrielGlobalSearch
