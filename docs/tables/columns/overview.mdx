@@ -180,7 +180,7 @@ TextColumn::make('metadata.retainer_cents')
 
 ## Aligning a column
 
-You may align a column's header and cells using `alignment()`, or the shorthands `alignStart()`, `alignCenter()` and `alignEnd()`. The default is `start`. The method accepts an `Alignment` enum case or its string value, and the renderer draws `start`, `center` and `end`.
+You may align a column's header and cells using `alignment()`, or the shorthands `alignStart()`, `alignCenter()` and `alignEnd()`. The default is `start`. The method accepts an `Alignment` enum case or its string value, and the renderer draws `start`, `center` and `end`. `start` and `end` follow the reading direction, so `end` sits on the left of a right to left page.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
