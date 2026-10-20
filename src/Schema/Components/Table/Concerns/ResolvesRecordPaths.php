@@ -60,15 +60,15 @@ trait ResolvesRecordPaths
     private function assertPathColumnsAreQueryable(): void
     {
         foreach ($this->flatColumns as $column) {
-            if (! $this->isPath($column->key)) {
-                continue;
-            }
-
             if ($column->sortable) {
-                $this->assertPathIsQueryable($column->key, forOrder: true);
+                foreach ($column->sortColumns ?? [$column->key] as $path) {
+                    if ($this->isPath($path)) {
+                        $this->assertPathIsQueryable($path, forOrder: true);
+                    }
+                }
             }
 
-            if ($column->searchable) {
+            if ($column->searchable && $this->isPath($column->key)) {
                 $this->assertPathIsQueryable($column->key, forOrder: false);
             }
         }

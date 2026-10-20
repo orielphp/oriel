@@ -287,7 +287,7 @@ it('refuses a reactive modal action with no key, two sharing one, and one inside
     // invoked directly rather than routed.
     expect(fn () => invokePage($page, inertiaRequest('/ams-refusal')))->toThrow(LogicException::class, $message);
 })->with([
-    'no key' => [fn (): array => [Action::make('Estimate')->action('/x')->schema([
+    'no key' => [fn (): array => [Action::make()->label(fn (): string => 'Estimate')->action('/x')->schema([
         Select::make('method')->options(['a' => 'A'])->live(),
         TextInput::make('fee')->visible(fn (Get $get): bool => $get('method') === 'a'),
     ])], 'key()'],

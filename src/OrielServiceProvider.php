@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Oriel\Oriel;
 
 use Faker\Generator;
+use Illuminate\Contracts\Foundation\Application;
 use Inertia\Inertia;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Results\UpdatedOption;
+use Oriel\Oriel\Schema\ComponentConfiguration;
 use Oriel\Oriel\Uploads\PruneUploadsCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -24,6 +26,8 @@ class OrielServiceProvider extends PackageServiceProvider
      */
     public function packageRegistered(): void
     {
+        $this->registerComponentConfiguration();
+
         if (! class_exists(Generator::class)) {
             return;
         }
@@ -55,6 +59,23 @@ class OrielServiceProvider extends PackageServiceProvider
         }
 
         $this->app->afterResolving(Generator::class, $registerFakerProvider);
+    }
+
+    /**
+     * v5's `SupportServiceProvider` wiring for `ComponentManager`: `configureUsing()` before boot
+     * lands on the singleton, and from `booted()` on each lifecycle works on a scoped clone of it.
+     * v5 also re-resolves the clone on Octane's `RequestReceived`; that is not needed here, because
+     * the container remembers the resolution past Octane's scope reset and the next lookup clones
+     * afresh.
+     */
+    private function registerComponentConfiguration(): void
+    {
+        $this->app->scoped(
+            ComponentConfiguration::SCOPED,
+            static fn (Application $app): ComponentConfiguration => clone $app->make(ComponentConfiguration::class),
+        );
+
+        $this->app->booted(static fn (Application $app): mixed => $app->make(ComponentConfiguration::SCOPED));
     }
 
     public function configurePackage(Package $package): void
@@ -98,6 +119,7 @@ class OrielServiceProvider extends PackageServiceProvider
                 'loading' => trans('oriel::modals.loading'),
                 'fetchError' => trans('oriel::modals.fetch_error'),
                 'fetchRetry' => trans('oriel::modals.fetch_retry'),
+                'cancel' => trans('oriel::modals.cancel'),
             ],
             'toasts' => [
                 'container' => trans('oriel::notifications.container'),

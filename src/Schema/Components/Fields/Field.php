@@ -62,6 +62,11 @@ abstract class Field extends Component
 
     public function name(string $name): static
     {
+        // Oriel's own request keys share the body with the fields.
+        if (preg_match('/^_oriel_/', $name) === 1) {
+            throw new InvalidArgumentException(sprintf('The field name "%s" starts with _oriel_, a prefix Oriel reserves for its own request keys, so its value would be read as one of them. Rename the field.', $name));
+        }
+
         return $this->prop('name', $name);
     }
 

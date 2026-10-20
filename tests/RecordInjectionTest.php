@@ -388,7 +388,7 @@ class RijUnkeyedRowPage extends Page
     protected function content(): array
     {
         return [Table::make('projects')->query(RijProject::query())->columns([TextColumn::make('name')])->recordActions([
-            Action::make('Rename')->action('/rij/rename/{key}')->schema([TextInput::make('name')->default(fn (?RijProject $record): ?string => $record?->getAttribute('name'))]),
+            Action::make()->label(fn (): string => 'Rename')->action('/rij/rename/{key}')->schema([TextInput::make('name')->default(fn (?RijProject $record): ?string => $record?->getAttribute('name'))]),
         ])];
     }
 }

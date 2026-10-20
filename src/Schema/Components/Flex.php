@@ -20,8 +20,10 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
 /**
  * v5's Flex. Horizontal everywhere by default; from() names the breakpoint it becomes horizontal
  * at. columnSpan() and columnStart() do not apply to flex children; columnOrder() does.
+ *
+ * Not final: {@see Actions} is this row with its children's growth defaulted off.
  */
-final class Flex extends Component implements CanEntangleWithSingularRelationships, DefersLoading
+class Flex extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {
     use CanBeDisabled;
     use CanDeferLoading;
@@ -86,9 +88,9 @@ final class Flex extends Component implements CanEntangleWithSingularRelationshi
     }
 
     /**
-     * v5's Actions::sticky(), on Flex because `Flex::make([Action::make(...)])` already is that
-     * node. Plain `position: sticky` rather than v5's fixed positioning with observers.
-     * `fullWidth()` is refused: children already grow by default, and grow(false) is the off
+     * v5's Actions::sticky(), which Actions inherits. Pinned with a place-holding element and two
+     * observers rather than `position: sticky`, which has no range to stick through here. A plain
+     * Flex has no fullWidth(): its children already grow by default, and grow(false) is the off
      * state.
      */
     public function sticky(bool|Closure $condition = true): static

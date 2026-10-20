@@ -369,18 +369,17 @@ An override replaces the default scope. The endpoint searches every registered r
 
 ## Authorizing a resource
 
-`canGloballySearch()` is checked on every request before a resource is queried. It returns `true` when the resource declares searchable attributes, is not switched off and is not nested. Oriel does not infer it from a policy, so override it to keep a resource out of the results for readers who should not see it:
+`canGloballySearch()` is checked on every request before a resource is queried. It returns `true` when the resource declares searchable attributes, is not switched off, is not nested and the model's policy allows `viewAny`. A model with no policy, or a policy without `viewAny`, is allowed unless a `Gate::before()` callback refuses. Override it to add a condition of your own:
 
 ```php
-use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Oriel\Oriel\Resources\Resource;
 
 final class UserResource extends Resource
 {
     public static function canGloballySearch(): bool
     {
-        return parent::canGloballySearch()
-            && auth()->user()?->can('viewAny', User::class);
+        return parent::canGloballySearch() && Gate::allows('search-users');
     }
 }
 ```
@@ -392,7 +391,7 @@ The middleware on the route you registered is the outermost guard, `canGloballyS
 Methods on a resource:
 
 - `getGloballySearchableAttributes()` Attributes the term runs against. Defaults to the record title attribute.
-- `canGloballySearch()` Whether the resource takes part in this request.
+- `canGloballySearch()` Whether the resource takes part in this request. Asks the model's `viewAny` policy.
 - `getGlobalSearchEloquentQuery()` The query search runs. Defaults to the list table's query.
 - `modifyGlobalSearchQuery(Builder $query, string $search)` Adjust the query after the term constraints and before the limit.
 - `getGlobalSearchResultTitle(Model $record)` The title of a result.

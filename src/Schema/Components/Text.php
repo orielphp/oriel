@@ -9,12 +9,20 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\StylesStatelessText;
 
 /**
- * v5's Text prime. Oriel's Badge is its own node rather than a Text modifier, so a badged text is
- * `Badge::make()` around a Text.
+ * v5's Text prime. Oriel's Badge is its own node rather than a Text modifier, so badge() is sugar
+ * that serializes as `Badge > Text`: the node in the layout is the badge, and the text is its label.
  */
 final class Text extends Component
 {
     use StylesStatelessText;
+
+    /**
+     * What styles the label. Everything else a text holds (its color, grow, columnOrder) places or
+     * colors the node in the layout, which is the badge when there is one.
+     */
+    private const array LABEL_PROPS = ['content', 'weight', 'size', 'fontFamily', 'icon', 'iconPosition', 'iconSize', 'tooltip', 'copyable', 'copyMessage'];
+
+    private bool|Closure $badge = false;
 
     public static function make(?string $content = null): static
     {
@@ -34,8 +42,51 @@ final class Text extends Component
         return $this->prop('content', $content);
     }
 
+    /**
+     * Draws the text as a badge. color() then colors the badge, which is `primary` unless set, and
+     * icon() sits inside it; neither reaches the label. v5's text defaults to gray where this
+     * defaults to primary, as Badge and TextColumn::badge() do.
+     */
+    public function badge(bool|Closure $condition = true): static
+    {
+        $this->badge = $condition;
+
+        return $this;
+    }
+
     protected function type(): string
     {
-        return 'text';
+        return $this->isBadge() ? 'badge' : 'text';
+    }
+
+    /**
+     * A badge's label is a child text node, so the children are rebuilt from the resolved props
+     * each time this serializes, and a flag that resolves differently next time leaves none behind.
+     */
+    protected function resolveProps(): array
+    {
+        $props = parent::resolveProps();
+
+        if (! $this->isBadge()) {
+            $this->schema([]);
+
+            return $props;
+        }
+
+        $label = array_intersect_key($props, array_flip(self::LABEL_PROPS));
+        $text = self::instantiate();
+
+        foreach ($label as $name => $value) {
+            $text->prop($name, $value);
+        }
+
+        $this->schema($label === [] ? [] : [$text]);
+
+        return array_diff_key($props, $label);
+    }
+
+    private function isBadge(): bool
+    {
+        return (bool) $this->evaluate($this->badge);
     }
 }

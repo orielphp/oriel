@@ -328,7 +328,7 @@ class RmcUnkeyedPage extends Page
     {
         return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
             Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])->modalContent([
-                Action::make('Annotate')->action('/rmc/annotate')->schema([TextInput::make('body')->default(fn (?Model $record): string => 'x')]),
+                Action::make()->label(fn (): string => 'Annotate')->action('/rmc/annotate')->schema([TextInput::make('body')->default(fn (?Model $record): string => 'x')]),
             ]),
         ])];
     }
@@ -403,7 +403,7 @@ class RmcUnkeyedMountPage extends Page
     {
         return [
             Action::make('Plan')->key('plan')->action('/rmc/plan')->schema([TextInput::make('title')])->extraModalFooterActions([
-                Action::make('Share')->action('/rmc/share')->requiresConfirmation()->mountUsing(fn (): null => null),
+                Action::make()->label(fn (): string => 'Share')->action('/rmc/share')->requiresConfirmation()->mountUsing(fn (): null => null),
             ]),
         ];
     }

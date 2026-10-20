@@ -49,7 +49,7 @@ it('hands the handler the parent the request carries state for, and null for one
 });
 
 it('refuses to name a parent with no key, which no request can address', function (): void {
-    $unkeyed = Action::make('Create invoice')->action('/invoices')->schema([TextInput::make('title')]);
+    $unkeyed = Action::make()->label(fn (): string => 'Create invoice')->action('/invoices')->schema([TextInput::make('title')]);
 
     expect(fn () => MountedAction::fromRequest(nestedRequest([]), $unkeyed))
         ->toThrow(LogicException::class, 'has no key()');

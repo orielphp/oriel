@@ -45,7 +45,7 @@ The `data` column holds the same payload a toast carries, with three differences
 
 | Key | Present | Notes |
 | --- | --- | --- |
-| `title` | always | |
+| `title` | when set | |
 | `body` | when set | |
 | `status` | when set | `success`, `warning`, `danger` or `info` |
 | `icon` | when set | |
@@ -247,7 +247,7 @@ class NotificationPage extends Page
         $notification = $this->resolve();
 
         return [
-            Section::make($notification->data['title'])
+            Section::make($notification->data['title'] ?? null)
                 ->description($notification->read_at === null ? 'Unread' : 'Read '.$notification->read_at->diffForHumans())
                 ->schema([
                     Text::make($notification->data['body']),

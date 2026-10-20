@@ -63,7 +63,7 @@ class MasUnkeyedParentPage extends Page
     protected function content(): array
     {
         return [
-            Action::make('Loose')->action('/mas/loose')->schema([TextInput::make('title')])->extraModalFooterActions([masReferenceAction()]),
+            Action::make()->label(fn (): string => 'Loose')->action('/mas/loose')->schema([TextInput::make('title')])->extraModalFooterActions([masReferenceAction()]),
         ];
     }
 }

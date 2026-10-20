@@ -123,11 +123,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('web')->group(function () {
     ProjectResource::routes('oriel-projects');
-    TasksRelationManager::routes(ProjectResource::class, 'oriel-projects');
+    TasksRelationManager::routes(ProjectResource::class);
 });
 ```
 
-The second argument is the path prefix and defaults to the resource's own route prefix. Pass it when your resource is pathed somewhere other than its slug, so the child routes sit under the parent's real path. Route names always key on the resource slug, so they do not move when the prefix does.
+The second argument is the path prefix. It defaults to the prefix the resource registered under, so register the resource first and the manager follows its path. Route names always key on the resource slug, so they do not move when the prefix does.
 
 | Method | Path | Name |
 | --- | --- | --- |
@@ -155,7 +155,7 @@ Route::middleware('web')->group(function () {
 
 ### Registering a manager on a nested resource
 
-A manager can sit on the pages of a [nested resource](/resources/nested)'s child. Register it with the child resource, as for any owner. Its routes default to the owner's own prefix, so they carry one parameter per ancestor, such as `projects/{project}/tasks/{record}/order-lines`. An explicit prefix must carry every ancestor's parameter or registration throws. The owner resolves under its parent chain first, so a task under another project is a 404 on every manager route.
+A manager can sit on the pages of a [nested resource](/resources/nested)'s child. Register it with the child resource, as for any owner. Its routes default to the prefix the owner registered under, so they carry one parameter per ancestor, such as `projects/{project}/tasks/{record}/order-lines`. An explicit prefix must carry every ancestor's parameter or registration throws. The owner resolves under its parent chain first, so a task under another project is a 404 on every manager route.
 
 ### Redirecting after a write
 
@@ -308,25 +308,7 @@ class EditProject extends EditRecord
 
 The closure returns a flat list of components, here the one table. A region's table must declare the region's name as its identity, and no other table on the page may use that name, or the page refuses to serialize.
 
-The identifier is the relationship name in camel case, and a region name must be kebab case. A relationship such as `workItems` therefore needs an override that returns a name both accept.
-
-<Warning>
-`Region::make(WorkItemsRelationManager::getQueryStringIdentifier())` throws for a `workItems` relationship, because `workItems` is not a valid region name. Override `getQueryStringIdentifier()` on the manager to return `work-items`. The table's state then nests under `work-items[...]` in the URL.
-</Warning>
-
-```php app/Resources/RelationManagers/WorkItemsRelationManager.php
-use Oriel\Oriel\Resources\RelationManagers\RelationManager;
-
-class WorkItemsRelationManager extends RelationManager
-{
-    protected static string $relationship = 'workItems';
-
-    public static function getQueryStringIdentifier(): string
-    {
-        return 'work-items';
-    }
-}
-```
+The identifier is the manager's slug, the relationship name in kebab case, so a `workItems` relationship nests its state under `work-items[...]` in the URL and names the region `work-items`.
 
 ## Adding actions
 
@@ -347,40 +329,42 @@ class TasksRelationManager extends RelationManager
 
     public static function editableTable(Project $parent): Table
     {
-        $resource = ProjectResource::class;
+        $owned = static::for($parent, ProjectResource::class);
 
-        return static::getTable($parent)
+        return $owned->getTable()
             ->toolbarActions([
                 Action::make('New task')
-                    ->action(static::getUrl($resource, 'store', $parent))
+                    ->action($owned->getUrl('store'))
                     ->modalHeading('New task')
                     ->modalSubmitActionLabel('Create task')
                     ->schema([
                         TextInput::make('title')->label('Title')->required(),
                     ]),
                 BulkAction::make('Delete selected')
-                    ->action(static::getUrl($resource, 'bulkDestroy', $parent))
+                    ->action($owned->getUrl('bulkDestroy'))
                     ->color('danger')
                     ->requiresConfirmation(),
             ])
             ->recordActions([
                 Action::make('Edit')
-                    ->action(static::getUrl($resource, 'update', $parent))
+                    ->action($owned->getUrl('update'))
                     ->method('put')
                     ->modalHeading('Edit task')
                     ->prefill()
                     ->schema([
                         TextInput::make('title')->label('Title')->required(),
                     ]),
-                static::deleteAction($resource, $parent),
+                $owned->deleteAction(),
             ]);
     }
 }
 ```
 
+`for($parent)` binds the manager to one owner, so each URL and action factory drops the `($resource, $parent)` pair the static of the same name takes. The resource defaults to the one the manager's routes registered under; pass it, as here, when the manager is registered under more than one.
+
 The action names for `getUrl()` are `store`, `show`, `update`, `destroy`, `bulkDestroy`, the soft-delete and attach families, `export` and `import`. A create or edit action carries a `schema()` and opens a modal, a delete carries a confirmation, and a bulk action posts the usual selection, resolved against this relation. [Row actions](/tables/actions/row), [bulk actions](/tables/actions/bulk) and [actions](/actions/overview) explain the pieces.
 
-An export action posts to `getUrl($resource, 'export', $parent)`, passing the action's key as the fourth argument when the table has more than one, and exports this parent's rows. An import action posts to `getUrl($resource, 'import', $parent)`. Exports and imports have their own pages. A nested resource's managers have no import route.
+An export action posts to `getUrl('export')`, passing the action's key as the second argument when the table has more than one, and exports this parent's rows. An import action posts to `getUrl('import')`. Exports and imports have their own pages. A nested resource's managers have no import route.
 
 The attach, detach, associate, dissociate and soft-delete actions are not built by hand. The manager creates them because each needs a route and, for a picker, an options source. See [Attaching and associating](/resources/relation-managers/attaching) and the soft-delete section below.
 
@@ -526,17 +510,17 @@ class OwnedProjectsRelationManager extends RelationManager
 
     public static function editableTable(User $parent): Table
     {
-        $resource = UserResource::class;
+        $owned = static::for($parent, UserResource::class);
 
-        return static::getTable($parent)
+        return $owned->getTable()
             ->recordActions([
-                static::deleteAction($resource, $parent),
-                static::restoreAction($resource, $parent),
-                static::forceDeleteAction($resource, $parent),
+                $owned->deleteAction(),
+                $owned->restoreAction(),
+                $owned->forceDeleteAction(),
             ])
             ->toolbarActions([
-                static::restoreBulkAction($resource, $parent),
-                static::forceDeleteBulkAction($resource, $parent),
+                $owned->restoreBulkAction(),
+                $owned->forceDeleteBulkAction(),
             ]);
     }
 }
@@ -610,7 +594,7 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `abstract public function table(Table $table): Table` Declares the table, already scoped to the relationship.
 - `public function form(Form $form): Form` Declares the create and edit modal fields. Optional.
 - `public static function getTable(Model $parent, bool $readOnly = false): Table` Builds the scoped, identified table for an owner.
-- `public static function getQueryStringIdentifier(): string` The table's query string identity and a region's name. Defaults to the relationship name in camel case.
+- `public static function getQueryStringIdentifier(): string` The table's query string identity and a region's name. Defaults to `getSlug()`.
 - `public static function getSlug(): string` The URL segment the manager's routes sit under.
 - `protected static bool $allowsDuplicates = false` Lets the same related record be attached more than once.
 
@@ -628,6 +612,7 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 
 - `public static function routes(string $resource, ?string $prefix = null, array $except = []): void` Registers the manager's routes under the resource.
 - `public static function getUrl(string $resource, string $action, Model $parent, string $exportAction = 'export', string $importAction = 'import'): string` The url of one of the manager's routes, with the child left as `{key}`.
+- `public static function for(Model $owner, ?string $resource = null): OwnedRelationManager` The manager bound to one owner. It has `getOwnerRecord()`, `getTable()`, `getUrl()`, `getRedirectUrl()`, `redirectAfterMutation()`, `recordSelect()` and every action factory, each taking the static's arguments without `$resource` and `$parent`.
 
 ### Authorization
 

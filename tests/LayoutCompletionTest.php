@@ -333,9 +333,9 @@ it('resolves a closure sticky at serialization', function () {
 });
 
 it('has no fullWidth to call on a flex, because growing is already the default', function () {
-    // Refused rather than missing: v5's fullWidth() ON state is Oriel's default (CanGrow, every
-    // child grows) and its OFF state is grow(false) per child, so a container-level setter would
-    // re-spell a per-child concern at the wrong scope and the opposite polarity.
+    // A plain Flex has no fullWidth(): its children already grow (CanGrow), so the setter would
+    // re-spell a per-child concern at the wrong scope and the opposite polarity. Actions, the
+    // Flex whose children default to grow(false), owns fullWidth() (ADR-0146 D26).
     expect(method_exists(Flex::class, 'fullWidth'))->toBeFalse()
         // POSITIVE CONTROL: the concern that covers it IS reachable from a
         // child, so this is a deliberate absence rather than a missing feature.

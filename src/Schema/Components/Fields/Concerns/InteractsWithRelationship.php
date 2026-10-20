@@ -403,7 +403,7 @@ trait InteractsWithRelationship
     protected function newRelationshipModel(): Model
     {
         if ($this->modelClass === null) {
-            throw new InvalidArgumentException(sprintf('%s needs model context for relationship("%s"): call Form::model() after the schema is complete, or declare it on a resource form or a table action schema.', $this->describeField(), (string) $this->relationshipName));
+            throw new InvalidArgumentException(sprintf('%s needs model context for relationship("%s"): call Form::model() on its form, or declare it on a resource form or a table action schema.', $this->describeField(), (string) $this->relationshipName));
         }
 
         return new $this->modelClass;

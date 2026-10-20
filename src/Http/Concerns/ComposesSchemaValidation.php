@@ -37,8 +37,8 @@ use ReflectionMethod;
  * mass-assigning validated() writes every schema field. Narrow it with the field's
  * dehydrated(false) or an ownRules() entry of ['exclude'].
  *
- * Do not declare rules(), attributes() or messages() on the request: a class method overrides a
- * trait's and would bypass composition. A Precognition request that reached the request without
+ * A request that declares rules(), attributes() or messages() is refused: a class method overrides
+ * a trait's and would bypass composition. A Precognition request that reached the request without
  * the HandlePrecognitiveRequests middleware is refused. The form is built once per request with the posted body as
  * its state, so do not reuse it to render.
  */
@@ -121,11 +121,13 @@ trait ComposesSchemaValidation
 
     private function composedSchema(): Form
     {
-        // A class's own rules() hides the composed one while attributes() and messages() still
-        // compose, a partial failure that passes a casual read. A trait method reports the using
-        // class as its declaring class, so the file is what tells them apart.
-        if (new ReflectionMethod($this, 'rules')->getFileName() !== __FILE__) {
-            throw new LogicException(sprintf('%s declares its own rules(), which bypasses the composed schema rules silently. Put the request\'s own rules in ownRules() instead.', static::class));
+        // A class's own method hides the composed one while the other two still compose, a partial
+        // failure that passes a casual read. A trait method reports the using class as its
+        // declaring class, so the file is what tells them apart.
+        foreach (['rules' => 'ownRules', 'attributes' => 'ownAttributes', 'messages' => 'ownMessages'] as $method => $own) {
+            if (new ReflectionMethod($this, $method)->getFileName() !== __FILE__) {
+                throw new LogicException(sprintf('%s declares its own %s(), which bypasses the composed schema %s silently. Put the request\'s own %s in %s() instead.', static::class, $method, $method, $method, $own));
+            }
         }
 
         // Without the middleware a live check validates in full and then runs the controller as a

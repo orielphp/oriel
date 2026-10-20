@@ -46,7 +46,7 @@ class RrvPage extends Page
         ];
 
         if (request()->query('keyless') === '1') {
-            $recordActions = [Action::make('Loose')->action('/rrv/loose/{key}')->hiddenForRecord($secret)->schema($form())];
+            $recordActions = [Action::make()->label(fn (): string => 'Loose')->action('/rrv/loose/{key}')->hiddenForRecord($secret)->schema($form())];
         }
 
         return [Table::make('projects')->query(RrvProject::query())->columns([TextColumn::make('name')])->recordActions($recordActions)];

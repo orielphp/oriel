@@ -255,7 +255,8 @@ trait CanSortRecords
         $requested = $this->requestedSort($state);
 
         if ($requested !== null) {
-            $primary = $this->columnSortExpression($requested['column'], $requested['direction']);
+            $primaryKey = $requested['column'];
+            $order = $this->columnSortExpressions($primaryKey, $requested['direction']);
         } else {
             $primary = $this->defaultSortExpressions[0] ?? null;
 
@@ -263,14 +264,13 @@ trait CanSortRecords
                 return [];
             }
 
-            $primary = $this->resolveThroughColumn($primary);
+            $primaryKey = $primary->primaryColumn();
+            $order = $this->resolveThroughColumn($primary);
         }
 
-        $order = [$primary];
-
         foreach ($this->defaultSortExpressions as $expression) {
-            if ($expression->primaryColumn() !== $primary->primaryColumn()) {
-                $order[] = $this->resolveThroughColumn($expression);
+            if ($expression->primaryColumn() !== $primaryKey) {
+                array_push($order, ...$this->resolveThroughColumn($expression));
             }
         }
 
@@ -278,30 +278,46 @@ trait CanSortRecords
     }
 
     /**
-     * A plain column defers to its own sortUsing(), whether clicked or declared; an expression
-     * with null ordering or a chain passes through.
+     * A plain column defers to its own sortUsing() or sortable() list, whether clicked or
+     * declared; an expression with null ordering or a chain passes through.
+     *
+     * @return list<SortExpression>
      */
-    private function resolveThroughColumn(SortExpression $expression): SortExpression
+    private function resolveThroughColumn(SortExpression $expression): array
     {
         return $expression->isPlainColumnReference()
-            ? $this->columnSortExpression($expression->primaryColumn(), $expression->direction)
-            : $expression;
+            ? $this->columnSortExpressions($expression->primaryColumn(), $expression->direction)
+            : [$expression];
     }
 
     /**
-     * The column's own sortUsing() when declared, else a plain reference.
+     * The column's own sortUsing() when declared, its sortable() list when given, else a plain
+     * reference. The list is applied in reverse, as v5's applySort() does, so the written last
+     * entry leads.
      *
      * @param  'asc'|'desc'  $direction
+     * @return list<SortExpression>
      */
-    private function columnSortExpression(string $key, string $direction): SortExpression
+    private function columnSortExpressions(string $key, string $direction): array
     {
         foreach ($this->flatColumns as $column) {
-            if ($column->key === $key && $column->sortUsing !== null) {
-                return $column->resolveSortExpression($direction);
+            if ($column->key !== $key) {
+                continue;
+            }
+
+            if ($column->sortUsing !== null) {
+                return [$column->resolveSortExpression($direction)];
+            }
+
+            if ($column->sortColumns !== null) {
+                return array_map(
+                    static fn (string $attribute): SortExpression => self::columnExpression($attribute, $direction),
+                    array_reverse($column->sortColumns),
+                );
             }
         }
 
-        return self::columnExpression($key, $direction);
+        return [self::columnExpression($key, $direction)];
     }
 
     /**

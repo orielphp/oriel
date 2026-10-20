@@ -277,7 +277,7 @@ Select::make('owner_id')
     ->optionsLimit(10)
 ```
 
-The select needs to know which model the relation lives on. A resource supplies its model automatically, including inside the action schemas of its tables. On a standalone form, declare it with `model()` after the schema.
+The select needs to know which model the relation lives on. A resource supplies its model automatically, including inside the action schemas of its tables. On a standalone form, declare it with `model()`.
 
 ```php
 use App\Models\Project;

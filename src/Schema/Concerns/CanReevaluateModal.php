@@ -277,12 +277,26 @@ trait CanReevaluateModal
     }
 
     /**
-     * The key, refusing an action without one: a modal the re-evaluation cannot name cannot be
-     * wired.
+     * The key, for a caller that requires one. Unset, it is derived from a literal label's slug
+     * and stamped, so the node carries what the caller names it by; a Closure label derives none.
+     *
+     * @internal
+     */
+    public function deriveKey(): ?string
+    {
+        $label = $this->propValue('label');
+        $slug = is_string($label) ? Str::slug($label) : '';
+
+        return $this->keyValue() ?? ($slug === '' ? null : $this->key($slug)->keyValue());
+    }
+
+    /**
+     * The key, refusing an action without one or a literal label to derive it from: a modal the
+     * re-evaluation cannot name cannot be wired.
      */
     public function requireReactiveScopeKey(): string
     {
-        return $this->keyValue() ?? throw new LogicException(sprintf(
+        return $this->deriveKey() ?? throw new LogicException(sprintf(
             'The action "%s" %s, and it has no key(). A re-evaluation names the action it answers, so give it one: ->key(\'%s\').',
             $this->reactiveScopeLabel(),
             match (true) {
@@ -300,7 +314,7 @@ trait CanReevaluateModal
      */
     public function requireParentScopeKey(): string
     {
-        return $this->keyValue() ?? throw new LogicException(sprintf(
+        return $this->deriveKey() ?? throw new LogicException(sprintf(
             'The action "%s" is read as a parent and has no key(). A nested action names its parents by key, so give it one: ->key(\'%s\').',
             $this->reactiveScopeLabel(),
             Str::slug($this->reactiveScopeLabel()),

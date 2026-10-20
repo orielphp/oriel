@@ -126,7 +126,7 @@ class ProjectResource extends Resource
   <img className="hidden dark:block" src="/images/resources/creating-and-editing/edit-form-dark.png" alt="Edit page showing the Overview section filled from the record" />
 </Frame>
 
-You can also call `fill()` on any form you build by hand. It walks the finished schema immediately, so call it after the schema is complete. It replaces an existing default, including a closure default.
+You can also call `fill()` on any form you build by hand, before or after `schema()`. It replaces an existing default, including a closure default.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;

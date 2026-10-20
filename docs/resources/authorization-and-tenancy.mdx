@@ -173,7 +173,7 @@ These stay yours to authorize, because Oriel cannot see what they do:
 
 Inside a page or handler, authorize as you would anywhere in Laravel: `$this->authorize()`, a policy check in a form request, or `can` middleware on the route.
 
-Global search reaches across every registered resource, so `canGloballySearch()` on a resource is its coarse gate and fails closed when you set it.
+Global search leaves out a resource whose policy refuses `viewAny`. Override `canGloballySearch()` on the resource to refuse more.
 
 ## Scoping a resource to a tenant
 

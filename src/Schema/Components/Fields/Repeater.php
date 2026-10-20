@@ -698,7 +698,16 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      */
     public function itemRules(): array
     {
-        return [];
+        if (! $this->hasRelationship()) {
+            return [];
+        }
+
+        // Ruled, so validated() keeps the key and a save from it matches rows to records.
+        return [self::RECORD_KEY => ['nullable', static function (string $attribute, mixed $value, Closure $fail): void {
+            if (! is_scalar($value)) {
+                $fail(__('oriel::forms.relationship_item_key'));
+            }
+        }]];
     }
 
     /**
