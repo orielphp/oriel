@@ -24,7 +24,22 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
 trait HasFilters
 {
     /** @var list<BaseFilter> */
-    private array $filters = [];
+    private array $declaredFilters = [];
+
+    /**
+     * The declared set minus filters the author's hidden()/visible() took away this request, so a
+     * hidden filter draws nothing, applies nothing and its parameter is dropped like an undeclared
+     * one. Virtual, as HasColumns' `$flatColumns` is, so every site reading `$this->filters`
+     * filters behind the name.
+     *
+     * @var list<BaseFilter>
+     */
+    private array $filters {
+        get => array_values(array_filter(
+            $this->declaredFilters,
+            static fn (BaseFilter $filter): bool => $filter->isVisible(),
+        ));
+    }
 
     /** Deferred behind Apply by default, as in v5. */
     private bool|Closure $deferFilters = true;
@@ -62,7 +77,7 @@ trait HasFilters
             $this->assertValidFilter($filter);
         }
 
-        $this->filters = array_values($filters);
+        $this->declaredFilters = array_values($filters);
 
         return $this;
     }

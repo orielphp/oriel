@@ -1,6 +1,6 @@
 ---
 title: "Pages"
-description: "Serve a schema from a class: bind it to a route, set its title, read the request, compose a header with actions and widgets, and understand how table changes reload only part of the page."
+description: "Serve a schema from a class: bind it to a route, set its title, read the request, give it a header with actions and widgets, and understand how table changes reload only part of the page."
 sidebarTitle: "Overview"
 ---
 
@@ -59,9 +59,11 @@ Page::route('/users', UsersPage::class, 'users')->middleware('auth');
 Route::get('/users', UsersPage::class)->name('users');
 ```
 
-`Page::route()` registers two routes: the page's `GET` and a `POST` twin at `/users/_oriel/reactive` that re-evaluates [reactive](/advanced/reactivity) forms and modals. `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to both, so a guard on the page also guards the twin. The twin takes the name you give with a suffix, so the page keeps the name you chose.
+`Page::route()` registers three routes: the page's `GET`, a `POST` twin at `/users/_oriel/reactive` that re-evaluates [reactive](/advanced/reactivity) forms and modals, and a `GET` at `/users/_oriel/options/{field}` that answers a [select's search](/forms/select#loading-options-from-the-server). `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to all three, so a guard on the page also guards both endpoints. Each endpoint takes the name you give with a suffix, so the page keeps the name you chose.
 
-A page registered with a plain `Route::get()` works until it holds a reactive form or modal. It then refuses to build, with a message saying that no route answers the `_oriel/reactive` endpoint.
+The options endpoint serves the page's forms and tables as a resource's options route serves its own: a select with `getSearchResultsUsing()`, a searchable relationship select or filter that does not preload, and a table action's select all get their `optionsUrl` filled in. It answers only for a select the page shows. It finds a select by name, so two forms or tables in the page's content (or in one region) with a searchable select of the same name throw a `LogicException`. Give one its own `optionsUrl()`, or move it into a region.
+
+A page registered with a plain `Route::get()` works until it holds a reactive form or modal. It then refuses to build, with a message saying that no route answers the `_oriel/reactive` endpoint. Its searchable selects need their own `optionsUrl()`, as anywhere outside a resource.
 
 A page also checks the routes its forms validate against. A `live()` field, a [wizard](/schemas/wizard) that checks its steps, and an action with `steps()` each send a Precognition request to the route their form or action submits to. When that route is one of yours and runs no `HandlePrecognitiveRequests` middleware, the page refuses to build with a `LogicException` naming the route, because the request would run your controller as a submission. A route whose controller answers Precognition requests itself says so with `withoutMiddleware(HandlePrecognitiveRequests::class)`.
 
@@ -157,24 +159,64 @@ A page draws no navigation, menus, panels or breadcrumbs. Those belong to your l
 
 ## Composing a page header
 
-A page has no header of its own. Put the heading, a subheading and the header actions at the top of `content()` like any other components. This row puts the heading group and the actions side by side from the `sm` breakpoint and stacks them below it.
+You may give a page a header with the `InteractsWithHeader` trait, the same hooks a [resource page](/resources/overview) has. Return `withHeader()` around the body from `content()`. The heading is the page title, and you override the hooks you need.
 
-```php
+```php app/Pages/DashboardPage.php
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
-use Oriel\Oriel\Schema\Components\Flex;
-use Oriel\Oriel\Schema\Components\Heading;
-use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Text;
 
-Flex::make([
-    Stack::make()->gap(2)->schema([
-        Heading::make('Dashboard')->level(1),
-        Text::make('Everything your team is working on.')->color('gray')->size('lg'),
-    ]),
-    Flex::make([
-        Action::make('View projects')->url('/projects'),
-    ])->grow(false),
-])->from('sm')
+class DashboardPage extends Page
+{
+    use InteractsWithHeader;
+
+    protected static ?string $title = 'Dashboard';
+
+    public function getSubheading(): ?string
+    {
+        return 'Everything your team is working on.';
+    }
+
+    /**
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('View projects')->url('/projects'),
+        ];
+    }
+
+    /**
+     * @return array<Component>
+     */
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            Stat::make('Open', 12),
+            Stat::make('In review', 4),
+            Stat::make('Shipped this week', 9),
+        ];
+    }
+
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 3;
+    }
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return $this->withHeader([
+            Text::make('Recent activity'),
+        ]);
+    }
+}
 ```
 
 <Frame>
@@ -182,28 +224,11 @@ Flex::make([
   <img className="hidden dark:block" src="/images/pages/overview/header-dark.png" alt="A page header with a heading and subheading on the left and a View projects button on the right" />
 </Frame>
 
-Wrap the actions in their own [flex](/schemas/flex) with `grow(false)`. Every child of a flex fills the free space by default, so without it the heading and the actions split the row in half and the button lands in the middle of the page. A flex is a row at every width, so several actions stay on one line on a phone.
+The header puts the heading and subheading on the left and the actions on the right from the `sm` breakpoint, and stacks them below it. The actions sit level with the top of the heading. Without actions or a subheading, the header is the heading alone. Any [action](/actions/overview) works in the header, including one that opens a modal.
 
-The actions sit level with the top of the heading rather than centered against it. A resource page builds this same row for you, with its own header actions (see [Resources](/resources/overview)).
+`getHeaderWidgets()` fills a band between the header and the body, and `getFooterWidgets()` a band after the body. Each band is a grid of two columns, which `getHeaderWidgetsColumns()` and `getFooterWidgetsColumns()` change, and a band with nothing visible in it is not drawn. [Stats](/widgets/stats) and [charts](/widgets/charts) have their own pages, and [dashboards](/widgets/dashboards) shows them composed into a whole page.
 
-Any [action](/actions/overview) works in the header, including one that opens a modal.
-
-## Adding widgets to a page
-
-Widgets are ordinary components. Place a [grid](/schemas/grid) of them before the body for header widgets, and another after it for footer widgets. Each grid has its own column count and its own `visible()`.
-
-```php
-use Oriel\Oriel\Schema\Components\Grid;
-use Oriel\Oriel\Schema\Components\Stat;
-
-Grid::make(3)->schema([
-    Stat::make('Open', 12),
-    Stat::make('In review', 4),
-    Stat::make('Shipped this week', 9),
-])
-```
-
-[Stats](/widgets/stats) and [charts](/widgets/charts) have their own pages, and [dashboards](/widgets/dashboards) shows them composed into a whole page.
+Without the trait, the same components work anywhere in `content()`: a [flex](/schemas/flex) row for the header and a [grid](/schemas/grid) for each band.
 
 <Warning>
 A table in `content()` that changes state rebuilds the whole envelope on the server, so the widgets above it run their queries again. Put slow widgets in a [region](/pages/regions), which reloads on its own.
@@ -278,10 +303,21 @@ Mount one Oriel app per page. Each app generates its own ids, so two on the same
 
 ## Method reference
 
-- `static route(string $uri, string $page, ?string $name = null)` Registers the page's `GET` and its reactive `POST` twin. Returns a `PageRoutes` whose `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to both.
+- `static route(string $uri, string $page, ?string $name = null)` Registers the page's `GET`, its reactive `POST` twin and its options `GET`. Returns a `PageRoutes` whose `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to all three.
 - `protected static ?string $title` The document title. Defaults to the class name as a headline.
 - `getTitle()` The title the page sends: `$title`, or the class name as a headline without its `Page` suffix.
 - `protected function content(): array` The page body as a flat list of components. Required.
 - `protected function regions(): array` Region name to a closure returning that region's components, or to a `DeferredRegion`. See [regions](/pages/regions).
 - `protected function extraProps(): array` Extra Inertia props, merged after the page's own.
 - `protected function request(): Request` The request the page was invoked with.
+
+With the `InteractsWithHeader` trait:
+
+- `protected function withHeader(array $body): array` The header, the header widget band, the body and the footer widget band, for `content()` to return.
+- `getHeading(): string` The `h1`. Defaults to the title.
+- `getSubheading(): ?string` Text under the heading. None by default.
+- `protected function getHeaderActions(): array` Actions beside the heading. None by default.
+- `protected function getHeaderWidgets(): array` Components in the band after the header.
+- `getHeaderWidgetsColumns(): int|array` Columns of the header band. Default 2.
+- `protected function getFooterWidgets(): array` Components in the band after the body.
+- `getFooterWidgetsColumns(): int|array` Columns of the footer band. Default 2.

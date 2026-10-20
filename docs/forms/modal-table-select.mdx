@@ -167,7 +167,7 @@ ModalTableSelect::make('project_id')
         ->modalSubmitActionLabel('Use this project'))
 ```
 
-The slide-over has nothing to draw a form, a confirmation or a URL with, so an action that sets `action()`, `url()`, `requiresConfirmation()` or a modal form, or any other modal setting it does not draw, throws when the field is serialized.
+The slide-over has nothing to draw a form, a confirmation or a URL with, so an action that sets `action()`, `url()`, `requiresConfirmation()` or a modal form, or any other modal setting it does not draw, throws when the field is serialized. The trigger draws only the action's label, so an icon, a tooltip, a size, a color or `iconButton()` throws too.
 
 ## Passing arguments to the table
 

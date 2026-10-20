@@ -153,6 +153,6 @@ final class Filter extends BaseFilter
             $wire['schema'] = $this->schemaNodes();
         }
 
-        return $this->withDefaultMarker($wire);
+        return $this->withSharedWire($wire);
     }
 }

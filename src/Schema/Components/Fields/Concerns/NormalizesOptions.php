@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
+use LogicException;
+use Oriel\Oriel\Schema\Concerns\CanDisableOptions;
 use Oriel\Oriel\Schema\Support\OptionList;
 
 /**
- * The option map normaliser shared by Select, Radio and CheckboxList. SelectFilter keeps its own
- * string cast deliberately. Call withNormalizedOptions() after parent::resolveProps().
+ * The option map normaliser shared by Select, Radio, CheckboxList and ToggleButtons, with v5's
+ * disableOptionWhen(): a disabled option is drawn flagged and leaves the derived `in` whitelist.
+ * SelectFilter keeps its own string cast deliberately. Call withNormalizedOptions() after
+ * parent::resolveProps().
  */
 trait NormalizesOptions
 {
+    use CanDisableOptions;
+
     /**
      * A value-to-label map, a list of `['value' => ..., 'label' => ...]` when a value's type must
      * survive (an array key would coerce it), or a closure returning either.
@@ -33,7 +39,7 @@ trait NormalizesOptions
     protected function withNormalizedOptions(array $props): array
     {
         if (array_key_exists('options', $props) && is_array($props['options'])) {
-            $props['options'] = OptionList::normalize($props['options']);
+            $props['options'] = $this->markDisabledOptions(OptionList::normalize($props['options']));
         }
 
         return $props;
@@ -49,7 +55,8 @@ trait NormalizesOptions
      */
     protected function optionValuesForValidation(): ?array
     {
-        if ($this->holdsBooleanOptions) {
+        // boolean()'s `boolean` alone cannot refuse one of its two values.
+        if ($this->holdsBooleanOptions && ! $this->hasDisabledOptions()) {
             return null;
         }
 
@@ -59,10 +66,25 @@ trait NormalizesOptions
             return null;
         }
 
-        return array_map(
+        return array_values(array_map(
             static fn (array $option): mixed => $option['value'],
-            OptionList::normalize($options),
-        );
+            array_filter($this->markDisabledOptions(OptionList::normalize($options)), static fn (array $option): bool => ! isset($option['disabled'])),
+        ));
+    }
+
+    /**
+     * An open option set derives no whitelist to subtract a disabled option from, so the control
+     * would grey out a value the server still accepts.
+     */
+    protected function refuseDisabledOptionsOnOpenSet(bool $open): void
+    {
+        if ($open && $this->hasDisabledOptions()) {
+            throw new LogicException(sprintf(
+                "%s::make('%s') declares disableOptionWhen() over options the server does not list (a relationship, an options endpoint or a search closure), so a disabled option would be greyed out and still accepted. Use options(), or refuse the value in your form request.",
+                class_basename(static::class),
+                $this->fieldName() ?? '',
+            ));
+        }
     }
 
     /**

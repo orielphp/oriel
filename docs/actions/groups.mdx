@@ -1,6 +1,6 @@
 ---
 title: "Action groups"
-description: "Collect actions behind one dropdown trigger: labels, tooltips, submenus, flattening a nested group, joining the trigger to a neighbour, and where the menu opens."
+description: "Collect actions behind one dropdown trigger: labels, icons, tooltips, sizes, submenus, flattening a nested group, joining the trigger to a neighbour, and where the menu opens."
 ---
 
 An action group collects several actions behind one trigger and reveals them in a dropdown menu. Use one when a row or toolbar holds more actions than read well side by side. You decide which actions stay in the open and which move into the menu.
@@ -46,11 +46,27 @@ ActionGroup::make([
     ->label('More actions')
 ```
 
-A group has no icon option, and `hiddenLabel()` on one throws. Keep the ellipsis by leaving the label off, and add a hover hint with `tooltip()`.
+## Choosing the trigger icon
+
+`icon()` replaces the ellipsis on a trigger without a label. On a labeled trigger it draws beside the text, and `iconPosition()` with `after` moves it behind the text. `iconButton()` draws a labeled trigger as its icon alone, or the ellipsis without one, and keeps the label as the menu's accessible name and the trigger's tooltip.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Export CSV')->url('/oriel-users?export=csv'),
+])
+    ->label('Workspace settings')
+    ->icon('sliders-horizontal')
+    ->iconButton()
+```
+
+`hiddenLabel()` throws on a group: use `iconButton()` instead. Icon names follow [the actions overview](/actions/overview#adding-an-icon).
 
 ## Adding a tooltip
 
-`tooltip()` puts a hint on the trigger, shown on hover. It earns its place most on the unlabeled ellipsis, since it says what the menu holds without spending the width a label would.
+`tooltip()` puts a hint on the trigger, shown on hover and on focus. It earns its place most on the unlabeled ellipsis, since it says what the menu holds without spending the width a label would.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -60,6 +76,20 @@ ActionGroup::make([
     Action::make('Send reminder')->action('/users/1/remind'),
 ])
     ->tooltip('More actions')
+```
+
+## Sizing the trigger
+
+`size()` sets the trigger size: `xs`, `sm`, `md`, `lg` or `xl`, or a `Size` case. Without it the trigger takes the size of its place, as an [action](/actions/overview#sizing-the-button) does.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Send reminder')->action('/users/1/remind'),
+])
+    ->size('sm')
 ```
 
 ## Joining the trigger to its neighbour
@@ -131,7 +161,7 @@ ActionGroup::make([
 
 A group inside another group becomes a submenu: its `label()` names an entry in the parent menu that opens its own flyout beside it. The opening example nests a Danger zone this way, which suits a destructive action set apart from the everyday ones.
 
-A submenu needs a `label()`, because the label is the only thing its entry has to draw, and a nested group without one throws. Depth is not capped, so a submenu may hold another submenu. Open one with the mouse, or from the keyboard with Right Arrow on its entry. Left Arrow and Escape close it and return focus to the entry that opened it.
+A submenu needs a `label()`, because the label is the only text its entry has to draw, and a nested group without one throws. The entry draws the group's `icon()` before the label. A grouped action's own `icon()` and `tooltip()` show on its menu item. Depth is not capped, so a submenu may hold another submenu. Open one with the mouse, or from the keyboard with Right Arrow on its entry. Left Arrow and Escape close it and return focus to the entry that opened it.
 
 ## Flattening a group into its parent menu
 
@@ -152,7 +182,7 @@ ActionGroup::make([
     ->label('Actions')
 ```
 
-The flattened block has no heading, so a flattened group takes no `label()` and declaring one throws. It draws no menu either, so dropdown placement, width, height and offset on it throw too, as does `extraAttributes()`. `dropdown(false)` works only on a nested group: a top level group has no parent menu to flatten into, so list the actions directly where the group would sit.
+The flattened block has no heading, so a flattened group takes no `label()` and declaring one throws. It draws no menu either, so dropdown placement, width, height and offset on it throw too, as do `extraAttributes()` and the trigger options `icon()`, `iconPosition()`, `iconButton()`, `size()` and `tooltip()`. `dropdown(false)` works only on a nested group: a top level group has no parent menu to flatten into, so list the actions directly where the group would sit.
 
 ## Hiding a group
 
@@ -196,7 +226,11 @@ ActionGroup::make([
 ### Trigger
 
 - `label(Closure|string $label)` Draws a text trigger instead of the ellipsis. Required on a nested group, refused on a flattened one.
-- `tooltip(Closure|string|null $tooltip)` Shows a hint on the trigger.
+- `icon(string|Closure|null $icon)` Replaces the ellipsis, or draws beside a label.
+- `iconPosition(IconPosition|string|Closure|null $position)` Puts the icon `before` or `after` the label.
+- `iconButton()` Draws a labeled trigger as its icon alone, with the label as its accessible name and tooltip.
+- `tooltip(Closure|string|null $tooltip)` Shows a hint on the trigger, on hover and focus.
+- `size(Size|string|Closure|null $size)` Sets the trigger size: `xs`, `sm`, `md`, `lg` or `xl`.
 - `buttonGroup(bool|Closure $condition = true)` Joins the trigger to the control before it.
 - `extraAttributes(Closure|array $attributes, bool $merge = false)` Adds attributes to the trigger, written as given.
 

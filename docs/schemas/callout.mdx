@@ -60,19 +60,19 @@ The announcement still follows the status, not the color: recoloring a warning d
 
 `actions()` places components under the callout's text, and `controls()` places them in its top corner, which is where a dismiss button belongs. `footer()` and `controlActions()` are other names for the same two regions.
 
-To align the actions, wrap them in a [flex](/schemas/flex) row and give each action `grow(false)`, as on a section footer.
+To align the actions, put them in a [row of actions](/schemas/flex#laying-out-a-row-of-actions) and align that.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Actions;
 use Oriel\Oriel\Schema\Components\Callout;
-use Oriel\Oriel\Schema\Components\Flex;
 
 Callout::make('Two seats are unassigned')
     ->description('Assign them before the billing period closes.')
     ->warning()
     ->actions([
-        Flex::make([
-            Action::make('Assign seats')->url('/team/seats')->grow(false),
+        Actions::make([
+            Action::make('Assign seats')->url('/team/seats'),
         ])->alignment('end'),
     ])
     ->controls([

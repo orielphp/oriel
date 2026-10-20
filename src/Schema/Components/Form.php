@@ -150,6 +150,16 @@ final class Form extends Component
     }
 
     /**
+     * v5's Schema::getComponents(): the components schema() declared, the default slot only.
+     *
+     * @return list<Component>
+     */
+    public function getComponents(): array
+    {
+        return $this->componentChildren();
+    }
+
+    /**
      * @param  list<Component>  $components
      * @param  array<string, mixed>  $state
      */
@@ -263,7 +273,7 @@ final class Form extends Component
             /** @var array<string, mixed>|null $state a relation's state is keyed by its fields' own names */
             $state = is_array($validated[$name] ?? null) ? self::onlyPaths($validated[$name], $drawn) : null;
 
-            $containers[0]->saveRelationship($parent, $state);
+            $containers[0]->saveRelationship($parent, $state, $containers);
         }
 
         // Only a field the form offers writes, as v5 saves no disabled or hidden field's
@@ -659,6 +669,35 @@ final class Form extends Component
         $this->injectAsyncOptionUrls($this->selectFieldsIn($this->componentChildren()), $urlFor);
 
         return $this;
+    }
+
+    /**
+     * For selects whose options a resource's create-option route creates. A resource form calls
+     * it with the same resolver as prepareAsyncOptionUrls(): the route answers a POST to that url.
+     *
+     * @param  callable(string): string  $urlFor
+     */
+    public function prepareCreateOptionUrls(callable $urlFor): static
+    {
+        foreach ($this->selectFieldsIn($this->componentChildren()) as $select) {
+            if ($select->createsOptionsThroughRoute()) {
+                $select->routeCreateOptionsTo($urlFor($select->getName()));
+            }
+        }
+
+        return $this;
+    }
+
+    /** The select a create-option request names, among those the page draws enabled; null 404s. */
+    public function findCreateOptionSelect(string $name): ?Select
+    {
+        foreach ($this->answerableSelectsIn($this->componentChildren()) as $select) {
+            if ($select->getName() === $name && $select->createsOptionsThroughRoute()) {
+                return $select;
+            }
+        }
+
+        return null;
     }
 
     /** Null makes the route 404. */

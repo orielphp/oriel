@@ -18,8 +18,11 @@ interface Editable
      */
     public function isEditable(): bool;
 
-    /** Whether the author disabled writes to this column; the server refuses them as v5 does. */
+    /** Whether the author disabled writes to the whole column; the server refuses them as v5 does. */
     public function isDisabled(): bool;
+
+    /** Whether writes to this row's cell are refused, per row when the condition reads the record. */
+    public function isDisabledFor(mixed $record): bool;
 
     /**
      * The validation rules for a committed edit, never serialized.

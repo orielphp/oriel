@@ -21,6 +21,7 @@ use Oriel\Oriel\Schema\Concerns\CanReevaluateModal;
 use Oriel\Oriel\Schema\Concerns\HasArguments;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\HasParentActions;
+use Oriel\Oriel\Schema\Concerns\HasTriggerChrome;
 use Oriel\Oriel\Schema\Concerns\HasWizard;
 use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -41,6 +42,7 @@ class Action extends Component
     use HasArguments;
     use HasLabel;
     use HasParentActions;
+    use HasTriggerChrome;
     use HasWizard;
     use InteractsWithSelectedRecords;
 
@@ -311,13 +313,10 @@ class Action extends Component
         return $this->recordConditionsHold($record);
     }
 
-    /**
-     * Refused: Action has no icon() to fall back on, so a hidden label would leave an invisible
-     * control.
-     */
+    /** Refused: iconButton() is the icon-only action, with its label kept as the accessible name. */
     public function hiddenLabel(bool|Closure $condition = true): static
     {
-        throw new InvalidArgumentException('hiddenLabel() has no renderer support on an action: the button is drawn from label() and Action has no icon() API to fall back on, so hiding the label would leave an invisible control. An icon surface on Action has to land first.');
+        throw new InvalidArgumentException('hiddenLabel() is not supported on an action. For an icon-only button call icon() and iconButton(): the icon is drawn alone and the label stays the accessible name.');
     }
 
     public function requiresConfirmation(bool $condition = true): static
@@ -384,6 +383,14 @@ class Action extends Component
     public function link(): static
     {
         $this->variant = 'link';
+
+        return $this;
+    }
+
+    /** Draws the icon() alone; the label stays the accessible name and is the default tooltip. */
+    public function iconButton(): static
+    {
+        $this->variant = 'iconButton';
 
         return $this;
     }
@@ -1135,9 +1142,19 @@ class Action extends Component
             $props['keyBindings'] = $this->keyBindings;
         }
 
+        $props = [...$props, ...$this->triggerChromeProps($this->variant === 'iconButton')];
+
+        if ($this->variant === 'iconButton' && ! isset($props['icon'])) {
+            throw new InvalidArgumentException(sprintf('The action "%s" is an iconButton() with no icon(), so it would draw an empty button. Give it an icon(), or drop iconButton().', $this->reactiveScopeLabel()));
+        }
+
         if ((bool) $this->evaluate($this->outlined)) {
             if ($this->variant === 'link') {
                 throw new InvalidArgumentException(sprintf('The action "%s" is both link() and outlined(), and a link has no fill to take away. Drop one of them.', $this->reactiveScopeLabel()));
+            }
+
+            if ($this->variant === 'iconButton') {
+                throw new InvalidArgumentException(sprintf('The action "%s" is both iconButton() and outlined(), and an icon button has no fill to take away. Drop one of them.', $this->reactiveScopeLabel()));
             }
 
             $props['outlined'] = true;

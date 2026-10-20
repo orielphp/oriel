@@ -503,9 +503,10 @@ describe('the wire surface', function (): void {
 // --------------------------------------------------------------------------
 
 describe('author errors fail at construction', function (): void {
-    it('refuses a dotted attribute, which v5 would read as a relationship path', function (): void {
-        expect(fn (): TextConstraint => TextConstraint::make('author')->attribute('author.name'))
-            ->toThrow(InvalidArgumentException::class, 'relationship constraint family is filed as the next slice');
+    it('refuses an attribute with an empty segment, and takes a relationship path', function (): void {
+        expect(fn (): TextConstraint => TextConstraint::make('author')->attribute('author.'))
+            ->toThrow(InvalidArgumentException::class, 'The constraint "author" was given the attribute "author.", which has an empty segment.')
+            ->and(TextConstraint::make('author')->attribute('author.name')->attributeName())->toBe('author.name');
     });
 
     it('refuses a duplicate constraint name', function (): void {

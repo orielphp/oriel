@@ -121,6 +121,24 @@ A container the reader could not see is not posted at all, so nothing is read fr
 
 Two containers may bind the same relationship to lay its fields out in two places. Their fields share the relation's prefix, so they arrive as one object, and the record is saved once. The first container the reader could see decides, with its condition and its related model: a hidden container is skipped, so its condition can never delete a record the reader did not see.
 
+## Reshaping the related data
+
+You may reshape the related record's data with `mutateRelationshipDataBeforeFillUsing()`, which receives the record's attributes as `$data` before they fill the fields, and with `mutateRelationshipDataBeforeCreateUsing()` and `mutateRelationshipDataBeforeSaveUsing()`, which receive the state before the record is created or updated. Each returns the data to use, and a key the closure adds is written even though no field draws it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Team')
+    ->relationship('team')
+    ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => [...$data, 'created_by' => auth()->id()])
+    ->schema([
+        TextInput::make('name')->label('Team name'),
+    ])
+```
+
+The create and save closures receive the parent record as `$record`. When two containers share a relationship, the closures of each run in turn.
+
 ## Working inside the container
 
 Every field inside belongs to the related record, however deep in layout, including the fields in a section's `footer()`, `aside()` and `afterHeader()`. A field whose own name has a dot is nested under the relation too, so `meta.color` inside `relationship('team')` is `team.meta.color`.
@@ -139,7 +157,6 @@ A [key value](/forms/key-value) field, or an application field that holds an add
 - A [repeater](/forms/repeater) or a [builder](/forms/builder) inside a bound container throws. Their items are their own state, saved through their own relation with the repeater's `relationship()`.
 - A relation that is not singular throws. A `HasMany` belongs to a repeater.
 - A name that is a method every model has, such as `delete` or `save`, throws, because filling or saving would call it on the parent.
-- There are no hooks to reshape the related record's data before it fills or saves. Do that in your controller, which already sits where the shaping belongs.
 
 ## Method reference
 
@@ -148,6 +165,9 @@ A [key value](/forms/key-value) field, or an application field that holds an add
 These methods exist on Section, Fieldset, Grid, Flex and Fused group.
 
 - `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the container to a singular relationship.
+- `mutateRelationshipDataBeforeFillUsing(?Closure $callback)` Reshape the related record's attributes before they fill the fields.
+- `mutateRelationshipDataBeforeCreateUsing(?Closure $callback)` Reshape the state before the related record is created.
+- `mutateRelationshipDataBeforeSaveUsing(?Closure $callback)` Reshape the state before the related record is updated.
 
 ### Form
 

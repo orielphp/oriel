@@ -168,7 +168,17 @@ ToggleButtons::make('status')
     ->rules(['string'])
 ```
 
-Disabling individual options is not supported. Disable the whole field with `disabled()` instead.
+## Disabling options
+
+You may grey out individual options using `disableOptionWhen()`. The closure receives each option's `$value` and `$label`, and a disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too. A disabled option with a tooltip keeps its tooltip reachable.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
+
+ToggleButtons::make('plan')
+    ->options(['free' => 'Free', 'pro' => 'Pro', 'enterprise' => 'Enterprise'])
+    ->disableOptionWhen(fn (string $value): bool => $value === 'enterprise')
+```
 
 ## Method reference
 
@@ -178,6 +188,7 @@ Disabling individual options is not supported. Disable the whole field with `dis
 - `colors(array|Closure $colors)` Color of the selected button, keyed by option value.
 - `icons(array|Closure $icons)` Icon on each button, keyed by option value.
 - `tooltips(array|Closure $tooltips)` Tooltip on each button, keyed by option value.
+- `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Disable the options the condition holds for. Pass `merge: true` to add a condition rather than replace them.
 - `columns(int|Closure $columns)` Number of grid columns. Defaults to `1`.
 - `gridDirection(GridDirection|string|Closure|null $direction)` `row` fills across; the default fills down each column.
 - `inline(bool|Closure $condition = true)` One wrapping row of separate buttons.

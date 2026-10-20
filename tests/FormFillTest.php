@@ -157,3 +157,11 @@ it('coerces loose record scalars onto their field shapes', function () {
         ->and(fillFieldProps($node, 'priority')['default'])->toBe(2)
         ->and(fillFieldProps($node, 'confirmed')['default'])->toBe(1);
 });
+
+it('returns the components schema() declared from getComponents(), the default slot only', function (): void {
+    $name = TextInput::make('name');
+    $email = TextInput::make('email');
+
+    expect(Form::make('/f')->schema([$name, $email])->getComponents())->toBe([$name, $email])
+        ->and(Form::make('/f')->getComponents())->toBe([]);
+});

@@ -696,7 +696,7 @@ final class SelectColumn extends Column implements Editable
      */
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
-        $cell = ['value' => $value] + $this->cellDecoration($value, $record);
+        $cell = ['value' => $value] + $this->cellDecoration($value, $record) + $this->disabledCell($record);
 
         if ($this->hasLazyOptions()) {
             $pair = $this->selectedPair($value, $record);

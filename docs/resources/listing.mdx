@@ -46,7 +46,7 @@ class ProjectResource extends Resource
   <img className="hidden dark:block" src="/images/resources/listing/header-dark.png" alt="List page heading Projects with a New project button" />
 </Frame>
 
-The heading is the plural model label, here `Projects`. The `New project` button appears only when the resource declares a create page, and it links to it. An index-only resource, which edits in modals, draws no button.
+The heading is the plural model label, here `Projects`. The `New project` button appears only when the resource declares a create page and the policy allows `create`, and it links to that page. An index-only resource, which edits in modals, draws no button.
 
 ## Building the table
 
@@ -73,7 +73,7 @@ Table::make('projects')
 
 The default applies to a table fed by `query()`. A table fed by `records()` sets its own `recordUrl()`.
 
-A Delete row action is not added for you. Add `ProjectResource::deleteAction()` to the table's row actions: a [prebuilt](/actions/prebuilt) `DeleteAction` already pointed at the destroy route, with `restoreAction()` and `forceDeleteAction()` beside it. `rowRouteUrl('destroy')` builds the same `/projects/{key}` path for an action of your own.
+A Delete row action is not added for you. Add `ProjectResource::deleteAction()` to the table's row actions: a [prebuilt](/actions/prebuilt) `DeleteAction` already pointed at the destroy route, with `restoreAction()` and `forceDeleteAction()` beside it. Each hides on a row whose ability the [policy](/resources/authorization-and-tenancy#hiding-buttons-the-viewer-may-not-use) refuses. `rowRouteUrl('destroy')` builds the same `/projects/{key}` path for an action of your own.
 
 ## Setting the header actions
 

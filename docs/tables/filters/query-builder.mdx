@@ -131,7 +131,22 @@ TextConstraint::make('headline')
 
 The column name never reaches the page. A reader inspecting the source sees your labels and comparisons only.
 
-A dotted attribute is refused, except on a `NumberConstraint`, where it asks about related rows (see [comparing an aggregate of related rows](#comparing-an-aggregate-of-related-rows)). A `RelationshipConstraint` takes its relation from `make()` and refuses `attribute()`.
+A `RelationshipConstraint` takes its relation from `make()` and refuses `attribute()`.
+
+### Filtering a column on a related record
+
+`relationship()` points a text, number, boolean, date or select constraint at a column on a related record. The comparison runs inside a `whereHas()` on the relation, so "owner name does not contain Ada" matches a project whose owner's name lacks it, never a project with no owner. The optional closure narrows the related records the comparison looks at.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
+
+TextConstraint::make('owner_name')
+    ->label('Owner name')
+    ->relationship('owner', 'name', fn (Builder $query): Builder => $query->where('active', true))
+```
+
+A dotted `attribute('owner.name')` says the same thing without the closure, and dots nest the path (`project.owner.name`). A constraint reading across a relation needs the table's model, so it works only on a table with a `query()` source, and a segment that is not a relation throws, naming it and the model. On a `NumberConstraint` a related column is an aggregate instead (see [comparing an aggregate of related rows](#comparing-an-aggregate-of-related-rows)).
 
 ## Filtering for blank values
 
@@ -263,6 +278,37 @@ Table::make('projects')
 ```
 
 The picker lists records ordered by the title column. `optionsLimit()` caps how many it lists (50 by default) and throws below 1. It limits the list only: a record that is in scope but past the cap is still a valid answer.
+
+### Searching the records
+
+`searchable()` makes the picker fetch records as the reader types, so a record past `optionsLimit()` can be picked. It searches the title column inside your `modifyOptionsQueryUsing()` scope, and lists nothing until the reader types unless you add `preload()`, which sends the first page with the table.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\QueryBuilder;
+use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
+
+Table::make('projects')
+    ->query(Project::query())
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->filters([
+        QueryBuilder::make()
+            ->constraints([
+                RelationshipConstraint::make('tasks')
+                    ->multiple()
+                    ->selectable('title')
+                    ->searchable()
+                    ->preload(),
+            ]),
+    ])
+    ->prepareAsyncOptionUrls(fn (string $field): string => url("/projects/options/{$field}"))
+```
+
+The search is served by the options route a resource or a page registered through `Page::route()` injects into its tables. On any other table, a searchable picker throws. `searchable()` without `selectable()`, and `preload()` without `searchable()`, throw too, because neither would change anything.
 
 ## Comparing an aggregate of related rows
 
@@ -440,7 +486,8 @@ Every filter also accepts the methods in [the filters overview](/tables/filters/
 ### Methods on every constraint
 
 - `make(string $name)` Create the constraint. The name is the column unless `attribute()` is set.
-- `attribute(string $column)` Column to filter when it differs from the name. Not accepted on a relationship constraint, and dotted only on a number constraint.
+- `attribute(string $column)` Column to filter when it differs from the name. A dotted value reads a column across a relationship. Not accepted on a relationship constraint.
+- `relationship(string $name, string $titleAttribute, ?Closure $modifyQueryUsing = null)` Filter a column on a related record, inside `whereHas()`.
 - `label(?string $label)` Label shown to the reader.
 - `icon(?string $icon)` Icon from the renderer's registry, shown beside the attribute.
 - `nullable(bool $condition = true)` Offer "is filled" and "is blank". Not accepted on a relationship constraint.
@@ -453,7 +500,7 @@ Adds nothing to the shared methods. Offers `contains`, `startsWith`, `endsWith` 
 ### NumberConstraint
 
 - `integer(bool $condition = true)` Accept whole numbers only.
-- `attribute(string $column)` Also accepts `relation.column` to compare an aggregate of related rows.
+- `attribute(string $column)` Reads `relation.column` as an aggregate of related rows, one level deep. `relationship()` does the same, and its closure scopes the aggregate.
 
 ### BooleanConstraint
 
@@ -474,4 +521,6 @@ Adds nothing to the shared methods. Offers `isTrue`, which inverts to "is false"
 - `emptyable(bool $condition = true)` Offer "is empty" and "is not empty". On by default when `multiple()` is set.
 - `selectable(string $titleAttribute)` Offer a record picker, labelled from the given column.
 - `optionsLimit(int $limit)` Most records the picker lists, 50 by default.
+- `searchable(bool $condition = true)` Fetch the picker's records as the reader types.
+- `preload(bool $condition = true)` Send the first page of a searchable picker with the table.
 - `modifyOptionsQueryUsing(Closure $callback)` Scope the picker's records and the records a rule may name.

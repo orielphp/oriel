@@ -19,6 +19,8 @@ use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
+use Oriel\Oriel\Schema\Enums\Alignment;
+use Oriel\Oriel\Schema\Support\FlexVocabulary;
 
 /**
  * v5's Section: a bordered surface with an optional heading, description, column grid and
@@ -37,6 +39,11 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     use HasColumns;
     use HasContainerIcon;
     use HasInlineLabel;
+
+    /** @var list<Component> */
+    private array $footerActions = [];
+
+    private Alignment|string|Closure|null $footerActionsAlignment = null;
 
     public static function make(?string $heading = null): static
     {
@@ -134,16 +141,56 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * Also v5's footerActions(): an Action is a Component, so
-     * `footer([Flex::make([$action->grow(false)])->align('end')])` covers footerActions() plus its
-     * alignment. The `grow(false)` matters: a flex item grows by default, leaving no space to
-     * align in.
-     *
      * @param  array<Component>  $components
      */
     public function footer(array $components): static
     {
         return $this->slot('footer', $components);
+    }
+
+    /**
+     * v5's footerActions(): the actions as an {@see Actions} row in the footer, which footer()
+     * also writes, so the last call wins. Repeated calls add to the row, as in v5.
+     *
+     * @param  array<Component>  $actions
+     */
+    public function footerActions(array $actions): static
+    {
+        $this->footerActions = [...$this->footerActions, ...array_values($actions)];
+
+        if ($this->footerActions === []) {
+            return $this;
+        }
+
+        return $this->footer([
+            Actions::make($this->footerActions)->alignment(fn (): ?string => self::footerAlignment($this->evaluate($this->footerActionsAlignment))),
+        ]);
+    }
+
+    /**
+     * The flex alignment vocabulary, with v5's fold of Justify onto Between for this row. Read at
+     * serialization, so it may come before or after footerActions().
+     */
+    public function footerActionsAlignment(Alignment|string|Closure|null $alignment): static
+    {
+        if (! $alignment instanceof Closure && ($folded = self::footerAlignment($alignment)) !== null) {
+            FlexVocabulary::normalizeAlignment($folded);
+        }
+
+        $this->footerActionsAlignment = $alignment;
+
+        return $this;
+    }
+
+    private static function footerAlignment(mixed $alignment): ?string
+    {
+        $value = $alignment instanceof Alignment ? $alignment->value : $alignment;
+
+        if ($value !== null && ! is_string($value)) {
+            throw new InvalidArgumentException('A footerActionsAlignment() closure must resolve to an Alignment, a string or null.');
+        }
+
+        return $value === 'justify' ? 'between' : $value;
     }
 
     /**

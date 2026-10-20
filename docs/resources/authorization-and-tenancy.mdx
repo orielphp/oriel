@@ -1,9 +1,9 @@
 ---
 title: "Authorization and tenancy"
-description: "How a resource asks the model's policy before it writes, what answers 404 and 403, how to hide buttons the viewer may not use, and how to scope a resource to a tenant."
+description: "How a resource asks the model's policy before it writes, what answers 404 and 403, which buttons hide when the policy refuses, and how to scope a resource to a tenant."
 ---
 
-A resource asks your model's policy before every write it handles, so a refused request writes nothing. Reads, buttons and tenant scoping are yours to declare with ordinary Laravel pieces: middleware, policies and global scopes.
+A resource asks your model's policy before every write it handles, so a refused request writes nothing. Reads, your own buttons and tenant scoping are yours to declare with ordinary Laravel pieces: middleware, policies and global scopes.
 
 ```php app/Policies/ProjectPolicy.php
 namespace App\Policies;
@@ -86,41 +86,17 @@ An empty body opts the resource out of the check entirely. Relation managers hav
 
 ## Hiding buttons the viewer may not use
 
-The policy check protects the routes, not the buttons. A button the policy would refuse still renders until you hide it with `visible()` or `hidden()`.
+The actions Oriel builds hide where their route would refuse. The list page's New action hides when `create` is refused, the view page's Edit action when `update` is refused for its record, and `deleteAction()`, `restoreAction()` and `forceDeleteAction()` on each row whose ability is refused. Each asks `canWrite()`, which runs the same `authorizeWrite()` as the route, so an `authorizeMutation()` override reaches the button too. Calling `visible()` on `deleteAction()`, or `hidden()` on `restoreAction()` or `forceDeleteAction()`, replaces that check.
 
-`PolicyCheck::allows()` asks a policy the way the write routes do, including the default when no policy exists, so the button and the route always agree.
-
-```php app/Resources/Pages/ListProjects.php
-namespace App\Resources\Pages;
-
-use App\Models\Project;
-use App\Resources\ProjectResource;
-use Oriel\Oriel\Resources\Pages\ListRecords;
-use Oriel\Oriel\Resources\PolicyCheck;
-use Oriel\Oriel\Schema\Components\Action;
-
-class ListProjects extends ListRecords
-{
-    protected function getHeaderActions(): array
-    {
-        return [
-            Action::make('New project')
-                ->url(ProjectResource::getUrl('create'))
-                ->visible(fn (): bool => PolicyCheck::allows('create', Project::class)),
-        ];
-    }
-}
-```
-
-A row action hides per record when its closure names `$record`. See [row actions](/tables/actions/row) for the per record rules.
+An action you build yourself is refused when clicked, not hidden. Hide it with `canWrite()` so the button and the route agree.
 
 ```php app/Resources/ProjectResource.php
 namespace App\Resources;
 
 use App\Models\Project;
-use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Table;
 
 class ProjectResource extends Resource
@@ -135,12 +111,15 @@ class ProjectResource extends Resource
                 TextColumn::make('name'),
             ])
             ->recordActions([
-                static::deleteAction()
-                    ->visible(fn (Project $record): bool => PolicyCheck::allows('delete', $record)),
+                Action::make('Rename')
+                    ->url(fn (Project $record): string => static::getUrl('edit', ['record' => $record]))
+                    ->visible(fn (Project $record): bool => static::canWrite('update', $record)),
             ]);
     }
 }
 ```
+
+A row action hides per record when its closure names `$record`. See [row actions](/tables/actions/row) for the per record rules. `PolicyCheck::allows()` asks a policy alone, without the parent check a nested resource adds or your `authorizeMutation()` override.
 
 Hiding is cosmetic. The route still checks the policy, so a hidden button never makes a refused request safe or unsafe.
 
@@ -255,6 +234,7 @@ A relation manager reads its rows through the parent's relationship, not the res
 ### Authorization
 
 - `authorizeMutation(string $ability, ?Model $record = null): void` Asks the policy before a write. Override to answer differently or opt out.
+- `canWrite(string $ability, ?Model $record = null): bool` Whether the write route for `$ability` would let the viewer through. The built-in actions hide on it.
 - `PolicyCheck::authorize(string $ability, Model|string $subject): void` Throws `AuthorizationException` when the policy refuses.
 - `PolicyCheck::allows(string $ability, Model|string $subject): bool` Returns whether the policy allows the ability, with the same default as the write routes.
 

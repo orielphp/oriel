@@ -42,8 +42,15 @@ final class QueryBuilder extends BaseFilter
     {
         $filter = new self($name ?? 'queryBuilder');
         $filter->ruleBuilder = RuleBuilder::make(self::RULES_FIELD);
+        $filter->configure();
 
         return $filter;
+    }
+
+    /** v5's setUp() calls columnSpanFull(): a rule tree in one cell of a row would be unusable. */
+    protected function defaultColumnSpan(): array
+    {
+        return ['default' => 'full'];
     }
 
     /**
@@ -364,13 +371,13 @@ final class QueryBuilder extends BaseFilter
     {
         $this->resolveClosureSettings();
 
-        return [
+        return $this->withSharedWire([
             'name' => $this->name,
             'label' => $this->resolvedLabel(),
             'type' => 'query-builder',
             // The rule builder rides the `schema` key a schema filter uses, so the renderer draws
             // it through its node registry.
             'schema' => [$this->ruleBuilder->toNode()],
-        ];
+        ]);
     }
 }
