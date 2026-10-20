@@ -64,6 +64,11 @@ it('lets an explicit colour and an explicit icon beat the ones a status implies'
         ->and($props['statusLabel'])->toBe('Warning');
 });
 
+it('lets an explicit gray beat a status colour, as v5 does', function () {
+    expect(Callout::make('Heads up')->warning()->color('gray')->toNode()['props'])->not->toHaveKey('color')
+        ->and(Callout::make('Heads up')->warning()->toNode()['props']['color'])->toBe('warning');
+});
+
 it('omits the colour at its gray default, which is v5s default rather than primary', function () {
     expect(Callout::make('Heads up')->color('gray')->toNode()['props'])
         ->toBe(['heading' => 'Heads up'])
