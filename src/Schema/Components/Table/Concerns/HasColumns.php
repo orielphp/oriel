@@ -66,10 +66,10 @@ trait HasColumns
     }
 
     /**
-     * v5's pushColumns(), and `columns()` is a reset followed by it, as in v5. For a global
-     * default: `Table::configureUsing()` adding a column to every table, provided the resource's
-     * columns() ran first. Divergence: a duplicate key is refused, where v5 silently replaces the
-     * existing column.
+     * v5's pushColumns(), and `columns()` is a reset followed by it, as in v5. A push inside
+     * `Table::configureUsing()` runs inside make(), before the table's own columns() resets the
+     * set, so it survives only on a table that never calls columns(), as in v5. Divergence: a
+     * duplicate key is refused, where v5 silently replaces the existing column.
      *
      * @param  array<Column|LayoutComponent|ColumnGroup>  $columns
      */
