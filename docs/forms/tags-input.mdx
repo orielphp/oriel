@@ -96,6 +96,19 @@ TagsInput::make('labels')
   <img className="hidden dark:block" src="/images/forms/tags-input/styled-dark.png" alt="Tags input labelled Labels with two green chips reading #urgent and #backend" />
 </Frame>
 
+## Adding a prefix or a suffix
+
+You may put text on either side of the field using `prefix()` and `suffix()`, or an icon using `prefixIcon()` and `suffixIcon()`. `prefixIconColor()` and `suffixIconColor()` color the icons. These sit beside the whole box, unlike `tagPrefix()`, which repeats on every tag.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
+
+TagsInput::make('keywords')
+    ->label('Keywords')
+    ->prefixIcon('hash')
+    ->suffix('max 5')
+```
+
 ## Making tags reorderable
 
 You may let the user drag tags into a new order using `reorderable()`. The stored array follows the order on screen.
@@ -138,6 +151,12 @@ $project->update(['skills' => implode(',', $request->validated('skills'))]);
 - `tagSuffix(string|Closure $suffix)` Text drawn after each tag.
 - `color(string|Closure $color)` Color of the chips.
 - `reorderable(bool|Closure $condition = true)` Let the user drag tags into a new order.
+- `prefix(string|Closure|null $label)` Text before the field.
+- `suffix(string|Closure|null $label)` Text after the field.
+- `prefixIcon(string|Closure|null $icon)` Icon before the field.
+- `suffixIcon(string|Closure|null $icon)` Icon after the field.
+- `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
+- `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
 - `placeholder(string|Closure $placeholder)` Prompt shown while the input is empty.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the input element.
 
