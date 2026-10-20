@@ -31,13 +31,13 @@ trait CanBeCollapsed
 
     /**
      * Starts collapsed. As in v5, this implies collapsible(): a collapsed region nobody can expand
-     * is an inert control. A literal `false` returns untouched, so it does not imply collapsible()
-     * on the way past.
+     * is an inert control. A literal `false` clears an earlier collapsed() without implying
+     * collapsible() on the way past.
      */
     public function collapsed(bool|Closure $condition = true): static
     {
         if ($condition === false) {
-            return $this;
+            return $this->propUnless('collapsed', false, false);
         }
 
         return $this->collapsible()->propUnlessResolved('collapsed', $condition, false);
