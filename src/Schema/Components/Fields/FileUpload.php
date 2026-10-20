@@ -38,6 +38,9 @@ final class FileUpload extends Field
 
     private ?string $uploadBinding = null;
 
+    /** @var list<string> */
+    private array $descriptorValues = [];
+
     /**
      * Required: without an endpoint the field cannot do its one job, so serialization fails. The
      * app owns the route and its authorization; the returned token is what the FormRequest
@@ -54,7 +57,7 @@ final class FileUpload extends Field
      */
     public function multiple(bool|Closure $condition = true): static
     {
-        return $this->propUnlessResolved('multiple', $condition, false);
+        return $this->propUnlessResolved('multiple', $condition, false)->shapeDescriptorDefault();
     }
 
     /** Only on a multiple() field. */
@@ -579,13 +582,26 @@ final class FileUpload extends Field
             return;
         }
 
-        $values = array_map(static fn (UploadDescriptor $file): string => $file->value, $descriptors);
-
-        $this->prop('default', $this->isMultiple() ? $values : $values[0]);
+        $this->descriptorValues = array_map(static fn (UploadDescriptor $file): string => $file->value, $descriptors);
+        $this->forgetProp('default');
+        $this->shapeDescriptorDefault();
         $this->prop('files', array_map(
             static fn (UploadDescriptor $file): array => $file->toArray(),
             $descriptors,
         ));
+    }
+
+    /** Reshaped by multiple() too, so files() and multiple() agree in either order. */
+    private function shapeDescriptorDefault(): static
+    {
+        $values = $this->descriptorValues;
+        $current = $this->propValue('default');
+
+        if ($values === [] || ($current !== null && $current !== $values && $current !== $values[0])) {
+            return $this;
+        }
+
+        return $this->prop('default', $this->isMultiple() ? $values : $values[0]);
     }
 
     protected function type(): string
