@@ -174,6 +174,19 @@ abstract class Entry extends Component
         return $this->resolveDisplayState($this->readableRecord(), $this->name);
     }
 
+    /**
+     * The record an Infolist (or a repeatable item) lent this entry, so its visible() and hidden()
+     * closures see the record it draws.
+     *
+     * @return array<string, mixed>
+     */
+    protected function evaluationBag(): array
+    {
+        $bag = parent::evaluationBag();
+
+        return $this->hasRecord ? ['record' => $this->record] + $bag : $bag;
+    }
+
     private function hasReadableRecord(): bool
     {
         return $this->hasRecord || $this->formRecord() !== null;
