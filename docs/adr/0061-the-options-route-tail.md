@@ -459,3 +459,9 @@ its verdict and its evidence attached.
 ## Amended by ADR-0145 (2026-10-19)
 
 `preload(false)` on a field where nothing could be lazy is a no op rather than a refusal, and `modifyRecordSelectOptionsQuery()` is v5's name for the attach and pick query hook, with `modifyPickerQuery()` kept as a delegated alias.
+
+## Amended by ADR-0147 (2026-10-20)
+
+ADR-0147 D38 extends the resource options route to pages. `Page::route()` registers `GET {uri}/_oriel/options/{orielField}/{orielRegion?}` beside its GET and POST, under the same middleware, and a routed page binds the async selects and lazy filters of its content and of each region to it, refusing two forms or tables of one scope that serve one field name. What is served, and how (forms and tables only, a form's record and operation applied, a row action's select through `?action=&row=`), is the resource's rule, unchanged.
+
+The disabled arm recorded at line 210 is built. ADR-0147 D40 adds `disableOptionWhen()` to Select, Radio, CheckboxList and ToggleButtons, and the obligation this record attached to it is met for the form fields: a disabled value is subtracted from the derived `in:` whitelist, and under `boolean()` the field derives `in:` of the enabled values beside `boolean`. On an open option set (a relationship, an options endpoint, a search closure) there is no whitelist to subtract from, so the setter is refused there.

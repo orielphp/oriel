@@ -149,3 +149,7 @@ The search term is now the input's text only while the list is open (`OrielSelec
 ## Amended by ADR-0146 (2026-10-20)
 
 `Form::model()` is no longer "called eagerly after the schema is complete" (line 76). The review's D18 stores a `fill()` or `model()` made on a form with no children and replays it in `schema()`, so either may come first, and the "needs model context" refusal no longer says "after the schema is complete".
+
+## Amended by ADR-0147 (2026-10-20)
+
+D2's resource options route has a page twin. ADR-0147 D38 registers an options endpoint with every `Page::route()`, so a searchable select on a routed page reaches the server through the same contract, and a preloaded searchable relationship select there searches on the server as it does on a resource.

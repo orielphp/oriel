@@ -40,3 +40,7 @@ HasManyThrough (refused). A manager inside a manager and a manager on a nested r
 ## Verification
 
 Core: `RelationManagerStaticOwnerTest` (6), `RelationManagerReadGateTest` (12), `RelationManagerLabelsTest` (7), `RelationManagerReadOnlyTest` (35, the write matrix of 14 routes with the switch on and the same 14 with it off as the positive control, plus the factories, the reorder and `ViewRecord::relationTable()`), `RelationManagerAttachAnotherTest` (3), `RelationManagerPickerFoldTest` (8). Playground: `OrielManagerPinsTest` Feature (5) and Browser (5). Mutants were run by the session after committing, each failing a test: clearing the scope reset (3 fail), not setting the owner (4), removing each gate (3 and 1), the 403 guard (14 of 35), hiding the factories (1), clearing the reorder (4), the noun branches (1 each), the case fold argument (1), the second submit's flag and argument (2 each), and in the playground the stacked flag, the view name and the region wrapper (2, 2 and 6). The 403 and 404 answers carry no 419 case of their own: the routes are the existing handlers, whose CSRF pair is ADR-0137's.
+
+## Amended by ADR-0147 (2026-10-20)
+
+The remainder at line 38 loses button side authorization, built by ADR-0147 D28. The rest of the list stands.

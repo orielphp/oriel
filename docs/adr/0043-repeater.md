@@ -306,3 +306,7 @@ Builds on ADR-0002 (canonical minimisation, and the open `slots` map that made t
 ## Amendment (2026-09-27): reorder is on by default
 
 This record shipped `reorderable()` as an opt-in without saying that v5's is on by default (`Repeater.php:54` at v5.9.0). ADR-0112 D1 elected v5's default as a breaking change: the wire now carries `reorderable: false` when it is off. The grip and its arrow keys are unchanged, and a disabled field no longer reorders through them.
+
+## Amended by ADR-0147 (2026-10-20)
+
+ADR-0147 D35 keeps a Repeater inside a Builder block refused. The review offered one nesting level (L); the maintainer elected to keep the refusal until a consumer asks, on the cost this record states at line 92.

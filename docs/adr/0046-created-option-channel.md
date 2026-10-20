@@ -146,3 +146,7 @@ The cost is a plumbing field on one request and a helper that throws when it is 
 ## References
 
 Filament v5 verified live at **v5.7.4** (`packages/forms/src/Components/Select.php`, `packages/forms/resources/lang/en/components.php`, `packages/actions/src/Concerns/CanOpenModal.php`, `packages/tables/src/Filters/SelectFilter.php`, `packages/support/resources/js/utilities/select.js`). Builds on ADR-0018 (the modal stack, the effects channel, and the close-on-success amendment this rides), ADR-0026 D4 (the survivor prop, the family's second instance), ADR-0031 D5 (the display contract the pair satisfies), ADR-0035 N2a and N6 (`Inertia::always()` and the payload-shape-instead-of-fixture precedent), ADR-0039 R4 (regions), ADR-0041 (the wizard's scoped gate), and ADR-0043 (retire-on-edit).
+
+## Amended by ADR-0147 (2026-10-20)
+
+The re-shape at line 92 is narrowed on resources. Its ground, that nothing resolves the field on the server, no longer holds there: the resource rebuilds its form per request. ADR-0147 D39 adds `createOptionUsing()` (`$data` injected, returning the key) and v5's default create of the related model, both run by a resource create-option route that rebuilds the form, validates the modal's fields and asks the related model's `create` policy. `createOptionUrl()` stays the shape everywhere else, and `createOptionUsing()` outside a resource form is refused.

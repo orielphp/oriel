@@ -128,3 +128,7 @@ The renderer's popover grows from one control kind to four and gains the pending
 ## Amendment 2026-09-23: D4's per-value chips are reversed (ADR-0097 D2)
 
 D4 gave a `multiple()` filter one chip per chosen value, with per-value removal, as a recorded divergence from v5's combined indicator. The 2026-09-23 checkpoint elected to REPLACE the renderer's chip derivation with v5's server-authored indicators (BREAKING), and v5's `SelectFilter` writes ONE chip for a multiple filter, its labels joined with ", " and a final " & " (`SelectFilter.php:54-107` at v5.8.4), whose removal clears the filter. The divergence therefore ends: a multiple filter now reads `Role: Admin & Member`, and ADR-0097 D2 records the change and its test migration.
+
+## Amended by ADR-0147 (2026-10-20)
+
+The filter base gains the component members v5's base filter has. ADR-0147 D36 makes every filter configurable (`configureUsing()`), adds `hidden()`/`visible()` (a hidden filter leaves the wire, the URL whitelist, the query, saved views and the chips) and `columnSpan()`/`columnSpanFull()` in the shared grid vocabulary, sent only when it differs from the type's default. A custom filter that called the protected `withDefaultMarker()` calls `withSharedWire()`.

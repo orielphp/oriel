@@ -235,3 +235,7 @@ The section above has stood since 2026-08-09 as the home record of what later el
 ## Amended by ADR-0145 (2026-10-19)
 
 The handler recipe no longer rebuilds the response by hand: `completeEdit()` returns the `{cell}` body.
+
+## Amended by ADR-0147 (2026-10-20)
+
+C1's reading of `disabled()` as column wide is corrected. v5 binds the record before it asks `isDisabled()` when it accepts a write, so a record aware condition is per row there. ADR-0147 D42 resolves a `disabled()` closure that asks for `$record` per row on all four editable columns: a locked row's cell carries `disabled: true`, the column's flag is not emitted, and `validateEdit()` refuses a write to that row with the column's own message. Any other condition stays column wide.
