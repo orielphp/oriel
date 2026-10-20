@@ -33,7 +33,7 @@ Form::make(route('projects.store', absolute: false))
 
 Every step's fields belong to the one form and are submitted together. When the wizard is the form's only child, it draws Back and Next, and on the last step it draws the form's submit button, so there is never a submit button under an unfinished step. Otherwise the form keeps its own submit button under every step.
 
-`Wizard::make()` takes the steps as an array if you prefer, and `label()` names the progress list for assistive technology. Only `Step` components may appear in `steps()`, and a wizard needs at least one; anything else throws. A step requires a label, which names it in the progress list and derives its key.
+`Wizard::make()` takes the steps as an array if you prefer, and `label()` names the progress list for assistive technology. The label is never drawn, so `hiddenLabel()` throws on the wizard. Only `Step` components may appear in `steps()`, and a wizard needs at least one; anything else throws. A step requires a label, which names it in the progress list and derives its key.
 
 ## Validating each step
 
