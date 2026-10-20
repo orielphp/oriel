@@ -207,6 +207,10 @@ final class Wizard extends Component
     {
         $props = parent::resolveProps();
 
+        if ($this->componentChildren() === []) {
+            throw new InvalidArgumentException('A wizard needs at least one step; an empty wizard renders a progress list with nothing to walk.');
+        }
+
         foreach ($this->componentChildren() as $step) {
             if ($step instanceof Step) {
                 $step->inheritColumns($this->stepColumns);

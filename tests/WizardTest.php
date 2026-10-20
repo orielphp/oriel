@@ -159,6 +159,12 @@ it('refuses a wizard with no steps at all', function () {
         ->toThrow(InvalidArgumentException::class, 'at least one step');
 });
 
+it('refuses a wizard serialized with no steps, however it was made', function () {
+    expect(fn () => Wizard::make()->toNode())->toThrow(InvalidArgumentException::class, 'at least one step')
+        ->and(fn () => Wizard::make([])->toNode())->toThrow(InvalidArgumentException::class, 'at least one step')
+        ->and(Wizard::make()->steps([Step::make('Details')])->toNode()['children'])->toHaveCount(1);
+});
+
 it('requires a step label, because it is both the name and the key', function () {
     expect(fn () => Step::make())->toThrow(InvalidArgumentException::class, 'non-empty label');
     expect(fn () => Step::make(''))->toThrow(InvalidArgumentException::class, 'non-empty label');
