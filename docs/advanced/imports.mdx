@@ -295,15 +295,21 @@ A queued import tells its reader with a [database notification](/notifications/d
 
 Only the reader who uploaded the file can download its failed rows, the same model and not only the same id, unless an `ImportPolicy` with a `view()` method says otherwise.
 
-The failed rows file carries each refused row as uploaded, without its sensitive columns, and an `error` column with the reason. A cell starting with `=`, `+`, `-` or `@` can be read as a formula by spreadsheet software. The file is meant to be corrected and uploaded again, so it is written as uploaded unless the importer calls `preventFormulaInjection()`, which prefixes those cells with a quote. You can also set `$shouldPreventFormulaInjection` on the importer.
+The failed rows file carries each refused row as uploaded, without its sensitive columns, and an `error` column with the reason. A cell starting with `=`, `+`, `-` or `@` can be read as a formula by spreadsheet software. The file is meant to be corrected and uploaded again, so it is written as uploaded unless `preventFormulaInjection()` is called, which prefixes those cells with a quote. The switch is one static on the `Importer` base, as in Filament, so calling it on any importer turns it on for every importer that does not declare its own `$shouldPreventFormulaInjection`. Call it on the base in a service provider.
 
 ```php
-use App\Imports\ProjectImporter;
+use Oriel\Oriel\Imports\Importer;
 
 public function boot(): void
 {
-    ProjectImporter::preventFormulaInjection();
+    Importer::preventFormulaInjection();
 }
+```
+
+To turn it on for one importer only, declare the property on that importer.
+
+```php
+protected static bool $shouldPreventFormulaInjection = true;
 ```
 
 ## Listening for events
