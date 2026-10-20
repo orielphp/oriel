@@ -162,3 +162,7 @@ Filament v5.6.7, verified from source on 2026-07-27:
 - `schemas/resources/lang/en/components.php:9-15` (the Next and Back translation keys).
 
 Builds on ADR-0002 (node keys, children discipline), ADR-0005 (the FormRequest as the single authority, `live()` as Precognition), ADR-0017 (record-aware closures), ADR-0018 and its amendments (the modal lifecycle, `keepOpen`, the effects chain), ADR-0027 S2 (compound-field parent-level scoping, now explained), ADR-0031 (the async options GET, which is what `deferBadge` actually needs), ADR-0032 T1/T2/T3 (the concealed-error contract, the persistence machinery, and the render-and-conceal decision), ADR-0035 Part B (the non-visit failure classification), and ADR-0040 (the modal breadth, and the audit whose question this record applied to itself).
+
+## Amended by ADR-0146 (2026-10-20)
+
+The step gate relies on `HandlePrecognitiveRequests` on the route and this record kept no guard for its absence. A page now checks it when it renders (the review's D17): a gating wizard, meaning one without `skippable()`, whose form or action posts to a route that neither runs the middleware nor excludes it with `withoutMiddleware()` makes the page throw a `LogicException` naming the wizard, the url and the fix. A skippable wizard validates nothing on Next and is exempt.

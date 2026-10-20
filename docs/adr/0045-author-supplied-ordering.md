@@ -136,3 +136,9 @@ D2's exclusion of sort from resolution is promoted from an implementation choice
 - ADR-0034, `AggregateExpression`, the precedent for a named composing type with its guard.
 - ADR-0022 D2 and ADR-0040 S2, the resolution twin O3 pins.
 - Filament v5.6.7 sources cited inline: `Table/Concerns/CanSortRecords.php`, `Concerns/CanSortRecords.php`, `Columns/Concerns/CanBeSortable.php`, `Columns/Concerns/InteractsWithTableQuery.php`.
+
+## Amended by ADR-0146 (2026-10-20)
+
+`sortable(['a', 'b'])` is built, and it mirrors v5's reversal on purpose. The verified section above (line 24) and the closing amendment (line 122) call the reversal a v5 defect that is not mirrored; the maintainer elected to mirror it instead (the review's D20, option B), so the list is applied in reverse at the clicked direction and the primary attribute is written last: `sortable(['grouping', 'name'])` orders by `name`, then `grouping`. Oriel had no array form before, so nothing that shipped changes. A list beside `sortUsing:` is refused where v5 lets the closure win, and an entry on a relationship column is a path from the table's model where v5 resolves it from the related model. Both are listed in ADR-0146 D20.
+
+`resolveOrder()` also changed: a declared member and the clicked one are matched by the column key, not by the primary column of the resolved expression, so an expression naming another attribute than its key no longer repeats the declared member. The tiebreaker behaviour this record describes is otherwise as written.

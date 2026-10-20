@@ -134,73 +134,73 @@ Recommend A. Amends ADR-0080 D1, ADR-0123 I12. Evidence: src/Schema/Components/D
 **D9. Global search asks the viewAny policy** (res#0). Behaviour change, BREAKING for readers a policy refuses.
 A. Default `canGloballySearch()` adds `PolicyCheck::allows('viewAny', model)`; no policy, no change. B. Keep `true`.
 Recommend A: ADR-0052:71 committed to it once a policy layer landed (ADR-0124). src/Resources/Concerns/HasGlobalSearch.php:53.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D10. Reserved wire names at make()** (adv#1). BREAKING only for already broken apps.
 A. Refuse the row keys on columns and `_oriel_*` on fields. B. Also `_token`/`_method`, which an app may set on purpose. C. Docs only.
 Recommend A. src/Schema/Components/Table.php:1321.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D11. Derive a required action key from a literal label** (tfa#4 canonical with an#4).
 A. Derive `Str::slug(label)` only where a key is required and the label is a literal; collisions still throw. Risk: a translated label yields a per locale key.
 B. Keep explicit `key()`.
 Recommend A. Amends ADR-0080 D1a. src/Schema/Components/Table/Concerns/HasRecordActions.php:236; src/Schema/Concerns/CanReevaluateModal.php:293.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D12. validateSave() returns validated values** (fs#5). Today raw input for every writable field, rule or not.
 A. BREAKING: intersect with `validated()`; a field without a rule stops being written. B. Additive `validatedSave()`. C. Keep.
 Recommend A (an unvalidated field is force filled today). src/Schema/Components/Form/Concerns/CanSaveWithoutNavigating.php:131.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D13. Composing request refuses its own attributes()/messages()** (fs#6). BREAKING; migration renames to `ownAttributes()/ownMessages()`.
 A. Refuse, as rules() is. B. Keep the docs paragraph.
 Recommend A. src/Http/Concerns/ComposesSchemaValidation.php:124.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D14. Form modal Cancel** (an#1). `modalCancelActionLabel()/modalCancelAction(false)` reach only a confirmation.
 A. Draw v5's worded Cancel in every form modal footer, removable. Visible change to every form modal.
 B. Refuse both setters on a non confirmation modal (joins D4).
 Recommend A. Amends ADR-0087:33. vue3/src/components/OrielModal.vue:509; v5/actions/src/Concerns/CanOpenModal.php:538.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D15. downloads() on a toast** (an#16). A. Map each download to a link action within the action limit. B. Refuse on send(). Recommend A. src/Notifications/Notification.php:132, :344.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D16. A notification with no title** (an#17). A. Refuse in send()/sendToDatabase(), as the docs require. B. Make title nullable like v5 (body only toasts). Recommend A. src/Notifications/Notification.php:49; docs/notifications/overview.mdx:49.
-**Elected 2026-10-20: B (against the recommendation).**
+**Elected 2026-10-20: B (against the recommendation). Built 2026-10-20, see ADR-0146.**
 
 **D17. Render time Precognition middleware check** (ld#10 canonical with an#11). Free win 15 covers composing requests at request time only.
 A. Also check at render, for gating wizards, `steps()` actions and live() forms, via non binding route match and gathered middleware (precedent src/Page.php:1156). Catches hand written requests; middleware resolution is fiddly.
 B. Rely on free win 15 plus the Warnings.
 Recommend A.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D18. Form::fill()/model() before schema()** (fs#7 canonical with ff#11). A. Store and replay in schema(). B. Throw on a form with no children. C. Keep the ordering rule. Recommend A (additive). src/Schema/Components/Form.php:113, :536.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D19. Text::badge()** (ld#15). Sugar emitting the existing Badge > Text node; color and icon then mean the badge's. A. Add. B. Keep Badge::make(). Recommend A. v5/schemas/src/Components/Text.php:77.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D20. sortable(array)** (tc#11). v5 reverses the array relative to ORDER BY (ADR-0045:122). A. Written order, recorded divergence. B. v5's reversed order. Recommend A. src/Schema/Columns/Column.php:175; v5/tables/src/Columns/Concerns/CanBeSortable.php:21.
-**Elected 2026-10-20: B (against the recommendation).**
+**Elected 2026-10-20: B (against the recommendation). Built 2026-10-20, see ADR-0146.**
 
 **D21. configureUsing() registry scoped to the container** (adv#6). A. v5's singleton plus per request scoped clone (an Octane safe copy, not a bare `scoped`). B. Keep the static and the flush. Recommend A. Amends ADR-0013. src/Schema/ComponentConfiguration.php:17; v5/support/src/SupportServiceProvider.php:88.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D22. Manager query string identifier in kebab case** (res#8). A. BREAKING: default to `getSlug()`; multi word managers' URL state key moves. B. Keep camel and the mandatory override. Recommend A. src/Resources/RelationManagers/RelationManager.php:369; src/Schema/Components/Region.php:36.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D23. Child routes default to the parent's registered prefix** (res#13). A. BREAKING: read the parent's registered index route (registration order now matters). B. Additive: a declared `$routePrefix` on the parent that children read. C. Keep restating. Recommend B (one source of truth, no ordering trap). src/Resources/Resource.php:558; ADR-0139:47.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D24. Owner bound relation manager API** (res#9). A. `static::for($parent)` instance delegating to today's statics. B. Keep `($resource, $parent)` everywhere. Recommend A. src/Resources/RelationManagers/RelationManager.php:555, :1502.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D25. Relationship Repeater in Form::fillRelationships()/saveRelationships()** (fs#0, M). Today a resource page neither fills nor saves it and passes `tasks` as an attribute. A. Join both walks, save from validated rows, derive the `__key` rule. B. Refuse a relationship Repeater on resource pages. Recommend A. Amends ADR-0104. src/Schema/Components/Fields/Repeater.php:35; src/Schema/Components/Form.php:150, :264; src/Resources/Pages/EditRecord.php:87.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D26. Actions::make() button row** (an#5). A thin Flex whose children default to `grow(false)`, with `alignment()` and `fullWidth()`. A. Add. B. Keep per child grow(false). Recommend A. Amends ADR-0082:71, ADR-0083:124. v5/schemas/src/Components/Actions.php:50.
-**Elected 2026-10-20: A.**
+**Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 ### Round 3
 

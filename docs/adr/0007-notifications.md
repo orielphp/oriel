@@ -100,3 +100,7 @@ Live validation uses precognitive requests, which short circuit before the contr
 - Actions on a notification (buttons that trigger an effect), which wait for the actions and effects vocabulary that will reuse this channel.
 - Per notification presentation beyond status: custom icon, color, or position overrides on a single notification.
 - Table payloads, action effects, and TypeScript generation, which ADR-0002 had mapped to earlier numbers and which now follow this record and ADR-0006.
+
+## Amended by ADR-0146 (2026-10-20)
+
+`title` is no longer required and no longer always present. The review's D16 elected v5's shape: `title(?string)` defaults to null, a body only notification is allowed, and an unset title is omitted from the toast and from the stored payload, like `body`, `status` and `duration`. The renderer draws an untitled toast's body in the title line with no description beneath it. `id` is still always present. A reader of stored rows must allow for `title` being absent.

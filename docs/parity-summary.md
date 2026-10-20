@@ -64,7 +64,7 @@ _28 rows: 19 full, 0 partial, 0 missing, 1 rejected, 7 settled, 1 oriel-only._
 
 **Gap.** None on the rows.
 
-**Refused.** Action lifecycle hooks. Seven rows are `settled`: nested action parent data (a nested action reads, validates and fills its parent modal and takes its record as v5 hands it; a round trip needing a row beyond the nearest outer one answers nothing, and one defect is filed), the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (covered by `Flex`), and Import/Export (the export picker's select-all links are server closures).
+**Refused.** Action lifecycle hooks. Seven rows are `settled`: nested action parent data (a nested action reads, validates and fills its parent modal and takes its record as v5 hands it; a round trip needing a row beyond the nearest outer one answers nothing, and one defect is filed), the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (a `Flex` whose children default to `grow(false)`, with `fullWidth()`, and the hide-when-empty and label members left out), and Import/Export (the export picker's select-all links are server closures).
 
 ## Forms: fields
 

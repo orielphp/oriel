@@ -376,3 +376,7 @@ The rider the ADR-0104 session's open question 1 was answered with ("Save waits 
 ## Amended by ADR-0145 (2026-10-19)
 
 The claim at :178 that v5 has no relative path vocabulary was false: `$get('../x')` climbs one container per `../` and `$get('/x')` is absolute, as v5's `resolveRelativeStatePath()` does, and `$set` shares the resolver.
+
+## Amended by ADR-0146 (2026-10-20)
+
+The render time route refusal for the reactive endpoint (`assertReactiveEndpointIsRouted()`) has a sibling. A `live()` field, like a gating wizard, validates through Precognition, and a page now refuses to render when the form or action that posts it targets a route that neither runs `HandlePrecognitiveRequests` nor excludes it (the review's D17). Both checks share one route matcher (`matchRoute()`, which matches without binding and tries fallback routes last). The same scope limits apply: `Page::envelope()` called directly, the `actionScope` and `formScope` partials and a hand built envelope are not walked, and a composing request still refuses a Precognition request at request time (ADR-0145 free win 15).
