@@ -57,7 +57,14 @@ final class UnorderedList extends Component
      */
     public function columns(int|array $columns = 2): static
     {
-        return $this->propUnless('columns', GridVocabulary::normalizeColumns($columns), self::DEFAULT_COLUMNS);
+        $normalized = GridVocabulary::normalizeColumns($columns);
+
+        // The grid reads a bare number as lg, this list as every width, so an lg count stays keyed.
+        if (is_array($columns) && is_int($normalized) && isset($columns['lg'])) {
+            $normalized = ['lg' => $normalized];
+        }
+
+        return $this->propUnless('columns', $normalized, self::DEFAULT_COLUMNS);
     }
 
     /** Required by the trait; columns() above does not read it. */

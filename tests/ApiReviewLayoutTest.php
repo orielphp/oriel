@@ -54,6 +54,11 @@ it('lets columns(1) reach the wire, since the renderer draws two from sm when th
         ->and($props(UnorderedList::make([Text::make('x')])->columns(['md' => 2])))->toBe(['columns' => ['md' => 2]]);
 });
 
+it('keeps an lg only array keyed, since the list renderer reads a bare number as every width', function (): void {
+    expect(UnorderedList::make([Text::make('x')])->columns(['lg' => 3])->toNode()['props'])->toBe(['columns' => ['lg' => 3]])
+        ->and(UnorderedList::make([Text::make('x')])->columns(['default' => 1, 'lg' => 3])->toNode()['props'])->toBe(['columns' => ['lg' => 3]]);
+});
+
 it('omits the two column from sm default it is the same as, however it is spelled', function (): void {
     expect(UnorderedList::make([Text::make('x')])->toNode())->not->toHaveKey('props')
         ->and(UnorderedList::make([Text::make('x')])->columns(['sm' => 2])->toNode())->not->toHaveKey('props')
