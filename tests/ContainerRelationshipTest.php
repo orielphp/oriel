@@ -310,6 +310,91 @@ it('saves once for two containers sharing a relation, the first one\'s declarati
         ->and(CrTeam::query()->sole()->only(['name', 'slug']))->toBe(['name' => 'Platform', 'slug' => 'platform']);
 });
 
+it('reshapes the fill, the create and the update through the three hooks, each on its own path', function (): void {
+    $calls = [];
+    $team = function () use (&$calls): Section {
+        return Section::make('Team')
+            ->relationship('team')
+            ->mutateRelationshipDataBeforeFillUsing(fn (array $data): array => [...$data, 'name' => strtoupper((string) $data['name'])])
+            ->mutateRelationshipDataBeforeCreateUsing(function (array $data) use (&$calls): array {
+                $calls[] = 'create';
+
+                return [...$data, 'name' => $data['name'].' (new)'];
+            })
+            ->mutateRelationshipDataBeforeSaveUsing(function (array $data) use (&$calls): array {
+                $calls[] = 'save';
+
+                return [...$data, 'name' => $data['name'].' (saved)'];
+            })
+            ->schema([TextInput::make('name')]);
+    };
+
+    $member = CrMember::query()->create(['name' => 'Ada']);
+    Form::make('/m')->schema([$team()])->saveRelationships($member, ['team' => ['name' => 'Platform']]);
+
+    expect(CrTeam::query()->sole()->name)->toBe('Platform (new)')
+        ->and($calls)->toBe(['create']);
+
+    Form::make('/m')->schema([$team()])->saveRelationships($member->fresh(), ['team' => ['name' => 'Core']]);
+
+    $filled = Form::make('/m')->schema([$team()])->fillRelationships($member->fresh())->toNode();
+
+    expect(CrTeam::query()->sole()->name)->toBe('Core (saved)')
+        ->and($calls)->toBe(['create', 'save'])
+        ->and($filled['children'][0]['children'][0]['props']['default'])->toBe('CORE (SAVED)');
+});
+
+it('writes a key the hook adds although no field draws it, and hands the hook the parent as its record', function (): void {
+    Schema::table('cr_teams', function (Blueprint $table): void {
+        $table->string('slug')->nullable();
+    });
+    $member = CrMember::query()->create(['name' => 'Ada']);
+    $seen = null;
+
+    Form::make('/m')->schema([
+        Section::make('Team')
+            ->relationship('team')
+            ->mutateRelationshipDataBeforeCreateUsing(function (array $data, Model $record) use (&$seen): array {
+                $seen = $record;
+
+                return [...$data, 'slug' => 'platform'];
+            })
+            ->schema([TextInput::make('name')]),
+    ])->saveRelationships($member, ['team' => ['name' => 'Platform', 'slug' => 'forged']]);
+
+    // The posted slug no field draws is dropped; the hook's own slug is written.
+    expect(CrTeam::query()->sole()->only(['name', 'slug']))->toBe(['name' => 'Platform', 'slug' => 'platform'])
+        ->and($seen?->is($member))->toBeTrue();
+});
+
+it('runs the hooks of every container sharing a relation, in order', function (): void {
+    $member = CrMember::query()->create(['name' => 'Ada']);
+
+    Form::make('/m')->schema([
+        Section::make('Team')->relationship('team')
+            ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => [...$data, 'name' => $data['name'].' one'])
+            ->schema([TextInput::make('name')]),
+        Fieldset::make('More')->relationship('team')
+            ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => [...$data, 'name' => $data['name'].' two'])
+            ->schema([TextInput::make('name')]),
+    ])->saveRelationships($member, ['team' => ['name' => 'Platform']]);
+
+    expect(CrTeam::query()->sole()->name)->toBe('Platform one two');
+});
+
+it('refuses a hook that returns something other than the data array, and writes nothing', function (): void {
+    $member = CrMember::query()->create(['name' => 'Ada']);
+
+    expect(fn () => Form::make('/m')->schema([
+        Section::make('Team')->relationship('team')
+            ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): ?array => null)
+            ->schema([TextInput::make('name')]),
+    ])->saveRelationships($member, ['team' => ['name' => 'Platform']]))
+        ->toThrow(InvalidArgumentException::class, 'The mutateRelationshipDataBeforeCreateUsing() closure on Section must return the data array; it returned null.');
+
+    expect(CrTeam::query()->count())->toBe(0);
+});
+
 it('updates a MorphTo record, and creates one only with the related model it names', function (): void {
     $member = CrMember::query()->create(['name' => 'Ada']);
     $bare = Form::make('/m')->schema([Section::make('Sponsor')->relationship('sponsor')->schema([TextInput::make('name')])]);

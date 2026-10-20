@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Concerns\HasTriggerChrome;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Support\DropdownVocabulary;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
@@ -21,6 +22,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 final class ActionGroup extends Component
 {
     use HasLabel;
+    use HasTriggerChrome;
 
     /**
      * @var list<Action|ActionGroup>
@@ -46,7 +48,7 @@ final class ActionGroup extends Component
 
     private int|Closure|null $dropdownOffset = null;
 
-    private string|Closure|null $tooltip = null;
+    private bool $iconButton = false;
 
     private bool|Closure $buttonGroup = false;
 
@@ -158,9 +160,13 @@ final class ActionGroup extends Component
         return $offset;
     }
 
-    public function tooltip(string|Closure|null $tooltip): static
+    /**
+     * Draws a labelled trigger as an icon alone, the icon() or the ellipsis, with the label as its
+     * accessible name and default tooltip. A trigger with no label is one already.
+     */
+    public function iconButton(): static
     {
-        $this->tooltip = $tooltip;
+        $this->iconButton = true;
 
         return $this;
     }
@@ -237,13 +243,10 @@ final class ActionGroup extends Component
         return false;
     }
 
-    /**
-     * Refused: a group has no icon() to fall back on, so a hidden label would leave nothing to
-     * render.
-     */
+    /** Refused: iconButton() is the icon-only trigger, with its label kept as the accessible name. */
     public function hiddenLabel(bool|Closure $condition = true): static
     {
-        throw new InvalidArgumentException('hiddenLabel() has no renderer support on an action group: its trigger is drawn from label() and an action group has no icon() API either, so hiding the label would leave an invisible trigger. An icon surface on the action vocabulary has to land first.');
+        throw new InvalidArgumentException('hiddenLabel() is not supported on an action group. For an icon-only trigger call iconButton(), with icon() to replace the ellipsis: the label stays the accessible name.');
     }
 
     /**
@@ -294,11 +297,18 @@ final class ActionGroup extends Component
 
         $props += $this->dropdownGeometryProps($hasDropdown);
 
-        $tooltip = $this->evaluate($this->tooltip);
-
-        if (is_string($tooltip) && $tooltip !== '') {
-            $props['tooltip'] = $tooltip;
+        if (! $hasDropdown && ($this->declaresTriggerChrome() || $this->iconButton)) {
+            throw new InvalidArgumentException('A flattened action group draws no trigger, so its icon(), iconPosition(), iconButton(), size() and tooltip() would reach nothing. Drop dropdown(false), or drop them.');
         }
+
+        $labelled = is_string($props['label'] ?? null) && $props['label'] !== '';
+        $iconButton = $this->iconButton && $labelled;
+
+        if ($iconButton) {
+            $props['variant'] = 'iconButton';
+        }
+
+        $props += $this->triggerChromeProps(! $labelled || $iconButton);
 
         if ((bool) $this->evaluate($this->buttonGroup)) {
             $props['buttonGroup'] = true;

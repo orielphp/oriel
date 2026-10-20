@@ -11,8 +11,7 @@ use InvalidArgumentException;
 
 /**
  * One `<column> LIKE ? ESCAPE '!'` predicate, composed, as a named type for the reason
- * `AggregateExpression` and `SubqueryExpression` are: a bare `whereRaw($composed)` reads like
- * every other raw call.
+ * `AggregateExpression` is: a bare `whereRaw($composed)` reads like every other raw call.
  *
  * Only the column reaches the SQL, already wrapped by Laravel's `Grammar::wrap()` from an
  * author-declared key every caller has resolved. The reader's term is bound, never interpolated;

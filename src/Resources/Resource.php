@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Resources;
 
 use BackedEnum;
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Http\CreateOptionController;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -34,6 +36,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
@@ -52,6 +55,7 @@ use WeakMap;
 abstract class Resource
 {
     use Concerns\HasGlobalSearch;
+    use ResolvesChrome;
 
     /** @var class-string<Model>|null */
     protected static ?string $model = null;
@@ -374,13 +378,15 @@ abstract class Resource
     /**
      * Prepares an authored form for serialization: gives every relationship select the resource's
      * model, and injects the options route URL into every async-search select without an explicit
-     * optionsUrl. The Resource pages call this after form() returns.
+     * optionsUrl, and the same url, posted, into every select that creates options. The Resource
+     * pages call this after form() returns.
      */
     public static function prepareForm(Form $form): Form
     {
         return $form
             ->model(static::getModel())
-            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver($form->getRecord()));
+            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver($form->getRecord()))
+            ->prepareCreateOptionUrls(static::asyncOptionsUrlResolver($form->getRecord()));
     }
 
     /**
@@ -464,22 +470,34 @@ abstract class Resource
         return str_replace('__KEY__', PlaceholderScope::KEY_PLACEHOLDER, static::routeUrl($name, [...$parameters, 'record' => '__KEY__'], $parent));
     }
 
-    /** v5's DeleteAction pointed at this resource's destroy route, for the list table's rows. */
+    /**
+     * v5's DeleteAction pointed at this resource's destroy route, for the list table's rows. Each
+     * of the three is hidden on a row whose write the route would refuse, asked through
+     * canWrite() in the slot the preset leaves free.
+     */
     public static function deleteAction(): DeleteAction
     {
-        return DeleteAction::make()->action(static::rowRouteUrl('destroy'));
+        return DeleteAction::make()
+            ->action(static::rowRouteUrl('destroy'))
+            ->modalHeading(static::chrome('resources.delete_title', ['label' => static::getModelLabel()]))
+            ->modalSubmitActionLabel(static::chrome('actions.delete'))
+            ->visible(static fn (?Model $record): bool => $record === null || static::canWrite('delete', $record));
     }
 
     /** v5's RestoreAction pointed at this resource's restore route, for the list table's rows. */
     public static function restoreAction(): RestoreAction
     {
-        return RestoreAction::make()->action(static::rowRouteUrl('restore'));
+        return RestoreAction::make()
+            ->action(static::rowRouteUrl('restore'))
+            ->hidden(static fn (?Model $record): bool => $record !== null && ! static::canWrite('restore', $record));
     }
 
     /** v5's ForceDeleteAction pointed at this resource's forceDelete route, for the list table's rows. */
     public static function forceDeleteAction(): ForceDeleteAction
     {
-        return ForceDeleteAction::make()->action(static::rowRouteUrl('forceDelete'));
+        return ForceDeleteAction::make()
+            ->action(static::rowRouteUrl('forceDelete'))
+            ->hidden(static fn (?Model $record): bool => $record !== null && ! static::canWrite('forceDelete', $record));
     }
 
     /**
@@ -741,6 +759,10 @@ abstract class Resource
             // {record}/edit so the literal segment wins.
             Route::get('/options/{field}/{record?}', SelectOptionsController::class)->name("{$slug}.options")->defaults('resource', $resource);
 
+            // A select's create-option submit, beside its search: createOptionUsing(), or a
+            // relationship select's default create. The controller answers Precognition itself.
+            Route::post('/options/{field}/{record?}', CreateOptionController::class)->name("{$slug}.create-option")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+
             // An export action's submit, by the action's key: the list table's own route, so it
             // exports what that table draws.
             Route::post('/export/{action}', [$index, 'export'])->name("{$slug}.export")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
@@ -926,15 +948,33 @@ abstract class Resource
      * What every write handler calls. A nested resource's writes ask the parent's `update` first,
      * the owner first rule a relation manager's writes follow, through the parent resource's own
      * hook so an opt out there holds here, and then the child's own hook. The parent's ask sits
-     * outside authorizeMutation() so a child overriding that hook cannot drop it.
+     * outside authorizeMutation() so a child overriding that hook cannot drop it. Outside a route
+     * naming the parent, a record's own parent answers, as its urls are built.
      */
     public static function authorizeWrite(string $ability, ?Model $record = null): void
     {
         if (static::isNested()) {
-            static::getParentResource()::authorizeMutation('update', self::requireParentRecord('write'));
+            $parent = static::getParentRecord() ?? $record?->getRelationValue(static::getInverseRelationshipName());
+
+            static::getParentResource()::authorizeMutation('update', $parent instanceof Model ? $parent : self::requireParentRecord('write'));
         }
 
         static::authorizeMutation($ability, $record);
+    }
+
+    /**
+     * Whether authorizeWrite() lets the reader through, so an action Oriel builds is drawn only
+     * where its route would accept it.
+     */
+    public static function canWrite(string $ability, ?Model $record = null): bool
+    {
+        try {
+            static::authorizeWrite($ability, $record);
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

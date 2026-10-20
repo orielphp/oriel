@@ -61,7 +61,16 @@ ToggleColumn::make('is_featured')
     ->updateStateUsing('/projects/{key}/cell', 'patch')
 ```
 
-The closure resolves once, when the table serializes, so it cannot read the row.
+A closure that asks for `$record` is answered per row: only the rows it returns `true` for are locked, and `validateEdit()` refuses a write to one of them. A closure without `$record` resolves once for the whole column.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
+
+ToggleColumn::make('is_featured')
+    ->disabled(fn (Project $record): bool => $record->is_locked)
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
 
 ## Choosing between a toggle and a checkbox
 
@@ -459,11 +468,11 @@ class ProjectCellController extends Controller
 `validateEdit()` takes the column name, the posted value and the record you are about to write to, and returns the value to save. The record is required. It refuses, in this order:
 
 1. A column the table never declared.
-2. A declared column that is not editable, or is disabled.
+2. A declared column that is not editable, or is disabled for the whole column or for this row.
 3. For a select column, a value outside the options declared for that row.
 4. A value the column's rules reject.
 
-The first two refusals look identical to the caller, because both mean the column may not be written. Pass `null` for the record only when every editable select in the table has table-wide options or takes them from a relationship. A `disableOptionWhen()` closure makes a column per-row too. A per-row column reached with `null` throws, because falling back to a wider list would let a row accept another row's values.
+The first two refusals look identical to the caller, because both mean the column may not be written. Pass `null` for the record only when every editable select in the table has table-wide options or takes them from a relationship. A `disableOptionWhen()` closure makes a column per-row too, and so does a `disabled()` closure that asks for `$record`. A per-row column reached with `null` throws, because falling back to a wider list would let a row accept another row's values.
 
 Answer a successful edit with `200` and the column's re-serialized cell under `cell`, which is exactly what `completeEdit()` returns. It serializes the cell from the record after the after hook ran, so a hook that changed the record shows in the cell. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name, or by `column` when the column may not be written.
 
@@ -534,7 +543,7 @@ These apply to `ToggleColumn`, `CheckboxColumn`, `SelectColumn` and `TextInputCo
 
 - `updateStateUsing(string $url, string $method = 'post')` Route the edit posts to, with `post`, `put` or `patch`. The column is read-only without it.
 - `name(string|Closure $name)` Name of the hidden input a toggle or checkbox adds inside a form.
-- `disabled(Closure|bool $condition = true)` Block editing without hiding the value.
+- `disabled(Closure|bool $condition = true)` Block editing without hiding the value, per row when the closure asks for `$record`.
 - `rules(array|Closure $rules)` Validation rules, enforced by `validateEdit()`.
 - `validationMessages(array|Closure $messages)` Messages that replace the default ones.
 - `validationAttribute(string|Closure|null $label)` Name used in validation messages.

@@ -32,6 +32,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\ForceDeleteAction;
@@ -593,8 +594,8 @@ abstract class RelationManager
     /**
      * The search behind the manager's options route. A row action declared in table() answers as
      * a resource's row action does, visibility gate and all; otherwise the manager's form()
-     * answers, under Edit against a `row` resolved through the parent, else under Create. Null
-     * when nothing carries the field, so the route 404s.
+     * answers, under Edit against a `row` resolved through the parent, else under Create, then the
+     * table's filters. Null when nothing carries the field, so the route 404s.
      *
      * @return list<array{value: mixed, label: mixed}>|null
      */
@@ -614,7 +615,15 @@ abstract class RelationManager
         $form->record($child);
         $form->applyReactiveContext(ReactiveContext::recordOnly($child, $operation)->withRecord($child, static::getRelationship($parent)->getRelated()::class));
 
-        return ($form->findAsyncSelect($field) ?? $table->findAsyncSelect($field))?->searchResults($search);
+        $select = $form->findAsyncSelect($field) ?? $table->findAsyncSelect($field);
+
+        if ($select !== null) {
+            return $select->searchResults($search);
+        }
+
+        // The table's own filters, a lazy relationship filter or a searchable record picker, as
+        // the resource route consults them, against the rows' model.
+        return $table->findAsyncFilter($field)?->searchResults(static::getRelationship($parent)->getRelated(), $search);
     }
 
     /**
@@ -1455,17 +1464,53 @@ abstract class RelationManager
     }
 
     /**
-     * A write action, hidden once the manager is read only: the route refuses a write anyway, and
-     * a control that can only be refused should not be drawn.
+     * A write action, hidden where its route would refuse it, so a control that can only be refused
+     * is not drawn: a read only manager, an owner whose `update` the resource refuses, or, for an
+     * ability that names no row, the manager's own authorizeMutation(). A row ability is asked per
+     * row by the factory, through rowAllows() or rowRefuses().
      *
      * @template TAction of Component
      *
      * @param  TAction  $action
+     * @param  class-string<resource>  $resource
      * @return TAction
      */
-    private static function writeAction(Component $action): Component
+    private static function writeAction(Component $action, string $resource, Model $parent, ?string $ability = null): Component
     {
-        return static::isReadOnly() ? $action->hidden() : $action;
+        $refused = static::isReadOnly()
+            || ! $resource::canWrite('update', $parent)
+            || ($ability !== null && ! self::allowsMutation($parent, $ability));
+
+        return $refused ? $action->hidden() : $action;
+    }
+
+    /** @return Closure(?Model): bool */
+    private static function rowAllows(Model $parent, string $ability): Closure
+    {
+        return static fn (?Model $record): bool => $record === null || self::allowsMutation($parent, $ability, $record);
+    }
+
+    /**
+     * For a preset whose visible() slot already holds its own condition.
+     *
+     * @return Closure(?Model): bool
+     */
+    private static function rowRefuses(Model $parent, string $ability): Closure
+    {
+        $allows = self::rowAllows($parent, $ability);
+
+        return static fn (?Model $record): bool => ! $allows($record);
+    }
+
+    private static function allowsMutation(Model $parent, string $ability, ?Model $record = null): bool
+    {
+        try {
+            static::authorizeMutation($parent, $ability, $record);
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        return true;
     }
 
     /** The manager's title, v5's `getTitle()`: the declared one, else the relationship's headline. */
@@ -1564,7 +1609,7 @@ abstract class RelationManager
             ->modalSubmitActionLabel(static::chrome('resources.attach_submit'))
             ->schema([static::recordSelect($resource, $parent, $multiple), ...$pivotFields]);
 
-        return self::writeAction(self::withAnother($action, $another, 'attachAnother', 'resources.attach_another'));
+        return self::writeAction(self::withAnother($action, $another, 'attachAnother', 'resources.attach_another'), $resource, $parent, 'attach');
     }
 
     /**
@@ -1596,12 +1641,14 @@ abstract class RelationManager
         static::getPivotRelationship($parent, 'detachAction()');
 
         return self::writeAction(Action::make(static::chrome('resources.detach'))
+            ->key('detach')
             ->action(static::getUrl($resource, 'detach', $parent))
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(static::chrome('resources.detach_title', ['label' => static::getModelLabel()]))
-            ->modalSubmitActionLabel(static::chrome('resources.detach')));
+            ->modalSubmitActionLabel(static::chrome('resources.detach'))
+            ->visible(self::rowAllows($parent, 'detach')), $resource, $parent);
     }
 
     /**
@@ -1616,7 +1663,7 @@ abstract class RelationManager
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(static::chrome('resources.detach_selected'))
-            ->modalSubmitActionLabel(static::chrome('resources.detach')));
+            ->modalSubmitActionLabel(static::chrome('resources.detach')), $resource, $parent, 'detachAny');
     }
 
     /**
@@ -1635,7 +1682,7 @@ abstract class RelationManager
             ->modalSubmitActionLabel(static::chrome('resources.associate_submit'))
             ->schema([static::recordSelect($resource, $parent, $multiple)]);
 
-        return self::writeAction(self::withAnother($action, $another, 'associateAnother', 'resources.associate_another'));
+        return self::writeAction(self::withAnother($action, $another, 'associateAnother', 'resources.associate_another'), $resource, $parent, 'associate');
     }
 
     /**
@@ -1646,12 +1693,14 @@ abstract class RelationManager
         static::getForeignKeyRelationship($parent, 'dissociateAction()');
 
         return self::writeAction(Action::make(static::chrome('resources.dissociate'))
+            ->key('dissociate')
             ->action(static::getUrl($resource, 'dissociate', $parent))
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(static::chrome('resources.dissociate_title', ['label' => static::getModelLabel()]))
-            ->modalSubmitActionLabel(static::chrome('resources.dissociate')));
+            ->modalSubmitActionLabel(static::chrome('resources.dissociate'))
+            ->visible(self::rowAllows($parent, 'dissociate')), $resource, $parent);
     }
 
     /**
@@ -1666,7 +1715,77 @@ abstract class RelationManager
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(static::chrome('resources.dissociate_selected'))
-            ->modalSubmitActionLabel(static::chrome('resources.dissociate')));
+            ->modalSubmitActionLabel(static::chrome('resources.dissociate')), $resource, $parent, 'dissociateAny');
+    }
+
+    /**
+     * v5's CreateAction for a relation manager: a modal of the manager's form() under the create
+     * operation, posting to this parent's store route, with v5's second submit that keeps the modal
+     * open (`another: false` hides it, as `createAnother(false)` does).
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function createAction(string $resource, Model $parent, bool $another = true): Action
+    {
+        $action = Action::make(static::chrome('resources.create', ['label' => static::getModelLabel()]))
+            ->key('create')
+            ->action(static::getUrl($resource, 'store', $parent))
+            ->modalHeading(static::chrome('resources.create_title', ['label' => static::getModelLabel()]))
+            ->modalSubmitActionLabel(static::chrome('resources.create_submit'))
+            ->schema(self::modalSchema(Operation::Create, $parent, 'createAction()'));
+
+        return self::writeAction(self::withAnother($action, $another, 'createAnother', 'resources.create_another'), $resource, $parent, 'create');
+    }
+
+    /**
+     * v5's EditAction for a relation manager: a modal of the manager's form() under the edit
+     * operation, prefilled from the row and putting to this parent's update route.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function editAction(string $resource, Model $parent): Action
+    {
+        return self::writeAction(Action::make(static::chrome('resources.edit'))
+            ->key('edit')
+            ->action(static::getUrl($resource, 'update', $parent))
+            ->method('put')
+            ->modalHeading(static::chrome('resources.edit_title', ['label' => static::getModelLabel()]))
+            ->modalSubmitActionLabel(static::chrome('resources.save_submit'))
+            ->prefill()
+            ->schema(self::modalSchema(Operation::Edit, $parent, 'editAction()'))
+            ->visible(self::rowAllows($parent, 'update')), $resource, $parent);
+    }
+
+    /**
+     * v5's DeleteBulkAction pointed at this parent's bulk destroy route.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function deleteBulkAction(string $resource, Model $parent): BulkAction
+    {
+        // The route is a POST, where the preset sends DELETE.
+        return self::writeAction(DeleteBulkAction::make()
+            ->action(static::getUrl($resource, 'bulkDestroy', $parent))
+            ->method('post')
+            ->modalHeading(static::chrome('resources.delete_selected_title', ['label' => static::getPluralModelLabel()]))
+            ->modalSubmitActionLabel(static::chrome('actions.delete')), $resource, $parent, 'deleteAny');
+    }
+
+    /**
+     * The fields form() declares, built for the operation the modal's route validates under. A
+     * form() with none would make a modal that saves nothing, so it is refused.
+     *
+     * @return list<Component>
+     */
+    private static function modalSchema(Operation $operation, Model $parent, string $factory): array
+    {
+        $components = static::relationshipForm($operation, $parent)->getComponents();
+
+        if ($components === []) {
+            throw new LogicException(sprintf('%s::%s builds its modal from form(), which declares no fields. Declare them in form(), or build the action by hand.', static::class, $factory));
+        }
+
+        return $components;
     }
 
     /**
@@ -1676,7 +1795,11 @@ abstract class RelationManager
      */
     public static function deleteAction(string $resource, Model $parent): Action
     {
-        return self::writeAction(DeleteAction::make()->action(static::getUrl($resource, 'destroy', $parent)));
+        return self::writeAction(DeleteAction::make()
+            ->action(static::getUrl($resource, 'destroy', $parent))
+            ->modalHeading(static::chrome('resources.delete_title', ['label' => static::getModelLabel()]))
+            ->modalSubmitActionLabel(static::chrome('actions.delete'))
+            ->visible(self::rowAllows($parent, 'delete')), $resource, $parent);
     }
 
     /**
@@ -1688,7 +1811,7 @@ abstract class RelationManager
      */
     public static function restoreAction(string $resource, Model $parent): Action
     {
-        return self::writeAction(RestoreAction::make()->action(static::getUrl($resource, 'restore', $parent)));
+        return self::writeAction(RestoreAction::make()->action(static::getUrl($resource, 'restore', $parent))->hidden(self::rowRefuses($parent, 'restore')), $resource, $parent);
     }
 
     /**
@@ -1696,7 +1819,7 @@ abstract class RelationManager
      */
     public static function forceDeleteAction(string $resource, Model $parent): Action
     {
-        return self::writeAction(ForceDeleteAction::make()->action(static::getUrl($resource, 'forceDelete', $parent)));
+        return self::writeAction(ForceDeleteAction::make()->action(static::getUrl($resource, 'forceDelete', $parent))->hidden(self::rowRefuses($parent, 'forceDelete')), $resource, $parent);
     }
 
     /**
@@ -1704,7 +1827,7 @@ abstract class RelationManager
      */
     public static function restoreBulkAction(string $resource, Model $parent): BulkAction
     {
-        return self::writeAction(RestoreBulkAction::make()->action(static::getUrl($resource, 'bulkRestore', $parent)));
+        return self::writeAction(RestoreBulkAction::make()->action(static::getUrl($resource, 'bulkRestore', $parent)), $resource, $parent, 'restoreAny');
     }
 
     /**
@@ -1712,7 +1835,7 @@ abstract class RelationManager
      */
     public static function forceDeleteBulkAction(string $resource, Model $parent): BulkAction
     {
-        return self::writeAction(ForceDeleteBulkAction::make()->action(static::getUrl($resource, 'bulkForceDelete', $parent)));
+        return self::writeAction(ForceDeleteBulkAction::make()->action(static::getUrl($resource, 'bulkForceDelete', $parent)), $resource, $parent, 'forceDeleteAny');
     }
 
     /**

@@ -65,7 +65,7 @@ Table::make('projects')
 
 ## Adding header actions
 
-The view page's header row holds the heading with the actions beside it. Its default action is Edit, drawn only when the resource registers an edit page. Override `getHeaderActions()` on a page subclass to change them, and spread `parent::getHeaderActions()` to keep Edit.
+The view page's header row holds the heading with the actions beside it. Its default action is Edit, drawn only when the resource registers an edit page and the policy allows `update` on the record. Override `getHeaderActions()` on a page subclass to change them, and spread `parent::getHeaderActions()` to keep Edit.
 
 ```php app/Resources/Pages/ViewProject.php
 namespace App\Resources\Pages;

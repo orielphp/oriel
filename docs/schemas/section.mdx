@@ -137,21 +137,20 @@ The section's `columns()` governs the content only, so the aside never competes 
 
 Collapsing a section hides its footer along with its content. Put anything the reader needs to see while the section is shut in the description instead.
 
-### Aligning the footer
+### Adding footer actions
 
-The footer has no alignment option. Wrap the action in [a flex](/schemas/flex) and align that instead. Give the action `grow(false)`: a flex item fills the free space by default, so a lone action would stretch across the row and leave `alignment()` nothing to move.
+You may place actions in the footer using `footerActions()`, and align them using `footerActionsAlignment()`, which takes `start` (the default), `center`, `end` or `between`, or the `Alignment` enum. Each action keeps its own width, so the alignment has room to move it. `footerActions()` writes the footer, so calling it and `footer()` keeps the last call.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
-use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Enums\Alignment;
 
 Section::make('API access')
-    ->footer([
-        Flex::make([
-            Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger')->grow(false),
-        ])->alignment('end'),
+    ->footerActions([
+        Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger'),
     ])
+    ->footerActionsAlignment(Alignment::End)
     ->schema([
         // ...
     ])
@@ -195,7 +194,6 @@ The icon, header actions, collapse button and footer combine on one section:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
-use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
@@ -210,11 +208,10 @@ Section::make('Delivery')
     ->schema([
         Text::make('Ships on Tuesday, arrives on Thursday.'),
     ])
-    ->footer([
-        Flex::make([
-            Action::make('Cancel delivery')->url('/deliveries/cancel')->grow(false),
-        ])->alignment('end'),
+    ->footerActions([
+        Action::make('Cancel delivery')->url('/deliveries/cancel'),
     ])
+    ->footerActionsAlignment('end')
 ```
 
 <Frame>
@@ -307,6 +304,8 @@ The key is read from the heading once, when `deferLoading()` or `heading()` is c
 - `collapsed(bool|Closure $condition = true)` Start folded; implies `collapsible()`.
 - `persistCollapsed(bool|Closure $condition = true)` Remember the reader's choice in their browser; implies `collapsible()`.
 - `footer(array $components)` Components below the content.
+- `footerActions(array $actions)` Actions in a row below the content. Each call adds to the row.
+- `footerActionsAlignment(Alignment|string|Closure|null $alignment)` Where the footer actions sit: `start` by default, `center`, `end` or `between`.
 - `aside(array $components)` Components beside the content.
 - `headerActions(array $components)` Components at the end of the header row.
 - `afterHeader(array $components)` Alias of `headerActions()`.

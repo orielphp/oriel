@@ -244,7 +244,7 @@ Table::make('users')
     ])
 ```
 
-On a resource you need nothing else, because the resource supplies the endpoint. Anywhere else, give the filter an `optionsUrl()`, or serialization throws an `InvalidArgumentException`. `optionsLimit()` caps the number of results in one search page, and defaults to 50.
+On a resource or a page registered through `Page::route()` you need nothing else, because it supplies the endpoint. Anywhere else, give the filter an `optionsUrl()`, or serialization throws an `InvalidArgumentException`. `optionsLimit()` caps the number of results in one search page, and defaults to 50.
 
 An applied value still reads by name: the chip says `Team: Platform` rather than `Team: 4`, and reopening the panel shows which option is selected.
 
@@ -351,6 +351,29 @@ Table::make('users')
   <img className="block dark:hidden" src="/images/tables/filters/overview/panel.png" alt="Open filters panel listing a Role checkbox group, a Verified select, a Recent signups switch and two Team comboboxes" />
   <img className="hidden dark:block" src="/images/tables/filters/overview/panel-dark.png" alt="Open filters panel listing a Role checkbox group, a Verified select, a Recent signups switch and two Team comboboxes" />
 </Frame>
+
+## Hiding a filter
+
+`hidden()` and `visible()` take a filter off the table for the current request, so a filter only some readers should see needs no array splicing. A hidden filter draws no control, applies nothing, and its URL parameter is ignored like any undeclared one. Each takes a boolean or a closure, and `hidden()` wins when both are set.
+
+```php
+use Illuminate\Http\Request;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('tenant')
+    ->relationship('tenant', 'name')
+    ->visible(fn (Request $request): bool => (bool) $request->user()?->is_admin)
+```
+
+## Setting a default for every filter
+
+`configureUsing()` sets a default for every filter of a type you create, as on every Oriel builder. Register it in a service provider; a setter chained after `make()` still wins. `BaseFilter::configureUsing()` reaches every filter type.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::configureUsing(fn (SelectFilter $filter) => $filter->searchable());
+```
 
 ## Adding a form to a filter
 
@@ -566,6 +589,11 @@ Filter::make('recent')
 - `schema(array $components)` Replaces the control with a form (`Filter` only).
 - `indicator(Indicator|Closure|string|null $indicator)` Sets the chip's prefix or the whole chip.
 - `indicateUsing(?Closure $callback)` Replaces the filter's chips.
+- `hidden(bool|Closure $condition = true)` Takes the filter off the table for this request.
+- `visible(bool|Closure $condition = true)` The inverse of `hidden()`.
+- `columnSpan(int|string|array|Closure|null $span)` Sets how many columns of the filter form the filter spans.
+- `columnSpanFull()` Spans the whole row of the filter form.
+- `configureUsing(Closure $callback)` Registers a default applied to every new filter of the type.
 
 ### SelectFilter
 

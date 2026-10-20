@@ -91,9 +91,9 @@ class ListRecords extends Page
     {
         $resource = $this->resource($this->request());
 
-        // Only when the resource declares a create page: an index-only resource has nothing to
-        // link, and getUrl('create') throws on an undeclared page.
-        if (! $resource::hasPage('create')) {
+        // Only when the resource declares a create page, since getUrl('create') throws on an
+        // undeclared one, and only for a reader the store route would let create.
+        if (! $resource::hasPage('create') || ! $resource::canWrite('create')) {
             return [];
         }
 

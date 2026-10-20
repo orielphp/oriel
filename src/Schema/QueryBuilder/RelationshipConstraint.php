@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
  * A relation rather than a column, and v5's questions about one: how many related rows there are,
@@ -50,6 +51,20 @@ final class RelationshipConstraint extends Constraint
 
     /** @var array<array-key, mixed> */
     private array $options = [];
+
+    private bool $searchable = false;
+
+    private bool $preload = false;
+
+    private ?string $optionsUrl = null;
+
+    /**
+     * The labels of the keys the boundary resolved this request, so a picked record past the
+     * preloaded page (or any record under a lazy picker) still reads by its title.
+     *
+     * @var array<array-key, mixed>
+     */
+    private array $resolvedLabels = [];
 
     protected function namesAPath(): bool
     {
@@ -139,6 +154,68 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
+     * The picker fetches as the reader types, v5's `IsRelatedToOperator::searchable()`, so records
+     * past optionsLimit() are reachable. Searched through the shared OptionSearch compiler on the
+     * title attribute, inside modifyOptionsQueryUsing(). Without preload() nothing is listed until
+     * the reader types, as in v5.
+     */
+    public function searchable(bool $condition = true): static
+    {
+        $this->searchable = $condition;
+
+        return $this;
+    }
+
+    /** Embeds the first optionsLimit() records in a searchable picker, v5's `preload()`. */
+    public function preload(bool $condition = true): static
+    {
+        $this->preload = $condition;
+
+        return $this;
+    }
+
+    /** Whether the picker is served by the options route; the table injects its url. */
+    public function hasAsyncSearch(): bool
+    {
+        return $this->searchable && $this->isSelectable();
+    }
+
+    public function injectOptionsUrl(string $url): void
+    {
+        $this->optionsUrl ??= $url;
+    }
+
+    /**
+     * The options route's answer: the scoped related query narrowed by the term on the title
+     * attribute, ordered by it and capped at optionsLimit(), in the pairs encoding.
+     *
+     * @return list<array{value: string, label: mixed}>
+     */
+    public function searchResults(Model $model, string $search): array
+    {
+        $this->bindRelation($model);
+
+        $title = $this->titleAttribute;
+        assert(is_string($title));
+
+        $query = OptionSearch::apply(
+            $this->scopedRelatedQuery(),
+            [$title],
+            $search,
+            sprintf('title attribute of the relationship constraint "%s"', $this->name()),
+        );
+
+        $pairs = [];
+
+        foreach ($query->orderBy($title)->limit($this->optionsLimit)->get() as $record) {
+            $key = $record->getKey();
+            $pairs[] = ['value' => is_scalar($key) ? (string) $key : '', 'label' => $record->getAttribute($title)];
+        }
+
+        return $pairs;
+    }
+
+    /**
      * Narrows the records the picker offers and the set a submitted key may name, v5's
      * `modifyRelationshipQueryUsing`. One closure for both: a scope that shaped only the options
      * would be a suggestion the boundary ignored.
@@ -164,6 +241,12 @@ final class RelationshipConstraint extends Constraint
      */
     public function bindModel(Model $model): void
     {
+        $this->bindRelation($model);
+        $this->options = $this->isSelectable() && (! $this->searchable || $this->preload) ? $this->resolveOptions() : [];
+    }
+
+    private function bindRelation(Model $model): void
+    {
         $record = $model;
         $relation = null;
 
@@ -178,7 +261,6 @@ final class RelationshipConstraint extends Constraint
         }
 
         $this->relation = $relation;
-        $this->options = $this->isSelectable() ? $this->resolveOptions() : [];
     }
 
     /**
@@ -240,15 +322,22 @@ final class RelationshipConstraint extends Constraint
         $query = $this->scopedRelatedQuery();
 
         // Compared as strings, since a query string carries every key as one, then answered with
-        // the declared value so the query binds the model's key type.
+        // the declared value so the query binds the model's key type. A selectable picker keeps
+        // each title, so the node can label what was picked.
         $found = [];
 
-        foreach ($query->whereKey($keys)->pluck($query->getModel()->getKeyName())->all() as $candidate) {
+        foreach ($query->whereKey($keys)->get() as $record) {
+            $candidate = $record->getKey();
+
             if (! is_string($candidate) && ! is_int($candidate) && ! is_float($candidate)) {
                 continue;
             }
 
             $found[(string) $candidate] = $candidate;
+
+            if ($this->titleAttribute !== null && ! is_float($candidate)) {
+                $this->resolvedLabels[$candidate] = $record->getAttribute($this->titleAttribute);
+            }
         }
 
         $resolved = [];
@@ -375,7 +464,25 @@ final class RelationshipConstraint extends Constraint
                 static function (Constraint $constraint) use ($multiple, $name): Select {
                     assert($constraint instanceof self);
 
-                    $select = Select::make($name)->options($constraint->pickerOptions())->required();
+                    $select = Select::make($name)->required();
+
+                    // String values, as the client's rule draft holds every setting as a string, so
+                    // an integer key would never match its own option and read as the bare key.
+                    $options = [];
+
+                    foreach ($constraint->pickerOptions() as $key => $label) {
+                        $options[] = ['value' => (string) $key, 'label' => $label];
+                    }
+
+                    // A lazy picker lists nothing until the reader types, so an empty page is not
+                    // drawn as "no records".
+                    if ($constraint->hasAsyncSearch()) {
+                        $select = $select->searchable()->optionsUrl($constraint->searchUrl());
+                    }
+
+                    if ($options !== [] || ! $constraint->hasAsyncSearch()) {
+                        $select = $select->options($options);
+                    }
 
                     return $multiple ? $select->multiple() : $select;
                 },
@@ -394,11 +501,23 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
+     * The preloaded page plus the labels of the keys this request resolved, so a picked record the
+     * page does not hold still reads by its title.
+     *
      * @return array<array-key, mixed>
      */
     public function pickerOptions(): array
     {
-        return $this->options;
+        return $this->options + $this->resolvedLabels;
+    }
+
+    public function searchUrl(): string
+    {
+        if ($this->optionsUrl === null) {
+            throw new InvalidArgumentException(sprintf('The relationship constraint "%s" has a searchable() picker, which fetches its records from the options route, and none was injected. Put the table on a resource or a page registered through Page::route(), whose options route serves the search, or drop searchable().', $this->name()));
+        }
+
+        return $this->optionsUrl;
     }
 
     /**
@@ -423,6 +542,14 @@ final class RelationshipConstraint extends Constraint
     {
         if ($this->relation === null) {
             throw new LogicException(sprintf('The relationship constraint "%s" serialized before it was bound to a model.', $this->name()));
+        }
+
+        if ($this->searchable && ! $this->isSelectable()) {
+            throw new InvalidArgumentException(sprintf('The relationship constraint "%s" declares searchable() without selectable(), so there is no picker to search. Call selectable() with the title attribute, or drop searchable().', $this->name()));
+        }
+
+        if ($this->preload && ! $this->searchable) {
+            throw new InvalidArgumentException(sprintf('The relationship constraint "%s" declares preload() without searchable(): a picker that cannot search already lists its records. Add searchable(), or drop preload().', $this->name()));
         }
 
         return parent::toArray();

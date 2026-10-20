@@ -43,6 +43,12 @@ trait EntanglesStateWithSingularRelationship
     /** @var class-string<Model>|Closure|null */
     private string|Closure|null $relatedModel = null;
 
+    private ?Closure $mutateRelationshipDataBeforeFillUsing = null;
+
+    private ?Closure $mutateRelationshipDataBeforeCreateUsing = null;
+
+    private ?Closure $mutateRelationshipDataBeforeSaveUsing = null;
+
     /**
      * @param  class-string<Model>|Closure|null  $relatedModel  the class a MorphTo creates, since the relation alone cannot say
      */
@@ -139,7 +145,7 @@ trait EntanglesStateWithSingularRelationship
             return [];
         }
 
-        $attributes = $record->attributesToArray();
+        $attributes = $this->mutateRelationshipData($this->mutateRelationshipDataBeforeFillUsing, $record->attributesToArray(), 'mutateRelationshipDataBeforeFillUsing');
         $prefix = strlen((string) $this->relationshipName) + 1;
         $state = [];
 
@@ -160,12 +166,16 @@ trait EntanglesStateWithSingularRelationship
      * BelongsTo's, whose record other parents may point at.
      *
      * A null state is a container the submit did not carry (hidden, and a hidden field is never
-     * posted): nothing is read or written, v5's hidden skip.
+     * posted): nothing is read or written, v5's hidden skip. The hooks of every container sharing
+     * the relation run in turn, as v5's do; this container's alone when none is named.
      *
      * @param  array<string, mixed>|null  $state
+     * @param  list<CanEntangleWithSingularRelationships>  $sharing
      */
-    public function saveRelationship(Model $parent, ?array $state): ?Model
+    public function saveRelationship(Model $parent, ?array $state, array $sharing = []): ?Model
     {
+        $sharing = $sharing === [] ? [$this] : $sharing;
+
         $relation = $this->singularRelation($parent);
         $record = $this->getRelatedRecord($parent);
 
@@ -192,6 +202,10 @@ trait EntanglesStateWithSingularRelationship
         }
 
         if ($record !== null) {
+            foreach ($sharing as $container) {
+                $state = $container->mutateRelationshipDataBeforeSave($state, $parent);
+            }
+
             $record->fill($state)->save();
 
             return $record;
@@ -203,6 +217,10 @@ trait EntanglesStateWithSingularRelationship
         // (`forms/docs/01-overview.md`).
         if (! is_string($class)) {
             return null;
+        }
+
+        foreach ($sharing as $container) {
+            $state = $container->mutateRelationshipDataBeforeCreate($state, $parent);
         }
 
         /** @var Model $record */
@@ -223,6 +241,75 @@ trait EntanglesStateWithSingularRelationship
         $relation->save($record);
 
         return $record;
+    }
+
+    /**
+     * The related record's attributes as `$data`, before they fill the fields.
+     */
+    public function mutateRelationshipDataBeforeFillUsing(?Closure $callback): static
+    {
+        $this->mutateRelationshipDataBeforeFillUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * The state as `$data`, before a new related record is created from it; what it returns is
+     * written, keys no field draws included.
+     */
+    public function mutateRelationshipDataBeforeCreateUsing(?Closure $callback): static
+    {
+        $this->mutateRelationshipDataBeforeCreateUsing = $callback;
+
+        return $this;
+    }
+
+    /** As mutateRelationshipDataBeforeCreateUsing(), before an existing related record is updated. */
+    public function mutateRelationshipDataBeforeSaveUsing(?Closure $callback): static
+    {
+        $this->mutateRelationshipDataBeforeSaveUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function mutateRelationshipDataBeforeCreate(array $data, Model $parent): array
+    {
+        return $this->mutateRelationshipData($this->mutateRelationshipDataBeforeCreateUsing, $data, 'mutateRelationshipDataBeforeCreateUsing', $parent);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function mutateRelationshipDataBeforeSave(array $data, Model $parent): array
+    {
+        return $this->mutateRelationshipData($this->mutateRelationshipDataBeforeSaveUsing, $data, 'mutateRelationshipDataBeforeSaveUsing', $parent);
+    }
+
+    /**
+     * The closure's record is the parent, as the condition's is; a fill reads it from the form.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function mutateRelationshipData(?Closure $hook, array $data, string $setter, ?Model $parent = null): array
+    {
+        if ($hook === null) {
+            return $data;
+        }
+
+        $result = $this->evaluate($hook, ['data' => $data, ...($parent !== null ? ['record' => $parent] : [])]);
+
+        if (! is_array($result)) {
+            throw new InvalidArgumentException(sprintf('The %s() closure on %s must return the data array; it returned %s.', $setter, class_basename(static::class), get_debug_type($result)));
+        }
+
+        /** @var array<string, mixed> $result */
+        return $result;
     }
 
     /**

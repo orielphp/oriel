@@ -49,9 +49,8 @@ final class DeferredRegion
 
     /**
      * Switches this region to v5's trigger: the content is fetched when the region scrolls into
-     * view rather than right after the page paints. The two are not interchangeable: a `Visible`
-     * region rides `Inertia::optional()`, which is not `Rescuable`, so a failure inside it is
-     * Inertia's page-level dialog rather than the contained, retryable error a `Load` region gets.
+     * view rather than right after the page paints. A failure is contained and retryable under
+     * either trigger.
      */
     public function whenVisible(bool $condition = true): self
     {

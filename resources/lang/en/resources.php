@@ -9,10 +9,14 @@ return [
     'view_title' => 'View :label',
     'edit' => 'Edit',
     'create_submit' => 'Create',
+    'create_another' => 'Create & create another',
     'save_submit' => 'Save changes',
     'created' => 'Created',
     'saved' => 'Saved',
     'deleted' => 'Deleted',
+    // v5's delete modal headings; :label is the model label, singular and plural.
+    'delete_title' => 'Delete :label',
+    'delete_selected_title' => 'Delete selected :label',
     // v5 words these on the action rather than the page, in filament-actions::restore and
     // ::force-delete; the sense is the same and the placement follows Oriel's existing 'deleted'
     // key rather than v5's.

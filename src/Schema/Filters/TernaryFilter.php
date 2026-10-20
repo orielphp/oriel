@@ -241,6 +241,6 @@ final class TernaryFilter extends BaseFilter
             'placeholder' => $this->labelOr($this->placeholder, 'tables.ternary_placeholder'),
         ];
 
-        return $this->withDefaultMarker($wire);
+        return $this->withSharedWire($wire);
     }
 }

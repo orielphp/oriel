@@ -10,19 +10,33 @@ use App\Models\Project;
 use App\Models\Task;
 use Illuminate\Support\Carbon;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Chart;
-use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Grid;
-use Oriel\Oriel\Schema\Components\Heading;
-use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Stat;
-use Oriel\Oriel\Schema\Components\Text;
 
 class DashboardPage extends Page
 {
+    use InteractsWithHeader;
+
     protected static ?string $title = 'Dashboard';
+
+    public function getSubheading(): ?string
+    {
+        return 'Everything your team is working on.';
+    }
+
+    /**
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('View projects')->url('/projects'),
+        ];
+    }
 
     /**
      * @return array<Component>
@@ -31,17 +45,7 @@ class DashboardPage extends Page
     {
         $months = collect(range(5, 0))->map(fn (int $ago): Carbon => Carbon::today()->subMonths($ago)->startOfMonth());
 
-        return [
-            Flex::make([
-                Stack::make()->gap(2)->schema([
-                    Heading::make('Dashboard')->level(1),
-                    Text::make('Everything your team is working on.')->color('gray')->size('lg'),
-                ]),
-                Flex::make([
-                    Action::make('View projects')->url('/projects'),
-                ])->grow(false),
-            ])->from('sm'),
-
+        return $this->withHeader([
             Grid::make(3)->schema([
                 Stat::make('Projects', Project::query()->count())
                     ->description('Every project in the workspace')
@@ -66,7 +70,7 @@ class DashboardPage extends Page
                     ->whereBetween('created_at', [$month, $month->copy()->endOfMonth()])
                     ->count())->all())
                 ->maxHeight('14rem'),
-        ];
+        ]);
     }
 
     /**
@@ -108,7 +112,7 @@ Route::get('/dashboard', DashboardPage::class)->name('dashboard');
 
 ## Adding header actions
 
-A page has no header of its own. The row at the top of `content()` above holds the heading and its actions, side by side from the `sm` breakpoint up. Any [action](/actions/overview) works there, including one that opens a modal. [Pages](/pages/overview#composing-a-page-header) explains the row.
+The `InteractsWithHeader` trait draws the heading, the subheading and the actions from `getHeaderActions()` above the body `withHeader()` wraps, side by side from the `sm` breakpoint up. Any [action](/actions/overview) works there, including one that opens a modal. [Pages](/pages/overview#composing-a-page-header) lists the other hooks, including the widget bands.
 
 ## Laying out the grid
 

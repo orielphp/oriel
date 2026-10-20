@@ -57,7 +57,7 @@ A renderer ignores what it does not recognise, and for a few names that silence 
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 40 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 42 names.
 
 Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the six table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions` and `_label`), since the cell would overwrite the row's own value.
 
@@ -79,6 +79,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `envelope` | page prop | The built envelope. |
 | `title` | page prop | The page title. |
 | `regions` | page prop | Declared regions, addressed as `regions.<name>`. |
+| `_oriel` | `regions` page prop | Always `true`, so the map stays an object when a reload's only region failed. |
 | `actionScope` | page prop | A modal's re-evaluation answer. |
 | `formScope` | page prop | A page form's re-evaluation answer. |
 | `withheld` | node prop | The trigger a deferred node's follow up waits for. |
@@ -101,6 +102,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `updated` | re-evaluation payload | The field that just changed. |
 | `X-Oriel-Loaded` | request header | The deferred nodes the renderer has loaded. |
 | `_oriel/reactive` | URL path segment | The page's re-evaluation endpoint. |
+| `_oriel/options` | URL path segment | The page's options endpoint, which answers an async select or filter's search. |
 | `__key` | repeater item state | The item's record key. |
 | `data` | builder item state | A block's own fields, beside its `type`. |
 

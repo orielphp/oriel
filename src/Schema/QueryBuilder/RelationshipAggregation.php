@@ -4,22 +4,24 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\QueryBuilder;
 
+use Closure;
+use Illuminate\Contracts\Database\Query\Expression;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Grammar;
 use LogicException;
 use Oriel\Oriel\Schema\Support\AggregateExpression;
-use Oriel\Oriel\Schema\Support\SubqueryExpression;
 
 /**
  * The correlated sub-select a relationship-qualified number rule compares against, v5's
  * `CanAggregateRelationships::applyAggregateComparison()` with two narrower departures.
  *
- * v5 builds the comparison by hand with `whereRaw("({$subQuery->toSql()}) {$operator} ?",
- * [...bindings, $value])`. Laravel's `Query\Builder::where()` routes a queryable column with a
- * non-null operator through `createSub()`, carrying the bindings itself, so no SQL string is
- * concatenated here.
+ * The comparison is v5's `whereRaw("({$subQuery->toSql()}) {$operator} ?", [...bindings,
+ * $value])`, so a relationship() scope's bindings travel with the sub-select; the operator is
+ * checked against the fixed list the number operators use.
  *
  * v5 also casts the aggregate per driver (`real`, `numeric`, `decimal(10,2)`). Dropped: the
  * comparison binds a number, and every supported driver compares an aggregate to a bound number
@@ -33,18 +35,21 @@ final readonly class RelationshipAggregation
 {
     /**
      * @param  Relation<covariant Model, covariant Model, mixed>  $relation
+     * @param  Closure(Builder<covariant Model>): Builder<covariant Model>|null  $scope  the constraint's relationship() closure
      */
     private function __construct(
         private Relation $relation,
         private string $column,
+        private ?Closure $scope,
     ) {}
 
     /**
      * @param  Relation<covariant Model, covariant Model, mixed>  $relation
+     * @param  Closure(Builder<covariant Model>): Builder<covariant Model>|null  $scope
      */
-    public static function make(Relation $relation, string $column): self
+    public static function make(Relation $relation, string $column, ?Closure $scope = null): self
     {
-        return new self($relation, $column);
+        return new self($relation, $column, $scope);
     }
 
     /**
@@ -59,12 +64,50 @@ final readonly class RelationshipAggregation
         return $relation instanceof HasOneOrMany || $relation instanceof BelongsToMany;
     }
 
+    /** The comparisons NumberConstraint's operators compile to. */
+    private const array COMPARISONS = ['>=', '<', '<=', '>', '=', '!='];
+
     /**
-     * The scalar sub-select, correlated to the outer row, as an Expression the outer `where` can
-     * hold. The aggregate function is composed through AggregateExpression, so the identifier
-     * guard protecting the summary selects protects this one too.
+     * Compares the aggregate to a bound number, v5's shape: the composed sub-select in parentheses,
+     * its bindings (a relationship() scope's) ahead of the number. Only this package's own SQL and
+     * a comparison from the fixed list reach the string; every value is bound.
+     *
+     * @template TQuery of Builder<covariant Model>
+     *
+     * @param  TQuery  $query
+     * @return TQuery
      */
-    public function expression(Aggregate $aggregate): SubqueryExpression
+    public function compare(Builder $query, Aggregate $aggregate, string $comparison, int|float $number): Builder
+    {
+        if (! in_array($comparison, self::COMPARISONS, true)) {
+            throw new LogicException(sprintf('An aggregate compares with one of %s, not "%s".', implode(' ', self::COMPARISONS), $comparison));
+        }
+
+        $subquery = $this->subquery($aggregate);
+
+        // Named as an Expression rather than a bare raw string; it may hold the scope's
+        // placeholders, because their bindings travel beside it.
+        $sql = new readonly class('('.$subquery->toSql().') '.$comparison.' ?') implements Expression
+        {
+            public function __construct(private string $sql) {}
+
+            public function getValue(Grammar $grammar): string
+            {
+                return $this->sql;
+            }
+        };
+
+        return $query->whereRaw($sql, [...$subquery->getBindings(), $number]);
+    }
+
+    /**
+     * The scalar sub-select, correlated to the outer row. The aggregate function is composed
+     * through AggregateExpression, so the identifier guard protecting the summary selects protects
+     * this one too.
+     *
+     * @return Builder<covariant Model>
+     */
+    private function subquery(Aggregate $aggregate): Builder
     {
         $function = $aggregate->sqlFunction();
 
@@ -74,6 +117,10 @@ final readonly class RelationshipAggregation
 
         $related = $this->relation->getRelated();
         $query = $related->newQuery();
+
+        if ($this->scope !== null) {
+            $query = ($this->scope)($query);
+        }
 
         $select = AggregateExpression::scalar(
             $query->getQuery()->getGrammar(),
@@ -96,7 +143,7 @@ final readonly class RelationshipAggregation
                     $this->relation->getQualifiedParentKeyName(),
                 );
 
-            return SubqueryExpression::make($query);
+            return $query;
         }
 
         // supports() already passed at bind time; this restates it for the call below that only a
@@ -111,6 +158,6 @@ final readonly class RelationshipAggregation
             $this->relation->getQualifiedParentKeyName(),
         );
 
-        return SubqueryExpression::make($query);
+        return $query;
     }
 }

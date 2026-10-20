@@ -73,10 +73,11 @@ it('lets the last of the two after-header setters win, as v5s own setUp does', f
 });
 
 /**
- * v5's `footerActions()` plus `footerActionsAlignment()` is Oriel's shipped
- * `footer()` holding an aligned Flex, which is why no such setter exists. The
- * assertion is the composition; the control beside it is the bare footer, so a
- * green here cannot mean the slot is simply swallowing whatever it is handed.
+ * The composition `footerActions()` plus `footerActionsAlignment()` emits (see
+ * ApiReviewPagesTest), still open to an author: `footer()` holding an aligned
+ * Flex. The assertion is the composition; the control beside it is the bare
+ * footer, so a green here cannot mean the slot is simply swallowing whatever it
+ * is handed.
  */
 it('expresses v5s footer actions as an aligned flex inside the shipped footer', function () {
     $aligned = Section::make('Delivery')

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -346,6 +347,98 @@ it('deletes through the relation, so another parent\'s identical row survives', 
     expect($ours->tasks()->count())->toBe(0)
         ->and($theirs->tasks()->count())->toBe(1)
         ->and($foreign->fresh())->not->toBeNull();
+});
+
+// ---------------------------------------------------------------------------
+// The scope: modifyQueryUsing narrows the fill, the claims and the delete alike
+// ---------------------------------------------------------------------------
+
+function rrScopedRepeater(): Repeater
+{
+    return Repeater::make('tasks')
+        ->schema([TextInput::make('title')])
+        ->relationship(modifyQueryUsing: fn (Builder $query) => $query->where('position', '<', 30))
+        ->orderColumn('position');
+}
+
+it('defaults the relation name to the field name, as v5 does', function (): void {
+    [$ours] = rrSeed();
+
+    expect(Repeater::make('tasks')->schema([TextInput::make('title')])->relationship()->getRelationshipName())->toBe('tasks')
+        ->and(Repeater::make('tasks')->schema([TextInput::make('title')])->relationship()->relatedRecords($ours)->pluck('title')->all())
+        ->toBe(['Alpha', 'Beta', 'Gamma']);
+});
+
+it('fills only the records the scope returns, in order', function (): void {
+    [$ours] = rrSeed();
+
+    expect(rrScopedRepeater()->relatedRecords($ours)->pluck('title')->all())->toBe(['Alpha', 'Beta'])
+        ->and(array_column(rrScopedRepeater()->stateFromRelationship($ours), 'title'))->toBe(['Alpha', 'Beta']);
+});
+
+it('keeps a record the scope hides when the save deletes the absent', function (): void {
+    [$ours, , $a, $b, $c] = rrSeed();
+
+    $repeater = rrScopedRepeater();
+    $repeater->saveRelationship($ours, $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+    ]), $ours));
+
+    // The hidden Gamma survives; Beta, shown and dropped, is deleted (the positive control).
+    expect($c->fresh())->not->toBeNull()
+        ->and($b->fresh())->toBeNull()
+        ->and($ours->tasks()->orderBy('position')->pluck('title')->all())->toBe(['Alpha', 'Gamma']);
+});
+
+it('refuses a claim on a record the scope hides, and writes nothing', function (): void {
+    [$ours, , $a, , $c] = rrSeed();
+
+    expect(fn () => rrScopedRepeater()->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma renamed'],
+    ]), $ours))->toThrow(ValidationException::class, __('oriel::forms.relationship_out_of_scope'));
+
+    expect($c->fresh()->title)->toBe('Gamma');
+
+    // Positive control: a record inside the scope is claimable.
+    expect(rrScopedRepeater()->validateRelationship(rrRequest([[Repeater::RECORD_KEY => $a->id, 'title' => 'A']]), $ours))->toHaveCount(1);
+});
+
+it('judges deletable(false) against the scope, so a hidden record is not missing', function (): void {
+    [$ours, , $a, $b] = rrSeed();
+
+    $all = rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+    ]);
+
+    expect(rrScopedRepeater()->deletable(false)->validateRelationship($all, $ours))->toHaveCount(2);
+
+    // Positive control: dropping a record the scope shows is still refused.
+    expect(fn () => rrScopedRepeater()->deletable(false)->validateRelationship(rrRequest([[Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha']]), $ours))
+        ->toThrow(ValidationException::class, 'cannot be removed');
+});
+
+it('hands the scope the parent as its record', function (): void {
+    [$ours, $theirs] = rrSeed();
+    $seen = null;
+
+    Repeater::make('tasks')->schema([TextInput::make('title')])
+        ->relationship('tasks', function (Builder $query, Model $record) use (&$seen): void {
+            $seen = $record;
+        })
+        ->relatedRecords($ours);
+
+    expect($seen?->is($ours))->toBeTrue()
+        ->and($seen?->is($theirs))->toBeFalse();
+});
+
+it('refuses a scope that returns something other than a builder', function (): void {
+    [$ours] = rrSeed();
+
+    expect(fn () => Repeater::make('tasks')->schema([TextInput::make('title')])
+        ->relationship('tasks', fn (): string => 'nope')
+        ->relatedRecords($ours))
+        ->toThrow(InvalidArgumentException::class, "The modifyQueryUsing() on Repeater::make('tasks') closure must return an Eloquent builder or nothing (mutating the one it was given); it returned string.");
 });
 
 // ---------------------------------------------------------------------------

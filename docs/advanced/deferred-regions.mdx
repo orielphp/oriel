@@ -77,8 +77,6 @@ DeferredRegion::make(fn (): array => [
 ])->whenVisible();
 ```
 
-The two triggers fail differently. See [handling a failed region](#handling-a-failed-region).
-
 ## Shaping the placeholder
 
 `skeleton()` on the placeholder takes a CSS height, a line count, or both. A region with no `skeleton()` call still draws a placeholder, and the hint only shapes it.
@@ -102,13 +100,7 @@ The placeholder is announced to assistive technology as a busy status, and the b
 
 ## Handling a failed region
 
-A deferred region runs on its own request, so it can fail after the page around it has painted. The trigger decides what the reader sees.
-
-A region that loads on page load is contained. The exception goes to your application's error handling, the region draws an error message with a retry button, and the rest of the page is untouched. Retry requests that region alone and replaces the error with the content on success.
-
-A region that uses `whenVisible()` is not contained. The failure surfaces like any other failed request in your application, and the region stays empty with no retry button.
-
-Prefer the load trigger for work that can plausibly fail.
+A deferred region runs on its own request, so it can fail after the page around it has painted. The failure is contained under either trigger. The exception goes to your application's error handling, the region draws an error message with a retry button, and the rest of the page is untouched. Retry requests that region alone and replaces the error with the content on success.
 
 ## Loading regions in separate or shared requests
 
@@ -270,7 +262,7 @@ Deferral only withholds anything when a [page](/pages/overview) serializes again
 ## Method reference
 
 - `DeferredRegion::make(Closure $factory)` Wraps a region's content factory in the page's `regions()` method so it is not built on the first paint.
-- `whenVisible(bool $condition = true)` Loads the region when it scrolls into view instead of after the page paints. Failures are not contained and have no retry.
+- `whenVisible(bool $condition = true)` Loads the region when it scrolls into view instead of after the page paints.
 - `group(string $group)` Loads this region in a shared request with the others in the same kebab case group. Not available with `whenVisible()`.
 
 On `Region`:

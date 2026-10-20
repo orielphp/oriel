@@ -11,10 +11,12 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
+use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 use Oriel\Oriel\Schema\Filters\Concerns\HasIndicators;
+use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * The shared filter base, v5's BaseFilter name. Like a column, a filter is not a node: it
@@ -24,6 +26,7 @@ use Oriel\Oriel\Schema\Filters\Concerns\HasIndicators;
  */
 abstract class BaseFilter
 {
+    use Configurable;
     use EvaluatesClosures;
     use HasIndicators;
     use ResolvesChrome;
@@ -31,6 +34,13 @@ abstract class BaseFilter
     protected string|Closure|null $label = null;
 
     protected mixed $default = null;
+
+    private bool|Closure $hidden = false;
+
+    private bool|Closure $visible = true;
+
+    /** @var int|string|array<string, int|string|null>|Closure|null */
+    private int|string|array|Closure|null $columnSpan = null;
 
     /**
      * The filter's own schema, when it carries one instead of its built-in control. Only a
@@ -44,7 +54,88 @@ abstract class BaseFilter
 
     public static function make(string $name): static
     {
-        return new static($name);
+        return static::makeWith($name, static fn (): null => null);
+    }
+
+    /**
+     * make() with a factory's own defaults applied before configureUsing() runs, as v5 runs
+     * setUp() before configure(), so an application default wins over a factory's (TrashedFilter).
+     *
+     * @internal
+     *
+     * @param  Closure(static): mixed  $setUp
+     */
+    public static function makeWith(string $name, Closure $setUp): static
+    {
+        $filter = new static($name);
+        $setUp($filter);
+        $filter->configure();
+
+        return $filter;
+    }
+
+    /**
+     * v5's CanBeHidden: a hidden filter leaves the table's declared set for this request, so it
+     * draws no control, applies nothing and its `filter[name]` parameter is dropped like an
+     * undeclared one. hidden() wins outright; visible() is consulted only when it did not.
+     */
+    public function hidden(bool|Closure $condition = true): static
+    {
+        $this->hidden = $condition;
+
+        return $this;
+    }
+
+    public function visible(bool|Closure $condition = true): static
+    {
+        $this->visible = $condition;
+
+        return $this;
+    }
+
+    public function isHidden(): bool
+    {
+        if ((bool) $this->evaluate($this->hidden)) {
+            return true;
+        }
+
+        return ! (bool) $this->evaluate($this->visible);
+    }
+
+    public function isVisible(): bool
+    {
+        return ! $this->isHidden();
+    }
+
+    /**
+     * The filter's span in the filters form grid, the shared grid vocabulary.
+     *
+     * @param  int|string|array<string, int|string|null>|Closure|null  $span
+     */
+    public function columnSpan(int|string|array|Closure|null $span): static
+    {
+        if ($span !== null && ! $span instanceof Closure) {
+            GridVocabulary::normalizeSpan($span);
+        }
+
+        $this->columnSpan = $span;
+
+        return $this;
+    }
+
+    public function columnSpanFull(): static
+    {
+        return $this->columnSpan(['default' => 'full']);
+    }
+
+    /**
+     * The span a filter takes when the author sets none; the wire is minimised against it.
+     *
+     * @return int|string|array<string, int|string>
+     */
+    protected function defaultColumnSpan(): int|string|array
+    {
+        return 1;
     }
 
     public function label(string|Closure|null $label): static
@@ -467,15 +558,32 @@ abstract class BaseFilter
 
     /**
      * The shared wire tail: the hasDefault marker rides any defaulted filter, so the client writes
-     * the explicit-clear form instead of deleting the parameter.
+     * the explicit-clear form instead of deleting the parameter, and a span other than the type's
+     * default travels.
      *
      * @param  array<string, mixed>  $wire
      * @return array<string, mixed>
      */
-    protected function withDefaultMarker(array $wire): array
+    protected function withSharedWire(array $wire): array
     {
         if ($this->defaultValue() !== null) {
             $wire['hasDefault'] = true;
+        }
+
+        $span = $this->evaluate($this->columnSpan);
+
+        if ($span === null) {
+            return $wire;
+        }
+
+        if (! is_int($span) && ! is_string($span) && ! is_array($span)) {
+            throw new InvalidArgumentException(sprintf('The columnSpan() closure on the filter "%s" must resolve to an integer, a string, a breakpoint array, or null, got %s.', $this->name, get_debug_type($span)));
+        }
+
+        $span = GridVocabulary::normalizeSpan($span);
+
+        if ($span !== GridVocabulary::normalizeSpan($this->defaultColumnSpan())) {
+            $wire['columnSpan'] = $span;
         }
 
         return $wire;

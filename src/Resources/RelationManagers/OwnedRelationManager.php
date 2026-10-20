@@ -95,6 +95,21 @@ final readonly class OwnedRelationManager
         return $this->manager::dissociateBulkAction($this->resource, $this->owner);
     }
 
+    public function createAction(bool $another = true): Action
+    {
+        return $this->manager::createAction($this->resource, $this->owner, $another);
+    }
+
+    public function editAction(): Action
+    {
+        return $this->manager::editAction($this->resource, $this->owner);
+    }
+
+    public function deleteBulkAction(): BulkAction
+    {
+        return $this->manager::deleteBulkAction($this->resource, $this->owner);
+    }
+
     public function deleteAction(): Action
     {
         return $this->manager::deleteAction($this->resource, $this->owner);

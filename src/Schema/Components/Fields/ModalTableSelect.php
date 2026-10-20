@@ -286,13 +286,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             return $this->selectAction;
         }
 
-        $action = Action::make($this->chrome('forms.modal_table_select_label'))
-            ->slideOver()
-            ->modalWidth(Width::FourExtraLarge)
-            ->modalHeading($this->headingLabel())
-            ->modalSubmitActionLabel($this->chrome('forms.modal_table_select_submit'))
-            ->modalCancelActionLabel($this->chrome('actions.confirm_cancel'))
-            ->modalContent([$this->getTable()]);
+        $action = $this->defaultSelectAction()->modalContent([$this->getTable()]);
 
         if ($this->modifySelectActionUsing !== null) {
             $modified = $this->evaluate($this->modifySelectActionUsing, ['action' => $action]);
@@ -303,6 +297,16 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         }
 
         return $this->selectAction = $action;
+    }
+
+    private function defaultSelectAction(): Action
+    {
+        return Action::make($this->chrome('forms.modal_table_select_label'))
+            ->slideOver()
+            ->modalWidth(Width::FourExtraLarge)
+            ->modalHeading($this->headingLabel())
+            ->modalSubmitActionLabel($this->chrome('forms.modal_table_select_submit'))
+            ->modalCancelActionLabel($this->chrome('actions.confirm_cancel'));
     }
 
     /** The picker's table: the configuration applied, then v5's TableSelect overrides. */
@@ -571,6 +575,20 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             if (array_key_exists($key, $props)) {
                 throw new LogicException(sprintf('The select action of the modal table select "%s" declares %s, and it posts nowhere: the picked record is written into the field, and saved with its form.', $this->fieldName(), $key));
             }
+        }
+
+        // The trigger draws its label beside a fixed pencil, so presentation set on the action
+        // (an icon, a tooltip, a size, a color, an icon button) would be dropped.
+        $default = $this->defaultSelectAction()->modalContent([Text::make('')])->toNode()['props'] ?? [];
+        $default = is_array($default) ? $default : [];
+        $undrawn = array_keys(array_filter(
+            array_diff_key($props, ['label' => true, 'modal' => true]),
+            static fn (mixed $value, string $key): bool => ($default[$key] ?? null) !== $value,
+            ARRAY_FILTER_USE_BOTH,
+        ));
+
+        if ($undrawn !== []) {
+            throw new LogicException(sprintf('The select action of the modal table select "%s" sets %s, which its trigger does not draw: the trigger draws the action\'s label and nothing else.', $this->fieldName(), implode(', ', $undrawn)));
         }
 
         $unsupported = array_values(array_diff(array_keys($modal), self::MODAL_KEYS));

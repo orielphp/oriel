@@ -183,7 +183,7 @@ it('resolves one region without dropping a sibling region from the page', functi
     // return an empty `comments` key that would clobber it.
     $body = invokePage(countingRegionPage(regionCounters()), regionPartialRequest(['regions.tasks']));
 
-    expect(array_keys($body['props']['regions']))->toBe(['tasks']);
+    expect(array_keys($body['props']['regions']))->toBe(['tasks', Page::REGIONS_PLACEHOLDER]);
 });
 
 it('still resolves the envelope on a visit scoped to the envelope', function (): void {

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\QueryBuilder;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -19,8 +21,10 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
  * name comes from. A rule on the wire names a constraint and the constraint names the column, so
  * no client input reaches a column position, as in v5.
  *
- * A dotted attribute is refused here: NumberConstraint accepts one for relationship aggregates,
- * and RelationshipConstraint filters on a relation by name.
+ * A dotted attribute reads a column across a relationship, as in v5: `attribute('author.name')`
+ * or `relationship('author', 'name')` wraps the comparison in `whereHas('author', ...)`, the
+ * operator (inverse included) applying inside it. NumberConstraint reads a dotted attribute as an
+ * aggregate instead, and RelationshipConstraint filters on a relation by name.
  */
 abstract class Constraint
 {
@@ -33,6 +37,9 @@ abstract class Constraint
     protected bool $nullable = false;
 
     protected string $attribute;
+
+    /** @var Closure(Builder<covariant Model>): mixed|null */
+    protected ?Closure $modifyRelationshipQueryUsing = null;
 
     /**
      * The author's restriction, or null for the family's whole vocabulary. Stored as names because
@@ -71,20 +78,72 @@ abstract class Constraint
         return new static($name);
     }
 
-    /** The column this constraint filters on when it differs from the name, v5's `attribute()`. */
+    /**
+     * The column this constraint filters on when it differs from the name, v5's `attribute()`. A
+     * dotted value names a column across a relationship path, the last segment being the column.
+     */
     public function attribute(string $column): static
     {
-        if ($column === '') {
-            throw new InvalidArgumentException(sprintf('The constraint "%s" was given an empty attribute.', $this->name));
-        }
-
-        if (str_contains($column, '.')) {
-            throw new InvalidArgumentException(sprintf('The constraint "%s" was given the dotted attribute "%s". v5 reads a dot as a relationship path and wraps the comparison in whereHas; this slice ships scalar columns only, and treating the dot as a column name would build a query against a column that does not exist. The relationship constraint family is filed as the next slice.', $this->name, $column));
+        if ($column === '' || in_array('', explode('.', $column), true)) {
+            throw new InvalidArgumentException(sprintf('The constraint "%s" was given the attribute "%s", which has an empty segment. Name a column, or "relation.column" to read one across a relationship.', $this->name, $column));
         }
 
         $this->attribute = $column;
 
         return $this;
+    }
+
+    /**
+     * Reads `$titleAttribute` on the `$name` relation, v5's `relationship()`: the comparison runs
+     * inside `whereHas($name, ...)`, after `$modifyQueryUsing` narrows the related query.
+     *
+     * @param  Closure(Builder<covariant Model>): mixed|null  $modifyQueryUsing
+     */
+    public function relationship(string $name, string $titleAttribute, ?Closure $modifyQueryUsing = null): static
+    {
+        $this->attribute("{$name}.{$titleAttribute}");
+        $this->modifyRelationshipQueryUsing = $modifyQueryUsing;
+
+        return $this;
+    }
+
+    /** Whether the attribute reads across a relationship, v5's `queriesRelationships()`. */
+    public function queriesRelationship(): bool
+    {
+        return str_contains($this->attribute, '.');
+    }
+
+    /** The relationship path before the column, dots included for a nested path. */
+    public function relationshipPath(): string
+    {
+        return Str::beforeLast($this->attribute, '.');
+    }
+
+    /** The column on the related model, v5's `getAttributeForQuery()`. */
+    public function relatedColumn(): string
+    {
+        return Str::afterLast($this->attribute, '.');
+    }
+
+    /**
+     * Narrows a related query through the author's `relationship()` closure. Builder methods
+     * mutate in place, so a closure returning nothing still applies.
+     *
+     * @template TQuery of Builder<covariant Model>
+     *
+     * @param  TQuery  $query
+     * @return TQuery
+     */
+    protected function modifyRelatedQuery(Builder $query): Builder
+    {
+        if ($this->modifyRelationshipQueryUsing === null) {
+            return $query;
+        }
+
+        $modified = ($this->modifyRelationshipQueryUsing)($query);
+
+        /** @var TQuery */
+        return $modified instanceof Builder ? $modified : $query;
     }
 
     public function label(?string $label): static
@@ -253,16 +312,33 @@ abstract class Constraint
      */
     public function needsModel(): bool
     {
-        return false;
+        return $this->queriesRelationship();
     }
 
     /**
-     * Binds the table's model, resolving the relation and refusing an unknown one by name. A no-op
-     * on every family that filters a plain column.
+     * Binds the table's model, walking a relationship attribute's path and refusing the first
+     * segment that is not a relation, by name, while the page is built. A no-op on a plain column.
      *
      * @param  Model  $model  the table's own model
      */
-    public function bindModel(Model $model): void {}
+    public function bindModel(Model $model): void
+    {
+        if (! $this->queriesRelationship()) {
+            return;
+        }
+
+        $record = $model;
+
+        foreach (explode('.', $this->relationshipPath()) as $segment) {
+            if (! $record->isRelation($segment)) {
+                throw new InvalidArgumentException(sprintf('The constraint "%s" reads "%s" across "%s" on %s, which is not a relationship there.', $this->name, $this->attribute, $segment, $record::class));
+            }
+
+            /** @var Relation<covariant Model, covariant Model, mixed> $relation */
+            $relation = $record->{$segment}();
+            $record = $relation->getRelated();
+        }
+    }
 
     /**
      * Resolves submitted related-record keys against the constraint's own scoped relationship
@@ -329,7 +405,9 @@ abstract class Constraint
     /**
      * Applies one validated rule to the query. The column is qualified against the query's table
      * so a rule stays unambiguous under a join, as v5's `Operator::applyToBaseQuery()` does with
-     * `qualifyColumn()`.
+     * `qualifyColumn()`. A relationship attribute applies inside `whereHas()`, qualified against
+     * the related table, the inverse included, as v5 does: "author name does not contain ada"
+     * matches a record with an author whose name lacks it, never one with no author.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, mixed>  $settings
@@ -337,7 +415,15 @@ abstract class Constraint
      */
     public function applyOperator(Builder $query, Operator $operator, array $settings, bool $inverse): Builder
     {
-        return $operator->apply($query, $query->qualifyColumn($this->attribute), $settings, $inverse);
+        if (! $this->queriesRelationship()) {
+            return $operator->apply($query, $query->qualifyColumn($this->attribute), $settings, $inverse);
+        }
+
+        return $query->whereHas($this->relationshipPath(), function (Builder $related) use ($operator, $settings, $inverse): void {
+            $related = $this->modifyRelatedQuery($related);
+
+            $operator->apply($related, $related->qualifyColumn($this->relatedColumn()), $settings, $inverse);
+        });
     }
 
     /**

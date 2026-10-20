@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
@@ -16,6 +17,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Support\GroupedScope;
 
 /**
  * A Repeater whose items are rows of a relation. v5 saves them inside its Livewire lifecycle;
@@ -37,17 +39,24 @@ trait CanSaveToRelationship
 
     private string|Closure|null $orderColumn = null;
 
+    private ?Closure $modifyRelationshipQueryUsing = null;
+
     /**
      * Only the name is checked here: that the relation exists and is HasOneOrMany is checked on
-     * the first call with a parent, since the builder never owns a record.
+     * the first call with a parent, since the builder never owns a record. The name defaults to
+     * the field's, as in v5. modifyQueryUsing scopes the fill, the claim check and the delete
+     * alike, so the save never deletes a record the form was not shown.
      */
-    public function relationship(string|Closure $name): static
+    public function relationship(string|Closure|null $name = null, ?Closure $modifyQueryUsing = null): static
     {
+        $name ??= $this->fieldName() ?? '';
+
         if (is_string($name) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) !== 1) {
             throw new InvalidArgumentException("Repeater::relationship('{$name}') needs a plain relation method name.");
         }
 
         $this->relationshipName = $name;
+        $this->modifyRelationshipQueryUsing = $modifyQueryUsing;
 
         return $this;
     }
@@ -97,7 +106,7 @@ trait CanSaveToRelationship
      */
     public function relatedRecords(Model $parent): Collection
     {
-        $query = clone $this->resolveRelation($parent)->getQuery();
+        $query = $this->scopedQuery($this->resolveRelation($parent), $parent);
         $orderColumn = $this->getOrderColumn();
 
         return ($orderColumn === null ? $query : $query->orderBy($query->qualifyColumn($orderColumn)))->get();
@@ -204,7 +213,7 @@ trait CanSaveToRelationship
             ]);
         }
 
-        if ($claimed !== [] && ! $this->everyClaimIsAMember($relation, $claimed)) {
+        if ($claimed !== [] && ! $this->everyClaimIsAMember($relation, $parent, $claimed)) {
             throw ValidationException::withMessages([
                 $field => [__('oriel::forms.relationship_out_of_scope')],
             ]);
@@ -218,7 +227,7 @@ trait CanSaveToRelationship
             ]);
         }
 
-        if (! $this->isDeletable($this->flagContext($parent)) && $this->someMemberIsUnclaimed($relation, $claimed)) {
+        if (! $this->isDeletable($this->flagContext($parent)) && $this->someMemberIsUnclaimed($relation, $parent, $claimed)) {
             throw ValidationException::withMessages([
                 $field => [__('oriel::forms.relationship_not_deletable')],
             ]);
@@ -246,12 +255,13 @@ trait CanSaveToRelationship
         $deletable = $this->isDeletable($this->flagContext($parent));
         $addable = $this->isAddable($this->flagContext($parent));
         $field = $this->fieldName() ?? '';
+        $scoped = $this->scopedQuery($relation, $parent);
 
-        DB::connection($relation->getRelated()->getConnectionName())->transaction(function () use ($relation, $rows, $keyName, $orderColumn, $deletable, $addable, $field): void {
+        DB::connection($relation->getRelated()->getConnectionName())->transaction(function () use ($relation, $scoped, $rows, $keyName, $orderColumn, $deletable, $addable, $field): void {
             /** @var array<string, Model> $existing */
             $existing = [];
 
-            foreach ((clone $relation->getQuery())->get() as $record) {
+            foreach ($scoped->get() as $record) {
                 $recordKey = $record->getAttribute($keyName);
 
                 if (! is_scalar($recordKey)) {
@@ -366,23 +376,47 @@ trait CanSaveToRelationship
     }
 
     /**
-     * One COUNT against the relation's own scoped query; the claim is bounded by the submitted
-     * rows, so the count is enough.
+     * A copy of the relation's query with modifyQueryUsing applied: getQuery() returns the
+     * relation's own builder, so constraining it would narrow every later read. Its own columns
+     * only, so a join in the scope cannot hydrate another table's key.
+     *
+     * @param  HasOneOrMany<Model, Model, Model>  $relation
+     * @return Builder<Model>
+     */
+    private function scopedQuery(HasOneOrMany $relation, Model $parent): Builder
+    {
+        $query = (clone $relation->getQuery())->select($relation->getRelated()->qualifyColumn('*'));
+        $modify = $this->modifyRelationshipQueryUsing;
+
+        if ($modify !== null) {
+            GroupedScope::run($query, fn (Builder $inner): Builder => $this->evaluateBuilder(
+                $modify,
+                ['query' => $inner, ...$this->flagContext($parent)],
+                $inner,
+                sprintf("modifyQueryUsing() on Repeater::make('%s')", $this->fieldName() ?? ''),
+            ));
+        }
+
+        return $query;
+    }
+
+    /**
+     * One COUNT against the scoped query; the claim is bounded by the submitted rows, so the
+     * count is enough.
      *
      * @param  HasOneOrMany<Model, Model, Model>  $relation
      * @param  list<string>  $claimed
      */
-    private function everyClaimIsAMember(HasOneOrMany $relation, array $claimed): bool
+    private function everyClaimIsAMember(HasOneOrMany $relation, Model $parent, array $claimed): bool
     {
         $unique = array_values(array_unique($claimed));
 
         // Compared as the save compares them, by the key's exact string: whereKey() casts an
         // integer key, so `+5` or `05` would pass as a member here and then miss it in the save,
-        // deleting the record and creating a new one. Cloned: getQuery() returns the relation's
-        // own builder, so constraining it would narrow every later read.
+        // deleting the record and creating a new one.
         $members = array_map(
             static fn (mixed $key): string => is_scalar($key) ? (string) $key : '',
-            (clone $relation->getQuery())->whereKey($unique)->pluck($relation->getRelated()->getQualifiedKeyName())->all(),
+            $this->scopedQuery($relation, $parent)->whereKey($unique)->pluck($relation->getRelated()->getQualifiedKeyName())->all(),
         );
 
         return array_diff($unique, $members) === [];
@@ -457,10 +491,9 @@ trait CanSaveToRelationship
      * @param  HasOneOrMany<Model, Model, Model>  $relation
      * @param  list<string>  $claimed
      */
-    private function someMemberIsUnclaimed(HasOneOrMany $relation, array $claimed): bool
+    private function someMemberIsUnclaimed(HasOneOrMany $relation, Model $parent, array $claimed): bool
     {
-        // Cloned for the reason everyClaimIsAMember() gives.
-        return (clone $relation->getQuery())->whereKeyNot(array_values(array_unique($claimed)))->exists();
+        return $this->scopedQuery($relation, $parent)->whereKeyNot(array_values(array_unique($claimed)))->exists();
     }
 
     /**

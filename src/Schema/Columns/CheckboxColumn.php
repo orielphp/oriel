@@ -50,6 +50,6 @@ final class CheckboxColumn extends Column implements Editable
      */
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
-        return ['value' => (bool) $value] + $this->cellDecoration($value, $record);
+        return ['value' => (bool) $value] + $this->cellDecoration($value, $record) + $this->disabledCell($record);
     }
 }
