@@ -143,6 +143,10 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         $props = array_diff_key(parent::resolveProps(), ['minItems' => true, 'maxItems' => true]);
 
         if ($this->relationshipName !== null) {
+            if (array_key_exists('options', $props)) {
+                throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares both options() and relationship(); they are mutually exclusive.', $this->relationshipFieldName()));
+            }
+
             $props = $this->withRelationshipOptions($props);
         } elseif ($this->getOptionDescriptionFromRecordUsing !== null) {
             throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares getOptionDescriptionFromRecordUsing() without relationship(), so there is no record to describe. Use descriptions().', $this->relationshipFieldName()));
