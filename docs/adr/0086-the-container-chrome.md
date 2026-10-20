@@ -106,3 +106,7 @@ Recorded in the session report. The three that falsified the vendored-edit guard
 ## Amended by ADR-0145 (2026-10-19)
 
 A Callout `status()` outside danger, info, success and warning is refused, and `collapsible()`, `collapsed()` and `persistCollapsed()` on a Section with no heading are refused at serialization.
+
+## Amended by ADR-0147 (2026-10-20)
+
+D4's dissolve is reversed by election. ADR-0147 D31 adds `Section::footerActions()` and `footerActionsAlignment()` as sugar over the `Actions::make()` row (ADR-0146 D26), so the footer they write is byte for byte the composition this record names. D4's ground still holds as a statement of what was expressible; the maintainer elected v5's names over it. Each call adds to the list, as v5's does, `footer()` writes the same slot so the last call wins, and the array takes components only, not v5's closure items.

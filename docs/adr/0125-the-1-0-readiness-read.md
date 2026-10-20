@@ -303,3 +303,7 @@ At the final head, both whole-suite modes: `npm run build`, then `artisan test -
 The rule, now playground rule 12: a browser assertion waits on the observed property, never on a fixed timeout, a retry or a paint that merely precedes it, and the wait is proven red by delaying the request inside the browser. This is rule 9's companion: rule 9 asserts the request, rule 12 waits on it.
 
 Tag gate: step 8 needs a green playground `tests` run that postdates the playground commit carrying these fixes, so the rate above is re-read from that run, and a second flake on it reopens the hardening rather than being rerun.
+
+## Amended by ADR-0147 (2026-10-20)
+
+The PARK on button side authorization (the RelationManagers row at line 145) is lifted. ADR-0147 D28 built it for Oriel's own default and factory actions, Resource wide: a list's New, a view's Edit, the resource's delete, restore and force delete, and every relation manager factory are left out for a reader whose write the route would refuse, through the new `Resource::canWrite()` and the manager's overridable `authorizeMutation()`, asked per row for a row ability. Attach, detach, associate and dissociate hide on their abilities, where v5 checks only `isReadOnly()`, because Oriel's routes ask them.

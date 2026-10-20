@@ -74,3 +74,7 @@ Rows 2, 12 and 13 name no RelationManager member: they are the ordinary Table, w
 ## Amended by ADR-0145 (2026-10-19)
 
 `RelationManager::routes(except:)` accepts `store` and `update`, `RelationManager::deleteAction()` exists, and `$recordLabel` is deprecated in favour of `$modelLabel`.
+
+## Amended by ADR-0147 (2026-10-20)
+
+Row 23, button side authorization, filed here, is built by ADR-0147 D28: every relation manager factory and the resource's own row factories are left out for a reader whose write the route would refuse, asking the owner's `update` first and then `authorizeMutation()` for the ability. ADR-0147 D27 also adds the create, edit and bulk delete factories over the manager's `form()`.

@@ -150,3 +150,7 @@ still keeps them honest; 2632 tests unchanged.
 ## Amended by ADR-0145 (2026-10-19)
 
 Hidden refuses its remaining chrome setters at the call (and `extraFieldWrapperAttributes()` at serialization), and an image `limit()` without `stacked()` is refused.
+
+## Amended by ADR-0147 (2026-10-20)
+
+D3's vendored tooltip now also serves action triggers. ADR-0147 D33 draws an action's and an action group trigger's `tooltip()` through it, opened on hover and focus with `aria-describedby`, in place of the native `title` the group trigger carried (ADR-0082), and an icon button's label is its default tooltip.

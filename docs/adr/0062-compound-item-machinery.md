@@ -100,3 +100,7 @@ Written the same day this record was, by the session that executed it. Three thi
 **`blockPickerWidth()` derives itself** from the column count when undeclared (`Builder.php:1192-1214`), which this table did not record and without which `blockPickerColumns()` is broken by construction. Both levers were built and then shed on the visual pass; see ADR-0063.
 
 **The LIKE `ESCAPE` defect filed above is fixed**, and it was wider than the filing: five compilers over six authoring surfaces, the global search palette and the QueryBuilder's text constraint having been named by nothing. D5's KeyValue depth gap is closed. The nine members' remaining state, and the identity blocker that keeps `relationship()` unbuilt, are in ADR-0063.
+
+## Amended by ADR-0147 (2026-10-20)
+
+D4's refusal of the closure seams is narrowed. ADR-0147 D34 builds `deleteAction()`, `cloneAction()` and `addAction()` on Repeater and Builder in the bounded shape of `ModalTableSelect::selectAction()`: the closure receives the control as an Action, and only its label (the button's accessible name, with the row's position appended when the label lacks it) and a confirmation with its colour survive; any other setting is refused by name. A confirmation on `Builder::addAction()` is refused, because the add opens the block picker, and `addBetweenAction()` stays refused.
