@@ -170,6 +170,12 @@ it('requires a step label, because it is both the name and the key', function ()
     expect(fn () => Step::make(''))->toThrow(InvalidArgumentException::class, 'non-empty label');
 });
 
+it('refuses hiddenLabel() on the wizard, whose label is never drawn, as tabs and fieldset do', function () {
+    expect(fn () => Wizard::make([Step::make('Details')])->label('Checkout')->hiddenLabel())
+        ->toThrow(InvalidArgumentException::class, 'hiddenLabel() has no renderer support on a wizard')
+        ->and(Wizard::make([Step::make('Details')])->label('Checkout')->toNode()['props']['label'])->toBe('Checkout');
+});
+
 // hiddenLabel() hides the step label visually and keeps the accessible name: `Wizard.php:484` at
 // v5.8.4 keeps the label text in the button and adds `fi-sr-only` to its span. The flag rides the
 // shared concern, so the positive control beside it is the omission.
