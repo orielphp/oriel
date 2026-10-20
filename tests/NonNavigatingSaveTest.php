@@ -323,6 +323,17 @@ it('accepts a body that omits a declared field', function (): void {
     expect(savableForm()->validateSave(saveRequest(['name' => 'Ada'])))->toBe(['name' => 'Ada']);
 });
 
+it('accepts a dotted field, which posts as a nested object, and refuses a key beside it that names no field', function (): void {
+    $form = Form::make('/settings')
+        ->saveUsing('/settings/save', 'patch')
+        ->saveWithoutAuthorization()
+        ->schema([TextInput::make('name'), TextInput::make('meta.color')->savesOnChange()]);
+
+    expect($form->validateSave(saveRequest(['name' => 'Ada', 'meta' => ['color' => 'teal']])))->toBe(['name' => 'Ada', 'meta' => ['color' => 'teal']])
+        ->and(fn (): array => $form->validateSave(saveRequest(['meta' => ['color' => 'teal', 'owner' => 1]])))
+        ->toThrow(AuthorizationException::class, 'does not accept a value for meta.owner');
+});
+
 it('refuses the whole write for a key naming no declared field', function (): void {
     expect(fn (): array => savableForm()->validateSave(saveRequest(['name' => 'Ada', 'role' => 'admin'])))
         ->toThrow(AuthorizationException::class, 'does not accept a value for role');

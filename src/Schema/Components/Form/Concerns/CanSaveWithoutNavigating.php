@@ -127,25 +127,8 @@ trait CanSaveWithoutNavigating
             throw new AuthorizationException(__('oriel::forms.save_not_allowed'));
         }
 
-        $declared = $this->declaredFieldNames();
-        $writable = $this->savableFieldNames();
-        $state = [];
-
-        foreach ($request->all() as $key => $value) {
-            if (in_array($key, self::RESERVED_KEYS, true)) {
-                continue;
-            }
-
-            if (! in_array($key, $declared, true)) {
-                throw new AuthorizationException(__('oriel::forms.save_field_not_writable', ['field' => $key]));
-            }
-
-            if (! in_array($key, $writable, true)) {
-                continue;
-            }
-
-            $state[$key] = $value;
-        }
+        $body = array_diff_key($request->all(), array_flip(self::RESERVED_KEYS));
+        $state = self::scopedState($body, $this->declaredFieldNames(), $this->savableFieldNames());
 
         $state = $this->withoutUnwritablePaths($request, $state);
 
@@ -154,6 +137,48 @@ trait CanSaveWithoutNavigating
         }
 
         return self::validatedPaths($state, (array) $request->validated());
+    }
+
+    /**
+     * A dotted field (`meta.color`, a relationship container's `team.name`) posts as a nested
+     * object, so a key that only prefixes declared names is walked rather than refused.
+     *
+     * @param  array<array-key, mixed>  $body
+     * @param  list<string>  $declared
+     * @param  list<string>  $writable
+     * @return array<array-key, mixed>
+     *
+     * @throws AuthorizationException
+     */
+    private static function scopedState(array $body, array $declared, array $writable, string $prefix = ''): array
+    {
+        $state = [];
+
+        foreach ($body as $key => $value) {
+            $path = $prefix.$key;
+
+            if (in_array($path, $declared, true)) {
+                if (in_array($path, $writable, true)) {
+                    $state[$key] = $value;
+                }
+
+                continue;
+            }
+
+            $prefixesDeclared = array_any($declared, static fn (string $name): bool => str_starts_with($name, $path.'.'));
+
+            if (! is_array($value) || ! $prefixesDeclared) {
+                throw new AuthorizationException(__('oriel::forms.save_field_not_writable', ['field' => $path]));
+            }
+
+            $nested = self::scopedState($value, $declared, $writable, $path.'.');
+
+            if ($nested !== []) {
+                $state[$key] = $nested;
+            }
+        }
+
+        return $state;
     }
 
     /**
