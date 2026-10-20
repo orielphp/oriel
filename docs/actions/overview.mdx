@@ -129,6 +129,11 @@ Action::make('Send invoice')
     ->iconPosition(IconPosition::After)
 ```
 
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/overview/icon.png" alt="Send invoice button with a mail icon after its label" />
+  <img className="hidden dark:block" src="/images/actions/overview/icon-dark.png" alt="Send invoice button with a mail icon after its label" />
+</Frame>
+
 Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a small set (`mail`, `check`, `circle-check`, `circle-x`, `triangle-alert`, `info` and a few more), and a name it does not know renders nothing, so register others with [`registerIcons()`](/notifications/overview#adding-an-icon). `icon(null)` clears the icon.
 
 ## Drawing an icon button
@@ -143,6 +148,11 @@ Action::make('Mark as done')
     ->icon('check')
     ->iconButton()
 ```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/overview/icon-button.png" alt="Icon button showing a check mark" />
+  <img className="hidden dark:block" src="/images/actions/overview/icon-button-dark.png" alt="Icon button showing a check mark" />
+</Frame>
 
 An icon button without an `icon()` throws an `InvalidArgumentException` when the schema is built, and so does `outlined()` beside it, since an icon button has no fill. `hiddenLabel()` throws on an action: use `iconButton()` instead. The last of `button()`, `link()` and `iconButton()` wins.
 
@@ -159,6 +169,11 @@ Action::make('Publish')
     ->tooltip('Add a title before publishing')
 ```
 
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/overview/tooltip.png" alt="Disabled Publish button with a tooltip reading Add a title before publishing" />
+  <img className="hidden dark:block" src="/images/actions/overview/tooltip-dark.png" alt="Disabled Publish button with a tooltip reading Add a title before publishing" />
+</Frame>
+
 A disabled action with a tooltip stays focusable, so the tooltip can say why it is disabled, and clicking it does nothing.
 
 ## Sizing the button
@@ -173,6 +188,11 @@ Action::make('Start trial')
     ->url('/billing/trial')
     ->size(Size::Large)
 ```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/overview/size.png" alt="Large Start trial button" />
+  <img className="hidden dark:block" src="/images/actions/overview/size-dark.png" alt="Large Start trial button" />
+</Frame>
 
 Inside an [action group](/actions/groups) an action is a menu item, which draws its icon and tooltip but no size, icon position or icon button.
 
