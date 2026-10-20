@@ -706,6 +706,7 @@ it('draws a relationship checkbox list\'s affordances over a relation with no re
 it('refuses a checkbox list over anything but a BelongsToMany, beside options, and a description closure with no records', function (): void {
     expect(fn () => rsyNode(CheckboxList::make('comments')->relationship(titleAttribute: 'body')))->toThrow(InvalidArgumentException::class, 'syncs a BelongsToMany')
         ->and(fn () => CheckboxList::make('tags')->options(['a' => 'A'])->relationship(titleAttribute: 'name'))->toThrow(InvalidArgumentException::class, 'mutually exclusive')
+        ->and(fn () => rsyNode(CheckboxList::make('tags')->relationship(titleAttribute: 'name')->options(['a' => 'A'])))->toThrow(InvalidArgumentException::class, 'mutually exclusive')
         ->and(fn () => CheckboxList::make('tags')->options(['a' => 'A'])->getOptionDescriptionFromRecordUsing(fn (): string => 'x')->toNode())->toThrow(InvalidArgumentException::class, 'no record to describe');
 });
 
