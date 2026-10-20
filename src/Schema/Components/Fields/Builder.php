@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCloned;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CustomizesItemControls;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\ParsesCompoundFilterState;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
@@ -40,6 +41,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     use CanLimitItemsLength {
         derivedShapeRules as private itemCountRules;
     }
+    use CustomizesItemControls;
     use ExpandsItemSchemas;
     use HasExtraItemActions;
     use HasItemChrome;
@@ -564,7 +566,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
 
         $props['translations'] = $this->blockChrome($props);
 
-        return $props;
+        return $this->withItemControlActions($props, addCanConfirm: false);
     }
 
     /**

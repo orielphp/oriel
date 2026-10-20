@@ -149,6 +149,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         }
 
         $props = $this->withNormalizedOptions($props);
+        $this->refuseDisabledOptionsOnOpenSet($this->relationshipName !== null);
 
         $direction = $props['gridDirection'] ?? null;
         $direction = is_string($direction) ? GridDirection::tryFrom($direction) : $direction;
@@ -212,6 +213,8 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
      */
     protected function optionValuesForValidation(): ?array
     {
+        $this->refuseDisabledOptionsOnOpenSet($this->relationshipName !== null);
+
         return $this->relationshipName === null ? $this->closedOptionValuesForValidation() : null;
     }
 

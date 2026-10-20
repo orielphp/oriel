@@ -8,6 +8,7 @@ use Illuminate\Contracts\Http\Kernel as KernelContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Inertia\OptionalProp;
+use Inertia\Rescuable;
 use Inertia\Response;
 use Inertia\Support\Header;
 use LogicException;
@@ -60,11 +63,23 @@ abstract class Page
     /** The Inertia component this page renders, which is what a partial reload names. */
     private ?string $pageComponent = null;
 
+    /** Whether this page's options endpoint is routed, asked once per request. */
+    private ?bool $optionsRouted = null;
+
     /**
      * Reserved: `extraProps()` may not use it, because a region is addressed by the dotted path
      * `regions.<name>`.
      */
     public const string REGIONS_PROP = 'regions';
+
+    /**
+     * A key under `regions` on every response that carries it, so the map never encodes as `[]`:
+     * Inertia's client deep-merges a partial's `regions` over the page's only when both are
+     * objects, and an empty array (a reload whose every region was rescued) would replace the map
+     * and drop the regions already drawn. Outside the region name pattern, so no region can take
+     * it.
+     */
+    public const string REGIONS_PLACEHOLDER = '_oriel';
 
     /**
      * The payload key a reactive re-evaluation travels under. Reserved like REGIONS_PROP and
@@ -81,6 +96,17 @@ abstract class Page
      * store a record. Underscore-prefixed as a framework path.
      */
     public const string REACTIVE_SEGMENT = '_oriel/reactive';
+
+    /**
+     * The path segment a page's options endpoint hangs off: a GET answering an async select or
+     * filter's search with the resource options route's pairs, by field name, then region.
+     */
+    public const string OPTIONS_SEGMENT = '_oriel/options';
+
+    /** Route parameter names no page URI is likely to hold: the page's own parameters sit beside them. */
+    private const string OPTIONS_FIELD = 'orielField';
+
+    private const string OPTIONS_REGION = 'orielRegion';
 
     /**
      * The reserved prop a modal's re-evaluation is answered under: the one action the payload
@@ -156,21 +182,24 @@ abstract class Page
     public const string LOADED_HEADER = 'X-Oriel-Loaded';
 
     /**
-     * Registers a page: its GET, plus the POST a reactive form's state goes to for re-evaluation.
-     * Both point at the same Page class, so the endpoint re-derives no auth, middleware or request
-     * reading: the page is the handler.
+     * Registers a page: its GET, the POST a reactive form's state goes to for re-evaluation, and
+     * the GET an async select's search goes to. All point at the same Page class, so neither
+     * endpoint re-derives auth, middleware or request reading: the page is the handler.
      *
      * It returns a registrar rather than the GET route for security:
-     * `Page::route(...)->middleware('auth')` on one route would leave the re-evaluation endpoint,
-     * which rebuilds the page's content, open. The registrar applies every call to both.
+     * `Page::route(...)->middleware('auth')` on one route would leave the endpoints, which rebuild
+     * the page's content, open. The registrar applies every call to all three.
      *
      * @param  class-string<Page>  $page
      */
     public static function route(string $uri, string $page, ?string $name = null): PageRoutes
     {
+        $base = rtrim($uri, '/');
+
         $routes = new PageRoutes(
             RouteFacade::get($uri, $page),
-            RouteFacade::post(rtrim($uri, '/').'/'.self::REACTIVE_SEGMENT, $page),
+            RouteFacade::post($base.'/'.self::REACTIVE_SEGMENT, $page),
+            RouteFacade::get($base.'/'.self::OPTIONS_SEGMENT.'/{'.self::OPTIONS_FIELD.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'searchOptions']),
         );
 
         return $name === null ? $routes : $routes->name($name);
@@ -252,6 +281,7 @@ abstract class Page
         $content = $this->content();
 
         $this->prepareReactiveForms($content);
+        $this->prepareOptionsRoute($content, region: null);
         $this->prepareDeferredNodes($content, inDeferredRegion: false);
 
         return Envelope::make(
@@ -298,11 +328,7 @@ abstract class Page
             return;
         }
 
-        // On a re-evaluation the request is already at the endpoint, so the segment is stripped
-        // before it is re-emitted; otherwise each round trip would append another copy and the
-        // second would 404.
-        $base = preg_replace('#/'.preg_quote(self::REACTIVE_SEGMENT, '#').'$#', '', $request->url()) ?? $request->url();
-        $url = $base.'/'.self::REACTIVE_SEGMENT;
+        $url = self::pageUrl($request).'/'.self::REACTIVE_SEGMENT;
 
         $payload = $request->input(self::REACTIVE_KEY);
         $state = null;
@@ -423,6 +449,169 @@ abstract class Page
     }
 
     /**
+     * The page's own URL. On a re-evaluation the request is already at the endpoint, so the segment
+     * is stripped before an endpoint url is derived; otherwise each round trip would append another
+     * copy and the second would 404.
+     */
+    private static function pageUrl(Request $request): string
+    {
+        return preg_replace('#/'.preg_quote(self::REACTIVE_SEGMENT, '#').'$#', '', $request->url()) ?? $request->url();
+    }
+
+    /**
+     * Points every async select and filter of this scope's forms and tables without a url of its
+     * own at the page's options endpoint, as a resource points its schemas at its options route.
+     * Only when that endpoint is routed to this page: a page registered with a plain
+     * `Route::get()` keeps today's output, where such a select asks for optionsUrl().
+     *
+     * The endpoint finds a select by name within a scope, so two forms or tables of one scope
+     * answering one name are refused rather than one answering for both.
+     *
+     * @param  array<Component>  $components
+     */
+    private function prepareOptionsRoute(array $components, ?string $region): void
+    {
+        $request = $this->requestInstance;
+
+        if ($request === null) {
+            return;
+        }
+
+        // Relative, as a resource's options urls are. Asked before any visibility is, so a page
+        // the endpoint is not routed to runs no condition early.
+        $host = $request->getSchemeAndHttpHost();
+        $base = Str::after(self::pageUrl($request), $host).'/'.self::OPTIONS_SEGMENT.'/';
+        $this->optionsRouted ??= self::matchRoute(Request::create($host.$base.'field', 'GET'))?->getActionName() === static::class.'@searchOptions';
+
+        if (! $this->optionsRouted) {
+            return;
+        }
+
+        $owned = [];
+
+        foreach (self::optionSources($components) as $source) {
+            $names = [];
+
+            $source->prepareAsyncOptionUrls(static function (string $field) use (&$names, $base, $region): string {
+                $names[$field] = true;
+
+                return $base.rawurlencode($field).($region === null ? '' : '/'.$region);
+            });
+
+            foreach (array_keys($names) as $name) {
+                if (isset($owned[$name])) {
+                    throw new LogicException(sprintf(
+                        'Two forms or tables answer the async select or filter "%s" in one scope (the page\'s content or one region). The page\'s options endpoint finds it by name, so give one an optionsUrl() of its own, rename one, or move one into a region.',
+                        $name,
+                    ));
+                }
+
+                $owned[$name] = true;
+            }
+        }
+    }
+
+    /**
+     * The forms and tables of this scope the options endpoint may answer for, through components
+     * the page shows: one hidden by a condition that reads no form state takes its selects with
+     * it, as the resource options route answers only for a select the page would draw.
+     *
+     * @param  array<Component>  $components
+     * @return list<Form|Table>
+     */
+    private static function optionSources(array $components): array
+    {
+        $sources = [];
+
+        foreach ($components as $component) {
+            if ($component->isHiddenWithoutState()) {
+                continue;
+            }
+
+            if ($component instanceof Form || $component instanceof Table) {
+                $sources[] = $component;
+
+                continue;
+            }
+
+            $sources = [...$sources, ...self::optionSources($component->actionSearchChildren())];
+        }
+
+        return $sources;
+    }
+
+    /**
+     * The options endpoint `route()` registers: an async select or filter's search, answered by the
+     * form or table of the scope that draws it, as the resource options route answers. An unknown
+     * field or region, a hidden one, and a select with no async surface all 404. Submitted values
+     * stay the application's to validate, so this never widens trust.
+     *
+     * The "action" and "row" query parameters together name a table row action's own record, as on
+     * the resource route.
+     */
+    public function searchOptions(Request $request): JsonResponse
+    {
+        $this->requestInstance = $request;
+
+        $field = $request->route(self::OPTIONS_FIELD);
+        $region = $request->route(self::OPTIONS_REGION);
+
+        abort_unless(is_string($field) && $field !== '', 404);
+        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->regions())), 404);
+
+        $search = $request->query('search');
+        $search = is_string($search) ? trim($search) : '';
+        $action = $request->query('action');
+        $row = $request->query('row');
+
+        foreach (self::optionSources($region === null ? $this->content() : $this->regionComponents($region)) as $source) {
+            $pairs = match (true) {
+                is_string($action) => $source instanceof Table ? $source->searchRowOptions($action, is_string($row) ? $row : null, $field, $search) : null,
+                $source instanceof Form => self::searchForm($source, $field, $search),
+                default => self::searchTable($source, $field, $search),
+            };
+
+            if ($pairs !== null) {
+                return new JsonResponse($pairs);
+            }
+        }
+
+        abort(404);
+    }
+
+    /**
+     * The form's select, asked with the form's own record and operation, as the resource route
+     * asks it with the page's.
+     *
+     * @return list<array{value: mixed, label: mixed}>|null
+     */
+    private static function searchForm(Form $form, string $field, string $search): ?array
+    {
+        $form->applyReactiveContext(ReactiveContext::recordOnly($form->getRecord(), $form->getOperation()));
+
+        return $form->findAsyncSelect($field)?->searchResults($search);
+    }
+
+    /**
+     * An action schema's select, else a lazy relationship filter, as the resource route consults
+     * them.
+     *
+     * @return list<array{value: mixed, label: mixed}>|null
+     */
+    private static function searchTable(Table $table, string $field, string $search): ?array
+    {
+        $select = $table->findAsyncSelect($field);
+
+        if ($select !== null) {
+            return $select->searchResults($search);
+        }
+
+        $model = $table->getQuery()?->getModel();
+
+        return $model === null ? null : $table->findAsyncFilter($field)?->searchResults($model, $search);
+    }
+
+    /**
      * Every action in this scope whose modal re-evaluates, each beside the components it sits
      * inside, in document order. Visibility is not asked here (see prepareDeferredNodes()); the
      * ancestors travel so a re-evaluation can ask it of the one action it answers.
@@ -496,6 +685,7 @@ abstract class Page
         $components = $region === null ? $this->content() : $this->regionComponents($region);
 
         $this->prepareReactiveForms($components);
+        $this->prepareOptionsRoute($components, $region);
 
         foreach ($this->reactiveModalActions($components) as [$action, $ancestors]) {
             if ($action->reactiveScopeKey() !== $key) {
@@ -926,6 +1116,7 @@ abstract class Page
         $components = $region === null ? $this->content() : $this->regionComponents($region);
 
         $this->prepareReactiveForms($components);
+        $this->prepareOptionsRoute($components, $region);
         $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);
 
         $loaded = $this->requestInstance === null ? [] : $this->loadedKeys($this->requestInstance);
@@ -1383,16 +1574,21 @@ abstract class Page
                     rescue: true,
                 ),
 
-                // Visible triggered. `Inertia::optional()` is the only prop type that stays out of
-                // the first response without advertising itself, so Inertia's client does not
-                // fetch it and the renderer's observer decides when. It is not `Rescuable`
-                // (`OptionalProp implements IgnoreFirstLoad, Onceable`), so this mode fails
-                // differently, as the docs say.
-                default => Inertia::optional($resolve),
+                // Visible triggered. An optional prop is the only type that stays out of the first
+                // response without advertising itself, so Inertia's client does not fetch it and
+                // the renderer's observer decides when. Inertia's own is not `Rescuable`, so this
+                // subclass is, and a failure is contained as the load trigger's is.
+                default => new class($resolve) extends OptionalProp implements Rescuable
+                {
+                    public function shouldRescue(): bool
+                    {
+                        return true;
+                    }
+                },
             };
         }
 
-        return [self::REGIONS_PROP => $props];
+        return [self::REGIONS_PROP => [...$props, self::REGIONS_PLACEHOLDER => Inertia::always(true)]];
     }
 
     /**
@@ -1429,6 +1625,7 @@ abstract class Page
         // in any region threw on its first `$get()`. After the element check so it gets real
         // components, and before serialization because serialization reads the wiring.
         $this->prepareReactiveForms($checked);
+        $this->prepareOptionsRoute($checked, $name);
         $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);
         // A region drawn inside a form saves that form, as the renderer draws it in place, so the
         // content is walked for its placement only once an orphan is found.

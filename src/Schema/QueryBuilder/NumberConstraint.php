@@ -7,7 +7,6 @@ namespace Oriel\Oriel\Schema\QueryBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -72,22 +71,12 @@ final class NumberConstraint extends Constraint
 
     public function aggregatesRelationship(): bool
     {
-        return str_contains($this->attributeName(), '.');
-    }
-
-    public function relationshipPath(): string
-    {
-        return Str::beforeLast($this->attributeName(), '.');
+        return $this->queriesRelationship();
     }
 
     public function aggregatedColumn(): string
     {
-        return Str::afterLast($this->attributeName(), '.');
-    }
-
-    public function needsModel(): bool
-    {
-        return $this->aggregatesRelationship();
+        return $this->relatedColumn();
     }
 
     /**
@@ -123,7 +112,7 @@ final class NumberConstraint extends Constraint
             throw new LogicException(sprintf('The number constraint "%s" aggregates a relationship but was used before it was bound to a model.', $this->name()));
         }
 
-        return RelationshipAggregation::make($this->relation, $this->aggregatedColumn());
+        return RelationshipAggregation::make($this->relation, $this->aggregatedColumn(), $this->modifyRelatedQuery(...));
     }
 
     /**
@@ -136,6 +125,18 @@ final class NumberConstraint extends Constraint
         return $this->aggregatesRelationship()
             ? $operator->apply($query, $this->aggregatedColumn(), $settings, $inverse)
             : parent::applyOperator($query, $operator, $settings, $inverse);
+    }
+
+    /**
+     * The author's `relationship()` closure applied to a related query. Public because the
+     * operator closures that call it are static.
+     *
+     * @param  Builder<covariant Model>  $related
+     * @return Builder<covariant Model>
+     */
+    public function scopeRelated(Builder $related): Builder
+    {
+        return $this->modifyRelatedQuery($related);
     }
 
     protected function defaultOperators(): array
@@ -198,13 +199,13 @@ final class NumberConstraint extends Constraint
                 if ($aggregate === Aggregate::Any) {
                     return $query->whereHas(
                         $constraint->relationshipPath(),
-                        static function (Builder $related) use ($target, $comparison, $number): void {
-                            $related->where($related->qualifyColumn($target), $comparison, $number);
+                        static function (Builder $related) use ($constraint, $target, $comparison, $number): void {
+                            $constraint->scopeRelated($related)->where($related->qualifyColumn($target), $comparison, $number);
                         },
                     );
                 }
 
-                return $query->where($constraint->aggregation()->expression($aggregate), $comparison, $number);
+                return $constraint->aggregation()->compare($query, $aggregate, $comparison, $number);
             },
         );
     }

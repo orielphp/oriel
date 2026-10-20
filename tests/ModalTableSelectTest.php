@@ -522,6 +522,16 @@ it('refuses a select action that posts somewhere or sets chrome its slide-over d
         ->and(fn () => mtsNode(mtsCategoryPicker()->selectAction(fn (Action $action): Action => $action->modalClickThrough())))->toThrow(LogicException::class, 'does not draw');
 });
 
+it('refuses presentation the select action\'s trigger does not draw', function (Closure $modify, string $setting): void {
+    expect(fn () => mtsNode(mtsCategoryPicker()->selectAction($modify)))
+        ->toThrow(LogicException::class, "The select action of the modal table select \"category_id\" sets {$setting}, which its trigger does not draw: the trigger draws the action's label and nothing else.");
+})->with([
+    'an icon' => [fn (Action $action): Action => $action->icon('heroicon-o-magnifying-glass'), 'icon'],
+    'a tooltip' => [fn (Action $action): Action => $action->tooltip('Pick a category'), 'tooltip'],
+    'a color' => [fn (Action $action): Action => $action->color('danger'), 'color'],
+    'an icon button' => [fn (Action $action): Action => $action->icon('heroicon-o-magnifying-glass')->iconButton(), 'variant, icon'],
+]);
+
 it('refuses a picker inside a modal action schema or a repeater item, beside one on the page form', function (): void {
     $action = Action::make('Assign')->action('/assign')->schema([mtsCategoryPicker()]);
     $repeater = mtsForm([Repeater::make('rows')->schema([mtsCategoryPicker()])]);

@@ -248,6 +248,24 @@ Builder::make('sections')
     ->cloneable()
 ```
 
+## Confirming before a block changes
+
+You may customise the remove, duplicate and add controls with `deleteAction()`, `cloneAction()` and `addAction()`, as on a [repeater](/forms/repeater#confirming-before-a-row-changes). Each closure receives the control as `$action`, and a control draws only its label and a confirmation. The add control opens the block picker, so it takes a label and refuses a confirmation.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Builder::make('content')
+    ->label('Page content')
+    ->blocks([
+        Block::make('heading')->schema([TextInput::make('text')->label('Text')]),
+    ])
+    ->deleteAction(fn (Action $action): Action => $action->requiresConfirmation())
+```
+
 ## Collapsing blocks
 
 `collapsible()` adds a button to each block's header that hides or shows the block's fields. `collapsed()` starts every block collapsed and implies `collapsible()`.
@@ -481,6 +499,9 @@ An answer cannot add or remove blocks when `addable(false)` or `deletable(false)
 - `minItems(int|Closure $count)` Fewest blocks. Also compiled to a `min:` rule.
 - `maxItems(int|Closure $count)` Most blocks across all types. Also compiled to a `max:` rule.
 - `extraItemActions(array $actions)` Actions drawn in every block's header.
+- `deleteAction(?Closure $callback)` Customise the remove control's label and confirmation.
+- `cloneAction(?Closure $callback)` Customise the duplicate control's label and confirmation.
+- `addAction(?Closure $callback)` Customise the add control's label.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).
 

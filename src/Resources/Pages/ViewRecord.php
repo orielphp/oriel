@@ -55,9 +55,9 @@ class ViewRecord extends Page
     {
         $resource = $this->resource($this->request());
 
-        // Only when the resource declares an edit page: an index-only or view-only resource has
-        // nothing to link, and getUrl('edit') would throw on an undeclared page.
-        if (! $resource::hasPage('edit')) {
+        // Only when the resource declares an edit page, since getUrl('edit') throws on an
+        // undeclared one, and only for a reader the update route would let save.
+        if (! $resource::hasPage('edit') || ! $resource::canWrite('update', $this->getRecord())) {
             return [];
         }
 

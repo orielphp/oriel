@@ -107,6 +107,26 @@ On a plain list these flags are controls only. On a [relationship repeater](#sav
 
 `addActionLabel()` changes the text of the add button. `addActionAlignment()` places it at `start` (the default), `center` or `end`, as a string or the `Alignment` enum. `left` and `right` are accepted as `start` and `end`, and other alignments throw.
 
+### Confirming before a row changes
+
+You may customise the remove, duplicate and add controls with `deleteAction()`, `cloneAction()` and `addAction()`. Each closure receives the control as `$action`. A control draws its label and a confirmation from `requiresConfirmation()`, with the modal's heading, description and button labels and its color on the confirm button. Any other setting throws while the page is built.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('members')
+    ->label('Members')
+    ->schema([TextInput::make('name')->label('Name')])
+    ->deleteAction(fn (Action $action): Action => $action
+        ->requiresConfirmation()
+        ->modalHeading('Remove this member?')
+        ->modalSubmitActionLabel('Remove'))
+```
+
+A remove or duplicate label is the button's accessible name, so the row's position is added when the label leaves out `:position`. An add label changes the add button's text, as `addActionLabel()` does.
+
 ## Reordering items
 
 Every row has a drag handle, and the handle takes the arrow keys, so reordering never needs a mouse. Focus stays on the handle of the row that moved. `reorderable(false)` removes the handle.
@@ -397,6 +417,24 @@ To save the field without a form, use the same check and save as a pair: `fillFr
 A record that exists in the relation and that no submitted row claims is deleted, through the model, so events fire and a soft deleting model soft deletes. An empty list empties the relation.
 </Warning>
 
+### Scoping the relationship
+
+The relation name defaults to the field name. You may pass `modifyQueryUsing` to narrow the records the field owns. The same query fills the rows, checks every claimed key and decides which records are absent, so a record the scope hides is never shown, never claimable and never deleted.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('tasks')
+    ->label('Open tasks')
+    ->schema([TextInput::make('title')->label('Title')->required()])
+    ->relationship(modifyQueryUsing: fn (Builder $query) => $query->where('done', false))
+    ->orderColumn('position')
+```
+
+The closure receives the query and the parent as `$record`.
+
 A row that claims a record is updated in place, so its primary key, timestamps and foreign keys survive a save that changed nothing.
 
 ### Ordering a relationship repeater
@@ -450,7 +488,10 @@ A record key must match a member's key exactly, so `+5` or `05` for record 5 is 
 - `addActionLabel(Closure|string $label)` Text of the add button.
 - `addActionAlignment(Alignment|Closure|string $alignment)` `start` (default), `center` or `end`.
 - `extraItemActions(array $actions)` Actions drawn in every row.
-- `relationship(Closure|string $name)` Save rows as records of a `hasMany` or `hasOne` relation.
+- `deleteAction(?Closure $callback)` Customise the remove control's label and confirmation.
+- `cloneAction(?Closure $callback)` Customise the duplicate control's label and confirmation.
+- `addAction(?Closure $callback)` Customise the add control's label and confirmation.
+- `relationship(Closure|string|null $name = null, ?Closure $modifyQueryUsing = null)` Save rows as records of a `hasMany` or `hasOne` relation, named after the field by default.
 - `orderColumn(Closure|string $column = 'sort')` Column that stores row order.
 - `fillFromRelationship(iterable $records)` Fill the rows from related records.
 - `validateRelationship(Request $request, Model $parent)` Check the submitted record keys and return the rows. Writes nothing.

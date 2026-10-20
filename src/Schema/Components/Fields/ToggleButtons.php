@@ -17,9 +17,8 @@ use Oriel\Oriel\Schema\Enums\Size;
  * radio-group and checkbox primitives, `role="radiogroup"` single or `role="group"` multiple as in
  * v5, rather than toggle-group's `aria-pressed` buttons.
  *
- * Refused: `disableOptionWhen()` (implemented on no Oriel field), `fixIndistinctState()` and
- * `disableOptionsWhenSelectedInSiblingRepeaterItems()` (both need `distinct()`), the custom shade
- * form of `colors()`, and v5's enum-interface fallbacks.
+ * Refused: `fixIndistinctState()` and `disableOptionsWhenSelectedInSiblingRepeaterItems()` (both
+ * need `distinct()`), the custom shade form of `colors()`, and v5's enum-interface fallbacks.
  */
 final class ToggleButtons extends Field
 {

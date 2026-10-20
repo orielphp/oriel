@@ -319,7 +319,7 @@ Override `resolveRecord()` to find records by a column other than the key.
 - `getUrl(string $page = 'index', array $parameters = []): string` The relative url of a page.
 - `routeUrl(string $name, array $parameters = [], ?Model $parent = null): string` The relative url of any named route of the resource.
 - `rowRouteUrl(string $name, array $parameters = [], ?Model $parent = null): string` A record route with `{key}` in place of the record, for a row action.
-- `deleteAction(): DeleteAction` A `DeleteAction` pointed at the destroy route, for the list table's rows.
+- `deleteAction(): DeleteAction` A `DeleteAction` pointed at the destroy route, for the list table's rows. Hidden on a row whose `delete` the policy refuses, as the next two are for theirs.
 - `restoreAction(): RestoreAction` A `RestoreAction` pointed at the restore route.
 - `forceDeleteAction(): ForceDeleteAction` A `ForceDeleteAction` pointed at the force delete route.
 - `getRoutePrefix(): string` The path the routes sit under by default.
@@ -355,6 +355,7 @@ Override `resolveRecord()` to find records by a column other than the key.
 ### Authorization
 
 - `authorizeMutation(string $ability, ?Model $record = null): void` The policy check before each write.
+- `canWrite(string $ability, ?Model $record = null): bool` Whether the write route for `$ability` would let the viewer through.
 - `authorizeAsParent(Model $parent): void` What a reader needs on a record to reach its nested resources.
 
 [Authorization and tenancy](/resources/authorization-and-tenancy) covers both.

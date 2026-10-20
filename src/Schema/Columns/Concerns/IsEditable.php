@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns\Concerns;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
+use ReflectionFunction;
+use ReflectionNamedType;
 
 /**
  * The shared surface of an editable column: the endpoint a committed edit posts to, its method,
@@ -92,8 +95,11 @@ trait IsEditable
     }
 
     /**
-     * Blocks editing without hiding the value. Column-wide and resolved once at serialization, as
-     * v5's CanBeDisabled. Omitted from the wire when false.
+     * Blocks editing without hiding the value. A closure that asks for `$record` resolves per row,
+     * as v5 binds the record before isDisabled() both when it draws the cell and when it accepts
+     * the write: the cell carries `disabled: true` and validateEdit() refuses a write to it. Any
+     * other condition is column-wide, resolved once at serialization. Omitted from the wire when
+     * false.
      */
     public function disabled(bool|Closure $condition = true): static
     {
@@ -102,9 +108,55 @@ trait IsEditable
         return $this;
     }
 
+    /** The column-wide answer: false for a per-row condition, which only a record can answer. */
     public function isDisabled(): bool
     {
-        return (bool) $this->evaluate($this->disabled);
+        return ! $this->isDisabledPerRecord() && (bool) $this->evaluate($this->disabled);
+    }
+
+    /**
+     * Whether this row's cell refuses writes: a per-row condition asked with the record, else the
+     * column-wide answer. A per-row condition asked with no record throws, since a wider answer
+     * would let a write through to a row the author locked.
+     */
+    public function isDisabledFor(mixed $record): bool
+    {
+        if (! $this->isDisabledPerRecord()) {
+            return $this->isDisabled();
+        }
+
+        if ($record === null) {
+            throw new InvalidArgumentException(sprintf('The column "%s" declares a disabled() closure that reads the record, so it can only be answered for a row. Pass the record being written.', $this->key));
+        }
+
+        return (bool) $this->evaluate($this->disabled, ['record' => $record, 'column' => $this]);
+    }
+
+    private function isDisabledPerRecord(): bool
+    {
+        if (! $this->disabled instanceof Closure) {
+            return false;
+        }
+
+        foreach (new ReflectionFunction($this->disabled)->getParameters() as $parameter) {
+            $type = $parameter->getType();
+
+            if ($parameter->getName() === 'record' || ($type instanceof ReflectionNamedType && ! $type->isBuiltin() && is_a($type->getName(), Model::class, true))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The cell's half of a per-row condition: `disabled: true` on a locked row's cell only.
+     *
+     * @return array<string, true>
+     */
+    private function disabledCell(mixed $record): array
+    {
+        return $this->updateEndpoint !== null && $this->isDisabledPerRecord() && $this->isDisabledFor($record) ? ['disabled' => true] : [];
     }
 
     /**
@@ -298,7 +350,7 @@ trait IsEditable
             $wire['editable']['method'] = $this->updateMethod;
         }
 
-        if ((bool) $this->evaluate($this->disabled)) {
+        if ($this->isDisabled()) {
             $wire['editable']['disabled'] = true;
         }
 

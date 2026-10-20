@@ -108,7 +108,7 @@ final class TextInputColumn extends Column implements Editable
      */
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
-        return ['value' => $this->format($value, $record)] + $this->cellDecoration($value, $record);
+        return ['value' => $this->format($value, $record)] + $this->cellDecoration($value, $record) + $this->disabledCell($record);
     }
 
     private static function assertType(string $type): void

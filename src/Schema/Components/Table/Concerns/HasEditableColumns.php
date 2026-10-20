@@ -96,10 +96,11 @@ trait HasEditableColumns
 
     /**
      * Validates an inline edit and returns the value to persist; a ValidationException gives the
-     * standard 422. Three security refusals precede the rules: an undeclared or non-editable
-     * column, and a select value outside the options. The record is required, since a per-row
-     * whitelist is re-derived against it; null is allowed only when every editable column's
-     * options are table-wide, and a per-row column reached with null throws (a wiring bug).
+     * standard 422. Three security refusals precede the rules: an undeclared, non-editable or
+     * disabled column (or this row's disabled cell), and a select value outside the options. The
+     * record is required, since a per-row whitelist or disabled() is re-derived against it; null
+     * is allowed only when every editable column's options are table-wide, and a per-row column
+     * reached with null throws (a wiring bug).
      *
      * @throws ValidationException
      */
@@ -107,7 +108,9 @@ trait HasEditableColumns
     {
         $column = $this->findEditableColumn($columnName);
 
-        if ($column === null) {
+        // A per-row disabled() refuses this row's cell exactly as a column-wide one refuses the
+        // column.
+        if ($column === null || $column->isDisabledFor($record)) {
             throw ValidationException::withMessages([
                 'column' => [__('oriel::tables.edit_column_not_editable', ['column' => $columnName])],
             ]);

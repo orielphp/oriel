@@ -142,8 +142,7 @@ it('escapes a character range only on SQL Server, where it is a metacharacter', 
 });
 
 it('refuses a column carrying a placeholder, which would shift every later binding', function () {
-    // The construction guard SubqueryExpression's bindings guard is modelled on:
-    // the thing this composition cannot survive, refused where it is composed
+    // The thing this composition cannot survive, refused where it is composed
     // rather than asserted in a comment.
     expect(fn (): LikeExpression => LikeExpression::for(
         LeWidget::query()->getQuery()->getGrammar(),

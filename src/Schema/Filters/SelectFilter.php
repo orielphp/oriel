@@ -669,7 +669,7 @@ final class SelectFilter extends BaseFilter
 
         if ($this->hasLazyOptions()) {
             if (! array_key_exists('optionsUrl', $wire)) {
-                throw new InvalidArgumentException(sprintf('The filter "%s" is a searchable relationship filter that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put the table on a resource (which injects the resource options route), or call preload() to embed the options as before.', $this->name));
+                throw new InvalidArgumentException(sprintf('The filter "%s" is a searchable relationship filter that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put the table on a resource or a page registered through Page::route() (either injects its options route), or call preload() to embed the options as before.', $this->name));
             }
 
             // A positive flag, as on the field: Vue coerces an absent boolean prop to false, so
@@ -677,6 +677,6 @@ final class SelectFilter extends BaseFilter
             $wire['lazyOptions'] = true;
         }
 
-        return $this->withDefaultMarker($wire);
+        return $this->withSharedWire($wire);
     }
 }

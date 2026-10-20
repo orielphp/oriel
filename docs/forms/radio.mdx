@@ -73,6 +73,18 @@ Radio::make('plan')
     ->inline()
 ```
 
+## Disabling options
+
+You may grey out individual options using `disableOptionWhen()`. The closure receives each option's `$value` and `$label`, and a disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Radio;
+
+Radio::make('plan')
+    ->options(['free' => 'Free', 'pro' => 'Pro', 'enterprise' => 'Enterprise'])
+    ->disableOptionWhen(fn (string $value): bool => $value === 'enterprise')
+```
+
 ## Using the yes or no shorthand
 
 You may use `boolean()` for a two option yes or no group. It declares the options `1` and `0`, labelled with the localized "Yes" and "No". Pass a true label and a false label to replace them.
@@ -95,6 +107,7 @@ The values are the integers `1` and `0`. A composing request derives the `boolea
 - `default(string|int|float|Closure $default)` The option value selected initially.
 - `descriptions(array|Closure $descriptions)` A line under each option, keyed by option value.
 - `inline(bool|Closure $inline = true)` Place the options side by side.
+- `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Disable the options the condition holds for. Pass `merge: true` to add a condition rather than replace them.
 - `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null)` Offer `1` and `0` labelled Yes and No, or with your labels.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes added to each radio input.
 

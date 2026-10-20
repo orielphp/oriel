@@ -171,6 +171,18 @@ public function update(ProjectRequest $request, Project $project): RedirectRespo
 
 A disabled or hidden list keeps whatever the record already has. Any other relation type, such as a `HasMany`, throws when the field is serialized.
 
+## Disabling options
+
+You may grey out individual options using `disableOptionWhen()`. The closure receives each option's `$value` and `$label`, and a disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too. Select all and deselect all leave a disabled option as it is. A relationship list with `disableOptionWhen()` throws, because its options are not listed for the server to check.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+
+CheckboxList::make('plans')
+    ->options(['free' => 'Free', 'pro' => 'Pro', 'enterprise' => 'Enterprise'])
+    ->disableOptionWhen(fn (string $value): bool => $value === 'enterprise')
+```
+
 ## Showing errors on a chosen value
 
 An error on one chosen value, such as `interests.1`, appears under the whole field, so you can validate each value with a rule on `interests.*`.
@@ -198,6 +210,7 @@ CheckboxList::make('interests')
 - `descriptions(array|Closure $descriptions)` A line under each option, keyed by option value.
 - `searchable(bool|Closure $condition = true)` Add a filter box that searches in the browser.
 - `bulkToggleable(bool|Closure $condition = true)` Add select all and deselect all controls.
+- `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Disable the options the condition holds for. Pass `merge: true` to add a condition rather than replace them.
 - `relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null)` Offer a `BelongsToMany`'s records and sync the relationship.
 - `getOptionLabelFromRecordUsing(?Closure $callback)` Build each label from its record.
 - `getOptionDescriptionFromRecordUsing(?Closure $callback)` Build each description from its record.

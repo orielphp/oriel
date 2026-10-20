@@ -60,6 +60,7 @@ use Oriel\Oriel\Schema\Enums\PaginationMode;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Indicator;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -2215,10 +2216,15 @@ final class Table extends Component implements DefersLoading
         $this->asyncOptionsUrlFor = Closure::fromCallable($urlFor);
         $this->injectAsyncOptionUrls($this->actionSchemaSelects(), $urlFor);
 
-        // A lazy relationship filter needs an endpoint as a lazy select does.
+        // A lazy relationship filter needs an endpoint as a lazy select does, and so does a
+        // query builder's searchable record picker.
         foreach ($this->filters as $filter) {
             if ($filter instanceof SelectFilter && $filter->hasAsyncSearch()) {
                 $filter->injectOptionsUrl($urlFor($filter->name()));
+            }
+
+            foreach (self::searchablePickers($filter) as $field => $constraint) {
+                $constraint->injectOptionsUrl($urlFor($field));
             }
         }
 
@@ -2226,18 +2232,45 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Null falls through to the selects, then 404s. The filter resolves its relationship against
-     * the table's model.
+     * Null falls through to the selects, then 404s. Either answers searchResults() against the
+     * table's model: a lazy relationship filter by its name, a searchable record picker by
+     * `filter.ruleBuilder.constraint`.
      */
-    public function findAsyncFilter(string $name): ?SelectFilter
+    public function findAsyncFilter(string $name): SelectFilter|RelationshipConstraint|null
     {
         foreach ($this->filters as $filter) {
             if ($filter instanceof SelectFilter && $filter->name() === $name && $filter->hasAsyncSearch()) {
                 return $filter;
             }
+
+            $picker = self::searchablePickers($filter)[$name] ?? null;
+
+            if ($picker !== null) {
+                return $picker;
+            }
         }
 
         return null;
+    }
+
+    /**
+     * A filter's searchable record pickers, keyed by the options route field naming each.
+     *
+     * @return array<string, RelationshipConstraint>
+     */
+    private static function searchablePickers(BaseFilter $filter): array
+    {
+        $pickers = [];
+
+        foreach ($filter->ruleBuilders() as $ruleBuilder) {
+            foreach ($ruleBuilder->declaredConstraints() as $constraint) {
+                if ($constraint instanceof RelationshipConstraint && $constraint->hasAsyncSearch()) {
+                    $pickers["{$filter->name()}.{$ruleBuilder->filterStateName()}.{$constraint->name()}"] = $constraint;
+                }
+            }
+        }
+
+        return $pickers;
     }
 
     /** Null makes the route 404. The field receives the table's model first. */

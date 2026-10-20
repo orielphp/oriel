@@ -239,7 +239,7 @@ A server error or a lost connection clears the list without a message.
 
 ### Searching with a closure on a resource
 
-On a resource form, `getSearchResultsUsing()` runs your closure with the typed `$search` and returns the matching options, with no route to write. The resource registers a read-only options route and fills in the field's `optionsUrl` for you. The closure may also receive the page's `?Model $record`: the record on an edit page, `null` on a create page.
+On a resource form, or a page registered through `Page::route()`, `getSearchResultsUsing()` runs your closure with the typed `$search` and returns the matching options, with no route to write. The resource or the page registers a read-only options route and fills in the field's `optionsUrl` for you. The closure may also receive the page's `?Model $record`: the record on an edit page, `null` on a create page.
 
 ```php
 use App\Models\User;
@@ -260,7 +260,7 @@ public static function form(Form $form): Form
 }
 ```
 
-Outside a resource there is no route to serve the closure, so serialization throws and points you at `optionsUrl()`.
+Outside a resource or a page registered through `Page::route()` there is no route to serve the closure, so serialization throws and points you at `optionsUrl()`.
 
 The options route answers only for a select the page would show. It returns a 404 when the select, or any layout component above it, is hidden or disabled by a condition that reads no form state, such as `hidden(fn (): bool => ! auth()->user()->isAdmin())`. A condition that reads form state through `$get` is not consulted, because the user controls that state. Keep authorization checks in their own condition rather than mixing them with `$get`.
 
@@ -330,7 +330,7 @@ Select::make('reviewer_id')
     ->preload()
 ```
 
-A searchable relationship select that does not preload needs an endpoint. On a resource, the options route is added for you. Anywhere else, give it `optionsUrl()` or call `preload()`, or serialization throws. `preload()` without `relationship()` throws as well, since the options already travel with the page. `preload(false)` does nothing where nothing could load later.
+A searchable relationship select that does not preload needs an endpoint. On a resource or a page registered through `Page::route()`, the options route is added for you. Anywhere else, give it `optionsUrl()` or call `preload()`, or serialization throws. `preload()` without `relationship()` throws as well, since the options already travel with the page. `preload(false)` does nothing where nothing could load later.
 
 ### Searching more than one column
 
@@ -477,6 +477,33 @@ An invalid submit redirects back with its errors and the modal stays open, and a
 
 A `multiple()` select also gets a second button in the modal that saves the record, keeps the modal open and clears the fields for the next one. There is no method for it. It never appears on a single select, because a single select replaces its value and a second create would discard the first.
 
+### Creating an option on a resource
+
+On a resource form you need no route. A relationship select with `createOptionForm()` and no `createOptionUrl()` submits to the resource's create-option route, which validates the modal with the rules its fields declare, asks the related model's `create` policy, creates the related record and flashes it to the select. You may pass `createOptionUsing()` to create the option yourself. The closure receives the validated `$data` and returns the new option's key.
+
+```php
+use App\Models\Label;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+
+public static function form(Form $form): Form
+{
+    return $form->schema([
+        Select::make('label_ids')
+            ->label('Labels')
+            ->multiple()
+            ->relationship('labels', 'name')
+            ->createOptionForm([
+                TextInput::make('name')->label('Label name')->required()->maxLength(60),
+            ])
+            ->createOptionUsing(fn (array $data): int => Label::create($data)->getKey()),
+    ]);
+}
+```
+
+The route answers only for a select the page would show, as the options route does. A select without a relationship has no model whose policy to ask, so authorize inside your closure. Outside a resource, `createOptionUsing()` throws and points you at `createOptionUrl()`, and declaring both throws.
+
 ## Editing the selected option
 
 You may let users correct the option they have chosen using `editOptionForm()`. A second button appears beside the field while an option is selected. Editing is not available under `multiple()`, and declaring both throws.
@@ -564,9 +591,21 @@ Select::make('owner_id')
     ->optionModalWidth(Width::TwoExtraLarge)
 ```
 
+## Disabling options
+
+You may grey out individual options using `disableOptionWhen()`. The closure receives each option's `$value` and `$label`, and a disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too. A select whose options come from a relationship, an options endpoint or a search closure throws with `disableOptionWhen()`, because the server does not list those options to check.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('plan')
+    ->options(['free' => 'Free', 'pro' => 'Pro', 'enterprise' => 'Enterprise'])
+    ->disableOptionWhen(fn (string $value): bool => $value === 'enterprise')
+```
+
 ## Limitations
 
-The select is always drawn as a listbox or combobox. There is no native browser select, and a `native()` method does not exist. Option groups and `disableOptionWhen()` are not supported.
+The select is always drawn as a listbox or combobox. There is no native browser select, and a `native()` method does not exist. Option groups are not supported.
 
 ## Method reference
 
@@ -578,6 +617,7 @@ The select is always drawn as a listbox or combobox. There is no native browser 
 - `minItems(int|Closure $count)` Fewest values under `multiple()`; adds `min:` under composition.
 - `maxItems(int|Closure $count)` Most values under `multiple()`; adds `max:` under composition.
 - `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null, string|Closure|null $placeholder = null)` Yes and no options, `1` and `0`.
+- `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Disable the options the condition holds for. Pass `merge: true` to add a condition rather than replace them.
 - `searchable(bool|array|Closure $condition = true)` Filter box; an array names the relationship columns the server searches.
 - `placeholder(string|Closure $placeholder)` Prompt shown while nothing is chosen.
 - `prefix(string|Closure|null $label)` Text before the control.
@@ -613,6 +653,7 @@ The select is always drawn as a listbox or combobox. There is no native browser 
 - `createOptionForm(array $components)` Fields of the create modal.
 - `createOptionUrl(string|Closure $url)` Route the create modal submits to.
 - `createOptionModalHeading(string|Closure $heading)` Title of the create modal.
+- `createOptionUsing(?Closure $callback)` On a resource form, create the option from the validated `$data` and return its key.
 - `editOptionForm(array $components)` Fields of the edit modal.
 - `editOptionUrl(string|Closure $url)` Route carrying `{key}` that fills and submits the edit modal.
 - `editOptionModalHeading(string|Closure $heading)` Title of the edit modal.

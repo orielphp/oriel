@@ -12,6 +12,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCloned;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanSaveToRelationship;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CustomizesItemControls;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\ParsesCompoundFilterState;
 use Oriel\Oriel\Schema\Components\Repeater\RepeaterItem;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
@@ -38,6 +39,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     use CanBeCollapsed;
     use CanLimitItemsLength;
     use CanSaveToRelationship;
+    use CustomizesItemControls;
     use ExpandsItemSchemas;
     use HasExtraItemActions;
     use HasItemChrome;
@@ -483,7 +485,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
             }
         }
 
-        return $props;
+        return $this->withItemControlActions($props);
     }
 
     /**

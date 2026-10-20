@@ -1,7 +1,7 @@
 ---
 title: "Actions"
 sidebarTitle: "Overview"
-description: "Add buttons that navigate to a page or post to your route: urls, request methods, colors, outlines, badges, confirmation, keyboard shortcuts, arguments, visibility and the handler that answers."
+description: "Add buttons that navigate to a page or post to your route: urls, request methods, colors, outlines, icons, tooltips, sizes, badges, confirmation, keyboard shortcuts, arguments, visibility and the handler that answers."
 ---
 
 An action is a button. It either navigates to a url or posts to a route you own, and your route does the work, flashes a notification and redirects back. Reach for one to link to another page or to trigger an operation such as sending an email or resetting data, without writing a form.
@@ -18,7 +18,7 @@ Action::make('Send test notification')
   <img className="hidden dark:block" src="/images/actions/overview/button-dark.png" alt="Action button labeled Send test notification" />
 </Frame>
 
-The first argument to `make()` is the button label. You can also set it with `label()`. An action draws its label and nothing else: it has no icon, size or tooltip option, and `hiddenLabel()` throws.
+The first argument to `make()` is the button label. You can also set it with `label()`.
 
 An action is an ordinary schema component, so you place it wherever you place a field or a section. In a table, [row actions](/tables/actions/row) and [bulk actions](/tables/actions/bulk) are actions too.
 
@@ -114,6 +114,67 @@ Action::make('Archive')
 ```
 
 A link has no fill to take away, so `outlined()` beside `link()` throws an `InvalidArgumentException`.
+
+## Adding an icon
+
+`icon()` draws an icon before the label, and `iconPosition()` with `after` moves it behind the label. The icon is decorative and hidden from screen readers, since the label says what the button does.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Enums\IconPosition;
+
+Action::make('Send invoice')
+    ->action('/invoices/1/send')
+    ->icon('mail')
+    ->iconPosition(IconPosition::After)
+```
+
+Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a small set (`mail`, `check`, `circle-check`, `circle-x`, `triangle-alert`, `info` and a few more), and a name it does not know renders nothing, so register others with [`registerIcons()`](/notifications/overview#adding-an-icon). `icon(null)` clears the icon.
+
+## Drawing an icon button
+
+`iconButton()` draws the icon alone in a square button. The label stays the button's accessible name and shows as its tooltip.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Mark as done')
+    ->action('/tasks/1/complete')
+    ->icon('check')
+    ->iconButton()
+```
+
+An icon button without an `icon()` throws an `InvalidArgumentException` when the schema is built, and so does `outlined()` beside it, since an icon button has no fill. `hiddenLabel()` throws on an action: use `iconButton()` instead. The last of `button()`, `link()` and `iconButton()` wins.
+
+## Adding a tooltip
+
+`tooltip()` shows a hint when the reader hovers over the button or moves focus to it.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Publish')
+    ->action('/posts/1/publish')
+    ->disabled()
+    ->tooltip('Add a title before publishing')
+```
+
+A disabled action with a tooltip stays focusable, so the tooltip can say why it is disabled, and clicking it does nothing.
+
+## Sizing the button
+
+`size()` sets the button size: `xs`, `sm`, `md`, `lg` or `xl`, or a `Size` case. Without it, the button takes the size of its place, which is small for a [row action](/tables/actions/row) and medium elsewhere.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Enums\Size;
+
+Action::make('Start trial')
+    ->url('/billing/trial')
+    ->size(Size::Large)
+```
+
+Inside an [action group](/actions/groups) an action is a menu item, which draws its icon and tooltip but no size, icon position or icon button.
 
 ## Putting a count on the button
 
@@ -364,6 +425,11 @@ A handler can also return an effect, which closes a modal, opens another or disp
 - `outlined(bool|Closure $condition = true)` Draws an outline instead of a solid fill. Refused on a link.
 - `button()` Draws a solid button, the default.
 - `link()` Draws a text link.
+- `iconButton()` Draws the icon alone, with the label as its accessible name and tooltip. Requires `icon()`.
+- `icon(string|Closure|null $icon)` Draws an icon beside the label.
+- `iconPosition(IconPosition|string|Closure|null $position)` Puts the icon `before` or `after` the label.
+- `tooltip(string|Closure|null $tooltip)` Shows a hint on hover and focus.
+- `size(Size|string|Closure|null $size)` Sets the size: `xs`, `sm`, `md`, `lg` or `xl`.
 - `badge(string|int|float|Closure|null $badge)` Draws a count or short word in the button.
 - `badgeColor(string|Closure $color)` Colors the badge.
 - `grow(Closure|bool $condition = true)` Lets a flex child take the free width.

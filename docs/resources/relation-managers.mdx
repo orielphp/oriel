@@ -138,7 +138,7 @@ The second argument is the path prefix. It defaults to the prefix the resource r
 | PUT | `oriel-projects/{record}/tasks/{child}` | `projects.tasks.update` |
 | DELETE | `oriel-projects/{record}/tasks/{child}` | `projects.tasks.destroy` |
 
-`record` is the parent and `child` is the related row. Both names are reserved on these routes. The GET on a child feeds an edit modal's `prefill()`, and the options route serves the searchable selects of the manager's `form()`. A `BelongsToMany` manager also gets the attach family and a `HasMany` manager the associate family, and a related model that soft deletes gets four more. Each export and import action on the manager's table also has its own route.
+`record` is the parent and `child` is the related row. Both names are reserved on these routes. The GET on a child feeds an edit modal's `prefill()`, and the options route serves the searchable selects of the manager's `form()` and the searchable relationship filters and record pickers of its table. A `BelongsToMany` manager also gets the attach family and a `HasMany` manager the associate family, and a related model that soft deletes gets four more. Each export and import action on the manager's table also has its own route.
 
 Every route is bound whether or not an action points at it. Pass `except` to leave unbound the ones you draw no action for: `store`, `update`, `destroy`, `bulkDestroy`, `attach`, `detach`, `bulkDetach`, `attachable`, `associate`, `dissociate`, `bulkDissociate`, `associatable`, `restore`, `forceDelete`, `bulkRestore` and `bulkForceDelete`. A name from the family your relationship does not use is ignored, and an unknown name throws at registration. A manager that leaves out `store` and `update`, such as one that only attaches, declares neither `$storeRequest` nor `$updateRequest`.
 
@@ -207,6 +207,8 @@ Reads ask the related model's policy too, and a refusal answers 404, the same as
 A write never asks `viewAny`, because it asks its own ability. `canViewAny($parent)` and `canView($parent, $record)` give you the same two answers, so you can hide a region or a row action with them.
 
 Override `authorizeMutation(Model $parent, string $ability, ?Model $record = null)` on a manager to answer differently, or give it an empty body to opt the manager out. `authorizeView()` is the matching hook for reads.
+
+The manager's action factories hide where their route would refuse: while the parent's `update` is refused, and where `authorizeMutation()` refuses the action's own ability, asked per row for a row action. An override of `authorizeMutation()` reaches the buttons too. An action you build by hand is refused when clicked, not hidden.
 
 On a `BelongsToMany` manager, bulk delete deletes the related model itself. Pivot rows that other owners hold for those models stay behind unless your database cascades them.
 
@@ -312,20 +314,26 @@ The identifier is the manager's slug, the relationship name in kebab case, so a 
 
 ## Adding actions
 
-A manager's `table()` declares no actions, because the URLs they post to need the owner. Add them where you have the owner, usually in the `editableTable()` method above. `getUrl()` points an action at this parent's routes and leaves the child as the `{key}` placeholder that a row action fills per row.
+A manager's `table()` declares no actions, because the URLs they post to need the owner. Add them where you have the owner, usually in the `editableTable()` method above.
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 use App\Models\Project;
 use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
-use Oriel\Oriel\Schema\Components\Action;
-use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 class TasksRelationManager extends RelationManager
 {
     protected static string $relationship = 'tasks';
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('title')->label('Title')->required(),
+        ]);
+    }
 
     public static function editableTable(Project $parent): Table
     {
@@ -333,27 +341,11 @@ class TasksRelationManager extends RelationManager
 
         return $owned->getTable()
             ->toolbarActions([
-                Action::make('New task')
-                    ->action($owned->getUrl('store'))
-                    ->modalHeading('New task')
-                    ->modalSubmitActionLabel('Create task')
-                    ->schema([
-                        TextInput::make('title')->label('Title')->required(),
-                    ]),
-                BulkAction::make('Delete selected')
-                    ->action($owned->getUrl('bulkDestroy'))
-                    ->color('danger')
-                    ->requiresConfirmation(),
+                $owned->createAction(),
+                $owned->deleteBulkAction(),
             ])
             ->recordActions([
-                Action::make('Edit')
-                    ->action($owned->getUrl('update'))
-                    ->method('put')
-                    ->modalHeading('Edit task')
-                    ->prefill()
-                    ->schema([
-                        TextInput::make('title')->label('Title')->required(),
-                    ]),
+                $owned->editAction(),
                 $owned->deleteAction(),
             ]);
     }
@@ -362,7 +354,9 @@ class TasksRelationManager extends RelationManager
 
 `for($parent)` binds the manager to one owner, so each URL and action factory drops the `($resource, $parent)` pair the static of the same name takes. The resource defaults to the one the manager's routes registered under; pass it, as here, when the manager is registered under more than one.
 
-The action names for `getUrl()` are `store`, `show`, `update`, `destroy`, `bulkDestroy`, the soft-delete and attach families, `export` and `import`. A create or edit action carries a `schema()` and opens a modal, a delete carries a confirmation, and a bulk action posts the usual selection, resolved against this relation. [Row actions](/tables/actions/row), [bulk actions](/tables/actions/bulk) and [actions](/actions/overview) explain the pieces.
+`createAction()` and `editAction()` open a modal of the manager's `form()`, named by `$modelLabel` ("New task", "Edit task"). The edit modal is prefilled from the row. The create modal has a second submit, Create & create another, that keeps it open for the next row; `createAction(another: false)` leaves it out. Both throw a `LogicException` when `form()` declares no fields. `deleteAction()` confirms with "Delete task" and deletes one row, and `deleteBulkAction()` confirms with "Delete selected tasks" and deletes the selection, resolved against this relation.
+
+For an action of another shape, point it at a route with `getUrl()`, which leaves the child as the `{key}` placeholder that a row action fills per row. The action names are `store`, `show`, `update`, `destroy`, `bulkDestroy`, the soft-delete and attach families, `export` and `import`. [Row actions](/tables/actions/row), [bulk actions](/tables/actions/bulk) and [actions](/actions/overview) explain the pieces.
 
 An export action posts to `getUrl('export')`, passing the action's key as the second argument when the table has more than one, and exports this parent's rows. An import action posts to `getUrl('import')`. Exports and imports have their own pages. A nested resource's managers have no import route.
 
@@ -412,7 +406,7 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-Every write route then answers 403 after the parent resolves and before any policy is asked, and nothing is written. The routes covered are store, update, destroy, the attach, associate and soft-delete families, their bulk forms, and the import submit and upload. The manager's own action factories (`deleteAction()`, `attachAction()`, `detachAction()`, `associateAction()`, `dissociateAction()`, their bulk forms and the four soft-delete ones) return hidden actions, and the table draws no reorder toggle. Reads stay open, and so does an export submit. An action you build by hand is refused when clicked, not hidden.
+Every write route then answers 403 after the parent resolves and before any policy is asked, and nothing is written. The routes covered are store, update, destroy, the attach, associate and soft-delete families, their bulk forms, and the import submit and upload. The manager's own action factories (`createAction()`, `editAction()`, `deleteAction()`, `attachAction()`, `detachAction()`, `associateAction()`, `dissociateAction()`, their bulk forms and the four soft-delete ones) return hidden actions, and the table draws no reorder toggle. Reads stay open, and so does an export submit. An action you build by hand is refused when clicked, not hidden.
 
 ## Naming the table
 
@@ -435,7 +429,7 @@ class WorkItemsRelationManager extends RelationManager
 
 - `$title` is the table's heading. With none declared it is the relationship name as a headline, so `workItems` heads the table "Work Items". A `heading()` you set in `table()` wins, and `heading(null)` there draws no heading.
 - `$pluralModelLabel` names the empty state ("No work items") and the bulk notifications ("Deleted 2 work items", singular for one). Without a declared label the notifications count "records".
-- `$modelLabel` words the attach and associate actions ("Attach work item"). It defaults to the lowercased headline of the relationship's singular, such as "work item".
+- `$modelLabel` words the create, edit, attach and associate actions ("New work item", "Edit work item"). It defaults to the lowercased headline of the relationship's singular, such as "work item".
 - `$recordLabel` is deprecated. It still words the actions when `$modelLabel` is not declared, but never the empty state or the notifications, so declare `$modelLabel` instead.
 
 ## Showing several tables on one page
@@ -612,6 +606,9 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 
 - `public static function routes(string $resource, ?string $prefix = null, array $except = []): void` Registers the manager's routes under the resource.
 - `public static function getUrl(string $resource, string $action, Model $parent, string $exportAction = 'export', string $importAction = 'import'): string` The url of one of the manager's routes, with the child left as `{key}`.
+- `public static function createAction(string $resource, Model $parent, bool $another = true): Action` Opens a modal of `form()` that creates a row. `another: false` leaves out the second submit.
+- `public static function editAction(string $resource, Model $parent): Action` Opens a modal of `form()`, prefilled from the row, that saves it.
+- `public static function deleteBulkAction(string $resource, Model $parent): BulkAction` Deletes the selected rows.
 - `public static function for(Model $owner, ?string $resource = null): OwnedRelationManager` The manager bound to one owner. It has `getOwnerRecord()`, `getTable()`, `getUrl()`, `getRedirectUrl()`, `redirectAfterMutation()`, `recordSelect()` and every action factory, each taking the static's arguments without `$resource` and `$parent`.
 
 ### Authorization

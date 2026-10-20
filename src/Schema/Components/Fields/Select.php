@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
@@ -92,6 +93,11 @@ final class Select extends Field implements CanSaveThroughRelationship
     private string|Closure|null $noOptionsMessage = null;
 
     private string|Closure|null $createOptionUrl = null;
+
+    private ?Closure $createOptionUsing = null;
+
+    /** The resource's create-option route, injected by its form; createOptionUrl() wins over it. */
+    private ?string $routedCreateOptionUrl = null;
 
     private string|Closure|null $createOptionModalHeading = null;
 
@@ -298,6 +304,99 @@ final class Select extends Field implements CanSaveThroughRelationship
         $this->createOptionUrl = $url;
 
         return $this;
+    }
+
+    /**
+     * v5's createOptionUsing(): on a resource form, the resource's create-option route validates
+     * the modal against its fields' rules, asks the related model's `create` policy when the
+     * select has a relationship, and calls this with the validated `$data`. It returns the new
+     * option's key. Without it, a relationship select creates the related record, as in v5.
+     */
+    public function createOptionUsing(?Closure $callback): static
+    {
+        $this->createOptionUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Whether the resource's create-option route creates this select's options: a create form
+     * with no createOptionUrl() of its own, and a closure or a relationship to create with.
+     *
+     * @internal
+     */
+    public function createsOptionsThroughRoute(): bool
+    {
+        return $this->createOptionComponents !== [] && $this->createOptionUrl === null && ($this->createOptionUsing !== null || $this->relationshipName !== null);
+    }
+
+    /** @internal Called by a resource form with its create-option route. */
+    public function routeCreateOptionsTo(string $url): static
+    {
+        $this->routedCreateOptionUrl = $url;
+
+        return $this;
+    }
+
+    /**
+     * The create modal's fields, for the route to validate against.
+     *
+     * @internal
+     *
+     * @return list<Component>
+     */
+    public function createOptionComponents(): array
+    {
+        return $this->createOptionComponents;
+    }
+
+    /**
+     * Creates the option from the modal's validated data, and answers the pair the select joins.
+     *
+     * @internal
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{value: string|int|float, label: string}
+     */
+    public function createOption(array $data): array
+    {
+        if ($this->createOptionUsing !== null) {
+            $key = $this->evaluate($this->createOptionUsing, ['data' => $data]);
+        } else {
+            $relation = $this->getRelationship() ?? throw new LogicException(sprintf('%s has neither createOptionUsing() nor relationship(), so nothing says how to create an option.', $this->describeField()));
+            $record = $relation->getRelated()->newInstance();
+            $record->fill($data)->save();
+            $key = $record->getAttribute($this->keyColumn());
+        }
+
+        if (! is_string($key) && ! is_int($key) && ! is_float($key)) {
+            throw new InvalidArgumentException(sprintf('The createOptionUsing() closure of %s must return the new option\'s key; it returned %s.', lcfirst($this->describeField()), get_debug_type($key)));
+        }
+
+        return ['value' => $key, 'label' => $this->createdOptionLabel($key)];
+    }
+
+    /** The label the select shows for a new key, found as it finds a selected value's. */
+    private function createdOptionLabel(string|int|float $key): string
+    {
+        $label = null;
+
+        if ($this->relationshipName !== null) {
+            $query = $this->optionsQuery();
+            $label = $this->relatedOptionPairs($query->whereIn($query->qualifyColumn($this->keyColumn()), [$key]))[0]['label'] ?? null;
+        } elseif ($this->getOptionLabelUsing !== null) {
+            $label = $this->evaluate($this->getOptionLabelUsing, ['value' => $key]);
+        } else {
+            $options = $this->evaluate($this->propValue('options'), $this->evaluationBag());
+
+            foreach (is_array($options) ? OptionList::normalize($options) : [] as $option) {
+                if (is_scalar($option['value']) && (string) $option['value'] === (string) $key) {
+                    $label = $option['label'];
+                }
+            }
+        }
+
+        return is_scalar($label) ? (string) $label : (string) $key;
     }
 
     /** v5's only chrome setter for this modal; the two beside it are Oriel's own. */
@@ -543,7 +642,7 @@ final class Select extends Field implements CanSaveThroughRelationship
                 $props['options'] = $this->relatedOptionPairs($this->optionsQuery()->limit($this->resolvedOptionsLimit()));
             } else {
                 if (! array_key_exists('optionsUrl', $props)) {
-                    throw new InvalidArgumentException(sprintf('The select "%s" is a searchable relationship select that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put it on a resource-owned schema (which injects the resource options route), or call preload() to embed the options as before.', $this->fieldName()));
+                    throw new InvalidArgumentException(sprintf('The select "%s" is a searchable relationship select that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put it on a resource-owned schema or a page registered through Page::route() (either injects its options route), or call preload() to embed the options as before.', $this->fieldName()));
                 }
 
                 // Positive, because Vue coerces an absent boolean prop to false.
@@ -552,9 +651,10 @@ final class Select extends Field implements CanSaveThroughRelationship
         }
 
         $props = $this->withNormalizedOptions($props);
+        $this->refuseDisabledOptionsOnOpenSet($this->holdsOpenOptionSet());
 
         if ($this->getSearchResultsUsing !== null && ! array_key_exists('optionsUrl', $props)) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares getSearchResultsUsing() outside a resource context; the closure needs the resource options route to serve it, or use optionsUrl() with your own route.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares getSearchResultsUsing() outside a resource context or a page registered through Page::route(); the closure needs their options route to serve it, or use optionsUrl() with your own route.', $this->fieldName()));
         }
 
         $props = $this->withOptionsUrlQuery($props);
@@ -787,11 +887,17 @@ final class Select extends Field implements CanSaveThroughRelationship
             return null;
         }
 
-        if ($this->createOptionUrl === null) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares createOptionForm() without createOptionUrl(), so the form has nowhere to submit. Point it at a route that creates the record and flashes CreatedOption::make().', $this->fieldName()));
+        if ($this->createOptionUsing !== null && $this->createOptionUrl !== null) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares both createOptionUsing() and createOptionUrl(). The url\'s route creates the option, so the closure would never run. Drop one.', $this->fieldName()));
         }
 
-        $url = $this->evaluate($this->createOptionUrl);
+        if ($this->createOptionUrl === null && $this->routedCreateOptionUrl === null) {
+            throw new InvalidArgumentException($this->createOptionUsing !== null
+                ? sprintf('The select "%s" declares createOptionUsing() outside a resource form; the closure needs the resource\'s create-option route to serve it, or use createOptionUrl() with your own route.', $this->fieldName())
+                : sprintf('The select "%s" declares createOptionForm() without createOptionUrl(), so the form has nowhere to submit. Point it at a route that creates the record and flashes CreatedOption::make().', $this->fieldName()));
+        }
+
+        $url = $this->evaluate($this->createOptionUrl ?? $this->routedCreateOptionUrl);
 
         if (! is_string($url) || $url === '') {
             throw new InvalidArgumentException(sprintf('The select "%s" resolved createOptionUrl() to something other than a non-empty string.', $this->fieldName()));
@@ -924,11 +1030,18 @@ final class Select extends Field implements CanSaveThroughRelationship
      */
     protected function optionValuesForValidation(): ?array
     {
-        if ($this->validatesOptionsElsewhere || $this->hasProp('optionsUrl') || $this->getSearchResultsUsing !== null || $this->relationshipName !== null) {
+        if ($this->holdsOpenOptionSet()) {
+            $this->refuseDisabledOptionsOnOpenSet(true);
+
             return null;
         }
 
         return $this->closedOptionValuesForValidation();
+    }
+
+    private function holdsOpenOptionSet(): bool
+    {
+        return $this->validatesOptionsElsewhere || $this->hasProp('optionsUrl') || $this->getSearchResultsUsing !== null || $this->relationshipName !== null;
     }
 
     /** Applied per chosen value (`{name}.*`), since the state is a list. */

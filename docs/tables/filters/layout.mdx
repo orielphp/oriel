@@ -201,6 +201,26 @@ Table::make('members')
 
 Without it, `AboveContent`, `AboveContentCollapsible` and `BelowContent` use a responsive grid of two columns from `sm`, three from `lg`, four from `xl` and five from `2xl`. Every other layout uses one column.
 
+### Widening one filter
+
+`columnSpan()` on a filter sets how many of those columns it takes, in the same vocabulary, and `columnSpanFull()` gives it the whole row. A query builder takes the whole row unless you size it.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('created')
+    ->schema([
+        DatePicker::make('from'),
+        DatePicker::make('until'),
+    ])
+    ->query(fn (Builder $query, array $data): Builder => $query
+        ->when($data['from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '>=', $date))
+        ->when($data['until'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '<=', $date)))
+    ->columnSpan(2)
+```
+
 ## Setting the form's width
 
 `filtersFormWidth()` bounds the box the form sits in, using the same `Width` cases a modal uses, as a case or its string. It applies to `Modal` and the before and after layouts.
