@@ -16,10 +16,6 @@ trait CanBeContained
 {
     public function contained(bool|Closure $condition = true): static
     {
-        if ($condition === true) {
-            return $this;
-        }
-
         return $this->propUnlessResolved('contained', $condition, true);
     }
 }

@@ -45,6 +45,12 @@ it('writes contained only when it is false, because true is the default', functi
         ->toBe(['heading' => 'Delivery', 'contained' => false]);
 });
 
+it('lets a literal contained(true) and collapsed(false) undo an earlier call', function () {
+    expect(Section::make('Delivery')->contained(false)->contained(true)->toNode()['props'])->not->toHaveKey('contained')
+        ->and(Section::make('Delivery')->collapsed()->toNode()['props']['collapsed'])->toBeTrue()
+        ->and(Section::make('Delivery')->collapsed()->collapsed(false)->toNode()['props'])->not->toHaveKey('collapsed');
+});
+
 it('resolves a closure chrome flag before deciding whether to omit it', function () {
     expect(Section::make('Delivery')->compact(fn (): bool => false)->toNode()['props'])
         ->toBe(['heading' => 'Delivery'])
