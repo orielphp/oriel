@@ -136,7 +136,7 @@ Raw HTML in the source is escaped, so a `<script>` block renders as visible text
 
 ## Accepting attachments
 
-Attachments need an endpoint of yours too. It receives a file and answers with a URL. Declare it using `fileAttachmentsUsing()`, and narrow what it accepts using `fileAttachmentsAcceptedFileTypes()` and `fileAttachmentsMaxSize()`:
+Attachments need an endpoint of yours too. It receives a file and answers with a URL. Declare it using `fileAttachmentsUsing()`, whose second argument is the HTTP method (`post` by default; any other is sent as a `POST` carrying `_method`, which Laravel routes as that method), and narrow what it accepts using `fileAttachmentsAcceptedFileTypes()` and `fileAttachmentsMaxSize()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
