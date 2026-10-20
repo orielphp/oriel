@@ -179,6 +179,13 @@ it('emits no children at all for an empty collection', function () {
         ->and($node)->not->toHaveKey('children');
 });
 
+it('emits no items for an associative array, which is not a list, and one per item for a list', function () {
+    $entry = fn (): RepeatableEntry => RepeatableEntry::make('meta')->schema([TextEntry::make('body')]);
+
+    expect(entryNode($entry(), ['meta' => ['colour' => 'teal', 'size' => 'lg']]))->not->toHaveKey('children')
+        ->and(entryNode($entry(), ['meta' => [['body' => 'Hi'], ['body' => 'Bye']]])['children'])->toHaveCount(2);
+});
+
 // An entry with no record in scope throws and names itself, rather than resolving null and
 // rendering a detail page of blanks that reads as a data problem and is a wiring problem.
 it('throws, naming the entry, when it serializes with no record in scope', function () {
