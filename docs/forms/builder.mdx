@@ -234,7 +234,7 @@ Turning the grip off with no buttons leaves no way to reorder, so the builder th
 
 ## Duplicating blocks
 
-`cloneable()` adds a button to each block's header that inserts a copy of the block and its values. It disables when the builder is at its `maxItems()`, and it is hidden when you turn off adding.
+`cloneable()` adds a button to each block's header that inserts a copy of the block and its values. It disables when the builder is at its `maxItems()` or the block's type is at its own, and it is hidden when you turn off adding.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
