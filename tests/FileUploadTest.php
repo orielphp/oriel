@@ -448,3 +448,11 @@ it('shapes the files() default by multiple() whatever order the two are called i
         ->and($before)->toBeArray()->toHaveCount(2)
         ->and($single)->toBeString();
 });
+
+it('declares in the published config every uploads key Upload reads', function (): void {
+    preg_match_all("/self::config\\('([a-z_]+)'/", (string) file_get_contents(dirname(__DIR__).'/src/Uploads/Upload.php'), $read);
+    $declared = array_keys((require dirname(__DIR__).'/config/oriel.php')['uploads']);
+
+    expect($read[1])->toContain('ttl', 'preview_ttl')
+        ->and(array_values(array_diff(array_unique($read[1]), $declared)))->toBe([]);
+});
