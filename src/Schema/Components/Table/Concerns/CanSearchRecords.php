@@ -420,7 +420,7 @@ trait CanSearchRecords
             $query->{$relationClause}(
                 $path->relationName(),
                 static function (Builder $related) use ($attribute, $word): void {
-                    LikeTerm::contains($related, $attribute, $word);
+                    LikeTerm::contains($related, $attribute, $word, caseInsensitive: self::foldsSearchCase($related));
                 },
             );
 
@@ -431,9 +431,20 @@ trait CanSearchRecords
             ? $this->qualifyPathForQuery($target)
             : $this->qualifySearchTarget($target, $context);
 
-        LikeTerm::contains($query, $column, $word, $clause === 'where' ? 'and' : 'or');
+        LikeTerm::contains($query, $column, $word, $clause === 'where' ? 'and' : 'or', self::foldsSearchCase($query));
 
         return false;
+    }
+
+    /**
+     * v5's default: folded on PostgreSQL, whose LIKE is case sensitive, and left to the collation
+     * elsewhere.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private static function foldsSearchCase(Builder $query): bool
+    {
+        return LikeTerm::foldsCaseInsensitively(null, $query->getModel()->getConnection()->getDriverName());
     }
 
     /**
