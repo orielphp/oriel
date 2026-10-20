@@ -396,3 +396,49 @@ it('refuses a manager modal drawing a relationship repeater its form() does not 
     'undeclared' => [R2TasksManager::class, true],
     'declared in form()' => [R2SubtaskingTasksManager::class, false],
 ]);
+
+class R2SubtasksRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return ['name' => ['required'], 'subtasks' => ['array'], 'subtasks.*.name' => ['required'], 'subtasks.*.__key' => ['nullable']];
+    }
+}
+
+class R2SavingSubtasksManager extends R2SubtaskingTasksManager
+{
+    protected static ?string $storeRequest = R2SubtasksRequest::class;
+
+    protected static ?string $updateRequest = R2SubtasksRequest::class;
+}
+
+it('rolls a manager store and update back when the relationship repeater refuses a forged claim', function (): void {
+    R2ProjectResource::routes();
+    R2SavingSubtasksManager::routes(R2ProjectResource::class);
+    $project = R2Project::create(['name' => 'Apollo']);
+    $task = R2Task::create(['project_id' => $project->id, 'name' => 'Ours']);
+    $foreign = R2Subtask::create(['task_id' => R2Task::create(['name' => 'Theirs'])->id, 'name' => 'Not ours']);
+    $forged = [['name' => 'Stolen', '__key' => $foreign->id]];
+
+    $this->post(R2SavingSubtasksManager::getUrl(R2ProjectResource::class, 'store', $project), ['name' => 'Fresh', 'subtasks' => $forged])
+        ->assertSessionHasErrors(['subtasks' => __('oriel::forms.relationship_out_of_scope')]);
+    $this->put(str_replace('{key}', (string) $task->id, R2SavingSubtasksManager::getUrl(R2ProjectResource::class, 'update', $project)), ['name' => 'Renamed', 'subtasks' => $forged])
+        ->assertSessionHasErrors(['subtasks' => __('oriel::forms.relationship_out_of_scope')]);
+
+    expect(R2Task::query()->where('name', 'Fresh')->exists())->toBeFalse()
+        ->and($task->fresh()?->name)->toBe('Ours')
+        ->and($foreign->fresh()?->name)->toBe('Not ours');
+
+    // The positive control: an honest row through the same routes is written.
+    $this->flushSession()->put(str_replace('{key}', (string) $task->id, R2SavingSubtasksManager::getUrl(R2ProjectResource::class, 'update', $project)), ['name' => 'Renamed', 'subtasks' => [['name' => 'Honest']]])
+        ->assertSessionHasNoErrors();
+
+    expect($task->fresh()?->name)->toBe('Renamed')
+        ->and(R2Subtask::query()->where('task_id', $task->id)->pluck('name')->all())->toBe(['Honest']);
+});

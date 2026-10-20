@@ -457,6 +457,29 @@ it('creates a resource record and then its relationship repeater\'s rows', funct
     expect(array_column(arfStoredTasks(ArfProject::query()->where('name', 'Fresh')->sole()), 'title'))->toBe(['One', 'Two']);
 });
 
+it('rolls a resource edit back when the relationship repeater refuses a forged claim', function (): void {
+    [$ours, , , , $foreign] = arfSeed();
+    ArfProjectResource::routes('arf-projects');
+
+    $this->put("/arf-projects/{$ours->id}", ['name' => 'Renamed', 'tasks' => [['title' => 'Stolen', '__key' => $foreign->id]]])
+        ->assertSessionHasErrors(['tasks' => __('oriel::forms.relationship_out_of_scope')]);
+
+    expect($ours->fresh()?->name)->toBe('Ours')
+        ->and($foreign->fresh()?->title)->toBe('Not ours')
+        ->and(array_column(arfStoredTasks($ours), 'title'))->toBe(['Alpha', 'Beta', 'Gamma']);
+});
+
+it('rolls a resource create back when the relationship repeater refuses a forged claim', function (): void {
+    [, , , , $foreign] = arfSeed();
+    ArfProjectResource::routes('arf-projects');
+
+    $this->post('/arf-projects', ['name' => 'Fresh', 'tasks' => [['title' => 'Stolen', '__key' => $foreign->id]]])
+        ->assertSessionHasErrors(['tasks' => __('oriel::forms.relationship_out_of_scope')]);
+
+    expect(ArfProject::query()->where('name', 'Fresh')->exists())->toBeFalse()
+        ->and($foreign->fresh()?->title)->toBe('Not ours');
+});
+
 it('derives the record key rule, so a composing request refuses a key that is not a scalar', function (): void {
     [$ours, $alpha] = arfSeed();
     ArfProjectResource::routes('arf-projects');
