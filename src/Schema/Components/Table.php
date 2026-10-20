@@ -368,8 +368,8 @@ final class Table extends Component implements DefersLoading
             $props['reorderableColumns'] = true;
         }
 
-        // Only a table with a toggleable column has a manager.
-        if ($this->hasToggleableColumn()) {
+        // A toggleable column or reorderableColumns() draws a manager, as the renderer decides.
+        if ($this->hasColumnManager()) {
             $columnManager = $this->columnManagerProps();
 
             if ($columnManager !== []) {
@@ -796,9 +796,8 @@ final class Table extends Component implements DefersLoading
             $translations['reorderRecordFailed'] = $this->chrome('tables.reorder_record_failed');
         }
 
-        // Only with a toggleable column: the dropdown label, its reset action and the per-column
-        // toggle aria.
-        if ($this->hasToggleableColumn()) {
+        // Only with a manager: the dropdown label, its reset action and the per-column toggle aria.
+        if ($this->hasColumnManager()) {
             // An author's trigger label replaces the localized string in place.
             $translations['columnManager'] = $this->columnManagerTrigger()['label'];
             $translations['columnManagerReset'] = $this->chrome('tables.column_manager_reset');
