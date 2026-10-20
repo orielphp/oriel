@@ -148,7 +148,7 @@ TextInput::make('slug')->live(debounce: 500);
 
 For a field the reader types into, `onBlur` or a debounce usually fits: it sends one request instead of one per character. `onBlur` and `debounce` together throw an `InvalidArgumentException`, because only one of them could apply.
 
-`live()` also validates the field when it loses focus. [Validation](/forms/validation#validating-live) covers that side, including the middleware it needs.
+`live()` also validates the field when it loses focus. [Validation](/forms/validation#validating-live) covers that side, including the middleware it needs. A [page](/pages/overview#binding-a-page-to-a-route) refuses to build when your route lacks it.
 
 ## Making options depend on another field
 

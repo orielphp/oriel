@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel;
 
+use Illuminate\Contracts\Http\Kernel as KernelContract;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Http\Kernel;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -225,7 +230,7 @@ abstract class Page
             // holds only because `envelope` is a sibling of `regions`: an intermediate closure
             // would be invoked to reach a leaf and ship its whole subtree (inertia-laravel
             // PropsResolver::resolveProps).
-            'envelope' => fn (): Envelope => $this->envelope(),
+            'envelope' => fn (): array => $this->renderedEnvelope(),
             'title' => $this->getTitle(),
             ...$this->regionProps(),
             // Optional, so an ordinary response never carries the key or runs the closure; only a
@@ -254,6 +259,21 @@ abstract class Page
             array_keys($this->regions()),
             $this->deferredRegionTriggers(),
         );
+    }
+
+    /**
+     * The envelope as it goes out, checked once serialized, where visibility has already dropped
+     * what the reader cannot see.
+     *
+     * @return array{protocol: int, schema: array<string, mixed>}
+     */
+    private function renderedEnvelope(): array
+    {
+        $envelope = $this->envelope()->toArray();
+
+        $this->assertPrecognitionIsHandled($envelope['schema']);
+
+        return $envelope;
     }
 
     /**
@@ -1122,18 +1142,11 @@ abstract class Page
      * Refuses a reactive form whose re-evaluation endpoint nothing answers. The URL is derived
      * from the request by string arithmetic, so it is a claim about the route table; checking it
      * here fails at render rather than with a 404 on the reader's first interaction.
-     *
-     * Matching is done without binding: RouteCollection::match() would call bind() on the matched
-     * route and mutate shared state during serialization.
      */
     private static function assertReactiveEndpointIsRouted(string $url): void
     {
-        $probe = Request::create($url, 'POST');
-
-        foreach (RouteFacade::getRoutes()->getRoutes() as $route) {
-            if (in_array('POST', $route->methods(), true) && $route->matches($probe)) {
-                return;
-            }
+        if (self::matchRoute(Request::create($url, 'POST')) instanceof Route) {
+            return;
         }
 
         throw new RuntimeException(sprintf(
@@ -1141,6 +1154,171 @@ abstract class Page
             $url,
             self::REACTIVE_SEGMENT,
         ));
+    }
+
+    /**
+     * Refuses a gating wizard or a live() field whose form or action posts to a route of this
+     * application without HandlePrecognitiveRequests. Both validate through Precognition at that
+     * url, and without the middleware the route runs its handler as a submission, so Next or a
+     * blur writes. A route that excludes the middleware declares that its controller answers
+     * Precognition itself, as Oriel's own write routes do. A url on another host, or one no route
+     * here answers, is not this check's to judge.
+     *
+     * @param  array<mixed>  $tree  serialized nodes
+     */
+    private function assertPrecognitionIsHandled(array $tree): void
+    {
+        foreach (self::precognitiveTargets($tree) as $target) {
+            $route = $this->routeFor($target['url'], $target['method']);
+
+            if ($route === null || self::handlesPrecognition($route)) {
+                continue;
+            }
+
+            throw new LogicException(sprintf(
+                '%s in %s validates through Precognition at %s %s, and that route does not run HandlePrecognitiveRequests, so it would run its handler as an ordinary submission. Add ->middleware(HandlePrecognitiveRequests::class) to the route, or ->withoutMiddleware(HandlePrecognitiveRequests::class) when its controller answers Precognition itself.',
+                $target['surface'],
+                $target['poster'],
+                $target['method'],
+                $target['url'],
+            ));
+        }
+    }
+
+    /**
+     * Each url a gating wizard or a live() field validates at, once per method and url, with the
+     * first thing that sends it. A form or an action posts what it holds, up to the next one. A
+     * table resets that, because its filters validate nowhere, while its actions, kept in its
+     * props, still post; so props are walked too.
+     *
+     * @param  array<mixed>  $value
+     * @param  array{url: string, method: string, poster: string}|null  $poster
+     * @return array<string, array{url: string, method: string, poster: string, surface: string}>
+     */
+    private static function precognitiveTargets(array $value, ?array $poster = null): array
+    {
+        $found = [];
+        $type = $value['type'] ?? null;
+        $props = $value['props'] ?? null;
+
+        if (is_string($type) && is_array($props)) {
+            $poster = match ($type) {
+                'form', 'action' => self::poster($type, $props),
+                'table' => null,
+                default => $poster,
+            };
+
+            $surface = match (true) {
+                $type === 'wizard' && ($props['skippable'] ?? false) !== true => 'The wizard',
+                ($props['live'] ?? false) === true => sprintf('The live() field "%s"', is_string($props['name'] ?? null) ? $props['name'] : $type),
+                default => null,
+            };
+
+            if ($poster !== null && $surface !== null) {
+                $found[$poster['method'].' '.$poster['url']] = [...$poster, 'surface' => $surface];
+            }
+        }
+
+        foreach ($value as $child) {
+            if (is_array($child)) {
+                $found += self::precognitiveTargets($child, $poster);
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Where a form or an action's modal posts, or null when it posts nowhere or reads (a GET
+     * cannot write, so Precognition reaching its handler is harmless).
+     *
+     * @param  array<mixed>  $props
+     * @return array{url: string, method: string, poster: string}|null
+     */
+    private static function poster(string $type, array $props): ?array
+    {
+        $url = $props['action'] ?? null;
+        $method = strtoupper(is_string($props['method'] ?? null) ? $props['method'] : 'post');
+
+        if (! is_string($url) || $url === '' || $method === 'GET') {
+            return null;
+        }
+
+        $label = $props['label'] ?? null;
+
+        return [
+            'url' => $url,
+            'method' => $method,
+            'poster' => $type === 'form' ? 'the form' : sprintf('the action "%s"', is_string($label) ? $label : $url),
+        ];
+    }
+
+    /** The route this application dispatches the url to, or null for another host or no route. */
+    private function routeFor(string $url, string $method): ?Route
+    {
+        $request = $this->request();
+        $host = parse_url($url, PHP_URL_HOST);
+
+        if (is_string($host) && strcasecmp($host, $request->getHost()) !== 0) {
+            return null;
+        }
+
+        return self::matchRoute(Request::create(is_string($host) ? $url : $request->getSchemeAndHttpHost().'/'.ltrim($url, '/'), $method));
+    }
+
+    /**
+     * Matched without binding: RouteCollection::match() would call bind() on the matched route
+     * and mutate shared state during serialization. Fallback routes go last, as in that match.
+     */
+    private static function matchRoute(Request $probe): ?Route
+    {
+        $routes = RouteFacade::getRoutes()->get($probe->getMethod());
+
+        foreach ([false, true] as $fallback) {
+            foreach ($routes as $route) {
+                if ($route->isFallback === $fallback && $route->matches($probe)) {
+                    return $route;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether HandlePrecognitiveRequests runs on the route, as the router resolves its aliases,
+     * groups and exclusions, or in the kernel's global stack, or whether the route excludes it.
+     */
+    private static function handlesPrecognition(Route $route): bool
+    {
+        // The kernel first: building it is what hands the router its aliases and groups.
+        $global = self::globalMiddleware(app(KernelContract::class));
+        $router = app(Router::class);
+
+        $middleware = [
+            ...$router->resolveMiddleware($route->excludedMiddleware()),
+            ...$router->gatherRouteMiddleware($route),
+            ...$global,
+        ];
+
+        foreach ($middleware as $entry) {
+            if (is_string($entry) && is_a(Str::before($entry, ':'), HandlePrecognitiveRequests::class, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The kernel's global stack. The contract declares no reader, so a kernel that is not the
+     * framework's has none to offer.
+     *
+     * @return array<mixed>
+     */
+    private static function globalMiddleware(KernelContract $kernel): array
+    {
+        return $kernel instanceof Kernel ? $kernel->getGlobalMiddleware() : [];
     }
 
     /**
@@ -1267,6 +1445,7 @@ abstract class Page
         }
 
         $this->guardRegionIdentity($name, $nodes);
+        $this->assertPrecognitionIsHandled($nodes);
 
         return $nodes;
     }

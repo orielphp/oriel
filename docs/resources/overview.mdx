@@ -323,6 +323,7 @@ Override `resolveRecord()` to find records by a column other than the key.
 - `restoreAction(): RestoreAction` A `RestoreAction` pointed at the restore route.
 - `forceDeleteAction(): ForceDeleteAction` A `ForceDeleteAction` pointed at the force delete route.
 - `getRoutePrefix(): string` The path the routes sit under by default.
+- `getRegisteredRoutePrefix(): string` The path the index route registered under, which nested children and relation managers registered after it default to.
 - `getSlug(): string` The slug.
 
 ### Labels and titles

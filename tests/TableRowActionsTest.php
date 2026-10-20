@@ -257,7 +257,7 @@ it('names no member a static condition already leaves undrawn', function () {
 });
 
 it('refuses a member made to vary by record after the table was handed it, at serialization', function () {
-    $member = Action::make('Close')->url('/tickets/{key}/close');
+    $member = Action::make()->label(fn (): string => 'Close')->url('/tickets/{key}/close');
     $table = Table::make('tickets')
         ->columns([TextColumn::make('title')])
         ->recordActions([ActionGroup::make([$member, Action::make('View')->url('/tickets/{key}')])->key('more')])
@@ -271,14 +271,14 @@ it('refuses a member made to vary by record after the table was handed it, at se
 });
 
 it('refuses a group member that reads the record and carries no key', function () {
-    expect(fn () => openRowsTable([ActionGroup::make([Action::make('Close')->url('/tickets/{key}/close')->visible(fn ($record): bool => true)])->key('more')]))
+    expect(fn () => openRowsTable([ActionGroup::make([Action::make()->label(fn (): string => 'Close')->url('/tickets/{key}/close')->visible(fn ($record): bool => true)])->key('more')]))
         ->toThrow(InvalidArgumentException::class, 'must carry key()');
 });
 
 it('refuses an unkeyed or shared key where the actions are declared, before any row is drawn', function () {
     $table = Table::make('tickets')->columns([TextColumn::make('title')]);
 
-    expect(fn () => $table->recordActions([ActionGroup::make([Action::make('Close')->url('/c/{key}')->visible(fn ($record): bool => true)])->key('more')]))
+    expect(fn () => $table->recordActions([ActionGroup::make([Action::make()->label(fn (): string => 'Close')->url('/c/{key}')->visible(fn ($record): bool => true)])->key('more')]))
         ->toThrow(InvalidArgumentException::class, 'must carry key()')
         ->and(fn () => Table::make('tickets')->columns([TextColumn::make('title')])->recordActions([
             Action::make('A')->key('x')->url('/a/{key}'),
@@ -306,7 +306,7 @@ it('refuses a key a member shares with another row action at any depth, whicheve
 ]);
 
 it('refuses a row action that reads the record in its visibility and carries no key', function () {
-    expect(fn () => openRowsTable([Action::make('Close')->url('/tickets/{key}/close')->visible(fn ($record): bool => true)]))
+    expect(fn () => openRowsTable([Action::make()->label(fn (): string => 'Close')->url('/tickets/{key}/close')->visible(fn ($record): bool => true)]))
         ->toThrow(InvalidArgumentException::class, 'must carry key()');
 });
 

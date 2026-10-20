@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route as LaravelRoute;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -603,7 +604,7 @@ abstract class Resource
 
     /**
      * The path the resource's routes sit under by default: its slug, or for a nested resource its
-     * parent's prefix, the parent record's parameter and its own slug, v5's
+     * parent's registered prefix, the parent record's parameter and its own slug, v5's
      * `/{parent-slug}/{course}/{child-slug}`.
      */
     public static function getRoutePrefix(): string
@@ -612,7 +613,27 @@ abstract class Resource
             return static::getSlug();
         }
 
-        return static::getParentResource()::getRoutePrefix().'/{'.static::getParentRouteParameterName().'}/'.static::getSlug();
+        return static::getParentResource()::getRegisteredRoutePrefix().'/{'.static::getParentRouteParameterName().'}/'.static::getSlug();
+    }
+
+    /**
+     * The prefix this resource's index route was registered under, so a nested child or a relation
+     * manager registered after it follows a custom path without restating it. Relative to the
+     * route group being registered, so a child inside the parent's group is not prefixed twice.
+     * getRoutePrefix() until the resource registers.
+     */
+    public static function getRegisteredRoutePrefix(): string
+    {
+        $name = static::getSlug().'.index';
+        $index = Arr::first(Route::getRoutes()->getRoutes(), static fn (LaravelRoute $route): bool => $route->getName() === $name);
+
+        if ($index === null) {
+            return static::getRoutePrefix();
+        }
+
+        $group = trim((string) Route::getLastGroupPrefix(), '/');
+
+        return $group !== '' && str_starts_with($index->uri(), $group.'/') ? substr($index->uri(), strlen($group) + 1) : $index->uri();
     }
 
     /**

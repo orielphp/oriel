@@ -51,7 +51,7 @@ Route::post('projects', fn () => back())
 ```
 
 <Warning>
-Without `HandlePrecognitiveRequests` on the route, Next cannot validate a step. With a hand written form request Next then reaches your controller as an ordinary submission; a composing request refuses it.
+Next validates a step through Precognition, so a page refuses to render a wizard that is not `skippable()` when its route does not run `HandlePrecognitiveRequests`.
 </Warning>
 
 A rule may reference a field on another step, because the validator sees the whole payload. Put such a rule on the later field: on an earlier step, the field it names is still empty.

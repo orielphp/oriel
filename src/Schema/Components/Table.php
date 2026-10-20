@@ -136,6 +136,14 @@ final class Table extends Component implements DefersLoading
      */
     private const array WINDOW_PARAMETERS = ['page', 'per_page'];
 
+    /**
+     * The names a serialized row carries for itself beside its columns' keys. A column keyed by
+     * one would overwrite it, so Column refuses them at make().
+     *
+     * @var list<string>
+     */
+    public const array RESERVED_ROW_KEYS = ['_key', '_url', '_selectable', '_class', '_hiddenActions', '_label'];
+
     /** See resolvePage(). */
     private const int MAX_PAGE = 1_000_000_000;
 
@@ -1389,8 +1397,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * `_selectable` travels only as `false`; such a row renders no checkbox, as in v5. The
-     * reserved row keys are exactly `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions` and `_label`.
+     * `_selectable` travels only as `false`; such a row renders no checkbox, as in v5.
      * `_class` is author text, bound through Vue's escaping `class` binding, so it is not a markup
      * sink.
      *

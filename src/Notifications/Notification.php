@@ -36,7 +36,7 @@ final class Notification
 
     /**
      * Two is what the toast library supports (one action, one cancel) and what Filament's examples
-     * show; a third has nowhere to render.
+     * show; a third has nowhere to render. A toast counts its downloads against it.
      */
     public const int MAX_ACTIONS = 2;
 
@@ -52,7 +52,7 @@ final class Notification
 
     private ?string $id = null;
 
-    private string $title = '';
+    private ?string $title = null;
 
     private ?string $body = null;
 
@@ -96,7 +96,8 @@ final class Notification
         return $this;
     }
 
-    public function title(string $title): self
+    /** Optional, as in v5: a toast with only a body is allowed. */
+    public function title(?string $title): self
     {
         $this->title = $title;
 
@@ -130,8 +131,9 @@ final class Notification
     }
 
     /**
-     * Files the reader can download, each a label and a url. Unlike an action, this is stored with
-     * a database notification, for a reader table to draw as links.
+     * Files the reader can download, each a label and a url. A toast draws each as a link action
+     * opening in a new tab, within MAX_ACTIONS; a database notification stores them as data, for a
+     * reader table to draw as links.
      *
      * @param  list<array{label: string, url: string}>  $downloads
      */
@@ -302,7 +304,11 @@ final class Notification
             throw new InvalidArgumentException('A database notification cannot carry actions: the documented reader is a Table, whose actions are declared on the table rather than read from a stored payload. Declare the action on the reader instead.');
         }
 
-        $payload = $this->toArray();
+        $payload = $this->basePayload();
+
+        if ($this->downloads !== []) {
+            $payload['downloads'] = $this->downloads;
+        }
 
         // Removed rather than overwritten in place, so the stored key order is
         // the same whether or not the author called duration().
@@ -346,20 +352,53 @@ final class Notification
     }
 
     /**
-     * The wire payload. id and title are always present; everything else is
-     * omitted when unset, per canonical minimisation. The id is assigned once on
-     * first serialization so it stays stable.
+     * The toast's wire payload, its downloads drawn as link actions after the author's own.
      *
      * @return array<string, mixed>
      */
     public function toArray(): array
     {
+        $actions = [
+            ...$this->actions,
+            ...array_map(static fn (array $download): Action => Action::make($download['label'])->url($download['url'])->openUrlInNewTab(), $this->downloads),
+        ];
+
+        if (count($actions) > self::MAX_ACTIONS) {
+            throw new InvalidArgumentException(sprintf(
+                'A toast carries at most %d actions, and its downloads count as actions: %d actions and %d downloads given.',
+                self::MAX_ACTIONS,
+                count($this->actions),
+                count($this->downloads),
+            ));
+        }
+
+        $payload = $this->basePayload();
+
+        if ($actions !== []) {
+            // An action the author did not style renders as a link on a toast, as v5's
+            // HasActions::getActions() stamps defaultView(LINK_VIEW).
+            $payload['actions'] = array_map(static fn (Action $action): array => $action->toNotificationNode(), $actions);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * What a toast and a stored notification share. The id is always present and assigned once on
+     * first serialization so it stays stable; everything else is omitted when unset, per canonical
+     * minimisation.
+     *
+     * @return array<string, mixed>
+     */
+    private function basePayload(): array
+    {
         $this->id ??= bin2hex(random_bytes(16));
 
-        $payload = [
-            'id' => $this->id,
-            'title' => $this->title,
-        ];
+        $payload = ['id' => $this->id];
+
+        if ($this->title !== null) {
+            $payload['title'] = $this->title;
+        }
 
         if ($this->body !== null) {
             $payload['body'] = $this->body;
@@ -379,19 +418,6 @@ final class Notification
 
         if ($this->iconColor !== null) {
             $payload['iconColor'] = $this->iconColor;
-        }
-
-        if ($this->downloads !== []) {
-            $payload['downloads'] = $this->downloads;
-        }
-
-        if ($this->actions !== []) {
-            // An action the author did not style renders as a link on a toast, as v5's
-            // HasActions::getActions() stamps defaultView(LINK_VIEW).
-            $payload['actions'] = array_map(
-                static fn (Action $action): array => $action->toNotificationNode(),
-                $this->actions,
-            );
         }
 
         return $payload;

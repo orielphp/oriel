@@ -1,6 +1,6 @@
 ---
 title: "Flex"
-description: "Lay components out in a row that shares the available width, with stacking on narrow screens, alignment and a sticky option."
+description: "Lay components out in a row that shares the available width, with stacking on narrow screens, alignment, a sticky option and a row of actions."
 ---
 
 A flex row places its children side by side and shares the available width between them. Reach for it when you want a row of unequal widths, such as a page heading beside an action, which a [grid](/schemas/grid)'s equal columns handle awkwardly.
@@ -100,7 +100,33 @@ Flex::make([
     ->verticalAlignment('center')
 ```
 
-Children grow by default, so there is no free space left to distribute. `grow(false)` on a child gives `alignment()` room to move it, as in the example.
+Children grow by default, so there is no free space left to distribute. `grow(false)` on a child gives `alignment()` room to move it, as in the example. A [row of actions](#laying-out-a-row-of-actions) does that for each child.
+
+## Laying out a row of actions
+
+You may lay out a row of buttons using `Actions::make()`. It is a flex row whose children keep to the width they need instead of filling the row, so `alignment()` has room to place them. Like a flex row it needs at least one child, and it takes `from()`, `verticalAlignment()` and `sticky()` too.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Actions;
+
+Actions::make([
+    Action::make('Save')->action('/projects/1'),
+    Action::make('Cancel')->url('/projects'),
+])->alignment('end')
+```
+
+You may let the actions share the row using `fullWidth()`, as the children of a flex row do. The row does not hide itself when every action inside it is hidden, so give it the same `visible()` condition.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Actions;
+
+Actions::make([
+    Action::make('Save')->action('/projects/1'),
+    Action::make('Cancel')->url('/projects'),
+])->fullWidth()
+```
 
 ## Keeping a row in view
 
@@ -108,9 +134,9 @@ You may pin the row to the bottom of the screen using `sticky()`. It stays there
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
-use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Actions;
 
-Flex::make([
+Actions::make([
     Action::make('Save')->action('/projects/1'),
 ])
     ->alignment('end')
@@ -153,6 +179,8 @@ A deferred row needs a `key()`, because the renderer asks for the content by tha
 
 ## Method reference
 
+### Flex
+
 - `make(array $schema)` Create the row from its children. At least one is required.
 - `from(string|Closure $breakpoint)` Breakpoint where the row becomes horizontal, stacking below it. `default`, `sm`, `md`, `lg`, `xl` or `2xl`.
 - `alignment(Alignment|string|Closure|null $alignment)` Distribution along the row: `start`, `center`, `end` or `between`. `align()` is the deprecated alias.
@@ -163,5 +191,12 @@ A deferred row needs a `key()`, because the renderer asks for the content by tha
 - `disabledOn(Operation|string|array $operations)` Disable every field inside on these operations.
 - `inlineLabel(bool|Closure|null $condition = true)` Draw the labels of the fields inside beside their controls.
 - `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the children to a related record.
+
+### Actions
+
+- `make(array $actions)` Create the row from its actions. At least one is required.
+- `fullWidth(bool|Closure $condition = true)` Let the actions share the row instead of keeping their own width.
+
+An actions row also takes every method of a flex row.
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

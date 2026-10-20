@@ -50,6 +50,8 @@ TextColumn::make('email')
 
 A key may also be a dot path into a cast JSON attribute or a relationship, such as `owner.name`. [Relationships and aggregates](/tables/columns/relationships) covers paths and the columns that count or total related rows.
 
+A key cannot be one of the names a row carries for itself: `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions` or `_label`. `make()` throws on them, because the cell would overwrite the row's own value. Pick another key and set the header text with `label()`.
+
 ## Setting a header label
 
 The header shows a label derived from the key: sentence case, with dashes and underscores turned into spaces. `email_verified_at` reads "Email verified at" and `createdAt` reads "Created at". You may set the text yourself using `label()`.
@@ -75,7 +77,18 @@ TextColumn::make('name')
     ->sortable()
 ```
 
-Default sorts, ordering rules and the sort control are covered in [sorting and pagination](/tables/sorting-and-pagination).
+Pass a closure to decide per request, such as `sortable(fn (): bool => auth()->user()->isAdmin())`. It resolves with no record, because a column is declared once for the whole table, so a closure that asks for `$record` throws.
+
+`sortable()` also takes a list of attributes to order by instead of the column's own key, which lets one visible column stand in for several stored ones.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('name')
+    ->sortable(['first_name', 'last_name'])
+```
+
+Default sorts, ordering rules, the list's order and the sort control are covered in [sorting and pagination](/tables/sorting-and-pagination).
 
 ## Making a column searchable
 
@@ -309,7 +322,7 @@ Every column type accepts these methods. Each type also has its own `make(string
 
 ### Sorting, searching and summaries
 
-- `sortable(bool $condition = true, ?Closure $sortUsing = null)` Allows sorting from the header. `$sortUsing` returns a `SortExpression` that defines the order.
+- `sortable(Closure|array|bool $condition = true, ?Closure $sortUsing = null)` Allows sorting from the header. A closure decides it per request, and an array names the attributes to order by instead of the key. `$sortUsing` returns a `SortExpression` that defines the order.
 - `searchable(Closure|array|string|bool $condition = true, ?Closure $query = null, bool $isIndividual = false, bool $isGlobal = true)` Includes the column in search.
 - `summarize(Summarizer|array $summarizers)` Adds footer summaries.
 

@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Resources\Concerns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Support\LikeTerm;
@@ -56,14 +57,15 @@ trait HasGlobalSearch
     }
 
     /**
-     * v5's gate under its own name. v5's third clause is `canAccess()` (the `viewAny` policy);
-     * Oriel Resources have no authorization surface, so it is an override point defaulting to
-     * true. That is safe only because a resource must also declare searchable attributes and be
-     * discovered or listed; override it to fail closed.
+     * v5's gate under its own name, `viewAny` included (v5's `canAccess()`). With no policy, or no
+     * `viewAny` method, it asks nothing beyond a refusing `Gate::before()`, as the write routes do.
      */
     public static function canGloballySearch(): bool
     {
-        return static::$isGloballySearchable && ! static::isNested() && static::getGloballySearchableAttributes() !== [];
+        return static::$isGloballySearchable
+            && ! static::isNested()
+            && static::getGloballySearchableAttributes() !== []
+            && PolicyCheck::allows('viewAny', static::getModel());
     }
 
     /**
@@ -115,8 +117,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * v5 walks view then edit, gating each on a policy; Oriel has no policy layer, so it walks the
-     * pages the resource declares, view over edit, and returns null when it declares neither. A
+     * v5 walks view then edit, gating each on a policy; Oriel walks the pages the resource declares,
+     * view over edit, and returns null when it declares neither. A
      * null URL drops the result, as v5 drops an unroutable record.
      */
     public static function getGlobalSearchResultUrl(Model $record): ?string

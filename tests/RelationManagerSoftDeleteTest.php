@@ -600,7 +600,7 @@ it('acts on the owner\'s own trashed children in the selection, and never on a c
 
 it('writes only through the owner\'s relation even when the table it resolved keys with reaches further', function (string $route): void {
     [$verb, $suffix, , $landed] = rsdBulks()[$route];
-    $url = "/rsd-projects/1/wide-items/{$suffix}?wideItems[filter][trashed][value]=0";
+    $url = "/rsd-projects/1/wide-items/{$suffix}?wide-items[filter][trashed][value]=0";
 
     $this->{$verb}($url, ['mode' => 'explicit', 'records' => ['11', '21']])->assertRedirect();
 

@@ -355,7 +355,7 @@ A handler can also return an effect, which closes a modal, opens another or disp
 - `openUrlInNewTab(bool|Closure $condition = true)` Opens the url in a new tab.
 - `action(Closure|string $url)` Posts to a route. Excludes `url()`.
 - `method(string $method)` Sets the request method: `get`, `post`, `put`, `patch` or `delete`. Refused beside `url()`.
-- `key(string $key)` Names the action, which a per record condition and a row's hidden actions need.
+- `key(string $key)` Names the action, which a per record condition and a row's hidden actions need. Derived from a literal label when unset.
 
 ### Appearance
 

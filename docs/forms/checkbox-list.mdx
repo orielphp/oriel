@@ -137,7 +137,7 @@ public static function form(Form $form): Form
 
 Each submitted value must be a record the relationship's query returns. A record the query leaves out is never attached or detached. `searchable()` and `bulkToggleable()` work over the records as they do over declared options, and still draw while the relationship has no records.
 
-The list needs to know which model the relation lives on. A resource supplies it, and fills and saves the relationship for you. On a standalone form, declare the model with `model()` after the schema. Your page then fills and saves the relationship itself, as the example below shows.
+The list needs to know which model the relation lives on. A resource supplies it, and fills and saves the relationship for you. On a standalone form, declare the model with `model()`. Your page then fills and saves the relationship itself, as the example below shows.
 
 ```php
 use App\Http\Requests\ProjectRequest;

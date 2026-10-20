@@ -238,8 +238,9 @@ trait HasRecordActions
 
     /**
      * Anything that varies by record, at any depth of a group, needs a unique key, since its
-     * variation is a key on the row; an unkeyed or duplicate one is refused across every push.
-     * Rerun at serialization, since a condition or a key may be chained after the push.
+     * variation is a key on the row; one with neither a key nor a literal label to derive it from,
+     * or a duplicate, is refused across every push. Rerun at serialization, since a condition or a
+     * key may be chained after the push.
      */
     private function assertRecordVisibilityIsAddressable(): void
     {
@@ -250,11 +251,11 @@ trait HasRecordActions
                 continue;
             }
 
-            $key = $action->keyValue();
+            $key = $action->deriveKey();
 
             if ($key === null) {
                 throw new InvalidArgumentException(sprintf(
-                    'A row action that varies by record must carry key(), because a row names the actions it hides rather than changing the action itself. Give the %s a key().',
+                    'A row action that varies by record must carry key(), because a row names the actions it hides rather than changing the action itself. Give the %s a key() or a literal label to derive one from.',
                     $action instanceof ActionGroup ? 'group' : 'action',
                 ));
             }

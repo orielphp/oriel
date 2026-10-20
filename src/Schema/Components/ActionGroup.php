@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
@@ -460,6 +461,19 @@ final class ActionGroup extends Component
         }
 
         return false;
+    }
+
+    /**
+     * The key, derived from a literal label where none was set, as Action::deriveKey() does.
+     *
+     * @internal
+     */
+    public function deriveKey(): ?string
+    {
+        $label = $this->propValue('label');
+        $slug = is_string($label) ? Str::slug($label) : '';
+
+        return $this->keyValue() ?? ($slug === '' ? null : $this->key($slug)->keyValue());
     }
 
     /** Whether anything in this group, at any depth, asks a per-record question. */

@@ -61,6 +61,9 @@ final class Form extends Component
 
     private ?FormState $submittedState = null;
 
+    /** @var array<string, mixed> */
+    private array $heldFill = [];
+
     public static function make(?string $action = null): static
     {
         $form = self::instantiate();
@@ -104,9 +107,10 @@ final class Form extends Component
     }
 
     /**
-     * Maps record state onto field defaults by name, walking the built tree now, so call it after
-     * the schema is complete. Each field converts through its own fillDefault(); nulls, unknown
-     * keys and ill-fitting shapes are ignored. Overrides an existing default: the record wins.
+     * Maps record state onto field defaults by name, walking the built tree now; on a form with no
+     * schema yet it is held and replayed by schema(). Each field converts through its own
+     * fillDefault(); nulls, unknown keys and ill-fitting shapes are ignored. Overrides an existing
+     * default: the record wins.
      *
      * @param  array<string, mixed>  $state
      */
@@ -114,8 +118,32 @@ final class Form extends Component
     {
         $state = array_filter($state, static fn (mixed $value): bool => $value !== null);
 
-        if ($state !== []) {
-            $this->fillComponents($this->componentChildren(), $state);
+        if ($state === []) {
+            return $this;
+        }
+
+        if ($this->componentChildren() === []) {
+            $this->heldFill = array_replace($this->heldFill, $state);
+
+            return $this;
+        }
+
+        $this->fillComponents($this->componentChildren(), $state);
+
+        return $this;
+    }
+
+    /** Replays a fill() or model() called before it. */
+    public function schema(array $components): static
+    {
+        parent::schema($components);
+
+        if ($this->heldFill !== []) {
+            $this->fillComponents($this->componentChildren(), $this->heldFill);
+        }
+
+        if ($this->modelClass !== null) {
+            $this->resolveSelectsUsing($this->componentChildren(), $this->modelClass);
         }
 
         return $this;
@@ -163,6 +191,10 @@ final class Form extends Component
             }
         }
 
+        foreach ($this->relationshipRepeaters() as $repeater) {
+            $repeater->fillFromRelationship($repeater->relatedRecords($parent));
+        }
+
         return $this;
     }
 
@@ -185,13 +217,18 @@ final class Form extends Component
             $state[$field->getName()] = $field->stateFromRelationship($parent);
         }
 
+        foreach ($this->relationshipRepeaters() as $name => $repeater) {
+            $state[$name] = $repeater->stateFromRelationship($parent);
+        }
+
         return $state;
     }
 
     /**
      * Once per relation: the first visible container naming it decides, as in v5, and only the
-     * fields containers draw are written. Call after saving the parent; a BelongsTo saves the
-     * parent again once it points at its record.
+     * fields containers draw are written. A relationship repeater saves from its validated rows,
+     * claims checked first. Call after saving the parent; a BelongsTo saves the parent again once
+     * it points at its record.
      *
      * @param  array<string, mixed>  $validated
      */
@@ -204,6 +241,15 @@ final class Form extends Component
         $this->record = $parent;
         // Over the saved record, so a field validation excluded reads what the record holds.
         $this->pushState(FormState::make(array_replace($parent->attributesToArray(), $validated)));
+
+        // Every repeater's claims are checked before anything is written through a relation.
+        $claimed = [];
+
+        foreach ($this->relationshipRepeaters(offeredOnly: true) as $name => $repeater) {
+            if (array_key_exists($name, $validated)) {
+                $claimed[] = [$repeater, $repeater->claimedRows($validated[$name], $parent)];
+            }
+        }
 
         $sharing = [];
 
@@ -228,6 +274,10 @@ final class Form extends Component
             if (array_key_exists($name, $validated)) {
                 $field->saveRelationship($parent, $validated[$name]);
             }
+        }
+
+        foreach ($claimed as [$repeater, $rows]) {
+            $repeater->saveRelationship($parent, $rows);
         }
     }
 
@@ -266,6 +316,7 @@ final class Form extends Component
         $names = [
             ...array_map(static fn (CanEntangleWithSingularRelationships $container): string => (string) $container->getRelationshipName(), $this->relationshipContainers()),
             ...array_map(static fn (CanSaveThroughRelationship $field): string => $field->getName(), $this->relationshipFields()),
+            ...array_keys($this->relationshipRepeaters()),
         ];
 
         return array_diff_key($validated, array_flip($names));
@@ -338,6 +389,40 @@ final class Form extends Component
         };
 
         $walk([...$this->componentChildren(), ...$this->slotComponents()], false);
+
+        return $found;
+    }
+
+    /**
+     * The repeaters whose rows are records of a relation, by name, offered as relationshipFields()
+     * judges it. One inside a relation container is refused by the container.
+     *
+     * @return array<string, Repeater>
+     */
+    private function relationshipRepeaters(bool $offeredOnly = false): array
+    {
+        $found = [];
+        $walk = function (array $components) use (&$walk, &$found, $offeredOnly): void {
+            foreach ($components as $component) {
+                if ($component instanceof Form || ($offeredOnly && ! $component->isVisible())) {
+                    continue;
+                }
+
+                if (! $component instanceof Repeater) {
+                    $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+
+                    continue;
+                }
+
+                $name = $component->propValue('name');
+
+                if (is_string($name) && $component->hasRelationship() && ! ($offeredOnly && ($component->isDisabled() || ! $component->isDehydrated()))) {
+                    $found[$name] = $component;
+                }
+            }
+        };
+
+        $walk([...$this->componentChildren(), ...$this->slotComponents()]);
 
         return $found;
     }
@@ -528,8 +613,8 @@ final class Form extends Component
     }
 
     /**
-     * The model the form's relationship selects resolve against. Walks the built tree now, so call
-     * it after the schema is complete; Resource pages call it.
+     * The model the form's relationship selects resolve against, applied to the built tree now and
+     * again by schema(). Resource pages call it.
      *
      * @param  class-string<Model>  $model
      */

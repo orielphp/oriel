@@ -59,6 +59,8 @@ A renderer ignores what it does not recognise, and for a few names that silence 
 
 Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 40 names.
 
+Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the six table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions` and `_label`), since the cell would overwrite the row's own value.
+
 | Name | Where it travels | Meaning |
 | --- | --- | --- |
 | `protocol` | envelope | The integer protocol version. |

@@ -10,6 +10,7 @@ use Oriel\Oriel\Schema\Columns\Concerns\CanAggregateRelatedModels;
 use Oriel\Oriel\Schema\Columns\Concerns\CanBeHiddenResponsively;
 use Oriel\Oriel\Schema\Columns\Concerns\CanBeSummarized;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\Display\CanFormatState;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayInteraction;
@@ -51,10 +52,19 @@ abstract class Column
     use SerializesDisplayValue;
 
     /**
-     * Whether the column is a permitted sort target. Only the fluent sortable() setter writes it,
-     * through asymmetric visibility.
+     * The sort condition as declared: a bool, or a Closure resolved with no record each time the
+     * whitelist asks. Only the fluent sortable() setter writes it.
      */
-    public protected(set) bool $sortable = false;
+    private bool|Closure $sortableCondition = false;
+
+    /**
+     * Whether the column is a permitted sort target: the header affordance and the sort whitelist
+     * entry. A Closure condition is evaluated here, once per read and with no record, because a
+     * column is declared once for the whole table.
+     */
+    public bool $sortable {
+        get => (bool) $this->evaluate($this->sortableCondition);
+    }
 
     /**
      * Whether the column takes part in search at all, global or individual: the flag
@@ -91,6 +101,15 @@ abstract class Column
      * direction)`. Read by the table's query half; never on the wire.
      */
     public protected(set) ?Closure $sortUsing = null;
+
+    /**
+     * The attributes ordering by this column orders by, in the author's written order, v5's
+     * sortColumns. Null means the column's own key. Read by the table's query half, which applies
+     * them in REVERSE as v5 does; never on the wire.
+     *
+     * @var list<string>|null
+     */
+    public protected(set) ?array $sortColumns = null;
 
     /**
      * Whether the author declared this key's head a JSON column. Read by the table's query half;
@@ -144,7 +163,12 @@ abstract class Column
         get => 'text';
     }
 
-    protected function __construct(public readonly string $key) {}
+    protected function __construct(public readonly string $key)
+    {
+        if (in_array($key, Table::RESERVED_ROW_KEYS, true)) {
+            throw new InvalidArgumentException(sprintf('The column key "%s" is one of the names a table row carries for itself (%s), so the cell would overwrite it. Pick another key and set the header text with label().', $key, implode(', ', Table::RESERVED_ROW_KEYS)));
+        }
+    }
 
     protected function stateKey(): string
     {
@@ -160,6 +184,14 @@ abstract class Column
      * Marks the column a permitted sort target: the header affordance and the sort whitelist
      * entry.
      *
+     * A Closure is the condition, as in v5: it is evaluated with no record, once per read, so it
+     * may ask for the request or the signed-in user but not for `$record`.
+     *
+     * An array names the attributes to order by instead of the column's own key, as in v5, and is
+     * applied in REVERSE, as in v5: `sortable(['last_name', 'first_name'])` orders by `first_name`
+     * and then `last_name`, so the last entry is the primary. Each entry is an attribute or dot
+     * path on the table's model, as a `searchable()` target is.
+     *
      * `sortUsing:` states what ordering by this column means. The closure receives the resolved
      * `direction` and returns a SortExpression, and applies wherever the column is ordered by
      * name, a click or a `defaultSort()`.
@@ -172,17 +204,55 @@ abstract class Column
      * A deliberate divergence: v5 names this `query:` and hands the closure the Eloquent builder
      * to mutate. Oriel passes no builder and requires an expression back, because a closure
      * holding the builder is raw SQL with extra steps, and the bounded vocabulary is the point.
+     *
+     * @param  bool|array<array-key, string>|Closure  $condition
      */
-    public function sortable(bool $condition = true, ?Closure $sortUsing = null): static
+    public function sortable(bool|array|Closure $condition = true, ?Closure $sortUsing = null): static
     {
         if ($sortUsing !== null && $condition === false) {
             throw new InvalidArgumentException(sprintf('The column [%s] passes sortUsing() while declaring itself not sortable, so the closure could never run. Drop one of the two.', $this->key));
         }
 
-        $this->sortable = $condition;
+        if (is_array($condition)) {
+            $this->sortColumns = $this->validatedSortColumns($condition, $sortUsing);
+            $this->sortableCondition = true;
+        } else {
+            $this->sortColumns = null;
+            $this->sortableCondition = $condition;
+        }
+
         $this->sortUsing = $sortUsing;
 
         return $this;
+    }
+
+    /**
+     * @param  array<array-key, string>  $columns
+     * @return list<string>
+     */
+    private function validatedSortColumns(array $columns, ?Closure $sortUsing): array
+    {
+        if ($columns === []) {
+            throw new InvalidArgumentException(sprintf('The column [%s] passes an empty sortable() list, so there is nothing to order by. Pass at least one attribute, or sortable() with no argument to order by the column\'s own key.', $this->key));
+        }
+
+        if ($sortUsing !== null) {
+            throw new InvalidArgumentException(sprintf('The column [%s] passes both a sortable() list and sortUsing(), and the closure would replace the list, so the list could never run. Drop one of the two.', $this->key));
+        }
+
+        $list = array_values($columns);
+
+        foreach ($list as $column) {
+            if ($column === '') {
+                throw new InvalidArgumentException(sprintf('The sortable() list on column [%s] names attributes, so no entry may be an empty string.', $this->key));
+            }
+        }
+
+        if (count(array_unique($list)) !== count($list)) {
+            throw new InvalidArgumentException(sprintf('The sortable() list on column [%s] orders each attribute once, and one is named twice.', $this->key));
+        }
+
+        return $list;
     }
 
     /**

@@ -226,6 +226,10 @@ trait HasQuery
                 return sprintf('its column "%s" passes sortUsing, an order for a query the closure never builds. Order inside the closure, which receives $sortColumn and $sortDirection', $column->key);
             }
 
+            if ($column->sortColumns !== null) {
+                return sprintf('its column "%s" passes a sortable() list, an order for a query the closure never builds. Order inside the closure, which receives $sortColumn and $sortDirection', $column->key);
+            }
+
             if ($column->hasRelationshipAggregates()) {
                 return sprintf('its column "%s" aggregates a relationship (counts(), exists(), avg(), max(), min() or sum()), which is a subquery on a builder the closure never builds. Return the value in each row instead', $column->key);
             }

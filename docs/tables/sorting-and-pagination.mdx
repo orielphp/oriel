@@ -135,6 +135,21 @@ TextColumn::make('due_date')
 
 An expression with null placement or a `coalesce()` chain passed to `defaultSort()` is used as written and does not go through the column's own `sortUsing`. A plain `SortExpression::column()` still does.
 
+### Sorting a column by other attributes
+
+A column orders by its own key unless told otherwise. Pass an array to `sortable()` to order by other attributes instead, which lets one visible column stand in for several stored ones.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('name')
+    ->sortable(['first_name', 'last_name'])
+```
+
+The list is applied in reverse, as in Filament, so the last entry is the primary sort. This column orders by `last_name` and then `first_name`, and to order by `first_name` first you write `['last_name', 'first_name']`. Every attribute takes the direction the reader chose. An entry may be a dot path through a relationship, such as `owner.name`, read from the table's model as a `searchable()` target is.
+
+The list applies wherever the column is ordered by name, whether a reader clicked it or `defaultSort()` named it. An empty list, an empty entry or an attribute named twice throws, and so does a list beside `sortUsing`, because the closure would replace it.
+
 ### Ordering with SQL of your own
 
 There is no raw SQL string, no function call and no closure that receives the query builder in the sort vocabulary. If you need an order it cannot state, order your base query and declare no sort. A table that resolves no sort keeps the query's ordering, so your `orderByRaw()` reaches the database first, with only the primary key added behind it. Such a table has no sortable headers for that order.
@@ -354,7 +369,7 @@ Both modes draw a Previous and a Next control, each only where there is a page i
 
 A cursor is part of the URL like a page number. It travels on the table's page key (`page`, or `ledger[page]` under a [query string identifier](/tables/overview#showing-several-tables-on-one-page)) as an opaque token, so a cursor page can be bookmarked and shared. Changing the sort, search or filters starts again from the first page. A token you edit by hand that no longer matches the table's order starts at the first page instead of failing, and so does a simple page number past the end.
 
-- A cursor can only order by plain columns on the table. A sortable column, a default sort or a group over a relationship or a JSON path, or an order with null placement or `coalesce()`, throws when you build a cursor table, and the message names the column. Simple mode has no such limit.
+- A cursor can only order by plain columns on the table. A sortable column (or an entry in its `sortable()` list), a default sort or a group over a relationship or a JSON path, or an order with null placement or `coalesce()`, throws when you build a cursor table, and the message names the column. Simple mode has no such limit.
 - `extremePaginationLinks()` on a simple or cursor table throws, because neither knows the last page.
 - A table with a selection still runs the count, because "select all matching" needs the matching total, unless it calls [`selectCurrentPageOnly()`](/tables/actions/bulk).
 - A table fed by an array in `records()` has nothing to page, so a simple or cursor `paginationMode()` on one throws.
