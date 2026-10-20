@@ -104,6 +104,7 @@ The keys in `config/oriel.php`:
 | `uploads.disk` | `null` | Disk that holds a [file upload](/forms/file-upload) until the form is submitted. `null` uses `filesystems.default`. |
 | `uploads.directory` | `'oriel-tmp'` | Directory on that disk that holds the temporary files. |
 | `uploads.ttl` | `60` | Minutes an unclaimed upload lives before `oriel:prune-uploads` deletes it. |
+| `uploads.preview_ttl` | `null` | Minutes a signed preview link for a private file stays valid. `null` uses `uploads.ttl`. |
 | `exports.disk` | `null` | Disk that holds finished [exports](/advanced/exports). `null` uses `filesystems.default`, and `public` is replaced by `local`. |
 | `exports.retention_days` | `null` | Days an export is kept before `model:prune --model="Oriel\Oriel\Exports\Models\Export"` deletes it. `null` keeps every export. |
 | `imports.max_file_size` | `12288` | Largest CSV an [import](/advanced/imports) accepts, in kilobytes. |

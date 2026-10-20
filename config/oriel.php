@@ -44,6 +44,8 @@ return [
         'disk' => null,
         'directory' => 'oriel-tmp',
         'ttl' => 60,
+        // Minutes a private file's signed preview link stays valid. Null falls back to ttl.
+        'preview_ttl' => null,
     ],
 
     /*
