@@ -37,7 +37,7 @@ Chart::make('Budget by status')
 
 Add a series with `dataset()`, which takes a label and a list of values. Every type except `scatter` and `bubble` plots one value per label, so each series needs as many values as `labels()` has entries. Write a gap as `null`.
 
-Call `dataset()` again for another series. The order of the calls is the order of the legend, and the legend appears once there is more than one series. The optional third argument names a color. Without it, each series takes the next color in the palette.
+Call `dataset()` again for another series. The order of the calls is the order of the legend, and the legend appears once there is more than one series. The optional third argument names a color. Without it, each series takes the next color in the palette. On a `pie`, `doughnut` or `polarArea` chart, a series without a color gives each slice the next color instead.
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -100,7 +100,7 @@ Chart::make('Projects')
 
 ### Passing options to one series
 
-The fourth argument of `dataset()` takes Chart.js dataset options for that series alone. It is how you draw a mixed chart, an area chart or one with a second axis. The options sit under the keys `dataset()` sets itself, so `label`, `data` and the colors always win. The axis a series names goes in the chart's own `options()`.
+The fourth argument of `dataset()` takes Chart.js dataset options for that series alone. It is how you draw a mixed chart, an area chart or one with a second axis. The options sit under the keys `dataset()` sets itself, so `label`, `data` and the border color always win. A `backgroundColor` of your own replaces the fill, as one color or a list with one per value. The axis a series names goes in the chart's own `options()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
