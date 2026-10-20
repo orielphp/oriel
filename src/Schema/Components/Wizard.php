@@ -119,6 +119,11 @@ final class Wizard extends Component
         return $this->propUnlessResolved('skippable', $condition, false);
     }
 
+    public function hiddenLabel(bool|Closure $condition = true): static
+    {
+        throw new InvalidArgumentException('hiddenLabel() has no renderer support on a wizard: its label is only the progress list\'s accessible name and is never drawn, so there is nothing to hide. Use hiddenLabel() on a Step to show it as an icon only.');
+    }
+
     /**
      * v5's hiddenHeader(): the strip is removed, not hidden. Each panel is labelled by its step
      * button, which lives in the strip, so the renderer swaps to an aria-label from the step's
