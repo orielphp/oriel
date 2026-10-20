@@ -122,3 +122,17 @@ it('has no persistColumnsInSession to call', function () {
         // POSITIVE CONTROL: its siblings on the same concern do exist.
         ->and(method_exists(Table::class, 'deferColumnManager'))->toBeTrue();
 });
+
+it('carries the manager chrome on a reorderable table with no toggleable column, whose manager the renderer draws', function () {
+    $props = Table::make('projects')
+        ->reorderableColumns()
+        ->columnManagerLayout(ColumnManagerLayout::Modal)
+        ->columns([TextColumn::make('name')->label('Name'), TextColumn::make('budget')->label('Budget')])
+        ->records([['_key' => '1', 'name' => 'Ada', 'budget' => 5]])
+        ->toNode()['props'];
+
+    expect($props['columnManager'] ?? null)->toBe(['layout' => 'modal'])
+        ->and($props['translations'])->toHaveKeys(['columnManager', 'columnManagerReset', 'toggleColumn'])
+        // POSITIVE CONTROL for the gate: neither switch, no manager chrome.
+        ->and(Table::make('plain')->columns([TextColumn::make('name')])->records([])->toNode()['props']['translations'] ?? [])->not->toHaveKey('columnManager');
+});

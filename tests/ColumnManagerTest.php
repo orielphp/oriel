@@ -114,9 +114,9 @@ it('emits the keyboard reorder announcement chrome when the table is reorderable
         ->toHaveKey('reorderCancelled', 'Reordering cancelled. :label returned to position :position of :total.');
 });
 
-it('splits the manager gate: toggle chrome rides a toggleable column, reorder chrome rides the table flag', function () {
-    // Reorderable-only: the reorder chrome is present, but there is no column
-    // manager dropdown or toggle chrome, since no column is toggleable.
+it('splits the gate: manager chrome rides either switch, reorder chrome rides the table flag', function () {
+    // Reorderable-only: the renderer draws the manager for reordering alone, so
+    // its chrome travels beside the reorder chrome.
     $reorderOnly = Table::make('users')
         ->reorderableColumns()
         ->columns([TextColumn::make('name')])
@@ -124,8 +124,7 @@ it('splits the manager gate: toggle chrome rides a toggleable column, reorder ch
         ->toNode()['props']['translations'];
 
     expect($reorderOnly)->toHaveKey('reorderColumn')
-        ->and($reorderOnly)->not->toHaveKey('columnManager')
-        ->and($reorderOnly)->not->toHaveKey('toggleColumn');
+        ->and($reorderOnly)->toHaveKey('columnManager');
 
     // Toggle-only: the manager and toggle chrome are present, but no reorder
     // chrome, since the table did not opt into reordering.

@@ -348,6 +348,11 @@ trait HasColumns
         return false;
     }
 
+    private function hasColumnManager(): bool
+    {
+        return $this->hasToggleableColumn() || $this->hasReorderableColumns();
+    }
+
     /**
      * False in columns-layout mode whatever the author asked; the explicit call is refused in
      * Table::resolveProps().
