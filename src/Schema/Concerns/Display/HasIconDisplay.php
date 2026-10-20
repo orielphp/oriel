@@ -150,6 +150,14 @@ trait HasIconDisplay
 
     protected function serializeIconCell(mixed $value, mixed $record = null): mixed
     {
+        $cell = $this->resolveIconCell($value, $record);
+
+        return $cell === null ? null : $cell + $this->cellDecoration($value, $record);
+    }
+
+    /** @return array{icon: string, color?: string, label: string}|null */
+    private function resolveIconCell(mixed $value, mixed $record): ?array
+    {
         if ($this->icon !== null) {
             return $this->iconCell(
                 $this->stringOrNull($this->evaluateForCell($this->icon, $value, $record)) ?? '',
