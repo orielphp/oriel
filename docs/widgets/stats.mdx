@@ -66,7 +66,7 @@ Stat::make('Budget committed', '$'.number_format((float) Project::query()->sum('
 
 ## Styling the value
 
-`badge()`, `weight()` and `size()` style the value the way they style a [table column](/tables/columns/text) or an [infolist entry](/infolists/text-entry). `badge()` wraps the value in a bordered chip, `weight()` takes a `FontWeight` and `size()` takes a `TextSize`.
+`badge()`, `weight()` and `size()` style the value the way they style a [table column](/tables/columns/text) or an [infolist entry](/infolists/text-entry). `badge()` wraps the value in a bordered chip, `weight()` takes a `FontWeight` and `size()` takes a `TextSize` (`xs`, `sm`, `md` or `lg`). Without a size, the value is drawn larger than `lg`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
