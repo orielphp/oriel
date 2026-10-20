@@ -434,3 +434,17 @@ describe('a private disk renders through a temporary URL (ADR-0042 amendment)', 
             ->toBe(['image/png', 'text/plain']);
     });
 });
+
+it('shapes the files() default by multiple() whatever order the two are called in', function (): void {
+    Storage::disk('public')->put('docs/a.pdf', 'a');
+    Storage::disk('public')->put('docs/b.pdf', 'b');
+    $files = fn (): array => [Upload::retain('public', 'docs/a.pdf', 'docs'), Upload::retain('public', 'docs/b.pdf', 'docs')];
+
+    $after = uploadField('docs')->files($files())->multiple()->toNode()['props']['default'];
+    $before = uploadField('docs')->multiple()->files($files())->toNode()['props']['default'];
+    $single = uploadField('docs')->files($files())->toNode()['props']['default'];
+
+    expect($after)->toBeArray()->toHaveCount(2)
+        ->and($before)->toBeArray()->toHaveCount(2)
+        ->and($single)->toBeString();
+});
