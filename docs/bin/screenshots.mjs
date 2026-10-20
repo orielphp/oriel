@@ -82,6 +82,7 @@ const tickRows = async (page, count) => {
         await page.locator('[data-slot="table-select-row"]').nth(row).click();
     }
 };
+const tooltipContent = (page) => page.locator('[data-slot="tooltip-content"]').filter({ visible: true });
 const toast = (page) => page.locator('[data-sonner-toast]').filter({ visible: true });
 // A button's accessible name can carry its badge, so it is matched by prefix.
 const button = (label) => (page) => page.getByRole('button', { name: new RegExp(`^${label}`) }).filter({ visible: true });
@@ -251,6 +252,16 @@ const shots = [
         },
     },
     {
+        file: 'forms/select/disabled-options',
+        path: '/oriel-docs-gallery',
+        target: (page) => [field('Plan')(page), listbox(page)],
+        width: 560,
+        steps: async (page) => {
+            await field('Plan')(page).getByRole('combobox').click();
+            await listbox(page).waitFor();
+        },
+    },
+    {
         file: 'forms/select/searchable',
         path: '/oriel-form',
         target: (page) => [field('Country')(page), listbox(page)],
@@ -408,6 +419,12 @@ const shots = [
             await page.getByTestId('skills-control').click();
             await page.locator('[data-oriel-tag-listbox]').filter({ visible: true }).waitFor();
         },
+    },
+    {
+        file: 'forms/tags-input/affixes',
+        path: '/oriel-docs-gallery',
+        target: field('Keywords'),
+        width: 560,
     },
     {
         file: 'forms/tags-input/styled',
@@ -804,6 +821,11 @@ const shots = [
         target: inSection('Before content', '[data-slot="card-content"]'),
     },
     {
+        file: 'tables/filters/layout/column-span',
+        path: '/oriel-filter-placement',
+        target: inSection('Above content, one filter widened', '[data-oriel-table-filters]'),
+    },
+    {
         file: 'tables/filters/layout/renamed-buttons',
         path: '/oriel-filter-placement' + query({ 'dropdown[filter][role][values][]': 'admin' }),
         anchor: inSection('Dropdown', '[data-slot="table-filters-trigger"]'),
@@ -945,6 +967,31 @@ const shots = [
         width: 560,
     },
     {
+        file: 'actions/overview/icon',
+        path: '/oriel-docs-gallery',
+        target: button('Send invoice'),
+    },
+    {
+        file: 'actions/overview/icon-button',
+        path: '/oriel-docs-gallery',
+        target: button('Mark as done'),
+    },
+    {
+        file: 'actions/overview/tooltip',
+        path: '/oriel-docs-gallery',
+        // No anchor: a scroll after the hover would close the tooltip.
+        target: (page) => [button('Publish')(page), tooltipContent(page)],
+        steps: async (page) => {
+            await button('Publish')(page).first().hover();
+            await tooltipContent(page).waitFor();
+        },
+    },
+    {
+        file: 'actions/overview/size',
+        path: '/oriel-docs-gallery',
+        target: button('Start trial'),
+    },
+    {
         file: 'actions/groups/menu',
         path: '/oriel-actions',
         anchor: button('More actions'),
@@ -955,6 +1002,25 @@ const shots = [
             await page.getByRole('menuitem', { name: 'Danger zone' }).hover();
             await menu(page).nth(1).waitFor();
         },
+    },
+    {
+        file: 'actions/groups/trigger-icon',
+        path: '/oriel-docs-gallery',
+        target: button('Workspace settings'),
+    },
+    {
+        file: 'actions/groups/tooltip',
+        path: '/oriel-docs-gallery',
+        target: (page) => [page.locator('[data-testid="gallery-group-tooltip"]'), tooltipContent(page)],
+        steps: async (page) => {
+            await page.locator('[data-testid="gallery-group-tooltip"]').hover();
+            await tooltipContent(page).waitFor();
+        },
+    },
+    {
+        file: 'actions/groups/size',
+        path: '/oriel-docs-gallery',
+        target: (page) => page.locator('[data-testid="gallery-group-size"]'),
     },
     {
         file: 'actions/groups/button-group',
@@ -1429,6 +1495,17 @@ const shots = [
         path: '/oriel-item-actions',
         target: (page) => section('Builder')(page).locator('[data-slot="oriel-builder"]').filter({ has: page.locator(':scope > [data-slot="field-label"]', { hasText: 'Notes' }) }),
         width: 720,
+    },
+    {
+        file: 'forms/repeater/confirmation',
+        path: '/oriel-docs-gallery',
+        anchor: compound('Members'),
+        target: dialog,
+        steps: async (page) => {
+            await compound('Members')(page).getByRole('button', { name: /^Remove/ }).first().click();
+            await dialog(page).waitFor();
+            await page.evaluate(() => document.activeElement?.blur());
+        },
     },
     {
         file: 'forms/repeater/checklist',
