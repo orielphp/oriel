@@ -490,3 +490,20 @@ describe('LIKE metacharacters in a search term', function () {
             ->and($table->matchingKeys(Request::create('/widgets', 'GET', ['search' => '_'])))->toBe(['3']);
     });
 });
+
+it('folds the case of a table search on PostgreSQL, whose LIKE is case sensitive, and leaves SQLite alone', function (string $driver, string $expected, string $binding) {
+    config()->set("database.connections.sw_{$driver}", ['driver' => $driver, 'database' => 'compilation', 'prefix' => '']);
+
+    $table = Table::make('widgets')
+        ->query(SwWidget::on("sw_{$driver}"))
+        ->columns([TextColumn::make('name')->searchable(), TextColumn::make('owner.name')->searchable()]);
+
+    $search = new ReflectionMethod($table, 'applySearch');
+    $query = $search->invoke($table, SwWidget::on("sw_{$driver}"), 'AdA', []);
+
+    expect($query->toSql())->toContain($expected)
+        ->and($query->getBindings())->toBe([$binding, $binding]);
+})->with([
+    'pgsql' => ['pgsql', 'lower("name"::text) like ?', '%ada%'],
+    'sqlite' => ['sqlite', '("name" like ?', '%AdA%'],
+]);
