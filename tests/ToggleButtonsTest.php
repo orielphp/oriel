@@ -141,6 +141,9 @@ it('takes custom words on boolean(), like Radio', function () {
 it('refuses boolean() with multiple(), because the two values are mutually exclusive', function () {
     expect(fn () => ToggleButtons::make('active')->boolean()->multiple()->toNode())
         ->toThrow(InvalidArgumentException::class, 'mutually exclusive');
+
+    expect(fn () => ToggleButtons::make('active')->boolean()->colors([1 => 'primary', 0 => 'gray'])->multiple()->toNode())
+        ->toThrow(InvalidArgumentException::class, 'mutually exclusive');
 });
 
 // The positive control the guard above needs: an ordinary multi-select over

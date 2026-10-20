@@ -191,7 +191,7 @@ final class ToggleButtons extends Field
         }
 
         // multiple() over boolean() would offer "both yes and no"; v5 draws it regardless.
-        if (($props['multiple'] ?? false) === true && $this->hasBooleanOptions($props)) {
+        if (($props['multiple'] ?? false) === true && $this->holdsBooleanOptions) {
             throw new InvalidArgumentException(sprintf(
                 'ToggleButtons "%s" declares boolean() with multiple(); the two values are mutually exclusive, so a multi-select over them cannot mean anything.',
                 is_string($name = $this->propValue('name')) ? $name : '',
@@ -199,15 +199,6 @@ final class ToggleButtons extends Field
         }
 
         return $props;
-    }
-
-    /**
-     * @param  array<string, mixed>  $props
-     */
-    private function hasBooleanOptions(array $props): bool
-    {
-        return ($props['colors'] ?? null) === [1 => 'success', 0 => 'danger']
-            && array_column(is_array($props['options'] ?? null) ? $props['options'] : [], 'value') === [1, 0];
     }
 
     /** Applied per chosen value once the state is a list. */
