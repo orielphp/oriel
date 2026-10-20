@@ -62,6 +62,11 @@ ActionGroup::make([
     ->iconButton()
 ```
 
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/groups/trigger-icon.png" alt="Action group trigger drawn as a sliders icon" />
+  <img className="hidden dark:block" src="/images/actions/groups/trigger-icon-dark.png" alt="Action group trigger drawn as a sliders icon" />
+</Frame>
+
 `hiddenLabel()` throws on a group: use `iconButton()` instead. Icon names follow [the actions overview](/actions/overview#adding-an-icon).
 
 ## Adding a tooltip
@@ -78,6 +83,11 @@ ActionGroup::make([
     ->tooltip('More actions')
 ```
 
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/groups/tooltip.png" alt="Ellipsis action group trigger with a tooltip reading More actions" />
+  <img className="hidden dark:block" src="/images/actions/groups/tooltip-dark.png" alt="Ellipsis action group trigger with a tooltip reading More actions" />
+</Frame>
+
 ## Sizing the trigger
 
 `size()` sets the trigger size: `xs`, `sm`, `md`, `lg` or `xl`, or a `Size` case. Without it the trigger takes the size of its place, as an [action](/actions/overview#sizing-the-button) does.
@@ -91,6 +101,11 @@ ActionGroup::make([
 ])
     ->size('sm')
 ```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/groups/size.png" alt="Small ellipsis action group trigger" />
+  <img className="hidden dark:block" src="/images/actions/groups/size-dark.png" alt="Small ellipsis action group trigger" />
+</Frame>
 
 ## Joining the trigger to its neighbour
 
