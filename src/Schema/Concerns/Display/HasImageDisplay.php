@@ -397,7 +397,7 @@ trait HasImageDisplay
             return [
                 'value' => $this->imageUrl($value, $record),
                 'alt' => $this->resolveAlt($value, $record),
-            ];
+            ] + $this->cellDecoration($value, $record);
         }
 
         $sources = is_iterable($value) ? [...$value] : [$value];
@@ -432,7 +432,7 @@ trait HasImageDisplay
             $cell['overflow'] = $overflow;
         }
 
-        return $cell;
+        return $cell + $this->cellDecoration($value, $record);
     }
 
     /**
