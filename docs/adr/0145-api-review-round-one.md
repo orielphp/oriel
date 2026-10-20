@@ -218,3 +218,9 @@ Every breaking item in one place. A line names what to change, and positional an
 - **Existing tests changed because an elected change altered them.** `PageTest`, `CalloutTest`, `WizardTest`, `PageDeferLoadingTest`, `TableGroupingTest`, `TableReorderTest`, `TableSummariesTest`, `TableRecordsClosureTest`, `ActionArgumentsTest`, `MountUsingRowTest`, `RowModalContentRecordTest`, `SoftDeleteTest`, `RelationManagerReadOnlyTest`, `OmittedRoutesTest`, `CountryCurrencyPhoneTest`, `SelectBreadthTest`, `BuilderParityTest` (three mount closures and one removed fixture entry).
 - **Rows.** The matching rows in `docs/filament-parity.md` are updated to the state above. No status changed, so the 1.0 gap count is unchanged.
 - **Not part of this record.** Rounds two and three of the checkpoint (D9 to D42) are open, and the checkpoint file itself is the elections' record.
+
+## Corrected by ADR-0146 (2026-10-20)
+
+D1's bullet "Deliberately not widened: `Column::sortable()`" rested on a false claim about v5. In v5.9.0 the Closure in the first position of `sortable(bool|array|Closure $condition = true, ?Closure $query = null)` is the boolean condition, which `isSortable()` evaluates, and the sort query is the separate second parameter, so a boolean closure was never ambiguous. `Column::sortable()` accepts a Closure condition now, resolved with no record each time the flag is read (ADR-0146 D20). The checkpoint's closure half of tc#11 is closed by that, and the "Not part of this record" bullet's round two is recorded in ADR-0146.
+
+Free win 15 (a composing request refuses a Precognition request that reached it without the middleware) is kept, and is still the only check at request time. The review's D17 adds the render time check beside it (ADR-0146).

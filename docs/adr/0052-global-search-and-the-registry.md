@@ -132,3 +132,7 @@ Builds on ADR-0029 (the Resource the registry enumerates), ADR-0031 D1/D3 (the a
 ## Amended by ADR-0145 (2026-10-19)
 
 Resources gain `$isGlobalSearchForcedCaseInsensitive`, which folds case through `LikeTerm` on the driver of the query being constrained, relation paths included.
+
+## Amended by ADR-0146 (2026-10-20)
+
+The `true` default that the 2026-08-06 amendment kept at line 71 is replaced by the first wiring point that amendment named. The review's D9 made `canGloballySearch()` also ask the model's `viewAny` policy, as v5's `canAccess()` does: with no policy, or a policy with no `viewAny` method, it asks only a refusing `Gate::before()`, so `true` remains the answer for a resource that declares no policy, and a resource whose policy refuses `viewAny` drops out of the search for that reader. An application that wants the old answer overrides `canGloballySearch()` without the clause.

@@ -124,3 +124,7 @@ Three, each found by following a citation rather than trusting it.
 - **`Actions::make() sticky()/fullWidth()` was presented as a live candidate and is already closed.** The row reads `settled` in the inventory, is absent from the map's tables, `Flex::sticky()` ships at `src/Schema/Components/Flex.php:126`, and `fullWidth()` was refused as redundant at ADR-0082:71. It dissolved before the sitting rather than in it.
 - **"Worth three rows at once" is worth two**, for the `modalClickThrough()` reason above.
 - **The three rows are not symmetric.** `Action trigger chrome` and `Modal chrome tail` are `partial` rows held short of `settled` by a named member; the `extraAttributes()` passthrough row is `missing` and IS the decision's subject rather than a co-equal victim of it.
+
+## Amended by ADR-0146 (2026-10-20)
+
+The correction at line 124, that `Actions::make() sticky()/fullWidth()` was already closed, no longer holds for `fullWidth()`. `sticky()` still ships on Flex and `Actions` inherits it, and the review's D26 built the row itself with `fullWidth()` on it, replacing the ADR-0082 refusal this record repeats (ADR-0146 D26).

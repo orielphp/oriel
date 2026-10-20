@@ -114,3 +114,7 @@ Two smaller questions were defaulted to their recommendation and are recorded he
 ## Amended by ADR-0145 (2026-10-19)
 
 The modal setters and `outlined()` are refused when the action opens no modal or draws as a link, and a toast action left at the toast's link default refuses `outlined()` too.
+
+## Amended by ADR-0146 (2026-10-20)
+
+`Actions::fullWidth()` is no longer refused. The refusal at line 71 held while `Actions::make()` was only the composition `Flex::make([Action::make(...)])`, where the on state is the default and the off state is `grow(false)` per child. The review's D26 added the row itself: `Actions::make([...])` is a Flex whose children default to `grow(false)`, and `fullWidth()` lets them grow so they share the row. It is built as a Flex subclass and writes no new wire node. ADR-0146 D26 lists what stays unported (hiding the row when every action is hidden, the label and content positions).

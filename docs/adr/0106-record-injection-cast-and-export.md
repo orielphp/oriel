@@ -107,3 +107,7 @@ The whole browser suite then found two things, both passes. A test's axe scan ra
 ## Amended by ADR-0145 (2026-10-19)
 
 D4's `csvDelimiter()` departure is reversed: the setter is on the shared export trait, it takes one character or a closure, and it wins over the exporter's `getCsvDelimiter()` for the header, chunk and XLSX files. An application page registers its export route with `OrielExports::tableRoutes()`.
+
+## Amended by ADR-0146 (2026-10-20)
+
+Oriel's own routes that answer Precognition inside their controller (resource and manager store, update, export and import, `OrielExports`, `OrielImports`) exclude `HandlePrecognitiveRequests` with `withoutMiddleware()`. That exclusion is now also the marker the render time check reads (the review's D17): a route that excludes the middleware is taken to answer Precognition itself, so a page whose form or action posts there still renders.

@@ -209,3 +209,7 @@ The research table above records that v5 still validates a disabled field, and t
 ## Amended by ADR-0145 (2026-10-19)
 
 Composition derives the remaining contract rules (Block `maxItems()`, `date_format` and the date bounds, `array` on tags and key value, `boolean`, `SignedUpload` and file counts, the phone, currency and colour shapes, slider handle spacing). The claim at :122 that v5's multiple Select and CheckboxList never carry `minItems()` or `maxItems()` was false: v5 has both, and Oriel now has them too.
+
+## Amended by ADR-0146 (2026-10-20)
+
+D6's guard on a composing request that declares its own `rules()` (line 131) covers `attributes()` and `messages()` too (the review's D13). A composing request that declares either now throws a `LogicException` naming `ownAttributes()` or `ownMessages()`, which compose with the schema's own, instead of bypassing the composed ones silently.
