@@ -144,7 +144,7 @@ Sticky positioning needs every ancestor to leave overflow visible. A contained [
 
 ## Accepting attachments
 
-You may let users attach files by declaring an endpoint with `fileAttachmentsUsing()`. The editor posts the file to your endpoint, which answers with JSON the editor uses to insert the image at the cursor. Declaring the endpoint turns attachments on and adds the `attachFiles` button to the default toolbar; a toolbar you declare must list it. Pass the HTTP method as a second argument (`post` by default), or call `fileAttachments(false)` to turn attachments off.
+You may let users attach files by declaring an endpoint with `fileAttachmentsUsing()`. The editor posts the file to your endpoint, which answers with JSON the editor uses to insert the image at the cursor. Declaring the endpoint turns attachments on and adds the `attachFiles` button to the default toolbar; a toolbar you declare must list it. Pass the HTTP method as a second argument (`post` by default); any other method is sent as a `POST` carrying `_method`, which Laravel routes as that method. Call `fileAttachments(false)` to turn attachments off.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
