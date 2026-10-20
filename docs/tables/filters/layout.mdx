@@ -213,11 +213,11 @@ use Oriel\Oriel\Schema\Filters\Filter;
 Filter::make('created')
     ->schema([
         DatePicker::make('from'),
-        DatePicker::make('until'),
+        DatePicker::make('to'),
     ])
     ->query(fn (Builder $query, array $data): Builder => $query
         ->when($data['from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '>=', $date))
-        ->when($data['until'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '<=', $date)))
+        ->when($data['to'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '<=', $date)))
     ->columnSpan(2)
 ```
 
