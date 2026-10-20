@@ -277,11 +277,11 @@ final class RepeatableEntry extends Entry
 
         $items = match (true) {
             $state instanceof Collection => $state->values()->all(),
-            is_array($state) => $state,
+            is_array($state) && array_is_list($state) => $state,
             default => [],
         };
 
-        return array_values($items);
+        return $items;
     }
 
     /**
