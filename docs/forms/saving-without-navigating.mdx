@@ -204,7 +204,7 @@ A key naming no field at all refuses the whole write with a `403`. An honest cli
 
 A key naming a declared field that is disabled or hidden is dropped, not refused. The value never reaches the array `validateSave()` returns. A disabled field that calls `dehydrated()` is written like any other.
 
-`validateSave()` does not run validation rules. Your form request does that, as it does for every Oriel form.
+`validateSave()` does not run validation rules. Your form request does that, as it does for every Oriel form, and `validateSave()` returns the values it validated: a field your request has no rule for is not written. From a [composing request](/forms/validation) every field has a rule, and numeric fields arrive as numbers.
 
 ## Handling failed saves
 
@@ -240,7 +240,7 @@ A debounced autosave, a timer that commits quietly while the reader works, is no
 - `saveUsing(string $url, string $method = 'post')` Endpoint the form's state posts to, with `post`, `put` or `patch`.
 - `authorizeSaveUsing(Closure $callback)` Server side check run before a save; only a literal `true` allows it.
 - `saveWithoutAuthorization()` State that the save needs no check.
-- `validateSave(Request $request, mixed $record = null)` Authorize a save and return the fields it may write.
+- `validateSave(Request $request, mixed $record = null)` Authorize a save and return the validated values of the fields it may write.
 
 ### Fields
 

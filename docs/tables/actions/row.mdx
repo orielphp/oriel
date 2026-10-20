@@ -120,7 +120,7 @@ Table::make('users')
     ])
 ```
 
-An action or group that varies by record must carry a `key()`, because a row names the actions it hides rather than changing the action itself. The key must be unique across every row action in the table, group members included. A missing or duplicate key throws an `InvalidArgumentException`.
+An action or group that varies by record must carry a `key()`, because a row names the actions it hides rather than changing the action itself. Without one, the key is derived from a literal label, so `Close ticket` becomes `close-ticket`. The key must be unique across every row action in the table, group members included. A missing or duplicate key throws an `InvalidArgumentException`.
 
 On a table backed by `query()` the closure receives the model, so `fn (User $user): bool` works there. On a `records()` table it receives the row array.
 

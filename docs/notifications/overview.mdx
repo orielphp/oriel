@@ -46,7 +46,7 @@ A live validation request returns before your handler runs, so validating a fiel
 
 ## Setting the title and body
 
-`title()` sets the primary line of the toast, and every notification needs one. `body()` adds an optional second line with more detail.
+`title()` sets the primary line of the toast, and `body()` adds a second line with more detail. Both are optional, so a toast can carry a body alone.
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -139,7 +139,7 @@ Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
 
 ## Adding actions
 
-`actions()` puts up to two buttons on the toast. Each is an ordinary [action](/actions/overview), so it can navigate with `url()`, post with `action()`, take a color and ask for confirmation.
+`actions()` puts up to two buttons on the toast. Each is an ordinary [action](/actions/overview), so it can navigate with `url()`, post with `action()`, take a color and ask for confirmation. Files passed to `downloads()` draw after them as links that open in a new tab, and count toward the two.
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -253,7 +253,7 @@ A validation error, a server error and a dead network raise no toast there, and 
 
 - `make(?string $id = null)` Starts a notification, optionally under a fixed id.
 - `id(string $id)` Sets the id a later notification can replace.
-- `title(string $title)` Sets the primary line.
+- `title(?string $title)` Sets the primary line. Optional.
 - `body(?string $body)` Sets the second line.
 - `success()` Sets the success status.
 - `warning()` Sets the warning status.
@@ -262,7 +262,7 @@ A validation error, a server error and a dead network raise no toast there, and 
 - `status(?string $status)` Sets one of the four statuses by name, or clears it.
 - `icon(string $icon)` Names a registered icon.
 - `iconColor(string $iconColor)` Colors the icon.
-- `actions(array $actions)` Adds up to two action buttons.
+- `actions(array $actions)` Adds up to two action buttons, downloads included.
 - `duration(?int $duration)` Sets how long the toast stays, in milliseconds.
 - `seconds(float $seconds)` Sets the duration in seconds.
 - `persistent(bool $condition = true)` Keeps the toast until it is dismissed.
@@ -271,5 +271,5 @@ A validation error, a server error and a dead network raise no toast there, and 
 
 - `send()` Queues the notification for the next response and returns it.
 - `sendToDatabase(Model|Authenticatable|Collection|array $recipients)` Stores the notification for one or more recipients. See [database notifications](/notifications/database).
-- `downloads(array $downloads)` Attaches label and url pairs, which a stored notification keeps as data.
+- `downloads(array $downloads)` Attaches label and url pairs. A toast draws each as a link that opens in a new tab, and a stored notification keeps them as data.
 - `configureUsing(Closure $callback)` Registers a default applied to every new notification.

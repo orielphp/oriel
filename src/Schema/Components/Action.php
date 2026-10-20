@@ -13,6 +13,7 @@ use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Concerns\CanBeMounted;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
 use Oriel\Oriel\Schema\Concerns\CanOpenModal;
@@ -480,6 +481,30 @@ class Action extends Component
         }
 
         return $node;
+    }
+
+    /**
+     * The relationship repeaters a modal draws, by name, for the manager save check. One inside a
+     * relation container is refused by the container, so the walk does not look for it there.
+     *
+     * @param  list<Component>  $components
+     * @return list<string>
+     */
+    private static function relationshipRepeaterNamesIn(array $components): array
+    {
+        $names = [];
+
+        foreach ($components as $component) {
+            $name = $component->propValue('name');
+
+            if ($component instanceof Repeater && $component->hasRelationship() && is_string($name)) {
+                $names[] = $name;
+            } elseif (! $component instanceof Form) {
+                $names = [...$names, ...self::relationshipRepeaterNamesIn([...$component->componentChildren(), ...$component->slotComponents()])];
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -1042,12 +1067,14 @@ class Action extends Component
 
         if ($this->hasForm && is_string($props['action'])) {
             $method = $props['method'] ?? 'post';
+            $drawn = [...$this->componentChildren(), ...$this->slotComponents()];
 
             RelationManager::refuseRelationFieldsItCannotSave(
                 $props['action'],
                 is_string($method) ? $method : 'post',
-                Form::relationshipFieldNamesIn([...$this->componentChildren(), ...$this->slotComponents()]),
-                Form::relationshipSaveFieldsIn([...$this->componentChildren(), ...$this->slotComponents()]),
+                Form::relationshipFieldNamesIn($drawn),
+                Form::relationshipSaveFieldsIn($drawn),
+                self::relationshipRepeaterNamesIn($drawn),
             );
         }
 

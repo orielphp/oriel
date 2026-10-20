@@ -133,7 +133,7 @@ TextInput::make('email')
 </Frame>
 
 <Warning>
-Live validation uses Laravel Precognition. Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it, a [composing request](/forms/validation#composing-rules-from-the-schema) refuses the check, and a hand written one lets it reach your controller as an ordinary submission.
+On a Page, a live field whose form posts to a route without the `HandlePrecognitiveRequests` middleware refuses to render: add the middleware, or exclude it with `withoutMiddleware()` when your controller answers Precognition itself.
 </Warning>
 
 ## Method reference

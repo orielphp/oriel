@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
@@ -18,10 +19,10 @@ use Oriel\Oriel\Schema\Components\Fields\Field;
 
 /**
  * A Repeater whose items are rows of a relation. v5 saves them inside its Livewire lifecycle;
- * Oriel owns no submit, so the wire carries item identity, this trait validates and diffs, and the
- * application's controller calls it. `dehydrated(false)` is not reproduced: the stateless wire
- * must submit the rows. v5 lets a forged key fall through to an insert without telling anyone;
- * Oriel refuses the whole submission.
+ * here the wire carries item identity, this trait validates and diffs, and the form's
+ * fillRelationships()/saveRelationships() call it, which a resource page does for you.
+ * `dehydrated(false)` is not reproduced: the stateless wire must submit the rows. v5 lets a forged
+ * key fall through to an insert without telling anyone; Oriel refuses the whole submission.
  */
 trait CanSaveToRelationship
 {
@@ -87,6 +88,48 @@ trait CanSaveToRelationship
     }
 
     /**
+     * What Form::fillRelationships() fills from: the relation's records, by orderColumn() when
+     * there is one, as in v5.
+     *
+     * @internal
+     *
+     * @return Collection<int, Model>
+     */
+    public function relatedRecords(Model $parent): Collection
+    {
+        $query = clone $this->resolveRelation($parent)->getQuery();
+        $orderColumn = $this->getOrderColumn();
+
+        return ($orderColumn === null ? $query : $query->orderBy($query->qualifyColumn($orderColumn)))->get();
+    }
+
+    /**
+     * The rows a prefill read answers with: each record's item fields and its key.
+     *
+     * @internal
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function stateFromRelationship(Model $parent): array
+    {
+        $names = [];
+
+        foreach ($this->itemTemplateComponents() as $component) {
+            foreach ($component->subtreeComponents() as $descendant) {
+                $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
+
+                if (is_string($name)) {
+                    $names[$name] = true;
+                }
+            }
+        }
+
+        return array_values($this->relatedRecords($parent)
+            ->map(static fn (Model $record): array => [...array_intersect_key($record->attributesToArray(), $names), self::RECORD_KEY => $record->getKey()])
+            ->all());
+    }
+
+    /**
      * Refused whole if any row claims a record the relation does not hold. Writes nothing, so an
      * app can answer 422 before any row is touched. Membership is one query on the relation's own
      * scoped builder, so a cross-parent key and a deleted one refuse alike.
@@ -97,14 +140,27 @@ trait CanSaveToRelationship
      */
     public function validateRelationship(Request $request, Model $parent): array
     {
+        return $this->claimedRows($request->input($this->fieldName() ?? ''), $parent);
+    }
+
+    /**
+     * validateRelationship() over rows in hand, the validated ones Form::saveRelationships() is
+     * given.
+     *
+     * @internal
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ValidationException
+     */
+    public function claimedRows(mixed $submitted, Model $parent): array
+    {
         if (! $this->isDehydrated()) {
             return [];
         }
 
         $field = $this->fieldName() ?? '';
         $relation = $this->resolveRelation($parent);
-
-        $submitted = $request->input($field);
 
         if (! is_array($submitted) || ! array_is_list($submitted)) {
             throw ValidationException::withMessages([

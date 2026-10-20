@@ -63,7 +63,7 @@ Route::post('setup', [SetupController::class, 'store'])
 ```
 
 <Warning>
-Without `HandlePrecognitiveRequests` on the route, Next cannot validate a step: a composing form request such as `SchemaFormRequest` refuses the check with a `LogicException`, and a hand written one lets it reach your controller as an ordinary submission.
+Without `HandlePrecognitiveRequests` on the route, the page refuses to render, because Next would run your controller as an ordinary submission.
 </Warning>
 
 ## Chaining one modal into the next
@@ -194,7 +194,7 @@ Both throw as you build the action unless it opens a modal. To close every modal
 
 ## Opening an action from inside a modal
 
-An action drawn inside another action's open modal, in its footer, its content or its form, is a nested action. It opens its own modal over the first, and the first stays visible behind it. Nested actions can read what the reader typed in the modal around them, so the parent action needs a `key()`: that is how the nested action's request names it.
+An action drawn inside another action's open modal, in its footer, its content or its form, is a nested action. It opens its own modal over the first, and the first stays visible behind it. Nested actions can read what the reader typed in the modal around them, and the nested action's request names the parent by its `key()`, derived from a literal label when you set none.
 
 The page below nests four actions in the footer of one modal. A nested action that reads its parent only works on a page, so the example is a whole page.
 
@@ -328,7 +328,7 @@ public function draft(Request $request)
 - `getValidatedData()` validates the values with the rules the parent's fields declare, as the parent's own submit would. When it fails, the errors appear on the parent modal's fields, and the nested modal says the form behind it needs attention. A form request's `ownRules()` are not applied here, because they belong to the parent's own request.
 - `fillData(array $data)` writes values back into the parent's open modal, only into fields it declares. Nothing is saved, because the parent validates them when it submits.
 - `getArguments()` returns the parent's arguments.
-- `fromRequest()` returns `null` when the request carries nothing for that parent, which means it was not open. It refuses a parent with no `key()`.
+- `fromRequest()` returns `null` when the request carries nothing for that parent, which means it was not open. It refuses a parent with no `key()` and no literal label to derive one from.
 
 Any action in the chain can be named, not only the direct parent. Pass the grandparent to `fromRequest()` to read its values. A nested action sent as a GET carries no parent state, so it reads nothing.
 

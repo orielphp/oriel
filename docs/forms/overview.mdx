@@ -70,7 +70,7 @@ Form::make(route('contact.store', absolute: false))
 
 ### Filling the form from a record
 
-You may fill fields from an array of values keyed by field name using `fill()`. Call it after `schema()`, because it walks the fields that exist at that point. A filled value replaces the field's `default()`.
+You may fill fields from an array of values keyed by field name using `fill()`, before or after `schema()`. A filled value replaces the field's `default()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -286,10 +286,10 @@ The label, required marker, hint and label positions stay in the label column. H
 - `method(string $method)` `post` (default), `put`, `patch` or `delete`.
 - `resetOnSuccess(bool $condition = true)` Restore defaults after a successful submit.
 - `id(string $id)` The form element's `id`.
-- `fill(array $state)` Fill fields by name. Call after `schema()`.
-- `model(string $model)` The model relationship fields resolve against. Call after `schema()`.
+- `fill(array $state)` Fill fields by name.
+- `model(string $model)` The model relationship fields resolve against.
 - `record(?Model $record)` The record closures receive as `$record`.
-- `fillRelationships(Model $parent)` Fill relationship containers from the parent record.
+- `fillRelationships(Model $parent)` Fill relationship containers, fields and repeaters from the parent record.
 - `operation(Operation|string|null $operation)` The operation `visibleOn()`, `hiddenOn()` and `disabledOn()` check.
 - `disabled(bool|Closure $condition = true)` Disable every field in the form.
 - `disabledOn(Operation|string|array $operations)` Disable every field in the form on the given operations.
@@ -302,7 +302,7 @@ The label, required marker, hint and label positions stay in the label column. H
 
 ### Every field
 
-- `make(?string $name = null)` Create the field. The name is the submitted key.
+- `make(?string $name = null)` Create the field. The name is the submitted key. A name starting with `_oriel_`, the prefix of Oriel's own request keys, throws.
 - `name(string $name)` Change the submitted key.
 - `nameUnder(string $prefix)` Nest the submitted key under a prefix.
 - `label(string|Closure $label)` Text above the field.

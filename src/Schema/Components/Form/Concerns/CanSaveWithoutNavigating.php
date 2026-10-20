@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Form\Concerns;
 
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
@@ -103,7 +104,8 @@ trait CanSaveWithoutNavigating
      * Authorization first, before the body is read. Then scope, from the server's own schema: a
      * key naming no field refuses the whole write (no honest client sends one); a key naming a
      * disabled field is dropped (an honest client does send it), as is a hidden one and, inside a
-     * row, either. Rules are not run here: the controller's FormRequest has already validated.
+     * row, either. Rules are not run here: the controller's FormRequest has already validated, and
+     * from one the values are its validated() ones, so a field it has no rule for is not written.
      *
      * @return array<string, mixed>
      *
@@ -145,7 +147,38 @@ trait CanSaveWithoutNavigating
             $state[$key] = $value;
         }
 
-        return $this->withoutUnwritablePaths($request, $state);
+        $state = $this->withoutUnwritablePaths($request, $state);
+
+        if (! $request instanceof FormRequest) {
+            return $state;
+        }
+
+        return self::validatedPaths($state, (array) $request->validated());
+    }
+
+    /**
+     * The validated value at every path the state still holds, so a row path dropped as
+     * unwritable stays dropped.
+     *
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, mixed>  $state
+     * @param  array<array-key, mixed>  $validated
+     * @return array<TKey, mixed>
+     */
+    private static function validatedPaths(array $state, array $validated): array
+    {
+        $kept = [];
+
+        foreach ($state as $key => $value) {
+            if (! array_key_exists($key, $validated)) {
+                continue;
+            }
+
+            $kept[$key] = is_array($value) && is_array($validated[$key]) ? self::validatedPaths($value, $validated[$key]) : $validated[$key];
+        }
+
+        return $kept;
     }
 
     /**

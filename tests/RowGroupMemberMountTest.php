@@ -52,7 +52,7 @@ class RgmKeylessPage extends Page
 {
     protected function content(): array
     {
-        $member = Action::make('Rename')->action('/rgm/rename/{key}')->schema([TextInput::make('name')]);
+        $member = Action::make()->label(fn (): string => 'Rename')->action('/rgm/rename/{key}')->schema([TextInput::make('name')]);
 
         if (request()->query('key') !== null) {
             $member->key('rename');

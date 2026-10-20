@@ -28,7 +28,7 @@ Form::make('/tasks/1')
   <img className="hidden dark:block" src="/images/forms/modal-table-select/plain-dark.png" alt="Modal table select showing the chosen project, Wire protocol v2, with an edit button beside it" />
 </Frame>
 
-The argument to `make()` is the field's name, the key the value is submitted and validated under. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview). Because the field reads a relationship, the form needs to know which model the relation lives on: call `model()` after the schema on a standalone form. A resource supplies its model for you.
+The argument to `make()` is the field's name, the key the value is submitted and validated under. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview). Because the field reads a relationship, the form needs to know which model the relation lives on: call `model()` on a standalone form. A resource supplies its model for you.
 
 ## Declaring the table
 

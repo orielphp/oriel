@@ -106,7 +106,7 @@ Route::middleware(['auth'])->group(function (): void {
 
 The route parameter that names the parent is the inverse relationship's name, singular and snake case, so `{project}` here. `{record}` stays the child's own key.
 
-Without a prefix the routes sit under the parent's own prefix, then the parent parameter, then the child's slug. Pass the prefix whenever the parent is registered under a path that is not its slug. It must contain the parent parameter.
+Without a prefix the routes sit under the prefix the parent registered under, then the parent parameter, then the child's slug, so register the parent first. A prefix you pass must contain the parent parameter.
 
 Route names follow the resource's slug, as on any resource: `project-work-items.index`, `project-work-items.edit` and so on. The parent parameter is also refused when it would be one of the reserved names `record`, `resource`, `field`, `action`, `child`, `exportAction` or `importAction`. Name the inverse relationship differently in that case.
 
@@ -187,7 +187,7 @@ Every ancestor is resolved through its own scoped lookup and must allow `view` o
 
 ## Placing a relation manager on a nested resource
 
-A [relation manager](/resources/relation-managers) can sit on a nested resource's edit page. Register it with the child resource and a prefix that carries every ancestor parameter, as the playground does:
+A [relation manager](/resources/relation-managers) can sit on a nested resource's edit page. Register it with the child resource, after the child, and its routes follow the child's prefix:
 
 ```php routes/web.php
 use App\Resources\ProjectWorkItemResource;
@@ -196,7 +196,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function (): void {
     ProjectWorkItemResource::routes('projects/{project}/work-items');
-    WorkItemLabelsRelationManager::routes(ProjectWorkItemResource::class, 'projects/{project}/work-items');
+    WorkItemLabelsRelationManager::routes(ProjectWorkItemResource::class);
 });
 ```
 
@@ -225,7 +225,7 @@ The manager follows the same chain: a wrong parent is a 404 and a refused one a 
 - `getInverseRelationshipName(): string` The inverse relationship name, with its default applied.
 - `getParentRouteParameterName(): string` The route parameter that names the parent.
 - `getParentRecord(): ?Model` The parent the current route names.
-- `getRoutePrefix(): string` The default route prefix, the parent's prefix, the parent parameter and the slug.
+- `getRoutePrefix(): string` The default route prefix, the parent's registered prefix, the parent parameter and the slug.
 - `routes(?string $prefix = null, array $except = []): void` Registers the routes. The prefix must contain the parent parameter.
 - `getUrl(string $page = 'index', array $parameters = []): string` A page url, taking the parent from the arguments or the request.
 - `routeUrl(string $name, array $parameters = [], ?Model $parent = null): string` A named route url, taking the parent as an argument too.

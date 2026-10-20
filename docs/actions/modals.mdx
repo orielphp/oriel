@@ -48,7 +48,7 @@ Action::make('Edit')
 
 ## Labelling the footer buttons
 
-`modalSubmitActionLabel()` renames the submit button, which says "Submit" on a form modal and "Confirm" on a confirmation. `modalCancelActionLabel()` renames a confirmation's decline button, which says "Cancel".
+`modalSubmitActionLabel()` renames the submit button, which says "Submit" on a form modal and "Confirm" on a confirmation. `modalCancelActionLabel()` renames the Cancel button, which closes a form modal and declines a confirmation.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -144,7 +144,7 @@ Action::make('Open a read-only modal')
 
 ## Adding buttons to the footer
 
-`extraModalFooterActions()` adds actions to the footer, after a form modal's submit button and before a confirmation's Cancel and Confirm buttons. Pass plain actions only: an action group or a bulk action throws as you build the action.
+`extraModalFooterActions()` adds actions to the footer, between a form modal's submit and Cancel buttons and before a confirmation's Cancel and Confirm buttons. Pass plain actions only: an action group or a bulk action throws as you build the action.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -290,7 +290,7 @@ Action::make('Open a modal with no submit and no close button')
   <img className="hidden dark:block" src="/images/actions/modals/no-controls-dark.png" alt="Modal showing only a heading and a paragraph, with no submit button and no close button" />
 </Frame>
 
-`modalCancelAction(false)` removes a confirmation's decline button, and `modalAutofocus(false)` stops a form modal moving focus to its first field when it opens.
+`modalCancelAction(false)` removes the Cancel button from a form modal or a confirmation, and `modalAutofocus(false)` stops a form modal moving focus to its first field when it opens.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -499,7 +499,7 @@ To keep the modal open from one extra button rather than from the main submit, c
 
 ## Reacting to changes inside the modal
 
-A modal's fields react the way a page form's do. `live()`, a `visible()` or `disabled()` closure that reads `$get`, and `afterStateUpdated()` with `$set` all work in `schema()`. The action needs a `key()`, because the modal's requests name the action they belong to. Without one, the page refuses to build.
+A modal's fields react the way a page form's do. `live()`, a `visible()` or `disabled()` closure that reads `$get`, and `afterStateUpdated()` with `$set` all work in `schema()`. The modal's requests name the action by its `key()`, which is derived from a literal label when you set none. An action whose label is a closure needs an explicit key, or the page refuses to build.
 
 The example below is a whole page, because a closure that reads `$get` needs a page to answer it.
 
@@ -582,9 +582,9 @@ Every method below is on `Action`. [Actions](/actions/overview#method-reference)
 ### Footer
 
 - `modalSubmitActionLabel(string|Closure $label)` Label of the submit button.
-- `modalCancelActionLabel(string|Closure $label)` Label of a confirmation's decline button.
+- `modalCancelActionLabel(string|Closure $label)` Label of the Cancel button.
 - `modalSubmitAction(bool $condition)` Pass `false` to remove the submit button.
-- `modalCancelAction(bool $condition)` Pass `false` to remove a confirmation's decline button.
+- `modalCancelAction(bool $condition)` Pass `false` to remove the Cancel button.
 - `extraModalFooterActions(array $actions)` Plain actions in the footer.
 - `makeModalSubmitAction(string $name, ?array $arguments = null)` Footer button that submits the same form with its own arguments.
 - `stickyModalHeader(bool|Closure $condition = true)` Pin the heading while the body scrolls.

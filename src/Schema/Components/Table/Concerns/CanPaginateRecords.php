@@ -229,7 +229,7 @@ trait CanPaginateRecords
 
         foreach ($this->flatColumns as $column) {
             if ($column->sortable) {
-                $expressions[] = $this->columnSortExpression($column->key, 'asc');
+                array_push($expressions, ...$this->columnSortExpressions($column->key, 'asc'));
             }
         }
 

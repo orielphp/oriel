@@ -63,6 +63,8 @@ Route::get('/users', UsersPage::class)->name('users');
 
 A page registered with a plain `Route::get()` works until it holds a reactive form or modal. It then refuses to build, with a message saying that no route answers the `_oriel/reactive` endpoint.
 
+A page also checks the routes its forms validate against. A `live()` field, a [wizard](/schemas/wizard) that checks its steps, and an action with `steps()` each send a Precognition request to the route their form or action submits to. When that route is one of yours and runs no `HandlePrecognitiveRequests` middleware, the page refuses to build with a `LogicException` naming the route, because the request would run your controller as a submission. A route whose controller answers Precognition requests itself says so with `withoutMiddleware(HandlePrecognitiveRequests::class)`.
+
 ## Setting the title
 
 Set the title with the static `$title` property. It travels to the browser as an Inertia prop and fills the document `<title>`.

@@ -82,7 +82,7 @@ class ContactRequest extends SchemaFormRequest
 }
 ```
 
-Do not declare `rules()` on a composing request. Composition throws a `LogicException` when it finds one. Declare `attributes()` or `messages()` and the derived attributes or messages are dropped without a warning, so use the `own*()` methods for all three.
+Do not declare `rules()`, `attributes()` or `messages()` on a composing request. Composition throws a `LogicException` when it finds one, so use `ownRules()`, `ownAttributes()` and `ownMessages()`.
 
 If your request already extends another class, add the `Oriel\Oriel\Http\Concerns\ComposesSchemaValidation` trait to it instead. It behaves exactly like `SchemaFormRequest`, and you implement `schema()` and the `own*()` methods the same way.
 
@@ -234,7 +234,7 @@ TextInput::make('email')
 Live validation runs through Laravel Precognition. A precognitive request returns after validation and never reaches your controller.
 
 <Warning>
-Add the `HandlePrecognitiveRequests` middleware to the route the form submits to. Without it a composing request refuses the live check with a `LogicException`, and a hand written request lets it reach your controller as an ordinary submission.
+On a Page, a live field whose form posts to a route without the `HandlePrecognitiveRequests` middleware refuses to render: add the middleware, or exclude it with `withoutMiddleware()` when your controller answers Precognition itself.
 </Warning>
 
 ```php
@@ -286,7 +286,7 @@ class InvoiceRequest extends FormRequest
 
 A failure on the second row comes back as `line_items.1.description`. The message stays with its row if the user reorders, duplicates or deletes rows before correcting it. If the user deletes the row a message belongs to, the message moves to the repeater. A row added after a failed submit starts without errors.
 
-A composing request derives these keys itself. Each row's fields are validated against that row's own values, so a field hidden by its row's condition is excluded for that row alone. Rows past `maxItems()` are not validated, and the repeater's own `max:` rule reports the excess. A builder also requires each block's `type` to name a declared block. In the messages, a failing field reads as its label, not its row, so the third row reads "The hours field is required."
+A composing request derives these keys itself. Each row's fields are validated against that row's own values, so a field hidden by its row's condition is excluded for that row alone. Rows past `maxItems()` are not validated, and the repeater's own `max:` rule reports the excess. A builder also requires each block's `type` to name a declared block. A [relationship repeater](/forms/repeater#saving-to-a-relationship) also keeps each row's record key. In the messages, a failing field reads as its label, not its row, so the third row reads "The hours field is required."
 
 ## Validating uploads
 

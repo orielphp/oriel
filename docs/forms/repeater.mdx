@@ -346,7 +346,7 @@ An item action posts from the row to its handler, so it needs `action()`. It can
 
 ## Saving to a relationship
 
-`relationship()` makes each row a record of a `hasMany` or `hasOne` relation. Adding a row creates a record, editing updates it in place and removing deletes it. A `belongsToMany` relation throws. Use `orderColumn()` to name the column the row order is written to, and `fillFromRelationship()` to hand the field the existing records.
+`relationship()` makes each row a record of a `hasMany` or `hasOne` relation. Adding a row creates a record, editing updates it in place and removing deletes it. A `belongsToMany` relation throws. Use `orderColumn()` to name the column the row order is written to.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -364,38 +364,34 @@ Repeater::make('tasks')
     ->addActionLabel('Add task')
 ```
 
-On the page, call `fillFromRelationship($project->tasks()->orderBy('position')->get())` on the field. It uses the records in the order you give, so order the query.
-
-Oriel never writes on your behalf, so the controller does, in two calls. `validateRelationship()` checks that every submitted record key belongs to the parent's relation and throws a `ValidationException` before anything is written if one does not. `saveRelationship()` then updates the rows that claim a record, creates the rows that claim none and deletes every record no row claims.
+A [resource](/resources/creating-and-editing) page and a [relation manager](/resources/relation-managers) fill and save the field for you. On your own page the form does both, as it does for a [relationship container](/forms/relationships): `fillRelationships()` fills the rows from the relation, in `orderColumn()` order when there is one, and `saveRelationships()` saves them after the record.
 
 ```php
-use App\Http\Requests\UpdateProjectTasksRequest;
+use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
+use App\Pages\ProjectPage;
 use Illuminate\Http\RedirectResponse;
-use Oriel\Oriel\Schema\Components\Fields\Repeater;
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
-class ProjectTasksController
+class ProjectController
 {
-    public function store(UpdateProjectTasksRequest $request, Project $project): RedirectResponse
+    public function update(UpdateProjectRequest $request, Project $project): RedirectResponse
     {
-        $repeater = Repeater::make('tasks')
-            ->schema([TextInput::make('title')->required()])
-            ->relationship('tasks')
-            ->orderColumn('position');
+        $form = ProjectPage::form($project);
+        $validated = $request->validated();
 
-        $rows = $repeater->validateRelationship($request, $project);
-
-        $repeater->saveRelationship($project, $rows);
+        $project->update($form->withoutRelationships($validated));
+        $form->saveRelationships($project, $validated);
 
         return back();
     }
 }
 ```
 
-Declare the same `schema()`, `relationship()` and `orderColumn()` in the controller as on the page, because the check reads them off the field. The save uses `fill()` and `create()`, so those fields and the order column must be fillable on the related model.
+`saveRelationships()` first checks that every submitted record key belongs to the parent's relation, and throws a `ValidationException` before anything is written through a relation if one does not. It then updates the rows that claim a record, creates the rows that claim none and deletes every record no row claims. The save uses `fill()` and `create()`, so the fields and the order column must be fillable on the related model.
 
-Each submitted row carries its record key under `Repeater::RECORD_KEY`, which `validateRelationship()` reads from the request. If you build rows from `validated()` instead, give the key a rule such as `'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer']`, or it is stripped and every save duplicates your records.
+Each row carries its record key under `Repeater::RECORD_KEY`. A [composing request](/forms/validation) derives the key's rule, so `validated()` keeps it. A request you write by hand needs a rule such as `'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer']`, or the key is stripped and every save replaces your records.
+
+To save the field without a form, use the same check and save as a pair: `fillFromRelationship()` fills it, `validateRelationship($request, $parent)` returns the checked rows from the request and `saveRelationship($parent, $rows)` writes them. Use one way or the other: a controller that also calls `saveRelationships()` creates each new row twice.
 
 <Warning>
 A record that exists in the relation and that no submitted row claims is deleted, through the model, so events fire and a soft deleting model soft deletes. An empty list empties the relation.
@@ -409,7 +405,7 @@ Oriel reuses the order values the rows already hold, so rows holding 10, 20 and 
 
 ### Holding the flags at the server
 
-On a relationship repeater, `addable(false)` and `deletable(false)` hold at the server. `validateRelationship()` refuses a row with no record key under `addable(false)` and a submission that leaves out a record under `deletable(false)`, before anything is written. Reordering and editing still pass.
+On a relationship repeater, `addable(false)` and `deletable(false)` hold at the server. The check refuses a row with no record key under `addable(false)` and a submission that leaves out a record under `deletable(false)`, before anything is written through the relation. Reordering and editing still pass.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;

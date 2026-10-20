@@ -65,17 +65,17 @@ Field::configureUsing(fn (Field $field) => $field->live(onBlur: true));
 
 `TextInput` and `Select` both extend `Field`, so both pick this up. A closure registered directly on `TextInput` refines the one on `Field` instead of replacing it: both run, the `Field` closure first.
 
-## Resetting defaults in your tests
+## Scoping defaults to a request
 
-Registered defaults live in a registry shared by the whole process, so a default registered in one test would carry into the next. `flushConfiguration()` clears every registration for every builder, so one call resets them all.
+Registered defaults live in the application container. A default registered while the application boots, in a service provider, holds for every request. One registered while a request runs, in a controller or a middleware, ends with that request, under Octane and in a queue worker too. Each test boots a fresh application, so a default registered in one test does not carry into the next.
+
+`flushConfiguration()` clears every default in effect, for every builder, the ones your service providers registered included. Call it in a test that needs a builder without your application's defaults.
 
 ```php
 use Oriel\Oriel\Schema\Component;
 
 Component::flushConfiguration();
 ```
-
-Call it from `beforeEach()`, or your framework's equivalent hook, so each test starts from a clean slate. See [testing](/advanced/testing).
 
 ## Publishing the config file
 
@@ -90,7 +90,7 @@ php artisan vendor:publish --tag=oriel-config
 `configureUsing()` and `flushConfiguration()` are static methods on every builder listed above.
 
 - `configureUsing(Closure $callback)` Runs the closure against every new instance of the builder and its subclasses.
-- `flushConfiguration()` Clears every registered default, for every builder.
+- `flushConfiguration()` Clears every default in effect, for every builder, until the next request.
 
 The keys in `config/oriel.php`:
 

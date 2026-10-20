@@ -185,6 +185,22 @@ abstract class RelationManager
     }
 
     /**
+     * The manager bound to one owner, so its URLs and action factories stop taking
+     * `($resource, $parent)`. The resource defaults to the one the manager's routes registered
+     * under.
+     *
+     * @param  class-string<resource>|null  $resource
+     */
+    public static function for(Model $owner, ?string $resource = null): OwnedRelationManager
+    {
+        return new OwnedRelationManager(static::class, $owner, $resource ?? static::routedResource() ?? throw new LogicException(sprintf(
+            '%s has no routes to bind an owner to. Register %s::routes($resource) first, or pass the resource to for().',
+            static::class,
+            static::class,
+        )));
+    }
+
+    /**
      * The record this manager hangs from, v5's `getOwnerRecord()`. Set on every instance Oriel
      * builds. The static mutate hooks cannot read it, as they have no instance: they are static
      * so an override keeps working, and `handleRecordCreation()` receives the owner itself.
@@ -269,10 +285,11 @@ abstract class RelationManager
      *
      * @param  list<string>  $drawn  the relation fields the modal draws, by full name
      * @param  list<CanSaveThroughRelationship>  $fields  the modal's relationship fields
+     * @param  list<string>  $repeaters  the modal's relationship repeaters, by name
      */
-    public static function refuseRelationFieldsItCannotSave(string $url, string $method, array $drawn, array $fields = []): void
+    public static function refuseRelationFieldsItCannotSave(string $url, string $method, array $drawn, array $fields = [], array $repeaters = []): void
     {
-        if ($drawn === [] && $fields === []) {
+        if ($drawn === [] && $fields === [] && $repeaters === []) {
             return;
         }
 
@@ -299,18 +316,24 @@ abstract class RelationManager
             }
         }
 
-        $saved = match ($write) {
-            'store' => [
-                ...$manager::relationshipForm(Operation::Create, $owner)->relationshipFieldNamesUnderOperation(),
-                ...($related === null ? [] : $manager::relationshipForm(Operation::Create, $owner)->model($related)->relationshipSyncFieldNames()),
-            ],
-            'update' => [
-                ...$manager::relationshipForm(Operation::Edit, $owner)->relationshipFieldNamesUnderOperation(),
-                ...($related === null ? [] : $manager::relationshipForm(Operation::Edit, $owner)->model($related)->relationshipSyncFieldNames()),
-            ],
-            default => [],
+        $operation = match ($write) {
+            'store' => Operation::Create,
+            'update' => Operation::Edit,
+            default => null,
         };
-        $undeclared = array_values(array_diff($drawn, $saved));
+        // withoutRelationships() drops exactly the names form() saves through a relation, a
+        // relationship repeater's among them.
+        $savedRepeaters = $operation === null || $related === null || $repeaters === [] ? [] : array_keys(array_diff_key(
+            array_flip($repeaters),
+            $manager::relationshipForm($operation, $owner)->model($related)->withoutRelationships(array_flip($repeaters)),
+        ));
+
+        $saved = $operation === null ? [] : [
+            ...$manager::relationshipForm($operation, $owner)->relationshipFieldNamesUnderOperation(),
+            ...($related === null ? [] : $manager::relationshipForm($operation, $owner)->model($related)->relationshipSyncFieldNames()),
+            ...$savedRepeaters,
+        ];
+        $undeclared = array_values(array_diff([...$drawn, ...$repeaters], $saved));
 
         if ($undeclared === []) {
             return;
@@ -363,13 +386,12 @@ abstract class RelationManager
 
     /**
      * The query string identity of this manager's table, as v5 auto-assigns one to every relation
-     * manager so two managers on one page never collide. Ours is the relationship name rather than
-     * the class basename: it is what an author reads in the URL, and it is already unique per
-     * parent. Override for a URL that reads better.
+     * manager so two managers on one page never collide. Ours is the slug rather than the class
+     * basename: it is unique per parent and already a valid region name.
      */
     public static function getQueryStringIdentifier(): string
     {
-        return Str::camel(static::getRelationshipName());
+        return static::getSlug();
     }
 
     /** The URL segment this manager's routes sit under. */
@@ -997,10 +1019,10 @@ abstract class RelationManager
      * {resource-slug}.{relationship-slug}.{action}. Every route carries the manager class as a
      * `relationManager` default, as resource routes carry `resource`.
      *
-     * The prefix defaults to the resource's own route prefix (a nested owner's carries one parameter
-     * per ancestor) and is overridable, since an application may path
-     * a resource elsewhere and the child routes must follow. Route names stay keyed on the slug,
-     * so getUrl() resolves the same however paths are prefixed.
+     * The prefix defaults to the prefix the resource registered under (a nested owner's carries one
+     * parameter per ancestor), so a resource pathed elsewhere and registered first needs no
+     * restating. Route names stay keyed on the slug, so getUrl() resolves the same however paths
+     * are prefixed.
      *
      * Every mutation route is bound whether or not an action points at it, since a declared action
      * lives on a table the manager cannot see. `except` names the ones an application draws no
@@ -1033,7 +1055,7 @@ abstract class RelationManager
         $manager = static::class;
         $name = "{$slug}.{$relation}";
 
-        $base = $prefix ?? $resource::getRoutePrefix();
+        $base = $prefix ?? $resource::getRegisteredRoutePrefix();
 
         self::assertPrefixNamesTheChain($resource, $prefix);
         RouteShadowing::assertFree('POST', "{$base}/{record}/{$relation}", static::class, static::class);
@@ -1046,7 +1068,7 @@ abstract class RelationManager
         $model = $resource::getModel();
         $softDeletes = SoftDeleteState::usesSoftDeletes(static::getRelationship(new $model)->getRelated());
 
-        Route::prefix(($prefix ?? $resource::getRoutePrefix())."/{record}/{$relation}")
+        Route::prefix(($prefix ?? $resource::getRegisteredRoutePrefix())."/{record}/{$relation}")
             ->group(static function () use ($name, $manager, $resource, $except, $softDeletes): void {
                 if (! in_array('store', $except, true)) {
                     Route::post('/', [RelationManagerController::class, 'store'])
@@ -1163,7 +1185,7 @@ abstract class RelationManager
         $model = $resource::getModel();
         $isPivot = static::getRelationship(new $model) instanceof BelongsToMany;
 
-        Route::prefix(($prefix ?? $resource::getRoutePrefix())."/{record}/{$relation}")
+        Route::prefix(($prefix ?? $resource::getRegisteredRoutePrefix())."/{record}/{$relation}")
             ->group(static function () use ($name, $manager, $resource, $isPivot, $except): void {
                 $bind = static fn (\Illuminate\Routing\Route $route, string $action): \Illuminate\Routing\Route => $route
                     ->name("{$name}.{$action}")
