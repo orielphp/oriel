@@ -603,6 +603,11 @@ Select::make('plan')
     ->disableOptionWhen(fn (string $value): bool => $value === 'enterprise')
 ```
 
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/select/disabled-options.png" alt="Select labelled Plan open with the Enterprise option greyed out" />
+  <img className="hidden dark:block" src="/images/forms/select/disabled-options-dark.png" alt="Select labelled Plan open with the Enterprise option greyed out" />
+</Frame>
+
 ## Limitations
 
 The select is always drawn as a listbox or combobox. There is no native browser select, and a `native()` method does not exist. Option groups are not supported.
