@@ -87,6 +87,10 @@ it('never builds a fresh model the container has no binding for', function (): v
     expect(evoDefault(null, fn (?EvoChild $child = null): string => $child === null ? 'none' : 'fresh'))->toBe('none');
 });
 
+it('falls to the default for the abstract Model base when the bag holds no record', function (): void {
+    expect(evoDefault(null, fn (?Model $row = null): string => $row === null ? 'none' : 'fresh'))->toBe('none');
+});
+
 it('refuses a non-nullable model it cannot supply, naming the parameter', function (): void {
     expect(fn () => evoDefault(new EvoChild, fn (EvoBase $base): string => 'x'))->toThrow(InvalidArgumentException::class, '$base');
 });
