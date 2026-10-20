@@ -132,10 +132,10 @@ it('runs the modifier over every ungrouped row action as it is declared', functi
     expect(array_column(array_column($props['recordActions'], 'props'), 'color'))->toBe(['danger', 'danger']);
 });
 
-it('leaves a per-action setter free to override the modifier, because the author writes it last', function () {
+it('runs the modifier after the action is built, so it overrides the action\'s own setter', function () {
     $props = rowChromeTable()
         ->modifyUngroupedRecordActionsUsing(fn (Action $action) => $action->color('danger'))
-        ->recordActions([Action::make('View')->url('/members/{key}')])
+        ->recordActions([Action::make('View')->url('/members/{key}')->color('success')])
         ->toNode()['props'];
 
     expect($props['recordActions'][0]['props']['color'])->toBe('danger');
