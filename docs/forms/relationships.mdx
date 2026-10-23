@@ -71,7 +71,11 @@ $member->update($form->withoutRelationships($validated));
 $form->saveRelationships($member, $validated);
 ```
 
-The related record is found through the relation on the server, never from anything the browser sends, so nothing in the request can point the save at another member's team. Only the fields the containers draw are written: a key your rules let through that no field inside draws never reaches the related record. Which containers and fields the reader could see is judged against the state you pass, so pass what the request validated. A form drawn for a create (`operation(Operation::Create)`, which a resource's create page and a relation manager's store set) is judged as it was drawn, with no record, so a container's or field's visibility or disabled closure receives `$record` as `null` there, as it did on the page; any other form is judged against the record you pass.
+The related record is found through the relation on the server, never from anything the browser sends, so nothing in the request can point the save at another member's team. Only the fields the containers draw are written: a key your rules let through that no field inside draws never reaches the related record. Which containers and fields the reader could see is judged against the state you pass, so pass what the request validated. A form drawn for a create (`operation(Operation::Create)`, which a resource's create page and a relation manager's store set) is judged as it was drawn, with no record, so a container's or field's visibility, disabled or dehydrated closure receives `$record` as `null` there, as it did on the page. Type such a closure's record as nullable (`fn (?Project $record)`): one typed `fn (Project $record)` fails with a `TypeError` on a create. Any other form is judged against the record you pass.
+
+<Warning>
+A form on your own create page must declare `operation(Operation::Create)`. Without it the form is judged against the record you pass to `saveRelationships()`, the one just created, so a container or field shown only on a create is skipped and its data is not saved, with no error.
+</Warning>
 
 ## Saving through each relationship type
 
