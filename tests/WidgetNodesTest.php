@@ -261,3 +261,13 @@ it('finds a polling widget nested inside a slot, not only in children', function
     expect(fn () => $envelope->toArray())
         ->toThrow(LogicException::class, 'declares pollingInterval() outside any region');
 });
+
+it('refuses Stat::iconPosition() at the call, naming the descriptionIcon position it has instead', function (): void {
+    expect(fn (): mixed => Stat::make('Open', 1)->icon('inbox')->iconPosition(IconPosition::After))
+        ->toThrow(InvalidArgumentException::class, 'descriptionIcon()')
+        ->and(fn (): mixed => Stat::make('Open', 1)->iconPosition('before'))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect(Stat::make('Open', 1)->icon('inbox')->descriptionIcon('trending-up', IconPosition::Before)->toNode()['props'])
+        ->toHaveKey('descriptionIconPosition', 'before');
+});
