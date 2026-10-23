@@ -413,9 +413,13 @@ class ProjectController
 }
 ```
 
+<Warning>
+A form on your own create page must declare `operation(Operation::Create)`. Without it the form is judged against the record you pass to `saveRelationships()`, the one just created, so a repeater shown only on a create (for example `visible(fn (?Project $record) => $record === null)`) is skipped and its rows are not saved, with no error.
+</Warning>
+
 `saveRelationships()` first checks that every submitted record key belongs to the parent's relation, and throws a `ValidationException` before anything is written through a relation if one does not. It then updates the rows that claim a record, creates the rows that claim none and deletes every record no row claims. The save uses `fill()` and `create()`, so the fields and the order column must be fillable on the related model.
 
-`validateRelationshipClaims($record, $validated)` runs the same check alone and writes nothing. Call it before your own hooks and the record's write, so a refused claim reaches neither, as the example does; a resource page and a relation manager do. On a create pass `null` for the record: the form must have a `model()`, or it throws a `LogicException`, and any claimed key is refused, because no record holds one yet. A form drawn for a create (`operation(Operation::Create)`) is judged as the create page drew it, with no record, in this check and in `saveRelationships()`: a closure on the repeater's visibility, `addable()` or `deletable()` receives `$record` as `null`, as do the visibility and disabled closures of the form's [relationship containers and fields](/forms/relationships).
+`validateRelationshipClaims($record, $validated)` runs the same check alone and writes nothing. Call it before your own hooks and the record's write, so a refused claim reaches neither, as the example does; a resource page and a relation manager do. On a create pass `null` for the record: the form must have a `model()`, or it throws a `LogicException`, and any claimed key is refused, because no record holds one yet. A form drawn for a create (`operation(Operation::Create)`) is judged as the create page drew it, with no record, in this check and in `saveRelationships()`: a closure on the repeater's visibility, dehydration, `addable()` or `deletable()` receives `$record` as `null`, as do the visibility, disabled and dehydrated closures of the form's [relationship containers and fields](/forms/relationships). Type such a closure's record as nullable (`fn (?Project $record)`): one typed `fn (Project $record)` fails with a `TypeError` on a create.
 
 Each row carries its record key under `Repeater::RECORD_KEY`. A [composing request](/forms/validation) derives the key's rule, so `validated()` keeps it. A request you write by hand needs a rule such as `'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer']`, or the key is stripped and every save replaces your records.
 
