@@ -259,3 +259,24 @@ it('is tolerant on FILL where it is strict on default(), per ADR-0066', function
     expect(fn () => Phone::make('p')->default('+64 21 234 567'))
         ->toThrow(InvalidArgumentException::class);
 });
+
+it('labels countries in the application locale unless a locale is given', function () {
+    $label = static fn (string $code): string => collect(Country::make('country')->toNode()['props']['options'])->firstWhere('value', $code)['label'];
+
+    expect($label('NZ'))->toBe('New Zealand');
+
+    app()->setLocale('de');
+    expect($label('DE'))->toBe('Deutschland')
+        ->and(Countries::name('NZ'))->toBe('Neuseeland')
+        ->and(array_slice(array_values(Countries::options()), 0, 2))->toBe(['Afghanistan', 'Ägypten']);
+
+    app()->setLocale('fr');
+    expect($label('NZ'))->toBe('Nouvelle-Zélande');
+
+    app()->setLocale('de');
+    $explicit = collect(Country::make('country', 'fr')->toNode()['props']['options'])->firstWhere('value', 'NZ');
+    expect($explicit['label'])->toBe('Nouvelle-Zélande');
+
+    $phone = collect(Phone::make('phone')->toNode()['props']['countries'])->firstWhere('value', 'NZ');
+    expect($phone['label'])->toBe('Neuseeland');
+});
