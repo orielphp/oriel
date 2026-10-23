@@ -280,10 +280,11 @@ final class ActionGroup extends Component
         $this->assertNestedGroupIsNamed($hasDropdown, $props);
         $this->assertButtonGroupHoldsButtons($buttonGroup);
 
-        // What draws no trigger and no menu, and the setter to drop to get them back.
+        // What draws no trigger and no menu, and the setter to drop to get them back. A button group
+        // says it draws inline, since the method used to keep the menu.
         [$subject, $setter] = match (true) {
-            $buttonGroup => ['A button group', 'buttonGroup()'],
-            ! $hasDropdown => ['A flattened action group', 'dropdown(false)'],
+            $buttonGroup => ['A button group draws its actions inline and has', 'buttonGroup()'],
+            ! $hasDropdown => ['A flattened action group draws', 'dropdown(false)'],
             default => [null, null],
         };
 
@@ -296,7 +297,7 @@ final class ActionGroup extends Component
         }
 
         if ($subject !== null && $this->hasExtraAttributeSlot('trigger')) {
-            throw new InvalidArgumentException(sprintf('%s draws no trigger, so extraAttributes() would reach nothing. Drop %s, or drop the attributes.', $subject, $setter));
+            throw new InvalidArgumentException(sprintf('%s no trigger, so extraAttributes() would reach nothing. Drop %s, or drop the attributes.', $subject, $setter));
         }
 
         $attributes = $this->resolvedExtraAttributes('trigger');
@@ -308,7 +309,7 @@ final class ActionGroup extends Component
         $props += $this->dropdownGeometryProps($subject, $setter);
 
         if ($subject !== null && ($this->declaresTriggerChrome() || $this->iconButton)) {
-            throw new InvalidArgumentException(sprintf('%s draws no trigger, so its icon(), iconPosition(), iconButton(), size() and tooltip() would reach nothing. Drop %s, or drop them.', $subject, $setter));
+            throw new InvalidArgumentException(sprintf('%s no trigger, so its icon(), iconPosition(), iconButton(), size() and tooltip() would reach nothing. Drop %s, or drop them.', $subject, $setter));
         }
 
         $labelled = is_string($props['label'] ?? null) && $props['label'] !== '';
@@ -375,7 +376,7 @@ final class ActionGroup extends Component
         }
 
         if ($geometry !== [] && $subject !== null) {
-            throw new InvalidArgumentException(sprintf('%s draws no menu, so its geometry (%s) would reach nothing. Drop %s, or drop the geometry.', $subject, implode(', ', array_keys($geometry)), $setter));
+            throw new InvalidArgumentException(sprintf('%s no menu, so its geometry (%s) would reach nothing. Drop %s, or drop the geometry.', $subject, implode(', ', array_keys($geometry)), $setter));
         }
 
         return $geometry;
