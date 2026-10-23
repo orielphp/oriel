@@ -467,6 +467,13 @@ it('rolls a resource edit back when the relationship repeater refuses a forged c
     expect($ours->fresh()?->name)->toBe('Ours')
         ->and($foreign->fresh()?->title)->toBe('Not ours')
         ->and(array_column(arfStoredTasks($ours), 'title'))->toBe(['Alpha', 'Beta', 'Gamma']);
+
+    // The positive control: an honest row through the same route is written.
+    $this->flushSession()->put("/arf-projects/{$ours->id}", ['name' => 'Renamed', 'tasks' => [['title' => 'Honest']]])
+        ->assertSessionHasNoErrors();
+
+    expect($ours->fresh()?->name)->toBe('Renamed')
+        ->and(array_column(arfStoredTasks($ours), 'title'))->toBe(['Honest']);
 });
 
 it('rolls a resource create back when the relationship repeater refuses a forged claim', function (): void {
@@ -478,6 +485,12 @@ it('rolls a resource create back when the relationship repeater refuses a forged
 
     expect(ArfProject::query()->where('name', 'Fresh')->exists())->toBeFalse()
         ->and($foreign->fresh()?->title)->toBe('Not ours');
+
+    // The positive control: an honest row through the same route is written.
+    $this->flushSession()->post('/arf-projects', ['name' => 'Fresh', 'tasks' => [['title' => 'Honest']]])
+        ->assertSessionHasNoErrors();
+
+    expect(array_column(arfStoredTasks(ArfProject::query()->where('name', 'Fresh')->sole()), 'title'))->toBe(['Honest']);
 });
 
 it('derives the record key rule, so a composing request refuses a key that is not a scalar', function (): void {
