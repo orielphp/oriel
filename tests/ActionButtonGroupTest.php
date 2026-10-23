@@ -43,7 +43,7 @@ it('refuses trigger chrome on a button group, which draws no trigger', function 
     $value === null ? $group->{$setter}() : $group->{$setter}($value);
 
     expect(fn () => $group->buttonGroup()->toNode())
-        ->toThrow(InvalidArgumentException::class, 'A button group draws no trigger, so its icon(), iconPosition(), iconButton(), size() and tooltip() would reach nothing. Drop buttonGroup(), or drop them.');
+        ->toThrow(InvalidArgumentException::class, 'A button group draws its actions inline and has no trigger, so its icon(), iconPosition(), iconButton(), size() and tooltip() would reach nothing. Drop buttonGroup(), or drop them.');
 })->with([
     'icon' => ['icon', 'check'],
     'iconPosition' => ['iconPosition', 'after'],
@@ -54,9 +54,17 @@ it('refuses trigger chrome on a button group, which draws no trigger', function 
 
 it('refuses the trigger bag and the menu geometry on a button group', function (): void {
     expect(fn () => abgGroup()->extraAttributes(['data-testid' => 'x'])->buttonGroup()->toNode())
-        ->toThrow(InvalidArgumentException::class, 'A button group draws no trigger, so extraAttributes() would reach nothing. Drop buttonGroup(), or drop the attributes.')
+        ->toThrow(InvalidArgumentException::class, 'A button group draws its actions inline and has no trigger, so extraAttributes() would reach nothing. Drop buttonGroup(), or drop the attributes.')
         ->and(fn () => abgGroup()->dropdownPlacement('top')->dropdownWidth(Width::Small)->buttonGroup()->toNode())
-        ->toThrow(InvalidArgumentException::class, 'A button group draws no menu, so its geometry (dropdownSide, dropdownWidth) would reach nothing. Drop buttonGroup(), or drop the geometry.');
+        ->toThrow(InvalidArgumentException::class, 'A button group draws its actions inline and has no menu, so its geometry (dropdownSide, dropdownWidth) would reach nothing. Drop buttonGroup(), or drop the geometry.');
+});
+
+it('takes the same chrome and geometry on the same group drawn as a dropdown', function (): void {
+    // POSITIVE CONTROL for the two refusals above: without buttonGroup() each option serializes.
+    $props = abgNode(abgGroup()->label('Post actions')->icon('check')->size('sm')->tooltip('More')->extraAttributes(['data-testid' => 'x'])->dropdownPlacement('top')->dropdownWidth(Width::Small))['props'];
+
+    expect($props)->toMatchArray(['label' => 'Post actions', 'icon' => 'check', 'size' => 'sm', 'tooltip' => 'More', 'extraAttributes' => ['data-testid' => 'x'], 'dropdownSide' => 'top', 'dropdownWidth' => 'sm'])
+        ->and(abgNode(abgGroup()->iconButton()->label('Post actions'))['props'])->toHaveKey('variant', 'iconButton');
 });
 
 it('refuses buttonGroup() on a nested group, a flattened entry and a bulk action inside one', function (): void {
