@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 264 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 265 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_264 rows: 176 full, 6 partial, 1 missing, 25 rejected, 31 settled, 25 oriel-only._
+_265 rows: 177 full, 6 partial, 1 missing, 25 rejected, 31 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -58,9 +58,9 @@ _20 rows: 17 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
 ## Actions and modals
 
-_28 rows: 19 full, 0 partial, 0 missing, 1 rejected, 7 settled, 1 oriel-only._
+_29 rows: 20 full, 0 partial, 0 missing, 1 rejected, 7 settled, 1 oriel-only._
 
-**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; trigger icons, icon buttons, tooltips and sizes on actions and group triggers, slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
+**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; trigger icons, icon buttons, tooltips and sizes on actions and group triggers, a button group drawn inline as v5's segmented run, slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
 **Gap.** None on the rows.
 
