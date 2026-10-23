@@ -463,6 +463,41 @@ class R2HookedSubtasksManager extends R2SavingSubtasksManager
     }
 }
 
+class R2DrawnSubtasksManager extends R2SavingSubtasksManager
+{
+    public static ?Closure $tune = null;
+
+    public function form(Form $form): Form
+    {
+        $subtasks = r2SubtasksRepeater();
+
+        return $form->schema([TextInput::make('name'), self::$tune === null ? $subtasks : (self::$tune)($subtasks)]);
+    }
+}
+
+it('judges a manager store\'s relationship repeater as the modal drew it, with no record, and an update with its record', function (string $flag): void {
+    R2ProjectResource::routes();
+    R2DrawnSubtasksManager::routes(R2ProjectResource::class);
+    R2DrawnSubtasksManager::$tune = fn (Repeater $subtasks): Repeater => $subtasks->{$flag}(fn (?Model $record): bool => $record === null);
+    $project = R2Project::create(['name' => 'Apollo']);
+    $task = R2Task::create(['project_id' => $project->id, 'name' => 'Ours']);
+    $kept = R2Subtask::create(['task_id' => $task->id, 'name' => 'Kept']);
+
+    $this->post(R2DrawnSubtasksManager::getUrl(R2ProjectResource::class, 'store', $project), ['name' => 'Fresh', 'subtasks' => [['name' => 'Honest']]])
+        ->assertSessionHasNoErrors();
+
+    expect(R2Subtask::query()->where('task_id', R2Task::query()->where('name', 'Fresh')->sole()->id)->pluck('name')->all())->toBe(['Honest']);
+
+    // The update sees its child: the closure answers false, so a new row is refused or the hidden repeater left alone.
+    $response = $this->flushSession()->put(str_replace('{key}', (string) $task->id, R2DrawnSubtasksManager::getUrl(R2ProjectResource::class, 'update', $project)), ['name' => 'Renamed', 'subtasks' => [['name' => 'Kept', '__key' => $kept->id], ['name' => 'New']]]);
+
+    $flag === 'addable'
+        ? $response->assertSessionHasErrors(['subtasks' => __('oriel::forms.relationship_not_addable')])
+        : $response->assertSessionHasNoErrors();
+
+    expect(R2Subtask::query()->where('task_id', $task->id)->pluck('name')->all())->toBe(['Kept']);
+})->with(['addable', 'visible']);
+
 it('refuses a forged claim on a manager store and update before the mutate hooks run', function (): void {
     R2ProjectResource::routes();
     R2HookedSubtasksManager::routes(R2ProjectResource::class);
