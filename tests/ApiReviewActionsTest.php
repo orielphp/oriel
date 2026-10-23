@@ -132,10 +132,10 @@ it('resolves group chrome closures and checks what they resolve to', function ()
         ->dropdownPlacement(fn (): string => 'top-end')
         ->dropdownWidth(fn (): Width => Width::Small)
         ->dropdownMaxHeight(fn (): string => '12rem')
-        ->dropdownOffset(fn (): int => 4)
-        ->buttonGroup(fn (): bool => true));
+        ->dropdownOffset(fn (): int => 4));
 
-    expect($props)->toMatchArray(['dropdownSide' => 'top', 'dropdownAlign' => 'end', 'dropdownWidth' => 'sm', 'dropdownMaxHeight' => '12rem', 'dropdownOffset' => 4, 'buttonGroup' => true])
+    expect($props)->toMatchArray(['dropdownSide' => 'top', 'dropdownAlign' => 'end', 'dropdownWidth' => 'sm', 'dropdownMaxHeight' => '12rem', 'dropdownOffset' => 4])
+        ->and(arwProps(ActionGroup::make([Action::make('A')])->buttonGroup(fn (): bool => true)))->toHaveKey('buttonGroup', true)
         ->and(arwProps(ActionGroup::make([Action::make('A')])->buttonGroup(fn (): bool => false)->dropdownAutoPlacement(fn (): bool => true)))->not->toHaveKey('buttonGroup')
         ->and(fn () => ActionGroup::make([Action::make('A')])->dropdownOffset(fn (): int => -1)->toNode())->toThrow(InvalidArgumentException::class, 'cannot be negative')
         ->and(fn () => ActionGroup::make([Action::make('A')])->dropdownPlacement(fn (): string => 'sideways')->toNode())->toThrow(InvalidArgumentException::class, 'Unknown dropdown placement "sideways"');

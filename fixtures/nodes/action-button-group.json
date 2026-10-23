@@ -1,0 +1,38 @@
+{
+    "type": "action-group",
+    "props": {
+        "label": "Post actions",
+        "buttonGroup": true
+    },
+    "children": [
+        {
+            "type": "action",
+            "props": {
+                "label": "Edit",
+                "url": "/posts/1/edit"
+            }
+        },
+        {
+            "type": "action",
+            "props": {
+                "label": "Duplicate",
+                "action": "/posts/1/duplicate"
+            }
+        },
+        {
+            "type": "action-group",
+            "props": {
+                "label": "More"
+            },
+            "children": [
+                {
+                    "type": "action",
+                    "props": {
+                        "label": "Archive",
+                        "action": "/posts/1/archive"
+                    }
+                }
+            ]
+        }
+    ]
+}

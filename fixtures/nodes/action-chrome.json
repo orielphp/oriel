@@ -9,8 +9,7 @@
         "dropdownWidth": "sm",
         "dropdownMaxHeight": "20rem",
         "dropdownOffset": 12,
-        "tooltip": "More actions",
-        "buttonGroup": true
+        "tooltip": "More actions"
     },
     "children": [
         {

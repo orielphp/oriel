@@ -1050,7 +1050,7 @@ Action builder: url/action/method/color/confirmation/modal form, grouping, outli
 | Labelling the trigger | keep | label() option. |
 | Explaining the trigger | keep | tooltip() option. |
 | Placing and sizing the menu | rewrite | Keep dropdownPlacement/AutoPlacement/Offset/Width/MaxHeight; drop 'as Filament writes it'. |
-| Joining the trigger to its neighbour | keep | buttonGroup() option. |
+| Drawing the actions as a button group | keep | buttonGroup() option, rebuilt as v5's inline segmented row (ADR-0148). |
 | Nesting a group as a submenu | rewrite | Keep example, label requirement, keyboard nav; drop parity marker. |
 | Flattening a group into its parent menu | rewrite | Keep dropdown(false) rules and example; drop 'Changed in ADR-0050' callout and v5 comparison. |
 | Drawing the button as an outline | keep | outlined() option. |
