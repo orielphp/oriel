@@ -79,7 +79,6 @@ it('carries the rest of the dropdown geometry, each omitted at its default', fun
         ->dropdownMaxHeight('20rem')
         ->dropdownOffset(12)
         ->tooltip('More actions')
-        ->buttonGroup()
         ->toNode()['props'];
 
     expect($props)->toMatchArray([
@@ -88,7 +87,6 @@ it('carries the rest of the dropdown geometry, each omitted at its default', fun
         'dropdownMaxHeight' => '20rem',
         'dropdownOffset' => 12,
         'tooltip' => 'More actions',
-        'buttonGroup' => true,
     ]);
 
     $bare = ActionGroup::make([Action::make('One')->action('/one')])->toNode()['props'];

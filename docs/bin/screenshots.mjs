@@ -1024,8 +1024,8 @@ const shots = [
     },
     {
         file: 'actions/groups/button-group',
-        path: '/oriel-users?sort=name',
-        target: (page) => page.locator('[data-slot="table-header-actions"]'),
+        path: '/oriel-docs-gallery',
+        target: (page) => page.getByRole('toolbar', { name: 'Post actions' }),
     },
     {
         file: 'actions/groups/placement',

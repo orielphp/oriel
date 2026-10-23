@@ -1,6 +1,6 @@
 ---
 title: "Action groups"
-description: "Collect actions behind one dropdown trigger: labels, icons, tooltips, sizes, submenus, flattening a nested group, joining the trigger to a neighbour, and where the menu opens."
+description: "Collect actions behind one dropdown trigger: labels, icons, tooltips, sizes, submenus, flattening a nested group, drawing the actions as a button group, and where the menu opens."
 ---
 
 An action group collects several actions behind one trigger and reveals them in a dropdown menu. Use one when a row or toolbar holds more actions than read well side by side. You decide which actions stay in the open and which move into the menu.
@@ -107,40 +107,30 @@ ActionGroup::make([
   <img className="hidden dark:block" src="/images/actions/groups/size-dark.png" alt="Small ellipsis action group trigger" />
 </Frame>
 
-## Joining the trigger to its neighbour
+## Drawing the actions as a button group
 
-`buttonGroup()` joins the trigger to the control immediately before it, so the pair reads as one segmented button rather than two that happen to touch.
+`buttonGroup()` draws the group's actions inline as one segmented row of buttons instead of a trigger and a menu, as Filament v5 does. The row is one bordered run: the buttons share their inner edges, and only the two outer ends are rounded. Each action keeps its own color and label, and a nested group draws as its own menu button inside the row.
+
+The row is a toolbar with a single tab stop. Tab moves into it and out of it, the Left and Right arrow keys move between its buttons, and Home and End jump to the first and last. The group's `label()` names the row for screen readers; without one the row has no name of its own and each button is still named by its label. Give each group a label when a page shows more than one.
+
+A button group has no trigger and no menu, so `icon()`, `iconPosition()`, `iconButton()`, `size()`, `tooltip()`, `extraAttributes()` and the dropdown geometry throw on one, as they do on a flattened group. So do a `dropdown(false)` group or a bulk action inside it, and `buttonGroup()` on a nested group.
 
 ```php
-use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
-use Oriel\Oriel\Schema\Components\Table;
 
-Table::make('users')
-    ->heading('Workspace members')
-    ->headerActions([
-        Action::make('Invite member')
-            ->action('/oriel-users'),
-        ActionGroup::make([
-            Action::make('Export CSV')->url('/oriel-users?export=csv'),
-            Action::make('Billing')->url('/settings/profile'),
-        ])
-            ->label('Workspace')
-            ->tooltip('Exports and billing')
-            ->buttonGroup(),
-    ])
-    ->columns([
-        TextColumn::make('name'),
-    ])
-    ->records([
-        ['_key' => '1', 'name' => 'Ada Lovelace'],
-    ])
+ActionGroup::make([
+    Action::make('Edit')->action('/posts/1/edit')->color('gray'),
+    Action::make('Duplicate')->action('/posts/1/duplicate')->color('gray'),
+    Action::make('Archive')->action('/posts/1/archive')->color('gray'),
+])
+    ->label('Post actions')
+    ->buttonGroup()
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/actions/groups/button-group.png" alt="Table header with an Invite member button followed by a Workspace menu trigger" />
-  <img className="hidden dark:block" src="/images/actions/groups/button-group-dark.png" alt="Table header with an Invite member button followed by a Workspace menu trigger" />
+  <img className="block dark:hidden" src="/images/actions/groups/button-group.png" alt="Edit, Duplicate and Archive buttons joined into one segmented row" />
+  <img className="hidden dark:block" src="/images/actions/groups/button-group-dark.png" alt="Edit, Duplicate and Archive buttons joined into one segmented row" />
 </Frame>
 
 ## Placing and sizing the menu
@@ -160,7 +150,6 @@ ActionGroup::make([
 ])
     ->label('Workspace')
     ->tooltip('Exports and billing')
-    ->buttonGroup()
     ->dropdownPlacement('bottom-end')
     ->dropdownWidth(Width::ExtraSmall)
     ->dropdownMaxHeight('12rem')
@@ -240,13 +229,13 @@ ActionGroup::make([
 
 ### Trigger
 
-- `label(Closure|string $label)` Draws a text trigger instead of the ellipsis. Required on a nested group, refused on a flattened one.
+- `label(Closure|string $label)` Draws a text trigger instead of the ellipsis, or names a button group's row. Required on a nested group, refused on a flattened one.
 - `icon(string|Closure|null $icon)` Replaces the ellipsis, or draws beside a label.
 - `iconPosition(IconPosition|string|Closure|null $position)` Puts the icon `before` or `after` the label.
 - `iconButton()` Draws a labeled trigger as its icon alone, with the label as its accessible name and tooltip.
 - `tooltip(Closure|string|null $tooltip)` Shows a hint on the trigger, on hover and focus.
 - `size(Size|string|Closure|null $size)` Sets the trigger size: `xs`, `sm`, `md`, `lg` or `xl`.
-- `buttonGroup(bool|Closure $condition = true)` Joins the trigger to the control before it.
+- `buttonGroup(bool|Closure $condition = true)` Draws the actions inline as one segmented row of buttons, with no trigger or menu.
 - `extraAttributes(Closure|array $attributes, bool $merge = false)` Adds attributes to the trigger, written as given.
 
 ### Menu
