@@ -167,7 +167,7 @@ class ProjectResource
 
 `Upload::claim($token, $field, $disk, $directory)` writes the file under a new random name, keeping the extension of the stored bytes rather than the one the reader chose. It throws if the token is forged, expired, issued for another field or points at a file that is gone.
 
-Removing a file from the field never deletes anything on the server. An unclaimed upload is pruned by the command above, and a file your record still points at stays until you delete it. Delete the old file in the same handler that stores the new path, inside `DB::afterCommit()`: a resource page saves in a transaction, and a save that fails after the hook ran rolls the path back while a file deleted at once stays deleted.
+Removing a file from the field never deletes anything on the server. An unclaimed upload is pruned by the command above, and a file your record still points at stays until you delete it. Delete the old file in the same handler that stores the new path, inside `DB::afterCommit()`: a resource page saves in a transaction, and a save that fails after the hook ran rolls the path back while a file deleted at once stays deleted. The claim has the same edge: a file the hook moved stays moved when the save fails, and the reader's next submit finds its token spent. Where that matters, verify the token in the hook with `Upload::verify($token, $field)`, keep it out of the data, and claim it inside `DB::afterCommit()`, writing the returned path onto the saved record there. The playground's project resource does this in `handleRecordCreation()` and `handleRecordUpdate()`.
 
 ## Showing a stored file
 
