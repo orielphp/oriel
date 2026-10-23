@@ -442,3 +442,57 @@ it('rolls a manager store and update back when the relationship repeater refuses
     expect($task->fresh()?->name)->toBe('Renamed')
         ->and(R2Subtask::query()->where('task_id', $task->id)->pluck('name')->all())->toBe(['Honest']);
 });
+
+class R2HookedSubtasksManager extends R2SavingSubtasksManager
+{
+    /** @var list<string> */
+    public static array $hooked = [];
+
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        self::$hooked[] = 'create';
+
+        return $data;
+    }
+
+    public static function mutateFormDataBeforeSave(array $data): array
+    {
+        self::$hooked[] = 'save';
+
+        return $data;
+    }
+}
+
+it('refuses a forged claim on a manager store and update before the mutate hooks run', function (): void {
+    R2ProjectResource::routes();
+    R2HookedSubtasksManager::routes(R2ProjectResource::class);
+    R2HookedSubtasksManager::$hooked = [];
+    $project = R2Project::create(['name' => 'Apollo']);
+    $task = R2Task::create(['project_id' => $project->id, 'name' => 'Ours']);
+    $foreign = R2Subtask::create(['task_id' => R2Task::create(['name' => 'Theirs'])->id, 'name' => 'Not ours']);
+    $forged = [['name' => 'Stolen', '__key' => $foreign->id]];
+    $store = R2HookedSubtasksManager::getUrl(R2ProjectResource::class, 'store', $project);
+    $update = str_replace('{key}', (string) $task->id, R2HookedSubtasksManager::getUrl(R2ProjectResource::class, 'update', $project));
+    $tasks = R2Task::query()->count();
+
+    $this->post($store, ['name' => 'Fresh', 'subtasks' => $forged])
+        ->assertSessionHasErrors(['subtasks' => __('oriel::forms.relationship_out_of_scope')]);
+    $this->flushSession()->put($update, ['name' => 'Renamed', 'subtasks' => $forged])
+        ->assertSessionHasErrors(['subtasks' => __('oriel::forms.relationship_out_of_scope')]);
+
+    expect(R2HookedSubtasksManager::$hooked)->toBe([])
+        ->and(R2Task::query()->count())->toBe($tasks)
+        ->and($task->fresh()?->name)->toBe('Ours');
+
+    // The positive control: honest rows through the same routes run each hook and write.
+    $this->flushSession()->post($store, ['name' => 'Fresh', 'subtasks' => [['name' => 'Honest new']]])
+        ->assertSessionHasNoErrors();
+    $this->flushSession()->put($update, ['name' => 'Renamed', 'subtasks' => [['name' => 'Honest']]])
+        ->assertSessionHasNoErrors();
+
+    expect(R2HookedSubtasksManager::$hooked)->toBe(['create', 'save'])
+        ->and(R2Task::query()->count())->toBe($tasks + 1)
+        ->and($task->fresh()?->name)->toBe('Renamed')
+        ->and(R2Subtask::query()->where('task_id', $task->id)->pluck('name')->all())->toBe(['Honest'])
+        ->and(R2Subtask::query()->where('task_id', R2Task::query()->where('name', 'Fresh')->sole()->id)->pluck('name')->all())->toBe(['Honest new']);
+});

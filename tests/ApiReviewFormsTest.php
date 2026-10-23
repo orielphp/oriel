@@ -493,6 +493,67 @@ it('rolls a resource create back when the relationship repeater refuses a forged
     expect(array_column(arfStoredTasks(ArfProject::query()->where('name', 'Fresh')->sole()), 'title'))->toBe(['Honest']);
 });
 
+class ArfHookedProjectResource extends ArfProjectResource
+{
+    /** @var list<string> */
+    public static array $hooked = [];
+
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        self::$hooked[] = 'create';
+
+        return $data;
+    }
+
+    public static function mutateFormDataBeforeSave(array $data): array
+    {
+        self::$hooked[] = 'save';
+
+        return $data;
+    }
+}
+
+it('refuses a forged claim on a resource edit before mutateFormDataBeforeSave() runs', function (): void {
+    [$ours, , , , $foreign] = arfSeed();
+    ArfHookedProjectResource::$hooked = [];
+    ArfHookedProjectResource::routes('arf-hooked');
+
+    $this->put("/arf-hooked/{$ours->id}", ['name' => 'Renamed', 'tasks' => [['title' => 'Stolen', '__key' => $foreign->id]]])
+        ->assertSessionHasErrors(['tasks' => __('oriel::forms.relationship_out_of_scope')]);
+
+    expect(ArfHookedProjectResource::$hooked)->toBe([])
+        ->and($ours->fresh()?->name)->toBe('Ours');
+
+    // The positive control: an honest row through the same route runs the hook and writes.
+    $this->flushSession()->put("/arf-hooked/{$ours->id}", ['name' => 'Renamed', 'tasks' => [['title' => 'Honest']]])
+        ->assertSessionHasNoErrors();
+
+    expect(ArfHookedProjectResource::$hooked)->toBe(['save'])
+        ->and($ours->fresh()?->name)->toBe('Renamed')
+        ->and(array_column(arfStoredTasks($ours), 'title'))->toBe(['Honest']);
+});
+
+it('refuses a forged claim on a resource create before mutateFormDataBeforeCreate() runs', function (): void {
+    [, , , , $foreign] = arfSeed();
+    ArfHookedProjectResource::$hooked = [];
+    ArfHookedProjectResource::routes('arf-hooked');
+    $projects = ArfProject::query()->count();
+
+    $this->post('/arf-hooked', ['name' => 'Fresh', 'tasks' => [['title' => 'Stolen', '__key' => $foreign->id]]])
+        ->assertSessionHasErrors(['tasks' => __('oriel::forms.relationship_out_of_scope')]);
+
+    expect(ArfHookedProjectResource::$hooked)->toBe([])
+        ->and(ArfProject::query()->count())->toBe($projects);
+
+    // The positive control: an honest row through the same route runs the hook and writes.
+    $this->flushSession()->post('/arf-hooked', ['name' => 'Fresh', 'tasks' => [['title' => 'Honest']]])
+        ->assertSessionHasNoErrors();
+
+    expect(ArfHookedProjectResource::$hooked)->toBe(['create'])
+        ->and(ArfProject::query()->count())->toBe($projects + 1)
+        ->and(array_column(arfStoredTasks(ArfProject::query()->where('name', 'Fresh')->sole()), 'title'))->toBe(['Honest']);
+});
+
 it('derives the record key rule, so a composing request refuses a key that is not a scalar', function (): void {
     [$ours, $alpha] = arfSeed();
     ArfProjectResource::routes('arf-projects');

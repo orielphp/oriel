@@ -71,7 +71,9 @@ class CreateRecord extends Page
         // rendered decides.
         $form = $resource::authorForm(Form::make($resource::routeUrl('store'))->operation(Operation::Create))->model($resource::getModel());
 
-        // One transaction, so a relation write the form refuses (a forged repeater claim) rolls the record back.
+        // A forged repeater claim is refused before any hook runs; the transaction rolls back a later refusal.
+        $form->validateRelationshipClaims(null, $data);
+
         $record = new ($resource::getModel())()->getConnection()->transaction(static function () use ($resource, $form, $data): Model {
             $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
 

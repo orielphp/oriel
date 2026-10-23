@@ -109,7 +109,7 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-`mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()` and `handleRecordUpdate()` work this way. `handleRecordCreation($parent, $data)` receives the owner as an argument. As on a resource page, the write and the form's relationship saves run in one database transaction.
+`mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()` and `handleRecordUpdate()` work this way. `handleRecordCreation($parent, $data)` receives the owner as an argument. As on a resource page, a repeater row claiming a record the relation does not hold is refused before any hook runs, and the write and the form's relationship saves run in one database transaction.
 
 ## Registering the routes
 

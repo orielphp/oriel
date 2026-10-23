@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Actions\MountedAction;
@@ -244,22 +245,9 @@ final class Form extends Component
      */
     public function saveRelationships(Model $parent, array $validated): void
     {
-        // What was shown is judged against what was validated, with the saved record as the
-        // closures' record. The form now holds the reader's values as defaults, so it may not be
-        // rendered.
-        $this->consumedByValidation = true;
-        $this->record = $parent;
-        // Over the saved record, so a field validation excluded reads what the record holds.
-        $this->pushState(FormState::make(array_replace($parent->attributesToArray(), $validated)));
-
-        // Every repeater's claims are checked before anything is written through a relation.
-        $claimed = [];
-
-        foreach ($this->relationshipRepeaters(offeredOnly: true) as $name => $repeater) {
-            if (array_key_exists($name, $validated)) {
-                $claimed[] = [$repeater, $repeater->claimedRows($validated[$name], $parent)];
-            }
-        }
+        // Checked again over the saved record: a page calls this without the pre-check, and a
+        // hook may have changed what the form offers.
+        $claimed = $this->claimsAgainst($parent, $validated);
 
         $sharing = [];
 
@@ -289,6 +277,55 @@ final class Form extends Component
         foreach ($claimed as [$repeater, $rows]) {
             $repeater->saveRelationship($parent, $rows);
         }
+    }
+
+    /**
+     * Every relationship repeater's claims checked before the record is written, so a refused one
+     * never reaches the page's hooks. A null record is a create: no record is a member yet.
+     *
+     * @param  array<string, mixed>  $validated
+     *
+     * @throws ValidationException
+     */
+    public function validateRelationshipClaims(?Model $record, array $validated): void
+    {
+        if ($this->relationshipRepeaters() === []) {
+            return;
+        }
+
+        if ($record === null && $this->modelClass === null) {
+            throw new LogicException('validateRelationshipClaims() on a create needs the form\'s model(), to know the relation a claim names.');
+        }
+
+        $this->claimsAgainst($record ?? new ($this->modelClass)(), $validated, creating: $record === null);
+    }
+
+    /**
+     * What was shown is judged against what was validated, with the record as the closures'
+     * record (none on a create, as the page was drawn). The form now holds the reader's values as
+     * defaults, so it may not be rendered.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return list<array{Repeater, list<array<string, mixed>>}>
+     *
+     * @throws ValidationException
+     */
+    private function claimsAgainst(Model $parent, array $validated, bool $creating = false): array
+    {
+        $this->consumedByValidation = true;
+        $this->record = $creating ? null : $parent;
+        // Over the record, so a field validation excluded reads what the record holds.
+        $this->pushState(FormState::make(array_replace($parent->attributesToArray(), $validated)));
+
+        $claimed = [];
+
+        foreach ($this->relationshipRepeaters(offeredOnly: true) as $name => $repeater) {
+            if (array_key_exists($name, $validated)) {
+                $claimed[] = [$repeater, $repeater->claimedRows($validated[$name], $parent)];
+            }
+        }
+
+        return $claimed;
     }
 
     /** A fill's closures see the record being read, and the state filled so far. */

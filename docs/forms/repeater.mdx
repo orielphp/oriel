@@ -414,6 +414,8 @@ class ProjectController
 
 `saveRelationships()` first checks that every submitted record key belongs to the parent's relation, and throws a `ValidationException` before anything is written through a relation if one does not. It then updates the rows that claim a record, creates the rows that claim none and deletes every record no row claims. The save uses `fill()` and `create()`, so the fields and the order column must be fillable on the related model.
 
+`validateRelationshipClaims($record, $validated)` runs the same check alone and writes nothing, with `null` for the record on a create, where any claimed key is refused. Call it before your own hooks and the record's write, so a refused claim reaches neither. A resource page and a relation manager do.
+
 Each row carries its record key under `Repeater::RECORD_KEY`. A [composing request](/forms/validation) derives the key's rule, so `validated()` keeps it. A request you write by hand needs a rule such as `'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer']`, or the key is stripped and every save replaces your records.
 
 To save the field without a form, use the same check and save as a pair: `fillFromRelationship()` fills it, `validateRelationship($request, $parent)` returns the checked rows from the request and `saveRelationship($parent, $rows)` writes them. Use one way or the other: a controller that also calls `saveRelationships()` creates each new row twice.

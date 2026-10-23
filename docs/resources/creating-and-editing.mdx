@@ -174,12 +174,13 @@ The create and update handlers wrap your data in static methods on the resource.
 On the Create page the order is:
 
 1. The form request validates the submission.
-2. `mutateFormDataBeforeCreate(array $data): array` receives the validated data.
-3. `handleRecordCreation(array $data): Model` creates the record.
-4. The form saves its relationship fields and containers through the new record.
-5. Oriel flashes the notification and redirects.
+2. The form checks every relationship repeater row's record key against the relation.
+3. `mutateFormDataBeforeCreate(array $data): array` receives the validated data.
+4. `handleRecordCreation(array $data): Model` creates the record.
+5. The form saves its relationship fields and containers through the new record.
+6. Oriel flashes the notification and redirects.
 
-On the Edit page it is the same, with `mutateFormDataBeforeSave(array $data): array` and `handleRecordUpdate(Model $record, array $data): Model`. A validation failure never reaches the hooks. Steps 2 to 4 run in one database transaction, so a relationship write the form refuses, such as a repeater row claiming another record's item, leaves the record unsaved. Work the rollback cannot undo, such as moving a file or queueing a job, belongs in `DB::afterCommit()`.
+On the Edit page it is the same, with `mutateFormDataBeforeSave(array $data): array` and `handleRecordUpdate(Model $record, array $data): Model`. A validation failure never reaches the hooks, and neither does a repeater row claiming another record's item: step 2 refuses it. Steps 3 to 5 run in one database transaction, so a relationship write that fails after the hooks ran leaves the record unsaved. Work the rollback cannot undo, such as moving a file or queueing a job, belongs in `DB::afterCommit()`.
 
 ### Mutating the data
 
