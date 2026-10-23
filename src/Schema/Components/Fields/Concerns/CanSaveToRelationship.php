@@ -154,7 +154,7 @@ trait CanSaveToRelationship
 
     /**
      * validateRelationship() over rows in hand, the validated ones Form::saveRelationships() is
-     * given.
+     * given. A form drawn for a create passes $drawnWithoutRecord, so the flags see no record.
      *
      * @internal
      *
@@ -162,7 +162,7 @@ trait CanSaveToRelationship
      *
      * @throws ValidationException
      */
-    public function claimedRows(mixed $submitted, Model $parent): array
+    public function claimedRows(mixed $submitted, Model $parent, bool $drawnWithoutRecord = false): array
     {
         if (! $this->isDehydrated()) {
             return [];
@@ -221,13 +221,13 @@ trait CanSaveToRelationship
 
         // The flags hide controls, and here they also hold at the server, where v5's save creates
         // and deletes whatever the state says. Evaluated against the parent, as the page was.
-        if (count($claimed) !== count($rows) && ! $this->isAddable($this->flagContext($parent))) {
+        if (count($claimed) !== count($rows) && ! $this->isAddable($this->flagContext($parent, $drawnWithoutRecord))) {
             throw ValidationException::withMessages([
                 $field => [__('oriel::forms.relationship_not_addable')],
             ]);
         }
 
-        if (! $this->isDeletable($this->flagContext($parent)) && $this->someMemberIsUnclaimed($relation, $parent, $claimed)) {
+        if (! $this->isDeletable($this->flagContext($parent, $drawnWithoutRecord)) && $this->someMemberIsUnclaimed($relation, $parent, $claimed)) {
             throw ValidationException::withMessages([
                 $field => [__('oriel::forms.relationship_not_deletable')],
             ]);
@@ -239,11 +239,12 @@ trait CanSaveToRelationship
     /**
      * Updates the keyed rows, creates the keyless and deletes the absent. Never
      * delete-and-recreate: it would change primary keys, timestamps and every foreign key on each
-     * save. Deletes per model, as v5 does, so model events fire and soft deletes apply.
+     * save. Deletes per model, as v5 does, so model events fire and soft deletes apply. The flags
+     * are judged as claimedRows() judged them.
      *
      * @param  list<array<string, mixed>>  $rows
      */
-    public function saveRelationship(Model $parent, array $rows): void
+    public function saveRelationship(Model $parent, array $rows, bool $drawnWithoutRecord = false): void
     {
         if (! $this->isDehydrated()) {
             return;
@@ -252,8 +253,8 @@ trait CanSaveToRelationship
         $relation = $this->resolveRelation($parent);
         $keyName = $relation->getRelated()->getKeyName();
         $orderColumn = $this->getOrderColumn();
-        $deletable = $this->isDeletable($this->flagContext($parent));
-        $addable = $this->isAddable($this->flagContext($parent));
+        $deletable = $this->isDeletable($this->flagContext($parent, $drawnWithoutRecord));
+        $addable = $this->isAddable($this->flagContext($parent, $drawnWithoutRecord));
         $field = $this->fieldName() ?? '';
         $scoped = $this->scopedQuery($relation, $parent);
 
@@ -423,16 +424,17 @@ trait CanSaveToRelationship
     }
 
     /**
-     * What a flag closure receives at the boundary: the parent as `$record`, and the operation
-     * the page drew it for, told apart as the resource pages tell them apart.
+     * What a flag closure receives at the boundary: the parent as `$record` (none for a form drawn
+     * for a create, as the create page drew it), and the operation the page drew it for, told
+     * apart as the resource pages tell them apart.
      *
      * @return array<string, mixed>
      */
-    private function flagContext(Model $parent): array
+    private function flagContext(Model $parent, bool $drawnWithoutRecord = false): array
     {
         $operation = $this->operationFor($parent);
 
-        return ['record' => $parent, 'operation' => $operation, 'context' => $operation];
+        return ['record' => $drawnWithoutRecord ? null : $parent, 'operation' => $operation, 'context' => $operation];
     }
 
     /**

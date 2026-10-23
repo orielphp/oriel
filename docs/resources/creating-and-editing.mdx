@@ -180,7 +180,7 @@ On the Create page the order is:
 5. The form saves its relationship fields and containers through the new record.
 6. Oriel flashes the notification and redirects.
 
-On the Edit page it is the same, with `mutateFormDataBeforeSave(array $data): array` and `handleRecordUpdate(Model $record, array $data): Model`. A validation failure never reaches the hooks, and neither does a repeater row claiming another record's item: step 2 refuses it. Steps 3 to 5 run in one database transaction, so a relationship write that fails after the hooks ran leaves the record unsaved. Work the rollback cannot undo, such as moving a file or queueing a job, belongs in `DB::afterCommit()`.
+On the Edit page it is the same, with `mutateFormDataBeforeSave(array $data): array` and `handleRecordUpdate(Model $record, array $data): Model`. A validation failure never reaches the hooks, and neither does a repeater row claiming another record's item: step 2 refuses it. Step 2 judges a create against no record, as the page was drawn, so a `handleRecordCreation()` that upserts or returns an existing record cannot claim that record's rows: a page that upserts must edit the record instead, or override the create page's `store()`. Steps 3 to 5 run in one database transaction, so a relationship write that fails after the hooks ran leaves the record unsaved. Work the rollback cannot undo, such as moving a file or queueing a job, belongs in `DB::afterCommit()`.
 
 ### Mutating the data
 
