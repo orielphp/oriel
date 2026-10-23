@@ -157,6 +157,7 @@ You may re-read a stat's value on a timer using `pollingInterval()`. It takes a 
 - `descriptionColor(string|Closure|null $color)` Color of the supporting line.
 - `icon(string|Closure|null $icon)` An icon in the tile's top corner.
 - `iconColor(string|Closure|null $color)` Color of that icon. Defaults to the tile's color.
+- `iconPosition()` Refused: the tile's icon always sits in the top corner, and only `descriptionIcon()` takes a position. Filament's `Stat` has no `iconPosition()` either, so calling it throws.
 - `color(string|Closure|null $color)` Color of the value.
 - `badge(bool|Closure $condition = true)` Wraps the value in a bordered chip.
 - `weight(FontWeight|string|null $weight)` Font weight of the value.
