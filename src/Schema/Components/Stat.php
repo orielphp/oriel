@@ -73,6 +73,14 @@ final class Stat extends Component
         return $this;
     }
 
+    /**
+     * @throws InvalidArgumentException always
+     */
+    public function iconPosition(IconPosition|string $position): never
+    {
+        throw new InvalidArgumentException('A stat has no iconPosition(): Filament v5\'s Stat positions only its descriptionIcon(), and Oriel always draws the stat icon in the tile\'s corner. Pass the position to descriptionIcon() instead.');
+    }
+
     public function description(string|Closure|null $description): static
     {
         $this->description = $description;
