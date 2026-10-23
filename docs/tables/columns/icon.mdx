@@ -62,6 +62,19 @@ IconColumn::make('status')
 
 In this mode the screen reader label is the value itself, so `status` announces `active`. Without `color()`, the icon takes the default text color.
 
+## Formatting the value first
+
+`formatStateUsing()` runs before the icon, the color and the boolean reading, so each of them sees the formatted value. This column turns a stock count into a boolean, and the label for screen readers follows it.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+
+IconColumn::make('stock')
+    ->formatStateUsing(fn (int $state): bool => $state > 0)
+```
+
+Filament's `IconColumn` has no formatting, so this is Oriel only. The same holds for `IconEntry`.
+
 ## Sizing the icon
 
 You may set the size using `size()`. It takes an `IconSize` case or its string: `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. The default is `md`, and any other value throws. A closure is resolved once when the table serializes, so it cannot read a row.
@@ -96,5 +109,6 @@ Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a sm
 - `icon(string|Closure $icon)` Draw one icon, or choose it from the row; leaves boolean mode.
 - `color(string|Closure|null $color)` Color of the icon. Wins over the true and false colors.
 - `size(IconSize|string|Closure|null $size)` Icon size, `md` by default.
+- `formatStateUsing(Closure $callback)` Turn the value into the one the icon, color and boolean read.
 
 Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).

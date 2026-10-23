@@ -13,7 +13,9 @@ use Oriel\Oriel\Schema\Enums\IconSize;
  * truthy state renders the true icon in the true colour and a falsy one the false icon in the
  * false colour, v5's defaults, and a null state draws nothing. icon() switches to by-state mode,
  * and a color() that resolves wins over the boolean colours, as in v5. Every cell carries a
- * `label`, the accessible text for what the icon means.
+ * `label`, the accessible text for what the icon means. formatStateUsing() runs first, so the
+ * icon, colour and boolean all resolve from the formatted state (Oriel only, v5's IconColumn has no
+ * formatting).
  */
 trait HasIconDisplay
 {
@@ -150,6 +152,7 @@ trait HasIconDisplay
 
     protected function serializeIconCell(mixed $value, mixed $record = null): mixed
     {
+        $value = $this->format($value, $record);
         $cell = $this->resolveIconCell($value, $record);
 
         return $cell === null ? null : $cell + $this->cellDecoration($value, $record);
