@@ -342,3 +342,9 @@ The 2026-10-19 adversarial accuracy pass verified each of these against the sour
 - `tables/search`: The no results state ignores individual column searches: isFiltered checks only the global term and applied filters, so a column search that matches nothing shows the plain empty state with no reset control. **Fixed (renderer 783c963).**
 - `widgets/charts`: pie, doughnut and polarArea get one backgroundColor string per dataset, so every slice draws in the same colour. **Fixed, and an author's backgroundColor now wins (renderer db7d749, docs d51ec6d).**
 - `widgets/stats`: Stat::iconPosition() (from HasTextIcon) serializes iconPosition, but OrielStat declares no such prop and always draws the icon in the top corner. **Fixed: `Stat::iconPosition()` throws at the call, naming `descriptionIcon()`, since v5's Stat has no `iconPosition()`.**
+
+## Candidates
+
+Ideas recorded for a decision, not built. Each says what decides it.
+
+- `forms/file-upload`: A core `Upload::claim()` variant that chooses the target name, so a deferred claim needs no second write (today `claim()` stores the file under a random forty character name, so a host that wants its own name moves the file a second time after claiming it). **Candidate: decided by the consumer trial.**
