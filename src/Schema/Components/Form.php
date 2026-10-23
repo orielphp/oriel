@@ -246,8 +246,14 @@ final class Form extends Component
     public function saveRelationships(Model $parent, array $validated): void
     {
         // Checked again over the saved record: a page calls this without the pre-check, and a
-        // hook may have changed what the form offers.
-        $claimed = $this->claimsAgainst($parent, $validated);
+        // hook may have changed the relation's membership. A form drawn for a create judges its
+        // repeaters as drawn, with no record; the rest of the save keeps the saved one.
+        $drawnWithoutRecord = $this->operation === Operation::Create;
+        $claimed = $this->claimsAgainst($parent, $validated, $drawnWithoutRecord);
+
+        if ($drawnWithoutRecord) {
+            $this->judgeAgainst($parent, $parent, $validated);
+        }
 
         $sharing = [];
 
@@ -275,7 +281,7 @@ final class Form extends Component
         }
 
         foreach ($claimed as [$repeater, $rows]) {
-            $repeater->saveRelationship($parent, $rows);
+            $repeater->saveRelationship($parent, $rows, $drawnWithoutRecord);
         }
     }
 
@@ -297,35 +303,45 @@ final class Form extends Component
             throw new LogicException('validateRelationshipClaims() on a create needs the form\'s model(), to know the relation a claim names.');
         }
 
-        $this->claimsAgainst($record ?? new ($this->modelClass)(), $validated, creating: $record === null);
+        $this->claimsAgainst($record ?? new ($this->modelClass)(), $validated, drawnWithoutRecord: $record === null);
     }
 
     /**
-     * What was shown is judged against what was validated, with the record as the closures'
-     * record (none on a create, as the page was drawn). The form now holds the reader's values as
-     * defaults, so it may not be rendered.
+     * The offered repeaters' claims, judged with the record as the closures' record, or none for a
+     * form drawn for a create, as the create page drew it.
      *
      * @param  array<string, mixed>  $validated
      * @return list<array{Repeater, list<array<string, mixed>>}>
      *
      * @throws ValidationException
      */
-    private function claimsAgainst(Model $parent, array $validated, bool $creating = false): array
+    private function claimsAgainst(Model $parent, array $validated, bool $drawnWithoutRecord): array
     {
-        $this->consumedByValidation = true;
-        $this->record = $creating ? null : $parent;
-        // Over the record, so a field validation excluded reads what the record holds.
-        $this->pushState(FormState::make(array_replace($parent->attributesToArray(), $validated)));
+        $this->judgeAgainst($drawnWithoutRecord ? null : $parent, $parent, $validated);
 
         $claimed = [];
 
         foreach ($this->relationshipRepeaters(offeredOnly: true) as $name => $repeater) {
             if (array_key_exists($name, $validated)) {
-                $claimed[] = [$repeater, $repeater->claimedRows($validated[$name], $parent)];
+                $claimed[] = [$repeater, $repeater->claimedRows($validated[$name], $parent, $drawnWithoutRecord)];
             }
         }
 
         return $claimed;
+    }
+
+    /**
+     * What was shown is judged against what was validated, with $record as the closures' record.
+     * The form now holds the reader's values as defaults, so it may not be rendered.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function judgeAgainst(?Model $record, Model $parent, array $validated): void
+    {
+        $this->consumedByValidation = true;
+        $this->record = $record;
+        // Over the parent, so a field validation excluded reads what the record holds.
+        $this->pushState(FormState::make(array_replace($parent->attributesToArray(), $validated)));
     }
 
     /** A fill's closures see the record being read, and the state filled so far. */

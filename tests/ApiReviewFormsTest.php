@@ -554,6 +554,88 @@ it('refuses a forged claim on a resource create before mutateFormDataBeforeCreat
         ->and(array_column(arfStoredTasks(ArfProject::query()->where('name', 'Fresh')->sole()), 'title'))->toBe(['Honest']);
 });
 
+class ArfDrawnProjectRequest extends SchemaFormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return ArfDrawnProjectResource::requestForm();
+    }
+}
+
+class ArfDrawnProjectResource extends ArfProjectResource
+{
+    protected static ?string $storeRequest = ArfDrawnProjectRequest::class;
+
+    protected static ?string $updateRequest = ArfDrawnProjectRequest::class;
+
+    public static ?Closure $tune = null;
+
+    public static ?Closure $mutate = null;
+
+    public static function form(Form $form): Form
+    {
+        $tasks = arfTasks();
+
+        return $form->schema([TextInput::make('name')->required(), self::$tune === null ? $tasks : (self::$tune)($tasks)]);
+    }
+
+    public static function mutateFormDataBeforeSave(array $data): array
+    {
+        if (self::$mutate !== null) {
+            (self::$mutate)();
+        }
+
+        return $data;
+    }
+}
+
+it('judges a resource create\'s relationship repeater as the page drew it, with no record, and an edit with its record', function (string $flag): void {
+    [$ours] = arfSeed();
+    ArfDrawnProjectResource::$mutate = null;
+    ArfDrawnProjectResource::$tune = fn (Repeater $tasks): Repeater => $tasks->{$flag}(fn (?Model $record): bool => $record === null);
+    ArfDrawnProjectResource::routes('arf-drawn');
+
+    $this->post('/arf-drawn', ['name' => 'Fresh', 'tasks' => [['title' => 'Honest']]])->assertSessionHasNoErrors();
+
+    expect(array_column(arfStoredTasks(ArfProject::query()->where('name', 'Fresh')->sole()), 'title'))->toBe(['Honest']);
+
+    // The edit sees its record: the closure answers false, so a new row is refused or the hidden repeater left alone.
+    $response = $this->flushSession()->put("/arf-drawn/{$ours->id}", ['name' => 'Renamed', 'tasks' => [['title' => 'New']]]);
+
+    $flag === 'addable'
+        ? $response->assertSessionHasErrors(['tasks' => __('oriel::forms.relationship_not_addable')])
+        : $response->assertSessionHasNoErrors();
+
+    expect(array_column(arfStoredTasks($ours), 'title'))->toBe(['Alpha', 'Beta', 'Gamma']);
+})->with(['addable', 'visible']);
+
+it('refuses on save a claim a hook moved out of the relation, and rolls the hook\'s write back with the record', function (): void {
+    [$ours, $alpha, , , $foreign] = arfSeed();
+    ArfDrawnProjectResource::$tune = null;
+    ArfDrawnProjectResource::$mutate = fn (): int => ArfTask::query()->whereKey($alpha->id)->update(['project_id' => $foreign->project_id]);
+    ArfDrawnProjectResource::routes('arf-drawn');
+    $rows = [['title' => 'Alpha edited', '__key' => $alpha->id]];
+
+    $this->put("/arf-drawn/{$ours->id}", ['name' => 'Renamed', 'tasks' => $rows])
+        ->assertSessionHasErrors(['tasks' => __('oriel::forms.relationship_out_of_scope')]);
+
+    expect($ours->fresh()?->name)->toBe('Ours')
+        ->and($alpha->fresh()?->project_id)->toBe($ours->id)
+        ->and($alpha->fresh()?->title)->toBe('Alpha');
+
+    // The positive control: without the hook's move the same claim is written.
+    ArfDrawnProjectResource::$mutate = null;
+    $this->flushSession()->put("/arf-drawn/{$ours->id}", ['name' => 'Renamed', 'tasks' => $rows])->assertSessionHasNoErrors();
+
+    expect($ours->fresh()?->name)->toBe('Renamed')
+        ->and(array_column(arfStoredTasks($ours), 'title'))->toBe(['Alpha edited']);
+});
+
 it('derives the record key rule, so a composing request refuses a key that is not a scalar', function (): void {
     [$ours, $alpha] = arfSeed();
     ArfProjectResource::routes('arf-projects');

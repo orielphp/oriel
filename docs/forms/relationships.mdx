@@ -173,5 +173,5 @@ These methods exist on Section, Fieldset, Grid, Flex and Fused group.
 
 - `fillRelationships(Model $parent)` Fill every bound container, relationship field and relationship repeater from the record.
 - `withoutRelationships(array $validated)` Validated data without the state of bound containers, relationship fields and relationship repeaters.
-- `validateRelationshipClaims(?Model $record, array $validated)` Check every relationship repeater's record keys before the record is written, `null` on a create. Writes nothing.
+- `validateRelationshipClaims(?Model $record, array $validated)` Check every relationship repeater's record keys before the record is written, `null` on a create, which needs the form's `model()` or throws a `LogicException`. Writes nothing.
 - `saveRelationships(Model $parent, array $validated)` Save each bound container, relationship field and relationship repeater through its relation.
