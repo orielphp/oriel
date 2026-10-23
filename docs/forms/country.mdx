@@ -46,7 +46,7 @@ An unknown code throws instead of being dropped, so a typo never leaves a countr
 
 ## Localizing the labels
 
-Labels come from PHP's `Locale::getDisplayRegion()`, so a French list reads `Nouvelle-Zélande` without a translation table. By default the language is PHP's default locale. Pass a locale as the second argument to `make()` to choose another, for example `app()->getLocale()` to follow your application.
+Labels come from PHP's `Locale::getDisplayRegion()`, so a French list reads `Nouvelle-Zélande` without a translation table. By default the language is the application locale, `app()->getLocale()`, read when the field is built. Pass a locale as the second argument to `make()` to choose another. Filament has no country field, so the default is Oriel's own.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Country;
@@ -75,7 +75,7 @@ public function rules(): array
 
 ## Reading the country list
 
-`Countries` holds the 249 officially assigned ISO 3166-1 alpha-2 codes. `name()`, `options()`, `only()` and `except()` take an optional locale for the labels.
+`Countries` holds the 249 officially assigned ISO 3166-1 alpha-2 codes. `name()`, `options()`, `only()` and `except()` take an optional locale for the labels, the application locale by default.
 
 | Method | Returns |
 | --- | --- |

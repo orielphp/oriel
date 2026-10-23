@@ -577,7 +577,7 @@ final class Countries
 
         // A region subtag alone is not a locale, so it is prefixed to read as one; an ICU miss
         // returns the input, the fallback cue, and false is one more miss.
-        $display = Locale::getDisplayRegion('-'.$code, $locale ?? Locale::getDefault());
+        $display = Locale::getDisplayRegion('-'.$code, $locale ?? app()->getLocale());
 
         if ($display === false || $display === '' || $display === $code) {
             return self::NAMES[$code];
@@ -720,7 +720,7 @@ final class Countries
         // "Aland" files under A; without it they are the bundled English names, which `strcmp`
         // orders.
         if (extension_loaded('intl')) {
-            $collator = new Collator($locale ?? Locale::getDefault());
+            $collator = new Collator($locale ?? app()->getLocale());
 
             uasort($options, static fn (string $a, string $b): int => $collator->compare($a, $b) ?: 0);
 
