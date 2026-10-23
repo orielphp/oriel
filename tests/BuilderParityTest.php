@@ -1712,6 +1712,8 @@ function fixtureBuilders(): array
         // The trigger's own chrome and the group's dropdown geometry, on one group, pinned in the
         // relationship an author writes them in.
         'nodes/action-chrome.json' => fn (): Component => chromedActionGroup(),
+        // buttonGroup(): the group as an inline segmented run, with no trigger chrome of its own.
+        'nodes/action-button-group.json' => fn (): Component => buttonGroupActionGroup(),
         // The modal chrome, all seven members on one action: the shape of the modal chrome block,
         // which no other fixture carries past the three presentation flags.
         'nodes/action-modal-chrome.json' => fn (): Component => chromeTailAction(),
@@ -2896,7 +2898,23 @@ function chromedActionGroup(): ActionGroup
         ->dropdownPlacement('top-start')
         ->dropdownWidth(Width::Small)
         ->dropdownMaxHeight('20rem')
-        ->dropdownOffset(12)
+        ->dropdownOffset(12);
+}
+
+/**
+ * buttonGroup() (ADR-0148): the actions drawn inline as one segmented run, named by the group's
+ * label, with a labelled nested group as its own menu trigger inside the run.
+ */
+function buttonGroupActionGroup(): ActionGroup
+{
+    return ActionGroup::make([
+        Action::make('Edit')->url('/posts/1/edit'),
+        Action::make('Duplicate')->action('/posts/1/duplicate'),
+        ActionGroup::make([
+            Action::make('Archive')->action('/posts/1/archive'),
+        ])->label('More'),
+    ])
+        ->label('Post actions')
         ->buttonGroup();
 }
 

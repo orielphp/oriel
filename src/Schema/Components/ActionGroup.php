@@ -17,7 +17,8 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * Actions behind one dropdown trigger. A nested group opens a submenu; dropdown(false) flattens it
- * into a divided block, as in v5.
+ * into a divided block, and buttonGroup() draws a root group's actions inline as one segmented run,
+ * as in v5.
  */
 final class ActionGroup extends Component
 {
@@ -273,11 +274,20 @@ final class ActionGroup extends Component
         $props = parent::resolveProps();
 
         $hasDropdown = (bool) $this->evaluate($this->hasDropdown);
+        $buttonGroup = (bool) $this->evaluate($this->buttonGroup);
 
         $this->assertFlatteningIsNested($hasDropdown);
         $this->assertNestedGroupIsNamed($hasDropdown, $props);
+        $this->assertButtonGroupHoldsButtons($buttonGroup);
 
-        if (! $this->isNested) {
+        // What draws no trigger and no menu, and the setter to drop to get them back.
+        [$subject, $setter] = match (true) {
+            $buttonGroup => ['A button group', 'buttonGroup()'],
+            ! $hasDropdown => ['A flattened action group', 'dropdown(false)'],
+            default => [null, null],
+        };
+
+        if (! $this->isNested && $subject === null) {
             $props['translations'] = ['openMenu' => $this->chrome('actions.open_menu')];
         }
 
@@ -285,8 +295,8 @@ final class ActionGroup extends Component
             $props['dropdown'] = false;
         }
 
-        if (! $hasDropdown && $this->hasExtraAttributeSlot('trigger')) {
-            throw new InvalidArgumentException('A flattened action group draws no trigger, so extraAttributes() would reach nothing. Drop dropdown(false), or drop the attributes.');
+        if ($subject !== null && $this->hasExtraAttributeSlot('trigger')) {
+            throw new InvalidArgumentException(sprintf('%s draws no trigger, so extraAttributes() would reach nothing. Drop %s, or drop the attributes.', $subject, $setter));
         }
 
         $attributes = $this->resolvedExtraAttributes('trigger');
@@ -295,10 +305,10 @@ final class ActionGroup extends Component
             $props['extraAttributes'] = (object) $attributes;
         }
 
-        $props += $this->dropdownGeometryProps($hasDropdown);
+        $props += $this->dropdownGeometryProps($subject, $setter);
 
-        if (! $hasDropdown && ($this->declaresTriggerChrome() || $this->iconButton)) {
-            throw new InvalidArgumentException('A flattened action group draws no trigger, so its icon(), iconPosition(), iconButton(), size() and tooltip() would reach nothing. Drop dropdown(false), or drop them.');
+        if ($subject !== null && ($this->declaresTriggerChrome() || $this->iconButton)) {
+            throw new InvalidArgumentException(sprintf('%s draws no trigger, so its icon(), iconPosition(), iconButton(), size() and tooltip() would reach nothing. Drop %s, or drop them.', $subject, $setter));
         }
 
         $labelled = is_string($props['label'] ?? null) && $props['label'] !== '';
@@ -310,7 +320,7 @@ final class ActionGroup extends Component
 
         $props += $this->triggerChromeProps(! $labelled || $iconButton);
 
-        if ((bool) $this->evaluate($this->buttonGroup)) {
+        if ($buttonGroup) {
             $props['buttonGroup'] = true;
         }
 
@@ -318,11 +328,12 @@ final class ActionGroup extends Component
     }
 
     /**
-     * Refused on a flattened group, which draws no panel, rather than silently dropped.
+     * Refused on a flattened group or a button group, which draw no panel, rather than silently
+     * dropped.
      *
      * @return array<string, mixed>
      */
-    private function dropdownGeometryProps(bool $hasDropdown): array
+    private function dropdownGeometryProps(?string $subject, ?string $setter): array
     {
         $geometry = [];
         $placement = $this->evaluate($this->dropdownPlacement);
@@ -363,8 +374,8 @@ final class ActionGroup extends Component
             $geometry['dropdownOffset'] = self::assertOffset($offset);
         }
 
-        if ($geometry !== [] && ! $hasDropdown) {
-            throw new InvalidArgumentException(sprintf('A flattened action group draws no menu, so its geometry (%s) would reach nothing. Drop dropdown(false), or drop the geometry.', implode(', ', array_keys($geometry))));
+        if ($geometry !== [] && $subject !== null) {
+            throw new InvalidArgumentException(sprintf('%s draws no menu, so its geometry (%s) would reach nothing. Drop %s, or drop the geometry.', $subject, implode(', ', array_keys($geometry)), $setter));
         }
 
         return $geometry;
@@ -381,6 +392,32 @@ final class ActionGroup extends Component
         }
 
         throw new InvalidArgumentException('dropdown(false) flattens a NESTED group into the menu of the group that holds it, so it needs a parent group. On a root group there is nothing to flatten into: list the actions in the parent schema (or in toolbarActions()) directly, which renders identically.');
+    }
+
+    /**
+     * v5 draws a button group's entries as buttons (ActionGroup::getActions()), so a nested group
+     * inside one is a menu trigger in the run: there is no menu for a dropdown(false) entry to
+     * flatten into, and a bulk action would turn the group into the selection's bulk menu.
+     */
+    private function assertButtonGroupHoldsButtons(bool $buttonGroup): void
+    {
+        if ($buttonGroup && $this->isNested) {
+            throw new InvalidArgumentException('buttonGroup() draws a root group inline as one segmented run; a nested group is a submenu or its own trigger inside the run. Call buttonGroup() on the outer group.');
+        }
+
+        if (! $buttonGroup) {
+            return;
+        }
+
+        foreach ($this->actions as $action) {
+            if ($action instanceof self && ! (bool) $action->evaluate($action->hasDropdown)) {
+                throw new InvalidArgumentException('A button group draws each entry as a button, so a dropdown(false) group inside it has no menu to flatten into. List its actions in the button group directly.');
+            }
+        }
+
+        if ($this->containsBulkAction()) {
+            throw new InvalidArgumentException('A button group cannot hold a bulk action: a group carrying one draws as the selection\'s bulk menu. Keep the bulk actions in a group of their own.');
+        }
     }
 
     /**
