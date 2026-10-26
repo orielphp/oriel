@@ -354,6 +354,10 @@ Gaps the one-page consumer trial found (`docs/consumer-trial.md`, ADR-0149), eac
 - `tables/filters`: A relationship `SelectFilter`'s options read the related model's own query, narrowed only by `modifyRelationshipQueryUsing()`, as v5's do, so a host whose tenancy is a repository condition rather than a global scope must restate the account there. Say so on the page. **XS. Done: `tables/filters/overview` says it under Filtering by a relationship.**
 - Renderer: two literal rem sizes in the vendored components (`text-[0.8rem]` on the small button, `text-[0.625rem]` on a badge) escape a host's theme, so on a host with a 10px root (Bootstrap 3) the small button's text draws at 8px. **XS. Built: restated as spacing steps (`text-[calc(var(--spacing)*3.2)]`, `*2.5`), two of the four sites registered vendored edits under a third ground, and a guard refuses a literal rem text size.**
 
+- `tables/columns`: v5's `state()` (a computed state, a closure over the record) and `default()` (a state used when the record's is null) on every column and entry. The trial consumer's large list page reached its star column through a select alias instead. Needs guards: a state column sorts or searches only through `sortUsing` or a search closure, and an editable column refuses it. **S to M.**
+- `tables/filters`: v5's `getSearchResultsUsing()` and `getOptionLabelUsing()` on `SelectFilter`, a search over a source that is not a relationship. The trial consumer's participant and organisation typeaheads search a repository; the Oriel page declares the whole list instead (capped at 1000 participants). **S.**
+- `tables/columns`: sorting a custom-field column. The trial consumer orders a field column by a JSON path with a collation and, for numbers, a `+0` cast (`Field::orderByClause()`), which `SortExpression` does not carry; whether a dotted `values.<slug>` path over the Entry's cast reaches an acceptable order was not tried. **S to investigate.**
+
 ## Candidates
 
 Ideas recorded for a decision, not built. Each says what decides it.
