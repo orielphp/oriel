@@ -644,3 +644,17 @@ it('refuses a split before the application stores anything, so the caller never 
 
     expect(fn () => saveViewColumns($table, ['order' => ['role', 'name', 'team'], 'hidden' => ['team']]))->toThrow(ValidationException::class);
 });
+
+it('marks a shortcut view and leaves the others unmarked, naming the bar only when one is drawn', function () {
+    $table = fn (bool $shortcut): array => Table::make('views')
+        ->columns([TextColumn::make('name')])
+        ->savedViews([SavedView::make('pro', 'Pro')->shortcut($shortcut), SavedView::make('all', 'All')])
+        ->records([])
+        ->toNode()['props'];
+
+    expect($table(true)['savedViews']['items'][0]['shortcut'])->toBeTrue()
+        ->and($table(true)['savedViews']['items'][1])->not->toHaveKey('shortcut')
+        ->and($table(true)['translations'])->toHaveKey('savedViewShortcuts')
+        ->and($table(false)['savedViews']['items'][0])->not->toHaveKey('shortcut')
+        ->and($table(false)['translations'])->not->toHaveKey('savedViewShortcuts');
+});

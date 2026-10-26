@@ -1703,6 +1703,16 @@ function fixtureBuilders(): array
             )
             ->columnPersistenceUrl('/members/_oriel/columns/persisted-columns')
             ->records([['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'plan' => 'Pro']]),
+        // Saved views drawn as shortcuts beside the picker: the flag rides the view, the bar's name
+        // rides the translations, and a view without it is the picker's alone.
+        'nodes/table-saved-view-shortcuts.json' => fn (): Component => Table::make('shortcut-views')
+            ->columns([TextColumn::make('name')->label('Member'), TextColumn::make('plan')->label('Plan')->toggleable()])
+            ->savedViews([
+                SavedView::make('pro', 'Pro members')->parameters(['filter' => ['plan' => ['value' => 'pro']]])->shortcut(),
+                SavedView::make('compact', 'Compact')->columns(['name', 'plan'], ['plan'])->shortcut(),
+                SavedView::make('everyone', 'Everyone'),
+            ])
+            ->records([['_key' => '1', 'name' => 'Ada Lovelace', 'plan' => 'Pro']]),
         // The row anchor's bag is table level, so rows carry only their own reserved keys.
         'nodes/table-record-link-bag.json' => fn (): Component => Table::make('record-link-bag')
             ->columns([TextColumn::make('name')->label('Member'), TextColumn::make('plan')->label('Plan')])

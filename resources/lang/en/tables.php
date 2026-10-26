@@ -33,6 +33,7 @@ return [
     'saved_views_default' => 'Default',
     'saved_views_modified' => 'Modified',
     'saved_views_clear' => 'Clear view',
+    'saved_view_shortcuts' => 'View shortcuts',
     'saved_view_unresolved' => 'Parts of ":label" no longer apply and were skipped: :families.',
     'saved_view_unknown' => 'The view ":key" no longer exists, so nothing was applied.',
     'saved_view_family_sort' => 'sorting',
