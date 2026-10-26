@@ -39,6 +39,23 @@ Action::make('Deactivate')
     ->modalSubmitActionLabel('Yes, deactivate')
 ```
 
+When the route binds another attribute than the key, such as a slug, give `url()` a closure that asks for `$record`. The table resolves it for each row on the server, so the attribute need not be a column, and the selection and the row key stay the record's key. A closure that does not ask for the record is resolved once for the table and may still carry `{key}`. The action needs a key to be named by, which a literal label gives it.
+
+```php
+use App\Models\Product;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('payment-methods')
+    ->query(Product::query())
+    ->columns([TextColumn::make('name')])
+    ->recordActions([
+        Action::make('Edit')
+            ->url(fn (Product $record): string => route('products.edit', $record->slug)),
+    ])
+```
+
 `{key}` is the only placeholder a row action may use. A url or action with any other placeholder throws an `InvalidArgumentException` as you build the table, so a typo fails early. A row action also cannot carry `keyBindings()`, because every row would bind the same key. Bind it on a header or toolbar action instead.
 
 The modal, its wording and the notification an action raises are covered with actions in general.

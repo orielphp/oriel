@@ -1,0 +1,66 @@
+{
+    "type": "table",
+    "props": {
+        "id": "methods",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            }
+        ],
+        "recordActions": [
+            {
+                "type": "action",
+                "key": "edit",
+                "props": {
+                    "label": "Edit"
+                }
+            },
+            {
+                "type": "action",
+                "props": {
+                    "label": "View",
+                    "url": "/payment-methods/{key}"
+                }
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Card",
+                "_actionUrls": {
+                    "edit": "/payment-methods/card-x1/edit"
+                }
+            },
+            {
+                "_key": "2",
+                "name": "Invoice",
+                "_actionUrls": {
+                    "edit": "/payment-methods/invoice-y2/edit"
+                }
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "actions": "Actions"
+        }
+    }
+}

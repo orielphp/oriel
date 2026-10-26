@@ -465,6 +465,12 @@ abstract class Component
         return $this;
     }
 
+    /** @internal */
+    public function isMarkedPerRow(): bool
+    {
+        return $this->askedPerRow;
+    }
+
     /**
      * Whether this component's visibility reads the record and so is decided row by row.
      *
@@ -1181,7 +1187,7 @@ abstract class Component
     {
         $bag = $this->evaluationBag();
 
-        $props = array_map(fn (mixed $value): mixed => $this->evaluate($value, $bag), $this->props);
+        $props = array_map(fn (mixed $value): mixed => $this->evaluate($value, $bag), $this->resolvableProps());
 
         foreach ($this->propDefaults as $name => $default) {
             if (array_key_exists($name, $props) && $props[$name] === $default) {
@@ -1190,6 +1196,16 @@ abstract class Component
         }
 
         return $props;
+    }
+
+    /**
+     * The props resolveProps() evaluates; a subclass leaves out one a caller resolves elsewhere.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolvableProps(): array
+    {
+        return $this->props;
     }
 
     /**
