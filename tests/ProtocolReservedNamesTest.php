@@ -26,6 +26,7 @@ const PROTOCOL_FOREIGN_UNDERSCORE = [
     '_blank' => 'HTML link target',
     '_table_select' => 'a suffix appended to a field name to build an action key',
     '__KEY__' => 'a placeholder swapped out before anything serializes',
+    '__invoke' => 'PHP\'s invokable method, named in a route action',
 ];
 
 /**
