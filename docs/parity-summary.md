@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 266 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 269 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_266 rows: 175 full, 9 partial, 1 missing, 25 rejected, 31 settled, 25 oriel-only._
+_269 rows: 177 full, 9 partial, 1 missing, 24 rejected, 31 settled, 27 oriel-only._
 
 ## How to read the numbers
 
@@ -26,17 +26,17 @@ _24 rows: 15 full, 1 partial, 0 missing, 3 rejected, 3 settled, 2 oriel-only._
 
 ## Tables: columns
 
-_42 rows: 32 full, 1 partial, 0 missing, 3 rejected, 4 settled, 2 oriel-only._
+_44 rows: 34 full, 1 partial, 0 missing, 2 rejected, 4 settled, 3 oriel-only._
 
-**Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, the responsive layout (columns that leave at a breakpoint, rows that stack on a phone, a grid of cards), and `pushColumns()`.
+**Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, the responsive layout (columns that leave at a breakpoint, rows that stack on a phone, a grid of cards), `pushColumns()`, and nodes of the host's own at both ends of the toolbar and before and after the records, typed nodes where v5 injects markup through render hooks. A footer region after the pagination is Oriel's own.
 
 **Gap.** One `partial` row, TextColumn, on v5's `state()` and `default()`, which no Oriel column builds. `ColumnGroup` is `settled`: headings over runs of columns, a whole group moved by its heading and toggled together in the manager, with an `Htmlable` label refused. `SelectColumn` is `settled` too: built through its relationship family and small setters, with `optionsSearchPrompt()` and four inert or markup members refused.
 
-**Refused.** Narrowing search by the reader's column toggle (v5 does not do it either), `Layout\View`, on the markup doctrine, and table content render hooks (composition places a node before or after a table). The table empty state and the column manager sub levers are `settled`.
+**Refused.** Narrowing search by the reader's column toggle (v5 does not do it either) and `Layout\View`, on the markup doctrine. The table empty state and the column manager sub levers are `settled`.
 
 ## Tables: query (filters, sort, search, pagination)
 
-_32 rows: 21 full, 2 partial, 0 missing, 3 rejected, 2 settled, 4 oriel-only._
+_33 rows: 21 full, 2 partial, 0 missing, 3 rejected, 2 settled, 5 oriel-only._
 
 **Whole.** All four of v5's filter families including the QueryBuilder, deferred by default Apply, filter forms in all nine placements with filter chrome and indicators, sort with composite defaults and expression ordering, global and per column search, every pagination mode, grouping with per-group summaries, record reordering, deferred loading and polling.
 
@@ -44,7 +44,7 @@ _32 rows: 21 full, 2 partial, 0 missing, 3 rejected, 2 settled, 4 oriel-only._
 
 **Refused.** Grouping inside columns layout mode (v5's markup breaks the list's ARIA structure), persisting state in the session (the URL is the state, and a saved view's `default()` serves the arrival case), and the filter query seams (unnecessary, because Oriel applies filters flat onto the author's own builder). Search chrome and custom constraint authoring are `settled`.
 
-**Past Filament.** Saved views. v5 core has no named, reusable table configuration at all, and its session persistence never tells a reader when a persisted value has stopped applying; Oriel's drift contract does. Expression ordering and a table that owns its ordering are Oriel's own too.
+**Past Filament.** Saved views, with shortcuts drawn as a bar above the records. v5 core has no named, reusable table configuration at all, and its session persistence never tells a reader when a persisted value has stopped applying; Oriel's drift contract does. Expression ordering, a table that owns its ordering and a filter placed on its own in one of its table's regions are Oriel's own too.
 
 ## Tables: actions and selection
 
