@@ -1,0 +1,71 @@
+{
+    "props": {
+        "columnManager": {
+            "persist": {
+                "state": {
+                    "hidden": [
+                        "email"
+                    ],
+                    "order": [
+                        "email",
+                        "name",
+                        "plan"
+                    ]
+                },
+                "url": "/members/_oriel/columns/persisted-columns"
+            }
+        },
+        "columns": [
+            {
+                "key": "name",
+                "label": "Member"
+            },
+            {
+                "key": "email",
+                "label": "Email",
+                "toggleable": true
+            },
+            {
+                "key": "plan",
+                "label": "Plan",
+                "toggleable": true,
+                "toggledHiddenByDefault": true
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "id": "persisted-columns",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 1
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "email": "ada@example.com",
+                "name": "Ada Lovelace",
+                "plan": "Pro"
+            }
+        ],
+        "translations": {
+            "columnManager": "Columns",
+            "columnManagerReset": "Reset to default",
+            "filtersApply": "Apply",
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "toggleColumn": "Toggle :label"
+        }
+    },
+    "type": "table"
+}

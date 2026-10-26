@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Schema\Configurations\ColumnManagerTrigger;
 use Oriel\Oriel\Schema\Enums\ColumnManagerLayout;
 use Oriel\Oriel\Schema\Enums\ColumnManagerResetPosition;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * The column manager's chrome. `persistColumnsInSession()` is refused: it needs a session write on
- * every toggle, and visibility is kept in localStorage (a SavedView::default() covers a server
- * default).
+ * The column manager's chrome and where its state is kept: the reader's localStorage, or the
+ * host's own storage through persistColumnsUsing(). `persistColumnsInSession()` is refused: the
+ * host's closures keep it wherever the host likes, a session included.
  */
 trait HasColumnManager
 {
@@ -36,6 +39,12 @@ trait HasColumnManager
     private int|array|Closure $columnManagerColumns = 1;
 
     private ?Closure $modifyColumnManagerTriggerUsing = null;
+
+    private ?Closure $loadColumnsUsing = null;
+
+    private ?Closure $saveColumnsUsing = null;
+
+    private ?string $columnPersistenceUrl = null;
 
     public function deferColumnManager(bool|Closure $condition = true): static
     {
@@ -84,6 +93,89 @@ trait HasColumnManager
         $this->modifyColumnManagerTriggerUsing = $callback;
 
         return $this;
+    }
+
+    /**
+     * Keeps the reader's column visibility and order in the host's storage instead of the browser's.
+     * `$load` answers the stored `['order' => [...], 'hidden' => [...]]`, or null for the declared
+     * layout; `$save` receives `$columns` in that shape after every change. Both receive `$viewer`
+     * and `$request`. The renderer posts to the columns endpoint Page::route() registers.
+     */
+    public function persistColumnsUsing(Closure $load, Closure $save): static
+    {
+        $this->loadColumnsUsing = $load;
+        $this->saveColumnsUsing = $save;
+
+        return $this;
+    }
+
+    public function persistsColumns(): bool
+    {
+        return $this->saveColumnsUsing !== null;
+    }
+
+    /** @internal The page names its columns endpoint for this table as it serves it. */
+    public function columnPersistenceUrl(string $url): static
+    {
+        $this->columnPersistenceUrl = $url;
+
+        return $this;
+    }
+
+    /**
+     * The columns endpoint's write: the posted state bounded as a saved view's is, so an unknown
+     * key or a column the reader cannot toggle never reaches the host.
+     */
+    public function saveColumnState(Request $request): void
+    {
+        if ($this->saveColumnsUsing === null) {
+            throw new LogicException(sprintf('The table "%s" declares no persistColumnsUsing(), so it has no column state to save.', $this->id));
+        }
+
+        $columns = $request->input('columns');
+
+        $this->evaluate($this->saveColumnsUsing, [
+            'columns' => $this->boundColumnState(is_array($columns) ? $columns : []),
+            'viewer' => $request->user(),
+            'request' => $request,
+        ]);
+    }
+
+    /**
+     * The persistence the manager is drawn with: the endpoint and the stored state, read through
+     * the same bound as a save.
+     *
+     * @return array<string, mixed>
+     */
+    private function columnPersistenceProps(): array
+    {
+        if ($this->loadColumnsUsing === null) {
+            return [];
+        }
+
+        if ($this->columnPersistenceUrl === null) {
+            throw new LogicException(sprintf('The table "%s" calls persistColumnsUsing(), and no page endpoint serves it: register its page with Page::route(), or its resource with Resource::routes(), which add the columns endpoint.', $this->id));
+        }
+
+        $request = request();
+        $stored = $this->evaluate($this->loadColumnsUsing, ['viewer' => $request->user(), 'request' => $request]);
+
+        if ($stored !== null && ! is_array($stored)) {
+            throw new InvalidArgumentException(sprintf('The persistColumnsUsing() load closure of the table "%s" must return an array of order and hidden column keys, or null; it returned %s.', $this->id, get_debug_type($stored)));
+        }
+
+        $persist = ['url' => $this->columnPersistenceUrl];
+
+        // A stored order that splits a group predates the group, so it gives way to the declared
+        // layout rather than failing the page.
+        try {
+            if ($stored !== null) {
+                $persist['state'] = $this->boundColumnState($stored);
+            }
+        } catch (ValidationException) {
+        }
+
+        return ['persist' => $persist];
     }
 
     /**
@@ -164,6 +256,6 @@ trait HasColumnManager
             $props['triggerIcon'] = $trigger['icon'];
         }
 
-        return $props;
+        return [...$props, ...$this->columnPersistenceProps()];
     }
 }

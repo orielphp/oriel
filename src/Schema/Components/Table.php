@@ -378,6 +378,10 @@ final class Table extends Component implements DefersLoading
             $props['reorderableColumns'] = true;
         }
 
+        if ($this->persistsColumns() && ! $this->hasColumnManager()) {
+            throw new InvalidArgumentException(sprintf('The table "%s" calls persistColumnsUsing() and has no column manager: no column is toggleable() and reorderableColumns() is off, so the reader has no column state to keep.', $this->id));
+        }
+
         // A toggleable column or reorderableColumns() draws a manager, as the renderer decides.
         if ($this->hasColumnManager()) {
             $columnManager = $this->columnManagerProps();

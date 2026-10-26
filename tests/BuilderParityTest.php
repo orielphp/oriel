@@ -1689,6 +1689,20 @@ function fixtureBuilders(): array
                 SelectFilter::make('plan')->label('Plan')->options(['free' => 'Free', 'pro' => 'Pro']),
             ])
             ->records([['_key' => '1', 'name' => 'Ada Lovelace']]),
+        // Column state kept by the host: the page's endpoint and the stored state the load closure
+        // answered, bounded on the way out, so the unknown key is dropped.
+        'nodes/table-column-persistence.json' => fn (): Component => Table::make('persisted-columns')
+            ->columns([
+                TextColumn::make('name')->label('Member'),
+                TextColumn::make('email')->label('Email')->toggleable(),
+                TextColumn::make('plan')->label('Plan')->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->persistColumnsUsing(
+                fn (): array => ['order' => ['email', 'name', 'plan', 'retired'], 'hidden' => ['email']],
+                fn (): null => null,
+            )
+            ->columnPersistenceUrl('/members/_oriel/columns/persisted-columns')
+            ->records([['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'plan' => 'Pro']]),
         // The row anchor's bag is table level, so rows carry only their own reserved keys.
         'nodes/table-record-link-bag.json' => fn (): Component => Table::make('record-link-bag')
             ->columns([TextColumn::make('name')->label('Member'), TextColumn::make('plan')->label('Plan')])

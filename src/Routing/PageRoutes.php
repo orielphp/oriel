@@ -7,10 +7,11 @@ namespace Oriel\Oriel\Routing;
 use Illuminate\Routing\Route;
 
 /**
- * A page's three routes: its GET, the POST a reactive form's state goes to for re-evaluation, and
- * the GET an async select's search goes to. It exists so they cannot be configured apart:
- * returning the GET route would let `->middleware('auth')` protect the page and leave the two
- * endpoints, which rebuild the page's content, open. Every method forwards to all three.
+ * A page's four routes: its GET, the POST a reactive form's state goes to for re-evaluation, the
+ * GET an async select's search goes to, and the POST a table's persisted column state goes to. It
+ * exists so they cannot be configured apart: returning the GET route would let
+ * `->middleware('auth')` protect the page and leave the endpoints, which rebuild the page's
+ * content, open. Every method forwards to all four.
  *
  * The name is the one asymmetry: the page takes the author's name, the URL an application links
  * to, and each endpoint takes it suffixed, so it stays addressable without colliding with the
@@ -22,12 +23,13 @@ final readonly class PageRoutes
         public Route $page,
         public Route $reactive,
         public Route $options,
+        public Route $columns,
     ) {}
 
     /** @return list<Route> */
     private function all(): array
     {
-        return [$this->page, $this->reactive, $this->options];
+        return [$this->page, $this->reactive, $this->options, $this->columns];
     }
 
     /**
@@ -47,6 +49,7 @@ final readonly class PageRoutes
         $this->page->name($name);
         $this->reactive->name($name.'.oriel-reactive');
         $this->options->name($name.'.oriel-options');
+        $this->columns->name($name.'.oriel-columns');
 
         return $this;
     }
