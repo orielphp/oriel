@@ -1665,6 +1665,19 @@ function fixtureBuilders(): array
             ->label('Start')
             ->native(false)
             ->extraTriggerAttributes(['data-testid' => 'open-calendar']),
+        // The five regions as named slots, each holding ordinary nodes, the toolbar's end the trial consumer's
+        // Export and Broadcast.
+        'nodes/table-regions.json' => fn (): Component => Table::make('regions')
+            ->columns([TextColumn::make('name')->label('Member')])
+            ->toolbarStart([Badge::make('Season 2026')])
+            ->toolbarEnd([
+                Action::make('Export')->url('/members/export')->outlined(),
+                Action::make('Broadcast')->url('/members/broadcast'),
+            ])
+            ->aboveContent([Text::make('Showing members of the current season.')])
+            ->belowContent([Text::make('Totals exclude archived members.')])
+            ->footer([Text::make('Synced nightly.')])
+            ->records([['_key' => '1', 'name' => 'Ada Lovelace']]),
         // The row anchor's bag is table level, so rows carry only their own reserved keys.
         'nodes/table-record-link-bag.json' => fn (): Component => Table::make('record-link-bag')
             ->columns([TextColumn::make('name')->label('Member'), TextColumn::make('plan')->label('Plan')])

@@ -1,0 +1,95 @@
+{
+    "props": {
+        "columns": [
+            {
+                "key": "name",
+                "label": "Member"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "id": "regions",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 1
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace"
+            }
+        ],
+        "translations": {
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All"
+        }
+    },
+    "slots": {
+        "above-content": [
+            {
+                "props": {
+                    "content": "Showing members of the current season."
+                },
+                "type": "text"
+            }
+        ],
+        "below-content": [
+            {
+                "props": {
+                    "content": "Totals exclude archived members."
+                },
+                "type": "text"
+            }
+        ],
+        "footer": [
+            {
+                "props": {
+                    "content": "Synced nightly."
+                },
+                "type": "text"
+            }
+        ],
+        "toolbar-end": [
+            {
+                "props": {
+                    "label": "Export",
+                    "outlined": true,
+                    "url": "/members/export"
+                },
+                "type": "action"
+            },
+            {
+                "props": {
+                    "label": "Broadcast",
+                    "url": "/members/broadcast"
+                },
+                "type": "action"
+            }
+        ],
+        "toolbar-start": [
+            {
+                "children": [
+                    {
+                        "props": {
+                            "content": "Season 2026"
+                        },
+                        "type": "text"
+                    }
+                ],
+                "type": "badge"
+            }
+        ]
+    },
+    "type": "table"
+}

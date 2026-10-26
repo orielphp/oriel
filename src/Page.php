@@ -543,8 +543,14 @@ abstract class Page
                 continue;
             }
 
-            if ($component instanceof Form || $component instanceof Table) {
+            if ($component instanceof Form) {
                 $sources[] = $component;
+
+                continue;
+            }
+
+            if ($component instanceof Table) {
+                $sources = [...$sources, $component, ...self::optionSources($component->contentRegionComponents())];
 
                 continue;
             }
