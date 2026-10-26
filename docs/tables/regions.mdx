@@ -92,7 +92,7 @@ Table::make('crew')
 
 ## Adding above and below the records
 
-`aboveContent()` draws its nodes after the toolbar, the filter chips and the selection banner, directly above the records. `belowContent()` draws them directly below the records, above the pagination. `footer()` draws them last of all, after the pagination and any filters laid out after the content.
+`aboveContent()` draws its nodes after the toolbar, the filter chips and the selection banner, above the records and above a filter form [laid out before the content](/tables/filters/layout#showing-the-filters-beside-the-table). `belowContent()` draws them directly below the records, above the pagination. `footer()` draws them last of all, after the pagination and any filters laid out after the content.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -157,7 +157,7 @@ A placed filter leaves the filter layout, and when every filter of a table is pl
 
 - `toolbarStart(array $components)` Nodes drawn first on the toolbar row.
 - `toolbarEnd(array $components)` Nodes drawn last on the toolbar row.
-- `aboveContent(array $components)` Nodes drawn directly above the records.
+- `aboveContent(array $components)` Nodes drawn above the records.
 - `belowContent(array $components)` Nodes drawn directly below the records, above the pagination.
 - `footer(array $components)` Nodes drawn last, after the pagination.
 
