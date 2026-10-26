@@ -117,6 +117,7 @@
                     "tables/summaries",
                     "tables/grouping",
                     "tables/layout",
+                    "tables/regions",
                     "tables/responsive",
                     "tables/reordering",
                     "tables/soft-deletes",

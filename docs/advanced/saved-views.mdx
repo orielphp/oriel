@@ -1,6 +1,6 @@
 ---
 title: "Saved views"
-description: "Let readers pick, save and delete named table states: the views picker, the stored parameters, shared and default views, carried column layouts, the save and delete endpoints, and who may use them."
+description: "Let readers pick, save and delete named table states: the views picker, the stored parameters, shared and default views, shortcuts, carried column layouts, the save and delete endpoints, and who may use them."
 ---
 
 A saved view is a named table state a reader selects from a "Views" control in the table toolbar. It stores the sort, search, filters, grouping and page size they were looking at, so "Unverified members" becomes something they pick rather than rebuild.
@@ -94,6 +94,43 @@ SavedView::make('2', 'Unverified members')
 Only one view may be the default. A second throws an `InvalidArgumentException`, because the choice cannot be left to ordering. A reader who arrives with any state of their own, even a page number or a sort, gets what they asked for and the default is skipped.
 
 "Clear view" returns to a URL with no state, so on a table with a default view it applies the default again.
+
+## Showing views as shortcuts
+
+`shortcut()` also draws a view as a link in a bar of shortcuts above the table's records, so the views a reader switches between most are one click away. The picker still lists every view, and the link of the applied view is marked current.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\SavedView;
+
+Table::make('crew')
+    ->columns([
+        TextColumn::make('name'),
+        TextColumn::make('role')
+            ->badge(),
+    ])
+    ->savedViews([
+        SavedView::make('admins', 'Admins')
+            ->parameters(['filter' => ['role' => ['value' => 'admin']]])
+            ->shortcut(),
+        SavedView::make('members', 'Members')
+            ->parameters(['filter' => ['role' => ['value' => 'member']]])
+            ->shortcut(),
+        SavedView::make('newest', 'Newest first')
+            ->parameters(['sort' => '-created_at']),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'admin'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/saved-views/shortcuts.png" alt="Bar of two saved view shortcuts, Admins marked current and Members, above a table" />
+  <img className="hidden dark:block" src="/images/advanced/saved-views/shortcuts-dark.png" alt="Bar of two saved view shortcuts, Admins marked current and Members, above a table" />
+</Frame>
+
+Each shortcut is a real link to the address that applies the view, so a reader can open it in a new tab. The bar sits above any nodes you put in the table's [above-content region](/tables/regions), and is hidden in reorder mode as the picker is.
 
 ## Carrying a column layout
 
@@ -281,4 +318,5 @@ A filter that loads its options from a URL has no complete list for the server t
 - `shared(bool $condition = true)` Draws a "Shared" badge.
 - `default(bool $condition = true)` Applies the view on arrival when the reader has no state.
 - `columns(array $order, array $hidden = [])` Attaches a column order and hidden list.
+- `shortcut(bool $condition = true)` Draws the view as a link in the shortcut bar above the records.
 - `key()` The view's key.

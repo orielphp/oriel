@@ -1,0 +1,166 @@
+---
+title: "Regions"
+description: "Draw your own nodes inside a table: at either end of its toolbar, above and below its records and in a footer, and place a filter in one of those regions."
+---
+
+A table has five regions that draw nodes of your own inside it: either end of the toolbar, above the records, below them and a footer. You reach for one when something belongs to the table rather than to the page around it, such as an export menu on the search row or a note about what the records exclude.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
+
+Table::make('crew')
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(),
+        TextColumn::make('role')
+            ->badge(),
+    ])
+    ->toolbarStart([
+        Badge::make('Season 2026')
+            ->color('info'),
+    ])
+    ->toolbarEnd([
+        ActionGroup::make([
+            Action::make('CSV')
+                ->url('/crew/export?format=csv'),
+            Action::make('Spreadsheet')
+                ->url('/crew/export?format=xlsx'),
+        ])
+            ->label('Export'),
+        Action::make('Broadcast')
+            ->icon('mail')
+            ->url('/crew/broadcast'),
+    ])
+    ->aboveContent([
+        Text::make('Everyone with access to the current season.')
+            ->color('gray'),
+    ])
+    ->belowContent([
+        Text::make('Archived crew are not listed.')
+            ->color('gray'),
+    ])
+    ->footer([
+        Text::make('Synced nightly from the directory.')
+            ->color('gray'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'admin'],
+        ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'member'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/regions/overview.png" alt="Table with a badge and a role filter at the start of its toolbar, Export and Broadcast at the end, a note above and below the records and a footer" />
+  <img className="hidden dark:block" src="/images/tables/regions/overview-dark.png" alt="Table with a badge and a role filter at the start of its toolbar, Export and Broadcast at the end, a note above and below the records and a footer" />
+</Frame>
+
+Each region takes a list of ordinary nodes, the same nodes a [page's content](/pages/overview) takes, so an action keeps its modal, its confirmation and its visibility there. A region whose nodes are all hidden draws nothing. A [bulk action](/tables/actions/bulk) throws an `InvalidArgumentException` in a region, because a selection reveals it and a region is always drawn: put it in `toolbarActions()`.
+
+## Adding to the toolbar
+
+`toolbarStart()` draws its nodes first on the toolbar row, ahead of the bulk actions menu. `toolbarEnd()` draws them last, after the search box, the filter trigger and the column manager, and keeps them at the end of the row when it wraps on a narrow screen.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('crew')
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(),
+    ])
+    ->toolbarEnd([
+        Action::make('Broadcast')
+            ->icon('mail')
+            ->url('/crew/broadcast'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/regions/toolbar.png" alt="Table toolbar with a badge and a role filter at its start, then the search box, filter trigger and column manager, then Export and Broadcast at its end" />
+  <img className="hidden dark:block" src="/images/tables/regions/toolbar-dark.png" alt="Table toolbar with a badge and a role filter at its start, then the search box, filter trigger and column manager, then Export and Broadcast at its end" />
+</Frame>
+
+## Adding above and below the records
+
+`aboveContent()` draws its nodes after the toolbar, the filter chips and the selection banner, directly above the records. `belowContent()` draws them directly below the records, above the pagination. `footer()` draws them last of all, after the pagination and any filters laid out after the content.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
+
+Table::make('crew')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->aboveContent([
+        Text::make('Everyone with access to the current season.'),
+    ])
+    ->footer([
+        Text::make('Synced nightly from the directory.'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace'],
+    ])
+```
+
+A [deferred](/tables/deferred-loading) table draws its regions on the first response, with its toolbar, and withholds only its records.
+
+## Placing a filter in a region
+
+`placement()` draws a filter in one of the regions instead of the [filter layout](/tables/filters/layout). It takes a `TableRegion` case or its value: `toolbar-start`, `toolbar-end`, `above-content`, `below-content` or `footer`. The filter still writes the table's filter state, and while the table defers its filters it waits for Apply like the others. A region holding filters draws its own Apply button beside them, and that button applies every staged filter of the table, the ones in the layout included.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\TableRegion;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('crew')
+    ->columns([
+        TextColumn::make('name'),
+        TextColumn::make('role'),
+    ])
+    ->filters([
+        SelectFilter::make('role')
+            ->options([
+                'admin' => 'Admin',
+                'member' => 'Member',
+            ])
+            ->placement(TableRegion::ToolbarStart),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'admin'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/regions/placed-filter.png" alt="Role filter and its Apply button at the start of a table toolbar" />
+  <img className="hidden dark:block" src="/images/tables/regions/placed-filter-dark.png" alt="Role filter and its Apply button at the start of a table toolbar" />
+</Frame>
+
+A placed filter leaves the filter layout, and when every filter of a table is placed the toolbar draws no filter trigger. A placed filter's chips still appear in the chip row. A filter can only be placed inside its own table; to draw a control elsewhere on the page, use a [link](/actions/overview) that writes the table's query string.
+
+## Method reference
+
+### Table
+
+- `toolbarStart(array $components)` Nodes drawn first on the toolbar row.
+- `toolbarEnd(array $components)` Nodes drawn last on the toolbar row.
+- `aboveContent(array $components)` Nodes drawn directly above the records.
+- `belowContent(array $components)` Nodes drawn directly below the records, above the pagination.
+- `footer(array $components)` Nodes drawn last, after the pagination.
+
+### Filter
+
+- `placement(TableRegion|string|Closure|null $region)` Draws the filter in one of the table's regions instead of the filter layout.

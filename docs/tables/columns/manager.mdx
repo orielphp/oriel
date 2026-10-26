@@ -1,9 +1,9 @@
 ---
 title: "Column manager"
-description: "Let readers hide table columns and drag the rest into the order they prefer: toggleable columns, reorderable columns, fixed columns, the Apply button, the modal layout and where the preference is stored."
+description: "Let readers hide table columns and drag the rest into the order they prefer: toggleable columns, reorderable columns, fixed columns, the Apply button, the modal layout and where the preference is stored, in the browser or on your server."
 ---
 
-The column manager lets a reader hide the columns they do not need and drag the ones they keep into the order they prefer. The table remembers both in the reader's browser. You opt columns in with `toggleable()` and the table in with `reorderableColumns()`, and a table that opts into neither draws no manager chrome.
+The column manager lets a reader hide the columns they do not need and drag the ones they keep into the order they prefer. The table remembers both in the reader's browser, or in your own storage. You opt columns in with `toggleable()` and the table in with `reorderableColumns()`, and a table that opts into neither draws no manager chrome.
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -220,9 +220,48 @@ Table::make('projects')
     ->columnManagerResetActionPosition(ColumnManagerResetPosition::Footer)
 ```
 
+## Keeping the layout on the server
+
+`persistColumnsUsing()` keeps the reader's order and visibility in your own storage instead of their browser, so the layout follows them to another device. It takes two closures. The first returns the stored layout, `['order' => [...], 'hidden' => [...]]`, or `null` for the layout you declared. The second receives `$columns` in the same shape after every change. Both also receive `$viewer` and `$request`.
+
+```php app/Pages/CrewPage.php
+namespace App\Pages;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+class CrewPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Table::make('crew')
+                ->query(User::query())
+                ->reorderableColumns()
+                ->columns([
+                    TextColumn::make('name'),
+                    TextColumn::make('email')
+                        ->toggleable(),
+                ])
+                ->persistColumnsUsing(
+                    fn (Request $request): ?array => $request->user()->settings['crew_columns'] ?? null,
+                    fn (array $columns, Request $request) => $request->user()->update(['settings->crew_columns' => $columns]),
+                ),
+        ];
+    }
+}
+```
+
+The renderer posts each new layout to a columns endpoint that [`Page::route()`](/pages/overview#binding-a-page-to-a-route) registers beside the page, and `Resource::routes()` registers one for a resource's list page. A table that calls `persistColumnsUsing()` on a page served any other way throws a `LogicException` as the page renders. The endpoint finds the table by its id, so two tables persisting their columns in one page need different ids. Before either closure sees a layout, Oriel drops a key that names no column and a hidden key the reader cannot toggle, as it does for a [saved view](/advanced/saved-views). A stored order that would split a [column group](/tables/columns/groups) gives way to the declared layout.
+
+A table with no toggleable column and no `reorderableColumns()` has no layout to keep, so `persistColumnsUsing()` throws there. If a save fails, the reader keeps the layout until they leave the page and is told it was not saved.
+
 ## Understanding where the preference lives
 
-The reader's order and visibility are stored in their browser's `localStorage`, per table. They are not in the URL, the session or on the server, so a shared link never carries them, and they never change what your table definition declares for other readers. The sort, search, filters and page stay in the query string as before. To give readers a shareable arrangement, use [saved views](/advanced/saved-views).
+Unless you call `persistColumnsUsing()`, the reader's order and visibility are stored in their browser's `localStorage`, per table. They are not in the URL, the session or on the server, so a shared link never carries them, and they never change what your table definition declares for other readers. The sort, search, filters and page stay in the query string as before. To give readers a shareable arrangement, use [saved views](/advanced/saved-views).
 
 The storage key is built from the page path, the table's id and the column keys, so a table that gains or loses a column starts again from your defaults. Reset to default clears the stored preference.
 
@@ -246,6 +285,7 @@ A table that declares layout columns draws no header or manager, so `toggleable(
 - `columnManagerColumns(Closure|array|int $columns)` Number of columns in the list. Modal layout only.
 - `columnManagerResetActionPosition(ColumnManagerResetPosition|Closure|null $position)` Puts the reset in the `Header` (default) or the `Footer`. Dropdown layout only.
 - `columnManagerTriggerAction(?Closure $callback)` Changes the trigger's label and icon.
+- `persistColumnsUsing(Closure $load, Closure $save)` Keeps the reader's layout in your own storage instead of their browser.
 
 ### Trigger
 

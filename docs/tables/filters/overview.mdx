@@ -595,6 +595,7 @@ Filter::make('recent')
 - `visible(bool|Closure $condition = true)` The inverse of `hidden()`.
 - `columnSpan(int|string|array|Closure|null $span)` Sets how many columns of the filter form the filter spans.
 - `columnSpanFull()` Spans the whole row of the filter form.
+- `placement(TableRegion|string|Closure|null $region)` Draws the filter in one of [the table's regions](/tables/regions#placing-a-filter-in-a-region) instead of the filter form.
 - `configureUsing(Closure $callback)` Registers a default applied to every new filter of the type.
 
 ### SelectFilter
