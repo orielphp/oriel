@@ -8,6 +8,8 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Enums\TableRegion;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
 function regionsTable(): Table
 {
@@ -41,4 +43,22 @@ it('hands a region action to the page\'s reactive search beside the table\'s own
     $export = Action::make('Export')->url('/export');
 
     expect(regionsTable()->aboveContent([$export])->actionSearchChildren())->toContain($export);
+});
+
+it('sends a filter\'s placement as its region\'s slot name, and nothing when it has none', function () {
+    $filters = regionsTable()->filters([
+        TernaryFilter::make('verified')->placement(fn (): TableRegion => TableRegion::ToolbarEnd),
+        TernaryFilter::make('archived'),
+    ])->toNode()['props']['filters'];
+
+    expect($filters[0]['placement'])->toBe('toolbar-end')
+        ->and($filters[1])->not->toHaveKey('placement');
+});
+
+it('refuses a placement that names no region of the table', function () {
+    expect(fn () => TernaryFilter::make('verified')->placement('sidebar'))
+        ->toThrow(InvalidArgumentException::class, 'is not one of the table\'s regions');
+
+    expect(fn () => regionsTable()->filters([TernaryFilter::make('verified')->placement(fn (): string => 'sidebar')])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'is not one of the table\'s regions');
 });

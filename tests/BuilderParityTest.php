@@ -128,6 +128,7 @@ use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Enums\IconSize;
 use Oriel\Oriel\Schema\Enums\PaginationMode;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
+use Oriel\Oriel\Schema\Enums\TableRegion;
 use Oriel\Oriel\Schema\Enums\TextSize;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
@@ -1677,6 +1678,16 @@ function fixtureBuilders(): array
             ->aboveContent([Text::make('Showing members of the current season.')])
             ->belowContent([Text::make('Totals exclude archived members.')])
             ->footer([Text::make('Synced nightly.')])
+            ->records([['_key' => '1', 'name' => 'Ada Lovelace']]),
+        // Filters placed in the table's own regions, beside one left in the dropdown: each travels
+        // with its region's slot name, and all three share the table's state.
+        'nodes/table-filter-regions.json' => fn (): Component => Table::make('placed-filters')
+            ->columns([TextColumn::make('name')->label('Member')])
+            ->filters([
+                SelectFilter::make('state')->label('State')->options(['open' => 'Open', 'closed' => 'Closed'])->placement(TableRegion::ToolbarStart),
+                TernaryFilter::make('verified')->label('Verified')->placement('above-content'),
+                SelectFilter::make('plan')->label('Plan')->options(['free' => 'Free', 'pro' => 'Pro']),
+            ])
             ->records([['_key' => '1', 'name' => 'Ada Lovelace']]),
         // The row anchor's bag is table level, so rows carry only their own reserved keys.
         'nodes/table-record-link-bag.json' => fn (): Component => Table::make('record-link-bag')
