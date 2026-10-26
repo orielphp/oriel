@@ -1,7 +1,7 @@
 # ADR-0150: Table regions and placement
 
 Date: 2026-10-26
-Status: proposed, a DECIDE record awaiting the maintainer's election (checkpoint protocol, ADR-0016 amendment of 2026-07-17). Nothing in it is built.
+Status: round one elected 2026-10-26 (D1 A, D3 A, D4 A, D5 A); round two (D2) put to the maintainer. A DECIDE record under the checkpoint protocol (ADR-0016 amendment of 2026-07-17). Nothing in it is built yet.
 
 ## Context
 
@@ -70,6 +70,17 @@ Should the table, its toolbar and its pagination take an attribute bag for host 
 
 Recommendation: **A.**
 
+## Round one verdicts (2026-10-26)
+
+The maintainer elected every recommendation:
+
+- **D1: A.** Five named regions on a table (`toolbarStart`, `toolbarEnd`, `aboveContent`, `belowContent`, `footer`), each a node array serialised as page content is. Additive.
+- **D3: A.** `persistColumnsUsing(Closure $load, Closure $save)`, opt in, with storage left to the host. ADR-0025 is amended when this is built.
+- **D4: A.** A `shortcut()` flag on `SavedView`, drawn as a bar of links above the content.
+- **D5: A.** Attribute bags on the table, its toolbar and its pagination, under ADR-0085's rules.
+
+No sub-question was left open.
+
 ## Round two
 
 ### D2. A filter drawn outside the table node, bound to its filter state
@@ -81,6 +92,14 @@ Should a filter be drawable in a region outside the table node (the trial consum
 - **C. Refuse, and keep filters inside the table, `AboveContent` being the nearest shape.** Trade-off: the trial consumer's state choice stays a navigation link (which, as app context rather than a filter, it already is on the Oriel page).
 
 Recommendation: **A** after D1. If D1 is refused, this round restates B and C only.
+
+**Restated after round one (2026-10-26).** D1 A gives a table five regions of its own, so a filter can now leave the filter panel without leaving the table node. The options become:
+
+- **A. `placement()` naming a page-level region, outside the table node** (M). The filter's control sits anywhere on the page and writes the table's filter state. Trade-off: the first table state written from outside the table node, so the renderer needs a state channel between a page region and a table.
+- **B. `placement()` naming one of the table's own D1 regions** (S). For example, a filter drawn in `toolbarStart` or `aboveContent`, inside the table node, so it shares the table's state and its deferred Apply with no new channel. Trade-off: a filter cannot sit beside the page heading, outside the table's box.
+- **C. Refuse.** Filters stay in the filter layouts, and D1's regions take host nodes only. Trade-off: a filter bar in the toolbar has to be rebuilt as a host node writing the query string.
+
+Recommendation, revised from A to **B**. The one placement the trial consumer needs outside the table, its state choice beside the H1, is app context rather than a filter. The Oriel page already draws it as a link selector in the page content, so no the consumer filter has to leave the table node. B covers placing a filter in the toolbar, which round one's regions now make the common case, at S with no cross-node state.
 
 ## Consequences
 
