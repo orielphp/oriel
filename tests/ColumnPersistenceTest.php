@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -56,6 +57,19 @@ class CpPlainPage extends Page
     }
 }
 
+class CpRegionPage extends Page
+{
+    protected function content(): array
+    {
+        return [Region::make('crew')];
+    }
+
+    protected function regions(): array
+    {
+        return ['crew' => fn (): array => [cpTable()->queryStringIdentifier('crew')]];
+    }
+}
+
 class CpTwinPage extends Page
 {
     protected function content(): array
@@ -70,6 +84,7 @@ beforeEach(function (): void {
 
     Page::route('cp', CpPage::class)->name('cp');
     Page::route('cp-twin', CpTwinPage::class);
+    Page::route('cp-region', CpRegionPage::class);
     Route::get('cp-plain', CpPlainPage::class);
 });
 
@@ -132,4 +147,17 @@ it('refuses persistColumnsUsing() on a table with no column manager', function (
         ->records([]);
 
     expect(fn () => $table->toNode())->toThrow(InvalidArgumentException::class, 'has no column manager');
+});
+
+it('names a region table\'s endpoint by its region, and saves through it but not through the page\'s content', function (): void {
+    $page = $this->get('/cp-region', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json();
+
+    expect($page['props']['regions']['crew'][0]['props']['columnManager']['persist']['url'])->toBe('/cp-region/'.Page::COLUMNS_SEGMENT.'/members/crew');
+
+    $posted = ['columns' => ['order' => ['plan', 'name', 'email'], 'hidden' => []]];
+
+    $this->postJson('/cp-region/'.Page::COLUMNS_SEGMENT.'/members', $posted)->assertNotFound();
+    $this->postJson('/cp-region/'.Page::COLUMNS_SEGMENT.'/members/crew', $posted)->assertNoContent();
+
+    expect(CpStore::$saved)->toBe([['order' => ['plan', 'name', 'email'], 'hidden' => []]]);
 });

@@ -154,7 +154,7 @@ trait HasColumnManager
         }
 
         if ($this->columnPersistenceUrl === null) {
-            throw new LogicException(sprintf('The table "%s" calls persistColumnsUsing(), and no page endpoint serves it: register its page with Page::route(), or its resource with Resource::routes(), which add the columns endpoint.', $this->id));
+            throw new LogicException(sprintf('The table "%s" calls persistColumnsUsing(), and no page endpoint serves it: register its page with Page::route(), or its resource with Resource::routes(), whose list page gets the columns endpoint. A relation manager\'s table and a resource\'s create, edit and view pages have none, so a table there keeps the reader\'s browser storage: drop persistColumnsUsing() from it.', $this->id));
         }
 
         $request = request();
