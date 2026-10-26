@@ -313,6 +313,46 @@ class Action extends Component
         return $this->recordConditionsHold($record);
     }
 
+    /**
+     * A row action whose url() closure reads `$record`, as v5's url(Closure) does: its table
+     * resolves it for each row onto the row's `_actionUrls`, by this action's key, and the node
+     * carries no url. A `{key}` template stays one string the renderer fills.
+     *
+     * @internal
+     */
+    public function resolvesUrlPerRow(): bool
+    {
+        $url = $this->propValue('url');
+
+        return $this->isMarkedPerRow() && $this->record === null && $url instanceof Closure && self::asksForRecord($url);
+    }
+
+    /** @internal */
+    public function urlForRecord(mixed $record): string
+    {
+        $url = $this->evaluate($this->propValue('url'), ['record' => $record]);
+
+        if (! is_string($url)) {
+            throw new InvalidArgumentException(sprintf('The url() closure of the action "%s" resolved to %s. It is asked for the url while the page draws, not run on click, so return the url as a string and do the work in the route it names.', $this->reactiveScopeLabel(), get_debug_type($url)));
+        }
+
+        PlaceholderScope::Row->assert($url);
+
+        return $url;
+    }
+
+    /** @return array<string, mixed> */
+    protected function resolvableProps(): array
+    {
+        $props = parent::resolvableProps();
+
+        if ($this->resolvesUrlPerRow()) {
+            unset($props['url']);
+        }
+
+        return $props;
+    }
+
     /** Refused: iconButton() is the icon-only action, with its label kept as the accessible name. */
     public function hiddenLabel(bool|Closure $condition = true): static
     {

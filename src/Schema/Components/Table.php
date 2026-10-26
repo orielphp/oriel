@@ -143,7 +143,7 @@ final class Table extends Component implements DefersLoading
      *
      * @var list<string>
      */
-    public const array RESERVED_ROW_KEYS = ['_key', '_url', '_selectable', '_class', '_hiddenActions', '_label'];
+    public const array RESERVED_ROW_KEYS = ['_key', '_url', '_selectable', '_class', '_hiddenActions', '_actionUrls', '_label'];
 
     /** See resolvePage(). */
     private const int MAX_PAGE = 1_000_000_000;
@@ -1383,7 +1383,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($this->resolveArrayState($record, $key), $record);
         }
 
-        return $this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record);
+        return $this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record), $record, $rowKey);
     }
 
     /**
@@ -1477,6 +1477,54 @@ final class Table extends Component implements DefersLoading
         }
 
         return $hidden;
+    }
+
+    /**
+     * The urls of the row actions that resolve theirs per row, by key, leaving out an action the
+     * row hides. Only a row that resolves one carries it. A `{key}` the url carries is filled here,
+     * since the row key is in hand.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function withActionUrls(array $row, mixed $record, string $rowKey): array
+    {
+        $urls = $this->recordActionUrls($this->recordActions, $record, $rowKey);
+
+        if ($urls !== []) {
+            $row['_actionUrls'] = $urls;
+        }
+
+        return $row;
+    }
+
+    /**
+     * @param  array<Action|ActionGroup|Component>  $actions
+     * @return array<string, string>
+     */
+    private function recordActionUrls(array $actions, mixed $record, string $rowKey): array
+    {
+        $urls = [];
+
+        foreach ($actions as $action) {
+            if (! ($action instanceof Action || $action instanceof ActionGroup) || ! $action->isVisible() || ! $action->isVisibleForRecord($record)) {
+                continue;
+            }
+
+            if ($action instanceof ActionGroup) {
+                $urls = [...$urls, ...$this->recordActionUrls($action->componentChildren(), $record, $rowKey)];
+
+                continue;
+            }
+
+            $key = $action->keyValue();
+
+            if ($action->resolvesUrlPerRow() && $key !== null) {
+                $urls[$key] = str_replace('{key}', self::encodeRowKey($rowKey), $action->urlForRecord($record));
+            }
+        }
+
+        return $urls;
     }
 
     /**
@@ -2112,7 +2160,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($this->resolveRecordState($model, $key), $model);
         }
 
-        return $this->withRecordLabel($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model);
+        return $this->withRecordLabel($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model, $rowKey), $model);
     }
 
     /**

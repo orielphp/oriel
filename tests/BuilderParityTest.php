@@ -232,6 +232,21 @@ function softDeleteMembersTable(): Table
         ->selectable();
 }
 
+/** A row action whose url() closure reads the record, resolved per row onto `_actionUrls`. */
+function recordUrlMethodsTable(): Table
+{
+    return Table::make('methods')
+        ->columns([TextColumn::make('name')->label('Name')])
+        ->records([
+            ['_key' => '1', 'name' => 'Card', 'slug' => 'card-x1'],
+            ['_key' => '2', 'name' => 'Invoice', 'slug' => 'invoice-y2'],
+        ])
+        ->recordActions([
+            Action::make('Edit')->url(static fn (array $record): string => '/payment-methods/'.$record['slug'].'/edit'),
+            Action::make('View')->url('/payment-methods/{key}'),
+        ]);
+}
+
 /**
  * One builder per fixture, keyed by path relative to fixtures/.
  * The coverage guard below fails when a fixture has no entry here.
@@ -1740,6 +1755,7 @@ function fixtureBuilders(): array
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
         'nodes/table-soft-delete.json' => fn (): Component => softDeleteMembersTable(),
+        'nodes/table-record-action-record-url.json' => fn (): Component => recordUrlMethodsTable(),
         // A bulk form modal that prefills from the selection. No new prop: modal.prefill is the
         // ordinary marker, and what makes it selection-aware is that the node is a bulk-action, so
         // the client appends the selection envelope to the GET.
