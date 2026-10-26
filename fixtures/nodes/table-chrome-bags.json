@@ -1,0 +1,57 @@
+{
+    "props": {
+        "columns": [
+            {
+                "key": "name",
+                "label": "Member",
+                "searchable": true
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "extraAttributes": {
+            "class": "members-table",
+            "data-testid": "members-table"
+        },
+        "extraPaginationAttributes": {
+            "data-testid": "members-pagination"
+        },
+        "extraToolbarAttributes": {
+            "data-testid": "members-toolbar"
+        },
+        "id": "chrome-bags",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 1
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace"
+            }
+        ],
+        "search": {
+            "enabled": true
+        },
+        "translations": {
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyReset": "Reset",
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "search": "Search"
+        }
+    },
+    "type": "table"
+}
