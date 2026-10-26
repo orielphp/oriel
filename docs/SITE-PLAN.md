@@ -343,8 +343,19 @@ The 2026-10-19 adversarial accuracy pass verified each of these against the sour
 - `widgets/charts`: pie, doughnut and polarArea get one backgroundColor string per dataset, so every slice draws in the same colour. **Fixed, and an author's backgroundColor now wins (renderer db7d749, docs d51ec6d).**
 - `widgets/stats`: Stat::iconPosition() (from HasTextIcon) serializes iconPosition, but OrielStat declares no such prop and always draws the icon in the top corner. **Fixed: `Stat::iconPosition()` throws at the call, naming `descriptionIcon()`, since v5's Stat has no `iconPosition()`.**
 
+## Filed by the consumer trial
+
+Gaps the one-page consumer trial found (`docs/consumer-trial.md`, ADR-0149), each sized and not built. The key tiebreaker direction was built in the spike itself.
+
+- `tables/actions`: A row action's URL is a `{key}` template or a closure over the key, so a route bound to another attribute (the trial consumer's slug-bound edit route) cannot be addressed without making that attribute the record key, which also changes selection and the wire's `_key`. v5's `url()` takes a closure over the row's record. **S.**
+- `pages/routing`: `Page::route()` registers the page class as a string action, so a legacy route group with a `namespace` prefixes it and the route fails to register; the trial consumer needed a leading backslash. Registering `[$page, '__invoke']` makes it namespace proof. **XS.**
+- `introduction/getting-started`: Oriel's interface strings exist only under `en`, so a host whose locales are region qualified (`en_GB`) resolves none of them and the loud-miss guard throws, and a host that reads translations from a package path cannot fix it by publishing. Resolving `oriel::` strings through the locale's language when the full locale misses closes it; the consumer trial carries the same fallback in its Inertia middleware. **XS.**
+- `pages/reactive-forms`: The reactive endpoint is a read served over POST, so a host that authorizes by HTTP verb (the trial consumer's `VerbAuthorizer` maps POST to `create`) asks the wrong permission of it: a role that may create but not view could read every row through it, and a view-only role is refused a re-evaluation. The consumer trial guards the page itself; Oriel could expose the endpoint's nature (a route name or default a host can key on) so a verb-based authorizer can treat it as a read. **S.**
+- `tables/filters`: A relationship `SelectFilter`'s options read the related model's own query, narrowed only by `modifyRelationshipQueryUsing()`, as v5's do, so a host whose tenancy is a repository condition rather than a global scope must restate the account there. Say so on the page. **XS.**
+- Renderer: two literal rem sizes in the vendored components (`text-[0.8rem]` on the small button, `text-[0.625rem]` on a badge) escape a host's theme, so on a host with a 10px root (Bootstrap 3) the small button's text draws at 8px. **XS.**
+
 ## Candidates
 
 Ideas recorded for a decision, not built. Each says what decides it.
 
-- `forms/file-upload`: A core `Upload::claim()` variant that chooses the target name, so a deferred claim needs no second write (today `claim()` stores the file under a random forty character name, so a host that wants its own name moves the file a second time after claiming it). **Candidate: decided by the consumer trial.**
+- `forms/file-upload`: A core `Upload::claim()` variant that chooses the target name, so a deferred claim needs no second write (today `claim()` stores the file under a random forty character name, so a host that wants its own name moves the file a second time after claiming it). **Candidate: decided by the consumer trial.** Not decided by the 2026-10-26 spike, whose page has no upload.
