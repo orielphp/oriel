@@ -41,6 +41,10 @@ return [
 ];
 ```
 
+## Locales with a region
+
+A locale with a region, such as `en_GB` or `pt-BR`, reads Oriel's files for its language (`en`, `pt`) when it has none of its own, even when your fallback locale carries a region too. Laravel does not fall back from a region to its language, so without this an application running under `en_GB` would find no Oriel strings at all. The fallback works per group and applies to Oriel's strings only. A group you publish under the full locale, such as `lang/vendor/oriel/en_GB/tables.php`, is read instead of the language's file, so it must carry every key the group needs.
+
 ## Finding the keys
 
 A key is the group's file name and the key inside it, under the `oriel` namespace: `oriel::tables.per_page` is the `per_page` key in `tables.php`. The published English files are the list of every key and its default. Each group covers one area.
