@@ -57,6 +57,7 @@ trait CanSortRecords
      *     ->defaultSort('read_at', 'asc')                              // Filament's own shape
      *     ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])   // a composite order
      *     ->defaultSort(SortExpression::column('read_at')->nullsFirst())
+     *     ->defaultSort(['updated_at' => 'desc', 'id' => 'asc'])        // the key's own direction
      *
      * A map, since a column cannot be ordered twice; an expression carries its own column and
      * mixes with pairs: `->defaultSort([SortExpression::column('read_at')->nullsFirst(),

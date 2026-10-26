@@ -202,6 +202,21 @@ To keep a base order as a tiebreaker under the reader's sort, declare it in `def
 
 Behind every order the table adds the model's primary key, in the same direction as the primary sort. You never write it. It matters at a page boundary: an order where two rows can be equal leaves those rows in whatever sequence the database returns, which can differ between queries, so a reader paging through `name asc` could see one of two rows named Ada twice and the other never. The key makes the order total, so every page agrees with the next. The table skips the key when your own order already reaches it, so `defaultSort('id', 'desc')` orders by `id` once.
 
+To break ties by the key in a direction of your own, name the key as a tiebreaker in the map form. It is the one tiebreaker that needs no declared column, because the table orders by it anyway; as the primary sort it still needs one. This orders the newest first and the rows saved in the same second by ascending key, which is how a list that always breaks ties upward reads:
+
+```php
+use App\Models\Product;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('payment-methods')
+    ->query(Product::query())
+    ->columns([
+        TextColumn::make('updated_at')->since()->sortable(),
+    ])
+    ->defaultSort(['updated_at' => 'desc', 'id' => 'asc'])
+```
+
 `defaultKeySort(false)` turns it off, which a model with no primary key needs.
 
 ```php

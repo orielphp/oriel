@@ -156,6 +156,37 @@ it('keeps a declared secondary as the tiebreaker under a clicked sort', function
     expect(orderedKeys($table(), Request::create('/rows', 'GET', ['sort' => 'name'])))->toBe([3, 1, 2]);
 });
 
+it('admits the table\'s own key as a declared tiebreaker, in the direction it states', function () {
+    // The key tiebreaker follows the primary's direction, as v5's does, so a descending primary
+    // breaks its ties by the key descending. A consumer whose list breaks ties by the key ascending
+    // under any primary (the trial consumer's ListTable, `uniqueColumn()`) states it as a declared member:
+    // the key is no unseen order, it is the row's identity, which the table already orders by.
+    $table = fn (array $order): Table => Table::make('rows')
+        ->query(OrderedRow::query())
+        ->columns([TextColumn::make('grouping')->sortable()])
+        ->defaultSort($order);
+
+    // The a rows (2, 3) tie on grouping: the implicit key tiebreaker follows `desc`...
+    expect(orderedKeys($table(['grouping' => 'desc'])))->toBe([1, 3, 2])
+        // ...and the declared one orders them by the key ascending.
+        ->and(orderedKeys($table(['grouping' => 'desc', 'id' => 'asc'])))->toBe([1, 2, 3])
+        ->and(orderedKeys($table(['grouping' => 'desc', 'id' => 'asc']), Request::create('/rows', 'GET', ['sort' => '-grouping'])))->toBe([1, 2, 3]);
+
+    // Only the key: any other undeclared tiebreaker is still refused.
+    expect(fn (): array => orderedKeys($table(['grouping' => 'desc', 'name' => 'asc'])))
+        ->toThrow(InvalidArgumentException::class, 'The default sort column "name" is not a declared column.');
+});
+
+it('still refuses the key as the PRIMARY default sort when it is not a declared column', function () {
+    // A primary is what the reader is told the rows are ordered by, so it stays a column they see.
+    expect(fn (): array => orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('grouping')->sortable()])
+            ->defaultSort(['id' => 'asc', 'grouping' => 'desc']),
+    ))->toThrow(InvalidArgumentException::class, 'The default sort column "id" is not a declared column.');
+});
+
 it('serializes only the primary sort, so a secondary never becomes user state', function () {
     app()->instance('request', new Request);
 

@@ -264,8 +264,16 @@ final class Table extends Component implements DefersLoading
         }
 
         // Every declared pair: a tiebreaker on an undeclared column would order by something
-        // unseen and reach SQL as a plain identifier.
-        foreach ($this->declaredSortColumns() as $column) {
+        // unseen and reach SQL as a plain identifier. The one exception is the query model's key
+        // as a tiebreaker, which the key sort orders by anyway, so stating it only chooses its
+        // direction.
+        $key = $this->query?->getModel()->getKeyName();
+
+        foreach ($this->declaredSortColumns() as $position => $column) {
+            if ($position > 0 && $column === $key) {
+                continue;
+            }
+
             if (! $this->hasColumn($column)) {
                 throw new InvalidArgumentException(sprintf('The default sort column "%s" is not a declared column.', $column));
             }
