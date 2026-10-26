@@ -101,3 +101,11 @@ D4 kept column visibility and order out of the URL and persisted them to the rea
 **The reconciliation is this record's own, reused rather than rewritten.** `applyViewColumns()` runs the same sanitize-on-load walk `hydrate()` does, so a view naming a column that no longer exists drops that key exactly as a stale stored order does. The drift half of the new feature cost nothing because this record had already paid for it.
 
 **One weakness of the localStorage half is relieved as a side effect, and is worth naming.** The storage key is a hash of the page path, the table's wire id AND its column key set, so adding a column to a table silently orphans every reader's stored preferences. A view is stable against that, because it is keyed by its own identity.
+
+## Amendment (2026-10-26, ADR-0150 D3): the server half, opt in
+
+D4 kept column visibility and order in the reader's `localStorage` and refused server persistence twice for want of a consumer. The trial consumer is one: its readers' column settings live on the server per area. ADR-0150 elected D3 A, and it is built.
+
+**What ships.** `persistColumnsUsing(Closure $load, Closure $save)` on the table. `$load` answers the stored `{order, hidden}` or null; `$save` receives the new state as `$columns`; both receive `$viewer` and `$request`. Storage is the host's, a session included, which is how `persistColumnsInSession()` is served. The renderer posts each new state to a columns endpoint `Page::route()` and `Resource::routes()` register, and hydrates from the loaded state instead of `localStorage`, which it then neither reads nor writes.
+
+**What stays.** `localStorage` remains the zero-setup default, and D4's reasons stand: column state never enters the URL. The bound is the one saved views use (`boundColumnState()`), so an unknown key is dropped and a hidden key the reader cannot toggle is dropped, on save and on load alike, and the sanitize-on-hydrate walk this record built reconciles the rest. A saved view carrying columns still wins for its navigation and writes through, now to the host when the table persists.
