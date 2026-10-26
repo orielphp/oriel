@@ -125,6 +125,7 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 - [The 1.0 gap read](gap-to-one.md) (every `missing` and `partial` row binned and sized, clustered by mechanism, with a proposed 1.0 sequence; guarded against drifting from the inventory)
 - [The rejection re-examination](parity-reexamination.md) (every `rejected` row sorted into constrained, policy choice, or wrong-or-stale, with a path to parity for the revisitable ones)
 - [The consumer audit](consumer-trial.md) (the parity inventory read against a live consumer application, dated and correctable)
+- [The consumer trial](consumer-trial.md) (one list page built across the substrate wall inside that application, its mapping and gap ledger)
 - [Security audit](security-audit.md) (the threat model, the per-surface findings, and the postures held by design, dated and correctable)
 - [Oriel 1.0 release notes](releases/1.0.md) (what 1.0 ships by domain, what it promises and what it does not)
 - [The 1.0 tag gate](releases/tag-gate.md) (the checklist the maintainer walks to push, verify and tag the release)
