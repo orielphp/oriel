@@ -1,7 +1,7 @@
 # ADR-0150: Table regions and placement
 
 Date: 2026-10-26
-Status: round one elected 2026-10-26 (D1 A, D3 A, D4 A, D5 A); round two (D2) put to the maintainer. A DECIDE record under the checkpoint protocol (ADR-0016 amendment of 2026-07-17). Nothing in it is built yet.
+Status: accepted 2026-10-26, both rounds elected (D1 A, D3 A, D4 A, D5 A; D2 B). A DECIDE record under the checkpoint protocol (ADR-0016 amendment of 2026-07-17). Nothing in it is built yet.
 
 ## Context
 
@@ -100,6 +100,12 @@ Recommendation: **A** after D1. If D1 is refused, this round restates B and C on
 - **C. Refuse.** Filters stay in the filter layouts, and D1's regions take host nodes only. Trade-off: a filter bar in the toolbar has to be rebuilt as a host node writing the query string.
 
 Recommendation, revised from A to **B**. The one placement the trial consumer needs outside the table, its state choice beside the H1, is app context rather than a filter. The Oriel page already draws it as a link selector in the page content, so no the consumer filter has to leave the table node. B covers placing a filter in the toolbar, which round one's regions now make the common case, at S with no cross-node state.
+
+## Round two verdict (2026-10-26)
+
+- **D2: B.** A filter's `placement()` names one of the table's own D1 regions. The filter is drawn inside the table node, shares the table's filter state and deferred Apply, and needs no state channel from outside the table. A page-level placement (A) is not built. If a consumer later needs a filter outside the table's box, A is the shape to revisit.
+
+The checkpoint is closed. The elected build is sized at about M overall: D1 S to M, D2 S after D1, D3 S, D4 S, D5 XS. D1 comes first, since D2 and D4's bar both draw into its regions.
 
 ## Consequences
 
