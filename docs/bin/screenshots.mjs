@@ -1803,6 +1803,26 @@ const shots = [
         },
     },
     {
+        file: 'advanced/saved-views/shortcuts',
+        path: '/oriel-table-regions?view=admins',
+        target: (page) => page.locator('[data-slot="table-saved-view-shortcuts"]'),
+    },
+    {
+        file: 'tables/regions/overview',
+        path: '/oriel-table-regions',
+        target: (page) => page.locator('[data-testid="crew-table"]'),
+    },
+    {
+        file: 'tables/regions/toolbar',
+        path: '/oriel-table-regions',
+        target: (page) => page.locator('[data-slot="table-toolbar"]'),
+    },
+    {
+        file: 'tables/regions/placed-filter',
+        path: '/oriel-table-regions',
+        target: (page) => page.locator('[data-region="toolbar-start"]'),
+    },
+    {
         file: 'advanced/saved-views/picker',
         path: '/oriel-users?sort=name&as=owner@example.com',
         anchor: firstTable,

@@ -57,7 +57,7 @@ A renderer ignores what it does not recognise, and for a few names that silence 
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 43 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 44 names.
 
 Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the seven table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls` and `_label`), since the cell would overwrite the row's own value.
 
@@ -104,6 +104,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `X-Oriel-Loaded` | request header | The deferred nodes the renderer has loaded. |
 | `_oriel/reactive` | URL path segment | The page's re-evaluation endpoint. |
 | `_oriel/options` | URL path segment | The page's options endpoint, which answers an async select or filter's search. |
+| `_oriel/columns` | URL path segment | The page's columns endpoint, which a table's persisted column state is posted to. |
 | `__key` | repeater item state | The item's record key. |
 | `data` | builder item state | A block's own fields, beside its `type`. |
 
@@ -118,6 +119,10 @@ The renderer sends a request to a URL on another origin (an options URL, an uplo
 ## Changelog
 
 Newest first.
+
+### Table regions, placed filters, view shortcuts, kept columns and chrome bags (protocol 1, additive)
+
+A table node may carry five named slots, `toolbar-start`, `toolbar-end`, `above-content`, `below-content` and `footer`, each a node list a renderer draws in that place. A filter may carry `placement`, one of those slot names, and is then drawn there instead of in the filter layout. A saved view may carry `shortcut: true`. The table's `columnManager` object may carry `persist`, holding the `url` a renderer posts `{columns: {order, hidden}}` to after each change and the `state` to draw with in place of the browser's own. The table may carry three attribute bags, `extraAttributes`, `extraToolbarAttributes` and `extraPaginationAttributes`. One reserved name is added.
 
 ### Per-row action urls (protocol 1, additive)
 

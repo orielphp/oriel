@@ -1,6 +1,6 @@
 ---
 title: "Extra attributes"
-description: "Add your own HTML attributes to the elements Oriel draws: the setters for actions, modals, fields, entries and table columns, replacing and merging, collisions, what is refused, and keeping attribute names safe."
+description: "Add your own HTML attributes to the elements Oriel draws: the setters for actions, modals, fields, entries, tables and table columns, replacing and merging, collisions, what is refused, and keeping attribute names safe."
 ---
 
 Extra attributes put your own HTML attributes onto the elements Oriel draws. Reach for them when a component is right but the markup needs one more hook: a test id, an analytics marker, a `data-` attribute your own JavaScript reads.
@@ -31,8 +31,11 @@ Each setter names a different element, so one component can carry several bags. 
 | `extraHeaderAttributes()` | a heading cell | `ColumnGroup` for its group heading, and every column for its own heading |
 | `extraCellAttributes()` | a body cell | every column |
 | `extraRecordLinkAttributes()` | the anchor that opens a record | `Table` |
+| `extraAttributes()` | the table's outer element | `Table` |
+| `extraToolbarAttributes()` | the toolbar row | `Table` |
+| `extraPaginationAttributes()` | the pagination bar | `Table` |
 
-Components other than actions have no bag on the element itself. Use the wrapper setter of the surface you are on.
+Components other than actions and tables have no bag on the element itself. Use the wrapper setter of the surface you are on.
 
 ## Adding attributes to an action
 
@@ -134,7 +137,24 @@ Table::make('people')
     ->records([['_key' => '1', 'name' => 'Ada', 'avatar' => '/ada.png']]);
 ```
 
-Table bags resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException`. A table of layout columns draws no heading row and no table cell, so its columns refuse the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, at the call for an array and when the table serializes for a closure's result, because the anchor's address is `recordUrl()`.
+The table's own `extraAttributes()` lands on its outer element, `extraToolbarAttributes()` on the toolbar row and `extraPaginationAttributes()` on the pagination bar, so you can tell one table apart from another on the same page.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('crew')
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(),
+    ])
+    ->extraAttributes(['data-testid' => 'crew-table'])
+    ->extraToolbarAttributes(['data-testid' => 'crew-toolbar'])
+    ->extraPaginationAttributes(['data-testid' => 'crew-pagination'])
+    ->records([['_key' => '1', 'name' => 'Ada']]);
+```
+
+Table bags resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException`. A table of layout columns draws no heading row and no table cell, so its columns refuse the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, at the call for an array and when the table serializes for a closure's result, because the anchor's address is `recordUrl()`. A table with `paginated(false)` draws no pagination bar, so `extraPaginationAttributes()` throws there.
 
 ## Replacing and merging
 
@@ -186,12 +206,12 @@ A `role` you overwrite is one the component relied on, and nothing reports it. T
 A few shapes throw an `InvalidArgumentException` when you build the schema or when it serializes.
 
 - A name that cannot be an attribute. `extraAttributes(['data-flag'])` is a list, so its key is the integer `0`. Write `['data-flag' => true]`. A name with whitespace or one of `" ' > / =` is refused, and so is a key Vue reads as a prop and not an attribute: `ref`, `key`, `innerHTML`, `textContent`, `outerHTML`, `className`, `modelValue` and anything starting with `onVnode`.
-- A bag with nothing to land on: a modal bag on an action that opens no modal, a trigger bag on an action group that `dropdown(false)` flattens into its parent, a trigger or control bag on a picker that draws no such element, and a header or cell bag on a column of a layout table.
-- A closure that asks for the record, on the column, input, image and record link bags.
+- A bag with nothing to land on: a pagination bag on a table with `paginated(false)`, a modal bag on an action that opens no modal, a trigger bag on an action group that `dropdown(false)` flattens into its parent, a trigger or control bag on a picker that draws no such element, and a header or cell bag on a column of a layout table.
+- A closure that asks for the record, on the column, input, image, record link, table, toolbar and pagination bags.
 
 `modalClickThrough()` removes the backdrop, so an `extraModalOverlayAttributes()` bag beside it lands on nothing and is not refused.
 
-Only actions and action groups carry a base `extraAttributes()`. Use a wrapper setter on anything else.
+Only actions, action groups and tables carry a base `extraAttributes()`. Use a wrapper setter on anything else.
 
 ## Keeping attribute names safe
 
@@ -214,7 +234,7 @@ Here the name is a literal and only the value comes from data. Never compute a n
 
 Every setter takes `array|Closure $attributes` and `bool $merge = false`, and returns the component.
 
-- `extraAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the trigger button of an `Action` or `ActionGroup`.
+- `extraAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the trigger button of an `Action` or `ActionGroup`, or on a `Table`'s outer element.
 - `extraModalWindowAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the modal card of an action that opens a modal.
 - `extraModalOverlayAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the modal backdrop.
 - `extraFieldWrapperAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the frame around a field or a `FusedGroup`.
@@ -225,3 +245,5 @@ Every setter takes `array|Closure $attributes` and `bool $merge = false`, and re
 - `extraHeaderAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a column's or column group's heading cell.
 - `extraCellAttributes(array|Closure $attributes, bool $merge = false)` Attributes on every body cell of a column.
 - `extraRecordLinkAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the anchor that opens a record. An `href` key throws.
+- `extraToolbarAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a table's toolbar row.
+- `extraPaginationAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a table's pagination bar.
