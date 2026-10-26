@@ -57,6 +57,8 @@
         "translations": {
             "columnManager": "Columns",
             "columnManagerReset": "Reset to default",
+            "columnsSaveFailed": "Could not save your column layout. It applies until you leave the page.",
+            "editExpired": "Your session has expired. Reload the page and try again.",
             "filtersApply": "Apply",
             "paginationMore": "More pages",
             "paginationNext": "Next page",
