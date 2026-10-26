@@ -6,12 +6,14 @@ namespace Oriel\Oriel;
 
 use Faker\Generator;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Translation\Loader;
 use Inertia\Inertia;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Results\UpdatedOption;
 use Oriel\Oriel\Schema\ComponentConfiguration;
+use Oriel\Oriel\Translation\LanguageFallbackLoader;
 use Oriel\Oriel\Uploads\PruneUploadsCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -27,6 +29,10 @@ class OrielServiceProvider extends PackageServiceProvider
     public function packageRegistered(): void
     {
         $this->registerComponentConfiguration();
+
+        // A package registers before the application's providers, so this wraps the loader before
+        // any of them resolves the translator.
+        $this->app->extend('translation.loader', static fn (Loader $loader): Loader => new LanguageFallbackLoader($loader));
 
         if (! class_exists(Generator::class)) {
             return;
