@@ -31,6 +31,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasArguments;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumnManager;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasContentGrid;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasContentRegions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEditableColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEmptyState;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilterLayout;
@@ -110,6 +111,7 @@ final class Table extends Component implements DefersLoading
     use HasColumnManager;
     use HasColumns;
     use HasContentGrid;
+    use HasContentRegions;
     use HasEditableColumns;
     use HasEmptyState;
     use HasFilterLayout;
@@ -2214,13 +2216,13 @@ final class Table extends Component implements DefersLoading
 
     /**
      * Actions live in props rather than children, so the page's reactive-action search is handed
-     * them here.
+     * them here, beside the regions' nodes.
      *
      * @return list<Component>
      */
     public function actionSearchChildren(): array
     {
-        return [...$this->recordActions, ...$this->toolbarActions, ...$this->headerActions, ...$this->emptyStateActions];
+        return [...$this->recordActions, ...$this->toolbarActions, ...$this->headerActions, ...$this->emptyStateActions, ...$this->slotComponents()];
     }
 
     /**

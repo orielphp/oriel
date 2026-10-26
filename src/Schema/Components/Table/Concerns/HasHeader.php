@@ -72,7 +72,7 @@ trait HasHeader
     }
 
     /** Recurses through groups, where a bulk action can hide. */
-    private function assertNotBulk(Action|ActionGroup $action): void
+    private function assertNotBulk(Action|ActionGroup $action, string $region = 'the header region'): void
     {
         $isBulk = $action instanceof BulkAction
             || ($action instanceof ActionGroup && $action->containsBulkAction());
@@ -81,7 +81,7 @@ trait HasHeader
             return;
         }
 
-        throw new InvalidArgumentException('A bulk action cannot go in the header region: it is REVEALED by a selection, and the header region is chrome that is always visible. Put it in toolbarActions(), or, if the header is where it has to read, use a plain Action with accessSelectedRecords().');
+        throw new InvalidArgumentException(sprintf('A bulk action cannot go in %s: it is REVEALED by a selection, and %1$s is chrome that is always visible. Put it in toolbarActions(), or, if %1$s is where it has to read, use a plain Action with accessSelectedRecords().', $region));
     }
 
     /**

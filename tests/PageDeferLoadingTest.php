@@ -141,6 +141,15 @@ function deferLoadingQueries(Closure $run): array
 // The table: withheld on a full response, filled on a partial that names it.
 // ---------------------------------------------------------------------------
 
+it('draws a withheld table\'s regions on the full response, as its toolbar is', function (): void {
+    $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable()->toolbarEnd([Text::make('Exported nightly')])]);
+
+    $node = deferLoadingInvoke($page, inertiaRequest('/'))['props']['envelope']['schema']['children'][0];
+
+    expect($node['props']['withheld'])->toBe('load')
+        ->and($node['slots']['toolbar-end'][0]['props']['content'])->toBe('Exported nightly');
+});
+
 it('withholds a deferred table on a full response and runs none of its query', function (): void {
     $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable()]);
     $body = null;
