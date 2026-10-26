@@ -18,7 +18,7 @@ Status: accepted (2026-10-26). Gate 2 of the 1.0 readiness read (ADR-0125). The 
 
 ## The compatibility probe
 
-The trial consumer boots and its picked module's tests pass under PHP 8.5.12, with one vendor deprecation (`ReflectionProperty::setAccessible()` in vendor-api). The live check then found what the module's tests did not reach: signing in throws under 8.5, because the first-party `trialconsumer/platform` `size_formatter()` casts `-INF` to `int`. Adding Oriel also moves the trial consumer's openspout from v4 to v5, which its exports call directly. Neither is a defect of Oriel or of the spike; both are costs of adoption that the audit's table did not show.
+The trial consumer boots and its picked module's tests pass under PHP 8.5.12, with one vendor deprecation (`ReflectionProperty::setAccessible()` in vendor-api). The live check then found what the module's tests did not reach: signing in throws under 8.5, because the first-party `trialconsumer/platform` `size_formatter()` casts `-INF` to `int`. Adding Oriel also moves the trial consumer's openspout from v4 to v5, which its exports call directly, and the move breaks them: 10 of the Exports suite's 30 tests error on openspout v5 refusing `setCreator()`. The spike branch carries that regression unfixed. Neither is a defect of Oriel or of the spike; both are costs of adoption that the audit's table did not show.
 
 ## The mapping, in summary
 
