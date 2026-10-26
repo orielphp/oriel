@@ -205,8 +205,22 @@ abstract class Page
         return $name === null ? $routes : $routes->name($name);
     }
 
+    /**
+     * v5's canAccess(): whether the reader may read this page. Asked before anything builds, on
+     * the page's GET and on both endpoints route() registers, as v5 asks it on mount and on every
+     * Livewire request: a re-evaluation re-renders the page's content over POST, so it is
+     * authorized as the read it is, whatever a host's verb-based authorizer makes of a POST. True
+     * by default, leaving the host's middleware to decide.
+     */
+    public static function canAccess(): bool
+    {
+        return true;
+    }
+
     public function __invoke(Request $request): Response
     {
+        abort_unless(static::canAccess(), 403);
+
         $this->requestInstance = $request;
 
         $component = config('oriel.inertia.page_component', 'OrielPage');
@@ -551,6 +565,8 @@ abstract class Page
      */
     public function searchOptions(Request $request): JsonResponse
     {
+        abort_unless(static::canAccess(), 403);
+
         $this->requestInstance = $request;
 
         $field = $request->route(self::OPTIONS_FIELD);

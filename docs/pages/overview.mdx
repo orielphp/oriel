@@ -67,6 +67,25 @@ A page registered with a plain `Route::get()` works until it holds a reactive fo
 
 A page also checks the routes its forms validate against. A `live()` field, a [wizard](/schemas/wizard) that checks its steps, and an action with `steps()` each send a Precognition request to the route their form or action submits to. When that route is one of yours and runs no `HandlePrecognitiveRequests` middleware, the page refuses to build with a `LogicException` naming the route, because the request would run your controller as a submission. A route whose controller answers Precognition requests itself says so with `withoutMiddleware(HandlePrecognitiveRequests::class)`.
 
+## Authorizing the page
+
+Override the static `canAccess()` to decide who may read the page. The page asks it before it builds anything, on its own `GET` and on both endpoints `Page::route()` registers, and answers 403 when it returns `false`. The reactive endpoint re-renders the page's content over `POST`, so an authorizer that names the ability after the HTTP verb would ask for a write there. `canAccess()` asks for the read on every request instead, so a reader who may create but not view cannot read the page through a re-evaluation. It returns `true` by default, which leaves the decision to your route middleware.
+
+```php app/Pages/LedgerPage.php
+use Illuminate\Support\Facades\Gate;
+use Oriel\Oriel\Page;
+
+class LedgerPage extends Page
+{
+    public static function canAccess(): bool
+    {
+        return Gate::allows('view-ledger');
+    }
+}
+```
+
+A middleware that names the ability after the verb still runs first, so it refuses a re-evaluation to a reader who may view but not create. Exempt the endpoint from that middleware, which a named page's route identifies by the `.oriel-reactive` suffix on its name, and let `canAccess()` decide.
+
 ## Setting the title
 
 Set the title with the static `$title` property. It travels to the browser as an Inertia prop and fills the document `<title>`.
@@ -304,6 +323,7 @@ Mount one Oriel app per page. Each app generates its own ids, so two on the same
 ## Method reference
 
 - `static route(string $uri, string $page, ?string $name = null)` Registers the page's `GET`, its reactive `POST` twin and its options `GET`. Returns a `PageRoutes` whose `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to all three.
+- `static canAccess(): bool` Whether the reader may read the page, asked on the page's `GET` and on both endpoints. `true` by default.
 - `protected static ?string $title` The document title. Defaults to the class name as a headline.
 - `getTitle()` The title the page sends: `$title`, or the class name as a headline without its `Page` suffix.
 - `protected function content(): array` The page body as a flat list of components. Required.
