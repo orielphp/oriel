@@ -45,6 +45,8 @@ final class SavedView extends BaseSavedConfiguration
 
     private bool $carriesColumns = false;
 
+    private bool $shortcut = false;
+
     /**
      * The stored table state, as the application read it back. The shape is what
      * `captureSavedView()` produced, so an application that stores what the boundary handed it and
@@ -113,16 +115,31 @@ final class SavedView extends BaseSavedConfiguration
         return $this->carriesColumns;
     }
 
+    /** Draws the view as a link in the bar of shortcuts above the table's content, beside the picker. */
+    public function shortcut(bool $condition = true): static
+    {
+        $this->shortcut = $condition;
+
+        return $this;
+    }
+
+    public function isShortcut(): bool
+    {
+        return $this->shortcut;
+    }
+
     /**
-     * The column half is the only payload that reaches the client; the parameters stay server side
-     * (see the base class).
+     * The shortcut flag and the column half are the only payload that reaches the client; the
+     * parameters stay server side (see the base class).
      *
      * @return array<string, mixed>
      */
     protected function payload(): array
     {
+        $shortcut = $this->shortcut ? ['shortcut' => true] : [];
+
         if (! $this->carriesColumns) {
-            return [];
+            return $shortcut;
         }
 
         $columns = [];
@@ -137,6 +154,6 @@ final class SavedView extends BaseSavedConfiguration
 
         // A view declaring the plain layout carries an empty object rather than nothing, because
         // absence and reset-to-declared are different instructions.
-        return ['columns' => $columns];
+        return [...$shortcut, 'columns' => $columns];
     }
 }

@@ -719,6 +719,14 @@ final class Table extends Component implements DefersLoading
             $translations['savedViewUnresolved'] = $this->chrome('tables.saved_view_unresolved');
             $translations['savedViewUnknown'] = $this->chrome('tables.saved_view_unknown');
 
+            foreach ($this->registeredSavedConfigurations() as $view) {
+                if ($view instanceof SavedView && $view->isShortcut()) {
+                    $translations['savedViewShortcuts'] = $this->chrome('tables.saved_view_shortcuts');
+
+                    break;
+                }
+            }
+
             foreach (SavedView::CAPTURED_PARAMETERS as $family) {
                 $translations['savedViewFamily'.str_replace('_', '', ucwords($family, '_'))] = $this->chrome("tables.saved_view_family_{$family}");
             }
