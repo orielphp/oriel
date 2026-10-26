@@ -41,3 +41,23 @@ It does not prove a write path (selection, bulk actions, modals, the Effect chan
 ## Consequences
 
 Gate 2 is met for its stated scope. The four filed items are 1.0-relevant only if the maintainer adopts Oriel in the trial consumer; none blocks a tag. The trial consumer branch is the maintainer's to keep, rework or drop, and its island mechanism will need reconciling with the separately written one on the trial consumer's `feature/feature-branch`.
+
+## Amendment (2026-10-26, second session): the writes and module two
+
+The maintainer's goal for the session: "the goal now isn't to do a perfect swap, but instead try to address any missing things in Oriel so that we can do a good job when it comes to it." The detail, the mapping and the screenshots are in `docs/consumer-trial.md`'s second section.
+
+**D4 is superseded for the six filed gaps.** Five are built and one is refused with a replacement: a row action's `url()` closure over the record resolves per row onto the reserved `_actionUrls` row key (core `cc901e4`, renderer `e3b0efe`, a new fixture, the wire's reserved names now 43); v5's `Page::canAccess()` authorizes the reactive re-render as the read it is (core `7b75ea0`, ADR-0048's amendment), replacing the read-over-POST alternative; `Page::route()` registers class and method pairs (`a6a0436`); the `oriel` namespace's strings fall back to the locale's language (`2570ce8`); the literal rem sizes are spacing steps, under a third ground for a vendored edit (renderer `628ed88`); the relationship filter options' tenancy is documented (`dce523d`). The trial consumer's own shims for three of them are removed.
+
+**D5. Writes run inside the trial consumer behind the trial consumer's own gates.** Bulk and row writes on two pages (payment methods; large list: delete, undelete, archive, unarchive, tag, untag) dispatch the trial consumer's own commands. The write methods live on the page class, so the trial consumer's `Authorize` reads the page's `$resource` and the VerbAuthorizer asks what the trial consumer's own routes ask; ids come from Oriel's `selectedKeys()`, then the trial consumer's request classes and its chapter restriction run over them. Proven against `consumer_test` with the trial consumer's commands as the oracle, and live on rows the session created and removed by id.
+
+**D6. The second module is the trial consumer's largest list, over the ListTable's own pipeline.** The large list page draws the ListTable's default view and the selected form's custom-field columns from the ListTable's own query, filters and enhancers (Eloquent's `afterQuery()`), its tray as Oriel filters whose options are read off the trial consumer's own markup, and the state, season and form selectors as component hatch nodes. The ListTable is the oracle for ids, order and cell texts.
+
+**What is now proven that the first spike did not prove:** a write path (selection across pages, bulk and row actions, confirmations, a modal form) inside the host, behind its authorization, request classes, chapter restriction and CSRF; the component hatch inside a host; a second module at no build cost; and that sign-in works under PHP 8.5 once the host's bus stops passing a zero to `size_formatter()`.
+
+**Costs of adoption found, beyond the first spike's.** openspout v5 breaks the trial consumer's exports twice (`setCreator()` and `Style`'s setters), fixed on the branch; `size_formatter()` throws on most commands under 8.5, shimmed in the trial consumer's bus with the platform patch written out for the maintainer; the trial consumer's `archived_set` config is nested where its reader cannot find it, recorded and left alone.
+
+**The review found one state leak and fixed it.** The ListTable narrows the request-scoped `EntryRepository` to the selected form, which would turn off the trial consumer's handlers' form conditions; its exploit was not reachable (the trial consumer's `FormReset` drops an archived form on the write routes), and writes now resolve a fresh repository regardless.
+
+**New Oriel gaps, all filed:** v5's column and entry `state()` and `default()` (S to M; two parity rows to partial, one of which had claimed them), v5's `SelectFilter::getSearchResultsUsing()` and `getOptionLabelUsing()` (S; one row to partial), a custom-field column's JSON-path sort (S to investigate). Five placement decisions go to the maintainer as ADR-0150.
+
+**What remains unproven:** the remaining actions, the trial consumer's exports and saved views from an Oriel page, PJAX navigation into the island, real list sizes, and the conditional columns and filters the local account does not enable.
