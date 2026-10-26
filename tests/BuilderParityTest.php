@@ -1713,6 +1713,13 @@ function fixtureBuilders(): array
                 SavedView::make('everyone', 'Everyone'),
             ])
             ->records([['_key' => '1', 'name' => 'Ada Lovelace', 'plan' => 'Pro']]),
+        // The table's own three bags, each on its own element.
+        'nodes/table-chrome-bags.json' => fn (): Component => Table::make('chrome-bags')
+            ->columns([TextColumn::make('name')->label('Member')->searchable()])
+            ->extraAttributes(['data-testid' => 'members-table', 'class' => 'members-table'])
+            ->extraToolbarAttributes(['data-testid' => 'members-toolbar'])
+            ->extraPaginationAttributes(['data-testid' => 'members-pagination'])
+            ->records([['_key' => '1', 'name' => 'Ada Lovelace']]),
         // The row anchor's bag is table level, so rows carry only their own reserved keys.
         'nodes/table-record-link-bag.json' => fn (): Component => Table::make('record-link-bag')
             ->columns([TextColumn::make('name')->label('Member'), TextColumn::make('plan')->label('Plan')])

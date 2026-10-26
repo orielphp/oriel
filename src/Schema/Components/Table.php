@@ -28,6 +28,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\CanReorderRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSortRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasArguments;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasChromeAttributes;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumnManager;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasContentGrid;
@@ -108,6 +109,7 @@ final class Table extends Component implements DefersLoading
     use CanSortRecords;
     use FindsSelectFields;
     use HasArguments;
+    use HasChromeAttributes;
     use HasColumnManager;
     use HasColumns;
     use HasContentGrid;
@@ -533,7 +535,7 @@ final class Table extends Component implements DefersLoading
             $props['recordUrlOpensInNewTab'] = true;
         }
 
-        $props = [...$props, ...$this->recordLinkAttributeProps()];
+        $props = [...$props, ...$this->recordLinkAttributeProps(), ...$this->chromeAttributeProps()];
 
         // Table level; the per-record question is recordClasses().
         if ($this->isStriped()) {
