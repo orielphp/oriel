@@ -47,6 +47,7 @@ return [
     'saved_view_columns_split_group' => 'A column group stays together, so that column order was not saved.',
     'column_manager' => 'Columns',
     'column_manager_reset' => 'Reset to default',
+    'columns_save_failed' => 'Could not save your column layout. It applies until you leave the page.',
     'toggle_column' => 'Toggle :label',
     'reorder_column' => 'Reorder :label',
     'reorder_grabbed' => 'Grabbed :label. Position :position of :total. Use arrow keys to move, space to drop, escape to cancel.',

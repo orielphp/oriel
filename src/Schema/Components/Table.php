@@ -817,6 +817,11 @@ final class Table extends Component implements DefersLoading
             $translations['columnManagerReset'] = $this->chrome('tables.column_manager_reset');
             $translations['toggleColumn'] = $this->chrome('tables.toggle_column');
 
+            if ($this->persistsColumns()) {
+                $translations['columnsSaveFailed'] = $this->chrome('tables.columns_save_failed');
+                $translations['editExpired'] = $this->chrome('tables.edit_expired');
+            }
+
             // Reuses the deferred filters' "Apply": it means the same on both surfaces. Only in
             // deferred mode.
             if ((bool) $this->evaluate($this->deferColumnManager)) {
