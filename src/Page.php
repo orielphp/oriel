@@ -40,6 +40,7 @@ use Oriel\Oriel\Schema\Support\DeferredRegion;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * An invokable, single-action controller owning the ceremony a screen otherwise repeats: build the
@@ -102,6 +103,14 @@ abstract class Page
      * filter's search with the resource options route's pairs, by field name, then region.
      */
     public const string OPTIONS_SEGMENT = '_oriel/options';
+
+    /**
+     * The path segment a page's columns endpoint hangs off: a POST carrying a table's column state
+     * to its persistColumnsUsing() save, by table id, then region.
+     */
+    public const string COLUMNS_SEGMENT = '_oriel/columns';
+
+    public const string COLUMNS_TABLE = 'orielTable';
 
     /** Route parameter names no page URI is likely to hold: the page's own parameters sit beside them. */
     private const string OPTIONS_FIELD = 'orielField';
@@ -182,13 +191,14 @@ abstract class Page
     public const string LOADED_HEADER = 'X-Oriel-Loaded';
 
     /**
-     * Registers a page: its GET, the POST a reactive form's state goes to for re-evaluation, and
-     * the GET an async select's search goes to. All point at the same Page class, so neither
-     * endpoint re-derives auth, middleware or request reading: the page is the handler.
+     * Registers a page: its GET, the POST a reactive form's state goes to for re-evaluation, the
+     * GET an async select's search goes to, and the POST a table's column state goes to. All point
+     * at the same Page class, so no endpoint re-derives auth, middleware or request reading: the
+     * page is the handler.
      *
      * It returns a registrar rather than the GET route for security:
      * `Page::route(...)->middleware('auth')` on one route would leave the endpoints, which rebuild
-     * the page's content, open. The registrar applies every call to all three.
+     * the page's content, open. The registrar applies every call to all four.
      *
      * @param  class-string<Page>  $page
      */
@@ -201,6 +211,7 @@ abstract class Page
             RouteFacade::get($uri, [$page, '__invoke']),
             RouteFacade::post($base.'/'.self::REACTIVE_SEGMENT, [$page, '__invoke']),
             RouteFacade::get($base.'/'.self::OPTIONS_SEGMENT.'/{'.self::OPTIONS_FIELD.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'searchOptions']),
+            RouteFacade::post($base.'/'.self::COLUMNS_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'persistColumns']),
         );
 
         return $name === null ? $routes : $routes->name($name);
@@ -297,6 +308,7 @@ abstract class Page
 
         $this->prepareReactiveForms($content);
         $this->prepareOptionsRoute($content, region: null);
+        $this->prepareColumnPersistence($content, region: null);
         $this->prepareDeferredNodes($content, inDeferredRegion: false);
 
         return Envelope::make(
@@ -524,6 +536,103 @@ abstract class Page
                 $owned[$name] = true;
             }
         }
+    }
+
+    /**
+     * Names the columns endpoint for every table of this scope that persists its column state, and
+     * refuses two such tables one id, which the endpoint could not tell apart. Only when the
+     * endpoint is routed to this page; otherwise such a table refuses to serialize.
+     *
+     * @param  array<Component>  $components
+     */
+    private function prepareColumnPersistence(array $components, ?string $region): void
+    {
+        $request = $this->requestInstance;
+
+        if ($request === null) {
+            return;
+        }
+
+        $tables = array_filter(self::scopeTables($components), static fn (Table $table): bool => $table->persistsColumns());
+
+        if ($tables === []) {
+            return;
+        }
+
+        $host = $request->getSchemeAndHttpHost();
+        $base = Str::after(self::pageUrl($request), $host).'/'.self::COLUMNS_SEGMENT.'/';
+
+        if (self::matchRoute(Request::create($host.$base.'table', 'POST'))?->getActionName() !== static::class.'@persistColumns') {
+            return;
+        }
+
+        $ids = [];
+
+        foreach ($tables as $table) {
+            $id = $table->deferredLoadingKey();
+
+            if (isset($ids[$id])) {
+                throw new LogicException(sprintf('Two tables persisting their columns answer to the id "%s" in one scope (the page\'s content or one region). The columns endpoint finds a table by its id, so give each its own.', $id));
+            }
+
+            $ids[$id] = true;
+            $table->columnPersistenceUrl($base.rawurlencode($id).($region === null ? '' : '/'.$region));
+        }
+    }
+
+    /**
+     * The tables of this scope a reader can see, through containers and table regions.
+     *
+     * @param  array<Component>  $components
+     * @return list<Table>
+     */
+    private static function scopeTables(array $components): array
+    {
+        $tables = [];
+
+        foreach ($components as $component) {
+            if ($component->isHiddenWithoutState()) {
+                continue;
+            }
+
+            if ($component instanceof Table) {
+                $tables = [...$tables, $component, ...self::scopeTables($component->contentRegionComponents())];
+
+                continue;
+            }
+
+            $tables = [...$tables, ...self::scopeTables($component->actionSearchChildren())];
+        }
+
+        return $tables;
+    }
+
+    /**
+     * The columns endpoint `route()` registers: a table's posted column state, handed to its
+     * persistColumnsUsing() save. An unknown table or region, a hidden one, and a table that does
+     * not persist all 404.
+     */
+    public function persistColumns(Request $request): SymfonyResponse
+    {
+        abort_unless(static::canAccess(), 403);
+
+        $this->requestInstance = $request;
+
+        $id = $request->route(self::COLUMNS_TABLE);
+        $region = $request->route(self::OPTIONS_REGION);
+
+        abort_unless(is_string($id) && $id !== '', 404);
+        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->regions())), 404);
+
+        foreach (self::scopeTables($region === null ? $this->content() : $this->regionComponents($region)) as $table) {
+            if ($table->deferredLoadingKey() === $id && $table->persistsColumns()) {
+                $table->saveColumnState($request);
+
+                return new SymfonyResponse(status: 204);
+            }
+        }
+
+        abort(404);
     }
 
     /**
@@ -1140,6 +1249,7 @@ abstract class Page
 
         $this->prepareReactiveForms($components);
         $this->prepareOptionsRoute($components, $region);
+        $this->prepareColumnPersistence($components, $region);
         $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);
 
         $loaded = $this->requestInstance === null ? [] : $this->loadedKeys($this->requestInstance);
@@ -1649,6 +1759,7 @@ abstract class Page
         // components, and before serialization because serialization reads the wiring.
         $this->prepareReactiveForms($checked);
         $this->prepareOptionsRoute($checked, $name);
+        $this->prepareColumnPersistence($checked, $name);
         $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);
         // A region drawn inside a form saves that form, as the renderer draws it in place, so the
         // content is walked for its placement only once an orphan is found.

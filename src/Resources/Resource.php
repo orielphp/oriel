@@ -753,6 +753,7 @@ abstract class Resource
         Route::prefix($prefix ?? static::getRoutePrefix())->group(static function () use ($slug, $index, $pages, $resource, $except): void {
             Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
             Route::post('/'.Page::REACTIVE_SEGMENT, $index)->defaults('resource', $resource);
+            Route::post('/'.Page::COLUMNS_SEGMENT.'/{'.Page::COLUMNS_TABLE.'}', [$index, 'persistColumns'])->name("{$slug}.columns")->defaults('resource', $resource);
 
             // The generic options route: a read-only GET that rebuilds the resource's schemas per
             // request and serves an async select's search results as pairs. Registered before

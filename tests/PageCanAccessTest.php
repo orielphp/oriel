@@ -74,6 +74,7 @@ it('refuses a reader who may create but not view on the re-render, as on the pag
     $this->get('/ca-guarded')->assertForbidden();
     caReevaluate($this, '/ca-guarded')->assertForbidden();
     $this->getJson('/ca-guarded/'.Page::OPTIONS_SEGMENT.'/account?search=Sec')->assertForbidden();
+    $this->postJson('/ca-guarded/'.Page::COLUMNS_SEGMENT.'/ledger', ['columns' => ['order' => [], 'hidden' => []]])->assertForbidden();
 });
 
 it('lets a reader who may view and create re-render and search', function (): void {

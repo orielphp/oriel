@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Table;
+
+/*
+ * persistColumnsUsing(): the reader's column state kept by the host's closures, read on render and
+ * written through the columns endpoint Page::route() registers.
+ */
+
+final class CpStore
+{
+    /** @var array<string, mixed>|null */
+    public static ?array $stored = null;
+
+    /** @var list<array<string, mixed>> */
+    public static array $saved = [];
+}
+
+function cpTable(string $id = 'members'): Table
+{
+    return Table::make($id)
+        ->columns([
+            TextColumn::make('name'),
+            TextColumn::make('email')->toggleable(),
+            TextColumn::make('plan')->toggleable(),
+        ])
+        ->reorderableColumns()
+        ->persistColumnsUsing(
+            fn (): ?array => CpStore::$stored,
+            function (array $columns): void {
+                CpStore::$saved[] = $columns;
+            },
+        )
+        ->records([['_key' => '1', 'name' => 'Ada', 'email' => 'ada@example.com', 'plan' => 'Pro']]);
+}
+
+class CpPage extends Page
+{
+    protected function content(): array
+    {
+        return [Section::make('Members')->schema([cpTable()])];
+    }
+}
+
+class CpPlainPage extends Page
+{
+    protected function content(): array
+    {
+        return [cpTable()];
+    }
+}
+
+class CpTwinPage extends Page
+{
+    protected function content(): array
+    {
+        return [cpTable(), cpTable()];
+    }
+}
+
+beforeEach(function (): void {
+    CpStore::$stored = null;
+    CpStore::$saved = [];
+
+    Page::route('cp', CpPage::class)->name('cp');
+    Page::route('cp-twin', CpTwinPage::class);
+    Route::get('cp-plain', CpPlainPage::class);
+});
+
+/** @return array<string, mixed> */
+function cpManager(mixed $test, string $uri = '/cp'): array
+{
+    $page = $test->get($uri, ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json();
+
+    return $page['props']['envelope']['schema']['children'][0]['children'][0]['props']['columnManager'];
+}
+
+it('names the page\'s columns endpoint and sends no state while the load closure has none', function (): void {
+    expect(cpManager($this)['persist'])->toBe(['url' => '/cp/'.Page::COLUMNS_SEGMENT.'/members']);
+});
+
+it('sends the stored state through the same bound a save passes, dropping a key that names no column', function (): void {
+    CpStore::$stored = ['order' => ['plan', 'gone', 'name', 'email'], 'hidden' => ['email', 'name']];
+
+    expect(cpManager($this)['persist']['state'])->toBe(['order' => ['plan', 'name', 'email'], 'hidden' => ['email']]);
+});
+
+it('hands a posted state to the save closure, bounded, and answers no content', function (): void {
+    $this->postJson('/cp/'.Page::COLUMNS_SEGMENT.'/members', ['columns' => ['order' => ['email', 'name', 'plan', 'forged'], 'hidden' => ['plan', 'name']]])
+        ->assertNoContent();
+
+    expect(CpStore::$saved)->toBe([['order' => ['email', 'name', 'plan'], 'hidden' => ['plan']]]);
+});
+
+it('answers 404 for a table the page does not draw, and writes nothing', function (): void {
+    $this->postJson('/cp/'.Page::COLUMNS_SEGMENT.'/strangers', ['columns' => ['order' => [], 'hidden' => []]])->assertNotFound();
+
+    expect(CpStore::$saved)->toBe([]);
+});
+
+it('names the endpoint after the page\'s own route name', function (): void {
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(Route::has('cp.oriel-columns'))->toBeTrue()
+        ->and(Route::has('cp.oriel-options'))->toBeTrue();
+});
+
+it('refuses a persisting table on a page whose columns endpoint is not routed', function (): void {
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/cp-plain', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1']))
+        ->toThrow(LogicException::class, 'no page endpoint serves it');
+});
+
+it('refuses two persisting tables one id in one scope', function (): void {
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/cp-twin', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1']))
+        ->toThrow(LogicException::class, 'answer to the id "members"');
+});
+
+it('refuses persistColumnsUsing() on a table with no column manager', function (): void {
+    $table = Table::make('plain')
+        ->columns([TextColumn::make('name')])
+        ->persistColumnsUsing(fn (): null => null, fn (): null => null)
+        ->records([]);
+
+    expect(fn () => $table->toNode())->toThrow(InvalidArgumentException::class, 'has no column manager');
+});
