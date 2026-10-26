@@ -241,7 +241,7 @@ it('registers the six named routes with the resource route default', function ()
         ->and(Route::getRoutes()->getByName('test-projects.edit')->uri())->toBe('test-projects/{record}/edit')
         ->and(Route::getRoutes()->getByName('test-projects.update')->methods())->toContain('PUT')
         ->and(Route::getRoutes()->getByName('test-projects.destroy')->methods())->toContain('DELETE')
-        ->and(Route::getRoutes()->getByName('test-projects.columns')->uri())->toBe('test-projects/_oriel/columns/{orielTable}')
+        ->and(Route::getRoutes()->getByName('test-projects.columns')->uri())->toBe('test-projects/_oriel/columns/{orielTable}/{orielRegion?}')
         ->and(Route::getRoutes()->getByName('test-projects.columns')->getActionName())->toBe(ListRecords::class.'@persistColumns');
 });
 

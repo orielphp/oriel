@@ -112,6 +112,8 @@ abstract class Page
 
     public const string COLUMNS_TABLE = 'orielTable';
 
+    public const string COLUMNS_REGION = self::OPTIONS_REGION;
+
     /** Route parameter names no page URI is likely to hold: the page's own parameters sit beside them. */
     private const string OPTIONS_FIELD = 'orielField';
 
@@ -211,7 +213,7 @@ abstract class Page
             RouteFacade::get($uri, [$page, '__invoke']),
             RouteFacade::post($base.'/'.self::REACTIVE_SEGMENT, [$page, '__invoke']),
             RouteFacade::get($base.'/'.self::OPTIONS_SEGMENT.'/{'.self::OPTIONS_FIELD.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'searchOptions']),
-            RouteFacade::post($base.'/'.self::COLUMNS_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'persistColumns']),
+            RouteFacade::post($base.'/'.self::COLUMNS_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::COLUMNS_REGION.'?}', [$page, 'persistColumns']),
         );
 
         return $name === null ? $routes : $routes->name($name);
@@ -619,7 +621,7 @@ abstract class Page
         $this->requestInstance = $request;
 
         $id = $request->route(self::COLUMNS_TABLE);
-        $region = $request->route(self::OPTIONS_REGION);
+        $region = $request->route(self::COLUMNS_REGION);
 
         abort_unless(is_string($id) && $id !== '', 404);
         abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->regions())), 404);
