@@ -205,6 +205,8 @@ SelectFilter::make('team')
     ->relationship('team', 'name', fn (Builder $query) => $query->where('active', true))
 ```
 
+The options read the related model's own query, not the table's, as in Filament. A global scope on the related model applies to them, but a condition your table's query adds does not. If your tenancy is a condition you add to queries rather than a global scope, add it in the third closure, `fn (Builder $query) => $query->where('account_id', $accountId)`, or a reader sees other tenants' records among the options.
+
 A relationship filter needs the table's `query()` data source and throws an `InvalidArgumentException` on a `records()` table. It cannot also declare `options()`, and it combines with `multiple()` for an "any of these teams" filter.
 
 ## Searching a filter's options
