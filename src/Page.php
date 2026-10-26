@@ -196,9 +196,10 @@ abstract class Page
     {
         $base = rtrim($uri, '/');
 
+        // An array action: a route group's `namespace` prefixes a string action, not an array one.
         $routes = new PageRoutes(
-            RouteFacade::get($uri, $page),
-            RouteFacade::post($base.'/'.self::REACTIVE_SEGMENT, $page),
+            RouteFacade::get($uri, [$page, '__invoke']),
+            RouteFacade::post($base.'/'.self::REACTIVE_SEGMENT, [$page, '__invoke']),
             RouteFacade::get($base.'/'.self::OPTIONS_SEGMENT.'/{'.self::OPTIONS_FIELD.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'searchOptions']),
         );
 

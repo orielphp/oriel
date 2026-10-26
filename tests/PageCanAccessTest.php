@@ -90,3 +90,14 @@ it('lets every reader through by default, leaving the host middleware to decide'
     $this->get('/ca-open')->assertForbidden();
     caReevaluate($this, '/ca-open')->assertOk()->assertSee('Secret ledger line');
 });
+
+it('registers the page under a route group that prefixes a namespace to string actions', function (): void {
+    CaReader::$abilities = ['view', 'create'];
+
+    Route::group(['namespace' => 'App\\Http\\Controllers'], function (): void {
+        Page::route('ca-namespaced', CaLedgerPage::class)->middleware('verb-authorizer');
+    });
+
+    $this->get('/ca-namespaced', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->assertSee('Secret ledger line');
+    caReevaluate($this, '/ca-namespaced')->assertOk();
+});
