@@ -1,0 +1,88 @@
+{
+    "props": {
+        "columns": [
+            {
+                "key": "name",
+                "label": "Member"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "filters": [
+            {
+                "label": "State",
+                "name": "state",
+                "options": [
+                    {
+                        "label": "Open",
+                        "value": "open"
+                    },
+                    {
+                        "label": "Closed",
+                        "value": "closed"
+                    }
+                ],
+                "placement": "toolbar-start"
+            },
+            {
+                "falseLabel": "No",
+                "label": "Verified",
+                "name": "verified",
+                "placeholder": "Any",
+                "placement": "above-content",
+                "trueLabel": "Yes",
+                "type": "ternary"
+            },
+            {
+                "label": "Plan",
+                "name": "plan",
+                "options": [
+                    {
+                        "label": "Free",
+                        "value": "free"
+                    },
+                    {
+                        "label": "Pro",
+                        "value": "pro"
+                    }
+                ]
+            }
+        ],
+        "id": "placed-filters",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 1
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace"
+            }
+        ],
+        "translations": {
+            "clearFilters": "Clear filters",
+            "filterAny": "Any",
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyReset": "Reset",
+            "filters": "Filters",
+            "filtersApply": "Apply",
+            "filtersReset": "Reset filters",
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "removeFilter": "Remove :label filter"
+        }
+    },
+    "type": "table"
+}

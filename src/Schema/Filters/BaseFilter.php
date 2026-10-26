@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
+use Oriel\Oriel\Schema\Enums\TableRegion;
 use Oriel\Oriel\Schema\Filters\Concerns\HasIndicators;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
@@ -41,6 +42,8 @@ abstract class BaseFilter
 
     /** @var int|string|array<string, int|string|null>|Closure|null */
     private int|string|array|Closure|null $columnSpan = null;
+
+    private TableRegion|string|Closure|null $placement = null;
 
     /**
      * The filter's own schema, when it carries one instead of its built-in control. Only a
@@ -136,6 +139,30 @@ abstract class BaseFilter
     protected function defaultColumnSpan(): int|string|array
     {
         return 1;
+    }
+
+    /**
+     * Draws the filter in one of its table's regions instead of the filters layout. It still writes
+     * the table's filter state and, unless the table applies filters live, waits for Apply.
+     */
+    public function placement(TableRegion|string|Closure|null $region): static
+    {
+        if (is_string($region)) {
+            self::regionFrom($region);
+        }
+
+        $this->placement = $region;
+
+        return $this;
+    }
+
+    private static function regionFrom(string $region): TableRegion
+    {
+        return TableRegion::tryFrom($region) ?? throw new InvalidArgumentException(sprintf(
+            'The filter placement "%s" is not one of the table\'s regions: %s.',
+            $region,
+            implode(', ', array_map(static fn (TableRegion $case): string => $case->value, TableRegion::cases())),
+        ));
     }
 
     public function label(string|Closure|null $label): static
@@ -568,6 +595,16 @@ abstract class BaseFilter
     {
         if ($this->defaultValue() !== null) {
             $wire['hasDefault'] = true;
+        }
+
+        $placement = $this->evaluate($this->placement);
+
+        if ($placement !== null) {
+            $wire['placement'] = match (true) {
+                $placement instanceof TableRegion => $placement->value,
+                is_string($placement) => self::regionFrom($placement)->value,
+                default => throw new InvalidArgumentException(sprintf('The placement() closure on the filter "%s" must resolve to a TableRegion, its value, or null, got %s.', $this->name, get_debug_type($placement))),
+            };
         }
 
         $span = $this->evaluate($this->columnSpan);
