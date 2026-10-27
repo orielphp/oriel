@@ -42,17 +42,21 @@ final readonly class OrderExpression implements Expression
     }
 
     /**
-     * `<wrapped path> collate <collation>`: a JSON path ordered under a named collation, for the
-     * drivers whose extracted JSON string carries a binary one (see the table's sort applier).
-     * The collation is held to a plain identifier, as a column is.
+     * `convert(<wrapped path> using <charset>) collate <collation>`: a JSON path ordered under a
+     * named collation, for the drivers whose extracted JSON string carries a binary one (see the
+     * table's sort applier). The extracted string is utf8mb4, so a utf8 collation applied to it
+     * directly raises MySQL error 1253; converting to the connection's charset first makes the
+     * pair valid. Both are held to a plain identifier, as a column is.
      */
-    public static function collated(Grammar $grammar, string $column, string $collation): self
+    public static function collated(Grammar $grammar, string $column, string $charset, string $collation): self
     {
-        if (preg_match('/^[A-Za-z0-9_]+$/', $collation) !== 1) {
-            throw new InvalidArgumentException(sprintf('The collation "%s" is not a plain identifier, so it cannot be composed into an order.', $collation));
+        foreach (['charset' => $charset, 'collation' => $collation] as $kind => $name) {
+            if (preg_match('/^[A-Za-z0-9_]+$/', $name) !== 1) {
+                throw new InvalidArgumentException(sprintf('The %s "%s" is not a plain identifier, so it cannot be composed into an order.', $kind, $name));
+            }
         }
 
-        return new self($grammar->wrap(self::identifier($column)).' collate '.$collation);
+        return new self('convert('.$grammar->wrap(self::identifier($column)).' using '.$charset.') collate '.$collation);
     }
 
     /**
