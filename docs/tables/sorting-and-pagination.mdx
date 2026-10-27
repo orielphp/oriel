@@ -209,7 +209,7 @@ use App\Models\Product;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
-Table::make('payment-methods')
+Table::make('products')
     ->query(Product::query())
     ->columns([
         TextColumn::make('updated_at')->since()->sortable(),

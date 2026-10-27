@@ -40,7 +40,7 @@ final class AuthoredRating extends CustomField
 }
 
 /**
- * The object-valued leaf: one name, a structured value. the consumer's address is this shape, not an item
+ * The object-valued leaf: one name, a structured value. The trial consumer's address is this shape, not an item
  * collection.
  */
 final class AuthoredAddress extends CustomField

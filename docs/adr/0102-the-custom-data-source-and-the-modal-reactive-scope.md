@@ -27,7 +27,7 @@ The session started from 111 unpushed commits (50 core, 22 renderer, 39 playgrou
 
 **A conflict between the brief and the record, resolved for the record.** The brief said building the M "completes the Deferred-schema-loading partial row". The record says it does not: ADR-0101's rider 2 prices layout containers in a page form only, and Wizard-step, Repeater-item and Builder-block deferral sit outside it, since none of those types carries `CanDeferLoading`. The question was put with that stated.
 
-**Demand.** the consumer's three `defer` hits are all dashboard-card shaped and none is form-bound (ADR-0095:18), so the demand for this half is zero, measured.
+**Demand.** The consumer's three `defer` hits are all dashboard-card shaped and none is form-bound (ADR-0095:18), so the demand for this half is zero, measured.
 
 **Options put.** Build the M (recommended); build the M and price the rest, so the whole row can close; park on zero demand.
 

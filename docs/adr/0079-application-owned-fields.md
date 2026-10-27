@@ -10,21 +10,21 @@ ADR-0077 opened a node type to an application and stopped at display. Its falsif
 
 It filed the whole thing conditionally — *"if an app-owned node ever needs to participate in form state"* (`:142`). The eleventh election answered that condition YES on the live consumer's own source, which is what made this record electable rather than hypothetical.
 
-### The demand evidence, re-derived by hand at the current consumer HEAD
+### The demand evidence, re-derived by hand at the consumer's current HEAD
 
-the consumer's `resources/views/html/field/form/` holds 26 templates embedding **nine** distinct field-shaped custom elements. Measured at `consumer-commit`, read-only:
+The consumer's form field templates (26 of them) embed **nine** distinct field-shaped custom elements. Measured at the consumer's HEAD of the day, read-only:
 
 | Element | Names it posts | Shape |
 | --- | --- | --- |
-| `address-field` | seven bracketed parts (`AddressField.vue:103-111`, behind `v-if="hiddenFields"`, which `review-flow/task/fields/address.blade.php:19` turns on) | object-valued |
-| `table-field` | one, value `JSON.stringify(getInput())` (`TableField.vue:70,154-156`) | leaf |
-| `phone-field` | one (`PhoneField.vue:3`) | leaf |
-| `inline-currency-field` | one (`InlineCurrencyField.vue:10`) | leaf |
-| `file-upload-field-wrapper` | one, an opaque token (`FileUploadField.vue:29`) | leaf |
-| `drop-down-list-field` | one, written by its blade (`drop-down-list.blade.php:24`) | leaf |
-| `text-editor` | one, an HTML string (`ckeditor/CKEditor.vue:4-15`) | leaf |
-| `localised-datepicker` | one; `hiddenFields` (default false, `:91-101`) would add two | leaf as used |
-| `inline-field` | **zero** (`InlineField.vue:1-20`) | not a field |
+| `address-field` | seven bracketed parts (behind a `hiddenFields` flag one of its views turns on) | object-valued |
+| `table-field` | one, value `JSON.stringify(getInput())` | leaf |
+| `phone-field` | one | leaf |
+| `inline-currency-field` | one | leaf |
+| `file-upload-field-wrapper` | one, an opaque token | leaf |
+| `drop-down-list-field` | one, written by its blade | leaf |
+| `text-editor` | one, an HTML string | leaf |
+| `localised-datepicker` | one; `hiddenFields` (default false) would add two | leaf as used |
+| `inline-field` | **zero** | not a field |
 
 **Two corrections to the election's own record, both on Oriel's side of the ledger.**
 
@@ -80,7 +80,7 @@ The question as filed was binary — leaf-first, or open `ownsSubtreeState` to a
 2. **Object-valued leaf.** One name, a structured value. Already shipped and contract-complete: `KeyValue` is `default(array|Closure)` under one name, ADR-0027 settled array and object state up front, and errors arrive under both the parent key and its dotted children, aggregated by `errorsFor`/`errorKeysFor` (`../oriel-vue3/src/components/OrielForm.vue:736-763`). It is a leaf in `seedComponents()`.
 3. **Item collection.** A variable-length indexed list. This is what `OwnsSubtreeState` means, and only `Repeater` and `Builder` are it.
 
-**the consumer's address is shape 2, and the consumer's own server says so louder than its client does.** `Boundary/Fields/Components/Address.php:12-17` keys its rules as `['array', new AddressRule(...)]` on **one** name, and `AddressRule::validate()` receives the whole array and checks parts inside one rule (`:31-34`, seven `PART_CAPS` at `:13-22`, five `REQUIRED_PARTS` at `:24`). Seven bracketed inputs in the DOM, one field on the wire and one rule key on the server.
+**The consumer's address is shape 2, and the consumer's own server says so louder than its client does.** Its address field keys its rules as `['array', new <its address rule>(...)]` on **one** name, and that rule receives the whole array and checks parts inside one rule (seven part length caps, five required parts). Seven bracketed inputs in the DOM, one field on the wire and one rule key on the server.
 
 So the door D3 was framed around is not the one the demand knocks on. `OwnsSubtreeState`'s central member is `itemSchemaFor(string $index, mixed $row)`, which presupposes items; it is meaningless for a fixed seven-part address. Opening it would make three interface members public contract, would promote `ExpandsItemSchemas`'s `protected` clone-and-rename machinery to public API, and would make ADR-0067's identity-beside-index an application-facing contract — against zero measured consumer demand.
 

@@ -5,9 +5,9 @@ Status: accepted 2026-10-26, both rounds elected (D1 A, D3 A, D4 A, D5 A; D2 B).
 
 ## Context
 
-The trial consumer's large list page (`docs/consumer-trial.md`, second session) places five pieces of table chrome where an Oriel table cannot put them today:
+The trial consumer's large list page (`docs/consumer-trial.md`, trial two) places five pieces of table chrome where an Oriel table cannot put them today:
 
-- its state, season and form selectors beside the H1, which the Oriel page draws as `host:link-selector` nodes in the page content, because they are app context rather than filters (this works today and needs nothing);
+- its three context selectors beside the H1, which the Oriel page draws as component hatch nodes in the page content, because they are app context rather than filters (this works today and needs nothing);
 - an Export dropdown and a Broadcast button at the right of the search row;
 - the saved-view shortcuts as a bar under the search island;
 - the column manager's cog in the header of the overflow column;
@@ -45,7 +45,7 @@ Recommendation: **A.** The parity row's refusal ground (a global markup registry
 
 Should a table be able to keep a reader's column visibility and order on the server?
 
-- **A. `persistColumnsUsing(Closure $load, Closure $save)`, a pair of host closures** (S). The renderer posts the manager's state to a route the page registers and reads the initial state from the load closure; the host owns storage (the trial consumer's `SettingsService`). Trade-off: a write endpoint per table, and ADR-0025's browser default stays the default.
+- **A. `persistColumnsUsing(Closure $load, Closure $save)`, a pair of host closures** (S). The renderer posts the manager's state to a route the page registers and reads the initial state from the load closure; the host owns storage (the trial consumer's own settings service). Trade-off: a write endpoint per table, and ADR-0025's browser default stays the default.
 - **B. A per-reader default saved view** (S to M). Reuses `SavedView::columns()`: the reader's last column state becomes their default view. Trade-off: couples column state to the saved views feature, which the trial consumer has separately.
 - **C. Keep the refusal.** Trade-off: the trial consumer's readers lose the server-kept column settings they have today.
 
@@ -139,4 +139,4 @@ All five elected decisions are built in the core, the renderer and the playgroun
 
 **The endpoint half of the CSRF proof is now pinned (2026-10-27).** The build's "neither Pest layer can prove it" overstated: the endpoint's requirement is provable in Pest by rebinding the middleware the installed framework's web group runs, as four other endpoints already were. `tests/ColumnPersistenceTest.php` re-enables `PreventRequestForgery` on Laravel 13 or `ValidateCsrfToken` on Laravel 12 for a page routed in the `web` group: no token answers 419 and saves nothing, the token the renderer sends answers 204 and saves. It was shown red with the rebinding removed (204 where 419 was asserted), and on a Laravel 12.70.1 install it passed with the pair and failed with a Laravel 13 only binding, which is inert there. Only the renderer's compliance, that it sends the token, stays live-verified.
 
-**The columns endpoint answers with Laravel's own response (2026-10-27).** Applied on the trial consumer, the save failed with a 500: the trial consumer's `HeaderMiddleware` middleware calls `header()` on every response, and `Page::persistColumns()` returned a bare Symfony `Response`, which has no such method. It now returns `response()->noContent()`, still a 204, and `tests/ColumnPersistenceTest.php` routes the page behind a middleware that sets a header (red before the change). A host middleware written that way would also fail on Laravel's own file downloads, so it stays the host's to harden; Oriel's JSON endpoints already answered with Laravel's classes.
+**The columns endpoint answers with Laravel's own response (2026-10-27).** Applied on the trial consumer, the save failed with a 500: a response middleware of the trial consumer's calls `header()` on every response, and `Page::persistColumns()` returned a bare Symfony `Response`, which has no such method. It now returns `response()->noContent()`, still a 204, and `tests/ColumnPersistenceTest.php` routes the page behind a middleware that sets a header (red before the change). A host middleware written that way would also fail on Laravel's own file downloads, so it stays the host's to harden; Oriel's JSON endpoints already answered with Laravel's classes.

@@ -25,9 +25,9 @@ At v5.9.0:
 
 ## The consumer, read at the source
 
-Read-only, cited as shapes. The consumer's merge fields insert from a side panel that lists every field as a link to click or drag (`resources/js/lib/components/Shared/MergeFields/MergeFields.vue:4-16`, `MergeFields.controller.ts:32-53`), at eight or more editor sites; there is no typing trigger. Tokens are literal text, `{first_name}` (`MergeFields.controller.ts:44`), resolved on the server at send or render time against recipient data or a record, some values rendered as markup (`app/Support/VariableSubstitutions.php:28-70`), an unknown token left as written.
+Read-only, cited as shapes. The consumer's merge fields insert from a side panel that lists every field as a link to click or drag, at eight or more editor sites; there is no typing trigger. Tokens are literal text, `{first_name}`, resolved on the server at send or render time against recipient data or a record, some values rendered as markup, an unknown token left as written.
 
-Its editor images are PRIVATE: every upload goes to S3 under an ACL the upload policy itself pins to `private` (`app/Domain/Files/Services/Uploader.php:431`, `:512`), and the editor bakes a signed URL into the stored HTML (`app/Http/Controllers/FileController.php:74`): imgix signatures that never expire, or a CloudFront fallback that expires in 60 minutes with nothing found re-signing it.
+Its editor images are PRIVATE: every upload goes to S3 under an ACL the upload policy itself pins to `private` (measured in its upload service), and the editor bakes a signed URL into the stored HTML (measured in its file controller): imgix signatures that never expire, or a CloudFront fallback that expires in 60 minutes with nothing found re-signing it.
 
 ## Decisions
 
