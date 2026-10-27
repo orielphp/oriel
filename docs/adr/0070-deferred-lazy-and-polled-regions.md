@@ -12,7 +12,7 @@ Oriel had the pieces in three places and no single answer. `poll()` on widget no
 
 ## The gate: is a region the right unit?
 
-The election recorded its own insurance. M held only if the region was the right unit, and the falsifier was that the consumer's reviewer dashboard defers per card. The bundle was to be re-sized L, and stopped, if per node deferral turned out to be required.
+The election recorded its own insurance. M held only if the region was the right unit, and the falsifier was that the consumer's dashboard defers per card. The bundle was to be re-sized L, and stopped, if per node deferral turned out to be required.
 
 **The region unit holds, and the evidence is that the consumer's cards already ARE regions in everything but name.**
 
@@ -24,7 +24,7 @@ Nothing in a card wants a sub region address either. The fetch fills the card's 
 
 **Two things the gate found that the audit had wrong, recorded because an instrument that is not corrected decays.**
 
-**The later-loading-regions need names three consumers and there are two.** The "ranking recalculation poll" is not a poll. Both banners render eagerly in the initial Blade, their visibility computed server side by a view composer, and the refresh is a Pusher broadcast ending in a pjax reload. A sweep for `setInterval|setTimeout` across that module and the broadcast client returns one unrelated hit. That consumer belongs to the `rejected` broadcast row, which the audit itself records the consumer as validating by construction.
+**The later-loading-regions need names three consumers and there are two.** The "score recalculation poll" is not a poll. Both banners render eagerly in the initial Blade, their visibility computed server side by a view composer, and the refresh is a Pusher broadcast ending in a pjax reload. A sweep for `setInterval|setTimeout` across that module and the broadcast client returns one unrelated hit. That consumer belongs to the `rejected` broadcast row, which the audit itself records the consumer as validating by construction.
 
 **Both of the consumer's placeholders are unreachable code.** `canShowStatistics` is `this.statistics !== null` while `statistics` initialises to `null`, so `v-if="… canShowStatistics && loading"` is false on the first paint; `hasProgress` is `!_.isEmpty(this.progress)` with `progress: null`, with the same result. Neither `.statistics-placeholder` nor `.progress-placeholder` ever renders while the fetch is in flight, and a search of the dashboard and card modules for `aria-busy|role="status"|aria-live|sr-only` returns nothing against positive controls elsewhere in the same tree. The live consumer's cards paint nothing while loading, with no busy state at all. That is not an argument for copying it.
 
