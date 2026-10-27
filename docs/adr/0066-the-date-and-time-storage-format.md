@@ -10,7 +10,7 @@ The depth election's bundle 11 was filed as one gap across three fields: "`forma
 
 ### Three corrections to the record, before anything was built
 
-The session brief attributed the deferral to ADR-0053, quoting "format() storage-format still deferred, as on DatePicker". Verified with `rg -Fn 'format(' 0027 0049 0053 0055 0048 0016`: the only `format(` in any of those six ADRs is `TextColumn::format()` at `0016-internal-architecture-conventions.md:39`. **ADR-0053 mentions neither `format()` nor any picker.** The real sentence is "format() storage-format stays deferred, as on DatePicker" and it lives in `docs/filament-parity.md:239`, written by commit `d612df4` on 2026-07-31 — ADR-0049's session. The deferral had never appeared in an ADR body at all. This is the fifth consecutive bundle whose brief needed correcting at the reconciliation.
+The session brief attributed the deferral to ADR-0053, quoting "format() storage-format still deferred, as on DatePicker". Verified with `rg -Fn 'format(' 0027 0049 0053 0055 0048 0016`: the only `format(` in any of those six ADRs is `TextColumn::format()` at `0016-internal-architecture-conventions.md:39`. **ADR-0053 mentions neither `format()` nor any picker.** The real sentence is "format() storage-format stays deferred, as on DatePicker" and it lives in `docs/filament-parity.md:239`, written by commit `8c1a1ce` on 2026-07-31 — ADR-0049's session. The deferral had never appeared in an ADR body at all. This is the fifth consecutive bundle whose brief needed correcting at the reconciliation.
 
 Two further negatives, each re-run with the command seen to succeed:
 

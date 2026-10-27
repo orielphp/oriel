@@ -55,7 +55,7 @@ Measured before the vote and paid in full: one browser test rewritten (`OrielTab
 
 ## A defect found on the way, fixed red-first and committed on its own
 
-Laravel's global `ConvertEmptyStringsToNull` cleans the query bag as well as the body (`TransformsRequest::clean()`), so the client's `group=` reached the table as a present key holding null, and `requestedGrouping()` read that as an absent parameter and restored the default group. So on any table with a `defaultGroup()`, under the default middleware stack, a reader could never turn grouping off. ADR-0058 D4's own test ran without the middleware, and no playground table declared a default group until the report demo did, which is where it was found. The key's presence is now the signal (`35c84d5`), pinned on both layers: a core test that runs the real middleware first, and the playground's feature and browser tests turning the report's grouping off.
+Laravel's global `ConvertEmptyStringsToNull` cleans the query bag as well as the body (`TransformsRequest::clean()`), so the client's `group=` reached the table as a present key holding null, and `requestedGrouping()` read that as an absent parameter and restored the default group. So on any table with a `defaultGroup()`, under the default middleware stack, a reader could never turn grouping off. ADR-0058 D4's own test ran without the middleware, and no playground table declared a default group until the report demo did, which is where it was found. The key's presence is now the signal (`b1cd9f9`), pinned on both layers: a core test that runs the real middleware first, and the playground's feature and browser tests turning the report's grouping off.
 
 ## Rule 6, against the transport
 

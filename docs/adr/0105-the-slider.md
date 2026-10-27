@@ -142,28 +142,28 @@ Two passes, each by a refuter asked to break the work rather than to confirm it,
 | --- | --- | --- |
 | F1 | Every re-render rebuilt noUiSlider and dropped the reader's focus (D9) | Fixed, `oriel-vue3` `88a8a18`; mutant R1 |
 | F2 | A second press of Save while the submit waited on a validate sent a second submit | Fixed, `oriel-vue3` `de95573`; mutant R2; on ADR-0048's amendment |
-| F3 | A relation manager's `form()` was built with no operation, so a container shown on create or on edit only was saved nowhere | Fixed, `oriel` `a8651ac`; mutant R7; on ADR-0104's amendment |
+| F3 | A relation manager's `form()` was built with no operation, so a container shown on create or on edit only was saved nowhere | Fixed, `oriel` `1698f61`; mutant R7; on ADR-0104's amendment |
 | F4 | A padding off the step drew one value while the state held another (D4) | Fixed, `oriel-vue3` `88a8a18`, then `961e076` when the seed was found to round inward where noUiSlider rounds to the nearest step; mutant R6 |
-| F5 | v5's `multiple_of:` and padded `max:` refuse values noUiSlider produces (finding 5, D5) | Fixed, `oriel` `6eb67dc`; mutants R8 and R9 |
+| F5 | v5's `multiple_of:` and padded `max:` refuse values noUiSlider produces (finding 5, D5) | Fixed, `oriel` `03f806d`; mutants R8 and R9 |
 | F6 | A default off the step, or a default or record past an end, drew one value and posted another (D4) | Fixed, `oriel-vue3` `88a8a18` |
 | F7 | A numeric string such as `"1e2"` passes `numeric` and reaches `validated()` as a string | FILED, below |
-| F8 | A maximum difference on a non-linear track was refused, and noUiSlider accepts it (D7) | Fixed, `oriel` `6eb67dc` |
-| F9 | A step of zero or less derived `multiple_of:0`, refusing every value (D7) | Fixed, `oriel` `6eb67dc`; mutant R10 |
+| F8 | A maximum difference on a non-linear track was refused, and noUiSlider accepts it (D7) | Fixed, `oriel` `03f806d` |
+| F9 | A step of zero or less derived `multiple_of:0`, refusing every value (D7) | Fixed, `oriel` `03f806d`; mutant R10 |
 | F10 | A host without noUiSlider met an unhandled rejection (D1) | Fixed, `oriel-vue3` `2b41177`; mutant R3 |
 | F11 | An error on one value (`price.0`) left the handles valid (D3) | Fixed, `oriel-vue3` `88a8a18`; mutant R4 |
-| F12 | The texts called noUiSlider the third standing-rule-2 exception; the records make it the fifth | Fixed, `oriel` `6eb67dc` and `oriel-vue3` `2b41177` |
+| F12 | The texts called noUiSlider the third standing-rule-2 exception; the records make it the fifth | Fixed, `oriel` `03f806d` and `oriel-vue3` `2b41177` |
 
 **The second pass, on the fixes, confirmed nine,** all fixed. Five of them sat inside a first-pass fix, which is why the second pass was run.
 
 | # | Finding | Answer |
 | --- | --- | --- |
-| F1 | The bounds rounded a padded end in value units where noUiSlider rounds in percent, so a float tie disagreed both ways (D5) | Fixed, `oriel` `bb65f1e`; mutant Q7 |
-| F2 | The first pass's F3 fix made the refusal count a container `form()` hides under the route's operation, so a modal drawing it was accepted and its save was silent | Fixed, `oriel` `da2730b`; mutant Q11; on ADR-0104's amendment |
+| F1 | The bounds rounded a padded end in value units where noUiSlider rounds in percent, so a float tie disagreed both ways (D5) | Fixed, `oriel` `99f3284`; mutant Q7 |
+| F2 | The first pass's F3 fix made the refusal count a container `form()` hides under the route's operation, so a modal drawing it was accepted and its save was silent | Fixed, `oriel` `c8e5c63`; mutant Q11; on ADR-0104's amendment |
 | F3 | A float tie, or a rebuild narrowing the track, left the state apart from the drawn value (D4) | Fixed, `oriel-vue3` `b3d19b1`; mutant Q2 |
 | F4 | A `live(onBlur: true)` slider tapped on its track never validated, since a tap never focuses the handle | Fixed, `oriel-vue3` `b3d19b1`; mutants Q3 and Q3b |
-| F5 | Unconstrained handles pad differently, and were bounded as though they did not (D5) | Fixed, `oriel` `bb65f1e`; mutant Q8 |
-| F6 | A padded non-linear track rounds its padding to a section's step, which the bounds did not follow (D5) | Fixed, `oriel` `bb65f1e` and `10967c1`; mutant Q9 |
-| F7 | Bounds kept twelve significant digits, cutting a 13-digit maximum short (D5) | Fixed, `oriel` `bb65f1e`; mutant Q10 |
+| F5 | Unconstrained handles pad differently, and were bounded as though they did not (D5) | Fixed, `oriel` `99f3284`; mutant Q8 |
+| F6 | A padded non-linear track rounds its padding to a section's step, which the bounds did not follow (D5) | Fixed, `oriel` `99f3284` and `aa6bfa4`; mutant Q9 |
+| F7 | Bounds kept twelve significant digits, cutting a 13-digit maximum short (D5) | Fixed, `oriel` `99f3284`; mutant Q10 |
 | F8 | The validator aborts a validate in flight when its debounced successor leaves, and the aborted request's own `finally` cleared `validating` while the successor flew, so the submit left beside it | Fixed, `oriel-vue3` `1ca9ffe`; mutant Q4; on ADR-0048's amendment |
 | F9 | A wizard's own submit stayed enabled while it waited | Fixed, `oriel-vue3` `1ca9ffe`; mutant Q5; on ADR-0048's amendment |
 
