@@ -70,7 +70,7 @@ The maintainer's goal for the session: "the goal now isn't to do a perfect swap,
 
 **Not done:** the saved-view shortcuts (S-M, carried). The live checks proved the column round trip on the reader's own row (restored byte-identical), and found that every confirmation dialog drew static below the page because of how the island's `@scope` treats a teleported root, fixed on the consumer side. Two dark `color-contrast` findings on the search input and the export trigger remain with an open cause.
 
-**Correction (2026-10-27).** The third session's report counted +42 core tests; measured at the commits, the session added 36 executed tests (`CellStateTest` 18, `SelectFilterSearchResultsTest` 7, `JsonPathSortColumnsTest` 10, `ColumnPersistenceTest` 1). There are no five missing tests; the report's figure was wrong.
+**Correction (2026-10-27, measured).** The third session's report counted +42 core tests and an earlier correction here counted 36; both were wrong. Measured by running each file at the session's first and last commits (`dd502d27`, `81af34cf`), the third session added 37 executed tests: `CellStateTest` 18, `SelectFilterSearchResultsTest` 7, `JsonPathSortColumnsTest` 10, and `ColumnPersistenceTest` 9 to 11 (+2); that is +30 by static count of `it()`/`test()` declarations, the difference being dataset rows. The fourth session (`81af34cf` to `785b656c`) added 6 executed tests, 4 collation dataset rows in `JsonPathSortColumnsTest` and 2 tests since deleted, and +2 by static count. No suite totals are given for those commits because none was measured there; the suite at `785b656c` ran 7609 tests under `pest --ci`.
 
 ## Amendment (2026-10-27, fourth session): the collation guard
 
