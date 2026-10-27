@@ -321,7 +321,7 @@ Override `resolveRecord()` to find records by a column other than the key.
 - `rowRouteUrl(string $name, array $parameters = [], ?Model $parent = null): string` A record route with `{key}` in place of the record, for a row action.
 - `deleteAction(): DeleteAction` A `DeleteAction` pointed at the destroy route, for the list table's rows. Hidden on a row whose `delete` the policy refuses, as the next two are for theirs.
 - `restoreAction(): RestoreAction` A `RestoreAction` pointed at the restore route.
-- `forceDeleteAction(): ForceDeleteAction` A `ForceDeleteAction` pointed at the force delete route.
+- `forceDeleteAction(): ForceDeleteAction` A `ForceDeleteAction` pointed at its force delete route.
 - `getRoutePrefix(): string` The path the routes sit under by default.
 - `getRegisteredRoutePrefix(): string` The path the index route registered under, which nested children and relation managers registered after it default to.
 - `getSlug(): string` The slug.
