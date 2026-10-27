@@ -279,6 +279,33 @@ Table::make('users')
 
 A preloaded list is not capped by `optionsLimit()`. `preload()` without `relationship()` throws, because declared options already travel with the page, and so does `preload(false)` without `searchable()`, because a filter that shows its whole list has no lazy mode.
 
+### Answering the search with your own closure
+
+`getSearchResultsUsing()` answers the typed text with a closure, for a source that is not a relationship, such as an autocomplete over a repository. The closure receives `$search` and returns an array of labels keyed by value, cut to `optionsLimit()`. No list travels with the page: the filter asks the page's options endpoint, which `Page::route()` and a resource register, so the closure runs on the server with the page's own authorization. `getOptionLabelUsing()` receives an applied `$value` and returns its label, which the control and the chip show. The filter must be `searchable()`.
+
+```php
+use App\Models\Entry;
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('entries')
+    ->query(Entry::query())
+    ->columns([
+        TextColumn::make('title'),
+    ])
+    ->filters([
+        SelectFilter::make('participant')
+            ->attribute('user_id')
+            ->searchable()
+            ->getSearchResultsUsing(fn (string $search): array => User::where('name', 'like', "%{$search}%")->limit(50)->pluck('name', 'id')->all())
+            ->getOptionLabelUsing(fn (string $value): ?string => User::find($value)?->name),
+    ])
+```
+
+As with an endpoint, an applied value is not checked against a list. It is bound as a query parameter, and a value the label closure cannot name applies without a chip.
+
 ### Loading options from an endpoint
 
 `optionsUrl()` points a filter at an endpoint for a set too large to send at all. Once the reader has typed at least one character and paused (1000 milliseconds), the filter sends a `GET` request to the URL with the text in a `search` query parameter, and the endpoint answers with a JSON array of `{value, label}` objects. A searchable relationship filter also asks for its first page when the panel opens. [The select field](/forms/select#loading-options-from-the-server) describes the same contract.
@@ -607,6 +634,8 @@ Filter::make('recent')
 - `relationship(string $name, string $titleAttribute, ?Closure $modifyQueryUsing = null)` Uses a relationship's records as the options.
 - `searchable(bool|Closure $condition = true)` Turns the control into a combobox.
 - `preload(bool|Closure $condition = true)` Sends a searchable relationship filter's options with the page.
+- `getSearchResultsUsing(?Closure $callback)` Answers the typed text with a closure through the page's options endpoint.
+- `getOptionLabelUsing(?Closure $callback)` Names an applied value for the control and the chip.
 - `optionsUrl(string|Closure $url)` Loads options from an endpoint.
 - `optionsLimit(int|Closure $limit)` Caps one page of search results.
 

@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_269 rows: 179 full, 7 partial, 1 missing, 24 rejected, 31 settled, 27 oriel-only._
+_269 rows: 180 full, 6 partial, 1 missing, 24 rejected, 31 settled, 27 oriel-only._
 
 ## How to read the numbers
 
@@ -36,11 +36,11 @@ _44 rows: 35 full, 0 partial, 0 missing, 2 rejected, 4 settled, 3 oriel-only._
 
 ## Tables: query (filters, sort, search, pagination)
 
-_33 rows: 21 full, 2 partial, 0 missing, 3 rejected, 2 settled, 5 oriel-only._
+_33 rows: 22 full, 1 partial, 0 missing, 3 rejected, 2 settled, 5 oriel-only._
 
 **Whole.** All four of v5's filter families including the QueryBuilder, deferred by default Apply, filter forms in all nine placements with filter chrome and indicators, sort with composite defaults and expression ordering, global and per column search, every pagination mode, grouping with per-group summaries, record reordering, deferred loading and polling.
 
-**Gap.** Two `partial` rows: filter form layout, on `filtersFormSchema(fn)`, and the relationship select filter, on v5's `getSearchResultsUsing()` and `getOptionLabelUsing()` over a source that is not a relationship. No `missing` rows.
+**Gap.** One `partial` row: filter form layout, on `filtersFormSchema(fn)`. No `missing` rows.
 
 **Refused.** Grouping inside columns layout mode (v5's markup breaks the list's ARIA structure), persisting state in the session (the URL is the state, and a saved view's `default()` serves the arrival case), and the filter query seams (unnecessary, because Oriel applies filters flat onto the author's own builder). Search chrome and custom constraint authoring are `settled`.
 

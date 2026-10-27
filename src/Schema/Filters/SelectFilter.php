@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
@@ -40,6 +41,10 @@ final class SelectFilter extends BaseFilter
     private ?Closure $modifyRelationshipQueryUsing = null;
 
     private bool $relationshipOptionsResolved = false;
+
+    private ?Closure $getSearchResultsUsing = null;
+
+    private ?Closure $getOptionLabelUsing = null;
 
     /**
      * Tri-state, as the field's is: null means the author never said and takes v5's default; an
@@ -128,6 +133,29 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
+     * v5's getSearchResultsUsing() (tables/src/Filters/Concerns/HasOptions.php:80): the typed term
+     * answered by the closure, given `search`, through the options route, so no list rides the
+     * node. It returns a map of value to label, cut to optionsLimit(), and needs searchable().
+     */
+    public function getSearchResultsUsing(?Closure $callback): self
+    {
+        $this->getSearchResultsUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * v5's getOptionLabelUsing() (HasOptions.php:66): names an applied value, given `value`, for
+     * the field and the chip when no option list carries its label.
+     */
+    public function getOptionLabelUsing(?Closure $callback): self
+    {
+        $this->getOptionLabelUsing = $callback;
+
+        return $this;
+    }
+
+    /**
      * Renders the control as a combobox with a filter input; declared or preloaded options filter
      * client side.
      */
@@ -184,6 +212,10 @@ final class SelectFilter extends BaseFilter
      */
     public function hasLazyOptions(): bool
     {
+        if ($this->getSearchResultsUsing !== null) {
+            return $this->isDeclaredSearchable();
+        }
+
         return $this->hasRelationship() && ! $this->preloadsOptions();
     }
 
@@ -205,7 +237,7 @@ final class SelectFilter extends BaseFilter
      */
     public function hasAsyncSearch(): bool
     {
-        return $this->hasRelationship() && $this->isDeclaredSearchable();
+        return ($this->hasRelationship() || $this->getSearchResultsUsing !== null) && $this->isDeclaredSearchable();
     }
 
     /**
@@ -216,6 +248,12 @@ final class SelectFilter extends BaseFilter
      */
     public function searchResults(Model $model, string $search): array
     {
+        if ($this->getSearchResultsUsing !== null) {
+            $results = $this->evaluate($this->getSearchResultsUsing, ['search' => $search]);
+
+            return array_slice(is_array($results) ? OptionList::normalize($results) : [], 0, $this->resolvedOptionsLimit());
+        }
+
         $related = $this->relation($model)->getRelated();
         $title = (string) $this->relationshipTitleAttribute;
 
@@ -256,7 +294,7 @@ final class SelectFilter extends BaseFilter
      */
     public function selectedOptions(mixed $applied): array
     {
-        if (! $this->hasLazyOptions() || $this->relatedModel === null) {
+        if (! $this->hasLazyOptions()) {
             return [];
         }
 
@@ -269,6 +307,14 @@ final class SelectFilter extends BaseFilter
         }
 
         if ($keys === []) {
+            return [];
+        }
+
+        if ($this->getSearchResultsUsing !== null) {
+            return $this->labelledByClosure($keys);
+        }
+
+        if ($this->relatedModel === null) {
             return [];
         }
 
@@ -309,6 +355,29 @@ final class SelectFilter extends BaseFilter
         }
 
         return [$this->prefixedIndicator($state, $this->isMultiple() ? (new Collection($labels))->join(', ', ' & ') : $labels[0])];
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @return list<array{value: string, label: string}>
+     */
+    private function labelledByClosure(array $keys): array
+    {
+        if ($this->getOptionLabelUsing === null) {
+            return [];
+        }
+
+        $pairs = [];
+
+        foreach ($keys as $key) {
+            $label = $this->evaluate($this->getOptionLabelUsing, ['value' => $key]);
+
+            if (is_scalar($label) && (string) $label !== '') {
+                $pairs[] = ['value' => $key, 'label' => (string) $label];
+            }
+        }
+
+        return $pairs;
     }
 
     private function resolvedOptionsLimit(): int
@@ -641,6 +710,10 @@ final class SelectFilter extends BaseFilter
         // there. Serialization is the one point every filter passes, where the field's twin guard
         // lives too (Select::resolveProps()).
         $this->guardPreload();
+
+        if ($this->getSearchResultsUsing !== null && ! $this->isDeclaredSearchable()) {
+            throw new InvalidArgumentException(sprintf('The filter "%s" declares getSearchResultsUsing(), which answers a typed term, but is not searchable(), so the reader has no input to type one into. Add searchable().', $this->name));
+        }
 
         $options = [];
 
