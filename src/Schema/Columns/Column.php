@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\Display\CanFormatState;
+use Oriel\Oriel\Schema\Concerns\Display\HasCellState;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayInteraction;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayLabel;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayPresentation;
@@ -44,6 +45,7 @@ abstract class Column
     use CanFormatState;
     use Configurable;
     use EvaluatesClosures;
+    use HasCellState;
     use HasDisplayInteraction;
     use HasDisplayLabel;
     use HasDisplayPresentation;
@@ -178,6 +180,11 @@ abstract class Column
     protected function selfInjectionName(): string
     {
         return 'column';
+    }
+
+    protected function stateOwnerName(): string
+    {
+        return $this->key;
     }
 
     /**

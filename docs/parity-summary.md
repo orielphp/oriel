@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_269 rows: 177 full, 9 partial, 1 missing, 24 rejected, 31 settled, 27 oriel-only._
+_269 rows: 179 full, 7 partial, 1 missing, 24 rejected, 31 settled, 27 oriel-only._
 
 ## How to read the numbers
 
@@ -26,11 +26,11 @@ _24 rows: 15 full, 1 partial, 0 missing, 3 rejected, 3 settled, 2 oriel-only._
 
 ## Tables: columns
 
-_44 rows: 34 full, 1 partial, 0 missing, 2 rejected, 4 settled, 3 oriel-only._
+_44 rows: 35 full, 0 partial, 0 missing, 2 rejected, 4 settled, 3 oriel-only._
 
 **Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, the responsive layout (columns that leave at a breakpoint, rows that stack on a phone, a grid of cards), `pushColumns()`, and nodes of the host's own at both ends of the toolbar and before and after the records, typed nodes where v5 injects markup through render hooks. A footer region after the pagination is Oriel's own.
 
-**Gap.** One `partial` row, TextColumn, on v5's `state()` and `default()`, which no Oriel column builds. `ColumnGroup` is `settled`: headings over runs of columns, a whole group moved by its heading and toggled together in the manager, with an `Htmlable` label refused. `SelectColumn` is `settled` too: built through its relationship family and small setters, with `optionsSearchPrompt()` and four inert or markup members refused.
+**Gap.** None. `ColumnGroup` is `settled`: headings over runs of columns, a whole group moved by its heading and toggled together in the manager, with an `Htmlable` label refused. `SelectColumn` is `settled` too: built through its relationship family and small setters, with `optionsSearchPrompt()` and four inert or markup members refused.
 
 **Refused.** Narrowing search by the reader's column toggle (v5 does not do it either) and `Layout\View`, on the markup doctrine. The table empty state and the column manager sub levers are `settled`.
 
@@ -88,11 +88,11 @@ _13 rows: 9 full, 0 partial, 0 missing, 3 rejected, 0 settled, 1 oriel-only._
 
 ## Infolists / entries
 
-_17 rows: 10 full, 1 partial, 0 missing, 1 rejected, 1 settled, 4 oriel-only._
+_17 rows: 11 full, 0 partial, 0 missing, 1 rejected, 1 settled, 4 oriel-only._
 
 **Whole.** Seven entry types built over display concerns shared with table columns rather than duplicated, an explicit record container that works on any Page, server side code highlighting, extra content positions, and the no leak wire property.
 
-**Gap.** One `partial` row, TextEntry, on `state()` and `default()`, which the row had listed as built. The `inlineLabel()` cascade is settled: CheckboxList and RepeatableEntry draw it, and the four block editors keep the label above.
+**Gap.** None. The `inlineLabel()` cascade is settled: CheckboxList and RepeatableEntry draw it, and the four block editors keep the label above.
 
 **Refused.** ViewEntry.
 
