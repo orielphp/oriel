@@ -221,7 +221,7 @@ abstract class Page
 
     /**
      * v5's canAccess(): whether the reader may read this page. Asked before anything builds, on
-     * the page's GET and on both endpoints route() registers, as v5 asks it on mount and on every
+     * the page's GET and on all three endpoints route() registers, as v5 asks it on mount and on every
      * Livewire request: a re-evaluation re-renders the page's content over POST, so it is
      * authorized as the read it is, whatever a host's verb-based authorizer makes of a POST. True
      * by default, leaving the host's middleware to decide.
