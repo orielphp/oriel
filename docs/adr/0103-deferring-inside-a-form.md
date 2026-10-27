@@ -20,7 +20,7 @@ The deferral completion session. ADR-0102's opener put the gap map's last DECIDE
 
 Filament v5 was re-confirmed at current stable by `git ls-remote` and a fresh clone: `v5.8.4`, `168ecaeb46e4bf1d7afbd295c9b63136f7d0de37`, unmoved, so there is no tag window. Every v5 citation below was read at that clone. Two of the five permitted slices ran, the rider (read-only) and the refuter on member 1; the three left were not needed, member 3 having been re-derived by hand. Every claim a decision rests on was re-run by hand, negatives beside a positive control.
 
-The session opened with 128 unpushed commits (60 core, 25 renderer, 43 playground) and no push authorization. Before any work the maintainer pushed core and renderer (origin moved to `6d23100` and `745a962` at 11:49 UTC, CI green on both), so the exception applied to the playground alone: its start suite ran (Pint, format check, PHPStan clean; 556 feature tests passed; types and lint exit 0). The playground's `tests` workflow is still red at `2beffac` (2026-09-18), unverifiable until the 43 are pushed. The browser suite ran whole in both modes before the first UI change: 796 tests, 790 passed and 6 skipped in each mode, the axe verifier at 7 documented exceptions over 367 scans in each.
+The session opened with 128 unpushed commits (60 core, 25 renderer, 43 playground) and no push authorization. Before any work the maintainer pushed core and renderer (origin moved to `438e341` and `745a962` at 11:49 UTC, CI green on both), so the exception applied to the playground alone: its start suite ran (Pint, format check, PHPStan clean; 556 feature tests passed; types and lint exit 0). The playground's `tests` workflow is still red at `2beffac` (2026-09-18), unverifiable until the 43 are pushed. The browser suite ran whole in both modes before the first UI change: 796 tests, 790 passed and 6 skipped in each mode, the axe verifier at 7 documented exceptions over 367 scans in each.
 
 ## Member 1: layouts deferring inside a page form (BUILT)
 
@@ -113,7 +113,7 @@ The rider read the clone and Oriel's machinery; every load-bearing citation belo
 
 ## The adversarial review
 
-One refuter attacked member 1, instructed to refute and to confirm every behavioural claim with a probe it then deleted. **Verdict: refuted**, with one blocker, five majors and six minors. Every finding below was re-run by hand, red first, before it was fixed, and the fixes are committed separately from the build (core `2346d94`, renderer `69b1b0d`).
+One refuter attacked member 1, instructed to refute and to confirm every behavioural claim with a probe it then deleted. **Verdict: refuted**, with one blocker, five majors and six minors. Every finding below was re-run by hand, red first, before it was fixed, and the fixes are committed separately from the build (core `0224311`, renderer `69b1b0d`).
 
 - **F1 (blocker): a repeater inside a deferred section let a crafted submit skip a rule.** The seed's flat row paths sat beside the posted rows and were read first, so a row condition answered from the seed: a seed of `fixed` beside a posted `hours` with no rate passed validation that the control, without deferral, refused. Fixed in `fillAbsent()` (D4).
 - **F2 (major): the reactive follow-up was a sync visit** and interrupted the reader's own visits, and the hold's re-ask on a cancel aborted a live re-evaluation whose hook then never ran. Fixed: `async`, and the re-ask moved to the next response (D1, D2).
