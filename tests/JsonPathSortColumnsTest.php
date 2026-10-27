@@ -85,8 +85,8 @@ it('refuses jsonPath() on a column with neither a path key nor a path sort colum
     jpsTitles(jpsColumn()->sortable(['title'])->jsonPath());
 })->throws(InvalidArgumentException::class, 'has nothing to compile');
 
-it('orders a JSON path under the connection\'s collation on MySQL, which compares an extracted string under utf8mb4_bin', function (string $collation, ?string $expected): void {
-    config(['database.connections.jps_mysql' => ['driver' => 'mysql', 'host' => '127.0.0.1', 'database' => 'jps', 'username' => 'jps', 'password' => '', 'charset' => 'utf8mb4', 'collation' => $collation, 'prefix' => '']]);
+it('orders a JSON path under the connection\'s collation on MySQL, converted to the connection\'s charset so a utf8 collation never meets a utf8mb4 string', function (?string $charset, ?string $collation, ?string $expected): void {
+    config(['database.connections.jps_mysql' => array_filter(['driver' => 'mysql', 'host' => '127.0.0.1', 'database' => 'jps', 'username' => 'jps', 'password' => '', 'charset' => $charset, 'collation' => $collation, 'prefix' => ''], fn (?string $value): bool => $value !== null)]);
 
     $entry = new class extends JpsEntry
     {
@@ -106,10 +106,14 @@ it('orders a JSON path under the connection\'s collation on MySQL, which compare
 
     expect($order)->toContain($expected === null
         ? "order by json_unquote(json_extract(`jps_entries`.`values`, '$.\"colour\"')) asc"
-        : "order by json_unquote(json_extract(`jps_entries`.`values`, '$.\"colour\"')) collate {$expected} asc");
+        : "order by {$expected} asc");
 })->with([
-    'the configured collation' => ['utf8mb4_unicode_ci', 'utf8mb4_unicode_ci'],
-    'a collation that is not an identifier, left out' => ['utf8mb4_unicode_ci; drop', null],
+    'utf8mb4 under its unicode collation' => ['utf8mb4', 'utf8mb4_unicode_ci', "convert(json_unquote(json_extract(`jps_entries`.`values`, '$.\"colour\"')) using utf8mb4) collate utf8mb4_unicode_ci"],
+    'utf8 under its unicode collation, which raises 1253 on a utf8mb4 string unconverted' => ['utf8', 'utf8_unicode_ci', "convert(json_unquote(json_extract(`jps_entries`.`values`, '$.\"colour\"')) using utf8) collate utf8_unicode_ci"],
+    'no charset configured, left out' => [null, 'utf8mb4_unicode_ci', null],
+    'no collation configured, left out' => ['utf8mb4', null, null],
+    'a collation that is not an identifier, left out' => ['utf8mb4', 'utf8mb4_unicode_ci; drop', null],
+    'a charset that is not an identifier, left out' => ['utf8mb4; drop', 'utf8mb4_unicode_ci', null],
 ]);
 
 it('leaves a JSON path order on SQLite as the grammar writes it, the positive control', function (): void {

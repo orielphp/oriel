@@ -368,7 +368,9 @@ trait CanSortRecords
      * MySQL and MariaDB compare an extracted JSON string under `utf8mb4_bin`, so a JSON path would
      * order case-sensitively where a text column orders under the connection's collation. The
      * path takes the connection's collation so the two agree; the other drivers compare both
-     * alike already. A collation that is not a plain identifier is left out rather than quoted.
+     * alike already. The path is converted to the connection's charset first, because a utf8
+     * collation on the utf8mb4 extract raises 1253. Without both keys configured, or with either
+     * not a plain identifier, the path orders as the grammar writes it.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -380,13 +382,16 @@ trait CanSortRecords
             return $column;
         }
 
+        $charset = $connection->getConfig('charset');
         $collation = $connection->getConfig('collation');
 
-        if (! in_array($connection->getDriverName(), ['mysql', 'mariadb'], true) || ! is_string($collation) || preg_match('/^[A-Za-z0-9_]+$/', $collation) !== 1) {
+        if (! in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)
+            || ! is_string($charset) || preg_match('/^[A-Za-z0-9_]+$/', $charset) !== 1
+            || ! is_string($collation) || preg_match('/^[A-Za-z0-9_]+$/', $collation) !== 1) {
             return $column;
         }
 
-        return OrderExpression::collated($query->getQuery()->getGrammar(), $column, $collation);
+        return OrderExpression::collated($query->getQuery()->getGrammar(), $column, $charset, $collation);
     }
 
     /**
