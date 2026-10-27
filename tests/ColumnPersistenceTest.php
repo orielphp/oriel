@@ -209,3 +209,13 @@ it('refuses a column save that carries no CSRF token once the middleware is real
 
     expect(CpStore::$saved)->toBe([['order' => ['plan', 'name', 'email'], 'hidden' => []]]);
 });
+
+it('answers a column save with Laravel\'s own response, so host middleware that sets a header on it runs', function (): void {
+    // The trial consumer's HeaderMiddleware: a header set on whatever the route answered.
+    Route::aliasMiddleware('cp-header', fn ($request, Closure $next) => $next($request)->header('X-UA-Compatible', 'IE=edge'));
+    Page::route('cp-header', CpPage::class)->middleware('cp-header');
+
+    $this->postJson('/cp-header/'.Page::COLUMNS_SEGMENT.'/members', ['columns' => ['order' => ['plan', 'name', 'email'], 'hidden' => []]])
+        ->assertNoContent()
+        ->assertHeader('X-UA-Compatible', 'IE=edge');
+});

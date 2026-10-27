@@ -630,7 +630,7 @@ abstract class Page
             if ($table->deferredLoadingKey() === $id && $table->persistsColumns()) {
                 $table->saveColumnState($request);
 
-                return new SymfonyResponse(status: 204);
+                return response()->noContent();
             }
         }
 
