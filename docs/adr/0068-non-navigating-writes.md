@@ -4,7 +4,7 @@ Accepted 2026-08-19. The sixth election's bundle 1, and the first bundle of the 
 
 ## Context
 
-Oriel could commit without navigating in exactly two places, and both were about tables: ADR-0033's inline cell edit and ADR-0055's record reorder. The consumer audit's cluster A is the only finding in that audit with FOUR independent consumers, and none of them is in a table: a settings toggle that saves on change, an entry form's per-tab save, a background autosave, and a checkout's discount-code apply.
+Oriel could commit without navigating in exactly two places, and both were about tables: ADR-0033's inline cell edit and ADR-0055's record reorder. The consumer audit's non-navigating-write need (`docs/consumer-trial.md`, "From the audit") is the only finding in that audit with FOUR independent consumers, and none of them is in a table: a settings toggle that saves on change, an entry form's per-tab save, a background autosave, and a checkout's discount-code apply.
 
 **The audit's own framing was corrected by measuring the consumers before designing anything**, and the correction changed the design. The audit describes the entry form's per-tab save as "a named SUBSET of a form". It is not: its form store dispatches `save`, which posts `entryForm/getters.data` — the whole entry's values, with the current tab travelling as a HINT rather than as a scope. The review screen's Next and Previous do the same thing through a different stack (its autosaver serializes the entire form), and the checkout serializes the whole cart form (`CartForm.controller.ts:12-38`). **Three of the four post their whole form.** Only the settings toggle is field-shaped (`AIToolsSettings.controller.ts:23-49`, one field plus a companion).
 
@@ -110,7 +110,7 @@ Both Pest layers sit inside Laravel's CSRF exemption, and the ADR-0033 cell edit
 ## References
 
 - ADR-0033 (the first non-visit write, its endpoint shape, and the CSRF amendment this owes its live verification to), ADR-0055 D4 (the second), ADR-0035 Part B (the failure classification, amended here), ADR-0048 (the posted-state model this composes with, and the `reactiveWrites` patch rule), ADR-0005 (the FormRequest as sole validation authority), ADR-0059 D2 (the timer discipline the filed autosave inherits), the security audit's M1 and M2.
-- the consumer audit cluster A (the four consumers), `docs/parity-reexamination.md:118` (the POLICY CHOICE bin and its falsifier, which this arrival confirms).
+- the consumer audit's non-navigating-write need (the four consumers), `docs/parity-reexamination.md:118` (the POLICY CHOICE bin and its falsifier, which this arrival confirms).
 
 ## Amendment 2026-09-27 (ADR-0109 D0): the writable set reads one predicate
 

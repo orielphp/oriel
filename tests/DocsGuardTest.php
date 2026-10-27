@@ -53,3 +53,20 @@ it('references or names as internal every accepted decision record in the releas
 
     expect($missing)->toBe([]);
 });
+
+it('cites no lettered cluster of the consumer audit, since its ledger has none', function (): void {
+    $pattern = "/(consumer[- ]audit(?:'s)?|audit's|consumer) clusters? [A-F]\\b/i";
+    $hits = [];
+
+    expect(preg_match($pattern, "the consumer audit's cluster C"))->toBe(1);
+
+    foreach (array_filter(explode("\n", (string) shell_exec('git -C '.escapeshellarg(dirname(__DIR__)).' ls-files docs CLAUDE.md'))) as $file) {
+        foreach (file(dirname(__DIR__).'/'.$file) ?: [] as $number => $line) {
+            if (preg_match($pattern, $line) === 1) {
+                $hits[] = $file.':'.($number + 1);
+            }
+        }
+    }
+
+    expect($hits)->toBe([]);
+});

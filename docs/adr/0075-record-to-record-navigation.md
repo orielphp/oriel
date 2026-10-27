@@ -3,7 +3,7 @@
 Date: 2026-09-04
 Status: accepted
 
-The eighth election's bundle 1, and consumer-audit cluster F. A reader who opened one record from a filtered, sorted list moves to the record beside it **in that list**. One node, two public resolution members, one opt-in table lever, and no protocol bytes.
+The eighth election's bundle 1, and the consumer audit's next-and-previous need (`docs/consumer-trial.md`, "From the audit"). A reader who opened one record from a filtered, sorted list moves to the record beside it **in that list**. One node, two public resolution members, one opt-in table lever, and no protocol bytes.
 
 ## The consumer, re-verified at the consumer's current HEAD, with three corrections to the record
 

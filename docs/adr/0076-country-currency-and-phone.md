@@ -3,7 +3,7 @@
 Date: 2026-09-04
 Status: accepted
 
-The eighth election's bundle 2, and consumer-audit cluster B. Three leaf fields a consumer builds and Filament v5 has no word for. Three new parity rows, two new node types, one new rule-2 exception, and zero protocol bytes.
+The eighth election's bundle 2, and the consumer audit's field-types need (`docs/consumer-trial.md`, "From the audit"). Three leaf fields a consumer builds and Filament v5 has no word for. Three new parity rows, two new node types, one new rule-2 exception, and zero protocol bytes.
 
 This is the cluster the election chose for being *invisible to every count in the parity document*: the inventory is v5's own table of contents, so a capability v5 lacks entirely has no row to be missing from. Two of these three would never have been proposed by reading Filament.
 
