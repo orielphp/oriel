@@ -6,7 +6,7 @@ Date: 2026-08-24
 
 ## Context
 
-The sixth election's bundle 3, and the only item in that sequence expected to touch the protocol. Its demand came from the consumer audit cluster D, and its filing named the missing half precisely: a skeleton wire contract, meaning a placeholder shape, a size hint, and an accessible busy state.
+The sixth election's bundle 3, and the only item in that sequence expected to touch the protocol. Its demand came from the consumer audit's later-loading-regions need (`docs/consumer-trial.md`, "From the audit"), and its filing named the missing half precisely: a skeleton wire contract, meaning a placeholder shape, a size hint, and an accessible busy state.
 
 Oriel had the pieces in three places and no single answer. `poll()` on widget nodes with four client stop conditions (ADR-0059 D2). `Effect::refresh($region)` for one region (ADR-0039 R5). Deferred region loading FILED and unbuilt, as one item since ADR-0060 Part 0c merged ADR-0039 R4b's `Inertia::defer()` deferral with ADR-0059's separately filed widget lazy loading, on the reasoning that a widget is a node inside a region so there is exactly one unit that could be deferred.
 
@@ -24,7 +24,7 @@ Nothing in a card wants a sub region address either. The fetch fills the card's 
 
 **Two things the gate found that the audit had wrong, recorded because an instrument that is not corrected decays.**
 
-**Cluster D names three consumers and there are two.** The "ranking recalculation poll" is not a poll. Both banners render eagerly in the initial Blade, their visibility computed server side by a view composer, and the refresh is a Pusher broadcast ending in a pjax reload. A sweep for `setInterval|setTimeout` across that module and the broadcast client returns one unrelated hit. That consumer belongs to the `rejected` broadcast row, which the audit itself records the consumer as validating by construction.
+**The later-loading-regions need names three consumers and there are two.** The "ranking recalculation poll" is not a poll. Both banners render eagerly in the initial Blade, their visibility computed server side by a view composer, and the refresh is a Pusher broadcast ending in a pjax reload. A sweep for `setInterval|setTimeout` across that module and the broadcast client returns one unrelated hit. That consumer belongs to the `rejected` broadcast row, which the audit itself records the consumer as validating by construction.
 
 **Both of the consumer's placeholders are unreachable code.** `canShowStatistics` is `this.statistics !== null` while `statistics` initialises to `null`, so `v-if="… canShowStatistics && loading"` is false on the first paint; `hasProgress` is `!_.isEmpty(this.progress)` with `progress: null`, with the same result. Neither `.statistics-placeholder` nor `.progress-placeholder` ever renders while the fetch is in flight, and a search of the dashboard and card modules for `aria-busy|role="status"|aria-live|sr-only` returns nothing against positive controls elsewhere in the same tree. The live consumer's cards paint nothing while loading, with no busy state at all. That is not an argument for copying it.
 

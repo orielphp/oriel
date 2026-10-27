@@ -11,7 +11,7 @@ Laravel 13 on PHP 8.3, Vue 2.7 with the Options API beside a newer controller pa
 | Date | Session | What it did |
 | --- | --- | --- |
 | 2026-08-17 | The audit | Read only. Sized Oriel's inventory against the consumer's hottest screens, eight pattern classes, six readers. Found the substrate wall and six clusters of need. |
-| 2026-08-27 | Re-verification | Clusters B, E and F re-read at the consumer's then HEAD. |
+| 2026-08-27 | Re-verification | The field-types, responsive-collapse and next-and-previous needs re-read at the consumer's then HEAD. |
 | 2026-10-26 | Trial one | A seven column list page drawn by Oriel inside the consumer's own shell, on its own query, behind its own authorization, tenancy and CSRF. Read only. |
 | 2026-10-26 | Trial two | Writes on that page, then the consumer's largest list (53 columns, bulk and row actions, a modal form, filters, tags). |
 | 2026-10-27 | Trial three | The partial rows of trial two, then table regions (ADR-0150) applied on the large list. |
