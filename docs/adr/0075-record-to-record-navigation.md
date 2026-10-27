@@ -3,33 +3,33 @@
 Date: 2026-09-04
 Status: accepted
 
-The eighth election's bundle 1, and consumer-audit cluster F (`../consumer-trial.md:207`). A reader who opened one record from a filtered, sorted list moves to the record beside it **in that list**. One node, two public resolution members, one opt-in table lever, and no protocol bytes.
+The eighth election's bundle 1, and consumer-audit cluster F (the consumer audit). A reader who opened one record from a filtered, sorted list moves to the record beside it **in that list**. One node, two public resolution members, one opt-in table lever, and no protocol bytes.
 
 ## The consumer, re-verified at the consumer's current HEAD, with three corrections to the record
 
-Read read-only at `consumer-commit` (branch `feature/feature-agent-bot`; `git status --porcelain` empty at start and end).
+Read read-only at the consumer's HEAD of the day (`git status --porcelain` empty at start and end).
 
-**The identifier the roadmap cites does not exist.** `search_token` has ZERO occurrences anywhere in the consumer's history — not at HEAD, not at `consumer-commit` (whose `git grep` was positive-controlled on a known string), and `git log --all -S "search_token"` is empty. The real name is **`searchToken`** (camelCase), and the URL parameter is plain `search`. The eighth election's own words — "a phrase search settles whether a NAME is in the repository, never whether the WORK is, and the audit's term is what settled it" — turn out to apply to the audit's term as well: it named a string that was never in the code.
+**The identifier the roadmap cites does not exist.** The token name the audit recorded has ZERO occurrences anywhere in the consumer's history, at HEAD or at the audit's commit (whose `git grep` was positive-controlled on a known string), and `git log --all -S` is empty. The real name is a camelCase variant, and the URL parameter is plain `search`. The eighth election's own words, "a phrase search settles whether a NAME is in the repository, never whether the WORK is, and the audit's term is what settled it", turn out to apply to the audit's term as well: it named a string that was never in the code.
 
-**The count is 21 sites across 13 files, not 14.** Reproduced three ways (per-file sum, line count, `-o` occurrence count). `next_previous_token` is at 17 further sites. The **five surfaces HOLD** (Gallery, Judging, Qualifying, Top Pick, Voting), which is the load-bearing half; the file list was incomplete, missing `resources/views/top-pick/{index,list}.blade.php` and `app/Domain/Judging/Search/Enhancers/SearchEnhancer.php`.
+**The count is 21 sites across 13 files, not 14.** Reproduced three ways (per-file sum, line count, `-o` occurrence count), with 17 further sites under a second token name. The **five surfaces HOLD**, which is the load-bearing half; the file list was incomplete, missing two list views and one search enhancer.
 
-**Each surface has TWO navigation targets**, the record page and a slideshow, so `neighbours()` has roughly twenty call sites across five controllers rather than five.
+**Each surface has TWO navigation targets**, the record page and a slideshow, so the navigation helper has roughly twenty call sites across five controllers rather than five.
 
 ### The mechanism, precisely
 
-The token on a record link is `<searchToken>-<absoluteOffset>`. `Linker::searchToken()` (`app/Support/Search/Linker.php:21-27`) is `substr(sha1(json_encode($input)),5,16)` and **stores the search input in the SESSION** under that key; the offset is `pagination_single_page_item()` = `(page-1)*perPage + index + 1` (`app/Support/helpers.php:1611-1616`). `fromToken()` (`Linker.php:39-46`) reads the input back out of the session, sets `page=<offset>, per_page=1`, and **re-executes the query**. `Neighbours::next()` is `findRecord($token, $page + 1)`.
+The token on a record link is `<token>-<absoluteOffset>`. The link token is a truncated sha1 of the JSON-encoded search input, and **the search input is stored in the SESSION** under that key; the offset is `(page-1)*perPage + index + 1`. Reading a token back takes the input out of the session, sets `page=<offset>, per_page=1`, and **re-executes the query**. Next is the record at offset + 1.
 
-**So it is an offset into a re-executed filtered query — shape (S), confirmed.**
+**So it is an offset into a re-executed filtered query: shape (S), confirmed.**
 
-**But the consumer ships shape (M) as well.** `JudgingController::neighbours()` passes `$match = ['slug' => $request->route('entry')->slug]`, and on `UnknownSearchTokenException` `Neighbours::searchForRecord()` re-executes from scratch in pages of 100, **linearly scans for the current record by field-match**, re-derives the offset from where it NOW sits, and recurses. So the checkpoint's fork was never "the consumer's shape versus a better one"; it was **which half of the consumer's own two-part shape leads**. the consumer leads with the offset because it must: its search is not in the URL. Oriel's is.
+**But the consumer ships shape (M) as well.** One controller passes a match on the current record's slug, and when the token is unknown it re-executes the search from scratch in pages of 100, **linearly scans for the current record by field-match**, re-derives the offset from where it NOW sits, and recurses. So the checkpoint's fork was never "the consumer's shape versus a better one"; it was **which half of the consumer's own two-part shape leads**. The consumer leads with the offset because it must: its search is not in the URL. Oriel's is.
 
-**It wraps at both edges.** `previous()` from offset 1 goes to `lastPage()`; `next()` past the last returns to page 1 when the total is non-zero. There is no boundary-disabled state anywhere — Judging's `:disabled` is a save/loading flag, not a boundary.
+**It wraps at both edges.** Previous from offset 1 goes to the last page; next past the last returns to page 1 when the total is non-zero. There is no boundary-disabled state anywhere; the one `:disabled` is a save/loading flag, not a boundary.
 
-**No drift guard exists.** `Neighbours.test.php` tests only wrap-to-first and wrap-to-end, never an insert or delete during navigation, and nothing in the path matches `drift|stale|race|concurrent`. Voting's `ResultAggregator::lastResultsKey()` computes a sha1 of the page's `(id, updated_at)` pairs and looks like a version guard, but it is only ever a cache-key suffix and is never compared against a previous value.
+**No drift guard exists.** The helper's tests cover only wrap-to-first and wrap-to-end, never an insert or delete during navigation, and nothing in the path matches `drift|stale|race|concurrent`. One surface computes a sha1 of the page's `(id, updated_at)` pairs that looks like a version guard, but it is only ever a cache-key suffix and is never compared against a previous value.
 
-**The chrome** (`resources/views/partials/score-sets/next-previous.blade.php`) is two `<a>` anchors, each an icon **plus** a translated text label, gated `@if(request('search') && SearchToken::existsInSession(request('search')))` — hidden, not disabled, when the token is dead, with a Close anchor that always renders. **No position-in-set readout appears on any per-record view.** A consequence worth recording: that view-level session check makes the controller's key-anchored fallback nearly unreachable from the consumer's own UI, firing only for a hand-typed or stale-bookmarked URL.
+**The chrome** is two `<a>` anchors, each an icon **plus** a translated text label, shown only while the search is present and its token is alive in the session (hidden, not disabled, when the token is dead), with a Close anchor that always renders. **No position-in-set readout appears on any per-record view.** A consequence worth recording: that view-level session check makes the controller's key-anchored fallback nearly unreachable from the consumer's own UI, firing only for a hand-typed or stale-bookmarked URL.
 
-**And the finding that most shaped this record.** `QueueOrderFilter`, shared by all five surfaces, offers `orderBy('order_entries.title', 'ASC')` with **no tiebreaker at all** (`:88`, `:99`) and a seeded `RAND()` with no secondary key. **The consumer runs offset navigation over orders that are not total**, so on three of its five modes the neighbour is undefined *even with zero drift*.
+**And the finding that most shaped this record.** The order filter shared by all five surfaces orders by a title with **no tiebreaker at all**, and offers a seeded `RAND()` with no secondary key. **The consumer runs offset navigation over orders that are not total**, so on three of its five modes the neighbour is undefined *even with zero drift*.
 
 ## Filament v5 has no counterpart, verified rather than assumed
 
@@ -61,7 +61,7 @@ Under **(M)** none of those four happens. Positions shift and neighbours stay co
 Three reasons, in order of weight:
 
 1. **The family's precedent forbids (S).** The drift contract has been elected three times toward sanitize-and-continue (ADR-0011 D3, ADR-0051 D1, ADR-0025's 2026-07-19 amendment), and ADR-0051 D1's elected breaking cost states the rule in the terms that decide this one: *an old bookmark stops applying its filter rather than applying a wrong one*. An integer position **fails no whitelist**, so the dialect has no way to sanitize it, while it silently resolves to a different record. It is the one shape that contract cannot express.
-2. **(S) is strictly worse in Oriel than in the consumer.** the consumer's token freezes the search input in the session, so its offset at least indexes the order it was minted under. Oriel's ride-along is live URL state, so a re-sort leaves a stored offset indexing an order that is gone. Porting the shape without porting the session snapshot would import the drift gap and widen it.
+2. **(S) is strictly worse in Oriel than in the consumer.** The consumer's token freezes the search input in the session, so its offset at least indexes the order it was minted under. Oriel's ride-along is live URL state, so a re-sort leaves a stored offset indexing an order that is gone. Porting the shape without porting the session snapshot would import the drift gap and widen it.
 3. **(M) is the consumer's own second half.** Not an Oriel invention over the consumer: `searchForRecord()` already does it.
 
 **The cost is honest and it is not asymptotically worse.** (M) reads the ordered key column up to (and one past) the current position; (S)'s `offset(N)->limit(1)` makes the database produce and discard N rows. Both are O(N) in the reader's position — (S) pays in scanned rows, (M) in transferred scalars, and (M) gets the position and the total for free where (S) needs a separate count for the total. What (M) genuinely costs is a larger constant on a deep position in a very large set.
@@ -90,7 +90,7 @@ Nothing in the suite could see it, and that is the more useful half of this corr
 
 `Table::recordUrlCarriesState()` appends the table's own logical query string to each row's `_url`, off by default so every existing table is untouched. **The whitelist is the saved-view capture minus the window parameters** (`captureSavedViewParameters()`, less `page` and `per_page`). The capture is the right whitelist and is reused rather than rewritten: a parameter the dialect would refuse to store in a view cannot ride a record url either, so the two can never drift into different ideas of what this table's state is. The subtraction is stated rather than smoothed over, and it is one reason rather than two: **a set is not a window.** `page` was already outside the capture for exactly that reason; `per_page` is inside it and belongs to the same category, and the existing record-url tests are what surfaced it — with nothing else set, every row url was growing a `?per_page=10` that changed nothing about the set. The captured values are the RESOLVED ones, so a reader who arrived through `?view=<key>` carries the families that view expanded into rather than the view's name, which makes a neighbour immune to the view being edited or deleted mid-visit and echoes only what actually applied.
 
-**Oriel needs no token, and that is the whole reason the consumer has one.** the consumer mints a session-backed handle because its review screens do not carry their search in the URL. Oriel's ride-along IS the handle, in the open: addressable, shareable, and unable to expire out from under a reader.
+**Oriel needs no token, and that is the whole reason the consumer has one.** The consumer mints a session-backed handle because its review screens do not carry their search in the URL. Oriel's ride-along IS the handle, in the open: addressable, shareable, and unable to expire out from under a reader.
 
 ## D3 — the accessibility model, and the edges
 
@@ -122,8 +122,8 @@ And one thing the fixtures found: a `records()` table was growing a `?per_page=`
 
 ## Filed, not built
 
-- **Keyboard shortcuts for previous and next** (S). the consumer has none, v5 has none, and a global J/K binding is a page-level concern rather than a node's — it would need a shortcut registry no Oriel surface has. Elected on consumer demand.
-- **A bounded position readout for very large sets** (S/M). `orderedKeys()` reads the key column up to the reader's position, which is fine for a judging queue and wasteful at a million rows. The two candidate answers cost differently: a keyset predicate over the sort tuple (exact, one query, but ADR-0045's `SortExpression` compiles null ordering to a portable CASE that a row-value comparison cannot travel inside), or a count-and-window (two queries, same portability problem). Neither is a parameter on the current shape, so both are a decision rather than a tuning.
+- **Keyboard shortcuts for previous and next** (S). The consumer has none, v5 has none, and a global J/K binding is a page-level concern rather than a node's — it would need a shortcut registry no Oriel surface has. Elected on consumer demand.
+- **A bounded position readout for very large sets** (S/M). `orderedKeys()` reads the key column up to the reader's position, which is fine for a review queue and wasteful at a million rows. The two candidate answers cost differently: a keyset predicate over the sort tuple (exact, one query, but ADR-0045's `SortExpression` compiles null ordering to a portable CASE that a row-value comparison cannot travel inside), or a count-and-window (two queries, same portability problem). Neither is a parameter on the current shape, so both are a decision rather than a tuning.
 - **Navigation across a relation manager's nested table** (S). The bracket-namespaced state resolves correctly already; what is missing is a record page for a related record to navigate ON, which is ADR-0037's own boundary rather than this record's.
 
 ## Related

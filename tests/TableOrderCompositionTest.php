@@ -159,7 +159,7 @@ it('keeps a declared secondary as the tiebreaker under a clicked sort', function
 it('admits the table\'s own key as a declared tiebreaker, in the direction it states', function () {
     // The key tiebreaker follows the primary's direction, as v5's does, so a descending primary
     // breaks its ties by the key descending. A consumer whose list breaks ties by the key ascending
-    // under any primary (the trial consumer's ListTable, `uniqueColumn()`) states it as a declared member:
+    // under any primary (the trial consumer's table abstraction) states it as a declared member:
     // the key is no unseen order, it is the row's identity, which the table already orders by.
     $table = fn (array $order): Table => Table::make('rows')
         ->query(OrderedRow::query())

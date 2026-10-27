@@ -211,7 +211,7 @@ it('refuses a column save that carries no CSRF token once the middleware is real
 });
 
 it('answers a column save with Laravel\'s own response, so host middleware that sets a header on it runs', function (): void {
-    // The trial consumer's HeaderMiddleware: a header set on whatever the route answered.
+    // A host middleware that sets a header on whatever the route answered.
     Route::aliasMiddleware('cp-header', fn ($request, Closure $next) => $next($request)->header('X-UA-Compatible', 'IE=edge'));
     Page::route('cp-header', CpPage::class)->middleware('cp-header');
 

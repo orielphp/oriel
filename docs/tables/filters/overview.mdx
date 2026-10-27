@@ -296,7 +296,7 @@ Table::make('entries')
         TextColumn::make('title'),
     ])
     ->filters([
-        SelectFilter::make('participant')
+        SelectFilter::make('owner')
             ->attribute('user_id')
             ->searchable()
             ->getSearchResultsUsing(fn (string $search): array => User::where('name', 'like', "%{$search}%")->limit(50)->pluck('name', 'id')->all())

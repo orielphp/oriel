@@ -48,7 +48,7 @@ final class CaGuardedLedgerPage extends CaLedgerPage
 beforeEach(function (): void {
     CaReader::$abilities = [];
 
-    // The trial consumer's VerbAuthorizer: the verb names the ability, GET view and POST create.
+    // A verb-mapped authorizer: the verb names the ability, GET view and POST create.
     Route::aliasMiddleware('verb-authorizer', function (Request $request, Closure $next): mixed {
         $ability = $request->isMethod('GET') ? 'view' : 'create';
         abort_unless(in_array($ability, CaReader::$abilities, true), 403);

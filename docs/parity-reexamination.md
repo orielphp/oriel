@@ -34,7 +34,7 @@ CONSTRAINED rows carry no size. They carry a cost line instead, so an election c
 
 ## The demand signal, and what it is worth
 
-`docs/consumer-trial.md` recorded the inventory read against a live consumer application. That consumer wants non navigating writes (its cluster A) and saved configurations (its cluster C), and it asks for server side persistence, which is the losing side of ADR-0025's divergence. Where that bears on a row it is recorded below as evidence for the POLICY CHOICE bin: a consumer reaching for a refused capability is a fact about the decision's cost, not a reason to reverse it. The election decides; this document only stops the decision from being invisible.
+The consumer audit recorded the inventory read against a live consumer application. That consumer wants non navigating writes (its cluster A) and saved configurations (its cluster C), and it asks for server side persistence, which is the losing side of ADR-0025's divergence. Where that bears on a row it is recorded below as evidence for the POLICY CHOICE bin: a consumer reaching for a refused capability is a fact about the decision's cost, not a reason to reverse it. The election decides; this document only stops the decision from being invisible.
 
 ## The bins at a glance
 

@@ -9,7 +9,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Support\Countries;
 
 /**
- * The three leaf fields the consumer asks for and v5 has no word for. Country is a configured `Select`
+ * The three leaf fields the trial consumer asks for and v5 has no word for. Country is a configured `Select`
  * with no node of its own; Currency and Phone are nodes.
  */
 

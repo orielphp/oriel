@@ -142,7 +142,7 @@ it('keeps a declared-options filter eager and whitelisted, the positive control'
         ->and($wire)->not->toHaveKey('lazyOptions');
 });
 
-it('runs a query() closure over the applied value, as the trial consumer\'s tray does', function (): void {
+it('runs a query() closure over the applied value, as a host\'s filter tray does', function (): void {
     $applied = [];
 
     $table = Table::make('t')

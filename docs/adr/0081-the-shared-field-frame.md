@@ -16,7 +16,7 @@ The eleventh election filed this as "the shared field frame, one missing seam be
 
 ### The demand, measured at the consumer rather than inherited
 
-the consumer HEAD `consumer-commit`, read-only. `resources/views/html/field/form/` holds 26 blade files, and the election's "21 of 26 carry a help icon" is numerically right and misleading as a gap: the other five are not labelled field templates at all (two are loop/dispatcher wrappers, one is a shared word-counter partial, and two are label-less pseudo-types). **All 21 of the 21 labelled field types carry it**, through one shared `Html::helpIcon()` macro (`vendor/trialconsumer/platform/src/Html/macros.php:377-386`), so the real figure is 21 of 21 rather than 21 of 26 with five gaps.
+The consumer at its HEAD of the day, read-only. Its form field template directory holds 26 blade files, and the election's "21 of 26 carry a help icon" is numerically right and misleading as a gap: the other five are not labelled field templates at all (two are loop/dispatcher wrappers, one is a shared word-counter partial, and two are label-less pseudo-types). **All 21 of the 21 labelled field types carry it**, through one shared help icon macro in its first-party platform package, so the real figure is 21 of 21 rather than 21 of 26 with five gaps.
 
 Three further facts steer the design rather than merely confirming the demand.
 
@@ -100,4 +100,4 @@ Renderer: `components/fields/OrielFieldFrame.vue`, the twenty-one field adapters
 
 - ADR-0002 (the named-slot mechanism this is a vocabulary over), ADR-0036 E1/E5 (the entry frame and its no-leak property), ADR-0049 D4 (refusing an inert setter by absence), ADR-0016 (concern-trait placement and internal decomposition), ADR-0009 amendment 2026-09-09 (the axe gate that still could not see this).
 - Filament v5.8.1 (`2a8d99a`): `forms/src/Components/Field.php`, `forms/src/Components/Concerns/HasHint.php`, `forms/src/Components/Concerns/HasHelperText.php`, `infolists/src/Components/Entry.php`, `schemas/src/Components/FusedGroup.php`, `schemas/src/Components/Icon.php`.
-- the consumer HEAD `consumer-commit`: `resources/views/html/field/form/**`, `vendor/trialconsumer/platform/src/Html/macros.php:377-386`.
+- the consumer at its HEAD of the day: its form field templates and its platform package's help icon macro.
