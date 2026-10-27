@@ -16,7 +16,7 @@ The eleventh election filed this as "the shared field frame, one missing seam be
 
 ### The demand, measured at the consumer rather than inherited
 
-The consumer at its HEAD of the day, read-only. Its form field template directory holds 26 blade files, and the election's "21 of 26 carry a help icon" is numerically right and misleading as a gap: the other five are not labelled field templates at all (two are loop/dispatcher wrappers, one is a shared word-counter partial, and two are label-less pseudo-types). **All 21 of the 21 labelled field types carry it**, through one shared help icon macro in its first-party platform package, so the real figure is 21 of 21 rather than 21 of 26 with five gaps.
+Read at the consumer's HEAD of the day, read-only. Its form field template directory holds 26 blade files, and the election's "21 of 26 carry a help icon" is numerically right and misleading as a gap: the other five are not labelled field templates at all (two are loop/dispatcher wrappers, one is a shared word-counter partial, and two are label-less pseudo-types). **All 21 of the 21 labelled field types carry it**, through one shared help icon macro in its first-party platform package, so the real figure is 21 of 21 rather than 21 of 26 with five gaps.
 
 Three further facts steer the design rather than merely confirming the demand.
 

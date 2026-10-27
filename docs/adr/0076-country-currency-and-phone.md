@@ -3,7 +3,7 @@
 Date: 2026-09-04
 Status: accepted
 
-The eighth election's bundle 2, and consumer-audit cluster B (the consumer audit). Three leaf fields a consumer builds and Filament v5 has no word for. Three new parity rows, two new node types, one new rule-2 exception, and zero protocol bytes.
+The eighth election's bundle 2, and consumer-audit cluster B. Three leaf fields a consumer builds and Filament v5 has no word for. Three new parity rows, two new node types, one new rule-2 exception, and zero protocol bytes.
 
 This is the cluster the election chose for being *invisible to every count in the parity document*: the inventory is v5's own table of contents, so a capability v5 lacks entirely has no row to be missing from. Two of these three would never have been proposed by reading Filament.
 
@@ -13,7 +13,7 @@ Read read-only at the consumer's HEAD of the day (`git status --porcelain` empty
 
 **Two field families are live, not one, and they are not old-versus-new.** The older family serves the main form and is mounted three ways (a client registry, the form renderer, and directly from Blade). A newer engine is mounted only by four controllers for one resource. It has Country and Phone and no Currency at all, and that is structural rather than an omission: the field-type list for that resource omits Currency, so the only resource that engine serves can never carry one.
 
-**One correction to how the cluster was framed.** The election records that "each consumer in the consumer reaches for a third-party library", naming `intl-tel-input` and `vue-currency-input`. That is true of currency and phone and **false of country**, which reaches for nothing: both families render an in-house select component from a private component package, with no flags, no dial codes and no search. Its options are server config (alpha-2 keys) translated by a view composer and injected on a window global. So the country field's rule-2 question was answered by the consumer itself before it was asked.
+**One correction to how the cluster was framed.** The election records that "each of the consumer's fields reaches for a third-party library", naming `intl-tel-input` and `vue-currency-input`. That is true of currency and phone and **false of country**, which reaches for nothing: both families render an in-house select component from a private component package, with no flags, no dial codes and no search. Its options are server config (alpha-2 keys) translated by a view composer and injected on a window global. So the country field's rule-2 question was answered by the consumer itself before it was asked.
 
 **What each field's value actually is.** Country emits a bare ISO 3166-1 alpha-2 code, proven to be the code rather than a label because the static variant uses it as the key into a code-to-name map. Currency emits one JavaScript Number, with the ISO 4217 code held beside the field as configuration in a column of the fields table. Phone emits `+<dialcode><national>` and it is **not canonical E.164**: spaces survive into the emitted value and are stripped only for one of its two submission paths, so the same number reaches its server in two shapes.
 
