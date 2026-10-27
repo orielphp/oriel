@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
+use Illuminate\Contracts\Database\Query\Expression;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Support\OrderExpression;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
@@ -353,12 +356,37 @@ trait CanSortRecords
                 );
 
                 foreach ($expression->compile($grammar, $qualified) as $clause) {
-                    $query->orderBy($clause['column'], $clause['direction']);
+                    $query->orderBy($this->collatedJsonPath($query, $clause['column']), $clause['direction']);
                 }
             }
         }
 
         return $this->applyKeySort($query, $direction);
+    }
+
+    /**
+     * MySQL and MariaDB compare an extracted JSON string under `utf8mb4_bin`, so a JSON path would
+     * order case-sensitively where a text column orders under the connection's collation. The
+     * path takes the connection's collation so the two agree; the other drivers compare both
+     * alike already. A collation that is not a plain identifier is left out rather than quoted.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function collatedJsonPath(Builder $query, Expression|string $column): Expression|string
+    {
+        $connection = $query->getConnection();
+
+        if ($column instanceof Expression || ! str_contains($column, '->') || ! $connection instanceof Connection) {
+            return $column;
+        }
+
+        $collation = $connection->getConfig('collation');
+
+        if (! in_array($connection->getDriverName(), ['mysql', 'mariadb'], true) || ! is_string($collation) || preg_match('/^[A-Za-z0-9_]+$/', $collation) !== 1) {
+            return $column;
+        }
+
+        return OrderExpression::collated($query->getQuery()->getGrammar(), $column, $collation);
     }
 
     /**

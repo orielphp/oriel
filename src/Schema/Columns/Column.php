@@ -368,24 +368,45 @@ abstract class Column
     }
 
     /**
-     * Declares this dot path's head a JSON column, so the path compiles to the arrow form for
-     * sorting and searching however the model casts it. The default is cast inference, which
-     * cannot see a class cast (`Model::hasCast()` compares those by class string), so
-     * `AsArrayObject`, `AsCollection` and every application `Castable` need this.
+     * Declares the head of each dot path this column queries a JSON column, its key's and its
+     * `sortable([...])` attributes' alike, so the path compiles to the arrow form for sorting and
+     * searching however the model casts it. The default is cast inference, which cannot see a
+     * class cast (`Model::hasCast()` compares those by class string), so `AsArrayObject`,
+     * `AsCollection` and every application `Castable` need this. A column keyed by a name that is
+     * no attribute (a custom field drawn from `state()`) can so sort by the path its value lives
+     * at.
      *
      * It declares a cast, not a shape: a relation path stays refused, since it needs a join rather
      * than a JSON path, and summarizing any path stays refused. A bool rather than a Closure,
-     * because it is read while composing SQL.
+     * because it is read while composing SQL. A column with no path to declare is refused when it
+     * serializes, so the call may come before or after sortable().
      */
     public function jsonPath(bool $condition = true): static
     {
-        if ($condition && ! str_contains($this->key, '.')) {
-            throw new InvalidArgumentException(sprintf('The column "%s" has no path, so jsonPath() has nothing to compile. It declares that a DOT PATH\'s head is a JSON column, as in TextColumn::make(\'%s.title\')->jsonPath().', $this->key, $this->key));
-        }
-
         $this->jsonPath = $condition;
 
         return $this;
+    }
+
+    /**
+     * The dot paths this column puts in a query: its key and its sort attributes.
+     *
+     * @return list<string>
+     */
+    public function jsonPathTargets(): array
+    {
+        return array_values(array_filter(
+            array_unique([$this->key, ...($this->sortColumns ?? [])]),
+            static fn (string $path): bool => str_contains($path, '.'),
+        ));
+    }
+
+    /** Refuses jsonPath() on a column that queries no path, which would declare nothing. */
+    private function assertJsonPathHasTarget(): void
+    {
+        if ($this->jsonPath && $this->jsonPathTargets() === []) {
+            throw new InvalidArgumentException(sprintf('The column "%s" has no path, so jsonPath() has nothing to compile. It declares that a DOT PATH\'s head is a JSON column, as in TextColumn::make(\'%s.title\')->jsonPath(), or in a sort attribute, as in ->sortable([\'values.title\'])->jsonPath().', $this->key, $this->key));
+        }
     }
 
     /**
@@ -643,6 +664,8 @@ abstract class Column
      */
     public function toArray(): array
     {
+        $this->assertJsonPathHasTarget();
+
         $column = ['key' => $this->key, 'label' => $this->getLabel()];
 
         if ($this->sortable) {

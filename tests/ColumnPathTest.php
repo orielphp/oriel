@@ -298,11 +298,15 @@ it('does not let jsonPath relax the relation-path refusal', function () {
         ->toThrow(InvalidArgumentException::class, 'is a relation');
 });
 
-it('refuses jsonPath on a key that carries no path at all', function () {
+it('refuses jsonPath on a column that queries no path at all', function () {
     // Nothing to compile: the flag would be a no-op, and a silent no-op on a
-    // security-adjacent query surface is worse than a loud construction failure.
-    expect(fn (): TextColumn => TextColumn::make('id')->jsonPath())
-        ->toThrow(InvalidArgumentException::class, 'has no path');
+    // security-adjacent query surface is worse than a loud failure. Refused when the column
+    // serializes, since a sort attribute declared after jsonPath() can give it a path.
+    expect(fn (): array => TextColumn::make('id')->jsonPath()->toArray())
+        ->toThrow(InvalidArgumentException::class, 'has no path')
+        ->and(fn (): array => TextColumn::make('id')->jsonPath()->sortable(['title'])->toArray())
+        ->toThrow(InvalidArgumentException::class, 'has no path')
+        ->and(TextColumn::make('id')->jsonPath()->sortable(['meta.title'])->toArray()['sortable'])->toBeTrue();
 });
 
 it('keeps jsonPath off the wire, since only the query cares', function () {
