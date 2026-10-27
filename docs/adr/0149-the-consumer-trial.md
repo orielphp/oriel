@@ -26,7 +26,7 @@ Twenty-two behaviours of the consumer's table abstraction mapped: 11 the same, 7
 
 ## The gap ledger, in counts
 
-One built (XS), six filed (two S, four XS), two refused with grounds (server-side column persistence, ADR-0025's recorded divergence; responsive priorities, expressible already). Four further findings are the host's seams rather than Oriel's: the consumer's authorization reads the controller class, its Blade compiler, which sanitises every raw echo, entity-escapes `@inertia`'s page object, its legacy route group prefixes string actions, and its dark mode is a recolouring library, which recolours the page and leaves the island's stylesheet alone.
+One built (XS), six filed (two S, four XS), two refused with grounds (server-side column persistence, ADR-0025's recorded divergence; responsive priorities, expressible already). Four further findings are the host's seams rather than Oriel's: the consumer's authorization reads the controller class; its Blade compiler sanitises every raw echo and so entity-escapes `@inertia`'s page object; its legacy route group prefixes string actions; and its dark mode is a recolouring library, which recolours the page and leaves the island's stylesheet alone.
 
 ## The adversarial review
 
