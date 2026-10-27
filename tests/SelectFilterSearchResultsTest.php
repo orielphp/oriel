@@ -96,11 +96,16 @@ it('sends no option list and names the page\'s options route, so the term is ans
 });
 
 it('answers a typed term through the closure on the options route, bounded by optionsLimit()', function (): void {
-    $this->getJson('/sfs/'.Page::OPTIONS_SEGMENT.'/owner?search=al')
+    // Every one of the four names holds an "a", so only the cap keeps the answer at two.
+    $this->getJson('/sfs/'.Page::OPTIONS_SEGMENT.'/owner?search=a')
         ->assertOk()
-        ->assertExactJson([['value' => 'alan', 'label' => 'Alan Turing'], ['value' => 'alonzo', 'label' => 'Alonzo Church']]);
+        ->assertExactJson([['value' => 'ada', 'label' => 'Ada Lovelace'], ['value' => 'alan', 'label' => 'Alan Turing']]);
 
-    expect(SfsSource::$searched)->toBe(['al']);
+    $this->getJson('/sfs/'.Page::OPTIONS_SEGMENT.'/owner?search=gra')
+        ->assertOk()
+        ->assertExactJson([['value' => 'grace', 'label' => 'Grace Hopper']]);
+
+    expect(SfsSource::$searched)->toBe(['a', 'gra']);
 });
 
 it('applies a value no list declared, and names it through getOptionLabelUsing() on the field and the chip', function (): void {
