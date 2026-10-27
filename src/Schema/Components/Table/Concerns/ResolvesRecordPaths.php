@@ -50,7 +50,11 @@ trait ResolvesRecordPaths
 
         $this->assertPathIsQueryable($key, forOrder: false);
 
-        return str_replace('.', '->', $key);
+        $arrow = str_replace('.', '->', $key);
+
+        // The head is the model's own JSON column, so it carries the model's table: a joined
+        // table, or a select alias of the same name, would otherwise make it ambiguous.
+        return $model === null ? $arrow : $model->qualifyColumn($arrow);
     }
 
     /**
@@ -146,7 +150,7 @@ trait ResolvesRecordPaths
     private function columnDeclaresJsonPath(string $key): bool
     {
         foreach ($this->flatColumns as $column) {
-            if ($column->key === $key && $column->jsonPath) {
+            if ($column->jsonPath && in_array($key, $column->jsonPathTargets(), true)) {
                 return true;
             }
         }

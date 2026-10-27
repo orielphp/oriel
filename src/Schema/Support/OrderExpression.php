@@ -42,6 +42,20 @@ final readonly class OrderExpression implements Expression
     }
 
     /**
+     * `<wrapped path> collate <collation>`: a JSON path ordered under a named collation, for the
+     * drivers whose extracted JSON string carries a binary one (see the table's sort applier).
+     * The collation is held to a plain identifier, as a column is.
+     */
+    public static function collated(Grammar $grammar, string $column, string $collation): self
+    {
+        if (preg_match('/^[A-Za-z0-9_]+$/', $collation) !== 1) {
+            throw new InvalidArgumentException(sprintf('The collation "%s" is not a plain identifier, so it cannot be composed into an order.', $collation));
+        }
+
+        return new self($grammar->wrap(self::identifier($column)).' collate '.$collation);
+    }
+
+    /**
      * The null-ordering clause: `case when <value> is null then 0 else 1 end`, always ascending,
      * with the two literals swapped to move the nulls.
      *
@@ -90,13 +104,14 @@ final readonly class OrderExpression implements Expression
      * Throws rather than sanitizing, as AggregateExpression does: an author-written column that is
      * not an identifier asks to order by something this vocabulary cannot express, and escaping it
      * would hide that. The arrow form is admitted, since a JSON path is a legitimate sort target:
-     * the table has compiled `data.title` to `data->title` by now and the grammar's
-     * wrapJsonSelector escapes it. Each segment either side of an arrow is held to the
-     * plain-identifier shape.
+     * the table has compiled `data.title` to `<table>.data->title` by now and the grammar's
+     * wrapJsonSelector escapes it. The column and its optional table are held to the
+     * plain-identifier shape, and each JSON key after an arrow to word characters, which may lead
+     * with a digit since the grammar quotes a key.
      */
     private static function identifier(string $name): string
     {
-        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(->[A-Za-z_][A-Za-z0-9_]*)*$/', $name) !== 1) {
+        if (preg_match('/^([A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*(->[A-Za-z0-9_]+)*$/', $name) !== 1) {
             throw new InvalidArgumentException(sprintf(
                 'The column "%s" cannot be ordered by: a column named in a sort expression must be a plain identifier, optionally a JSON path. Order by it in your table\'s base query instead, where composing SQL is yours to do.',
                 $name,

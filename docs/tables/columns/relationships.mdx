@@ -71,7 +71,20 @@ TextColumn::make('metadata.region')
   <img className="hidden dark:block" src="/images/tables/columns/relationships/json-path-dark.png" alt="Table column showing a region read from a JSON attribute" />
 </Frame>
 
-`jsonPath()` needs a dot path and a `query()` source, and throws without them. It also throws on a path that starts with a relationship, which needs no declaration. A relationship followed by a JSON attribute, such as `author.meta.title`, is one relationship hop and then a JSON read, and needs no declaration either.
+`jsonPath()` needs a dot path and a `query()` source, and throws without them. The path may be the column's key or an attribute passed to `sortable()`, so a column whose value comes from `state()` can sort by the JSON path that value lives at:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('region')
+    ->state(fn (array $record): string => $record['region_label'] ?? '')
+    ->sortable(['metadata.region'])
+    ->jsonPath()
+```
+
+The JSON column is qualified with the model's table, so a join that brings another column of the same name does not make the order ambiguous. On MySQL and MariaDB, which compare a value extracted from JSON byte by byte, a JSON path orders under the connection's configured `collation`, the same comparison a text column gets. A number stored in JSON still orders as text.
+
+`jsonPath()` also throws on a path that starts with a relationship, which needs no declaration. A relationship followed by a JSON attribute, such as `author.meta.title`, is one relationship hop and then a JSON read, and needs no declaration either.
 
 <Warning>
 A column over a path cannot carry a summarizer, because aggregating a value extracted from JSON gives different answers on different databases.
