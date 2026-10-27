@@ -309,6 +309,26 @@ A second call replaces the first. Pass `merge: true` to add a layer whose keys w
 Attribute names and values are not filtered. Never build an attribute name from user input.
 </Warning>
 
+## Setting the state outright
+
+`state()` sets what a cell draws in place of the attribute its key names: a value, or a closure that receives the row's `$record`. The attribute is not read. `default()` sets the state drawn when the resolved one is blank, meaning null, an empty or whitespace string, or an empty list, as v5 decides it. Zero and `false` are filled states. Every column type takes both, so a computed icon or color needs no attribute either.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('full_name')
+    ->state(fn (array $record): string => trim(($record['first_name'] ?? '').' '.($record['last_name'] ?? '')))
+```
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('owner.name')
+    ->default('Unassigned')
+```
+
+The formatter and the per-record decorations receive the state these produce. Sorting and searching still use the key, as in v5, so a computed column that sorts names its attributes or a `sortUsing` closure. `getStateUsing()` is the same method under v5's other name. A `state()` closure that asks for `$state` is refused, because that is the state it computes (v5 recurses on it).
+
 ## Method reference
 
 Every column type accepts these methods. Each type also has its own `make(string $key)`, and `configureUsing(Closure $callback)` runs a callback on every new column of a class.
@@ -317,6 +337,8 @@ Every column type accepts these methods. Each type also has its own `make(string
 
 - `make(string $key)` Creates the column, reading `$key` from each row.
 - `label(string $label)` Sets the header text.
+- `state(mixed $state)` Sets the cell's state outright, a value or a closure over `$record`, in place of the attribute. `getStateUsing()` is the same method.
+- `default(mixed $state)` The state drawn when the resolved one is blank.
 - `formatStateUsing(Closure $callback)` Turns the raw value into the displayed one. It receives `$state`, `$record` and `$column`, and the last formatter set wins. [The text column](/tables/columns/text) has the ready made formatters.
 - `jsonPath(bool $condition = true)` Declares that the head of a dot path is a JSON column behind a class cast.
 

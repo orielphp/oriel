@@ -1401,7 +1401,7 @@ final class Table extends Component implements DefersLoading
 
         foreach ($this->flatColumns as $column) {
             $key = $column->key;
-            $row[$key] = $column->serializeCell($this->resolveArrayState($record, $key), $record);
+            $row[$key] = $column->serializeCell($column->cellState($record, fn (): mixed => $this->resolveArrayState($record, $key)), $record);
         }
 
         return $this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record), $record, $rowKey);
@@ -2178,7 +2178,7 @@ final class Table extends Component implements DefersLoading
 
         foreach ($this->flatColumns as $column) {
             $key = $column->key;
-            $row[$key] = $column->serializeCell($this->resolveRecordState($model, $key), $model);
+            $row[$key] = $column->serializeCell($column->cellState($model, fn (): mixed => $this->resolveRecordState($model, $key)), $model);
         }
 
         return $this->withRecordLabel($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model, $rowKey), $model);

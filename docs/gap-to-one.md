@@ -10,7 +10,7 @@ The recorded release posture (`adr/README.md`, *Release posture (2026-07-26)*) s
 
 So the 1.0 gap is exactly the `missing` plus `partial` rows, and before this page existed **57 of those 62 carried no size anywhere**. Five did, and three of the five were findable only by also reading the pool of filed-but-unbuilt items inside `adr/README.md`. Every election since the fifth has re-derived a slice of this by hand, one bundle at a time, and thrown the derivation away.
 
-_10 gap rows: 1 missing, 9 partial._
+_8 gap rows: 1 missing, 7 partial._
 
 This page is a PLAN, which is what separates it from [the short version](parity-summary.md). That page is a VIEW of what is true today and says so; this one carries bins, sizes and a proposed order, none of which belong in a mirror. Both are guarded, and against different things: `tests/ParitySummaryTest.php` checks the summary's COUNTS, and `tests/GapToOneTest.php` checks this page's SET.
 
@@ -258,7 +258,7 @@ The feature cell is verbatim from [the inventory](filament-parity.md), which is 
 
 | Row | Bin | Size | Tier | What the size rests on |
 | --- | --- | --- | --- | --- |
-| TextColumn (basic text) | BUILD | S-M | TAIL | **OPENED 2026-10-26 by the consumer trial's second session.** v5's `state()` (a closure over the record) and `default()` (a state used when the record's is null), members of every v5 column; the residue is both, plus guards: a state column sorts or searches only through `sortUsing` or a search closure, and an editable column refuses it. Falsifier: a summary or an export reaching a state-only column's key. |
+~~| TextColumn (basic text) | BUILD | S-M | TAIL |~~ **CLOSED 2026-10-27: the row is `full` and has left this map.** `state()` (with `getStateUsing()`) and `default()` shipped on every column through one trait the entries share, the S-M held, and the blank test is v5's `blank()`, not the null the cell named. The two planned guards were not built, on parity: v5 sorts and searches a `state()` column by its name and lets an editable column take one, and a summary reads the key in v5 too, so the falsifier names v5's own behaviour rather than a defect. One refusal ships where v5 recurses: a `state()` closure asking for `$state`.
 ~~| CheckboxColumn (editable boolean) | BUILD | S-M | TAIL | **CLOSED 2026-09-22 (ADR-0094), executing ADR-0083 D3 whole: the row is `full` and has left this map.** Both halves shipped — the column, and a `name()` on BOTH editable boolean controls, which is the half the column alone would have left open because neither Oriel primitive emits a native input without one. |~~
 ~~| Data source (query vs static records) | BUILD | M | ANCHOR | **CLOSED 2026-09-24 (ADR-0102): the row is `full` and has left this map.** The M held and the falsifier did not fire: the closure's page reuses the query path's three pagination shapes with no second serializer, and its state rides the query path's own resolvers and clamps. The eight injections, `resolveSelectedRecordsUsing()`, deferral and the cursor all shipped; groups, summaries, reorder, select-all-matching without `selectCurrentPageOnly()` and every query-shaped declaration refuse, before the closure runs and in a handler alike. |~~
 ~~| ColumnGroup | BUILD | M | ANCHOR | **CLOSED 2026-10-03 (ADR-0132): the row is `settled` and has left this map.** The two members the first record carried both shipped, at the sizes it gave them, and the falsifier did not fire: moving a whole group as one block reused the manager's one derivation and its group-whole reorder, so a saved view records a moved group as the same flat list of keys and needed no field of its own, and the nested manager list with its group checkbox rode the table's existing group prop. What keeps the row from `full` is one refused v5 member, an `Htmlable` group label, which would be a markup channel with no belt. The one derivation of on screen still has three inputs. |~~
@@ -370,7 +370,7 @@ The feature cell is verbatim from [the inventory](filament-parity.md), which is 
 
 | Row | Bin | Size | Tier | What the size rests on |
 | --- | --- | --- | --- | --- |
-| TextEntry | BUILD | S | TAIL | **OPENED 2026-10-26: a false claim corrected.** The row listed `state` and `default` as built and neither is; the residue is the TextColumn row's, through the display concern the two share. |
+~~| TextEntry | BUILD | S | TAIL |~~ **CLOSED 2026-10-27: the row is `full` and has left this map.** The same trait as the column's, on every entry, through the one seam an entry reads its state from, so `visible()` and the formatter see the computed state.
 ~~| inlineLabel() cascade | BUILD | S | TAIL |~~ **SETTLED (ADR-0130): the row is `settled` and has left this map.** The S held on both builds. CheckboxList and RepeatableEntry draw the label in its own column, each named by its label. RichEditor, Repeater, Builder and RuleBuilder keep the label above, on the ground that block content sits cramped beside a one third label column, and no longer receive the prop on the wire, so the wire says what the renderer does.
 
 ### Pages and panels

@@ -181,7 +181,7 @@ trait HasEditableColumns
 
         $column->callAfterStateUpdated($value, $record);
 
-        return ['cell' => $column->serializeCell($this->resolveDisplayState($record, $columnName), $record)];
+        return ['cell' => $column->serializeCell($column->cellState($record, fn (): mixed => $this->resolveDisplayState($record, $columnName)), $record)];
     }
 
     /**

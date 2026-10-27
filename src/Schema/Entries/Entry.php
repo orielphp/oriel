@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\Display\CanFormatState;
+use Oriel\Oriel\Schema\Concerns\Display\HasCellState;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayInteraction;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayLabel;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayPresentation;
@@ -40,6 +41,7 @@ use RuntimeException;
 abstract class Entry extends Component
 {
     use CanFormatState;
+    use HasCellState;
     use HasDisplayInteraction;
     use HasDisplayLabel;
     use HasDisplayPresentation;
@@ -171,7 +173,14 @@ abstract class Entry extends Component
             ));
         }
 
-        return $this->resolveDisplayState($this->readableRecord(), $this->name);
+        $record = $this->readableRecord();
+
+        return $this->cellState($record, fn (): mixed => $this->resolveDisplayState($record, $this->name));
+    }
+
+    protected function stateOwnerName(): string
+    {
+        return $this->name;
     }
 
     /**
