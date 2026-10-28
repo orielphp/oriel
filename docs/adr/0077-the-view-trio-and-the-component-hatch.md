@@ -33,12 +33,12 @@ So the debt is **partly discharged and partly still owed**: the secret is in pla
 
 Read at the consumer's HEAD of the day, on a feature branch. **The read-only invariant held from this session's side and the repo moved anyway**, which is recorded rather than smoothed: `git status --porcelain` went 17 to 10 and HEAD advanced during the session. Four commits landed, all authored and committed by the maintainer on that feature, all plain `commit:` entries in the reflog. A concurrent session of the maintainer's own, not this one; every command this session ran against the consumer was a read. Reporting "17 at start and 17 at end" would have been false, and reporting the difference as a violation would have been worse.
 
-**The consumer never used Filament, so the trio has ZERO direct migration cases.** This was verified with a positive control rather than inferred: `rg -i filament composer.json composer.lock` returns nothing where the same command finds `laravel/framework`. Every hit for the four shapes the brief named is a false positive that reading the file disambiguates — `View::make(` is Laravel's own facade rendering Blade, `ViewEntry` is a class of the consumer's own, and all eight `protected $view` sites are test fixtures.
+**The consumer never used Filament, so the trio has ZERO direct migration cases.** This was verified with a positive control rather than inferred: `rg -i filament composer.json composer.lock` returns nothing where the same command finds `laravel/framework`. Every hit for the four shapes the brief named is a false positive that reading the file disambiguates — `View::make(` is Laravel's own facade rendering Blade, the one class-name hit is a class of the consumer's own, and all eight `protected $view` sites are test fixtures.
 
 **What the consumer actually puts in the views the trio would carry, categorised.** Across its Blade files, and with **zero Livewire and zero Alpine app-wide**:
 
 - **(A) pure display**, roughly 5-8% of the sampled surface. A column header, a date field, a content block. Survives a sanitizer essentially unchanged.
-- **(B) styled display**, the largest non-interactive bucket. Two dashboard widgets carry a server-computed inline `style="color: …"`; a PDF link and a restricted-feature alert depend on icon-font classes; a content block is `{!! $block->content(…) !!}`.
+- **(B) styled display**, the largest non-interactive bucket. Two dashboard widgets carry a server-computed inline `style="color: …"`; a PDF link and a restricted-feature alert depend on icon-font classes; a content block is an unescaped Blade echo.
 - **(C) interactive**, the dominant bucket by file-touch and structural rather than incidental. **About a fifth of the Blade files contain a kebab-case custom-element tag**, and in the two subsystems that matter most the rate is far higher: **every list-action partial but one wraps a registered Vue component**, and every non-trivial form field partial embeds one (a label, a localised date picker, an upload wrapper). An embeddable dashboard is inline `<style>` plus a custom element plus `<script type="module">`.
 - **(D) data-bound/composite**, pervasive and overlapping (C). The list row partial dispatches per field type at render time — structurally Oriel's own column system.
 
@@ -64,7 +64,7 @@ The threat model is quoted rather than paraphrased, because every trust story be
 
 **Trust story:** nothing new is protected, because nothing new is admitted. The wire keeps its two belted `html` writers and gains no third.
 
-**Consumer fraction served:** zero directly, and that overstates the cost. The trial consumer cases with no *trio* answer each have an *existing* answer: the embeddable dashboard is a registered component; `{!! $block->content() !!}` is admin-stored markup, which is exactly `TextEntry::html()`'s belted path; the dashboard stat colours are `color()`/`badge()`; the icon-font classes are `IconColumn` over the ADR-0024 lucide registry.
+**Consumer fraction served:** zero directly, and that overstates the cost. The trial consumer cases with no *trio* answer each have an *existing* answer: the embeddable dashboard is a registered component; an unescaped Blade echo of a content block is admin-stored markup, which is exactly `TextEntry::html()`'s belted path; the dashboard stat colours are `color()`/`badge()`; the icon-font classes are `IconColumn` over the ADR-0024 lucide registry.
 
 **Cost:** the rows close, and a reader looking for "how do I render my own thing" finds a refusal with no signpost unless (c) is named beside it.
 

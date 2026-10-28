@@ -80,7 +80,7 @@ The maintainer elected it in at XS/S as shape (a), a server-evaluated condition 
 
 **And the consumer count is one, not two.** ADR-0070:156 says "Both surviving consumers lack one and both want one". Only ONE of the two is a poll: the dashboard card is a one-shot `mounted()` fetch, verified by a `setTimeout|setInterval` grep returning nothing against the positive control of the same grep on the consumer's settings poll returning two hits. A one-shot fetch has nothing terminal to stop. That correction belongs to ADR-0070's record and is made here.
 
-**One thing the consumer says that the elected shape does not serve.** The consumer's real poll already has its stop condition in every tick's payload (`status.status === 'online'`, set by the polled model) and simply never checks it. That is shape (b)'s case, and it is recorded because a session building this should weigh it against v5's own shape rather than inherit the election blind.
+**One thing the consumer says that the elected shape does not serve.** The consumer's real poll already has its stop condition in every tick's payload (a status field the polled model sets) and simply never checks it. That is shape (b)'s case, and it is recorded because a session building this should weigh it against v5's own shape rather than inherit the election blind.
 
 ## D4: demos and the mutation seam
 
