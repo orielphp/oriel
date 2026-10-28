@@ -17,7 +17,7 @@ Read read-only at the consumer's HEAD of the day (`git status --porcelain` empty
 
 **What each field's value actually is.** Country emits a bare ISO 3166-1 alpha-2 code, proven to be the code rather than a label because the static variant uses it as the key into a code-to-name map. Currency emits one JavaScript Number, with the ISO 4217 code held beside the field as configuration in a column of the fields table. Phone emits `+<dialcode><national>` and it is **not canonical E.164**: spaces survive into the emitted value and are stripped only for one of its two submission paths, so the same number reaches its server in two shapes.
 
-**The consumer does not use the phone library's validation.** Its dominant family validates with its own `/^\+[0-9 ]+$/` and would get `null` from `intl-tel-input` anyway, because only the other family loads `build/js/utils`. The real validation is server-side, `phone:INTERNATIONAL` from `propaganistas/laravel-phone`. That is worth stating plainly because it decides D1: what the consumer needs from a phone library on the CLIENT is a dial-code picker.
+**The consumer does not use the phone library's validation.** Its dominant family validates with its own pattern (a plus sign, then digits and spaces) and would get `null` from `intl-tel-input` anyway, because only the other family loads `build/js/utils`. The real validation is server-side, `phone:INTERNATIONAL` from `propaganistas/laravel-phone`. That is worth stating plainly because it decides D1: what the consumer needs from a phone library on the CLIENT is a dial-code picker.
 
 ## Filament v5, verified at v5.7.8 from a fresh clone
 

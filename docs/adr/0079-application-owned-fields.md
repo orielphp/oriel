@@ -16,23 +16,23 @@ The consumer's form field templates (26 of them) embed **nine** distinct field-s
 
 | Element | Names it posts | Shape |
 | --- | --- | --- |
-| `address-field` | seven bracketed parts (behind a `hiddenFields` flag one of its views turns on) | object-valued |
-| `table-field` | one, value `JSON.stringify(getInput())` | leaf |
-| `phone-field` | one | leaf |
-| `inline-currency-field` | one | leaf |
-| `file-upload-field-wrapper` | one, an opaque token | leaf |
-| `drop-down-list-field` | one, written by its blade | leaf |
-| `text-editor` | one, an HTML string | leaf |
-| `localised-datepicker` | one; `hiddenFields` (default false) would add two | leaf as used |
-| `inline-field` | **zero** | not a field |
+| address element | seven bracketed parts (behind a hidden-fields flag one of its views turns on) | object-valued |
+| table grid element | one, its grid as one JSON string | leaf |
+| phone element | one | leaf |
+| inline currency element | one | leaf |
+| file upload element | one, an opaque token | leaf |
+| drop-down list element | one, written by its blade | leaf |
+| text editor element | one, an HTML string | leaf |
+| localised date picker element | one; a hidden-fields flag (default false) would add two | leaf as used |
+| inline container element | **zero** | not a field |
 
 **Two corrections to the election's own record, both on Oriel's side of the ledger.**
 
-First, `inline-field` is not a field. It is a twenty-line scoped-slot state container that renders no input and owns no name; it exists to bridge a blade-authored hidden input to a nested Vue component in a classic multi-page app, a problem an SPA does not have. So the population is **eight**, not nine.
+First, the inline container element is not a field. It is a twenty-line scoped-slot state container that renders no input and owns no name; it exists to bridge a blade-authored hidden input to a nested Vue component in a classic multi-page app, a problem an SPA does not have. So the population is **eight**, not nine.
 
-Second, **"Oriel has ported two" is false.** Mapped element by element against `src/Schema/Components/Fields/`: five are ported (`localised-datepicker` → the date family, `text-editor` → `RichEditor`, `phone-field` → `Phone`, `inline-currency-field` → `Currency`, `drop-down-list-field` → `Select`), one is partially ported (`file-upload-field-wrapper` — Oriel's `FileUpload` posts the same signed-token indirection but transports through one multipart POST to an app endpoint rather than a chunked signed direct-to-S3 upload), and **two are unported**: `table-field` and `address-field`. The election's undercount came from reading ADR-0076's cluster-B sizing (which was about field TYPES Oriel might add) as though it were an element-by-element port count; ADR-0076 shipped `Country`, `Currency` and `Phone` before the election ran.
+Second, **"Oriel has ported two" is false.** Mapped element by element against `src/Schema/Components/Fields/`: five are ported (the localised date picker element → the date family, the text editor element → `RichEditor`, the phone element → `Phone`, the inline currency element → `Currency`, the drop-down list element → `Select`), one is partially ported (the file upload element — Oriel's `FileUpload` posts the same signed-token indirection but transports through one multipart POST to an app endpoint rather than a chunked signed direct-to-S3 upload), and **two are unported**: the table grid element and the address element. The election's undercount came from reading ADR-0076's cluster-B sizing (which was about field TYPES Oriel might add) as though it were an element-by-element port count; ADR-0076 shipped `Country`, `Currency` and `Phone` before the election ran.
 
-**The number that decides this record: of the three unported-or-partial elements, two are leaves and one is object-valued. ZERO are item collections.** The strongest candidate for one is `table-field`, and it is not one: its grid posts a single JSON string under a single name.
+**The number that decides this record: of the three unported-or-partial elements, two are leaves and one is object-valued. ZERO are item collections.** The strongest candidate for one is the table grid element, and it is not one: its grid posts a single JSON string under a single name.
 
 ### The hole this closes, verified five ways and re-verified here
 
@@ -127,7 +127,7 @@ Validation is automatic because the schema walk gates on `instanceof Contracts\H
 ## Filed, not built
 
 - **The item-collection shape for applications (L).** Opening `OwnsSubtreeState` — `subtreeSeed()`, `itemSchemaFor()`, `itemRules()` — plus the `ExpandsItemSchemas` machinery two of them lean on, plus ADR-0067's identity contract becoming application-facing. Zero of the live consumer's eight field-shaped elements need it. Revisit when one does, or when a second consumer asks.
-- **`table-field` and the chunked upload transport.** The two genuinely unported consumer elements after this record. `table-field` is expressible as an object-valued or JSON-string leaf today and wants a sizing pass of its own; the upload gap is a transport question (chunked, signed, direct-to-storage) rather than a field-authoring one.
+- **The consumer's table grid field and the chunked upload transport.** The two genuinely unported consumer elements after this record. The grid field is expressible as an object-valued or JSON-string leaf today and wants a sizing pass of its own; the upload gap is a transport question (chunked, signed, direct-to-storage) rather than a field-authoring one.
 - **Whether `CustomField` should expose a `derivedShapeRules()` example.** It is already the `protected` hook and is named in this record, but no shipped application field uses it, so the docs teach `rules()` instead. If a consumer field wants prop-derived rules, the docs gain a worked example rather than the code gaining API.
 
 ## Amended by ADR-0145 (2026-10-19)

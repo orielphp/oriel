@@ -62,7 +62,7 @@ Three reasons, in order of weight:
 
 1. **The family's precedent forbids (S).** The drift contract has been elected three times toward sanitize-and-continue (ADR-0011 D3, ADR-0051 D1, ADR-0025's 2026-07-19 amendment), and ADR-0051 D1's elected breaking cost states the rule in the terms that decide this one: *an old bookmark stops applying its filter rather than applying a wrong one*. An integer position **fails no whitelist**, so the dialect has no way to sanitize it, while it silently resolves to a different record. It is the one shape that contract cannot express.
 2. **(S) is strictly worse in Oriel than in the consumer.** The consumer's token freezes the search input in the session, so its offset at least indexes the order it was minted under. Oriel's ride-along is live URL state, so a re-sort leaves a stored offset indexing an order that is gone. Porting the shape without porting the session snapshot would import the drift gap and widen it.
-3. **(M) is the consumer's own second half.** Not an Oriel invention over the consumer: `searchForRecord()` already does it.
+3. **(M) is the consumer's own second half.** Not an Oriel invention over the consumer: its own record search already does it.
 
 **The cost is honest and it is not asymptotically worse.** (M) reads the ordered key column up to (and one past) the current position; (S)'s `offset(N)->limit(1)` makes the database produce and discard N rows. Both are O(N) in the reader's position — (S) pays in scanned rows, (M) in transferred scalars, and (M) gets the position and the total for free where (S) needs a separate count for the total. What (M) genuinely costs is a larger constant on a deep position in a very large set.
 
