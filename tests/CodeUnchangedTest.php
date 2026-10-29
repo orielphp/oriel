@@ -66,6 +66,16 @@ it('passes a TypeScript file with a string containing slashes when only a commen
         ->and(firstDifference('d.ts', $old, str_replace("/\\/\\/'/g", '/\\/\\/"/g', $new)))->toContain('d.ts');
 });
 
+it('keeps a multi-line template literal whole and reads no line comment in CSS', function (): void {
+    $script = "const t = `one\n// not a comment\ntwo` // a comment\n";
+    $css = "/* c */\n.a { background: url(http://example.com/a.png) }\n";
+
+    expect(firstDifference('j.ts', $script, "const t = `one\n// not a comment\ntwo`\n"))->toBeNull()
+        ->and(firstDifference('j.ts', $script, "const t = `one\n// changed\ntwo`\n"))->toContain('j.ts')
+        ->and(firstDifference('k.css', $css, ".a { background: url(http://example.com/a.png) }\n"))->toBeNull()
+        ->and(firstDifference('k.css', $css, ".a { background: url(http://example.com/b.png) }\n"))->toContain('k.css');
+});
+
 it('reads a Vue file by section', function (): void {
     $old = "<script setup lang=\"ts\">\n// note\nconst a = 'x // y'\n</script>\n\n<template>\n  <!-- why -->\n  <p>don't // stop</p>\n</template>\n\n<style>\n/* c */\n.a { color: red }\n</style>\n";
     $new = "<script setup lang=\"ts\">\nconst a = 'x // y'\n</script>\n\n<template>\n  <p>don't // stop</p>\n</template>\n\n<style>\n.a { color: red }\n</style>\n";
