@@ -1,0 +1,132 @@
+# ADR-0152: The readability pass
+
+Date: 2026-10-29
+Status: proposed. A DECIDE record under the checkpoint protocol (ADR-0016 amendment of 2026-07-17). Nothing in it is built; the trim starts next session on the list the maintainer elects. Every number below was measured on 2026-10-29 at core `0aa18cb8`, renderer `ab7facd` and playground `2d19572` by four read-only surveys, and every claim the brief carried was checked at source (refutations are marked).
+
+## Context
+
+The maintainer asked for three things after the privacy rewrite: trim the comments, modernise core to its floor (PHP 8.5, Laravel 12), and refactor for readability, with a decision checkpoint before anything structural and the public API frozen unless elected. ADR-0151 is the oracle every one of these commits passes. This record is the survey, the ranked list, the refusals and the order.
+
+## The comment census
+
+Comment lines by kind: delimiter or blank docblock line, typed tag (code to PHPStan, never trimmed), prose docblock line, inline comment, template comment. PHP is counted by the tokenizer; TypeScript, Vue and CSS by a string-aware scanner.
+
+| Repository and area | Files | Delimiter | Typed | Prose | Inline | Template | Total |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| core src | 410 | 6,922 | 2,279 | 8,200 | 1,028 | 0 | 18,429 |
+| core tests | 248 | 1,013 | 546 | 1,116 | 4,201 | 0 | 6,876 |
+| core config, lang, dev, bin, database | 23 | 90 | 28 | 38 | 224 | 0 | 380 |
+| core CI workflows and other | 15 | 2 | 0 | 0 | 195 | 0 | 197 |
+| renderer src (vendored ui excluded) | 209 | 2,023 | 8 | 3,189 | 2,821 | 724 | 8,765 |
+| renderer tests | 175 | 288 | 0 | 514 | 3,156 | 0 | 3,958 |
+| renderer styles, CI, other | 10 | 80 | 0 | 0 | 360 | 0 | 440 |
+| playground tests | 174 | 881 | 218 | 1,161 | 5,510 | 0 | 7,770 |
+| playground app | 172 | 919 | 236 | 1,069 | 907 | 0 | 3,131 |
+| playground config and routes | 16 | 136 | 0 | 0 | 777 | 0 | 913 |
+| playground database, resources/js, bin, CI, other | 278 | 141 | 11 | 105 | 442 | 19 | 718 |
+
+Totals: core 25,882, renderer 13,163, playground 12,532. The vendored renderer tree holds 37 more comment lines and stays byte-identical.
+
+The audit-trail subset (comment lines naming `ADR-0NNN`, `v5`, `election`, `amendment`, a date or an em dash): core 2,167 (src 1,722), renderer 683, playground 251. It is almost all `v5`: 2,076 core lines, 1,658 of them prose in src. `ADR-0NNN` is 85 core, 59 renderer and 57 playground comment lines. `election` has no hit in any comment. Refuted on the way: "1,801 v5 references in core src prose" is the raw count over code and strings too (1,772 occurrences sit in comments); "ADR references: core 69, playground 189" are line counts that include test names and UI strings (the comment lines are 85 and 57; 134 of the playground's are `it()` names).
+
+## The ranked list
+
+Ranked by value over risk within each phase. Sizes: XS under 20 lines, S 20 to 80, M 80 to 200, L over 200.
+
+### Phase 1: the trim
+
+| # | Slice | Comment lines in scope | Size | Notes |
+| --- | --- | --- | --- | --- |
+| T1 | core src, then config, lang, dev, bin, database | 18,429 + 380 | L | the top files are `RelationManager.php` (732), `Table.php` (591), `Page.php` (525), `Component.php` (438), `Resource.php` (356) |
+| T2 | core tests | 6,876 | L | 4,201 inline; `BuilderParityTest.php` alone has 680 |
+| T3 | renderer src | 8,765 | L | `OrielForm.vue` 549, `OrielTable.vue` 540; never `src/components/ui/**` |
+| T4 | renderer tests and styles | 3,958 + 209 | M | `fixture-rendering.test.ts` has 826 lines, 7 of them prose; styles ship raw (ADR-0151 hole) |
+| T5 | playground app, tests, database | 3,131 + 7,770 + 313 | L | script inside PHP strings is reviewed by hand (ADR-0151 hole) |
+| T6 | CI workflow comments, all three | 200 | S | YAML is not provable by the tool; one hand-reviewed commit per repository |
+
+The rule for every slice is the one the 2026-09-25 trim used: a comment stays only where it says what the code cannot (a reason, a constraint, a trap), in the fewest words; history, decision numbers, dates and session narration go to the records, which already hold them. Typed tags never change in a trim commit. The trim closes with a sweep over every tracked file for `ADR-0[0-9]{3}`, em dashes, `\belection\b` and `\bamendment\b` in comments, since scoping by directory missed `config/` and `resources/lang/` last time.
+
+### Phase 2: modernisation (core)
+
+| # | Item | Sites | Size | Risk | Public surface |
+| --- | --- | --- | --- | --- | --- |
+| M1 | `array_find`, `array_any`, `array_all` for pure first-match, any and all loops | 50: the 7 claimed (all confirmed), 4 more finds, 2 find-then-transform (one `array_find_key`), 33 any, 4 all | M | low | none |
+| M2 | `final readonly class` for the three import events and `TestableExport` | 4 (12 promoted properties, none written after construction); a sweep of 157 final classes found no fifth | XS | very low | none |
+| M3 | `new X()->method()` without the wrapping parentheses | 6 | XS | nil | none |
+| M4 | `clone ($this, [...])` at `src/Schema/Components/Fields/Select.php:1120` | 1 clean; `HasRecordNavigation.php:127` is a marginal second (nested bindings) | XS | low | none |
+| M5 | `value()`, `Arr::only` and `Arr::except`, first-class callables for pass-through lambdas | 3 + 3 + 3 | XS | low | none |
+| M6 | `array_first` and `array_last` for `$list[0] ?? null` on list-typed values | about 11, each to be checked for list type and a null default | S | low | none |
+| M7 | `#[\Override]` on overriding methods | about 100 to 200 (upper bound by name) | L | low | none, but a sweep of attributes; see question 6 |
+
+The claim "one `clone with` site" is partly refuted: `RichContentRenderer.php` already uses the form three times. `ComponentHatchTest`'s class scan now reads `final readonly class` (fixed 2026-10-29), though no component can be readonly while `Component` is not.
+
+### Phase 3: refactors
+
+Core, every helper private and in its own class (no trait move, no new public or protected method, no wire change):
+
+| # | Method | Length now | Cut | Moved | Size | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| R1 | `Page::actionScope` | 135 (19 lines at depth 5 or more, the worst in src) | first-match lookup and an early return; `lendPinnedRecords`, `visibleAlongChain`, `inheritRecord` | about 55, and 110 lines lose a level | S | recommend; the order lend, row record, lend along, visibility, inherit must hold |
+| R2 | `Page::prepareReactiveForms` | 130 | `reactivePayloadScopes`, `reactiveFormsIn`, `keyedReactiveActions` | about 60 | S | recommend; the routed-endpoint check stays in the parent |
+| R3 | `Form::relationshipFields` | 38 | a recursive private method returning its list instead of a closure capturing `&$walk, &$found` | XS | XS | recommend (also removes by-reference capture) |
+| R4 | `ImportCsv::handle` | 55 | `importRow()`; the transaction returns its counts instead of capturing them by reference | S | S | recommend |
+| R5 | `CanSaveToRelationship::saveRelationship` | 83 | `existingByKey`, `claimedKeys`, `refuseUnmatchedRows` | S | S | recommend; check every using class for a private name clash |
+| R6 | `QueryBuilder::summarise` | 58 | `summariseOr`, `summariseRule` | S | S | recommend |
+| R7 | `Action::resolveProps` | 169 | `prefillChrome()` only | XS | XS | recommend |
+| R8 | `Table::resolveProps` | 425 | `prepareForSerialization` (statement order kept, the first throw is observable), `filtersProps` with `filterWire`, `recordActionsProps`, `toolbarActionsProps`, `groupingProps`, `emptyStateProps`; every fragment spread back at its position so key order holds | about 275 | M | checkpoint (question 7) |
+| R9 | `Table::serializeQuery` | 218 | a `match` over three pagination modes returning an eight-value shape | about 120 | M | checkpoint; the eight-tuple weakens the gain |
+| R10 | `EvaluatesClosures::evaluate` | 78 | `typedArgument()` | S | S | checkpoint; it runs for every closure |
+
+Renderer, internal only (`src/index.ts` keeps its 62 export statements and 69 names; nothing below is registered or exported), in the survey's order:
+
+| # | Extraction | Moved | Size | Risk |
+| --- | --- | --- | --- | --- |
+| V1 | `lib/tableClasses.ts` from `OrielTable.vue` (class helpers and constants) | about 89 | XS | low |
+| V2 | `lib/gridClassTables.ts` from `lib/gridClasses.ts` (the four literal tables) | about 530 | XS | low |
+| V3 | `lib/richToolbarData.ts` from `OrielRichEditor.vue` (icon and label maps) | about 160 | XS | low |
+| V4 | `lib/fileUploadRules.ts`, `composables/orielRichToolbar.ts`, `composables/orielTableDeferred.ts`, `composables/orielTableFilterBuffer.ts`, `lib/formScan.ts`, `composables/orielFormPrecognition.ts` | about 600 | S each | low to medium (hook order, the filter buffer's shared reactive) |
+| V5 | `fields/OrielFileUploadRow.vue` and `editor/OrielRichGridPanel.vue`, the two children whose logic moves with them | about 300 | M | low |
+| V6 | the created-option channel shared by `OrielSelect.vue` and the editable cell, then `table/OrielTableEditableSelect.vue` | about 490 | L | medium |
+| V7 | table column reorder, row reorder and groups composables; form autosave and defer hold | about 760 | M each | medium |
+
+Every renderer extraction keeps network calls behind `lib/nonVisit.ts` (the seam guard reads `src/**`), keeps class literals reaching `dist/index.js`, keeps string-named template refs as top-level bindings, and calls a composable at the position of the code it replaces, since hooks and immediate watchers run in registration order.
+
+## Refusals
+
+- **Moving `Table.php`'s data-source cluster into a trait** (8 methods, 208 lines, not the claimed 190): it fails ADR-0016's second-consumer test, since `Table` is its only user and the `ResolvesSelection` calls are inside `Table`; `serializeDataSource` is spine by name; `runDataSource` calls the ADR-0011 D3 clamps, which travel with their caller. Same ground as the 2026-09-04 refusal.
+- **Splitting `Table::translations`** (251 lines): a flat checklist of 22 guards at depth 3 at most. Splitting adds indirection only.
+- **The two `routes()` methods, Form, Select, `guardRegionIdentity`, `guardDeferredNode`**: no method in Form or Select passes 72 lines, and the depth in the others is `sprintf` and route-call continuation, not nesting.
+- **A shared base for `RelationManager` and `Resource`**: they share 19 public static names (refuted: not 22), 8 with the same signature and 3 with the same body. The relation manager versions add a parent or resource scope, which is a real difference, and v5 has no shared base either. A design item if a third owner type ever appears, not a cut.
+- **The pipe operator**: 19 depth-three sites were measured (the claimed 11 is refuted as a count), and every one has a step that takes a callback or a second argument, which PHP 8.5's `|>` can only reach through a wrapping closure longer than the nested call.
+- **`once()` for `??=` memos**: four marginal sites gain nothing over one line, and `SearchRegistry`'s cache has a `flush()` that `once()` cannot give per instance.
+- **Native types**: already native. 0 of 4,018 named functions lacks a return type; the 11 untyped parameters and 5 untyped properties are forced by Laravel parent signatures, where adding a type is a fatal error.
+- **`#[\NoDiscard]`**: fluent setters return `$this` after mutating in place, so discarding the result is correct, and `failOnWarning` would turn every such call red.
+- **Property hooks for builder setters**: a hook is an assignment, not a chainable call, and the setter names are Filament's. Hooks are already used where they fit (13 properties).
+- **Asymmetric visibility beyond `Column`**: new public read surface, which needs an election.
+- **`Arr::wrap` for `is_array($x) ? $x : [$x]`**: `Arr::wrap(null)` is `[]` where the ternary gives `[null]`; refused unless a site is shown never to see null.
+- **Renderer template children before their logic** (`OrielTableHead`, `OrielTableBody`): about 25 props each and string-named refs, and they break the rule that a region is extracted only with its own logic. The form's reactive lane and submit path (about 650 lines) and the editor instance (about 330) wait for a slice of their own.
+- **Splitting the playground's long `content()` and `table()` methods**: 18 methods over 60 lines, all declarative demos; splitting adds indirection to a demo app.
+
+## The order and the sessions
+
+The trim goes first because it shrinks every file the later phases read, then modernisation, then refactors, each phase a run of commits that each pass ADR-0151 (D1 for the trim, D2 after).
+
+1. **Session 1**: T1, core src and the small core areas, directory by directory, one commit per batch with its `code-unchanged` line, `remap-citations` over the batch, and the D1 checks once at the end. Before it, the bare citations that name files in the batch are rooted or pinned (question 5).
+2. **Session 2**: T2 and T3, core tests and renderer src, the renderer batches checked by the dist md5 as well.
+3. **Session 3**: T4, T5 and T6, the closing sweep across all three repositories, and the CI comment commits.
+4. **Session 4**: phase 2, M1 to M6 (and M7 if elected), one commit per item.
+5. **Session 5**: phase 3 core, R1 to R7 and whatever R8 to R10 the maintainer elects.
+6. **Session 6**: phase 3 renderer, V1 to V5, then V6 and V7 as the session allows.
+
+## Open questions
+
+1. Do `v5` references stay where they name the behaviour the code mirrors? Recommendation: yes. A reference stays when it is the reason (a reader would otherwise "fix" a deliberate v5 behaviour) and goes when it is a citation or a version stamp.
+2. Are test names in scope? Recommendation: no. `it()` names are output, and 134 playground names carry an ADR number; they change when the test changes.
+3. Is the playground's framework-default config and routes commentary in scope (913 lines)? Recommendation: no. It matches the Laravel skeleton, which keeps upgrades a diff against upstream.
+4. CI workflow comments: one hand-reviewed commit per repository at the end of the trim? Recommendation: yes; YAML is outside the tool.
+5. Bare citations (555 bare file names, 689 bare `:line` continuations): root or pin the ones naming core files before the trim moves their lines? Recommendation: yes, per batch, for the files the batch touches.
+6. `#[\Override]` (M7): elect? Recommendation: yes, as its own commit after M1 to M6, since a removed parent method then fails loudly; it adds no surface.
+7. `Table::resolveProps` (R8): elect? Recommendation: elect `prepareForSerialization`, `filtersProps` with `filterWire` and the two action helpers; leave `serializeQuery` (R9) and `evaluate` (R10) refused for now.
+8. `ResolvesSelection` calls three private `Table` methods it does not declare. Declare them abstract private on the trait? Recommendation: yes; it costs three lines and no surface.
+9. Rector: install it for M1 and M7? Recommendation: no; both are mechanical by hand under the oracle, and it would be a new dev dependency.
+10. A shared reverting-sortable composable for the four renderer files that repeat the pattern (and two more that use `useSortable` alike)? Recommendation: after V7, as its own slice.
