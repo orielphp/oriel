@@ -19,8 +19,8 @@ The ADR-0114 amendment filed this shape at S. Both shapes reach the renderer as 
 
 The two reverted guesses are the specification of what the bit must settle, and they fail for one reason.
 
-1. **By the node's content** (oriel-vue3 `b44838b`): "a withheld form has no content of its own". A withheld form withholds its slots with its fields, but a formless content modal can also arrive with none, when everything it draws is hidden for its row. It then read as a withheld form and opened with a submit (the review's F2).
-2. **By the answer's fields** (oriel-vue3 `b7598a4`): "a withheld modal is a form only while its fields are on their way; an answer with none is content". A withheld form whose fields are all hidden for its row answers with none, so it read as content and opened with no submit (the review's R2-1).
+1. **By the node's content** (oriel-vue3 `4d4decb`): "a withheld form has no content of its own". A withheld form withholds its slots with its fields, but a formless content modal can also arrive with none, when everything it draws is hidden for its row. It then read as a withheld form and opened with a submit (the review's F2).
+2. **By the answer's fields** (oriel-vue3 `60b163e`): "a withheld modal is a form only while its fields are on their way; an answer with none is content". A withheld form whose fields are all hidden for its row answers with none, so it read as content and opened with no submit (the review's R2-1).
 
 Before the answer both shapes are a record and no fields, and the content slot can be empty for either. After the answer both can be a record and zero fields. Every observable the client holds coincides on some row, because the thing that differs is a declaration, whether the action has a `schema()`, and only the server holds it. So the server must say it.
 

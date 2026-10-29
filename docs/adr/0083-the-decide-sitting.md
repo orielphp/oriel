@@ -7,9 +7,9 @@ A DECISION SITTING, between positions 3 and 4 of the 1.0 gap sequence. The decid
 
 ## Part 0 — the ground
 
-Baseline: `oriel` and `oriel-playground` at `origin/main`; `oriel-vue3` **one commit ahead** (`ec5eafa`), so the exception applied and its suite ran at session start (85 files, 1560 passed, 1 skipped). `aa24b7c`'s CI landed green (push run `35319903743`). Filament v5 re-confirmed current stable at **v5.8.2** (`7f52d19e35887ffda6cd63754a3cb19898fdaab5`) on a fresh clone rather than inherited.
+Baseline: `oriel` and `oriel-playground` at `origin/main`; `oriel-vue3` **one commit ahead** (`6e2307d`), so the exception applied and its suite ran at session start (85 files, 1560 passed, 1 skipped). `6781749`'s CI landed green (push run `35319903743`). Filament v5 re-confirmed current stable at **v5.8.2** (`7f52d19e35887ffda6cd63754a3cb19898fdaab5`) on a fresh clone rather than inherited.
 
-**One thing to flag on the push order.** Playground `2beffac` and renderer `ec5eafa` carry the same commit timestamp, and the playground one is pushed while its renderer sibling is not. The recorded order is renderer before playground.
+**One thing to flag on the push order.** Playground `b50a1d4` and renderer `6e2307d` carry the same commit timestamp, and the playground one is pushed while its renderer sibling is not. The recorded order is renderer before playground.
 
 ## Part 0b — the Yerd listener, and the standing note was wrong in both directions
 

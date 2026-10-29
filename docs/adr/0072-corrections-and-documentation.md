@@ -72,7 +72,7 @@ Both stale sentences are corrected, the existing row carries today's re-verifica
 
 ## Part 0, and two defects fixed before any of the above
 
-**The baseline was not green, and CI is what said so.** `oriel-playground` failed both workflows at `4f19062`, ADR-0071's own commit, red on its first CI run while that session reported green locally.
+**The baseline was not green, and CI is what said so.** `oriel-playground` failed both workflows at `fb0a018`, ADR-0071's own commit, red on its first CI run while that session reported green locally.
 
 The formatting half was mechanical. The other half was not, and it is recorded because the discipline generalises. `OrielActionsTest.php`'s bottom-left toast test scanned axe and failed on contrast 1.02 in CI while passing locally. A probe reading computed style on the frame `assertVisible` returns gives `opacity: 0` and a 73.7px translate: the scan was racing the toast's 400ms entry animation, during which every colour blends toward the page behind it, so foreground and background converge and the ratio collapses. Under `withoutMotion` the same probe reads `opacity: 1` and an identity transform on that same frame. **The settled state was never at fault**, which the same CI run proves independently: two other tests scan the same toast with `withoutMotion` plus `settledToaster` and pass. The fix applies that discipline, and a sweep of the commit found this was the only new axe scan missing it.
 

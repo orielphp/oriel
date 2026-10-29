@@ -15,7 +15,7 @@ ADR-0072 D1a left one question deliberately open: *"Reaching this needs a SECOND
 
 Baseline: all three repos clean at `origin/main`; the maintainer pushed item 2's six commits before this session opened, so no exception was owed. Filament v5 re-confirmed current stable at **v5.7.8** by tag listing rather than inheritance, fresh clone at `c75e0a9`.
 
-**The named Dependabot debt, and the gate's truth table with its live rows marked.** A Dependabot event DID run since item 2 (`npm_and_yarn in / for @tiptap/core`, renderer, 13:22:26Z, success at `c8bcafc`), but it is the Dependabot UPDATER job on the `dynamic` event, which never reaches a checkout gate — so it is not the row the debt asks about. The maintainer **set the secret in both stores on both repos** after item 2 landed (renderer Dependabot 13:32:09Z and Actions 13:32:47Z; playground 13:32:18Z and 13:32:53Z), which is the owed action, done. The consequence, stated because it changes what the belt covers:
+**The named Dependabot debt, and the gate's truth table with its live rows marked.** A Dependabot event DID run since item 2 (`npm_and_yarn in / for @tiptap/core`, renderer, 13:22:26Z, success at `9ea6d02`), but it is the Dependabot UPDATER job on the `dynamic` event, which never reaches a checkout gate — so it is not the row the debt asks about. The maintainer **set the secret in both stores on both repos** after item 2 landed (renderer Dependabot 13:32:09Z and Actions 13:32:47Z; playground 13:32:18Z and 13:32:53Z), which is the owed action, done. The consequence, stated because it changes what the belt covers:
 
 | Context | `SIBLING_TOKEN` | Branch taken | Live? |
 | --- | --- | --- | --- |

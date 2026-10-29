@@ -77,27 +77,46 @@ it('cites no lettered cluster of the consumer audit, since its ledger has none',
 
 /**
  * A commit cited in backticks in docs/ or CLAUDE.md must be one the current history holds, so a history
- * rewrite cannot strand a citation unnoticed. Commits of other repositories (Filament, the
- * renderer, the playground) are listed; all-digit tokens are CI
- * run ids. Needs the full history, so CI checks out with fetch-depth 0.
+ * rewrite cannot strand a citation unnoticed. A token of another repository is listed under that
+ * repository's label, and a sibling's are checked against its main wherever the sibling is checked
+ * out beside this one (CI checks this repository out alone). All-digit tokens are CI run ids.
+ * Needs the full history, so CI checks out with fetch-depth 0.
  */
 it('cites only commits the current history holds, or a listed commit of another repository', function (): void {
     $root = dirname(__DIR__);
     $git = fn (string $args): string => (string) shell_exec('git -C '.escapeshellarg($root).' '.$args);
     $foreign = [
-        '04a1ae2b', '09fa051', '0a93995', '0da6845', '15db50a', '168ecae',
-        '168ecaeb46e4bf1d7afbd295c9b63136f7d0de37', '1ca9ffe', '222ece3', '222ece3031c5e3d93f215bf82daff261b358061d', '2a8d99a', '2a8d99a775f837e3ba05b47deb1daa053da1a346',
-        '2b41177', '2b6c4cf', '2beffac', '2f2f7a6d7', '37c5436', '39b5849',
-        '3a1c3f12445b', '40e909e', '41d8841d5158', '44248b2', '4f19062', '5ba8f9fd',
-        '5e7fe0faff7632b3', '5fd95d06fb5d333e', '624925b', '63cd735', '69b1b0d', '6ca69568c',
-        '745a962', '7de38ea', '7e75d8d', '7f52d19', '7f52d19e35', '7f52d19e35887ffda6cd63754a3cb19898fdaab5',
-        '88a8a18', '8c4aca5', '9066dcc', '93824350048da6a1', '961e076', '995264f',
-        '9f0c0d3', 'a8f8261', 'aa24b7c', 'b0046e5', 'b223f14', 'b226a21',
-        'b3d19b1', 'b44838b', 'b7598a4', 'b8756f97', 'b91f7c9', 'b9bd79c',
-        'bdfc372ccf0af544', 'c665c6df3248', 'c75e0a9', 'c8bcafc', 'c99536370a25',
-        'd2372d9', 'd45460a', 'd51c082', 'dc2eb02cf909', 'de95573', 'e220b31',
-        'e220b31a3eb29e6e2ce2f19d86e94be10bdc5703', 'ec5eafa', 'efb83a31', 'f487a91', 'f817a4f', 'f972536',
-        'fec0b04', 'ffd935e',
+        'oriel-vue3' => [
+            '0362538', '17b93f8', '1e4c3c3', '4683806', '49383bb', '4d4decb', '4f7b3f3', '5c5e647',
+            '60b163e', '645f6ed', '6781749', '6e2307d', '7ba2b6c', '7fe5333', '94d5f1a', '9ea6d02',
+            'a56aa2c', 'ae2c5ad', 'b37ed73', 'bc2c6c2', 'c16c67c', 'c34a1d1', 'd249de9', 'd33877f',
+            'f533131',
+        ],
+        'oriel-playground' => [
+            '1611ee1', '257dda5', '621cbeb', '63fec41', '89a1cba', '8bd7eac', '9860831', 'a237c16',
+            'b50a1d4', 'd95e99f', 'de57bea', 'e785af8', 'f245109', 'fb0a018',
+        ],
+        'oriel-playground pull request head' => [
+            '12175e6', 'f972536',
+        ],
+        'filamentphp/filament' => [
+            '0a93995', '168ecae', '168ecaeb46e4bf1d7afbd295c9b63136f7d0de37', '222ece3',
+            '222ece3031c5e3d93f215bf82daff261b358061d', '2a8d99a',
+            '2a8d99a775f837e3ba05b47deb1daa053da1a346', '2f2f7a6d7', '6ca69568c', '7de38ea', '7f52d19',
+            '7f52d19e35', '7f52d19e35887ffda6cd63754a3cb19898fdaab5', 'b9bd79c', 'c75e0a9', 'e220b31',
+            'e220b31a3eb29e6e2ce2f19d86e94be10bdc5703',
+        ],
+        'filamentphp/panels' => [
+            '7e75d8d',
+        ],
+        'bundle fingerprint' => [
+            '04a1ae2b', '3a1c3f12445b', '41d8841d5158', '5ba8f9fd', '5e7fe0faff7632b3', '5fd95d06fb5d333e',
+            '93824350048da6a1', 'b8756f97', 'bdfc372ccf0af544', 'c665c6df3248', 'c99536370a25',
+            'dc2eb02cf909', 'efb83a31',
+        ],
+        'unverified' => [
+            'b223f14',
+        ],
     ];
 
     expect(trim($git('rev-parse --is-shallow-repository')))->toBe('false');
@@ -116,6 +135,27 @@ it('cites only commits the current history holds, or a listed commit of another 
     expect($resolves(substr($git('rev-parse HEAD'), 0, 7)))->toBeTrue()
         ->and($resolves('3ea6dc1'))->toBeFalse();
 
+    $unresolved = [];
+
+    foreach (['oriel-vue3', 'oriel-playground'] as $sibling) {
+        $checkout = dirname($root)."/{$sibling}";
+
+        if (! is_dir("{$checkout}/.git")) {
+            continue;
+        }
+
+        foreach ($foreign[$sibling] as $token) {
+            exec('git -C '.escapeshellarg($checkout).' merge-base --is-ancestor '.escapeshellarg($token).' main 2>/dev/null', result_code: $exit);
+
+            if ($exit !== 0) {
+                $unresolved[] = "{$sibling} {$token}";
+            }
+        }
+    }
+
+    expect($unresolved)->toBe([]);
+
+    $foreign = array_merge(...array_values($foreign));
     $dangling = [];
 
     foreach (array_filter(explode("\n", $git('ls-files docs CLAUDE.md'))) as $file) {
