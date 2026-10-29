@@ -89,12 +89,12 @@ it('cites only commits the current history holds, or a listed commit of another 
         'oriel-vue3' => [
             '0362538', '17b93f8', '1e4c3c3', '4683806', '49383bb', '4d4decb', '4f7b3f3', '5c5e647',
             '60b163e', '645f6ed', '6781749', '6e2307d', '7ba2b6c', '7fe5333', '94d5f1a', '9ea6d02',
-            'a56aa2c', 'ae2c5ad', 'b37ed73', 'bc2c6c2', 'c16c67c', 'c34a1d1', 'd249de9', 'd33877f',
-            'f533131',
+            'a56aa2c', 'ab7facd', 'ae2c5ad', 'b37ed73', 'bc2c6c2', 'c16c67c', 'c34a1d1', 'd249de9',
+            'd33877f', 'f533131',
         ],
         'oriel-playground' => [
-            '1611ee1', '257dda5', '621cbeb', '63fec41', '89a1cba', '8bd7eac', '9860831', 'a237c16',
-            'b50a1d4', 'd95e99f', 'de57bea', 'e785af8', 'f245109', 'fb0a018',
+            '1611ee1', '257dda5', '2d19572', '621cbeb', '63fec41', '89a1cba', '8bd7eac', '9860831',
+            'a237c16', 'b50a1d4', 'd95e99f', 'de57bea', 'e785af8', 'f245109', 'fb0a018',
         ],
         'oriel-playground pull request head' => [
             '12175e6', 'f972536',
