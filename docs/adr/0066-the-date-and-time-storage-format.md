@@ -41,7 +41,7 @@ The playground hid it too, for a different reason worth keeping: `call_at`'s rul
 
 `displayFormat` was declared at `OrielDatePicker.vue:31` and `OrielDateTimePicker.vue:41`, travelled the wire, sat in two fixtures — and was **read by nothing** (`rg -n displayFormat src/` returned prop declarations and comments only, and zero tests). The DatePicker trigger hardcoded `Intl.DateTimeFormat(…dateStyle:"medium"…)`.
 
-Meanwhile `docs/filament-parity.md:238` claimed "displayFormat() (calendar only, inert on native)" and `docs/05-forms/17-date-time-picker.md:75` documented it as applying to the calendar. Both were false, through ADR-0027, ADR-0049 and ADR-0053. The component comments were honest ("v1 renders a locale medium date there"); the two documents a reader would consult were not.
+Meanwhile `docs/filament-parity.md:238` claimed "displayFormat() (calendar only, inert on native)" and `docs/05-forms/17-date-time-picker.md:75@b91cf507` documented it as applying to the calendar. Both were false, through ADR-0027, ADR-0049 and ADR-0053. The component comments were honest ("v1 renders a locale medium date there"); the two documents a reader would consult were not.
 
 ### Filament v5.7.6, verified at the pinned SHA
 

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use function Oriel\Oriel\Dev\RemapCitations\citationPattern;
+
+require_once __DIR__.'/../dev/remap-citations.php';
+
 /**
  * Guards the user documentation under docs/ (outside adr/): every page is linked from the index,
  * and every Oriel class named in a ```php block resolves through its import. The doc page walk
@@ -127,4 +131,53 @@ it('cites only commits the current history holds, or a listed commit of another 
     }
 
     expect($dangling)->toBe([]);
+});
+
+/**
+ * A `path:line` citation of this repository names a tracked file and a line it has. A citation of
+ * another repository carries that repository's label (`../oriel-vue3/`, `packages/tables/`,
+ * `filament/`), and one pinned with `@sha` is read at that commit, which is how a citation of a
+ * file since deleted or rewritten stays true.
+ */
+it('cites only lines that exist, at HEAD or at the pinned commit', function (): void {
+    $root = dirname(__DIR__);
+    $git = fn (string $args): string => (string) shell_exec('git -C '.escapeshellarg($root).' '.$args.' 2>/dev/null');
+    $tracked = array_flip(array_filter(explode("\n", $git('ls-files'))));
+    $lengths = [];
+    $length = function (string $path, string $pin) use ($root, $git, $tracked, &$lengths): ?int {
+        return $lengths["{$pin}:{$path}"] ??= match (true) {
+            $pin !== '' => trim($git('rev-parse --verify --quiet '.escapeshellarg("{$pin}:{$path}"))) === ''
+                ? null : substr_count($git('show '.escapeshellarg("{$pin}:{$path}")), "\n"),
+            isset($tracked[$path]) => count(file("{$root}/{$path}") ?: []),
+            default => null,
+        };
+    };
+
+    expect(preg_match(citationPattern(), '`../oriel-vue3/src/a.ts:1` `packages/tables/src/A.php:1`'))->toBe(0)
+        ->and(preg_match(citationPattern(), '`src/Page.php:1`'))->toBe(1)
+        ->and($length('src/Page.php', ''))->toBeGreaterThan(1)
+        ->and($length('src/NoSuchFile.php', ''))->toBeNull();
+
+    $stale = [];
+
+    foreach (array_filter(explode("\n", $git('ls-files docs CLAUDE.md'))) as $doc) {
+        if (preg_match('/\.(md|mdx)$/', $doc) !== 1) {
+            continue;
+        }
+
+        foreach (file("{$root}/{$doc}") ?: [] as $number => $line) {
+            preg_match_all(citationPattern(), $line, $citations, PREG_SET_ORDER);
+
+            foreach ($citations as $citation) {
+                $lines = $length($citation[1], ltrim($citation[3] ?? '', '@'));
+                preg_match_all('/\d+/', $citation[2], $cited);
+
+                if ($lines === null || max(array_map(intval(...), $cited[0])) > $lines) {
+                    $stale[] = "{$doc}:".($number + 1).' '.$citation[0].($lines === null ? ' (no such file)' : " (the file has {$lines} lines)");
+                }
+            }
+        }
+    }
+
+    expect($stale)->toBe([]);
 });

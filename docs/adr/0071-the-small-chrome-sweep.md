@@ -48,7 +48,7 @@ Every claim below was read at v5.7.6, SHA `e220b31`, from a fresh clone taken th
 
 ### The falsifier, answered, and its consequence declined
 
-v5's parameter is `array|string|Closure|null` and the array form is `array<string|int, bool|string>` — the `Arr::toCssClasses()` conditional shape, declared in the property, the parameter and the return docblocks and spread straight into a Blade `@class()` array beside v5's own conditional entries (`Table/Concerns/HasRecordClasses.php:14,19,30-41`, `resources/views/index.blade.php:2220-2225`). v5's published docs show only the plain-string return, so the shape is source-only.
+v5's parameter is `array|string|Closure|null` and the array form is `array<string|int, bool|string>` — the `Arr::toCssClasses()` conditional shape, declared in the property, the parameter and the return docblocks and spread straight into a Blade `@class()` array beside v5's own conditional entries (`Table/Concerns/HasRecordClasses.php:14,19,30-41`, `packages/tables/resources/views/index.blade.php:2220-2225`). v5's published docs show only the plain-string return, so the shape is source-only.
 
 So the falsifier's CONDITION is true. Its CONSEQUENCE is not. The election assumed the shape would have to travel; it does not, because Oriel resolves the closure server side and Laravel already ships the exact normaliser v5's Blade compiles to. The union collapses to one class string before the wire. The protocol gains one reserved key and the renderer learns nothing new. The row stayed S.
 

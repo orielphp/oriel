@@ -152,7 +152,7 @@ Filament v5.7.6, verified from source on 2026-08-11:
 - `packages/forms/src/Components/TextInput.php:370` (`x-mask`), `packages/forms/docs/02-text-input.md:306` (the submitted value).
 - `packages/forms/src/Components/TagsInput.php:67-92`, `:124` (`separator()` defaulting to `,`).
 - `packages/forms/src/Components/Concerns/CanBeSearchable.php:89,94`; `CheckboxList.php:531,635`; `resources/js/components/checkbox-list.js` (`toggleAllCheckboxes`, `updateVisibleCheckboxListOptions`).
-- `packages/forms/src/Components/Textarea.php:92`, `resources/css/components/textarea.css:5`.
+- `packages/forms/src/Components/Textarea.php:92`, `packages/forms/resources/css/components/textarea.css:5`.
 - `packages/support/src/Colors/ColorManager.php:104-136`.
 - Livewire's bundled Alpine (`vendor/livewire/livewire/dist/livewire.min.js`), which registers `directive("mask")`.
 

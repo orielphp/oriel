@@ -126,7 +126,7 @@ Recommend A. Amends ADR-0073, ADR-0066:86, ADR-0042:62, ADR-0076:55. Evidence: s
 A. Presets switch to `hidden()/visible()` reading `$record` (asked per row since ADR-0118, lent the page record in a header); `*ForRecord` become deprecated aliases. v5 shape.
 B. Keep `*ForRecord`, ask them against the page record on record pages. Smaller, keeps two pairs.
 C. Keep the refusal.
-Recommend A. Amends ADR-0080 D1, ADR-0123 I12. Evidence: src/Schema/Components/DeleteAction.php:29; src/Resources/Pages/InteractsWithHeader.php:121; src/Schema/Component.php:473; v5/actions/src/DeleteAction.php:43.
+Recommend A. Amends ADR-0080 D1, ADR-0123 I12. Evidence: src/Schema/Components/DeleteAction.php:29; src/Resources/Pages/InteractsWithHeader.php:121@729714a8; src/Schema/Component.php:473; v5/actions/src/DeleteAction.php:43.
 **Elected 2026-10-19: A. Built 2026-10-19, see ADR-0145.**
 
 ### Round 2
@@ -219,7 +219,7 @@ Recommend A.
 **D31. Section footerActions()/footerActionsAlignment()** (ld#1, after D26). A. Sugar over the D26 row. B. Keep composition. Recommend A. Amends ADR-0086:50.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
-**D32. Opt in header hooks for any Page** (ld#2, after D26). A. Generalise InteractsWithHeader as an opt in trait. B. Keep the recipe. Recommend A. Amends ADR-0100 D1. src/Resources/Pages/InteractsWithHeader.php:109.
+**D32. Opt in header hooks for any Page** (ld#2, after D26). A. Generalise InteractsWithHeader as an opt in trait. B. Keep the recipe. Recommend A. Amends ADR-0100 D1. src/Resources/Pages/InteractsWithHeader.php:109@729714a8.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
 **D33. Action icon, iconPosition, iconButton, tooltip, size** (an#3, L). A. Build, ActionGroup trigger included; an icon button keeps its label as the name. B. Defer. Recommend A. src/Schema/Components/Action.php:300.

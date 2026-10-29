@@ -42,7 +42,7 @@ The baseline browser suite ran WHOLE in both modes before the rider touched UI. 
 - **Trigger.** `wire:init="loadTable"` (`packages/tables/resources/views/index.blade.php:224-225`) is the file's only `wire:init`, so the trigger is page load, not viewport.
 - **What paints while unloaded.** The heading, header actions and the whole toolbar paint: search, the filters trigger and the column manager. Their gates read no load state (`:139-140`, rendered at `:278-283` and `:361-363`).
 - **What is withheld.** The column header row (`:1454`), rows, summaries (`:925`, `:1434`), pagination (`:153`), the empty state (`:154`), the selection count and select-all (`:157`, `:787`), the record-actions probe (`:192`) and the result-count live region (`:904`).
-- **The loader.** A `role="status" aria-busy="true" aria-live="polite"` container with a sr-only `filament-tables::table.loading` (`:2590-2602`), which reads "Loading..." in English (`resources/lang/en/table.php:243`). It is flex-centred at `h-32` (`resources/css/container.css:210-212`).
+- **The loader.** A `role="status" aria-busy="true" aria-live="polite"` container with a sr-only `filament-tables::table.loading` (`:2590-2602`), which reads "Loading..." in English (`packages/tables/resources/lang/en/table.php:243`). It is flex-centred at `h-32` (`packages/tables/resources/css/container.css:210-212`).
 - **What still queries while unloaded.** Filter option loading and the grouped summary selected state (`:212-214`). `rg 'isLoaded|isTableLoaded' packages/tables/src` returns 7 lines in 3 files, all in the two traits and the contract, so nothing else in the package reads the load state.
 - **Interaction before arrival.** Search and filters are live: `components/search-field.blade.php` carries no load gate.
 

@@ -23,7 +23,7 @@ Verified from `filamentphp/filament` at `5.x` on 2026-07-27, and it reframed the
 
 Two inherited defects, named so they are not reproduced. A `requiresConfirmation()` delete wipes the **entire form error bag** through the action-modal `resetErrorBag()` (`packages/actions/src/Concerns/InteractsWithActions.php:183`), where a plain delete keeps it. And an error inside a collapsed item is silently invisible: nothing auto-expands, because the component has no error awareness at all.
 
-Nesting is supported with no guard and is directly tested (`tests/src/Forms/Components/RepeaterTest.php:628`); the nested path is `data.parent.<uuidA>.nested.<uuidB>.name`.
+Nesting is supported with no guard and is directly tested (`filament/tests/src/Forms/Components/RepeaterTest.php:628`); the nested path is `data.parent.<uuidA>.nested.<uuidB>.name`.
 
 ## What Laravel does
 
