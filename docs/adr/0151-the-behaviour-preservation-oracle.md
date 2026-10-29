@@ -1,0 +1,65 @@
+# ADR-0151: The behaviour-preservation oracle
+
+Date: 2026-10-29
+Status: accepted 2026-10-29. The oracle is the one the session brief set; its tools were built and proven red first the same day. Process only: no capability, no wire change.
+
+## Context
+
+Three passes are planned over all three repositories: a comment trim, a modernisation of core to its PHP 8.5 and Laravel 12 floor, and a readability refactor (ADR-0152 is the checkpoint that orders them). Each must leave behaviour exactly as it was, and each will touch hundreds of files, so "the suites are green" is necessary but not enough. A suite reads behaviour through the assertions someone wrote; a comment-only commit should be provable without trusting that anyone wrote the right ones.
+
+The 2026-09-25 trim had token-level checkers for this. They lived in a scratchpad and no longer exist, and they had two blind spots: script inside a PHP heredoc was a string to them, so a comment there read as a code change, and they did not read `.vue` files at all. Docs also cite source by `path:line`, and nothing kept those citations true when lines moved: on 2026-10-29, 63 of the 309 citations rooted at this repository named a file it does not track or a line past the file's end.
+
+## Decision
+
+### D1. A comment-only commit is proven, not assumed
+
+A commit (or a range) that claims to change comments only passes all of these:
+
+- `php8.5 dev/code-unchanged.php <range>` exits 0.
+- Core `pest -p` and `pest --ci` are green with the same test and assertion counts as before, and `tests/ProtocolReservedNamesTest.php` is among them, since it scans raw `src` text, comments included.
+- PHPStan (level 9, zero baseline) and `pint --test` are green in core and the playground.
+- Renderer `vitest`, `vue-tsc` and `eslint` are green, as are the playground's feature suite, `vue-tsc`, `eslint` and `prettier --check`.
+- The wire fixtures are byte-identical: `git diff <base> HEAD --stat -- fixtures protocol` is empty.
+- After a fresh `npm run build` in the renderer, `md5 dist/*.js` equals the base build's. The bundle carries no comments, so a comment edit in `src` cannot move it.
+- `dev/remap-citations.php` has been run over the range, and the DocsGuard citation case is green.
+
+### D2. A refactor commit carries the same oracle less two items
+
+A refactor (modernisation or extract-method) changes code by definition, so `code-unchanged` and the dist md5 do not apply. Everything else in D1 does: the suites with unchanged counts, PHPStan, `pint --test`, eslint, `vue-tsc`, byte-identical fixtures, the citation remap and `ProtocolReservedNamesTest`. A refactor that changes rendered output is not a refactor and needs the playground browser suite, as any core change that reaches the renderer does.
+
+### D3. The tools
+
+`dev/code-unchanged.php [--repo=<dir>] <rev> | <from>..<to> | --worktree` reads every file the range changes:
+
+- PHP compares as a token stream with comments and whitespace dropped. Docblock tags PHPStan reads stay in the stream: a typed tag keeps its name, its type with whitespace removed and its variable, and loses its description. The tags kept are `@param`, `@return`, `@var`, `@template*`, `@extends`, `@implements`, `@use`, `@mixin`, `@property*`, `@method`, `@throws`, `@deprecated`, `@internal`, `@final`, `@readonly`, `@immutable`, `@pure`, `@phpstan-*` and `@psalm-*`, in docblocks and in line comments alike (so `// @phpstan-ignore argument.type` is code, and its parenthesised reason is not).
+- TypeScript, JavaScript and CSS compare with comments stripped by a scanner that keeps strings, template literals (with nested expressions) and regex literals whole, and keeps a line break where one was, since a line break is syntax in JavaScript. CSS has no line comments, so `url(http://…)` stays whole.
+- A Vue file compares by section: script as TypeScript, style as CSS, the template with `<!-- -->` removed. A Blade view compares like a template with `{{-- --}}` removed.
+- Markdown is skipped (docs change with a remap). An added or deleted code file is a difference. Any other changed file (YAML, JSON, neon) fails as unprovable.
+
+It prints the first differing token with its old and new line, and says "review by hand" when the difference sits inside a multi-line string. Replayed over history, it passes the 2026-09-25 trims of core src (323 files), config and lang, core tests, the renderer's src (180 files) and tests, and the playground's own code, and stops on the two playground commits that edited script inside PHP strings.
+
+`dev/remap-citations.php [--repo=<dir>] [--prefix=<prefix> [--docs=<dir>]] <rev> | <from>..<to>` reads the old-to-new line map of each changed file from `git diff -U0 -M` and rewrites every rooted citation in `docs/` and `CLAUDE.md` that names one: `path:12`, `path:12-30` and `path:12,15-18`, following renames. A citation whose line was deleted or rewritten, or whose file was deleted, is refused and listed; one refusal writes nothing. With `--repo=../oriel-vue3 --prefix=../oriel-vue3/` it remaps the renderer's citations in these docs. Run it once per range, after the commits and before any citation is edited by hand, or the hand edit moves twice.
+
+The DocsGuard citation case fails on any rooted citation (`src/`, `tests/`, `dev/`, `bin/`, `config/`, `resources/`, `database/`, `docs/`, `fixtures/`, `protocol/`, `.github/`) that names an untracked file or a line past its end.
+
+### D4. Three citation forms
+
+- **Rooted**: `src/Page.php:805` names this repository at HEAD and is remapped and guarded.
+- **Labelled**: a citation of another repository says which: `../oriel-vue3/`, `../oriel-playground/`, `packages/<package>/` or `filament/` for Filament, `pest-plugin-browser/`, `inertia-laravel/`. It is neither remapped nor guarded here. Of the 63 stale citations, 46 were this: other repositories' paths written as if rooted here.
+- **Pinned**: `src/Schema/Components/Fields/Concerns/CanBeCollapsed.php:24@e82456dc` reads the file at that commit. It never moves, and the guard checks it in bounds there. The other 17 stale citations named core files since deleted or shortened, and are pinned to the commit their line was last written at.
+
+The same rule now holds for commit tokens: the DocsGuard commit test keys each foreign token by its repository (`oriel-vue3`, `oriel-playground`, a playground pull request head, `filamentphp/filament`, `filamentphp/panels`, bundle fingerprints, and one unverified token), and a sibling's tokens must be ancestors of its `main` wherever the sibling is checked out beside core.
+
+## Known holes
+
+- **Raw CSS ships.** `styles/oriel.css` and `styles/tokens.css` are published as written (41 comment openings) and never pass through the bundle, so the dist md5 cannot see them. `code-unchanged` does read CSS, and renderer tests read `oriel.css` as text, so both run on any edit there.
+- **The vendored `src/components/ui/**` tree** stays byte-identical. The trim does not enter it: its few comment lines and every edit marker registered in `tests/vendored-edits.test.ts` stay as they are.
+- **`.d.ts` files and sourcemaps** carry comments by design (`sourcesContent`), which is why the md5 covers `dist/*.js` only.
+- **Script inside a PHP string** (the playground's browser tests hand script to the page this way) keeps its comments as code to the tool. Such a diff is reviewed by hand: every changed line in the string must be a comment line.
+- **Unrooted citations are not remapped.** 555 citations name a bare file (`Table.php:123`), 291 of them a basename unique among core's tracked files, and 689 continue a previous one (`:52`). Most cite Filament, and no tool can tell which core file a bare name means. A trim that moves lines in a file cited this way checks those citations by hand.
+- **The sibling commit check runs locally only.** Core CI checks core out alone, so on CI the sibling tokens are listed, not resolved.
+- **A tag-like word opening a wrapped prose line** (`@var` at the start of a docblock line) reads as a tag. That is a false difference, which errs safe.
+
+## Consequences
+
+Every trim commit names its `code-unchanged` line in its message, and the session report shows the D1 checks measured on both sides. A trim that cannot pass D1 is not a trim: it is split into the comment-only part and a refactor that goes through D2.
