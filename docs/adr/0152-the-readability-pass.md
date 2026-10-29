@@ -1,7 +1,7 @@
 # ADR-0152: The readability pass
 
 Date: 2026-10-29
-Status: proposed. A DECIDE record under the checkpoint protocol (ADR-0016 amendment of 2026-07-17). Nothing in it is built; the trim starts next session on the list the maintainer elects. Every number below was measured on 2026-10-29 at core `0aa18cb8`, renderer `ab7facd` and playground `2d19572` by four read-only surveys, and every claim the brief carried was checked at source (refutations are marked).
+Status: accepted 2026-10-29, every question elected as recommended (see the election at the end). A DECIDE record under the checkpoint protocol (ADR-0016 amendment of 2026-07-17). Nothing in it is built; the trim starts next session on the list the maintainer elects. Every number below was measured on 2026-10-29 at core `0aa18cb8`, renderer `ab7facd` and playground `2d19572` by four read-only surveys, and every claim the brief carried was checked at source (refutations are marked).
 
 ## Context
 
@@ -130,3 +130,20 @@ The trim goes first because it shrinks every file the later phases read, then mo
 8. `ResolvesSelection` calls three private `Table` methods it does not declare. Declare them abstract private on the trait? Recommendation: yes; it costs three lines and no surface.
 9. Rector: install it for M1 and M7? Recommendation: no; both are mechanical by hand under the oracle, and it would be a new dev dependency.
 10. A shared reverting-sortable composable for the four renderer files that repeat the pattern (and two more that use `useSortable` alike)? Recommendation: after V7, as its own slice.
+
+## Election (2026-10-29)
+
+The maintainer elected all ten recommendations as written. What that settles for the sessions:
+
+1. A `v5` reference in a comment stays only where it is the reason the code mirrors v5; citations and version stamps go.
+2. Test names are outside the trim.
+3. The playground's framework-default config and routes comments are outside the trim.
+4. CI workflow comments are trimmed in one hand-reviewed commit per repository, at the end of T6.
+5. Each trim batch first roots or pins the bare citations that name the files it touches.
+6. M7, `#[\Override]`, is elected as its own commit after M1 to M6.
+7. R8 is elected in part: `prepareForSerialization`, `filtersProps` with `filterWire`, `recordActionsProps` and `toolbarActionsProps`. The other R8 helpers, R9 (`serializeQuery`) and R10 (`evaluate`) stay refused for now.
+8. `ResolvesSelection` declares the three `Table` methods it calls as abstract private methods, in session 5 with the core refactors.
+9. Rector is not installed; M1 and M7 are done by hand under ADR-0151.
+10. The shared reverting-sortable composable is elected as its own slice after V7.
+
+Session 1 is T1, as the order above sets it.
