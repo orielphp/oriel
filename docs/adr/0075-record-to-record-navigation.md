@@ -39,7 +39,7 @@ Verified at **v5.7.8** (`filamentphp/filament`, fresh clone, `c75e0a9`), indepen
 - **The work is absent structurally.** `EditRecord` and `ViewRecord` use only `Concerns\InteractsWithRecord`, whose `resolveRecord(int|string $key)` (`packages/panels/src/Resources/Pages/Concerns/InteractsWithRecord.php:29-49`) resolves one model by key with no query, filter or order context. Only `ListRecords` and `ManageRelatedRecords` carry `$tableFilters` / `$tableSearch`. **A v5 record page cannot see its table's set at all.**
 - **The chrome is absent.** The only previous/next labels in v5's translations are page pagination (`packages/support/resources/lang/en/components/pagination.php:37-42`), wizard steps (`packages/schemas/resources/lang/en/components.php:36-41`) and relative-date operators. The first attempt at this negative used a wrong lang path and returned empty for the wrong reason; the control was re-established on a known string before the negative was trusted.
 - The raw material exists table-side (`getFilteredSortedTableQuery()`, `getAllSelectableTableRecordKeys()`, `packages/tables/src/Concerns/HasRecords.php:27-70`) and is never wired to a record page.
-- `getRecordSubNavigation()` is navigation between DIFFERENT PAGES for the SAME record, which v5's own docs state (`docs/03-resources/01-overview.md:587`).
+- `getRecordSubNavigation()` is navigation between DIFFERENT PAGES for the SAME record, which v5's own docs state (`filament/docs/03-resources/01-overview.md:587`).
 
 So the parity row is **oriel-only**: an Oriel capability measured against a consumer, not a port measured against Filament.
 
