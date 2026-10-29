@@ -169,6 +169,12 @@ it('refuses every core type a component in this package declares', function () {
     }
 });
 
+it('names the class a scanned file declares, readonly or not', function () {
+    expect(hatchDeclaredClass("<?php\nfinal class Card extends Component\n{\n}\n"))->toBe('Card')
+        ->and(hatchDeclaredClass("<?php\nfinal readonly class Badge extends Component\n{\n}\n"))->toBe('Badge')
+        ->and(hatchDeclaredClass("<?php\nfinal class Helper\n{\n}\n"))->toBeNull();
+});
+
 it('refuses a missing type, and says what to pass instead', function () {
     expect(fn () => Custom::make())
         ->toThrow(InvalidArgumentException::class, 'needs the wire type its node serialises as');
@@ -264,12 +270,11 @@ function hatchCoreComponentClasses(): array
 
         $contents = (string) file_get_contents($file->getPathname());
 
-        if (preg_match('/^namespace ([^;]+);/m', $contents, $namespace) !== 1
-            || preg_match('/^final class (\w+) extends/m', $contents, $name) !== 1) {
+        if (preg_match('/^namespace ([^;]+);/m', $contents, $namespace) !== 1 || hatchDeclaredClass($contents) === null) {
             continue;
         }
 
-        $class = $namespace[1].'\\'.$name[1];
+        $class = $namespace[1].'\\'.hatchDeclaredClass($contents);
 
         if (class_exists($class) && is_subclass_of($class, Component::class) && ! is_subclass_of($class, CustomComponent::class)) {
             $classes[] = $class;
@@ -277,4 +282,9 @@ function hatchCoreComponentClasses(): array
     }
 
     return $classes;
+}
+
+function hatchDeclaredClass(string $contents): ?string
+{
+    return preg_match('/^final (?:readonly )?class (\w+) extends/m', $contents, $name) === 1 ? $name[1] : null;
 }
