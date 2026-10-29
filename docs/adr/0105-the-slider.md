@@ -40,7 +40,7 @@ Each of these was read at the clone rather than seen in a running panel, and eac
 
 - **Pinned exactly at 15.8.1**, the version v5.8.4 ships and the latest there is, so any bump is a deliberate edit to three manifests, and a major one is an ADR.
 - **An OPTIONAL peer dependency** of the renderer, and a devDependency for its own tests. The playground installs it explicitly, which is the design working.
-- **Externalised and imported lazily.** `dist/index.js` carries one bare `import("nouislider")` and none of its source. Measured against the renderer built at the commit before the slider (`f817a4f`), both with `vite build` and gzipped at level 9: **+8,120 bytes raw and +2,195 gzipped** for the whole feature, the two review passes' fixes to the form's submit wait included (the first build measured +6,436 and +1,682). In the playground's build noUiSlider lands in its own chunk (`nouislider-*.js`, 27.53 kB, 9.51 kB gzipped) that a page with no slider never loads.
+- **Externalised and imported lazily.** `dist/index.js` carries one bare `import("nouislider")` and none of its source. Measured against the renderer built at the commit before the slider (`c34a1d1`), both with `vite build` and gzipped at level 9: **+8,120 bytes raw and +2,195 gzipped** for the whole feature, the two review passes' fixes to the form's submit wait included (the first build measured +6,436 and +1,682). In the playground's build noUiSlider lands in its own chunk (`nouislider-*.js`, 27.53 kB, 9.51 kB gzipped) that a page with no slider never loads.
 - **The wrap contract.** `components/fields/OrielSliderControl.vue` is the one module that names noUiSlider, and a test in `tests/slider.test.ts` walks `src/` and fails on a second one. What that module uses is enumerated in its `NoUiSliderApi` interface: `create()`, and on the instance `on("change")`, `get()`, `set()`, `disable()`, `enable()` and `destroy()`. It speaks numbers; the adapter above it, `OrielSlider.vue`, owns the wire, the frame and the names.
 
 **A host without it** gets a console error naming the install (`npm install nouislider@15.8.1`) instead of an unhandled rejection, the review's F10; the field keeps its label and draws no handle.
@@ -140,18 +140,18 @@ Two passes, each by a refuter asked to break the work rather than to confirm it,
 
 | # | Finding | Answer |
 | --- | --- | --- |
-| F1 | Every re-render rebuilt noUiSlider and dropped the reader's focus (D9) | Fixed, `oriel-vue3` `88a8a18`; mutant R1 |
-| F2 | A second press of Save while the submit waited on a validate sent a second submit | Fixed, `oriel-vue3` `de95573`; mutant R2; on ADR-0048's amendment |
+| F1 | Every re-render rebuilt noUiSlider and dropped the reader's focus (D9) | Fixed, `oriel-vue3` `c16c67c`; mutant R1 |
+| F2 | A second press of Save while the submit waited on a validate sent a second submit | Fixed, `oriel-vue3` `4f7b3f3`; mutant R2; on ADR-0048's amendment |
 | F3 | A relation manager's `form()` was built with no operation, so a container shown on create or on edit only was saved nowhere | Fixed, `oriel` `1698f61`; mutant R7; on ADR-0104's amendment |
-| F4 | A padding off the step drew one value while the state held another (D4) | Fixed, `oriel-vue3` `88a8a18`, then `961e076` when the seed was found to round inward where noUiSlider rounds to the nearest step; mutant R6 |
+| F4 | A padding off the step drew one value while the state held another (D4) | Fixed, `oriel-vue3` `c16c67c`, then `d33877f` when the seed was found to round inward where noUiSlider rounds to the nearest step; mutant R6 |
 | F5 | v5's `multiple_of:` and padded `max:` refuse values noUiSlider produces (finding 5, D5) | Fixed, `oriel` `03f806d`; mutants R8 and R9 |
-| F6 | A default off the step, or a default or record past an end, drew one value and posted another (D4) | Fixed, `oriel-vue3` `88a8a18` |
+| F6 | A default off the step, or a default or record past an end, drew one value and posted another (D4) | Fixed, `oriel-vue3` `c16c67c` |
 | F7 | A numeric string such as `"1e2"` passes `numeric` and reaches `validated()` as a string | FILED, below |
 | F8 | A maximum difference on a non-linear track was refused, and noUiSlider accepts it (D7) | Fixed, `oriel` `03f806d` |
 | F9 | A step of zero or less derived `multiple_of:0`, refusing every value (D7) | Fixed, `oriel` `03f806d`; mutant R10 |
-| F10 | A host without noUiSlider met an unhandled rejection (D1) | Fixed, `oriel-vue3` `2b41177`; mutant R3 |
-| F11 | An error on one value (`price.0`) left the handles valid (D3) | Fixed, `oriel-vue3` `88a8a18`; mutant R4 |
-| F12 | The texts called noUiSlider the third standing-rule-2 exception; the records make it the fifth | Fixed, `oriel` `03f806d` and `oriel-vue3` `2b41177` |
+| F10 | A host without noUiSlider met an unhandled rejection (D1) | Fixed, `oriel-vue3` `7ba2b6c`; mutant R3 |
+| F11 | An error on one value (`price.0`) left the handles valid (D3) | Fixed, `oriel-vue3` `c16c67c`; mutant R4 |
+| F12 | The texts called noUiSlider the third standing-rule-2 exception; the records make it the fifth | Fixed, `oriel` `03f806d` and `oriel-vue3` `7ba2b6c` |
 
 **The second pass, on the fixes, confirmed nine,** all fixed. Five of them sat inside a first-pass fix, which is why the second pass was run.
 
@@ -159,15 +159,15 @@ Two passes, each by a refuter asked to break the work rather than to confirm it,
 | --- | --- | --- |
 | F1 | The bounds rounded a padded end in value units where noUiSlider rounds in percent, so a float tie disagreed both ways (D5) | Fixed, `oriel` `99f3284`; mutant Q7 |
 | F2 | The first pass's F3 fix made the refusal count a container `form()` hides under the route's operation, so a modal drawing it was accepted and its save was silent | Fixed, `oriel` `c8e5c63`; mutant Q11; on ADR-0104's amendment |
-| F3 | A float tie, or a rebuild narrowing the track, left the state apart from the drawn value (D4) | Fixed, `oriel-vue3` `b3d19b1`; mutant Q2 |
-| F4 | A `live(onBlur: true)` slider tapped on its track never validated, since a tap never focuses the handle | Fixed, `oriel-vue3` `b3d19b1`; mutants Q3 and Q3b |
+| F3 | A float tie, or a rebuild narrowing the track, left the state apart from the drawn value (D4) | Fixed, `oriel-vue3` `49383bb`; mutant Q2 |
+| F4 | A `live(onBlur: true)` slider tapped on its track never validated, since a tap never focuses the handle | Fixed, `oriel-vue3` `49383bb`; mutants Q3 and Q3b |
 | F5 | Unconstrained handles pad differently, and were bounded as though they did not (D5) | Fixed, `oriel` `99f3284`; mutant Q8 |
 | F6 | A padded non-linear track rounds its padding to a section's step, which the bounds did not follow (D5) | Fixed, `oriel` `99f3284` and `aa6bfa4`; mutant Q9 |
 | F7 | Bounds kept twelve significant digits, cutting a 13-digit maximum short (D5) | Fixed, `oriel` `99f3284`; mutant Q10 |
-| F8 | The validator aborts a validate in flight when its debounced successor leaves, and the aborted request's own `finally` cleared `validating` while the successor flew, so the submit left beside it | Fixed, `oriel-vue3` `1ca9ffe`; mutant Q4; on ADR-0048's amendment |
-| F9 | A wizard's own submit stayed enabled while it waited | Fixed, `oriel-vue3` `1ca9ffe`; mutant Q5; on ADR-0048's amendment |
+| F8 | The validator aborts a validate in flight when its debounced successor leaves, and the aborted request's own `finally` cleared `validating` while the successor flew, so the submit left beside it | Fixed, `oriel-vue3` `17b93f8`; mutant Q4; on ADR-0048's amendment |
+| F9 | A wizard's own submit stayed enabled while it waited | Fixed, `oriel-vue3` `17b93f8`; mutant Q5; on ADR-0048's amendment |
 
-Two more were reported as unconfirmed. The missing-peer message assumed the package was absent, where a failed chunk load reads the same; it was reworded (`b3d19b1`). And the rebuild watch does not see a page whose `dir` changes after the slider is drawn, since a horizontal track with `rtl` unset reads the page's direction when it builds; that is filed. Beside the review, a submit still waiting on a validate when its form unmounts is now dropped (`1ca9ffe`, mutant Q6), where it would have posted from a page the reader had left.
+Two more were reported as unconfirmed. The missing-peer message assumed the package was absent, where a failed chunk load reads the same; it was reworded (`49383bb`). And the rebuild watch does not see a page whose `dir` changes after the slider is drawn, since a horizontal track with `rtl` unset reads the page's direction when it builds; that is filed. Beside the review, a submit still waiting on a validate when its form unmounts is now dropped (`17b93f8`, mutant Q6), where it would have posted from a page the reader had left.
 
 ### Filed
 
