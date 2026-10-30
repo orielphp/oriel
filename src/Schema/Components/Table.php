@@ -356,7 +356,7 @@ final class Table extends Component implements DefersLoading
             $props['queryStringIdentifier'] = $queryStringIdentifier;
         }
 
-        // Emitted here so the wire follows the DOM order.
+        // Emitted here so the wire follows v5's DOM order.
         $props = [...$props, ...$this->headerProps()];
 
         // A second rendering mode, told once at table level.
@@ -750,6 +750,7 @@ final class Table extends Component implements DefersLoading
             $translations['summary'] = $this->chrome('tables.summary');
         }
 
+        // Only when the layout has something to sort, as in v5.
         if ($this->hasColumnsLayout()) {
             if ($this->hasSortableColumn()) {
                 $translations['sortBy'] = $this->chrome('tables.sort_by');
@@ -1408,7 +1409,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * `_selectable` travels only as `false`; such a row renders no checkbox.
+     * `_selectable` travels only as `false`; such a row renders no checkbox, as in v5.
      * `_class` is author text, bound through Vue's escaping `class` binding, so it is not a markup
      * sink.
      *
@@ -1688,7 +1689,7 @@ final class Table extends Component implements DefersLoading
             $pageOption = $this->resolvePageOption($state);
             $page = $this->resolvePage($state);
 
-            // `'all'` needs the filtered total first, handed to the paginator as `total:`.
+            // `'all'` needs the filtered total first, handed to the paginator as `total:`, as in v5.
             $total = $pageOption === self::ALL_PAGES
                 ? (clone $query)->toBase()->getCountForPagination()
                 : null;
@@ -1802,8 +1803,8 @@ final class Table extends Component implements DefersLoading
             ? $this->keyedGroups($summaryQuery, $grouping)
             : null;
 
-        // The trailing run keeps its summary only if its group ends on this page, for one read of the
-        // next row.
+        // The trailing run keeps its summary only if its group ends on this page, as in v5, for one read of
+        // the next row.
         if ($grouping !== null && $keyedGroups !== null && $this->hasSummarizedColumn()) {
             $lastEndsHere = true;
 
@@ -1819,7 +1820,7 @@ final class Table extends Component implements DefersLoading
             $groups = $this->queryGroupSummaries($groups, $summaryQuery, $grouping, $lastEndsHere, $keyedGroups);
         }
 
-        // The group checkbox covers the whole group across pages unless selectCurrentPageOnly().
+        // The group checkbox covers the whole group across pages, as in v5, unless selectCurrentPageOnly().
         if ($grouping !== null && $keyedGroups !== null && $this->selectsGroupsAcrossPages()) {
             $groups = $this->withGroupSelectionKeys($groups, $summaryQuery, $grouping, $keyedGroups);
         }
@@ -1885,9 +1886,9 @@ final class Table extends Component implements DefersLoading
 
     /**
      * A records() closure's page: the state is resolved and bounded as on the query path, and the
-     * closure applies it. What it returns picks the pager: LengthAwarePaginator numbered, Paginator
-     * previous/next, CursorPaginator cursor, plain rows one page. Summaries and groups were refused
-     * at build.
+     * closure applies it. What it returns picks the pager, as in v5: LengthAwarePaginator numbered,
+     * Paginator previous/next, CursorPaginator cursor, plain rows one page. Summaries and groups were
+     * refused at build.
      *
      * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
@@ -2044,7 +2045,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Keyed by a row's own `_key`, else its key in the result, so a forPage() slice keeps its place.
+     * Keyed as in v5 by a row's own `_key`, else its key in the result, so a forPage() slice keeps its
+     * place.
      *
      * @param  LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>  $result
      * @return array<array-key, array<string, mixed>|Model>
@@ -2503,7 +2505,7 @@ final class Table extends Component implements DefersLoading
 
     /**
      * A count-skipping mode still counts for a selectable table, since select-all-matching is sized
-     * by it.
+     * by it, as in v5.
      *
      * @param  Builder<covariant Model>  $query
      */

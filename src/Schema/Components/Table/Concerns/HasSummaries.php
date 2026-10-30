@@ -67,7 +67,7 @@ trait HasSummaries
     {
         $rows = [];
 
-        // The page row first, narrow to wide.
+        // The page row first, narrow to wide, as in v5.
         if ($hasPages && (bool) $this->evaluate($this->pageSummary)) {
             $rows[] = [
                 'heading' => $this->chrome('tables.summary_page'),
@@ -188,12 +188,12 @@ trait HasSummaries
     /**
      * Per-group summary rows, attached to the page's group descriptors. One extra query whatever
      * the group count: the footer's plan with a GROUP BY on the group key, since a group's total
-     * spans pages. A using() summarizer runs once per group on the page. Where several stored
+     * spans pages. A using() summarizer runs once per group on the page, as in v5. Where several stored
      * values share a key (NULL and '', a boolean's false and NULL), that group is re-read in one
      * scoped query rather than merged by hand, which would be wrong for an average. A trailing
-     * group continuing onto the next page gets its row where it ends.
+     * group continuing onto the next page gets its row where it ends, as in v5.
      *
-     * ponytail: the grouped query aggregates EVERY group in the filtered set, not only the
+     * ponytail: the grouped query aggregates EVERY group in the filtered set, as in v5, not only the
      * page's; restrict it with a whereIn over the page's
      * raw keys if a table with very many groups ever measures slow.
      *

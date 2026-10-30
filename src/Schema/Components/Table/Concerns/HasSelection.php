@@ -19,7 +19,7 @@ use Oriel\Oriel\Schema\Support\AggregateExpression;
  */
 trait HasSelection
 {
-    /** Null infers from the bulk actions; a bool overrides either way. */
+    /** Null infers from the bulk actions; a bool overrides either way, as in v5. */
     private bool|Closure|null $isSelectable = null;
 
     private ?Closure $checkIfRecordIsSelectableUsing = null;
@@ -31,8 +31,8 @@ trait HasSelection
     private int|Closure|null $maxSelectableRecords = null;
 
     /**
-     * Bounds select-all-matching too. Enforced on the server as well as the client: a browser-only
-     * cap is not a cap.
+     * Bounds select-all-matching too. Enforced on the server as well as the client, as in v5: a
+     * browser-only cap is not a cap.
      */
     public function maxSelectableRecords(int|Closure|null $count): static
     {
@@ -84,7 +84,7 @@ trait HasSelection
 
     /**
      * Removes the page checkbox and the "Select all :total" offer; row and group checkboxes stay. A
-     * view flag only.
+     * view flag only, as in v5.
      */
     public function selectGroupsOnly(bool|Closure $condition = true): static
     {
@@ -134,8 +134,8 @@ trait HasSelection
     }
 
     /**
-     * A group checkbox covers the whole group unless selectCurrentPageOnly(). A records() source is
-     * one page.
+     * A group checkbox covers the whole group, as in v5, unless selectCurrentPageOnly(). A records()
+     * source is one page.
      */
     private function selectsGroupsAcrossPages(): bool
     {
@@ -147,9 +147,9 @@ trait HasSelection
 
     /**
      * Every selectable key each group holds across the filtered set, which the checkbox writes
-     * into the existing selection (explicit list or except-list), so the envelope needs no third
-     * mode. Keys come from the shared grouped read and are resolved in PHP as the page's rows are,
-     * so SQL and rows cannot disagree (a plain `where(column, key)` misses a blank group stored as
+     * into the existing selection (explicit list or except-list), as in v5, so the envelope needs no
+     * third mode. Keys come from the shared grouped read and are resolved in PHP as the page's rows
+     * are, so SQL and rows cannot disagree (a plain `where(column, key)` misses a blank group stored as
      * '').
      *
      * ponytail: every render ships the keys of the groups on its page and hydrates

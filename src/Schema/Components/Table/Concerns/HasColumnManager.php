@@ -22,7 +22,7 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
 trait HasColumnManager
 {
     /**
-     * True by default: changes are staged behind Apply, the deferred-filters shape.
+     * True by default, as in v5: changes are staged behind Apply, the deferred-filters shape.
      * `deferColumnManager(false)` applies each toggle on click.
      */
     private bool|Closure $deferColumnManager = true;
@@ -30,8 +30,8 @@ trait HasColumnManager
     private ColumnManagerLayout|Closure $columnManagerLayout = ColumnManagerLayout::Dropdown;
 
     /**
-     * Unset means Header; Footer puts it beneath the toggles. Refused in the modal layout, where it
-     * is always in the footer after Apply.
+     * Unset means Header, as in v5; Footer puts it beneath the toggles. Refused in the modal layout,
+     * where it is always in the footer after Apply.
      */
     private ColumnManagerResetPosition|Closure|null $columnManagerResetPosition = null;
 

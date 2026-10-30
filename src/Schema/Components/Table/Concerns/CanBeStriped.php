@@ -8,8 +8,8 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * Every second row, the first bare, resetting at each group header. Resolved once per table; the
- * per-record question is recordClasses().
+ * Every second row, the first bare, resetting at each group header, as in v5. Resolved once per
+ * table; the per-record question is recordClasses().
  */
 trait CanBeStriped
 {

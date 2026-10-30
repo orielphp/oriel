@@ -52,8 +52,8 @@ trait HasRecordActions
     }
 
     /**
-     * A string is accepted too. `after-cells` is refused by name: it equals `after-columns` while the
-     * selection cell is always leading.
+     * A string is accepted too, as in v5. `after-cells` is refused by name: it equals `after-columns`
+     * while the selection cell is always leading.
      */
     public function recordActionsPosition(RecordActionsPosition|string|Closure|null $position): static
     {
@@ -85,7 +85,8 @@ trait HasRecordActions
     }
 
     /**
-     * Defaults by render mode: trailing on a classic table, after the content in columns-layout.
+     * Defaults by render mode, as in v5: trailing on a classic table, after the content in
+     * columns-layout.
      */
     public function getRecordActionsPosition(): RecordActionsPosition
     {
@@ -106,8 +107,8 @@ trait HasRecordActions
     }
 
     /**
-     * Separate from the position. The shared Alignment vocabulary: the renderer maps start, center
-     * and end, and folds left and right.
+     * Separate from the position, as in v5. The shared Alignment vocabulary: the renderer maps start,
+     * center and end, and folds left and right as in v5.
      */
     public function recordActionsAlignment(Alignment|string|Closure|null $alignment): static
     {
@@ -201,7 +202,7 @@ trait HasRecordActions
     }
 
     /**
-     * recordActions() resets and delegates here.
+     * recordActions() resets and delegates here, as in v5.
      *
      * @param  array<Action|ActionGroup>  $actions
      */
@@ -330,8 +331,8 @@ trait HasRecordActions
 
     /**
      * The closure receives each ungrouped action as declared and mutates it through its setters.
-     * Groups and their children are skipped. With Table::configureUsing() it gives every table's
-     * row actions a house style. The return value is discarded.
+     * Groups and their children are skipped, as in v5. With Table::configureUsing() it gives every
+     * table's row actions a house style. The return value is discarded, as in v5.
      *
      * @param  (Closure(Action): mixed)|null  $callback
      */

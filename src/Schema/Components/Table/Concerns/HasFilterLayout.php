@@ -13,9 +13,9 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
 /**
  * Where the filters render, the form's column count and, for boxed layouts, its width. The three
  * always-visible layouts never read a width, so filtersFormWidth() is refused there, checked at
- * serialization because the two setters come in either order. Each setter takes the enum or its
- * string, a Closure resolved at serialization, and null to clear what a configureUsing()
- * default set.
+ * serialization because the two setters come in either order. Each setter takes v5's shapes: the
+ * enum or its string, a Closure resolved at serialization, and null to clear what a
+ * configureUsing() default set.
  */
 trait HasFilterLayout
 {

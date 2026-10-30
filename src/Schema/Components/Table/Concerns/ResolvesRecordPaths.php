@@ -80,7 +80,8 @@ trait ResolvesRecordPaths
 
     /**
      * Queryable when the column declares jsonPath(), when the head is a real attribute that is
-     * JSON-cast, or when it is a relation, in that order (an attribute beats a same-named relation).
+     * JSON-cast, or when it is a relation, in that order (an attribute beats a same-named relation, as
+     * in v5).
      */
     private function assertPathIsQueryable(string $key, bool $forOrder): void
     {

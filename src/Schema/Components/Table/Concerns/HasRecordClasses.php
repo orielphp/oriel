@@ -29,7 +29,7 @@ trait HasRecordClasses
         return $this;
     }
 
-    /** Arr::wrap() makes a bare string legal. */
+    /** Arr::wrap() makes a bare string legal, as in v5. */
     private function resolveRecordClasses(mixed $record): ?string
     {
         if ($this->recordClasses === null) {
