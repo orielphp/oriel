@@ -48,8 +48,7 @@ final class SelectFilter extends BaseFilter
 
     /**
      * Tri-state, as the field's is: null means the author never said and takes v5's default; an
-     * explicit `preload(false)` is a request the guards can refuse where v5 accepts and ignores
-     * it.
+     * explicit `preload(false)` is a request the guards can refuse.
      */
     private bool|Closure|null $preloaded = null;
 
@@ -62,8 +61,8 @@ final class SelectFilter extends BaseFilter
     private ?Model $relatedModel = null;
 
     /**
-     * The options as a map of stored value to label, as in v5: keys are matched against the
-     * column, values are the labels.
+     * The options as a map of stored value to label, as in v5: keys are matched against the column,
+     * values are the labels.
      *
      * @param  array<array-key, string>  $options
      */
@@ -74,7 +73,7 @@ final class SelectFilter extends BaseFilter
         return $this;
     }
 
-    /** The real column the equality applies to, defaulting to the filter name as in v5. */
+    /** The real column the equality applies to, defaulting to the filter name, as in v5. */
     public function attribute(string|Closure|null $attribute): self
     {
         $this->attribute = $attribute;
@@ -94,12 +93,12 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * v5's query(): the author's own application, in place of the equality, the whereIn and the
-     * relationship's whereHas. The closure receives `query` (the Builder), and `data` and `state`
-     * (the same array, v5's shape: `['value' => 'x']`, or `['values' => ['x', 'y']]` under
-     * multiple()). It runs only while the filter has a value, and that value has passed the same
-     * whitelist as ever, so it is one of the offered options unless the options come from an
-     * endpoint. The options themselves, a relationship's included, are unaffected.
+     * The author's own application, in place of the equality, the whereIn and the relationship's
+     * whereHas. The closure receives `query` (the Builder), and `data` and `state` (the same array:
+     * `['value' => 'x']`, or `['values' => ['x', 'y']]` under multiple()). It runs only while the
+     * filter has a value, and that value has passed the same whitelist as ever, so it is one of the
+     * offered options unless the options come from an endpoint. The options themselves, a
+     * relationship's included, are unaffected.
      */
     public function query(Closure $callback): self
     {
@@ -133,9 +132,9 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * v5's getSearchResultsUsing() (tables/src/Filters/Concerns/HasOptions.php:80): the typed term
-     * answered by the closure, given `search`, through the options route, so no list rides the
-     * node. It returns a map of value to label, cut to optionsLimit(), and needs searchable().
+     * The typed term answered by the closure, given `search`, through the options route, so no list
+     * rides the node. It returns a map of value to label, cut to optionsLimit(), and needs
+     * searchable().
      */
     public function getSearchResultsUsing(?Closure $callback): self
     {
@@ -145,8 +144,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * v5's getOptionLabelUsing() (HasOptions.php:66): names an applied value, given `value`, for
-     * the field and the chip when no option list carries its label.
+     * Names an applied value, given `value`, for the field and the chip when no option list carries
+     * its label.
      */
     public function getOptionLabelUsing(?Closure $callback): self
     {
@@ -180,10 +179,9 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Whether a relationship filter's options ride the table node, v5's `preload()` with its
-     * default of false. v5 hands it to the underlying field, whose gate returns no options when
-     * searchable and not preloaded, so a searchable relationship filter is lazy and opts in. The
-     * two shapes v5 accepts and ignores are refused, as on the field.
+     * Whether a relationship filter's options ride the table node. The default is false, as in v5: a
+     * searchable relationship filter is lazy and opts in. The two shapes where preload() would do
+     * nothing are refused, as on the field.
      */
     public function preload(bool|Closure $condition = true): self
     {
@@ -220,8 +218,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * The cap on one page of search results, v5's name and place. Server-side only, never
-     * serialized, and deliberately not a cap on the preload (see resolveRelationshipOptions()).
+     * The cap on one page of search results. Server-side only, never serialized, and deliberately
+     * not a cap on the preload (see resolveRelationshipOptions()).
      */
     public function optionsLimit(int|Closure $limit): self
     {
@@ -329,7 +327,7 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * v5's chip: "{indicator}: {label}", a multiple filter's labels joined into one chip with ", "
+     * The chip: "{indicator}: {label}", a multiple filter's labels joined into one chip with ", "
      * and a final " & " in the options' order, and no chip when no label names the applied value
      * (an async value this server cannot name).
      */
@@ -490,9 +488,8 @@ final class SelectFilter extends BaseFilter
 
         $options = [];
 
-        // Deliberately unlimited, where v5 caps a searchable eager list: this list doubles as the
-        // membership whitelist, which v5 has no equivalent of, so truncating it would refuse
-        // values the filter really offers. optionsLimit() caps one search page, where there is no
+        // Deliberately unlimited: this list doubles as the membership whitelist, so truncating it would
+        // refuse values the filter really offers. optionsLimit() caps one search page, where there is no
         // whitelist to damage.
         foreach ($query->pluck($this->relationshipTitleAttribute ?? '', $related->getKeyName()) as $key => $title) {
             $options[(string) $key] = is_scalar($title) ? (string) $title : '';
@@ -503,8 +500,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * The two shapes where v5 accepts preload() and nothing happens, refused as the field refuses
-     * them, each naming the author's actual state.
+     * The two shapes where preload() would do nothing, refused as the field refuses them, each
+     * naming the author's actual state.
      */
     private function guardPreload(): void
     {
@@ -577,9 +574,8 @@ final class SelectFilter extends BaseFilter
             return is_string($value) && $value !== '' && $accepts($value) ? $value : null;
         }
 
-        // A multiple() select travels as a bracketed array under `values`, v5's field name and
-        // shape. Unknown members drop, the valid remainder applies, and an empty remainder reads
-        // as absent.
+        // A multiple() select travels as a bracketed array under `values`, as in v5. Unknown members drop,
+        // the valid remainder applies, and an empty remainder reads as absent.
         $values = $raw['values'] ?? null;
 
         if (! is_array($values)) {

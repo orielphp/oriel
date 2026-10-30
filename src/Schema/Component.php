@@ -353,11 +353,6 @@ abstract class Component
     }
 
     /**
-     * Public: a Column is not a Component, so a column holding a cell action cannot reach a
-     * protected member the way Table can on a sibling Action. toNode() and placeholderCandidates()
-     * are public for the same callers.
-     */
-    /**
      * The two visibility conditions as declared, for a comparison before and after a callback.
      *
      * @return array{0: bool|Closure, 1: bool|Closure}
@@ -510,9 +505,8 @@ abstract class Component
     }
 
     /**
-     * Shows this component only for the given operations, hiding it for the rest. v5's signature,
-     * accepting the enum, its string value, or a list mixing both, since v5 unwraps `Operation`
-     * and compares strings.
+     * Shows this component only for the given operations, hiding it for the rest. Accepts the enum,
+     * its string value, or a list mixing both.
      *
      * A closure rather than a resolved boolean, so the answer is computed when the operation is
      * known: a resource builds one form() for both its create and edit page, so a value baked in
@@ -679,12 +673,8 @@ abstract class Component
     }
 
     /**
-     * Whether anything drawn here reads the record: a closure naming `$record` or typed on a
-     * model. A row action's modal holding one is withheld until its row names the record.
-     */
-    /**
      * Whether asking this component's visibility reads `$record`, so it is asked against the record
-     * it was drawn with (the actions residue).
+     * it was drawn with.
      *
      * @internal
      */
@@ -693,6 +683,10 @@ abstract class Component
         return self::holdsRecordReader([$this->visibleCondition, $this->hiddenCondition]);
     }
 
+    /**
+     * Whether anything drawn here reads the record: a closure naming `$record` or typed on a
+     * model. A row action's modal holding one is withheld until its row names the record.
+     */
     public function readsRecord(): bool
     {
         // Every closure the component holds, private ones on subclasses and traits included, since
@@ -732,7 +726,7 @@ abstract class Component
     /**
      * Whether a closure asks for the state utilities, by the two routes injection resolves them:
      * the parameter name or its declared type. A nested modal's parents count: they arrive only
-     * through its page's re-evaluation (ADR-0113).
+     * through its page's re-evaluation.
      */
     protected static function readsState(Closure $closure): bool
     {
@@ -809,8 +803,7 @@ abstract class Component
     protected function writeItemState(int $index, string $path, mixed $value): void {}
 
     /**
-     * Every closure a component evaluates gets its bag, as v5 injects its utilities into every one;
-     * a caller's own named values win.
+     * Every closure a component evaluates gets its bag; a caller's own named values win.
      *
      * @param  array<string, mixed>  $named
      */
@@ -848,9 +841,8 @@ abstract class Component
     }
 
     /**
-     * `$state` and `$rawState`: the state of the container this component sits in, as v5 gives a
-     * layout component, while the form's state is known. Empty otherwise, so a closure asking for
-     * them is refused by name.
+     * `$state` and `$rawState`: the state of the container this component sits in, as in v5, while the
+     * form's state is known. Empty otherwise, so a closure asking for them is refused by name.
      *
      * @return array<string, mixed>
      */
@@ -869,7 +861,7 @@ abstract class Component
         return ['state' => $value, 'rawState' => $value];
     }
 
-    /** The row a component's path sits in, its innermost index, as v5's position of the item. */
+    /** The row a component's path sits in, its innermost index. */
     private static function repeaterItemIndex(string $prefix): int
     {
         preg_match_all('/(?:^|\.)(\d+)(?=\.|$)/', $prefix, $matches);
@@ -919,9 +911,9 @@ abstract class Component
 
     /**
      * The path an unnamed component inside a container bound to a relation resolves a relative
-     * `$get()` against: the relation, as v5's container `statePath` scopes every child. A field
-     * needs none, since its name carries the relation; a text or layout inside the container would
-     * otherwise read the form's root. Set by the container's walk, never by an author.
+     * `$get()` against: the relation. A field needs none, since its name carries the relation; a
+     * text or layout inside the container would otherwise read the form's root. Set by the
+     * container's walk, never by an author.
      */
     protected function resolveRelativeTo(?string $path): void
     {

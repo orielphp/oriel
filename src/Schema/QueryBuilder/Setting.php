@@ -9,10 +9,9 @@ use Oriel\Oriel\Schema\Component;
 
 /**
  * One field of an operator's settings: its wire name, the value contract the boundary enforces,
- * and the control the client renders. Declared together on purpose: v5 declares the control in
- * `getFormSchema()` and re-reads the value through a separate `get*Setting()` helper, so the two
- * can drift. Here the boundary derives the accepted keys from this list, so an operator cannot
- * ship a control the validator does not know, nor validate a key the client is never offered.
+ * and the control the client renders. Declared together on purpose so the two cannot drift: the
+ * boundary derives the accepted keys from this list, so an operator cannot ship a control the
+ * validator does not know, nor validate a key the client is never offered.
  */
 final readonly class Setting
 {

@@ -16,16 +16,14 @@ use LogicException;
 use Oriel\Oriel\Schema\Support\AggregateExpression;
 
 /**
- * The correlated sub-select a relationship-qualified number rule compares against, v5's
- * `CanAggregateRelationships::applyAggregateComparison()` with two narrower departures.
+ * The correlated sub-select a relationship-qualified number rule compares against.
  *
- * The comparison is v5's `whereRaw("({$subQuery->toSql()}) {$operator} ?", [...bindings,
- * $value])`, so a relationship() scope's bindings travel with the sub-select; the operator is
- * checked against the fixed list the number operators use.
+ * The comparison is v5's `whereRaw("({$subQuery->toSql()}) {$operator} ?", [...bindings, $value])`,
+ * so a relationship() scope's bindings travel with the sub-select; the operator is checked against
+ * the fixed list the number operators use.
  *
- * v5 also casts the aggregate per driver (`real`, `numeric`, `decimal(10,2)`). Dropped: the
- * comparison binds a number, and every supported driver compares an aggregate to a bound number
- * numerically.
+ * The aggregate is not cast per driver: the comparison binds a number, and every supported driver
+ * compares an aggregate to a bound number numerically.
  *
  * `sum` over zero related rows is NULL, which compares false to everything, so a record with no
  * related rows matches neither `sum >= 5` nor `sum < 5`. That is v5's and SQL's behaviour,
@@ -53,9 +51,8 @@ final readonly class RelationshipAggregation
     }
 
     /**
-     * Whether an aggregate can be compiled over this relation at all. v5 answers with a
-     * `LogicException` from inside `apply()` on a reader's click; Oriel asks while binding the
-     * model, so an unsupported relation is an authoring error reported before the page renders.
+     * Whether an aggregate can be compiled over this relation at all. Asked while binding the model,
+     * so an unsupported relation is an authoring error reported before the page renders.
      *
      * @param  Relation<covariant Model, covariant Model, mixed>  $relation
      */
@@ -68,9 +65,9 @@ final readonly class RelationshipAggregation
     private const array COMPARISONS = ['>=', '<', '<=', '>', '=', '!='];
 
     /**
-     * Compares the aggregate to a bound number, v5's shape: the composed sub-select in parentheses,
-     * its bindings (a relationship() scope's) ahead of the number. Only this package's own SQL and
-     * a comparison from the fixed list reach the string; every value is bound.
+     * Compares the aggregate to a bound number: the composed sub-select in parentheses, its bindings
+     * (a relationship() scope's) ahead of the number. Only this package's own SQL and a comparison
+     * from the fixed list reach the string; every value is bound.
      *
      * @template TQuery of Builder<covariant Model>
      *

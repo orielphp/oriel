@@ -12,10 +12,10 @@ use Illuminate\Container\Container;
  * hierarchy and the notification builder, so a single flush clears every default. The closures run
  * at build time and are never serialized.
  *
- * It lives in the container, as v5's `ComponentManager` does: a singleton collects what service
- * providers register while the application boots, and once it has booted every lifecycle (a
- * request, an Octane request, a queued job) works on a scoped clone of it. A closure registered
- * during a request therefore ends with that request, while the boot-time ones carry into the next.
+ * It lives in the container: a singleton collects what service providers register while the
+ * application boots, and once it has booted every lifecycle (a request, an Octane request, a
+ * queued job) works on a scoped clone of it. A closure registered during a request therefore ends
+ * with that request, while the boot-time ones carry into the next.
  */
 final class ComponentConfiguration
 {

@@ -7,14 +7,13 @@ namespace Oriel\Oriel\Schema\Filters;
 use InvalidArgumentException;
 
 /**
- * One active-filter chip, v5's `Tables\Filters\Indicator`: a label, an optional colour, whether it
- * can be removed, and which field of its filter removing it clears. The server writes every chip,
- * where the filter's options, relationship titles and closures live.
+ * One active-filter chip: a label, an optional colour, whether it can be removed, and which field
+ * of its filter removing it clears. The server writes every chip, where the filter's options,
+ * relationship titles and closures live.
  *
- * Not ported: `removeLivewireClickHandler()` puts a Livewire JavaScript expression on the chip,
- * author script on the wire with no component to call, since a chip here is removed by rewriting
- * the URL; it is inert in v5 too, where `HasFilterIndicators` overwrites every handler. The label
- * is a plain string rather than v5's `Htmlable`, because a chip label passes no markup belt.
+ * The label is a plain string rather than `Htmlable`, because a chip label passes no markup belt.
+ * There is no click-handler hook: a chip is removed by rewriting the URL, so author script on the
+ * wire would have no component to call.
  */
 final class Indicator
 {

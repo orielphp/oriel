@@ -13,19 +13,16 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /**
- * A numeric column and v5's three comparisons in v5's order: is minimum, is maximum, equals. The
- * names are v5's: `isMin` is `>=` and inverts to `<`, `isMax` is `<=` and inverts to `>`.
+ * A numeric column and v5's three comparisons, in v5's order: is minimum, is maximum, equals.
+ * `isMin` is `>=` and inverts to `<`, `isMax` is `<=` and inverts to `>`.
  *
  * A dotted attribute makes this constraint ask about related rows: `attribute('tasks.estimate')`
  * reads the `estimate` column of the `tasks` relation, and every comparison grows an `aggregate`
  * setting saying how to read them. This is the one family whose attribute may carry a dot.
  *
- * Nested paths are refused at bind time by name. v5 accepts one and dies: it calls
- * `$query->getModel()->{$relationshipName}()`, so `owner.team` becomes a call to a method
- * literally named `owner.team`.
- *
- * v5's `reportAggregateAlias()` and `isExistingAggregateAlias()` are inert there (nothing calls
- * the writer, so the reader always returns false), so they are not reproduced.
+ * Nested paths are refused at bind time by name: calling
+ * `$query->getModel()->{$relationshipName}()` with `owner.team` would invoke a method literally
+ * named `owner.team`.
  */
 final class NumberConstraint extends Constraint
 {
@@ -35,8 +32,8 @@ final class NumberConstraint extends Constraint
     private ?Relation $relation = null;
 
     /**
-     * Constrains the value to whole numbers, v5's `integer()`. It tightens the boundary as well as
-     * the control: a fractional value is refused, not rounded.
+     * Constrains the value to whole numbers. It tightens the boundary as well as the control: a
+     * fractional value is refused, not rounded.
      */
     public function integer(bool $condition = true): static
     {
@@ -51,7 +48,7 @@ final class NumberConstraint extends Constraint
     }
 
     /**
-     * Accepts v5's dotted `relation.column`, which the base refuses for every other family. One
+     * Accepts a dotted `relation.column`, which the base refuses for every other family. One
      * relation segment only; see the class docblock.
      */
     public function attribute(string $column): static
@@ -81,8 +78,7 @@ final class NumberConstraint extends Constraint
 
     /**
      * Refuses an unknown relation and an unsupported relation type while the page is built, naming
-     * both. v5 defers the second to query time, where it surfaces as a `LogicException` on a
-     * reader's click.
+     * both, rather than at query time on a reader's click.
      */
     public function bindModel(Model $model): void
     {
@@ -194,8 +190,8 @@ final class NumberConstraint extends Constraint
                 $aggregate = $settings['aggregate'];
                 assert($aggregate instanceof Aggregate);
 
-                // v5's blank aggregate, named: at least one related row satisfies the comparison,
-                // a `whereHas` over the related column rather than a sub-select over all of them.
+                // Any: at least one related row satisfies the comparison, a `whereHas` over the related column
+                // rather than a sub-select over all of them.
                 if ($aggregate === Aggregate::Any) {
                     return $query->whereHas(
                         $constraint->relationshipPath(),

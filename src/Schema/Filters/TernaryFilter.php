@@ -10,10 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * A ternary filter: true, false or blank on a real column. The URL vocabulary is
- * `filter[name][value]=1`, `=0` or absent, matching v5's select state and field name. The default
- * mapping is a boolean column (where(attribute, true/false)); nullable() swaps to whereNotNull and
- * whereNull; queries() replaces the mapping with three request-time closures. It extends the base
- * directly rather than SelectFilter, whose v5 topology exists for form-field reuse Oriel lacks.
+ * `filter[name][value]=1`, `=0` or absent, as in v5. The default mapping is a boolean column
+ * (where(attribute, true/false)); nullable() swaps to whereNotNull and whereNull; queries()
+ * replaces the mapping with three request-time closures. It extends the base directly rather
+ * than SelectFilter.
  */
 final class TernaryFilter extends BaseFilter
 {
@@ -33,7 +33,7 @@ final class TernaryFilter extends BaseFilter
 
     private ?Closure $blankQuery = null;
 
-    /** The real column the mapping applies to, defaulting to the filter name as in v5. */
+    /** The real column the mapping applies to, defaulting to the filter name, as in v5. */
     public function attribute(string|Closure|null $attribute): self
     {
         $this->attribute = $attribute;
@@ -55,7 +55,7 @@ final class TernaryFilter extends BaseFilter
     /**
      * Replaces the column mapping with three request-time closures, each injected with `query` and
      * `data` or `state` carrying ['value' => ?bool]. The blank closure, when given, runs while the
-     * filter is unset, as v5's composed closure does.
+     * filter is unset, as in v5.
      */
     public function queries(Closure $true, Closure $false, ?Closure $blank = null): self
     {
@@ -116,7 +116,7 @@ final class TernaryFilter extends BaseFilter
         return (bool) $this->evaluate($this->nullable);
     }
 
-    /** v5's "{indicator}: {true or false label}". */
+    /** "{indicator}: {true or false label}". */
     protected function defaultIndicators(mixed $applied, array $state): array
     {
         return match ($applied) {

@@ -12,12 +12,9 @@ use Illuminate\Database\Eloquent\Model;
  * One comparison a constraint offers: its wire name, two labels, the settings it reads, and the
  * query it compiles to.
  *
- * A divergence from v5, which makes every operator a class (`ContainsOperator`, `IsMinOperator`,
- * and so on) because `HasOperators::operators()` accepts instances and class-strings. Here an
- * author restricts operators by name through `Constraint::operators([...])`, which serializes
- * as-is and reads the same in PHP and the URL. The one v5 operator an author names directly,
- * `IsRelatedToOperator` inside `selectable()`, is `RelationshipConstraint::selectable(string
- * $titleAttribute)` here.
+ * An operator is not a class an author names: an author restricts operators by name through
+ * `Constraint::operators([...])`, which serializes as-is and reads the same in PHP and the URL.
+ * The record picker is `RelationshipConstraint::selectable(string $titleAttribute)`.
  *
  * The apply closure receives the qualified column, never a name from the rule: the column comes
  * from the authored `Constraint::attribute()`.

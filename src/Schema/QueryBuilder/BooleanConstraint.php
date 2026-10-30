@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * A boolean column. One operator with no settings, whose inverse is the whole vocabulary, "is
- * true" and "is false", compiling to `where($column, ! $isInverse)` as in v5.
+ * true" and "is false", compiling to `where($column, ! $isInverse)`, as in v5.
  */
 final class BooleanConstraint extends Constraint
 {

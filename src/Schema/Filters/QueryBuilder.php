@@ -13,12 +13,11 @@ use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
 use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
 
 /**
- * The composable constraint filter, v5's `Filament\Tables\Filters\QueryBuilder`. It compiles
- * nothing itself: it composes a RuleBuilder and delegates to it, so the boundary lives in RuleTree
- * and the RuleBuilder is its only caller.
+ * The composable constraint filter. It compiles nothing itself: it composes a RuleBuilder and
+ * delegates to it, so the boundary lives in RuleTree and the RuleBuilder is its only caller.
  * `Filter::make(...)->schema([RuleBuilder::make('rules')...])` reaches the same parser through
- * ParsesFilterState, so neither surface can drift from the other's checks. v5's default name
- * `queryBuilder` is reproduced.
+ * ParsesFilterState, so neither surface can drift from the other's checks. The default name is
+ * `queryBuilder`.
  */
 final class QueryBuilder extends BaseFilter
 {
@@ -34,10 +33,7 @@ final class QueryBuilder extends BaseFilter
 
     private ?Closure $constraintPickerWidthClosure = null;
 
-    /**
-     * v5's default name, so `QueryBuilder::make()` reads the same in both frameworks; the other
-     * filters have no default to borrow.
-     */
+    /** Defaults the name to `queryBuilder`, as in v5; the other filters have no default name. */
     public static function make(?string $name = null): static
     {
         $filter = new self($name ?? 'queryBuilder');
@@ -47,7 +43,7 @@ final class QueryBuilder extends BaseFilter
         return $filter;
     }
 
-    /** v5's setUp() calls columnSpanFull(): a rule tree in one cell of a row would be unusable. */
+    /** Full width, as in v5: a rule tree in one cell of a row would be unusable. */
     protected function defaultColumnSpan(): array
     {
         return ['default' => 'full'];
@@ -87,8 +83,7 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * v5 puts the constraint menu's layout on this filter as well as on the field, forwarding both
-     * into the rule builder it composes, as these do.
+     * The constraint menu's layout, forwarded into the rule builder this filter composes.
      *
      * @param  int|array<string, int|null>|Closure  $columns
      */
@@ -172,7 +167,7 @@ final class QueryBuilder extends BaseFilter
 
     /**
      * The tree is the filter's whole state, so a filter-level default() could describe nothing a
-     * tree does not; v5 offers none either.
+     * tree does not.
      */
     public function defaultValue(): mixed
     {
@@ -213,9 +208,9 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * One chip per top-level rule, each removing that rule, with no filter-label prefix, as in v5.
-     * The summary reads the rule builder's own vocabulary, so a select setting names its option
-     * label rather than its stored value.
+     * One chip per top-level rule, each removing that rule, with no filter-label prefix, as in v5. The
+     * summary reads the rule builder's own vocabulary, so a select setting names its option label
+     * rather than its stored value.
      */
     protected function defaultIndicators(mixed $applied, array $state): array
     {
@@ -252,7 +247,7 @@ final class QueryBuilder extends BaseFilter
     /**
      * A node's summary: "{constraint} {operator} {values}" for a rule, an OR block's groups joined
      * by the "or" word with a multi-rule group in parentheses, and a nested multi-group block
-     * parenthesised too, as v5's `getRuleSummaries()` does below the top level.
+     * parenthesised too below the top level, as in v5.
      *
      * @param  array<array-key, mixed>  $node
      * @param  array<array-key, mixed>  $constraints

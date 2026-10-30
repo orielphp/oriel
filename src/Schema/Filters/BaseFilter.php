@@ -20,10 +20,10 @@ use Oriel\Oriel\Schema\Filters\Concerns\HasIndicators;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * The shared filter base, v5's BaseFilter name. Like a column, a filter is not a node: it
- * serializes into the table node's `filters` array through toArray(), and the table's HasFilters
- * concern drives its request resolution (parseValue and defaultValue feed the whitelisted applied
- * set) and its query application (apply).
+ * The shared filter base. Like a column, a filter is not a node: it serializes into the table
+ * node's `filters` array through toArray(), and the table's HasFilters concern drives its request
+ * resolution (parseValue and defaultValue feed the whitelisted applied set) and its query
+ * application (apply).
  */
 abstract class BaseFilter
 {
@@ -61,8 +61,8 @@ abstract class BaseFilter
     }
 
     /**
-     * make() with a factory's own defaults applied before configureUsing() runs, as v5 runs
-     * setUp() before configure(), so an application default wins over a factory's (TrashedFilter).
+     * make() with a factory's own defaults applied before configureUsing() runs, as v5 does, so an
+     * application default wins over a factory's (TrashedFilter).
      *
      * @internal
      *
@@ -78,9 +78,9 @@ abstract class BaseFilter
     }
 
     /**
-     * v5's CanBeHidden: a hidden filter leaves the table's declared set for this request, so it
-     * draws no control, applies nothing and its `filter[name]` parameter is dropped like an
-     * undeclared one. hidden() wins outright; visible() is consulted only when it did not.
+     * A hidden filter leaves the table's declared set for this request, so it draws no control,
+     * applies nothing and its `filter[name]` parameter is dropped like an undeclared one. hidden()
+     * wins outright; visible() is consulted only when it did not.
      */
     public function hidden(bool|Closure $condition = true): static
     {
@@ -173,9 +173,9 @@ abstract class BaseFilter
     }
 
     /**
-     * The filter's default state, v5's HasDefaultState, applied whenever the URL carries no
-     * verdict for the filter. A present but empty parameter (`filter[name]=`) reads as explicitly
-     * cleared and overrides the default.
+     * The filter's default state, applied whenever the URL carries no verdict for the filter. A
+     * present but empty parameter (`filter[name]=`) reads as explicitly cleared and overrides the
+     * default.
      */
     public function default(mixed $default = true): static
     {
@@ -193,9 +193,8 @@ abstract class BaseFilter
      * layout components included.
      *
      * Refused on a filter whose application reads its own state keys, which is every type but the
-     * query-closure Filter: v5 accepts the combination and silently breaks, because
-     * `SelectFilter::apply()` reads `$data['value']` or `$data['values']`, which a custom schema
-     * need not supply.
+     * query-closure Filter: `SelectFilter::apply()` reads `$data['value']` or `$data['values']`,
+     * which a custom schema need not supply.
      *
      * Typed as an open array rather than `list<Component>`: the runtime guard below is what an
      * author meets, and a narrow docblock would make the analyser call that guard dead while junk
@@ -267,9 +266,9 @@ abstract class BaseFilter
     }
 
     /**
-     * The per-type whitelist over the field-keyed slice. Each type owns the field names it reads,
-     * v5's own: `isActive` for the base filter, `value` for a ternary or single select, `values`
-     * for a multiple one.
+     * The per-type whitelist over the field-keyed slice. Each type owns the field names it reads:
+     * `isActive` for the base filter, `value` for a ternary or single select, `values` for a
+     * multiple one.
      *
      * @param  array<array-key, mixed>  $raw
      */
@@ -514,7 +513,7 @@ abstract class BaseFilter
 
     /**
      * Whether apply() runs even when the filter is unset, receiving a null value. Only a ternary
-     * with a custom blank branch opts in, matching v5's composed closure.
+     * with a custom blank branch opts in, as in v5.
      */
     public function appliesWhenAbsent(): bool
     {

@@ -30,7 +30,7 @@ final class Filter extends BaseFilter
         return $this;
     }
 
-    /** Renders the control as a switch instead of a checkbox, v5's toggle(). Presentation only. */
+    /** Renders the control as a switch instead of a checkbox. Presentation only. */
     public function toggle(bool|Closure $condition = true): self
     {
         $this->toggle = $condition;
@@ -109,15 +109,15 @@ final class Filter extends BaseFilter
         return false;
     }
 
-    /** The typed state the query closure is handed too, v5's `['isActive' => true]`. */
+    /** The typed state the query closure is handed too. */
     protected function indicatorState(mixed $applied): array
     {
         return $this->hasSchema() ? parent::indicatorState($applied) : ['isActive' => $applied === true];
     }
 
     /**
-     * v5's: the label alone while active, and nothing for a filter carrying its own schema, which
-     * v5 leaves to `indicateUsing()`.
+     * The label alone while active, and nothing for a filter carrying its own schema, which leaves
+     * it to `indicateUsing()`.
      */
     protected function defaultIndicators(mixed $applied, array $state): array
     {
