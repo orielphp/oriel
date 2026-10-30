@@ -8,8 +8,8 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * v5's CanBeStriped: every second row, the first bare, resetting at each group header, as in v5.
- * Resolved once per table; the per-record question is recordClasses().
+ * Every second row, the first bare, resetting at each group header. Resolved once per table; the
+ * per-record question is recordClasses().
  */
 trait CanBeStriped
 {
@@ -28,8 +28,8 @@ trait CanBeStriped
     }
 
     /**
-     * v5 accepts striped() on a columns-layout table and draws nothing; refused here, as
-     * toggleable() and fixed() are in that mode.
+     * Refused on a columns-layout table, where it would draw nothing, as toggleable() and fixed()
+     * are in that mode.
      */
     private function guardStriping(): void
     {

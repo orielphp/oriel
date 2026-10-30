@@ -10,9 +10,9 @@ use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
- * v5's toolbarActions: plain Actions (always visible), BulkActions (revealed by a selection) and
- * groups of either. A placeholder in any url or action is refused, through groups: a toolbar
- * action has no single row, and selected keys travel in the body.
+ * Plain Actions (always visible), BulkActions (revealed by a selection) and groups of either. A
+ * placeholder in any url or action is refused, through groups: a toolbar action has no single
+ * row, and selected keys travel in the body.
  */
 trait HasToolbarActions
 {

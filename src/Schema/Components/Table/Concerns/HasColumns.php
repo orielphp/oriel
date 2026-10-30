@@ -35,9 +35,8 @@ trait HasColumns
 
     /**
      * The declared set minus columns the author's hidden()/visible() took away this request. A
-     * virtual property, because many sites read `$this->flatColumns` directly, as v5 gates each
-     * equivalent on isHidden(); filtering behind the name covers them all. Resolved per read,
-     * against the live request.
+     * virtual property, because many sites read `$this->flatColumns` directly; filtering behind the
+     * name covers them all. Resolved per read, against the live request.
      *
      * @var list<Column>
      */
@@ -66,10 +65,9 @@ trait HasColumns
     }
 
     /**
-     * v5's pushColumns(), and `columns()` is a reset followed by it, as in v5. A push inside
-     * `Table::configureUsing()` runs inside make(), before the table's own columns() resets the
-     * set, so it survives only on a table that never calls columns(), as in v5. Divergence: a
-     * duplicate key is refused, where v5 silently replaces the existing column.
+     * `columns()` is a reset followed by this. A push inside `Table::configureUsing()` runs inside
+     * make(), before the table's own columns() resets the set, so it survives only on a table that
+     * never calls columns(). A duplicate key is refused.
      *
      * @param  array<Column|LayoutComponent|ColumnGroup>  $columns
      */
@@ -198,8 +196,9 @@ trait HasColumns
     }
 
     /**
-     * Every refusal of columns-layout mode, at construction: each combination v5 silently drops or
-     * renders dead. Reads the declared set, since no request exists at push time.
+     * Every refusal of columns-layout mode, at construction: each combination that would be
+     * silently dropped or render dead. Reads the declared set, since no request exists at push
+     * time.
      */
     private function guardLayoutColumns(): void
     {
@@ -217,7 +216,7 @@ trait HasColumns
             }
         }
 
-        // No column manager in this mode, as in v5; v5 still draws a dead trigger.
+        // No column manager in this mode.
         foreach ($this->declaredFlatColumns as $column) {
             if ($column->isToggleable) {
                 throw new InvalidArgumentException(sprintf(
@@ -241,8 +240,7 @@ trait HasColumns
             }
         }
 
-        // One collapsible container per table, as in v5, which silently overwrites a second;
-        // refused here.
+        // One collapsible container per table; a second is refused.
         $collapsible = [];
 
         foreach ($this->layoutContainers() as $container) {
@@ -259,7 +257,7 @@ trait HasColumns
         }
     }
 
-    /** Gates the columns-layout sort control, as v5 gates its own on the sortable columns. */
+    /** Gates the columns-layout sort control. */
     private function hasSortableColumn(): bool
     {
         foreach ($this->flatColumns as $column) {
@@ -302,8 +300,7 @@ trait HasColumns
     }
 
     /**
-     * v5's reorderableColumns(): every column but fixed() ones, with the fixed block at the start
-     * edge.
+     * Every column but fixed() ones, with the fixed block at the start edge.
      */
     public function reorderableColumns(bool|Closure $condition = true): static
     {

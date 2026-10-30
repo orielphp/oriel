@@ -18,13 +18,11 @@ use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
  * Record reordering, and the boundary an app's reorder handler calls before writing. reorderable()
- * names the sequence column, a condition and the direction, in v5's order; reorderUsing() names
- * where to post. The app owns the route and its authorization; v5's authorizeReorder() is not
- * reproduced, since Oriel does not own the write.
+ * names the sequence column, a condition and the direction; reorderUsing() names where to post.
+ * The app owns the route and its authorization, since Oriel does not own the write.
  *
- * The write permutes the values the claimed rows already hold rather than v5's 1..N renumbering,
- * so a reorder under a filter, a search or across pages leaves unseen rows' positions intact (v5
- * corrupts all three).
+ * The write permutes the values the claimed rows already hold rather than renumbering 1..N, so a
+ * reorder under a filter, a search or across pages leaves unseen rows' positions intact.
  */
 trait CanReorderRecords
 {
@@ -50,15 +48,15 @@ trait CanReorderRecords
 
     private ?Closure $modifyReorderTriggerUsing = null;
 
-    /** v5's pair, idle and reordering, in the lucide registry's names. */
+    /** The idle and reordering icons, in the lucide registry's names. */
     private const string REORDER_ICON = 'arrow-up-down';
 
     private const string REORDER_DONE_ICON = 'check';
 
     /**
-     * v5's name and positional order: the sequence column, whether the reorder is on, then the
-     * direction. The column reaches SQL as an identifier, so it is validated. A Closure condition
-     * or direction resolves at serialization and at each request that reads the reorder.
+     * v5's positional order: the sequence column, whether the reorder is on, then the direction. The
+     * column reaches SQL as an identifier, so it is validated. A Closure condition or direction
+     * resolves at serialization and at each request that reads the reorder.
      */
     public function reorderable(string $column, bool|Closure|string $condition = true, string|Closure|null $direction = null): static
     {
@@ -113,7 +111,7 @@ trait CanReorderRecords
      * Marks the rows as pivot rows, so a pivot-owned sequence column is written to the pivot. Four
      * facts rather than a relation handle, so the table stays model-agnostic; the relation manager
      * is the only caller. The column list is pushed rather than a verdict, since the reorder
-     * column is named later; v5 tests the same list at the same moment.
+     * column is named later.
      *
      * @param  Closure(): QueryBuilder  $pivotQuery
      * @param  list<string>  $pivotColumns
@@ -149,9 +147,8 @@ trait CanReorderRecords
     }
 
     /**
-     * v5's name and closure arguments, called once per state with that state's default. The
-     * carrier is a ReorderTrigger, not an Action: the toggle is renderer chrome, and only its
-     * label and icon exist to change.
+     * Called once per state with that state's default. The carrier is a ReorderTrigger, not an
+     * Action: the toggle is renderer chrome, and only its label and icon exist to change.
      */
     public function reorderRecordsTriggerAction(?Closure $callback): static
     {
@@ -220,8 +217,7 @@ trait CanReorderRecords
      * Validates a reorder claim and returns the keys to write, the twin of validateEdit(); a
      * ValidationException gives the standard 422. It refuses whole: an empty list, a duplicate or
      * an out-of-scope key rejects everything. Scope is the filtered query the reader saw (the
-     * request carries the table's query string), where v5 checks the persistent query and accepts
-     * any key.
+     * request carries the table's query string).
      *
      * @return list<string>
      *
@@ -299,7 +295,7 @@ trait CanReorderRecords
      * The permute write. Pass only what validateReorder() returned. In one transaction: re-read
      * the claimed values, fill nulls from the current maximum, sort, and reassign in claimed
      * order. Unseen rows are never touched. Last write wins. Keys are bound, never escaped into
-     * SQL (v5 builds a raw CASE). One update per row that actually changes.
+     * SQL. One update per row that actually changes.
      *
      * @param  list<string>  $orderedKeys
      */
@@ -367,7 +363,6 @@ trait CanReorderRecords
         });
     }
 
-    /** v5 asks the same of the same list. */
     private function writesToPivot(string $column): bool
     {
         return $this->reorderPivotQuery !== null && in_array($column, $this->reorderPivotColumns, true);
@@ -449,8 +444,8 @@ trait CanReorderRecords
     }
 
     /**
-     * The sequence column at its direction. The key tiebreaker still follows (v5 returns before
-     * its own), so tied rows stay stable while dragging.
+     * The sequence column at its direction. The key tiebreaker still follows, so tied rows stay
+     * stable while dragging.
      *
      * @return list<SortExpression>
      */
@@ -462,7 +457,7 @@ trait CanReorderRecords
     }
 
     /**
-     * URL-bound, so shareable and back-button safe (v5 URL-binds it on panel pages).
+     * URL-bound, so shareable and back-button safe.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string.
      */
@@ -499,8 +494,8 @@ trait CanReorderRecords
             $reorder['active'] = true;
         }
 
-        // Icons travel only when an author changed one (the renderer draws v5's pair); labels ride
-        // `translations`.
+        // Icons travel only when an author changed one (the renderer draws the default pair); labels
+        // ride `translations`.
         $idle = $this->reorderTrigger(false);
         $active = $this->reorderTrigger(true);
 

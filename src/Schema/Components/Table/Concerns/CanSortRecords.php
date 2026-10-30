@@ -18,14 +18,14 @@ use Oriel\Oriel\Schema\Support\SortExpression;
  * A requested sort on a sortable() column wins; any other is ignored and the declared order
  * applies. The table owns the ordering whenever it states one: the active sort replaces the base
  * query's ORDER BY, so a clicked column is the sort rather than a tiebreaker behind a relation's
- * `->latest()`; a table with no order leaves it alone. v5 appends instead (a clicked sort then a
- * differing defaultSort()). Behind every order the qualified primary key is appended unless
- * already ordered, so pagination is stable; `defaultKeySort(false)` turns it off, as in v5. Every
- * order is a SortExpression, so null ordering and fallback chains share one applier.
+ * `->latest()`; a table with no order leaves it alone. Behind every order the qualified primary
+ * key is appended unless already ordered, so pagination is stable; `defaultKeySort(false)` turns
+ * it off. Every order is a SortExpression, so null ordering and fallback chains share one
+ * applier.
  */
 trait CanSortRecords
 {
-    /** Replaces the localized "Default order" in place (v5 falls back to a bare '-'). */
+    /** Replaces the localized "Default order" in place. */
     private string|Closure|null $defaultSortOptionLabel = null;
 
     public function defaultSortOptionLabel(string|Closure|null $label): static
@@ -50,14 +50,14 @@ trait CanSortRecords
      */
     private array $defaultSortExpressions = [];
 
-    /** Appends the primary key so a paginated order is total; true by default, as in v5. */
+    /** Appends the primary key so a paginated order is total. */
     private bool|Closure $hasDefaultKeySort = true;
 
     /**
      * The order when the request carries none, and the tiebreakers under one:
      *
      *     ->defaultSort('name')                                        // a column, ascending
-     *     ->defaultSort('read_at', 'asc')                              // Filament's own shape
+     *     ->defaultSort('read_at', 'asc')                              // a column and a direction
      *     ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])   // a composite order
      *     ->defaultSort(SortExpression::column('read_at')->nullsFirst())
      *     ->defaultSort(['updated_at' => 'desc', 'id' => 'asc'])        // the key's own direction
@@ -123,10 +123,9 @@ trait CanSortRecords
     }
 
     /**
-     * v5's name, default and semantics: the qualified key follows every order so a page boundary
-     * cannot reshuffle tying rows. Turn it off only for a model with no primary key
-     * (`->defaultKeySort(false)`); a non-total order can then show a tying row on two pages or
-     * none.
+     * The qualified key follows every order so a page boundary cannot reshuffle tying rows. Turn it
+     * off only for a model with no primary key (`->defaultKeySort(false)`); a non-total order can
+     * then show a tying row on two pages or none.
      */
     public function defaultKeySort(bool|Closure $condition = true): static
     {
@@ -135,7 +134,6 @@ trait CanSortRecords
         return $this;
     }
 
-    /** A closure is evaluated per serialization, as in v5. */
     private function hasDefaultKeySort(): bool
     {
         return (bool) $this->evaluate($this->hasDefaultKeySort);
@@ -335,7 +333,7 @@ trait CanSortRecords
      */
     private function applyOrder(Builder $query, array $order): Builder
     {
-        // The tiebreaker follows the primary's direction, ascending when there is none, as in v5.
+        // The tiebreaker follows the primary's direction, ascending when there is none.
         $direction = 'asc';
 
         if ($order !== []) {
@@ -399,7 +397,7 @@ trait CanSortRecords
      * rather than through compile(): OrderExpression runs every column through identifier(), the
      * guard that keeps raw SQL off `?sort=`, and an Expression would drop the subquery's bindings
      * (a morph class). So a relation path takes the plain member and null ordering refuses it by
-     * name (v5 has no null ordering at all).
+     * name.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -421,8 +419,8 @@ trait CanSortRecords
     }
 
     /**
-     * Appended last. It runs even when the table states no order, as in v5: it reorders nothing,
-     * only settles ties the base order leaves. Its direction follows the primary.
+     * Appended last. It runs even when the table states no order: it reorders nothing, only settles
+     * ties the base order leaves. Its direction follows the primary.
      *
      * @param  Builder<covariant Model>  $query
      * @param  'asc'|'desc'  $direction
@@ -444,9 +442,8 @@ trait CanSortRecords
     }
 
     /**
-     * Both of v5's checks: the qualified name and the bare column, so `defaultSort('id')` on
-     * `users.id` is not duplicated. An Expression clause is skipped: it is not a plain key
-     * reference.
+     * Both the qualified name and the bare column, so `defaultSort('id')` on `users.id` is not
+     * duplicated. An Expression clause is skipped: it is not a plain key reference.
      *
      * @param  Builder<covariant Model>  $query
      */

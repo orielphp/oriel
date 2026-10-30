@@ -13,13 +13,11 @@ use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
- * The table header: a heading, a description and a row of actions above the toolbar, as v5 draws
- * them in `.fi-ta-header`. Table props rather than a named region: v5 keeps them in a table
- * concern, and a region reload carries them anyway. Header actions act on the whole table and are
- * always visible (Create); toolbar actions sit with search and filters, where bulk actions belong
- * because a selection reveals them. A BulkAction is refused here (v5 permits it but never places
- * one there); use a plain Action with accessSelectedRecords(), mounted always and disabled while
- * nothing is selected.
+ * A heading, a description and a row of actions above the toolbar. Table props rather than a
+ * named region: a region reload carries them anyway. Header actions act on the whole table and
+ * are always visible (Create); toolbar actions sit with search and filters, where bulk actions
+ * belong because a selection reveals them. A BulkAction is refused here; use a plain Action with
+ * accessSelectedRecords(), mounted always and disabled while nothing is selected.
  */
 trait HasHeader
 {

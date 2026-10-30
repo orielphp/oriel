@@ -187,7 +187,7 @@ final class Table extends Component implements DefersLoading
         return $this->id;
     }
 
-    /** v5's `wire:init`: fires on load, never on the viewport. */
+    /** Loads on mount, never on viewport entry, as v5's wire:init does. */
     protected function deferredLoadingTrigger(): DeferTrigger
     {
         return DeferTrigger::Load;
@@ -230,9 +230,8 @@ final class Table extends Component implements DefersLoading
             );
         }
 
-        // Refused: v5 groups in its content-grid branch by emitting a bare div inside the
-        // `role="list"`, an ARIA violation, and doing it correctly is a second rendering of the
-        // feature. Not built.
+        // Refused: grouping a columns-layout list would need a bare div inside the `role="list"`, an
+        // ARIA violation, and doing it correctly is a second rendering of the feature. Not built.
         if ($this->hasColumnsLayout() && $this->hasGroups()) {
             throw new InvalidArgumentException(
                 'This table declares groups() and layout columns: columns-layout mode renders a list of records rather than a table body, so there is no row to put a group header between. Drop one or the other.',
@@ -326,7 +325,7 @@ final class Table extends Component implements DefersLoading
 
         $props = [
             'id' => $this->id,
-            // Inside a row's modal, the table names that row as well as its own (member 3).
+            // Inside a row's modal, the table names that row as well as its own.
             ...($this->outerRowFetchers() === [] ? [] : ['record' => PlaceholderScope::KEY_PLACEHOLDER]),
             // The declared tree, containers included, as the author wrote it. A hidden()/visible()
             // column leaves the tree too, so no header, manager entry or search input is offered
@@ -357,11 +356,10 @@ final class Table extends Component implements DefersLoading
             $props['queryStringIdentifier'] = $queryStringIdentifier;
         }
 
-        // Emitted here so the wire follows v5's DOM order.
+        // Emitted here so the wire follows the DOM order.
         $props = [...$props, ...$this->headerProps()];
 
-        // A second rendering mode, told once at table level, as v5's hasColumnsLayout switches
-        // branches.
+        // A second rendering mode, told once at table level.
         if ($this->hasColumnsLayout()) {
             $props['columnsLayout'] = true;
         }
@@ -384,7 +382,6 @@ final class Table extends Component implements DefersLoading
             throw new InvalidArgumentException(sprintf('The table "%s" calls persistColumnsUsing() and has no column manager: no column is toggleable() and reorderableColumns() is off, so the reader has no column state to keep.', $this->id));
         }
 
-        // A toggleable column or reorderableColumns() draws a manager, as the renderer decides.
         if ($this->hasColumnManager()) {
             $columnManager = $this->columnManagerProps();
 
@@ -476,7 +473,7 @@ final class Table extends Component implements DefersLoading
                     $visibleRecordActions,
                 );
 
-                // Minimised against the mode's own default, as v5's default is mode-derived.
+                // Minimised against the mode's own default.
                 $position = $this->getRecordActionsPosition();
 
                 if ($position !== $this->defaultRecordActionsPosition()) {
@@ -632,7 +629,6 @@ final class Table extends Component implements DefersLoading
     {
         $translations = [];
 
-        // Only on a table with a pagination bar.
         if ($this->isPaginated()) {
             $translations = [
                 'perPage' => $this->chrome('tables.per_page'),
@@ -643,7 +639,6 @@ final class Table extends Component implements DefersLoading
                 'paginationSummary' => $this->chrome('tables.pagination_summary'),
             ];
 
-            // Only with the controls they name.
             if ($this->hasExtremePaginationLinks()) {
                 $translations['paginationFirst'] = $this->chrome('tables.pagination_first');
                 $translations['paginationLast'] = $this->chrome('tables.pagination_last');
@@ -682,12 +677,11 @@ final class Table extends Component implements DefersLoading
             $translations['clearFilters'] = $this->chrome('tables.clear_filters');
             $translations['removeFilter'] = $this->chrome('tables.remove_filter');
 
-            // Only under deferred application.
             if ($this->isDeferredFilters()) {
                 $translations['filtersApply'] = $this->chrome('tables.filters_apply');
             }
 
-            // Only with a searchable or async filter; reuses the form-side keys.
+            // Reuses the form-side keys.
             if ($this->hasSearchableFilter()) {
                 $translations['filterSearchPrompt'] = $this->chrome('forms.select_search_prompt');
                 $translations['filterLoading'] = $this->chrome('forms.select_loading');
@@ -747,7 +741,6 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        // v5's `filament-tables::table.loading`, only while the records are withheld.
         if ($this->isWithheld()) {
             $translations['loading'] = $this->chrome('tables.loading');
         }
@@ -757,7 +750,6 @@ final class Table extends Component implements DefersLoading
             $translations['summary'] = $this->chrome('tables.summary');
         }
 
-        // Only when the layout has something to sort, as v5 gates on its sortable columns.
         if ($this->hasColumnsLayout()) {
             if ($this->hasSortableColumn()) {
                 $translations['sortBy'] = $this->chrome('tables.sort_by');
@@ -773,14 +765,13 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        // The copy trigger's name and the clipboard-failure report, only with a copyable() column.
+        // The copy trigger's name and the clipboard-failure report.
         if ($this->hasCopyableColumn()) {
             $translations['copy'] = $this->chrome('tables.copy');
             $translations['copyFailed'] = $this->chrome('tables.copy_failed');
         }
 
-        // The composed control name, the pending announcement and the failure toast title, only
-        // with an editable column.
+        // The composed control name, the pending announcement and the failure toast title.
         if ($this->hasEditableColumn()) {
             $translations['editCell'] = $this->chrome('tables.edit_cell');
             $translations['editSaving'] = $this->chrome('tables.edit_saving');
@@ -803,7 +794,7 @@ final class Table extends Component implements DefersLoading
             $translations['editOptionsNoResults'] = $this->chrome('forms.select_no_results');
         }
 
-        // Only with a reorder endpoint. Record-scoped keys: `:label` names a row, not a column.
+        // Record-scoped keys: `:label` names a row, not a column.
         if ($this->isReorderable()) {
             // The toggle's labels go through the trigger customiser, so an author's label replaces
             // the localized string in place.
@@ -820,7 +811,7 @@ final class Table extends Component implements DefersLoading
             $translations['reorderRecordFailed'] = $this->chrome('tables.reorder_record_failed');
         }
 
-        // Only with a manager: the dropdown label, its reset action and the per-column toggle aria.
+        // The dropdown label, its reset action and the per-column toggle aria.
         if ($this->hasColumnManager()) {
             // An author's trigger label replaces the localized string in place.
             $translations['columnManager'] = $this->columnManagerTrigger()['label'];
@@ -832,15 +823,13 @@ final class Table extends Component implements DefersLoading
                 $translations['editExpired'] = $this->chrome('tables.edit_expired');
             }
 
-            // Reuses the deferred filters' "Apply": it means the same on both surfaces. Only in
-            // deferred mode.
+            // Reuses the deferred filters' "Apply": it means the same on both surfaces.
             if ((bool) $this->evaluate($this->deferColumnManager)) {
                 $translations['filtersApply'] ??= $this->chrome('tables.filters_apply');
             }
         }
 
-        // Only with reorderableColumns(): the header grip aria and the grab-and-move
-        // announcements, interpolated client side.
+        // The header grip aria and the grab-and-move announcements, interpolated client side.
         if ($this->hasReorderableColumns()) {
             $translations['reorderColumn'] = $this->chrome('tables.reorder_column');
             $translations['reorderGrabbed'] = $this->chrome('tables.reorder_grabbed');
@@ -872,7 +861,6 @@ final class Table extends Component implements DefersLoading
             $translations['allSelected'] = $this->chrome('tables.all_selected');
         }
 
-        // Only with a cap: the string names the limit.
         if ($this->isSelectionEnabled() && $this->getMaxSelectableRecords() !== null) {
             $translations['selectionCapReached'] = $this->chrome('tables.selection_cap_reached');
         }
@@ -930,8 +918,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * v5's export query: the reader's sort, or the reorder column while reordering, and never the
-     * grouping.
+     * The reader's sort, or the reorder column while reordering, and never the grouping.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, mixed>  $state
@@ -978,8 +965,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The row a key names, through the query with the reader's search and filters, as v5's
-     * resolveTableRecord() finds it; null for a records() source or a key outside the query.
+     * The row a key names, through the query with the reader's search and filters; null for a
+     * records() source or a key outside the query.
      */
     public function findRecord(string $key, Request $request): ?Model
     {
@@ -1016,9 +1003,9 @@ final class Table extends Component implements DefersLoading
     public function drawnInRowModal(bool|Closure $asksOuterRow): static
     {
         $this->drawnInRowModal = true;
-        // A table with no query finds no row by key, so its row actions name none (R4-2). A closure
-        // is asked when a request needs the answer, so a condition chained onto the opener after
-        // the table took it still counts.
+        // A table with no query finds no row by key, so its row actions name none. A closure is asked
+        // when a request needs the answer, so a condition chained onto the opener after the table took
+        // it still counts.
         $this->asksOuterRow = $asksOuterRow instanceof Closure
             ? fn (): bool => $asksOuterRow() && $this->query !== null
             : $asksOuterRow && $this->query !== null;
@@ -1033,8 +1020,6 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Whether this table's row actions name the outer row beside their own.
-     *
      * @internal
      */
     public function namesOuterRow(): bool
@@ -1075,7 +1060,6 @@ final class Table extends Component implements DefersLoading
         return $found;
     }
 
-    /** Whether query() or records() has given the table its rows. */
     public function hasDataSource(): bool
     {
         return $this->query !== null || $this->records !== null || $this->dataSource !== null;
@@ -1084,9 +1068,9 @@ final class Table extends Component implements DefersLoading
     /**
      * The table's query with search and filters applied and sort and pagination excluded: what a
      * select-all-matching bulk action re-resolves at submit time (the app's route rebuilds the
-     * table and calls this). A clone, safe to chunkById; null for a records() source, as v5's
-     * getFilteredTableQuery. Refuses on a table with checkIfRecordIsSelectableUsing(), whose PHP
-     * predicate cannot ride a Builder; use matchingKeys() there.
+     * table and calls this). A clone, safe to chunkById; null for a records() source. Refuses on a
+     * table with checkIfRecordIsSelectableUsing(), whose PHP predicate cannot ride a Builder; use
+     * matchingKeys() there.
      *
      * @return Builder<covariant Model>|null
      */
@@ -1186,10 +1170,9 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Applied once, where v5 applies them at five sites: rows, summaries, matching keys and record
-     * neighbours all descend from searchedAndFilteredQuery(). Iterates flatColumns, so an
-     * author-hidden column costs no sub-select; a reader-toggled column still does (that state is
-     * client-only).
+     * Applied once: rows, summaries, matching keys and record neighbours all descend from
+     * searchedAndFilteredQuery(). Iterates flatColumns, so an author-hidden column costs no
+     * sub-select; a reader-toggled column still does (that state is client-only).
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -1245,8 +1228,7 @@ final class Table extends Component implements DefersLoading
      * select-all half of a selection (resolve either mode through selectedKeys()). Use it for a
      * count or a modest set, and chunkById over filteredQuery() for a large one. With
      * checkIfRecordIsSelectableUsing() it applies the same predicate the rows did, loading models
-     * lazily, so select-all never reaches a row without a checkbox. v5 instead disables deselect
-     * tracking whenever a predicate exists.
+     * lazily, so select-all never reaches a row without a checkbox.
      *
      * @return list<string>
      */
@@ -1409,7 +1391,7 @@ final class Table extends Component implements DefersLoading
 
     /**
      * `_class` carries the resolved string: the closure runs here and Arr::toCssClasses() flattens
-     * v5's conditional array. Omitted when empty.
+     * a conditional array. Omitted when empty.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -1426,7 +1408,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * `_selectable` travels only as `false`; such a row renders no checkbox, as in v5.
+     * `_selectable` travels only as `false`; such a row renders no checkbox.
      * `_class` is author text, bound through Vue's escaping `class` binding, so it is not a markup
      * sink.
      *
@@ -1448,9 +1430,9 @@ final class Table extends Component implements DefersLoading
 
     /**
      * The keys of the row actions this row hides. A row key, because row actions serialize once
-     * per table (v5 re-evaluates per row in Livewire), like `_selectable`. Only a row that hides
-     * something carries it. Keys, not labels or positions: a label is translatable and non-unique,
-     * and a position breaks inside a group; pushRecordActions() proved them unique.
+     * per table, like `_selectable`. Only a row that hides something carries it. Keys, not labels or
+     * positions: a label is translatable and non-unique, and a position breaks inside a group;
+     * pushRecordActions() proved them unique.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -1706,8 +1688,7 @@ final class Table extends Component implements DefersLoading
             $pageOption = $this->resolvePageOption($state);
             $page = $this->resolvePage($state);
 
-            // `'all'` needs the filtered total first, handed to the paginator as `total:` (as v5
-            // does).
+            // `'all'` needs the filtered total first, handed to the paginator as `total:`.
             $total = $pageOption === self::ALL_PAGES
                 ? (clone $query)->toBase()->getCountForPagination()
                 : null;
@@ -1716,8 +1697,8 @@ final class Table extends Component implements DefersLoading
 
             $mode = $this->getPaginationMode();
 
-            // Neither mode counts: the wire carries what v5's pager reads (first page, more pages,
-            // the cursors).
+            // Neither mode counts: the wire carries what the pager reads (first page, more pages, the
+            // cursors).
             if ($mode === PaginationMode::Cursor) {
                 // A hand-edited cursor that decodes but names no order column throws from
                 // Cursor::parameter(); it falls back to the first page rather than a 500.
@@ -1799,8 +1780,8 @@ final class Table extends Component implements DefersLoading
 
         $rows = array_map($this->serializeModelRow(...), $items);
 
-        // v5 splits a group at the page boundary with nothing marking the continuation; Oriel
-        // marks it, for one single-row read of the row before this page.
+        // A group split at the page boundary is marked as continued, for one single-row read of the row
+        // before this page.
         $continues = false;
 
         if ($grouping !== null && ($currentPage > 1 || $previousCursor !== null)) {
@@ -1821,13 +1802,13 @@ final class Table extends Component implements DefersLoading
             ? $this->keyedGroups($summaryQuery, $grouping)
             : null;
 
-        // The trailing run keeps its summary only if its group ends on this page (v5's rule), for
-        // one read of the next row.
+        // The trailing run keeps its summary only if its group ends on this page, for one read of the
+        // next row.
         if ($grouping !== null && $keyedGroups !== null && $this->hasSummarizedColumn()) {
             $lastEndsHere = true;
 
             if ($hasMorePages) {
-                // v5's peek at the next page's first row, by cursor where there is one.
+                // Peeks at the next page's first row, by cursor where there is one.
                 $next = $nextCursor !== null
                     ? ((clone $summaryQuery)->cursorPaginate(1, ['*'], $pageName, $nextCursor)->items()[0] ?? null)
                     : (clone $summaryQuery)->skip($currentPage * $perPage)->first();
@@ -1838,8 +1819,7 @@ final class Table extends Component implements DefersLoading
             $groups = $this->queryGroupSummaries($groups, $summaryQuery, $grouping, $lastEndsHere, $keyedGroups);
         }
 
-        // The group checkbox covers the whole group across pages, as in v5 unless
-        // selectCurrentPageOnly().
+        // The group checkbox covers the whole group across pages unless selectCurrentPageOnly().
         if ($grouping !== null && $keyedGroups !== null && $this->selectsGroupsAcrossPages()) {
             $groups = $this->withGroupSelectionKeys($groups, $summaryQuery, $grouping, $keyedGroups);
         }
@@ -1905,9 +1885,9 @@ final class Table extends Component implements DefersLoading
 
     /**
      * A records() closure's page: the state is resolved and bounded as on the query path, and the
-     * closure applies it. What it returns picks the pager, as in v5: LengthAwarePaginator
-     * numbered, Paginator previous/next, CursorPaginator cursor, plain rows one page. Summaries
-     * and groups were refused at build.
+     * closure applies it. What it returns picks the pager: LengthAwarePaginator numbered, Paginator
+     * previous/next, CursorPaginator cursor, plain rows one page. Summaries and groups were refused
+     * at build.
      *
      * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
@@ -2064,8 +2044,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Keyed as v5 keys them: a row's own `_key`, else its key in the result, so a forPage() slice
-     * keeps its place (v5's reserved name is `__key`).
+     * Keyed by a row's own `_key`, else its key in the result, so a forPage() slice keeps its place.
      *
      * @param  LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>  $result
      * @return array<array-key, array<string, mixed>|Model>
@@ -2366,7 +2345,6 @@ final class Table extends Component implements DefersLoading
         return $this->asyncSelectNamed($this->answerableSelectsIn(array_values($withoutRowVisibility)), $name);
     }
 
-    /** The row action a key names, through groups too. Null for an unknown key. */
     public function findRecordAction(string $key): ?Action
     {
         return $this->findRecordActionIn($this->recordActions, $key);
@@ -2458,7 +2436,6 @@ final class Table extends Component implements DefersLoading
         return $select->searchResults($search);
     }
 
-    /** The async select inside a named row action's own schema. Null for an unknown action or field. */
     public function findRowAsyncSelect(string $actionKey, string $field): ?Select
     {
         $action = $this->findRecordAction($actionKey);
@@ -2525,8 +2502,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * A count-skipping mode still counts for a selectable table, since select-all-matching is
-     * sized by it, as v5 does.
+     * A count-skipping mode still counts for a selectable table, since select-all-matching is sized
+     * by it.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -2575,10 +2552,7 @@ final class Table extends Component implements DefersLoading
         return in_array($requested, $this->resolvedPaginationPageOptions(), true) ? $requested : $this->getDefaultPaginationPageOption();
     }
 
-    /**
-     * Floored at 1: `'all'` on an empty table is zero, and lastPage() would divide by it (v5 has
-     * no floor).
-     */
+    /** Floored at 1: `'all'` on an empty table is zero, and lastPage() would divide by it. */
     private function pageSizeFor(int|string $option, int $total): int
     {
         return $option === self::ALL_PAGES ? max(1, $total) : max(1, (int) $option);

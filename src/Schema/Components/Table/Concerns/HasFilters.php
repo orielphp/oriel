@@ -41,7 +41,6 @@ trait HasFilters
         ));
     }
 
-    /** Deferred behind Apply by default, as in v5. */
     private bool|Closure $deferFilters = true;
 
     /** The renderer's default glyph; the icon is minimised against it. */
@@ -63,7 +62,6 @@ trait HasFilters
      */
     private FiltersResetPosition|Closure|null $filtersResetPosition = null;
 
-    /** v5's default: a search or filter change drops the selection. */
     private bool|Closure $deselectAllRecordsWhenFiltered = true;
 
     /**
@@ -90,8 +88,7 @@ trait HasFilters
     }
 
     /**
-     * v5's name and closure shape; its colour and footer actions are refused, as on
-     * ColumnManagerTrigger.
+     * Its colour and footer actions are refused, as on ColumnManagerTrigger.
      */
     public function filtersTriggerAction(?Closure $callback): static
     {
@@ -101,9 +98,8 @@ trait HasFilters
     }
 
     /**
-     * Label only: v5's other levers are Action variants, and the button exists only under deferred
-     * filters in both. Takes the replacement text, or a closure that receives the default and
-     * returns it.
+     * Label only; the button exists only under deferred filters. Takes the replacement text, or a
+     * closure that receives the default and returns it.
      */
     public function filtersApplyAction(Closure|string|null $callback): static
     {
@@ -114,7 +110,7 @@ trait HasFilters
         return $this;
     }
 
-    /** Label only, as filtersApplyAction(): v5's other levers are Action variants. */
+    /** Label only, as filtersApplyAction(). */
     public function filtersResetAction(Closure|string|null $callback): static
     {
         self::assertLabelText('filtersResetAction', $callback);
@@ -139,7 +135,7 @@ trait HasFilters
 
     /**
      * Beside the heading by default, or next to Apply under Footer. Refused with the modal layout,
-     * where v5 always puts it in the footer.
+     * where it is always in the footer.
      */
     public function filtersResetActionPosition(FiltersResetPosition|Closure|null $position): static
     {
@@ -264,8 +260,8 @@ trait HasFilters
     }
 
     /**
-     * v5's name and default. Travels positively as `keepSelectionWhenFiltered: true`, because Vue
-     * coerces an absent boolean prop to false.
+     * Travels positively as `keepSelectionWhenFiltered: true`, because Vue coerces an absent boolean
+     * prop to false.
      */
     public function deselectAllRecordsWhenFiltered(bool|Closure $condition = true): static
     {
@@ -316,8 +312,8 @@ trait HasFilters
      */
     private function assertValidFilter(BaseFilter $filter): void
     {
-        // Only once the source is known: a records() closure applies base filters itself, as v5's
-        // custom-data filters do. An earlier call is rechecked at serialization.
+        // Only once the source is known: a records() closure applies base filters itself. An earlier
+        // call is rechecked at serialization.
         if ($filter instanceof Filter && ! $filter->hasQueryCallback() && ($this->query !== null || $this->records !== null)) {
             throw new InvalidArgumentException(sprintf('The filter "%s" requires a query() closure.', $filter->name()));
         }

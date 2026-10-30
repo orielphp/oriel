@@ -79,12 +79,12 @@ trait HasRecordNavigation
 
     /**
      * The neighbour question in one statement bounded to one row, rather than transferring every
-     * matching key. ROW_NUMBER(), COUNT(*) OVER () and LAG/LEAD were executed on SQLite,
-     * PostgreSQL, MySQL, MariaDB and SQL Server. The window reuses the query's own order clauses
-     * through the grammar's wrap() and getValue(), so no SQL is parsed or recompiled. Four shapes
-     * fall back to the key transfer (slower, never wrong): a declared row key (its aliased select
-     * is not reproduced), a UNION (its orders apply to the union), a DISTINCT (windows run before
-     * it), and an order this cannot render.
+     * matching key. ROW_NUMBER(), COUNT(*) OVER () and LAG/LEAD run on SQLite, PostgreSQL, MySQL,
+     * MariaDB and SQL Server. The window reuses the query's own order clauses through the grammar's
+     * wrap() and getValue(), so no SQL is parsed or recompiled. Four shapes fall back to the key
+     * transfer (slower, never wrong): a declared row key (its aliased select is not reproduced), a
+     * UNION (its orders apply to the union), a DISTINCT (windows run before it), and an order this
+     * cannot render.
      */
     private function neighbourWindow(Request $request): ?QueryBuilder
     {

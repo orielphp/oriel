@@ -14,14 +14,13 @@ use Oriel\Oriel\Schema\Support\RelationPath;
 
 /**
  * Global search exists when a column is globally searchable(), when the table declares extra
- * targets, or when forced with searchable(true|false), as v5's tri-state. Per-column search is
- * separate, gated on searchable(isIndividual: true). Composition follows v5: each column search is
- * its own AND group, targets OR within a group, and splitSearchTerms() makes each word its own AND
- * group; the group keeps an OR from leaking past a scoped base query.
+ * targets, or when forced with searchable(true|false). Per-column search is separate, gated on
+ * searchable(isIndividual: true). Each column search is its own AND group, targets OR within a
+ * group, and splitSearchTerms() makes each word its own AND group; the group keeps an OR from
+ * leaking past a scoped base query.
  *
- * Divergences: terms split on whitespace only (v5's CSV tokenizer allows quoted phrases). Each
- * target is resolved on its own terms, where v5 tests the column's name, so
- * `searchable(['author.name'])` on a `title` column compiles to a JSON arrow there.
+ * Terms split on whitespace only, so a quoted phrase is not one word. Each target is resolved on
+ * its own terms, not by the column's name.
  */
 trait CanSearchRecords
 {
@@ -32,8 +31,8 @@ trait CanSearchRecords
     private string|Closure|null $searchPlaceholder = null;
 
     /**
-     * Integer milliseconds on the wire, since the renderer owns the timer; the setter takes
-     * either those or v5's duration string. The default stays 400ms, not v5's 500.
+     * Integer milliseconds on the wire, since the renderer owns the timer; the setter takes either
+     * those or a duration string. The default stays 400ms.
      */
     private int|string|Closure|null $searchDebounce = null;
 
@@ -47,7 +46,7 @@ trait CanSearchRecords
     }
 
     /**
-     * How long the table waits after a keystroke: milliseconds, or v5's duration string (`'500ms'`,
+     * How long the table waits after a keystroke: milliseconds, or a duration string (`'500ms'`,
      * `'1s'`). A string is checked at the call, and what a Closure resolves to at serialization.
      */
     public function searchDebounce(int|string|Closure|null $debounce): static
@@ -112,28 +111,28 @@ trait CanSearchRecords
         return $props;
     }
 
-    /** v5's tri-state: true or false forces the gate; null keeps it derived. */
+    /** True or false forces the gate; null keeps it derived. */
     private ?bool $isSearchableOverride = null;
 
     /**
-     * v5's extraSearchableColumns: attributes, dot paths (a relation chain via whereRelation(),
-     * else a JSON path) or closures. Never on the wire.
+     * Attributes, dot paths (a relation chain via whereRelation(), else a JSON path) or closures.
+     * Never on the wire.
      *
      * @var list<string|Closure>
      */
     private array $extraSearchTargets = [];
 
     /**
-     * v5's searchUsing(): replaces the whole global pass with a closure receiving `query` and
-     * `search`, never split. Per-column search is unaffected.
+     * Replaces the whole global pass with a closure receiving `query` and `search`, never split.
+     * Per-column search is unaffected.
      */
     private ?Closure $searchUsing = null;
 
     private bool|Closure $splitSearchTerms = true;
 
     /**
-     * v5's Table::searchable(): true or false forces the global gate; an array forces it on and
-     * adds targets. Additive to each column's searchable().
+     * True or false forces the global gate; an array forces it on and adds targets. Additive to
+     * each column's searchable().
      *
      * @param  bool|array<string|Closure>  $condition
      */
@@ -172,7 +171,7 @@ trait CanSearchRecords
         return $this;
     }
 
-    /** Applies to the global term and every column search; searchUsing() bypasses it, as in v5. */
+    /** Applies to the global term and every column search; searchUsing() bypasses it. */
     public function splitSearchTerms(bool|Closure $condition = true): static
     {
         $this->splitSearchTerms = $condition;
@@ -274,8 +273,8 @@ trait CanSearchRecords
     }
 
     /**
-     * Column searches first, then the global term, each its own AND group, as in v5. Returns the
-     * builder so rendering and resolution share one applier.
+     * Column searches first, then the global term, each its own AND group. Returns the builder so
+     * rendering and resolution share one applier.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, string>  $columnSearches  Already whitelisted by resolveColumnSearches().
@@ -344,7 +343,7 @@ trait CanSearchRecords
     }
 
     /**
-     * Every globally searchable column, then the extra targets, ORed in document order, as in v5.
+     * Every globally searchable column, then the extra targets, ORed in document order.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -437,8 +436,7 @@ trait CanSearchRecords
     }
 
     /**
-     * v5's default: folded on PostgreSQL, whose LIKE is case sensitive, and left to the collation
-     * elsewhere.
+     * Folded on PostgreSQL, whose LIKE is case sensitive, and left to the collation elsewhere.
      *
      * @param  Builder<covariant Model>  $query
      */

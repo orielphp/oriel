@@ -54,8 +54,8 @@ trait ResolvesSelection
     }
 
     /**
-     * The cap on the resolved list: refuses rather than truncating, as v5 does here, since
-     * truncation would silently act on an arbitrary subset. The other site is filteredQuery().
+     * The cap on the resolved list: refuses rather than truncating, since truncation would silently
+     * act on an arbitrary subset. The other site is filteredQuery().
      *
      * @param  list<string>  $keys
      * @return list<string>
@@ -78,7 +78,7 @@ trait ResolvesSelection
     /**
      * matchingKeys() without the search and filter gates, for
      * deselectAllRecordsWhenFiltered(false), where the reader legitimately holds keys outside the
-     * current filter, as in v5. Existence and selectability still gate.
+     * current filter. Existence and selectability still gate.
      *
      * @return list<string>
      */
@@ -208,9 +208,8 @@ trait ResolvesSelection
     }
 
     /**
-     * A records() closure's selection, as v5 resolves it: through resolveSelectedRecordsUsing()
-     * when declared, else against the current page re-run with the request's state. Selectability
-     * gates either way.
+     * A records() closure's selection: through resolveSelectedRecordsUsing() when declared, else
+     * against the current page re-run with the request's state. Selectability gates either way.
      *
      * @param  list<string>  $keys
      * @param  list<string>  $deselected
@@ -231,7 +230,7 @@ trait ResolvesSelection
                 'isTrackingDeselectedRecords' => $tracking,
             ]));
         } else {
-            // v5's except() when tracking deselections, only() otherwise.
+            // except() when tracking deselections, only() otherwise.
             $records = array_filter(
                 $this->keyedDataSourceRows($this->dataSourceItems($this->resolveDataSource($request)['result'])),
                 static fn (int|string $key): bool => ! $tracking || ! in_array((string) $key, $deselected, true),

@@ -8,10 +8,10 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * v5's CanBeStackedOnMobile: below the sm breakpoint every row draws as a block of label and
- * value pairs, the header row gives its sort and select-all controls to a block above the body.
- * Resolved once per table, as striped() is; the width is the reader's, so the server only sends the
- * flag and the renderer decides when it applies.
+ * Below the sm breakpoint every row draws as a block of label and value pairs, the header row
+ * gives its sort and select-all controls to a block above the body. Resolved once per table, as
+ * striped() is; the width is the reader's, so the server only sends the flag and the renderer
+ * decides when it applies.
  */
 trait CanBeStackedOnMobile
 {
@@ -30,8 +30,8 @@ trait CanBeStackedOnMobile
     }
 
     /**
-     * v5 accepts stackedOnMobile() on a columns-layout table, whose records are already blocks, and
-     * draws nothing different; refused here, as striped() is in that mode.
+     * Refused on a columns-layout table, whose records are already blocks, as striped() is in that
+     * mode.
      */
     private function guardStackedOnMobile(): void
     {

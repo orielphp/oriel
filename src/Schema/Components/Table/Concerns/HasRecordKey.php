@@ -11,7 +11,7 @@ use Illuminate\Support\LazyCollection;
 /**
  * A row's `_key` when it is not the model key. With pivot duplicates allowed, one related model
  * appears twice, and a shared `_key` (the renderer's Vue key and selection identity) would tick
- * both rows; the pivot row's own key identifies it, as in v5. Oriel aliases pivot columns in both
+ * both rows; the pivot row's own key identifies it. Oriel aliases pivot columns in both
  * modes, so `pivot.*` covers both. Three forms because three consumers need them: a display path,
  * a query column to pluck, and the alias lazyById() pages by. Only the relation manager calls it.
  */

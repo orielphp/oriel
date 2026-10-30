@@ -9,10 +9,10 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * v5's `contentGrid()`: the records of a columns-layout table draw as cards in a responsive grid
- * rather than as a divided list. The shape is v5's array of breakpoint to column count, over
- * Grid's bounded vocabulary (1 to 12 columns, `default` to `2xl`), so a count with no class in the
- * renderer's literal tables is refused where v5 would write a style the stylesheet cannot read.
+ * The records of a columns-layout table draw as cards in a responsive grid rather than as a
+ * divided list. The shape is an array of breakpoint to column count, over Grid's bounded
+ * vocabulary (1 to 12 columns, `default` to `2xl`), so a count with no class in the renderer's
+ * literal tables is refused.
  */
 trait HasContentGrid
 {
@@ -55,8 +55,8 @@ trait HasContentGrid
     }
 
     /**
-     * v5 draws the grid on the record list of columns-layout mode and nowhere else, and ignores the
-     * call on a headed table; refused here, as striped() is in layout mode.
+     * The grid draws on the record list of columns-layout mode and nowhere else; refused on a headed
+     * table, as striped() is in layout mode.
      */
     private function guardContentGrid(): void
     {

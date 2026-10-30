@@ -8,9 +8,9 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * RAW attribute bags on the table's own elements (see docs/security-audit.md): v5's extraAttributes()
- * on the table's root, and two Oriel extensions on the toolbar row and the pagination bar, where v5
- * has none. Each resolves once per table, so a closure cannot read a record.
+ * RAW attribute bags on the table's own elements (see docs/security-audit.md): the table's root,
+ * the toolbar row and the pagination bar. Each resolves once per table, so a closure cannot read
+ * a record.
  */
 trait HasChromeAttributes
 {

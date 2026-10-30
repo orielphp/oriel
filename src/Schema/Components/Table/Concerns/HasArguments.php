@@ -7,7 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use Closure;
 
 /**
- * v5's table arguments: values a ModalTableSelect hands its table configuration.
+ * Values a ModalTableSelect hands its table configuration.
  */
 trait HasArguments
 {

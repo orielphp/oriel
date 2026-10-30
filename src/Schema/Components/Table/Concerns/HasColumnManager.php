@@ -16,22 +16,22 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * The column manager's chrome and where its state is kept: the reader's localStorage, or the
- * host's own storage through persistColumnsUsing(). `persistColumnsInSession()` is refused: the
+ * host's own storage through persistColumnsUsing(). There is no persistColumnsInSession(): the
  * host's closures keep it wherever the host likes, a session included.
  */
 trait HasColumnManager
 {
     /**
-     * True by default, as v5's `$hasDeferredColumnManager`: changes are staged behind Apply, the
-     * deferred-filters shape. `deferColumnManager(false)` applies each toggle on click.
+     * True by default: changes are staged behind Apply, the deferred-filters shape.
+     * `deferColumnManager(false)` applies each toggle on click.
      */
     private bool|Closure $deferColumnManager = true;
 
     private ColumnManagerLayout|Closure $columnManagerLayout = ColumnManagerLayout::Dropdown;
 
     /**
-     * Unset means Header, as in v5; Footer puts it beneath the toggles. Refused in the modal
-     * layout, where v5 always puts it in the footer after Apply.
+     * Unset means Header; Footer puts it beneath the toggles. Refused in the modal layout, where it
+     * is always in the footer after Apply.
      */
     private ColumnManagerResetPosition|Closure|null $columnManagerResetPosition = null;
 
@@ -53,7 +53,7 @@ trait HasColumnManager
         return $this;
     }
 
-    /** v5's columnManagerLayout(): the same toggles on a modal instead of the dropdown. */
+    /** The same toggles on a modal instead of the dropdown. */
     public function columnManagerLayout(ColumnManagerLayout|Closure $layout): static
     {
         $this->columnManagerLayout = $layout;
@@ -69,8 +69,7 @@ trait HasColumnManager
     }
 
     /**
-     * The shared grid vocabulary. Modal layout only: refused in the dropdown, a narrow popover (as
-     * v5's docs imply).
+     * The shared grid vocabulary. Modal layout only: refused in the dropdown, a narrow popover.
      *
      * @param  int|array<string, int>|Closure  $columns
      */
