@@ -151,10 +151,10 @@ use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Phiki\Grammar\Grammar;
 
 /**
- * The concrete application field behind `nodes/custom-field.json`. It lives here rather than in
- * `src/` because no one-off holder exists for fields the way `Custom` exists for display nodes: a
- * field type that appears once still needs a registered Vue component, so the subclass is the only
- * authoring surface.
+ * The concrete application field behind `nodes/custom-field.json`. Not in `src/` because no
+ * one-off holder exists for fields the way `Custom` does for display nodes: a field type that
+ * appears once still needs a registered Vue component, so the subclass is the only authoring
+ * surface.
  */
 final class ParityMember extends Model {}
 
@@ -205,10 +205,9 @@ final class ParityAuthoredAddress extends CustomField
 }
 
 /**
- * The soft-delete cluster's whole wire footprint in one tree. The three row presets and the
- * trashed filter are ordinary nodes; what is new is the reserved row key: the live row hides the
- * two trash-only actions and the trashed row hides delete, the per-record variation an action node
- * serialized once cannot carry.
+ * The soft-delete cluster's whole wire footprint in one tree. The reserved row key carries the
+ * per-record variation an action node serialized once cannot: the live row hides the two
+ * trash-only actions and the trashed row hides delete.
  */
 function softDeleteMembersTable(): Table
 {
@@ -267,9 +266,9 @@ function fixtureBuilders(): array
             ->modalDescription('This permanently clears the demo records and cannot be undone.')
             ->modalSubmitActionLabel('Reset')
             ->modalCancelActionLabel('Keep data'),
-        // The five landing points, across three fixtures. The action carries three at once
-        // (trigger, modal window, modal overlay) because they are separate bags on one component,
-        // and a fixture carrying one could not show that they do not merge.
+        // Three landing points at once on the action (trigger, modal window, modal overlay):
+        // they are separate bags on one component, and a fixture carrying one could not show
+        // that they do not merge.
         'nodes/extra-attributes-action.json' => fn (): Component => Action::make('Archive project')
             ->action('/oriel-actions/archive')
             ->requiresConfirmation()
@@ -331,8 +330,7 @@ function fixtureBuilders(): array
                 Action::make('Archive')->action('/oriel-users/archive'),
             ])->dropdown(false),
         ]),
-        // Content, form and content footer in one modal, in the order v5's action-modal blade
-        // renders them.
+        // Content, form and content footer in one modal, in v5's render order.
         'nodes/action-modal-content.json' => fn (): Component => Action::make('Edit user')
             ->action('/oriel-users/7')
             ->method('put')
@@ -346,8 +344,6 @@ function fixtureBuilders(): array
             ->modalContentFooter([
                 Text::make('Last edited 3 days ago.'),
             ]),
-        // An extra footer action beside submit and cancel, the two dismissal opt-outs, and the
-        // parent-stack close together.
         'nodes/action-modal-footer-actions.json' => fn (): Component => Action::make('Publish')
             ->action('/posts/publish')
             ->modalHeading('Publish post')
@@ -360,7 +356,6 @@ function fixtureBuilders(): array
             ->schema([
                 Textarea::make('note')->label('Release note'),
             ]),
-        // The same modal contract rendered as an edge panel.
         'nodes/action-slide-over.json' => fn (): Component => Action::make('Edit settings')
             ->action('/settings')
             ->slideOver()
@@ -380,8 +375,6 @@ function fixtureBuilders(): array
             ->minDate('1900-01-01')
             ->maxDate('2025-12-31')
             ->displayFormat('d/m/Y'),
-        // The shared date tuners reused as-is, plus the two time tuners DatePicker has no
-        // equivalent for.
         'nodes/date-time-picker.json' => fn (): Component => DateTimePicker::make('appointment')
             ->label('Appointment')
             ->placeholder('Select a date and time')
@@ -395,8 +388,6 @@ function fixtureBuilders(): array
             // divergent choice; the derived format emits no prop, which the bare-field tests
             // cover.
             ->format('Y-m-d\TH:i'),
-        // The time-only leaf, carrying none of DatePicker's date tuners (no native flag, no
-        // min/max date, no display format, no caption layout).
         'nodes/time-picker.json' => fn (): Component => TimePicker::make('slot')
             ->label('Time slot')
             ->placeholder('Select a time')
@@ -424,10 +415,9 @@ function fixtureBuilders(): array
         'nodes/morph-to-select.json' => fn (): Component => Form::make('/tasks')
             ->reactive('/tasks/_oriel/reactive')
             ->schema([
-                // The enclosing reactive form is not decoration: the type
-                // selector is live() and the key selector's options are a
-                // closure over it, so this field only means anything inside
-                // one. Serializing it outside a reactive form throws by name.
+                // The enclosing reactive form is not decoration: the type selector is live()
+                // and the key selector's options are a closure over it. Serializing it outside
+                // a reactive form throws by name.
                 MorphToSelect::make('assignable')
                     ->label('Assigned to')
                     ->types([
@@ -451,8 +441,7 @@ function fixtureBuilders(): array
             ->multiple()
             ->columns(3)
             ->default(['email']),
-        // The three layout members together: across each row, every button its track's width, and
-        // the large size. Each travels only off its default.
+        // The three layout members together; each travels only off its default.
         'nodes/toggle-buttons-sizing.json' => fn (): Component => ToggleButtons::make('priority')
             ->label('Priority')
             ->options(['low' => 'Low', 'normal' => 'Normal', 'high' => 'High', 'urgent' => 'Urgent'])
@@ -486,7 +475,6 @@ function fixtureBuilders(): array
             ->reorderable()
             ->default(['role' => 'admin']),
 
-        // The field tuner breadth: one additive fixture per tuned surface.
         'nodes/text-input-affixes.json' => fn (): Component => TextInput::make('budget')
             ->label('Budget')
             ->prefix('$')
@@ -712,9 +700,9 @@ function fixtureBuilders(): array
                     ->visible(fn (Get $get): bool => $get('method') === 'express'),
             ])
             ->reactive('/orders/_oriel/reactive'),
-        // A nested modal whose field reads its parent (ADR-0113): `readsParent` is the wire
-        // addition, so the renderer re-evaluates it as it opens, carrying the chain. The page's
-        // first paint has no parent, so the default falls back to its literal.
+        // A nested modal whose field reads its parent: `readsParent` is the wire addition, so
+        // the renderer re-evaluates it as it opens, carrying the chain. The page's first paint
+        // has no parent, so the default falls back to its literal.
         'nodes/action-modal-reads-parent.json' => fn (): Component => Action::make('Generate reference')
             ->key('generate-reference')
             ->action('/invoices/reference')
@@ -725,7 +713,7 @@ function fixtureBuilders(): array
             ])
             ->reactive('/invoices/_oriel/reactive'),
         // A nested action whose mountUsing() judges its parent opens only on its mount pass's
-        // answer (ADR-0114).
+        // answer.
         'nodes/action-modal-opens-after-mount.json' => fn (): Component => Action::make('Assign owner')
             ->key('assign-owner')
             ->action('/invoices/assign')
@@ -736,8 +724,8 @@ function fixtureBuilders(): array
                 TextInput::make('owner')->label('Owner'),
             ])
             ->reactive('/invoices/_oriel/reactive'),
-        // A confirmation or a content modal mounts too (ADR-0114 amendment): the same flag and
-        // endpoint, and no form to seed.
+        // A confirmation or a content modal mounts too: the same flag and endpoint, and no form
+        // to seed.
         'nodes/action-confirm-opens-after-mount.json' => fn (): Component => Action::make('Archive plan')
             ->key('archive-plan')
             ->action('/plans/archive')
@@ -753,8 +741,8 @@ function fixtureBuilders(): array
                 $parentAction?->getValidatedData();
             })
             ->reactive('/plans/_oriel/reactive'),
-        // v5's arguments (ADR-0117): the node carries them sealed to its key, an HMAC under the app
-        // key, which the renderer posts back on the action's own request. The key is fixed here so
+        // v5's arguments: the node carries them sealed to its key, an HMAC under the app key,
+        // which the renderer posts back on the action's own request. The key is fixed here so
         // the seal is too.
         'nodes/action-arguments.json' => function (): Component {
             config()->set('app.key', 'base64:'.base64_encode(str_repeat('o', 32)));
@@ -772,9 +760,10 @@ function fixtureBuilders(): array
 
             return $create->extraModalFooterActions([$create->makeModalSubmitAction('createAnother', arguments: ['another' => true])->keepOpen()]);
         },
-        // A content modal with no form in a table row's modal whose mount reads the row: withheld
-        // whole, its content drawn on its mount pass, `record` naming the row there and `formless`
-        // telling it from a withheld form, which carries a record and no fields too (ADR-0116).
+        // A content modal with no form in a table row's modal whose mount reads the row:
+        // withheld whole, its content drawn on its mount pass, `record` naming the row there
+        // and `formless` telling it from a withheld form, which carries a record and no fields
+        // too.
         'nodes/action-modal-content-names-row.json' => fn (): Component => Action::make('Peek')
             ->key('peek')
             ->modalContent([Text::make('What the row holds.')])
@@ -794,9 +783,9 @@ function fixtureBuilders(): array
             ->importer(ParityMemberImporter::class)
             ->action('/members/import/import')
             ->reactive('/members/_oriel/reactive'),
-        // The actions residue, member 3: a table drawn in a table row's modal names that outer row
-        // as its own `record`, the placeholder the outer row's substitution already fills, and the
-        // renderer hands it to each of its rows' actions that names its row. Pre-flagged.
+        // A table drawn in a table row's modal names that outer row as its own `record`, the
+        // placeholder the outer row's substitution already fills, and the renderer hands it to
+        // each of its rows' actions that names its row.
         'nodes/action-modal-table-names-row.json' => fn (): Component => rowModalTableFixture(),
         // A row action whose modal reads $record: the table serializes it once for every row, so
         // its fields are withheld and `record` carries the row placeholder the renderer fills.
@@ -905,7 +894,7 @@ function fixtureBuilders(): array
 
             return $field;
         },
-        // v5's extraItemActions(): declared once and drawn in every item, beside the item's rows.
+        // extraItemActions(): declared once and drawn in every item, beside the item's rows.
         'nodes/repeater-item-actions.json' => function (): Component {
             $field = Repeater::make('members')
                 ->label('Members')
@@ -1159,8 +1148,6 @@ function fixtureBuilders(): array
         ])
             ->label('Location')
             ->columns(3),
-        // The group's chrome: an inline label, a responsive grid, two of the ten positions and the
-        // wrapper's raw attributes.
         'nodes/fused-group-chrome.json' => fn (): Component => FusedGroup::make([
             DatePicker::make('from')->label('From'),
             DatePicker::make('to')->label('To'),
@@ -1395,9 +1382,9 @@ function fixtureBuilders(): array
             ->align('between')
             ->verticalAlignment('center'),
         // The component hatch's canonical serialization. Oriel owns this fixture although
-        // applications own their types, because the holder is Oriel's class and its output shape
-        // is the contract the docs promise. Nothing here is special to the hatch: it is the
-        // ordinary {type, props, children} node, which is the point.
+        // applications own their types, because the holder is Oriel's class and its output
+        // shape is the contract the docs promise. Nothing here is special to the hatch: it is
+        // the ordinary {type, props, children} node.
         'nodes/custom.json' => fn (): Component => Custom::make('acme:stat-card')
             ->prop('label', 'Revenue')
             ->prop('value', '$1,240')
@@ -1468,8 +1455,6 @@ function fixtureBuilders(): array
         // filled with its table loaded, each row carrying the label a pick writes back.
         'nodes/select-modal-table.json' => fn (): Component => modalTableSelectFixture(filled: false),
         'nodes/select-modal-table-filled.json' => fn (): Component => modalTableSelectFixture(filled: true),
-        // Multiple: a list value labelled on the server, badged by default, its table capped at
-        // maxItems().
         'nodes/select-modal-table-multiple.json' => fn (): Component => modalTableSelectMultipleFixture(),
         // A BelongsToMany's records as the options, ordered by title, each described from its
         // record, flowing across rows rather than v5's default down columns.
@@ -1666,8 +1651,7 @@ function fixtureBuilders(): array
             ->label('Start')
             ->native(false)
             ->extraTriggerAttributes(['data-testid' => 'open-calendar']),
-        // The five regions as named slots, each holding ordinary nodes, the toolbar's end the trial consumer's
-        // Export and Broadcast.
+        // The five regions as named slots, each holding ordinary nodes.
         'nodes/table-regions.json' => fn (): Component => Table::make('regions')
             ->columns([TextColumn::make('name')->label('Member')])
             ->toolbarStart([Badge::make('Season 2026')])
@@ -1915,8 +1899,8 @@ function fixtureBuilders(): array
             ->label('Body')
             ->mergeTags(['name' => 'Full name', 'today' => "Today's date"])
             ->activePanel('mergeTags'),
-        // The tail's settings together (ADR-0128): the tools, a palette with a custom shade pair,
-        // custom colours, resizing, alt editing, the sticky settings and an uploading line. A field
+        // The tail's settings together: the tools, a palette with a custom shade pair, custom
+        // colours, resizing, alt editing, the sticky settings and an uploading line. A field
         // that merely attaches ships none of it, which nodes/rich-editor-attachments.json pins.
         'nodes/rich-editor-tail.json' => fn (): Component => RichEditor::make('body')
             ->label('Body')
@@ -2213,9 +2197,9 @@ function fixtureBuilders(): array
         ),
         // The region placeholder in situ. The fixture pins the node a page serializes where a
         // region's content belongs; the content itself travels in the sibling `regions` prop,
-        // outside every envelope (see fixtures/README.md). The declared name goes to
-        // Envelope::make() as Page passes it, so the placement guard runs too: drop 'tasks' from
-        // that list and this fixture stops building.
+        // outside every envelope. The declared name goes to Envelope::make() as Page passes it,
+        // so the placement guard runs too: drop 'tasks' from that list and this fixture stops
+        // building.
         'pages/page-with-region.json' => fn (): Envelope => Envelope::make(
             Stack::make()
                 ->gap(6)
@@ -2293,11 +2277,6 @@ function fixtureBuilders(): array
     ];
 }
 
-/**
- * The unnamespaced half of the nested-tables fixture: an ordinary table that never calls
- * queryStringIdentifier(). Records-based, because a fixture pins the wire and must serialize
- * without a request; the request-reading half of namespacing is unit-tested in TableIdentityTest.
- */
 function fileUploadPanelForm(): Form
 {
     return Form::make('/oriel-gallery')->schema([
@@ -2338,6 +2317,11 @@ function fileUploadEditorForm(): Form
     ]);
 }
 
+/**
+ * The unnamespaced half of the nested-tables fixture: an ordinary table that never calls
+ * queryStringIdentifier(). Records-based, because a fixture pins the wire and must serialize
+ * without a request; the request-reading half of namespacing is unit-tested in TableIdentityTest.
+ */
 function parentProjectsTable(): Table
 {
     return Table::make('projects')
@@ -2367,11 +2351,12 @@ function nestedTasksTable(): Table
 }
 
 /**
- * The colour swatch column. `hex` carries a per-record alt() and copyable(), `accent` neither, so
- * the fixture pins the named and default-named swatch plus the clipboard chrome gate.
+ * The colour swatch column. `hex` carries a per-record alt() and copyable(), `accent`
+ * neither, so the fixture pins the named and default-named swatch plus the clipboard chrome
+ * gate.
  *
- * The accent values are chosen: #ffffff is invisible on a light table and #0a0a0a in dark unless
- * the renderer draws its ring, so this is also the fixture the visual review reads.
+ * The accent values are chosen: #ffffff is invisible on a light table and #0a0a0a in dark
+ * unless the renderer draws its ring.
  */
 function paletteTable(): Table
 {
@@ -2437,14 +2422,14 @@ function summarizedProjectsTable(): Table
 }
 
 /**
- * Columns-layout mode, the second table rendering mode. One fixture carries the whole container
- * contract because the contract is the composition: a Split that reflows at a breakpoint, a Stack
- * inside it with its own rhythm and alignment, a sibling Stack opting out of grow() so the
- * timestamp block keeps its width, a Grid, and a collapsible Panel.
+ * Columns-layout mode. One fixture carries the whole container contract because the contract
+ * is the composition: a Split that reflows at a breakpoint, a Stack inside it with its own
+ * rhythm and alignment, a sibling Stack opting out of grow() so the timestamp block keeps its
+ * width, a Grid, and a collapsible Panel.
  *
- * It also pins interplays a flat fixture cannot show: a dot-path key resolving inside a container,
- * a structured cell inside a container, and a recordUrl whose anchor must descend past the image
- * to the first eligible text child.
+ * It also pins interplays a flat fixture cannot show: a dot-path key resolving inside a
+ * container, a structured cell inside a container, and a recordUrl whose anchor must descend
+ * past the image to the first eligible text child.
  */
 function layoutColumnsInboxTable(): Table
 {
@@ -2495,8 +2480,8 @@ function layoutColumnsInboxTable(): Table
 }
 
 /**
- * The responsive headed table (ADR-0126): a compact code that only a phone needs, a name that is
- * always there, and three columns that arrive at sm, md and lg. A column that leaves and one that
+ * The responsive headed table: a compact code that only a phone needs, a name that is always
+ * there, and three columns that arrive at sm, md and lg. A column that leaves and one that
  * arrives ride the same two keys, and the table says once that it stacks.
  */
 function responsiveMembersTable(): Table
@@ -2517,10 +2502,6 @@ function responsiveMembersTable(): Table
         ]);
 }
 
-/**
- * Two column groups beside an ungrouped column: the leaf list stays flat and the groups ride beside
- * it, one carrying alignment and a raw header bag, the other a viewport flag and a wrapping heading.
- */
 function columnGroupsOrdersTable(): Table
 {
     return Table::make('grouped-orders')
@@ -2973,8 +2954,8 @@ function chromedActionGroup(): ActionGroup
 }
 
 /**
- * buttonGroup() (ADR-0148): the actions drawn inline as one segmented run, named by the group's
- * label, with a labelled nested group as its own menu trigger inside the run.
+ * buttonGroup(): the actions drawn inline as one segmented run, named by the group's label,
+ * with a labelled nested group as its own menu trigger inside the run.
  */
 function buttonGroupActionGroup(): ActionGroup
 {
