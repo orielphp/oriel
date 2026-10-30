@@ -7,8 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 use Closure;
 
 /**
- * A compound field's item count bounds, v5's CanLimitItemsLength ("items" on a Repeater, "blocks"
- * on a Builder).
+ * A compound field's item count bounds ("items" on a Repeater, "blocks" on a Builder).
  */
 trait CanLimitItemsLength
 {
@@ -44,7 +43,7 @@ trait CanLimitItemsLength
 
     /**
      * An item owner's key is an array, bounded by minItems()/maxItems() where declared. A closure's
-     * count is compiled here too: validation is where it holds (ADR-0112 D5).
+     * count is compiled here too: validation is where it holds.
      *
      * @return list<string>
      */

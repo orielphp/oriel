@@ -13,9 +13,9 @@ use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
 /**
- * The value is always an ISO Y-m-d string. Native input by default; native(false) elects the
- * vendored calendar. No format(), where v5's DatePicker inherits one: a date-only field has one
- * legal storage shape, and presentation is displayFormat()'s job.
+ * The value is always an ISO Y-m-d string. Native input by default; native(false) selects the
+ * vendored calendar. No format(): a date-only field has one legal storage shape, and
+ * presentation is displayFormat()'s job.
  */
 final class DatePicker extends Field
 {
@@ -27,7 +27,6 @@ final class DatePicker extends Field
     use HasPlaceholder;
     use HasTriggerAttributes;
 
-    /** Always an ISO Y-m-d string. */
     public function storageFormat(): string
     {
         return 'Y-m-d';

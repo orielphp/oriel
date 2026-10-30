@@ -15,8 +15,7 @@ use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 /**
  * A time-only value with no date or timezone, in the HasStorageFormat contract: `H:i:s` by
  * default, `H:i` under seconds(false), as in v5. The native `<input type="time">` is the default
- * rendering, as in v5. None of DatePicker's date tuners: they mean nothing without a date (v5's
- * TimePicker inherits them dead).
+ * rendering, as in v5. None of DatePicker's date tuners: they mean nothing without a date.
  */
 final class TimePicker extends Field
 {
@@ -58,7 +57,7 @@ final class TimePicker extends Field
     }
 
     /**
-     * v5's two storage formats. `seconds(false)->format('H:i:s')` edits to the minute and stores
+     * The two storage formats. `seconds(false)->format('H:i:s')` edits to the minute and stores
      * `:00` (what a TIME column wants), and pins the contract against a later seconds() change.
      *
      * @return list<string>

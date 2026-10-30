@@ -8,16 +8,16 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * A monetary amount input; v5 can format money but has no capture field. The value is a decimal
- * string in major units (`"1234.50"`): a string so a double never alters it, major units because
- * that is what the reader typed. Nothing is converted on the way in; composition derives
- * `numeric`, `min:0` unless allowNegative(), and `decimal:0,N` for a declared decimalPlaces(). The ISO 4217 code is author
- * configuration, never submitted. Only the code crosses the wire; symbol, separators and precision
- * come from Intl.NumberFormat in the browser.
+ * A monetary amount input. The value is a decimal string in major units (`"1234.50"`): a string
+ * so a double never alters it, major units because that is what the reader typed. Nothing is
+ * converted on the way in; composition derives `numeric`, `min:0` unless allowNegative(), and
+ * `decimal:0,N` for a declared decimalPlaces(). The ISO 4217 code is author configuration, never
+ * submitted. Only the code crosses the wire; symbol, separators and precision come from
+ * Intl.NumberFormat in the browser.
  */
 final class Currency extends Field
 {
-    /** v5's money() default. */
+    /** The default currency, as in v5. */
     private const string DEFAULT_CURRENCY = 'USD';
 
     /** Omitted at USD. */
@@ -70,7 +70,6 @@ final class Currency extends Field
         return $this->propUnlessResolved('default', is_string($default) || $default instanceof Closure ? $default : self::normalizeAmount($default), '');
     }
 
-    /** Fill: normalized to the decimal string. */
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value) || is_int($value) || is_float($value)) {

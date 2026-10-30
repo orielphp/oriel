@@ -22,9 +22,9 @@ use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\Width;
 
 /**
- * v5's ModalTableSelect: a select whose value is picked from a Table in the field's own slide-over.
- * It serializes as a `select` node carrying its select action in a slot, the action's modal
- * holding the table, so the renderer composes Select, the modal and Table rather than a new type.
+ * A select whose value is picked from a Table in the field's own slide-over. It serializes as a
+ * `select` node carrying its select action in a slot, the action's modal holding the table, so
+ * the renderer composes Select, the modal and Table rather than a new type.
  */
 final class ModalTableSelect extends Field implements CanSaveThroughRelationship
 {
@@ -68,7 +68,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
 
     private ?Table $table = null;
 
-    /** A list of records, v5's multiple(): the table caps at maxItems(), and badges by default. */
+    /** A list of records: the table caps at maxItems(), and badges by default. */
     public function multiple(bool|Closure $condition = true): static
     {
         $this->isMultiple = $condition;
@@ -81,7 +81,6 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         return $this->evaluate($this->isMultiple) === true;
     }
 
-    /** Under multiple(): the fewest records the value may hold. */
     public function minItems(int|Closure|null $count): static
     {
         $this->minItems = $count;
@@ -109,7 +108,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * v5's signature. The name defaults to the field's; the title attribute may be omitted when
+     * The name defaults to the field's; the title attribute may be omitted when
      * getOptionLabelFromRecordUsing() labels the record.
      */
     public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null): static
@@ -124,8 +123,8 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * A class with a static `configure(Table $table): Table`, v5's contract, often the resource's own
-     * table class so the list and the picker share one declaration.
+     * A class with a static `configure(Table $table): Table`, often the resource's own table class
+     * so the list and the picker share one declaration.
      */
     public function tableConfiguration(string|Closure $tableConfiguration): static
     {
@@ -147,7 +146,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
-    /** Receives the "Select" action by `$action`, as v5's selectAction(). */
+    /** Receives the "Select" action by `$action`, as in v5. */
     public function selectAction(?Closure $callback): static
     {
         $this->modifySelectActionUsing = $callback;
@@ -184,7 +183,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
-    /** v5's default: badges under multiple(), plain text otherwise. */
+    /** Defaults to badges under multiple(), as in v5, plain text otherwise. */
     public function badge(bool|Closure|null $condition = true): static
     {
         $this->hasBadge = $condition;
@@ -309,7 +308,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             ->modalCancelActionLabel($this->chrome('actions.confirm_cancel'));
     }
 
-    /** The picker's table: the configuration applied, then v5's TableSelect overrides. */
+    /** The picker's table: the configuration applied, then the picker's own overrides. */
     public function getTable(): Table
     {
         if ($this->table !== null) {
@@ -343,7 +342,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         if ($relation !== null) {
             $table->query($this->withoutRelatedRecords($this->baseQuery()));
 
-            // A BelongsTo to a custom owner key picks that key; v5 writes the primary key instead.
+            // A BelongsTo to a custom owner key picks that key, not the primary key.
             if ($this->keyColumn() !== $relation->getRelated()->getKeyName()) {
                 $table->recordKey($this->keyColumn(), $this->qualifiedKeyColumn());
             }
@@ -513,7 +512,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
 
     /**
      * A member only a multiple picker reads is refused on a single one rather than ignored, as is
-     * ignoreRelatedRecords() on anything but a BelongsToMany, where v5 ignores it.
+     * ignoreRelatedRecords() on anything but a BelongsToMany.
      */
     private function assertMultipleMembersAreDeclaredWithMultiple(): void
     {
@@ -608,7 +607,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         return $this->baseQuery()->qualifyColumn($this->keyColumn());
     }
 
-    /** v5's label: the authored one, else the relationship's name as words. */
+    /** The authored label, else the relationship's name as words, as in v5. */
     private function headingLabel(): string
     {
         $label = $this->evaluate($this->propValue('label'), $this->evaluationBag());

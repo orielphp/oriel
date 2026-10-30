@@ -15,10 +15,10 @@ use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * The recursive rule-tree editor, v5's RuleBuilder. Its own node type rather than a nested Builder
- * as in v5: Builder refuses nesting, and owning the node drops v5's `data` wrapper and the
- * repeater level inside an `or`. A rule tree is filter state (query string, no error bag), not
- * form state, so it is not an OwnsSubtreeState field.
+ * The recursive rule-tree editor. Its own node type rather than a nested Builder: Builder refuses
+ * nesting, and owning the node drops the `data` wrapper and the repeater level inside an `or`. A
+ * rule tree is filter state (query string, no error bag), not form state, so it is not an
+ * OwnsSubtreeState field.
  */
 final class RuleBuilder extends Field implements ParsesFilterState
 {
@@ -69,8 +69,8 @@ final class RuleBuilder extends Field implements ParsesFilterState
     }
 
     /**
-     * v5's maxRules(), bounded by default here where v5 leaves it null (see RuleTree). A closure
-     * resolves wherever the bound is read, the parse included.
+     * Bounded by default (see RuleTree). A closure resolves wherever the bound is read, the parse
+     * included.
      */
     public function maxRules(int|Closure $count): static
     {
@@ -79,7 +79,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
         return $this;
     }
 
-    /** v5's maxNestingDepth(). The root AND list is level 1, so 1 forbids OR groups. */
+    /** The root AND list is level 1, so 1 forbids OR groups. */
     public function maxNestingDepth(int|Closure $depth): static
     {
         $this->maxNestingDepth = $depth instanceof Closure ? $depth : self::nestingDepth($depth);
@@ -116,8 +116,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
     }
 
     /**
-     * v5's constraintPickerColumns(). The width lives here too, because this node serializes it
-     * (v5 keeps it on its Builder).
+     * The width lives here too, because this node serializes it.
      *
      * @param  int|array<string, int|null>|Closure  $columns
      */
@@ -128,7 +127,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
         return $this;
     }
 
-    /** The Width enum, where v5 takes a bare string, so an unknown token fails where it is written. */
+    /** The Width enum, so an unknown token fails where it is written. */
     public function constraintPickerWidth(Width|Closure $width): static
     {
         $this->constraintPickerWidth = $width;

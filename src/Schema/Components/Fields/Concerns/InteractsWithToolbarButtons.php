@@ -8,9 +8,9 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * The toolbar surface both editors share, v5's InteractsWithToolbarButtons. The using class
- * supplies its vocabulary, default groups and error noun. An unknown button is refused, where v5
- * logs and drops it; a modification against a closure toolbar is refused as in v5.
+ * The toolbar surface both editors share. The using class supplies its vocabulary, default
+ * groups and error noun. An unknown button is refused rather than dropped; a modification
+ * against a closure toolbar is refused, as in v5.
  */
 trait InteractsWithToolbarButtons
 {
@@ -26,7 +26,7 @@ trait InteractsWithToolbarButtons
     private array $enabledToolbarButtons = [];
 
     /**
-     * v5's grouped list of lists: the grouping draws the separators, so it travels.
+     * A grouped list of lists, as in v5: the grouping draws the separators, so it travels.
      *
      * @param  list<list<string>>|Closure|null  $buttons
      */
@@ -51,8 +51,6 @@ trait InteractsWithToolbarButtons
     }
 
     /**
-     * Removes buttons from the current set.
-     *
      * @param  list<string>  $buttons
      */
     public function disableToolbarButtons(array $buttons = []): static
@@ -66,8 +64,6 @@ trait InteractsWithToolbarButtons
     }
 
     /**
-     * Restores buttons a disable call removed.
-     *
      * @param  list<string>  $buttons
      */
     public function enableToolbarButtons(array $buttons = []): static
@@ -92,7 +88,7 @@ trait InteractsWithToolbarButtons
     }
 
     /**
-     * v5's order: the declared or default set, then disableAll, removals, restorations. Emptied
+     * Order, as in v5: the declared or default set, then disableAll, removals, restorations. Emptied
      * groups collapse so no separator draws around nothing.
      *
      * @return list<list<string>>
@@ -221,13 +217,10 @@ trait InteractsWithToolbarButtons
     abstract protected function toolbarVocabulary(): array;
 
     /**
-     * The toolbar this field ships with when the author declares none.
-     *
      * @return list<list<string>>
      */
     abstract protected function defaultToolbarButtons(): array;
 
-    /** The translation key for one button's accessible name. */
     abstract protected function toolbarTranslationKey(string $button): string;
 
     /** How an error message names this field ("markdown editor", "rich editor"). */

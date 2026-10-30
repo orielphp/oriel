@@ -10,7 +10,7 @@ use Illuminate\Translation\PotentiallyTranslatedString;
 
 /**
  * A value a stepped slider lands on: the minimum plus whole steps, or the maximum where noUiSlider
- * reaches it. Used only where v5's `multiple_of`, counting from zero, would refuse a value the
+ * reaches it. Used only where `multiple_of`, counting from zero, would refuse a value the
  * slider produces.
  */
 final readonly class OnTheTrack implements ValidationRule

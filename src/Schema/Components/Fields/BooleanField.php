@@ -19,7 +19,6 @@ abstract class BooleanField extends Field
         return $this->propUnlessResolved('default', $default, false);
     }
 
-    /** Fill: booleans pass through and a column's 0/1 maps onto them; anything else is ignored. */
     protected function fillDefault(mixed $value): void
     {
         if (is_bool($value)) {

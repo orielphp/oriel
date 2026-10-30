@@ -29,9 +29,8 @@ use Oriel\Oriel\Schema\Support\ReactiveContext;
  * ordinary field nodes named `items.0.title`, so closures, defaults, fill() and async selects work
  * unchanged. A blank template rides a `template` slot so the client can add an item with no round
  * trip. Template fields are named `items.*.title`: the rule key, the Precognition pattern and the
- * blueprint in one string. v5 keys items by uuid because Livewire keeps identity server side; here
- * the client maps a returned index back to the item that held it at submit time. The stored value
- * is the same plain list in both.
+ * blueprint in one string. The client maps a returned index back to the item that held it at
+ * submit time. The stored value is a plain list.
  */
 final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterState
 {
@@ -67,10 +66,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     /** @var array<string, Model> each related record by its key, for its item's closures */
     private array $itemRecords = [];
 
-    /**
-     * Separate from $itemSchema so simple() and schema() can each refuse the other (v5 lets them
-     * silently desync).
-     */
+    /** Separate from $itemSchema so simple() and schema() can each refuse the other. */
     private ?Field $simpleField = null;
 
     /**
@@ -111,8 +107,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     /**
      * One field repeated as a flat list of bare values (`["a", "b"]`), so the rules are `items`
      * and `items.*`. Nodes are named `items.0` and the template `items.*`; the field's own name
-     * never reaches the wire. The field needs a label: it renders visually hidden, as in v5, but
-     * stays each row's accessible name (v5 drops it).
+     * never reaches the wire. The field needs a label: it renders visually hidden, as in v5, but stays
+     * each row's accessible name.
      */
     public function simple(Field $field): static
     {
@@ -138,9 +134,9 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     }
 
     /**
-     * v5's table(): items as rows under column headings. Columns pair with the item schema by
-     * position; a Hidden field takes no column and is always emitted (v5 drops it once the columns
-     * run out). Presentation only: children, template and payload are unchanged.
+     * Items as rows under column headings. Columns pair with the item schema by position; a Hidden
+     * field takes no column and is always emitted. Presentation only: children, template and
+     * payload are unchanged.
      *
      * @param  array<TableColumn>|Closure|null  $columns
      */
@@ -162,7 +158,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     }
 
     /**
-     * v5's default of 1. Never on the wire: the server has already expanded that many items. A
+     * Defaults to 1, as in v5. Never on the wire: the server has already expanded that many items. A
      * closure resolves at serialization.
      */
     public function defaultItems(int|Closure $count): static
@@ -192,9 +188,9 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
     /**
      * A heading per item, resolved against that item's row. The closure receives `state` and
-     * `index` (null for the template), as in v5. A null result carries no label and the renderer
-     * shows a positional fallback. It resolves against the state the server knew, so unlike v5
-     * with live() it does not follow typing.
+     * `index` (null for the template), as in v5. A null result carries no label and the renderer shows
+     * a positional fallback. It resolves against the state the server knew, so it does not follow
+     * typing.
      */
     public function itemLabel(string|Closure|null $label): static
     {
@@ -246,8 +242,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
     /**
      * Fills from related records, each item carrying its record key. Each record contributes its
-     * whole attribute set, as in v5, but only declared fields are bound, and submitted rows are
-     * built from the nodes. The relation's order is used as given: the app orders it.
+     * whole attribute set, as in v5, but only declared fields are bound, and submitted rows are built
+     * from the nodes. The relation's order is used as given: the app orders it.
      *
      * @param  iterable<int|string, Model>  $records
      */
@@ -444,7 +440,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         $this->guardItemHeaders(['extraItemActions()' => $this->hasExtraItemActions() && $this->simpleField === null && $tableColumns === []]);
         $this->slot('item-actions', $this->itemActionsDrawn());
 
-        // v5's relationship() turns reorder off and orderColumn() back on; a header-less item has
+        // As v5 does, relationship() turns reorder off and orderColumn() back on; a header-less item has
         // nowhere to draw it.
         $props = $this->resolveItemControls(
             $props,
@@ -491,7 +487,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     /**
      * One simple() item: the declared field cloned under the bare path `items.0` (the template's
      * `items.*`), given the row's value when filled. A blank row is not filled, so the field's
-     * default applies (v5 is inconsistent here between Add and defaultItems()).
+     * default applies.
      */
     private function simpleItemFor(Field $source, string $index, mixed $value, bool $filled): RepeaterItem
     {
@@ -507,9 +503,9 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     }
 
     /**
-     * Refuses levers neither simple nor table mode can draw (v5 renders nothing for them) when
-     * plainly declared, and folds them off the wire when a closure turned them on. The reorder,
-     * duplicate, add and delete flags stay legal.
+     * Refuses levers neither simple nor table mode can draw when plainly declared, and folds them
+     * off the wire when a closure turned them on. The reorder, duplicate, add and delete flags stay
+     * legal.
      *
      * @param  array<string, mixed>  $props
      * @return array<string, mixed>
@@ -552,8 +548,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     }
 
     /**
-     * Two guards v5 lacks. simple() with relationship(): a bare value has nowhere for a record key
-     * to ride. A declared reorder without an order column: nothing would persist the order.
+     * Two guards. simple() with relationship(): a bare value has nowhere for a record key to ride.
+     * A declared reorder without an order column: nothing would persist the order.
      */
     private function guardRelationshipLegality(): void
     {
@@ -589,8 +585,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     }
 
     /**
-     * Throws when the column count and the non-Hidden schema count differ, where v5 silently
-     * discards the extra components.
+     * Throws when the column count and the non-Hidden schema count differ.
      *
      * @return list<array<string, mixed>>
      */
@@ -660,7 +655,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
         $this->bindItemFields($components, $prefix, $row);
 
-        // An item of a relationship is its own record, as v5 gives each item its model.
+        // An item of a relationship is its own record, as in v5.
         $record = is_scalar($recordKey) ? ($this->itemRecords[(string) $recordKey] ?? null) : null;
 
         if ($record !== null) {

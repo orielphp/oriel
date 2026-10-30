@@ -29,9 +29,8 @@ use Oriel\Oriel\Schema\Components\Fields\Rules\InQuery;
 use Oriel\Oriel\Schema\Support\GroupedScope;
 
 /**
- * The relationship lifecycle Select, CheckboxList and ModalTableSelect share: v5's fill and save
- * for each relation type, and one query that labels, validates and bounds every write. v5 repeats
- * it per component; here it is written once.
+ * The relationship lifecycle Select, CheckboxList and ModalTableSelect share: fill and save for
+ * each relation type, and one query that labels, validates and bounds every write.
  *
  * modifyQueryUsing is applied as a global scope, which Eloquent groups apart from the key and
  * parent constraints, so an orWhere in it narrows nothing it should not and widens nothing.
@@ -49,7 +48,6 @@ trait InteractsWithRelationship
     /** @var class-string<Model>|null */
     private ?string $modelClass = null;
 
-    /** Whether the value is a list of records rather than one. */
     abstract protected function holdsManyRecords(): bool;
 
     /** Labels the records the field offers and holds, where a title attribute cannot. */
@@ -132,7 +130,6 @@ trait InteractsWithRelationship
         return $relation !== null;
     }
 
-    /** The value a record holds for this field: a key, or a list of keys. */
     public function stateFromRelationship(Model $record): mixed
     {
         $relation = $this->getRelationship($record);
@@ -151,7 +148,7 @@ trait InteractsWithRelationship
             return $related instanceof Model ? $related->getAttribute($this->keyColumn()) : null;
         }
 
-        // v5 fills a list through modifyQueryUsing, so the field shows only what it may write.
+        // Fills a list through modifyQueryUsing, as v5 does, so the field shows only what it may write.
         $keys = $this->scoped($relation->getQuery()->clone())
             ->pluck($relation->getRelated()->qualifyColumn($this->keyColumn()))
             ->unique()
@@ -163,8 +160,8 @@ trait InteractsWithRelationship
 
     /**
      * Writes the value through the relation, after the record is saved. A BelongsTo named for its
-     * foreign key rode the record's attributes already, and the through relations are read-only,
-     * as in v5. Every key is bounded by the field's query again, whatever validation said.
+     * foreign key rode the record's attributes already, and the through relations are read-only, as in
+     * v5. Every key is bounded by the field's query again, whatever validation said.
      */
     public function saveRelationship(Model $record, mixed $state): void
     {
@@ -187,7 +184,6 @@ trait InteractsWithRelationship
         }
     }
 
-    /** The label of one record, as the field and its options show it. */
     public function optionLabelFromRecord(Model $record): ?string
     {
         if ($this->getOptionLabelFromRecordUsing !== null) {
@@ -202,7 +198,7 @@ trait InteractsWithRelationship
     }
 
     /**
-     * v5's relationship() arguments, shared: the name defaults to the field's, and the title
+     * The shared relationship() arguments: the name defaults to the field's, and the title
      * attribute may be omitted when getOptionLabelFromRecordUsing() labels the record.
      */
     protected function setRelationship(?string $name, ?string $titleAttribute, ?Closure $modifyQueryUsing): void
@@ -418,7 +414,7 @@ trait InteractsWithRelationship
     }
 
     /**
-     * One record, or many, as the field holds. v5 accepts a MorphTo and breaks on it.
+     * One record, or many, as the field holds. A MorphTo is refused.
      *
      * @param  Relation<covariant Model, covariant Model, *>  $relation
      */
@@ -431,7 +427,7 @@ trait InteractsWithRelationship
         }
 
         $many = $relation instanceof HasMany || $relation instanceof MorphMany || $relation instanceof HasManyThrough;
-        // staudenmeir/belongs-to-through's class, which v5 imports but does not require.
+        // Matched by name: staudenmeir/belongs-to-through is an optional package.
         $one = $relation instanceof BelongsTo || $relation instanceof HasOne || $relation instanceof MorphOne || $relation instanceof HasOneThrough || $relation::class === 'Znck\Eloquent\Relations\BelongsToThrough';
 
         if ($this->holdsManyRecords() && $one) {
@@ -452,7 +448,7 @@ trait InteractsWithRelationship
      */
     private function associate(Model $record, BelongsTo $relation, mixed $state): void
     {
-        // v5's guard: a new record whose key something else already set keeps it.
+        // A new record whose key something else already set keeps it, as in v5.
         if ($record->wasRecentlyCreated && filled($record->getAttribute($relation->getForeignKeyName()))) {
             return;
         }
@@ -466,7 +462,7 @@ trait InteractsWithRelationship
     }
 
     /**
-     * v5's order: detach the in-scope records the value dropped, then attach what it added, the
+     * Order, as in v5: detach the in-scope records the value dropped, then attach what it added, the
      * pivot data written on every row kept or added. A record outside the scope is neither
      * detached nor attached, and a trashed one is out of the query and so kept.
      *
@@ -514,8 +510,8 @@ trait InteractsWithRelationship
     }
 
     /**
-     * v5's order: release every in-scope child, then claim the picked ones. A MorphOne or MorphMany
-     * claim writes the morph type too, an Oriel extension: v5 saves neither.
+     * Releases every in-scope child, then claims the picked ones, as in v5. A MorphOne or MorphMany
+     * claim writes the morph type too.
      *
      * @param  HasOneOrMany<Model, Model, *>  $relation
      */

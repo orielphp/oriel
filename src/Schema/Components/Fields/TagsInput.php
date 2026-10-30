@@ -30,7 +30,6 @@ final class TagsInput extends Field
         return $this->propUnlessResolved('default', $default, []);
     }
 
-    /** Fill: only a list fits. */
     protected function fillDefault(mixed $value): void
     {
         if (is_array($value) && array_is_list($value)) {
@@ -49,8 +48,8 @@ final class TagsInput extends Field
     }
 
     /**
-     * Oriel-only: whether the listbox shows every unchosen candidate while the input is empty (the
-     * default) or waits for typing. Only the opt-out crosses the wire.
+     * Whether the listbox shows every unchosen candidate while the input is empty (the default) or
+     * waits for typing. Only the opt-out crosses the wire.
      */
     public function showSuggestionsWhenEmpty(bool|Closure $condition = true): static
     {
@@ -58,9 +57,9 @@ final class TagsInput extends Field
     }
 
     /**
-     * v5's key names as `event.key` reports them (`','`, `' '`, `'Tab'`), used both to commit on
-     * keydown and to split pasted text, as in v5. `separator()` is refused: it stores one
-     * delimited string, and there is no save-time shaping step.
+     * Key names as `event.key` reports them (`','`, `' '`, `'Tab'`), used both to commit on keydown
+     * and to split pasted text, as in v5. `separator()` is refused: it stores one delimited string, and
+     * there is no save-time shaping step.
      *
      * @param  list<string>|Closure  $keys
      */
@@ -82,8 +81,7 @@ final class TagsInput extends Field
     }
 
     /**
-     * Chips default to `secondary` where v5's default to `primary`; `color('primary')` gives v5's
-     * look. Emitted whenever called: no value means "the absent default".
+     * Chips default to `secondary`. Emitted whenever called: no value means "the absent default".
      */
     public function color(string|Closure $color): static
     {

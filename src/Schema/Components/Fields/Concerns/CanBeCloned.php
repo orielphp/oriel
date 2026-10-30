@@ -6,7 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
 
-/** The per-item duplicate control, v5's CanBeCloned. */
+/** The per-item duplicate control. */
 trait CanBeCloned
 {
     /** Per block, on a Builder. */

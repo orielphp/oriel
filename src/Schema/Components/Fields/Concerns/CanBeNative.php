@@ -6,10 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
 
-/**
- * v5's CanBeNative. Not part of HasDateTuners: v5 sits the flag on the DateTimePicker base and
- * picks `date`, `datetime-local` or `time` from it, so TimePicker has a native control too.
- */
+/** Not part of HasDateTuners, since TimePicker has a native control too. */
 trait CanBeNative
 {
     /** Omitted at its true default. */

@@ -10,7 +10,7 @@ use InvalidArgumentException;
 /**
  * No rendered control: the value rides, dehydrates and validates like any field, but no wrapper is
  * drawn. Every setter that dresses the field frame (label, helper text, hint, the content slots,
- * the wrapper attributes) is refused, where v5 accepts them and draws nothing.
+ * the wrapper attributes) is refused.
  */
 final class Hidden extends Field
 {
@@ -20,7 +20,6 @@ final class Hidden extends Field
         return $this->propUnlessResolved('default', $default, '');
     }
 
-    /** Fill: any scalar. */
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value) || is_int($value) || is_float($value) || is_bool($value)) {

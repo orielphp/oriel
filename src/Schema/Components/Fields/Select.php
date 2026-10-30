@@ -79,8 +79,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     private ?array $searchColumns = null;
 
     /**
-     * Null means undeclared (v5's default), which differs from an explicit `preload(false)` the
-     * guards can refuse.
+     * Null means undeclared, which differs from an explicit `preload(false)` the guards can refuse.
      */
     private bool|Closure|null $preloaded = null;
 
@@ -105,11 +104,7 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     private string|Closure|null $editOptionModalHeading = null;
 
-    /**
-     * Oriel-only: v5 reaches these only through createOptionAction(fn (Action)), a closure over a
-     * live Action that does not port. One pair serves both option modals, which share one render
-     * path.
-     */
+    /** One pair serves both option modals, which share one render path. */
     private string|Closure|null $optionModalSubmitActionLabel = null;
 
     private Width|Closure|null $optionModalWidth = null;
@@ -156,8 +151,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Array state rendered as chips. Searchable by construction, as v5's isSearchable() ??
-     * isMultiple().
+     * Array state rendered as chips. Searchable by construction, as in v5.
      */
     public function multiple(bool|Closure $condition = true): static
     {
@@ -165,8 +159,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * v5's boolean(): options 1 and 0 labelled from the localized chrome, and v5's `-` placeholder.
-     * Composition derives `boolean` in place of the whitelist, as on Radio.
+     * Options 1 and 0 labelled from the localized chrome, with a `-` placeholder, as in v5. Composition
+     * derives `boolean` in place of the whitelist, as on Radio.
      */
     public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null, string|Closure|null $placeholder = null): static
     {
@@ -180,8 +174,8 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     /**
      * A combobox with a filter input; static options filter client side. An array names the
-     * columns the server-side search ORs across (v5's overload); they shape the options route's
-     * query and never reach the wire. A dot traverses a relation.
+     * columns the server-side search ORs across; they shape the options route's query and never
+     * reach the wire. A dot traverses a relation.
      *
      * @param  bool|array<array-key, string>|Closure  $condition
      */
@@ -230,11 +224,10 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Whether a relationship's options are embedded at serialization, v5's name and default: a
-     * searchable relationship select is lazy unless preload() is called; a non-searchable one
-     * always embeds. preload(false) is a no-op wherever there is nothing to make lazy, as in v5.
-     * Refused: preload() without relationship(), which in v5 re-fetches the rendered list on every
-     * open.
+     * Whether a relationship's options are embedded at serialization: a searchable relationship
+     * select is lazy unless preload() is called; a non-searchable one always embeds. preload(false)
+     * is a no-op wherever there is nothing to make lazy, as in v5. preload() without relationship() is
+     * refused.
      */
     public function preload(bool|Closure $condition = true): static
     {
@@ -263,8 +256,8 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     /**
      * A modal form editing the selected option, in the `edit-option` slot; shown only while
-     * something is selected, as in v5. The renderer GETs editOptionUrl() when it opens and fills
-     * the form from the JSON, so values are read fresh, as v5 reads the record server side.
+     * something is selected, as in v5. The renderer GETs editOptionUrl() when it opens and fills the
+     * form from the JSON, so values are read fresh.
      *
      * @param  list<Component>  $components
      */
@@ -280,8 +273,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * v5's sugar for both forms with one schema. The two urls stay separate: a create posts to a
-     * collection, an edit addresses one record.
+     * Both forms with one schema. The two urls stay separate: a create posts to a collection, an
+     * edit addresses one record.
      *
      * @param  list<Component>  $components
      */
@@ -296,8 +289,7 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     /**
      * The app route the create form submits to: it validates, creates, flashes the pair with
-     * CreatedOption and redirects back. v5 does this in a createOptionUsing() closure inside its
-     * Livewire component, which does not port.
+     * CreatedOption and redirects back.
      */
     public function createOptionUrl(string|Closure $url): static
     {
@@ -307,10 +299,10 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * v5's createOptionUsing(): on a resource form, the resource's create-option route validates
-     * the modal against its fields' rules, asks the related model's `create` policy when the
-     * select has a relationship, and calls this with the validated `$data`. It returns the new
-     * option's key. Without it, a relationship select creates the related record, as in v5.
+     * On a resource form, the resource's create-option route validates the modal against its
+     * fields' rules, asks the related model's `create` policy when the select has a relationship,
+     * and calls this with the validated `$data`. It returns the new option's key. Without it, a
+     * relationship select creates the related record, as in v5.
      */
     public function createOptionUsing(?Closure $callback): static
     {
@@ -399,7 +391,6 @@ final class Select extends Field implements CanSaveThroughRelationship
         return is_scalar($label) ? (string) $label : (string) $key;
     }
 
-    /** v5's only chrome setter for this modal; the two beside it are Oriel's own. */
     public function createOptionModalHeading(string|Closure $heading): static
     {
         $this->createOptionModalHeading = $heading;
@@ -409,7 +400,7 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     /**
      * Replaces the localized default ("Create", or "Save" on the edit modal). One setter for both
-     * modals, which render through one path; v5 has neither.
+     * modals, which render through one path.
      */
     public function optionModalSubmitActionLabel(string|Closure $label): static
     {
@@ -428,8 +419,7 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     /**
      * One route with `{key}` for the selected value: the renderer GETs it to fill the edit form
-     * and submits to it. v5's updateOptionUsing() is a closure inside its Livewire component,
-     * which does not port.
+     * and submits to it.
      */
     public function editOptionUrl(string|Closure $url): static
     {
@@ -438,10 +428,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
-    /**
-     * v5's only chrome setter for this modal. The submit label defaults to `Save`, as v5 hardcodes
-     * it.
-     */
+    /** The submit label defaults to `Save`, as in v5. */
     public function editOptionModalHeading(string|Closure $heading): static
     {
         $this->editOptionModalHeading = $heading;
@@ -449,15 +436,14 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
-    /** v5's default of 1000; omitted at the default. */
+    /** Omitted at v5's default of 1000. */
     public function searchDebounce(int|Closure $debounce): static
     {
         return $this->propUnlessResolved('searchDebounce', $debounce, 1000);
     }
 
     /**
-     * v5's default of 50. Server side only; an app-owned optionsUrl endpoint enforces its own
-     * limit.
+     * Defaults to v5's 50. Server side only; an app-owned optionsUrl endpoint enforces its own limit.
      */
     public function optionsLimit(int|Closure $limit): static
     {
@@ -489,9 +475,9 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Query parameters appended to the serialized optionsUrl, resolved with the form's state, so
-     * a search can carry what the reader chose elsewhere (MorphToSelect's type). Null drops the
-     * url, leaving the embedded options. Not v5's: v5 reads the state on the live component.
+     * Query parameters appended to the serialized optionsUrl, resolved with the form's state, so a
+     * search can carry what the reader chose elsewhere (MorphToSelect's type). Null drops the url,
+     * leaving the embedded options.
      *
      * @internal
      */
@@ -522,14 +508,13 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * v5's relationship(): options from an Eloquent relation, modifyQueryUsing applied and capped
-     * at optionsLimit, the value filled from the relation and saved back through it, and every
-     * value validated against the same query. The name defaults to the field's; the title
-     * attribute may be omitted when getOptionLabelFromRecordUsing() labels the record.
-     * `ignoreRecord` leaves the form's own record out, for a relation to its own model. Needs
-     * model context: Form::model() on a page (Resource pages call it), or the owning table's model
-     * for action-schema fields. Searchable on a resource schema, the resource options route serves
-     * the search and the field serializes its optionsUrl.
+     * Options from an Eloquent relation, modifyQueryUsing applied and capped at optionsLimit, the
+     * value filled from the relation and saved back through it, and every value validated against
+     * the same query. The name defaults to the field's; the title attribute may be omitted when
+     * getOptionLabelFromRecordUsing() labels the record. `ignoreRecord` leaves the form's own record
+     * out, for a relation to its own model. Needs model context: Form::model() on a page (Resource
+     * pages call it), or the owning table's model for action-schema fields. Searchable on a resource
+     * schema, the resource options route serves the search and the field serializes its optionsUrl.
      */
     public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null, bool $ignoreRecord = false): static
     {
@@ -543,7 +528,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
-    /** v5's names; each resolves into the translations bag over the localized default. */
+    /** Each resolves into the translations bag over the localized default. */
     public function searchPrompt(string|Closure $message): static
     {
         $this->searchPrompt = $message;
@@ -750,7 +735,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         }
     }
 
-    /** v5's gate read the other way up: only searchable-and-not-preloaded fails to embed. */
+    /** Only searchable-and-not-preloaded fails to embed. */
     private function preloadsOptions(bool $searchable): bool
     {
         if (! $searchable) {
@@ -761,8 +746,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * preload() without relationship() is v5's footgun: declared options already ride the node. A
-     * preload that resolves false asks for nothing and is a no-op anywhere.
+     * preload() without relationship() is refused: declared options already ride the node. A preload
+     * that resolves false asks for nothing and is a no-op anywhere.
      */
     private function guardPreload(): void
     {
@@ -774,8 +759,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * The two shapes where declared search columns compile to no SQL: without a relationship (v5
-     * searches nothing) and beside getSearchResultsUsing() (v5 silently prefers the closure).
+     * The two shapes where declared search columns compile to no SQL: without a relationship (nothing
+     * would be searched) and beside getSearchResultsUsing() (the closure would silently win).
      */
     private function guardSearchColumns(): void
     {
@@ -914,7 +899,7 @@ final class Select extends Field implements CanSaveThroughRelationship
             $chrome['submitLabel'] = $this->overriddenChrome($this->optionModalSubmitActionLabel, 'forms.create_option_label');
         }
 
-        // "Create & create another", gated on multiple() as in v5: a single select replaces its
+        // "Create & create another", gated on multiple(), as in v5: a single select replaces its
         // value, so a second create would discard the first.
         if ($multiple) {
             $chrome['createAnotherLabel'] = $this->chrome('forms.create_another_option_label');
@@ -946,8 +931,8 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     /**
      * Shaped like the create chrome so both modals open through one path. The url must carry
-     * `{key}`, or it edits the same record whatever is selected. multiple() is refused: v5 has no
-     * edit affordance there either, but accepts the setter and renders nothing.
+     * `{key}`, or it edits the same record whatever is selected. multiple() is refused: there is no
+     * edit affordance there.
      *
      * @return array<string, mixed>|null
      */
@@ -983,7 +968,7 @@ final class Select extends Field implements CanSaveThroughRelationship
             'url' => $url,
             'label' => $this->chrome('forms.edit_option_label'),
             'heading' => $this->overriddenChrome($this->editOptionModalHeading, 'forms.edit_option_heading'),
-            // The edit modal submits with "Save", as v5 hardcodes it; overridable through the
+            // The edit modal submits with "Save", as in v5; overridable through the shared
             // shared setter.
             'submitLabel' => $this->overriddenChrome($this->optionModalSubmitActionLabel, 'forms.edit_option_submit'),
         ]);
@@ -1051,8 +1036,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * v5's minItems()/maxItems() on a multiple select: `array`, `min:` and `max:` under
-     * composition.
+     * minItems()/maxItems() on a multiple select: `array`, `min:` and `max:` under composition.
      *
      * @return list<mixed>
      */
@@ -1062,8 +1046,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * A relationship select's values must be ones its query returns, as v5 validates them through
-     * its label query.
+     * A relationship select's values must be ones its query returns, as in v5.
      *
      * @return list<mixed>
      */
@@ -1084,8 +1067,9 @@ final class Select extends Field implements CanSaveThroughRelationship
      * For a composite that owns the select (MorphToSelect): the closure, read against the form
      * state each time the select is resolved, returns `[callback, owner description]` to apply to
      * a copy of the select, or null for none. The callback may not change visibility, the disabled
-     * state or dehydration, which the route and the save read from the declared select. The declared select is never touched, so a callback for one state
-     * leaves nothing behind for the next.
+     * state or dehydration, which the route and the save read from the declared select. The
+     * declared select is never touched, so a callback for one state leaves nothing behind for the
+     * next.
      *
      * @internal
      */

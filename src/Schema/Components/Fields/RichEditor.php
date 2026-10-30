@@ -14,10 +14,10 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\HasFileAttachments;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
 
 /**
- * The state is an HTML string, v5's default, so this is a TextField and the server needs no
- * document model (which would pull in tiptap-php and a Node process). The client emits getHTML();
- * the server stores it verbatim; RichContentRenderer sanitizes on the read side. The widget is
- * Tiptap, an optional peer behind a dynamic import (a rule-2 exception; about 180 KB gzipped).
+ * The state is an HTML string, so this is a TextField and the server needs no document model
+ * (which would pull in tiptap-php and a Node process). The client emits getHTML(); the server
+ * stores it verbatim; RichContentRenderer sanitizes on the read side. The widget is Tiptap, an
+ * optional peer behind a dynamic import (a rule-2 exception; about 180 KB gzipped).
  *
  * Merge tags are stored as v5 stores them, `<span data-type="mergeTag" data-id="…"></span>` with
  * no label, and resolve where the content is displayed. A private attachment carries an encrypted
@@ -25,12 +25,11 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
  * `span` carrying its palette name in `data-color`, resolved to a colour where the content is
  * displayed; a resized image carries `width` and `height` attributes, never a style.
  *
- * Not ported, each on a recorded ground (ADR-0128): `json()` storage (a compound state and a
- * document model); `linkProtocols()` (the scheme allow-list is the security boundary); v5's length
- * rules (they count plain text; a FormRequest `max:` here counts HTML); custom blocks with their
- * controls, mentions, and the plugin seam they would have been the consumers of; floating
- * toolbars (the table's is docked); the dropdown toolbar group (v5's is a `role="menu"` with no
- * keyboard model).
+ * Not ported: `json()` storage (a compound state and a document model); `linkProtocols()` (the
+ * scheme allow-list is the security boundary); length rules (v5 counts plain text; a FormRequest
+ * `max:` here counts HTML); custom blocks with their controls, mentions, and the plugin seam they
+ * would have been the consumers of; floating toolbars (the table's is docked); the dropdown
+ * toolbar group (a `role="menu"` with no keyboard model).
  */
 final class RichEditor extends TextField
 {
@@ -38,8 +37,8 @@ final class RichEditor extends TextField
     use InteractsWithToolbarButtons;
 
     /**
-     * v5's defaults plus the tools the extension set provides for free. v5 names that need an
-     * unbuilt node or panel are absent, since an accepted name that drew nothing would be inert.
+     * The defaults plus the tools the extension set provides for free. Names that need an unbuilt
+     * node or panel are absent, since an accepted name that drew nothing would be inert.
      *
      * @var list<string>
      */
@@ -82,8 +81,7 @@ final class RichEditor extends TextField
     private string|Closure|null $stickyOffset = null;
 
     /**
-     * v5's table floating toolbar, not configurable: it travels whole when the toolbar carries
-     * `table`.
+     * The table toolbar, not configurable: it travels whole when the toolbar carries `table`.
      *
      * @var list<string>
      */
@@ -100,8 +98,8 @@ final class RichEditor extends TextField
     }
 
     /**
-     * v5's vocabulary: a list of ids, or ids keyed to the labels the editor shows. Labels are never
-     * stored in the content.
+     * A list of ids, or ids keyed to the labels the editor shows. Labels are never stored in the
+     * content.
      *
      * @param  array<array-key, string>|Closure|null  $tags
      */
@@ -113,7 +111,7 @@ final class RichEditor extends TextField
     }
 
     /**
-     * Tag id to label, as v5 normalizes it: a list entry is its own label.
+     * Tag id to label, as in v5: a list entry is its own label.
      *
      * @return array<string, string>
      */
@@ -128,7 +126,7 @@ final class RichEditor extends TextField
         $normalized = [];
 
         // An integer key is a list entry, so an id made only of digits cannot be declared: PHP
-        // turns the key '123' into 123 and renumbers after it, which no rule can undo. v5 alike.
+        // turns the key '123' into 123 and renumbers after it, which no rule can undo. v5 does the same.
         foreach ($tags as $id => $label) {
             if (! is_string($label) || $label === '') {
                 throw new InvalidArgumentException(sprintf('Every merge tag label on rich editor "%s" must be a non-empty string.', $this->stateKey()));
@@ -141,10 +139,9 @@ final class RichEditor extends TextField
     }
 
     /**
-     * v5's two forms: `TextColor` objects keyed by the name the editor stores, or a colour keyed
-     * to its label (the colour is then its own stored name). Defaults to v5's Tailwind palette.
-     * Every colour and name is checked here, because the display door drops what the belt would
-     * not carry.
+     * Two forms: `TextColor` objects keyed by the name the editor stores, or a colour keyed to its
+     * label (the colour is then its own stored name). Defaults to the Tailwind palette, as in v5. Every
+     * colour and name is checked here, because the display door drops what the belt would not carry.
      *
      * @param  array<array-key, mixed>|Closure|null  $colors
      */
@@ -156,8 +153,6 @@ final class RichEditor extends TextField
     }
 
     /**
-     * The palette the picker offers.
-     *
      * @return array<string, TextColor>
      */
     public function getTextColors(): array
@@ -175,7 +170,7 @@ final class RichEditor extends TextField
         return TextColor::normalize($colors, sprintf('rich editor "%s"', $this->stateKey()));
     }
 
-    /** v5's name: a colour picker beside the palette, whose pick is stored as its own value. */
+    /** A colour picker beside the palette, whose pick is stored as its own value. */
     public function customTextColors(bool|Closure $condition = true): static
     {
         $this->customTextColors = $condition;
@@ -188,7 +183,7 @@ final class RichEditor extends TextField
         return (bool) $this->evaluate($this->customTextColors);
     }
 
-    /** v5's name: drag handles on the selected image, and a width field for those who cannot drag. */
+    /** Drag handles on the selected image, and a width field for those who cannot drag. */
     public function resizableImages(bool|Closure $condition = true): static
     {
         $this->resizableImages = $condition;
@@ -203,9 +198,8 @@ final class RichEditor extends TextField
 
     /**
      * An alt text field on the selected image, so an attachment's name-as-alt (or a stored image's
-     * missing one) can be corrected afterwards. v5 offers this through its attach tool with no
-     * switch; here it is opt-in, because its labels would otherwise travel with every editor that
-     * can attach, changing the wire of every existing one.
+     * missing one) can be corrected afterwards. Opt-in, because its labels would otherwise travel
+     * with every editor that can attach, changing the wire of every existing one.
      */
     public function editableImageAlt(bool|Closure $condition = true): static
     {
@@ -219,7 +213,7 @@ final class RichEditor extends TextField
         return (bool) $this->evaluate($this->editableImageAlt);
     }
 
-    /** v5's name: the toolbar stays in view while a long document scrolls beneath it. */
+    /** The toolbar stays in view while a long document scrolls beneath it. */
     public function stickyToolbar(bool|Closure $condition = true): static
     {
         $this->stickyToolbar = $condition;
@@ -232,7 +226,7 @@ final class RichEditor extends TextField
         return (bool) $this->evaluate($this->stickyToolbar);
     }
 
-    /** v5's name: the docked panels stay in view too. */
+    /** The docked panels stay in view too. */
     public function stickyPanels(bool|Closure $condition = true): static
     {
         $this->stickyPanels = $condition;
@@ -246,9 +240,9 @@ final class RichEditor extends TextField
     }
 
     /**
-     * v5's name: the distance from the top of the scroll viewport the sticky toolbar holds, for a
-     * page with its own fixed header. A length (`4rem`, `64px`) or a bare custom property
-     * (`var(--topbar-height)`); anything else is refused, because the value reaches a style.
+     * The distance from the top of the scroll viewport the sticky toolbar holds, for a page with its
+     * own fixed header. A length (`4rem`, `64px`) or a bare custom property (`var(--topbar-height)`);
+     * anything else is refused, because the value reaches a style.
      */
     public function stickyOffset(string|Closure|null $offset): static
     {
@@ -272,7 +266,7 @@ final class RichEditor extends TextField
         return $offset;
     }
 
-    /** v5's name. Only `mergeTags` exists here, since custom blocks are refused (ADR-0128). */
+    /** Only `mergeTags` exists here, since custom blocks are refused. */
     public function activePanel(string|Closure|null $panel): static
     {
         $this->activePanel = $panel;
@@ -301,7 +295,7 @@ final class RichEditor extends TextField
         return is_string($message) ? $message : $this->chrome('forms.rich_noMergeTagSearchResults');
     }
 
-    /** v5's name: the line shown while an attachment uploads. */
+    /** The line shown while an attachment uploads. */
     public function uploadingFileMessage(string|Closure|null $message): static
     {
         $this->uploadingFileMessage = $message;
@@ -316,7 +310,7 @@ final class RichEditor extends TextField
         return is_string($message) ? $message : $this->chrome('forms.rich_attaching');
     }
 
-    /** `public`, v5's default, or `private`, whose attachments get temporary URLs. */
+    /** `public` (v5's default), or `private`, whose attachments get temporary URLs. */
     public function fileAttachmentsVisibility(string|Closure|null $visibility): static
     {
         $this->fileAttachmentsVisibility = $visibility;
@@ -336,8 +330,8 @@ final class RichEditor extends TextField
     }
 
     /**
-     * v5's rule: the default disk, except that Laravel's private `local` disk becomes `public` for
-     * a public attachment.
+     * The default disk, except that Laravel's private `local` disk becomes `public` for a public
+     * attachment, as in v5.
      */
     public function getFileAttachmentsDiskName(): string
     {
@@ -524,8 +518,8 @@ final class RichEditor extends TextField
     }
 
     /**
-     * v5's six default groups, with `attachFiles` when attachments are on and `mergeTags` when tags
-     * are declared.
+     * Six default groups, with `attachFiles` when attachments are on and `mergeTags` when tags are
+     * declared.
      *
      * @return list<list<string>>
      */
@@ -590,7 +584,7 @@ final class RichEditor extends TextField
 
     /**
      * Refused by name, with the ground, so a Filament author's call fails where it is made instead
-     * of as an undefined method (ADR-0128). Each ground is recorded there beside the member.
+     * of as an undefined method.
      */
     public function customBlocks(mixed ...$arguments): never
     {

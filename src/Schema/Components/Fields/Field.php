@@ -30,7 +30,7 @@ abstract class Field extends Component
     use HasLabel;
 
     /**
-     * Appended to, never replaced, matching v5.
+     * Appended to, never replaced, as in v5.
      *
      * @var list<Closure>
      */
@@ -85,9 +85,9 @@ abstract class Field extends Component
     }
 
     /**
-     * RAW attributes on the field's wrapper, v5's extraFieldWrapperAttributes(). The wrapper is
-     * the one shared field frame, so this reaches every field type; v5's extraInputAttributes()
-     * targets each control's own markup, and only the field types v5 gives it expose it.
+     * RAW attributes on the field's wrapper, the one shared field frame, so this reaches every field
+     * type. extraInputAttributes() targets each control's own markup, and only some field types
+     * expose it.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -144,9 +144,9 @@ abstract class Field extends Component
 
     /**
      * Live validation through Precognition, plus a schema re-evaluation on a reactive() form so
-     * `$get` closures recompute and afterStateUpdated hooks fire. v5's signature: a bare call
-     * fires per keystroke, `live(onBlur: true)` on blur. `onBlur` with `debounce` is refused: v5
-     * accepts both and silently ignores the debounce.
+     * `$get` closures recompute and afterStateUpdated hooks fire. A bare call fires per keystroke,
+     * `live(onBlur: true)` on blur. `onBlur` with `debounce` is refused: the debounce would be
+     * silently ignored.
      */
     public function live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true): static
     {
@@ -195,8 +195,8 @@ abstract class Field extends Component
 
     /**
      * Server-side, on a reactive form, with `$state`, `$old`, `$get`, `$set`, `$operation` and the
-     * component injected. Hooks append, as in v5; null clears them. v5's `$livewire` is not
-     * available. Only values a `$set` wrote reach the client.
+     * component injected. Hooks append, as in v5; null clears them. Only values a `$set` wrote reach
+     * the client.
      */
     public function afterStateUpdated(?Closure $callback): static
     {
@@ -274,8 +274,6 @@ abstract class Field extends Component
     }
 
     /**
-     * v5's disabledOn().
-     *
      * @param  Operation|string|array<Operation|string>  $operations
      */
     public function disabledOn(Operation|string|array $operations): static
@@ -351,10 +349,6 @@ abstract class Field extends Component
         return is_string($name) && $name !== '' ? $name : null;
     }
 
-    /**
-     * Fill for the stored scalar defaults (Select, Radio): a boolean maps to 1/0 as
-     * Radio::boolean() does, other scalars pass through, anything else is ignored.
-     */
     protected function forgetDefault(): void
     {
         $this->forgetProp('default');

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields\Slider\Enums;
 
-/** v5's PipsMode cases; the values are noUiSlider's `pips.mode` names. */
+/** The values are noUiSlider's `pips.mode` names. */
 enum PipsMode: string
 {
     case Range = 'range';

@@ -29,7 +29,7 @@ use ReflectionNamedType;
 
 /**
  * Ordered, typed blocks: a Repeater whose items are typed (shared code in ExpandsItemSchemas).
- * Each stored block is v5's `['type' => ..., 'data' => [...]]`, so block fields sit at
+ * Stored blocks match v5's `['type' => ..., 'data' => [...]]` shape, so block fields sit at
  * `content.0.data.text`. Every declared type rides the one `template` slot as a `builder-item`,
  * which the picker is built from, so there is no `blocks` prop. No `defaultItems()`: there is no
  * answer to which type a default block would be.
@@ -50,7 +50,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     /** Laravel's wildcard, so template field names are already the rule keys. */
     public const string INDEX_WILDCARD = '*';
 
-    /** v5's segment, so a rule written against Filament reads the same. */
+    /** Matches v5's segment, so a rule written against Filament reads the same. */
     public const string DATA_SEGMENT = 'data';
 
     /**
@@ -62,20 +62,15 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     private array $blocks = [];
 
     /**
-     * The stored blocks a fill() supplied, or null when none did.
-     *
      * @var list<array<string, mixed>>|null
      */
     private ?array $itemState = null;
 
     /**
-     * The picker menu's own column count, normalized, or null when undeclared.
-     *
      * @var int|non-empty-array<string, int>|Closure|null
      */
     private array|int|Closure|null $blockPickerColumns = null;
 
-    /** The picker menu's declared width, or null to derive it (see below). */
     private Width|Closure|null $blockPickerWidth = null;
 
     private string|Closure|null $searchPrompt = null;
@@ -140,7 +135,6 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return $this;
     }
 
-    /** v5's blockIcons(): each block's icon in its header, beside the heading. */
     public function blockIcons(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('blockIcons', $condition, false);
@@ -154,7 +148,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
 
     /**
      * Removes only the heading text, keeping the row and its controls (blockHeaders(false) removes
-     * the row). Not shared with the Repeater, whose item labels are opt-in in v5.
+     * the row). Not shared with the Repeater, whose item labels are opt-in.
      */
     public function blockLabels(bool|Closure $condition = true): static
     {
@@ -162,9 +156,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * The number sits inside the label, as in v5, so blockLabels(false) hides it too. Every
-     * per-block control's accessible name carries the position, so a block stays nameable without
-     * it.
+     * The number sits inside the label, as in v5, so blockLabels(false) hides it too. Every per-block
+     * control's accessible name carries the position, so a block stays nameable without it.
      */
     public function blockNumbers(bool|Closure $condition = true): static
     {
@@ -172,9 +165,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * v5's addBetweenAction(). Opt-in here, where v5 draws it whenever addable: it adds a trigger
-     * per gap. Each trigger names the block above it, where v5 repeats one label for every gap.
-     * The closure is a condition: v5's form, which modifies an Action, has no action to receive.
+     * Opt-in because it adds a trigger per gap. Each trigger names the block above it. The closure
+     * is a condition: there is no action to receive.
      */
     public function addBetweenAction(bool|Closure $condition = true): static
     {
@@ -204,7 +196,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * v5 stores a bare integer as its lg entry. The menu width derives from the count unless
+     * A bare integer is stored as its `lg` entry. The menu width derives from the count unless
      * blockPickerWidth() sets one, as in v5.
      *
      * @param  int|array<string, int|null>|Closure  $columns
@@ -240,7 +232,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return GridVocabulary::normalizeColumns($columns);
     }
 
-    /** v5's block picker search: filters the entries by label in the browser, as v5's Alpine does. */
+    /** Filters the entries by label in the browser, as in v5. */
     public function searchable(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('searchable', $condition, false);
@@ -260,7 +252,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return $this;
     }
 
-    /** Milliseconds; v5's default of 0 filters on every keystroke. */
+    /** Milliseconds. v5's default of 0 filters on every keystroke. */
     public function searchDebounce(int|Closure $debounce): static
     {
         return $this->propUnlessResolved('searchDebounce', $debounce, 0);
@@ -335,8 +327,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * v5's derivation: an undeclared width follows the largest column count; counts outside 2 to 6
-     * derive nothing.
+     * An undeclared width follows the largest column count, as in v5; counts outside 2 to 6 derive
+     * nothing.
      */
     private function resolvedBlockPickerWidth(): ?string
     {
@@ -373,10 +365,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return 'blockHeaders(false)';
     }
 
-    /**
-     * Fill: a list of `{type, data}` rows; anything else is ignored. A row of an undeclared type
-     * is kept, so the reader's content survives to be named.
-     */
+    /** A row of an undeclared type is kept, so the reader's content survives to be named. */
     protected function fillDefault(mixed $value): void
     {
         if (! is_array($value) || ! array_is_list($value)) {
@@ -396,7 +385,6 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      */
     protected function itemTemplateComponents(): array
     {
-        // A Builder's templates are its declared Blocks, one per type.
         return array_values($this->blocks);
     }
 
@@ -642,8 +630,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * Required and one of the declared names; stricter than v5's bare `required`, since an
-     * undeclared type would pass unvalidated.
+     * Required and one of the declared names, since an undeclared type would pass unvalidated.
      *
      * @return array<string, list<mixed>>
      */
@@ -659,8 +646,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * Fields sit under `content.0.data.` (v5 nests them under `data`), where a Repeater's sit
-     * under `items.0.`.
+     * Fields sit under `content.0.data.`, where a Repeater's sit under `items.0.`.
      *
      * @param  array<string, mixed>  $data
      */

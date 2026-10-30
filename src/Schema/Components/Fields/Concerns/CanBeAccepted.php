@@ -6,7 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
 
-/** v5's CanBeAccepted: Laravel's `accepted` and `declined` rules, composed like any other. */
+/** Laravel's `accepted` and `declined` rules, composed like any other. */
 trait CanBeAccepted
 {
     public function accepted(bool|Closure $condition = true): static

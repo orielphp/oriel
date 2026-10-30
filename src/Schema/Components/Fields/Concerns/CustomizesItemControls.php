@@ -9,7 +9,7 @@ use LogicException;
 use Oriel\Oriel\Schema\Components\Action;
 
 /**
- * v5's deleteAction(), cloneAction() and addAction() on a Repeater and a Builder, in
+ * deleteAction(), cloneAction() and addAction() on a Repeater and a Builder, in
  * ModalTableSelect::selectAction()'s bounded shape: the closure receives the control as a built
  * `$action`, evaluated on the server, and only what the item chrome draws survives. A control
  * draws its label and a confirmation (requiresConfirmation() with the modal's heading,
@@ -17,7 +17,7 @@ use Oriel\Oriel\Schema\Components\Action;
  * refused rather than ignored.
  *
  * A remove or duplicate label is the button's accessible name, so it carries the item's position:
- * one without `:position` has it appended, where v5 names every row's button alike.
+ * one without `:position` has it appended.
  */
 trait CustomizesItemControls
 {

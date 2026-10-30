@@ -11,7 +11,7 @@ use Oriel\Oriel\Schema\Support\DateDisplayFormat;
 
 /**
  * The date half of the calendar tuning shared by DatePicker and DateTimePicker. A trait rather
- * than v5's DateTimePicker base, which gives each leaf dead methods gated on hasTime()/hasDate().
+ * than a shared base, which would give each leaf dead methods.
  */
 trait HasDateTuners
 {
@@ -34,8 +34,8 @@ trait HasDateTuners
 
     /**
      * PHP date tokens for the calendar's display only; the stored value is HasStorageFormat's.
-     * Inert on a native input, as in v5. A literal format is checked here; a closure is the
-     * author's responsibility.
+     * Inert on a native input, as in v5. A literal format is checked here; a closure is the author's
+     * responsibility.
      */
     public function displayFormat(string|Closure $format): static
     {
@@ -63,21 +63,20 @@ trait HasDateTuners
         return $this->prop('captionLayout', $layout);
     }
 
-    /** v5's closeOnDateSelection(). Inert on a native input, whose panel the browser owns. */
+    /** Inert on a native input, whose panel the browser owns. */
     public function closeOnDateSelection(bool|Closure $condition = true): static
     {
         return $this->propUnless('closeOnDateSelection', $condition, false);
     }
 
-    /** An ISO Y-m-d string or a date instance. */
     public function defaultFocusedDate(string|DateTimeInterface|Closure $date): static
     {
         return $this->prop('defaultFocusedDate', self::isoDate($date));
     }
 
     /**
-     * A set of days, separate from the minDate()/maxDate() range as in v5. A list crosses the
-     * wire; the renderer builds reka's isDateDisabled predicate from it.
+     * A set of days, separate from the minDate()/maxDate() range, as in v5. A list crosses the wire;
+     * the renderer builds reka's isDateDisabled predicate from it.
      *
      * @param  list<string>|Closure  $dates
      */
@@ -87,8 +86,8 @@ trait HasDateTuners
     }
 
     /**
-     * v5's vocabulary: 1 (Monday) to 7 (Sunday), 0 also Sunday; null restores the Monday default.
-     * v5 silently nulls an out-of-range day; this refuses it.
+     * 1 (Monday) to 7 (Sunday), 0 also Sunday, as in v5; null restores the Monday default. An
+     * out-of-range day is refused.
      */
     public function firstDayOfWeek(int|Closure|null $day): static
     {
@@ -117,15 +116,14 @@ trait HasDateTuners
         return $this->firstDayOfWeek(7);
     }
 
-    /** Lets a conditional chain undo an earlier call, as v5's null does. */
+    /** Lets a conditional chain undo an earlier call, as in v5. */
     public function resetFirstDayOfWeek(): static
     {
         return $this->firstDayOfWeek(null);
     }
 
     /**
-     * A BCP 47 tag for month and weekday names. Absent, the reader's browser locale decides (v5
-     * uses the server's app locale).
+     * A BCP 47 tag for month and weekday names. Absent, the reader's browser locale decides.
      */
     public function locale(string|Closure $locale): static
     {

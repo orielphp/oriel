@@ -13,11 +13,11 @@ use Oriel\Oriel\Schema\Components\Fields\Slider\Rules\HandleSpacing;
 use Oriel\Oriel\Schema\Components\Fields\Slider\Rules\OnTheTrack;
 
 /**
- * v5's Slider: handles dragged along a track, with its author setters. The renderer wraps
- * noUiSlider behind one adapter (a rule-2 exception). Options travel as data: v5's RawJs
- * formatters (`tooltips(RawJs)`, `pipsFormatter()`, `pipsFilter()`) are refused, since a prop
- * carrying executable source is a script-injection channel. The state is a number, or a list with
- * one per handle, decided by the declared default's shape.
+ * Handles dragged along a track. The renderer wraps noUiSlider behind one adapter (a rule-2
+ * exception). Options travel as data: the RawJs formatters (`tooltips(RawJs)`,
+ * `pipsFormatter()`, `pipsFilter()`) are refused, since a prop carrying executable source is a
+ * script-injection channel. The state is a number, or a list with one per handle, decided by the
+ * declared default's shape.
  */
 final class Slider extends Field
 {
@@ -29,7 +29,7 @@ final class Slider extends Field
 
     private PipsMode|Closure|null $pipsMode = null;
 
-    /** Required, as v5's setUp() makes it: a slider can never be empty. */
+    /** Required, as in v5: a slider can never be empty. */
     protected function configure(): void
     {
         $this->required();
@@ -141,8 +141,8 @@ final class Slider extends Field
     }
 
     /**
-     * One tooltip per handle or a list; v5's RawJs formatter is refused. A tooltip shows the value
-     * rounded to decimalPlaces(), as v5's does.
+     * One tooltip per handle or a list; a RawJs formatter is refused. A tooltip shows the value
+     * rounded to decimalPlaces(), as in v5.
      *
      * @param  bool|list<bool>|Closure  $tooltips
      */
@@ -187,13 +187,13 @@ final class Slider extends Field
         return $this->propUnlessResolved('steppedPips', $condition, false);
     }
 
-    /** Refused: v5's formatter is a RawJs expression, and the wire carries no code. */
+    /** Refused: a formatter is a RawJs expression, and the wire carries no code. */
     public function pipsFormatter(mixed $formatter): never
     {
         throw new LogicException('Slider::pipsFormatter() is refused: v5 takes a RawJs expression there, and a prop that can carry executable source is a script injection channel (ADR-0059, ADR-0105). Pip labels show the value rounded to a whole number, as v5\'s do without a formatter.');
     }
 
-    /** Refused: v5's filter is a RawJs expression, and the wire carries no code. */
+    /** Refused: a filter is a RawJs expression, and the wire carries no code. */
     public function pipsFilter(mixed $filter): never
     {
         throw new LogicException('Slider::pipsFilter() is refused: v5 takes a RawJs expression there, and a prop that can carry executable source is a script injection channel (ADR-0059, ADR-0105). Choose where pips fall with pips(), pipsDensity() and pipsValues().');
@@ -249,16 +249,15 @@ final class Slider extends Field
         return true;
     }
 
-    /** v5's isMultiple(), read off the declared default, whose shape a fill keeps. */
+    /** Read off the declared default, whose shape a fill keeps. */
     public function isMultiple(): bool
     {
         return is_array($this->resolve('default'));
     }
 
     /**
-     * v5's rules for one value, in its order: `numeric`, padded `min:`/`max:`, then `integer` for
-     * a step of 1 or `multiple_of:` otherwise. With several handles these move to `{name}.*`, as
-     * in v5.
+     * The rules for one value, in v5's order: `numeric`, padded `min:`/`max:`, then `integer` for a
+     * step of 1 or `multiple_of:` otherwise. With several handles these move to `{name}.*`, as in v5.
      *
      * @return list<mixed>
      */
@@ -268,7 +267,7 @@ final class Slider extends Field
             return $this->valueRules();
         }
 
-        // Past v5, which validates each value but not the count: exactly one value per handle.
+        // Exactly one value per handle.
         $rules = ['array', 'list', 'size:'.$this->handleCount()];
         $min = $this->resolve('minDifference');
         $max = $this->resolve('maxDifference');
@@ -333,7 +332,7 @@ final class Slider extends Field
             self::assertNonLinearPoints($props['nonLinearPoints']);
         }
 
-        // A name per handle, which v5 lacks; the renderer fills in the position.
+        // A name per handle; the renderer fills in the position.
         if ($handles > 1) {
             $props['translations'] = ['handle' => $this->chrome('forms.slider_handle')];
         }
@@ -366,7 +365,7 @@ final class Slider extends Field
         if ((is_int($step) || is_float($step)) && $this->resolve('nonLinearPoints') === null) {
             [$start, $end] = $this->padding();
 
-            // v5's own rule where it is exact: whole numbers stepping from zero. Other tracks
+            // `multiple_of` where it is exact: whole numbers stepping from zero. Other tracks
             // carry float noise in noUiSlider's percentages.
             $whole = is_int($min) && is_int($max) && is_int($step) && is_int($start) && is_int($end);
             $fromZero = $whole && $min % $step === 0 && (! $endpoint || ($max - $min) % $step === 0);
@@ -378,8 +377,8 @@ final class Slider extends Field
             };
         }
 
-        // v5 rounds a submitted value in its state cast; here there is no step before the save, so
-        // a value with more places than decimalPlaces() is refused.
+        // Nothing rounds a submitted value before the save, so a value with more
+        // places than decimalPlaces() is refused.
         $places = $this->resolve('decimalPlaces');
 
         if (is_int($places)) {
@@ -486,7 +485,7 @@ final class Slider extends Field
     }
 
     /**
-     * v5's `getBehaviorForJs()`: the keywords joined, or `none` for none at all.
+     * The keywords joined, or `none` for none at all.
      */
     private function behaviorForWire(int $handles): string
     {
@@ -533,7 +532,7 @@ final class Slider extends Field
     }
 
     /**
-     * v5 sends pips only when a mode is set, so without one they do not travel.
+     * Pips travel only when a mode is set, as in v5.
      *
      * @param  array<string, mixed>  $props
      * @return array<string, mixed>

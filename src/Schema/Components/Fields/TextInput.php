@@ -10,8 +10,8 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 
 /**
- * A single-line text field. `mask()` is refused: v5's masking lives in Alpine's mask plugin, and
- * it submits the display string unless the author also remembers stripCharacters(). Its RawJs half
+ * A single-line text field. `mask()` is refused: masking lives in Alpine's mask plugin, and it
+ * submits the display string unless the author also remembers stripCharacters(). Its RawJs half
  * is refused as executable source on the wire. The plain HTML attributes ship instead: length,
  * inputMode(), step() and the input type.
  */
@@ -32,10 +32,10 @@ final class TextInput extends TextField
     private bool|Closure $isInteger = false;
 
     /**
-     * Bounded where v5 passes any string: an unstyled, unscanned type renders as something nobody
-     * designed. Named `inputType()` because `type()` is every Component's node-type hook
-     * (TextInputColumn keeps `type()`: a column has no such hook). email(), url(), tel() and
-     * password() each set both the attribute and the rule.
+     * Bounded: an unstyled, unscanned type renders as something nobody designed. Named `inputType()`
+     * because `type()` is every Component's node-type hook (TextInputColumn keeps `type()`: a column
+     * has no such hook). email(), url(), tel() and password() each set both the attribute and the
+     * rule.
      */
     public function inputType(string|Closure $type): static
     {
@@ -50,34 +50,34 @@ final class TextInput extends TextField
         return $this->propUnlessResolved('inputType', $type, 'text');
     }
 
-    /** v5's email(): the `email` type plus the `email` rule, contributed through composition. */
+    /** The `email` type plus the `email` rule, contributed through composition. */
     public function email(bool|Closure $condition = true): static
     {
         return $this->inputTypeSugar('email', 'email', $condition);
     }
 
-    /** v5's url(): the `url` type plus the `url` rule. */
+    /** The `url` type plus the `url` rule. */
     public function url(bool|Closure $condition = true): static
     {
         return $this->inputTypeSugar('url', 'url', $condition);
     }
 
     /**
-     * v5's tel(): the `tel` type plus v5's loose pattern (Laravel has no `tel` rule). Use Phone
-     * for a real number. v5's telRegex() is not ported; write `rule('regex:...')`.
+     * The `tel` type plus a loose pattern (Laravel has no `tel` rule). Use Phone for a real number.
+     * `telRegex()` is not ported; write `rule('regex:...')`.
      */
     public function tel(bool|Closure $condition = true): static
     {
         return $this->inputTypeSugar('tel', 'regex:'.self::TEL_PATTERN, $condition);
     }
 
-    /** v5's password(): the type only; v5 registers no rule either. */
+    /** The type only; no rule is registered. */
     public function password(bool|Closure $condition = true): static
     {
         return $this->inputTypeSugar('password', null, $condition);
     }
 
-    /** v5's numeric(): the `number` type, a decimal keyboard, `step="any"` and the `numeric` rule. */
+    /** The `number` type, a decimal keyboard, `step="any"` and the `numeric` rule. */
     public function numeric(bool|Closure $condition = true): static
     {
         if ($condition === false) {
@@ -90,7 +90,7 @@ final class TextInput extends TextField
             ->propUnlessResolved('step', $this->whenOn($condition, 'any'), null);
     }
 
-    /** v5's integer(): numeric() with a numeric keyboard, a step of 1 and the `integer` rule. */
+    /** numeric() with a numeric keyboard, a step of 1 and the `integer` rule. */
     public function integer(bool|Closure $condition = true): static
     {
         if ($condition === false) {
@@ -106,7 +106,7 @@ final class TextInput extends TextField
 
     /**
      * A number input's posted string is validated as a number: the renderer already posts one,
-     * since Vue's v-model casts a `number` input. v5 casts only under numeric().
+     * since Vue's v-model casts a `number` input.
      */
     public function castsStateToNumber(): bool
     {
@@ -143,8 +143,7 @@ final class TextInput extends TextField
     }
 
     /**
-     * Asks a touch keyboard for a layout without changing what is accepted. v5 sets it only as a
-     * side effect of numeric().
+     * Asks a touch keyboard for a layout without changing what is accepted.
      */
     public function inputMode(string|Closure $mode): static
     {

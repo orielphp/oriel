@@ -8,10 +8,7 @@ use Closure;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 
-/**
- * The wire value is one option's scalar; per-option descriptions ride an optional map; boolean()
- * is the Yes/No sugar.
- */
+/** The wire value is one option's scalar. */
 final class Radio extends Field
 {
     use HasExtraInputAttributes;
@@ -40,8 +37,7 @@ final class Radio extends Field
     }
 
     /**
-     * Options 1 and 0, as in v5, labelled from the localized chrome. Composition derives
-     * `boolean`.
+     * Options 1 and 0, labelled from the localized chrome, as in v5. Composition derives `boolean`.
      */
     public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null): static
     {
