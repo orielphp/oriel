@@ -17,7 +17,7 @@ use Oriel\Oriel\Schema\Support\GroupedScope;
 
 /**
  * The mutually exclusive data sources: query() for a request-driven page, records() for a static
- * page or, given a closure, v5's custom data source. This concern owns the setters, the
+ * page or, given a closure, a custom data source. This concern owns the setters, the
  * exclusivity guard and the build-time refusals for a closure source.
  */
 trait HasQuery
@@ -52,12 +52,12 @@ trait HasQuery
     }
 
     /**
-     * v5's modifyQueryUsing(): a scope appended to the table's query and run wherever the table
-     * reads it, with `query` and `isResolvingRecord` (true while one record is looked up by its
-     * key). Scopes run in the order they were added, each mutating the builder it is given. What a
-     * scope adds to the where clause is grouped apart from the rest, so an orWhere in it cannot
-     * widen the query; an ordering it adds is the table's base ordering, which a sort replaces.
-     * Refused where there is no query to narrow.
+     * A scope appended to the table's query and run wherever the table reads it, with `query` and
+     * `isResolvingRecord` (true while one record is looked up by its key). Scopes run in the order
+     * they were added, each mutating the builder it is given. What a scope adds to the where clause
+     * is grouped apart from the rest, so an orWhere in it cannot widen the query; an ordering it
+     * adds is the table's base ordering, which a sort replaces. Refused where there is no query to
+     * narrow.
      *
      * @param  Closure(Builder<covariant Model>, bool): mixed  $callback
      */
@@ -69,8 +69,7 @@ trait HasQuery
     }
 
     /**
-     * v5's name, and the scoped query it returns: a clone, so reading it stacks nothing. Null for a
-     * records() table.
+     * The scoped query: a clone, so reading it stacks nothing. Null for a records() table.
      *
      * @return Builder<covariant Model>|null
      */
@@ -122,7 +121,7 @@ trait HasQuery
         return $this->scopedQuery($isResolvingRecord) ?? throw new LogicException(sprintf('The table "%s" has no query() to read.', $this->id));
     }
 
-    /** Only a query() can be narrowed; elsewhere the scope would do nothing, and v5 ignores it silently. */
+    /** Only a query() can be narrowed; elsewhere the scope would do nothing. */
     private function assertQueryScopesHaveAQuery(): void
     {
         if ($this->queryScopes !== [] && $this->query === null) {
@@ -137,7 +136,7 @@ trait HasQuery
 
     /**
      * An array is one request-blind page: associative rows, each optionally carrying a `_key`
-     * (else its position). A closure is v5's records(Closure): the table resolves and validates
+     * (else its position). A closure is a custom data source: the table resolves and validates
      * the reader's state and passes it under v5's eight names (`columnSearches`, `filters`,
      * `page`, `recordsPerPage`, `search`, `sort`, `sortColumn`, `sortDirection`). It returns rows
      * (arrays or models) or a page (LengthAwarePaginator, Paginator, or CursorPaginator under
@@ -165,9 +164,9 @@ trait HasQuery
     }
 
     /**
-     * v5's resolveSelectedRecordsUsing(): receives the claimed keys, the except-list and whether
-     * deselections are tracked, under v5's six names, and returns the rows; selectability and the
-     * cap still apply. Without it, a selection resolves against the current page, as in v5.
+     * Receives the claimed keys, the except-list and whether deselections are tracked, under v5's
+     * six names, and returns the rows; selectability and the cap still apply. Without it, a
+     * selection resolves against the current page.
      */
     public function resolveSelectedRecordsUsing(?Closure $callback): static
     {
@@ -177,10 +176,10 @@ trait HasQuery
     }
 
     /**
-     * Refuses at build time what a records() closure cannot serve, each of which v5 lets go quiet:
+     * Refuses at build time what a records() closure cannot serve, each of which would go quiet:
      * summaries, grouping over an order the closure never saw, reordering, and the query-shaped
      * declarations that only run against an Eloquent builder. Select-all-matching is not among
-     * them: a closure table is page-only by construction, as v5's is, and says so on the wire.
+     * them: a closure table is page-only by construction, and says so on the wire.
      */
     private function assertClosureSourceIsServable(): void
     {
@@ -200,7 +199,7 @@ trait HasQuery
         }
     }
 
-    /** Only a records() closure reads it; elsewhere it would do nothing (v5 ignores it silently). */
+    /** Only a records() closure reads it; elsewhere it would do nothing. */
     private function assertSelectionResolverHasASource(): void
     {
         if ($this->resolveSelectedRecordsUsing !== null && $this->dataSource === null) {

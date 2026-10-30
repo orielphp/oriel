@@ -10,14 +10,13 @@ use LogicException;
 use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
- * Page-size declaration under v5's names. A requested per_page counts only when declared, else the
- * default, which is why `'all'` is safe: it must be declared first (v5 persists whatever a
- * component payload hands it). `'all'` needs no ceiling: a huge declared option was always
- * expressible.
+ * Page-size declaration. A requested per_page counts only when declared, else the default, which
+ * is why `'all'` is safe: it must be declared first. `'all'` needs no ceiling: a huge declared
+ * option was always expressible.
  */
 trait CanPaginateRecords
 {
-    /** v5's literal for every matching row on one page. */
+    /** The literal for every matching row on one page. */
     public const string ALL_PAGES = 'all';
 
     /** @var list<int|'all'>|Closure */
@@ -33,8 +32,8 @@ trait CanPaginateRecords
     private PaginationMode|Closure|null $paginationMode = null;
 
     /**
-     * v5's paginated(): the whole bar goes as one unit. As in v5, the array form declares page
-     * sizes and re-enables pagination; it never disables.
+     * The whole bar goes as one unit. The array form declares page sizes and re-enables pagination;
+     * it never disables.
      *
      * @param  bool|array<int|string>|Closure  $condition
      */
@@ -56,8 +55,8 @@ trait CanPaginateRecords
     }
 
     /**
-     * `'all'` is a legal member, not in the default list, as in v5. A Closure resolves wherever the
-     * options are read, with no record.
+     * `'all'` is a legal member, not in the default list, as in v5. A Closure resolves wherever the options
+     * are read, with no record.
      *
      * @param  array<int|string>|Closure  $options
      */
@@ -96,7 +95,7 @@ trait CanPaginateRecords
         return $option === self::ALL_PAGES ? self::ALL_PAGES : (int) $option;
     }
 
-    /** v5's extremePaginationLinks(), off by default: two controls, no query change. */
+    /** Off by default: two controls, no query change. */
     public function extremePaginationLinks(bool|Closure $condition = true): static
     {
         $this->hasExtremePaginationLinks = $condition;
@@ -110,8 +109,8 @@ trait CanPaginateRecords
     }
 
     /**
-     * v5's paginationMode(). Simple and Cursor skip the count and draw Previous and Next only. A
-     * cursor rides the table's page key as an opaque token.
+     * Simple and Cursor skip the count and draw Previous and Next only. A cursor rides the table's
+     * page key as an opaque token.
      */
     public function paginationMode(PaginationMode|Closure|null $mode): static
     {
@@ -135,7 +134,7 @@ trait CanPaginateRecords
     }
 
     /**
-     * v5's derivation: 10 when offered, else the first option.
+     * 10 when offered, else the first option, as v5 derives it.
      *
      * @return int|'all'
      */
@@ -161,8 +160,7 @@ trait CanPaginateRecords
     }
 
     /**
-     * An explicit default the options do not offer is refused (v5 silently takes the first); only
-     * where a select is drawn.
+     * An explicit default the options do not offer is refused; only where a select is drawn.
      */
     private function assertDefaultPageOptionIsOffered(): void
     {
@@ -181,8 +179,8 @@ trait CanPaginateRecords
     }
 
     /**
-     * Refused where v5 is silently inert: extreme links need a last page (the counted pager), and
-     * a records() source has nothing to page. Only where a pager is drawn.
+     * Refused where it would be silently inert: extreme links need a last page (the counted pager),
+     * and a records() source has nothing to page. Only where a pager is drawn.
      */
     private function assertPaginationModeIsDrawable(): void
     {

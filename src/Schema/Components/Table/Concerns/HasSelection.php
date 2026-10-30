@@ -14,16 +14,12 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Support\AggregateExpression;
 
 /**
- * Row selection: v5 keeps these setters in HasBulkActions; here they have their own concern. The
- * renderer still infers the checkbox column from a bulk-action node, so `selectable` travels only
- * when selection is enabled and no bulk action implies it.
+ * Row selection. The renderer infers the checkbox column from a bulk-action node, so
+ * `selectable` travels only when selection is enabled and no bulk action implies it.
  */
 trait HasSelection
 {
-    /**
-     * Null infers from the bulk actions; a bool overrides either way, as v5's isSelectionEnabled()
-     * does.
-     */
+    /** Null infers from the bulk actions; a bool overrides either way. */
     private bool|Closure|null $isSelectable = null;
 
     private ?Closure $checkIfRecordIsSelectableUsing = null;
@@ -35,8 +31,8 @@ trait HasSelection
     private int|Closure|null $maxSelectableRecords = null;
 
     /**
-     * v5's maxSelectableRecords(), which bounds select-all-matching too. Enforced on the server as
-     * well as the client, as v5 does: a browser-only cap is not a cap.
+     * Bounds select-all-matching too. Enforced on the server as well as the client: a browser-only
+     * cap is not a cap.
      */
     public function maxSelectableRecords(int|Closure|null $count): static
     {
@@ -54,7 +50,7 @@ trait HasSelection
 
     /**
      * Checkboxes without a bulk action, so a toolbar Action with accessSelectedRecords() has a
-     * selection; v5 spells it the same.
+     * selection.
      */
     public function selectable(bool|Closure|null $condition = true): static
     {
@@ -87,9 +83,8 @@ trait HasSelection
     }
 
     /**
-     * v5's selectGroupsOnly(): removes the page checkbox and the "Select all :total" offer; row
-     * and group checkboxes stay. A view flag only, as in v5, whose docs promise more than its code
-     * enforces.
+     * Removes the page checkbox and the "Select all :total" offer; row and group checkboxes stay. A
+     * view flag only.
      */
     public function selectGroupsOnly(bool|Closure $condition = true): static
     {
@@ -139,8 +134,8 @@ trait HasSelection
     }
 
     /**
-     * v5's default: a group checkbox covers the whole group unless selectCurrentPageOnly(). A
-     * records() source is one page.
+     * A group checkbox covers the whole group unless selectCurrentPageOnly(). A records() source is
+     * one page.
      */
     private function selectsGroupsAcrossPages(): bool
     {
@@ -152,13 +147,13 @@ trait HasSelection
 
     /**
      * Every selectable key each group holds across the filtered set, which the checkbox writes
-     * into the existing selection (explicit list or except-list), as v5 does, so the envelope
-     * needs no third mode. Keys come from the shared grouped read and are resolved in PHP as the
-     * page's rows are, so SQL and rows cannot disagree (v5's `where(column, key)` misses a blank
-     * group stored as ''.)
+     * into the existing selection (explicit list or except-list), so the envelope needs no third
+     * mode. Keys come from the shared grouped read and are resolved in PHP as the page's rows are,
+     * so SQL and rows cannot disagree (a plain `where(column, key)` misses a blank group stored as
+     * '').
      *
      * ponytail: every render ships the keys of the groups on its page and hydrates
-     * their rows, v5's cost; a third envelope mode naming groups rather than keys
+     * their rows; a third envelope mode naming groups rather than keys
      * is the upgrade if a consumer's groups measure large.
      *
      * @param  list<array<string, mixed>>  $descriptors

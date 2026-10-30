@@ -35,8 +35,7 @@ trait HasSummaries
     private bool|Closure $allSummary = true;
 
     /**
-     * v5's summaries(), under v5's parameter names. Both on by default; the page row is dropped on a
-     * single page, where it equals the total.
+     * Both on by default; the page row is dropped on a single page, where it equals the total.
      */
     public function summaries(bool|Closure $pageCondition = true, bool|Closure $allTableCondition = true): static
     {
@@ -68,7 +67,7 @@ trait HasSummaries
     {
         $rows = [];
 
-        // The page row first, narrow to wide, as in v5.
+        // The page row first, narrow to wide.
         if ($hasPages && (bool) $this->evaluate($this->pageSummary)) {
             $rows[] = [
                 'heading' => $this->chrome('tables.summary_page'),
@@ -188,15 +187,14 @@ trait HasSummaries
 
     /**
      * Per-group summary rows, attached to the page's group descriptors. One extra query whatever
-     * the group count: the footer's plan with a GROUP BY on the group key, v5's groupQuery()
-     * shape, since a group's total spans pages. A using() summarizer runs once per group on the
-     * page, as in v5. Where several stored values share a key (NULL and '', a boolean's false and
-     * NULL), that group is re-read in one scoped query rather than merged by hand, which would be
-     * wrong for an average. A trailing group continuing onto the next page gets its row where it
-     * ends, as in v5.
+     * the group count: the footer's plan with a GROUP BY on the group key, since a group's total
+     * spans pages. A using() summarizer runs once per group on the page. Where several stored
+     * values share a key (NULL and '', a boolean's false and NULL), that group is re-read in one
+     * scoped query rather than merged by hand, which would be wrong for an average. A trailing
+     * group continuing onto the next page gets its row where it ends.
      *
-     * ponytail: the grouped query aggregates EVERY group in the filtered set, as
-     * v5's does, not only the page's; restrict it with a whereIn over the page's
+     * ponytail: the grouped query aggregates EVERY group in the filtered set, not only the
+     * page's; restrict it with a whereIn over the page's
      * raw keys if a table with very many groups ever measures slow.
      *
      * @param  list<array<string, mixed>>  $descriptors

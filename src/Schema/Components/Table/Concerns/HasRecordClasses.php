@@ -9,9 +9,8 @@ use Illuminate\Support\Arr;
 use InvalidArgumentException;
 
 /**
- * v5's recordClasses(), with all its forms, including the conditional class array (`['class' =>
- * $condition]`). Resolved server side through Laravel's Arr::toCssClasses(), the normaliser v5's
- * Blade compiles to, so one class string reaches the wire.
+ * All forms, including the conditional class array (`['class' => $condition]`). Resolved server
+ * side through Laravel's Arr::toCssClasses(), so one class string reaches the wire.
  */
 trait HasRecordClasses
 {
@@ -30,10 +29,7 @@ trait HasRecordClasses
         return $this;
     }
 
-    /**
-     * Arr::toCssClasses() is what Blade's @class() compiles to; Arr::wrap() makes a bare string
-     * legal, as in v5.
-     */
+    /** Arr::wrap() makes a bare string legal. */
     private function resolveRecordClasses(mixed $record): ?string
     {
         if ($this->recordClasses === null) {

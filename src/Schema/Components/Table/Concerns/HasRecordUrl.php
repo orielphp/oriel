@@ -42,12 +42,11 @@ trait HasRecordUrl
     }
 
     /**
-     * v5's `extraRecordLinkAttributes()`, on the anchor that opens a record. The RAW bag of
-     * ADR-0085. One bag for the table, resolved once: v5 evaluates it per record, which Oriel does
-     * not carry. A table with no record url draws no anchor, so the bag reaches nothing there, and
-     * it is not refused because a resource's table is built before its list page applies the
-     * default record url. An `href` is refused: the anchor's address is recordUrl(), and a second
-     * one would send a middle click or a new tab somewhere the row click does not go.
+     * On the anchor that opens a record. A RAW bag, one for the table, resolved once. A table with
+     * no record url draws no anchor, so the bag reaches nothing there, and it is not refused because
+     * a resource's table is built before its list page applies the default record url. An `href` is
+     * refused: the anchor's address is recordUrl(), and a second one would send a middle click or a
+     * new tab somewhere the row click does not go.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -105,8 +104,8 @@ trait HasRecordUrl
     }
 
     /**
-     * Off by default. The query string rides the url in the open, so Oriel needs no opaque session
-     * handle (the consumer mints one because its filters are not in the URL).
+     * Off by default. The query string rides the url in the open, so no opaque session handle is
+     * needed.
      */
     public function recordUrlCarriesState(bool|Closure $condition = true): static
     {

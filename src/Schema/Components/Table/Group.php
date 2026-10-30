@@ -15,16 +15,14 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Support\DateDisplayFormat;
 
 /**
- * One way a table may be grouped, v5's Tables\Grouping\Group. Titles can come from closures,
- * which cannot travel, so the server derives titles and boundaries and sends finished descriptors.
- * The key is identity and the title only display: boundaries and collapse follow the key, where v5
- * follows the rendered title (two adjacent same-titled groups merge there).
+ * One way a table may be grouped. Titles can come from closures, which cannot travel, so the
+ * server derives titles and boundaries and sends finished descriptors. The key is identity and
+ * the title only display: boundaries and collapse follow the key, so two adjacent same-titled
+ * groups stay apart.
  *
- * Not ported: `orderQueryUsing()` (the base query is the escape hatch; group order is an ordinary
- * SortExpression), `groupQueryUsing()`, `scopeQueryUsing()` and `scopeQueryByKeyUsing()` (the
- * per-group summaries and group selection are built without author closures), and
- * - `getDescriptionUsing()`, which v5 marks `@deprecated` in favour of
- * getDescriptionFromRecordUsing().
+ * Group order is an ordinary SortExpression and the base query is the escape hatch, so there is
+ * no order closure; per-group summaries and group selection are built without author closures,
+ * so there are no query closures.
  */
 final class Group
 {
@@ -58,7 +56,7 @@ final class Group
         return new self($id);
     }
 
-    /** The id stays the wire and query-string identity, as v5 separates them. */
+    /** The id stays the wire and query-string identity. */
     public function column(string $column): static
     {
         if (trim($column) === '') {
@@ -79,8 +77,7 @@ final class Group
     }
 
     /**
-     * v5's date(): groups by day. Takes a display format, where v5 uses a table-level default
-     * Oriel does not have; with none the title reads as the ISO day key.
+     * Groups by day. Takes a display format; with none the title reads as the ISO day key.
      */
     public function date(string|bool $format = true): static
     {
@@ -101,7 +98,7 @@ final class Group
         return $this;
     }
 
-    /** v5's default is true: "Status: Active". */
+    /** On by default: "Status: Active". */
     public function titlePrefixedWithLabel(bool|Closure $condition = true): static
     {
         $this->titlePrefixedWithLabel = $condition;
@@ -138,7 +135,6 @@ final class Group
         return $this->id;
     }
 
-    /** Defaults to the id, as in v5. */
     public function getColumn(): string
     {
         return $this->column ?? $this->id;

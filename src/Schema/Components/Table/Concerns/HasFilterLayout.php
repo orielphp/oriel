@@ -12,10 +12,10 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * Where the filters render, the form's column count and, for boxed layouts, its width. The three
- * always-visible layouts never read a width (v5 computes one and never uses it), so
- * filtersFormWidth() is refused there, checked at serialization because the two setters come in
- * either order. Each setter takes v5's shapes: the enum or its string, a Closure resolved at
- * serialization, and null to clear what a configureUsing() default set.
+ * always-visible layouts never read a width, so filtersFormWidth() is refused there, checked at
+ * serialization because the two setters come in either order. Each setter takes the enum or its
+ * string, a Closure resolved at serialization, and null to clear what a configureUsing()
+ * default set.
  */
 trait HasFilterLayout
 {
@@ -41,8 +41,8 @@ trait HasFilterLayout
     ];
 
     /**
-     * v5's FiltersLayout minus the inert Hidden, as the case or its wire string. Dropdown, the
-     * default, is omitted from the wire.
+     * FiltersLayout minus the inert Hidden, as the case or its wire string. Dropdown, the default,
+     * is omitted from the wire.
      */
     public function filtersLayout(FiltersLayout|string|Closure|null $layout): static
     {
@@ -56,8 +56,8 @@ trait HasFilterLayout
     }
 
     /**
-     * The shared grid vocabulary: 1 to 12, or a breakpoint map. v5's per-layout default is derived
-     * by the renderer from the layout it already receives, so an unset value is omitted.
+     * The shared grid vocabulary: 1 to 12, or a breakpoint map. The per-layout default is derived by
+     * the renderer from the layout it already receives, so an unset value is omitted.
      *
      * @param  int|array<string, int>|Closure|null  $columns
      */
@@ -74,9 +74,9 @@ trait HasFilterLayout
 
     /**
      * The shared Width vocabulary rather than a filters-only enum, as the case or its string. Only
-     * the size scale v5's own default spans (2xl to 6xl) is plausible, so the ends are refused
-     * here. Only for the six boxed layouts (Dropdown, Modal, the before/after-content family);
-     * refused at serialization for the three inline ones.
+     * the size scale the default spans (2xl to 6xl) is plausible, so the ends are refused here. Only
+     * for the six boxed layouts (Dropdown, Modal, the before/after-content family); refused at
+     * serialization for the three inline ones.
      */
     public function filtersFormWidth(Width|string|Closure|null $width): static
     {

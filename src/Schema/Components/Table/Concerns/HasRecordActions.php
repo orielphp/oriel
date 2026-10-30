@@ -16,8 +16,7 @@ use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
- * v5's recordActions, and the guard that a row action's url or action carries only `{key}`,
- * through groups too.
+ * The guard that a row action's url or action carries only `{key}`, through groups too.
  */
 trait HasRecordActions
 {
@@ -34,9 +33,8 @@ trait HasRecordActions
     private string|Closure|null $recordActionsColumnLabel = null;
 
     /**
-     * v5's recordActionsColumnLabel(): the actions column's heading, which the header draws as an
-     * assistive-only label. Null, or a value that resolves to nothing, keeps the translated
-     * default.
+     * The actions column's heading, which the header draws as an assistive-only label. Null, or a
+     * value that resolves to nothing, keeps the translated default.
      */
     public function recordActionsColumnLabel(string|Closure|null $label): static
     {
@@ -54,9 +52,8 @@ trait HasRecordActions
     }
 
     /**
-     * v5's recordActionsPosition(); a string is accepted as v5's recordActions(..., $position)
-     * does. `after-cells` is refused by name: it equals `after-columns` while the selection cell
-     * is always leading.
+     * A string is accepted too. `after-cells` is refused by name: it equals `after-columns` while the
+     * selection cell is always leading.
      */
     public function recordActionsPosition(RecordActionsPosition|string|Closure|null $position): static
     {
@@ -88,8 +85,7 @@ trait HasRecordActions
     }
 
     /**
-     * Defaults by render mode, as v5's getter does: trailing on a classic table, after the content
-     * in columns-layout.
+     * Defaults by render mode: trailing on a classic table, after the content in columns-layout.
      */
     public function getRecordActionsPosition(): RecordActionsPosition
     {
@@ -110,9 +106,8 @@ trait HasRecordActions
     }
 
     /**
-     * v5's recordActionsAlignment(), separate from the position as in v5. The shared Alignment
-     * vocabulary: the renderer maps start, center and end, and folds left and right as v5's blade
-     * does.
+     * Separate from the position. The shared Alignment vocabulary: the renderer maps start, center
+     * and end, and folds left and right.
      */
     public function recordActionsAlignment(Alignment|string|Closure|null $alignment): static
     {
@@ -130,8 +125,7 @@ trait HasRecordActions
     }
 
     /**
-     * Defaults by position. Divergence: v5 right-aligns every position, leaving a leading cell
-     * with a hole; Oriel hugs a leading cell to the start edge.
+     * Defaults by position; a leading cell hugs the start edge.
      */
     public function getRecordActionsAlignment(): Alignment
     {
@@ -149,8 +143,8 @@ trait HasRecordActions
     }
 
     /**
-     * Refused rather than coerced, as striped(), toggleable() and fixed() are in this mode (v5
-     * renders the nearest thing). Rerun at serialization, since columns() may come later.
+     * Refused rather than coerced, as striped(), toggleable() and fixed() are in this mode. Rerun at
+     * serialization, since columns() may come later.
      */
     private function guardRecordActionsPosition(): void
     {
@@ -181,11 +175,8 @@ trait HasRecordActions
     /**
      * Every row draws its own trigger and each binds the one shared Mousetrap, where a repeated
      * combo replaces the earlier bind and a row leaving the page unbinds the combo for the rest:
-     * the key would fire the last row drawn. v5 emits the same per-row `x-mousetrap.global`
-     * (`packages/support/resources/views/components/button/index.blade.php:112`), and its
-     * directive binds and unbinds by combo on that one instance (`packages/panels/dist/index.js`).
-     * A deliberate departure from a defective shape. Rerun at serialization, since a modifier or
-     * a later chained call may bind one.
+     * the key would fire the last row drawn. Rerun at serialization, since a modifier or a later
+     * chained call may bind one.
      */
     private function assertRecordActionsBindNoKeys(): void
     {
@@ -210,7 +201,7 @@ trait HasRecordActions
     }
 
     /**
-     * v5's pushRecordActions(); recordActions() resets and delegates here, as in v5.
+     * recordActions() resets and delegates here.
      *
      * @param  array<Action|ActionGroup>  $actions
      */
@@ -338,10 +329,9 @@ trait HasRecordActions
     }
 
     /**
-     * v5's modifyUngroupedRecordActionsUsing(): the closure receives each ungrouped action as
-     * declared and mutates it through its setters. Groups and their children are skipped, as in
-     * v5. With Table::configureUsing() it gives every table's row actions a house style. The
-     * return value is discarded, as in v5.
+     * The closure receives each ungrouped action as declared and mutates it through its setters.
+     * Groups and their children are skipped. With Table::configureUsing() it gives every table's
+     * row actions a house style. The return value is discarded.
      *
      * @param  (Closure(Action): mixed)|null  $callback
      */

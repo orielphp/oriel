@@ -10,11 +10,11 @@ use Illuminate\Http\Request;
  * Selection reconciliation after a bulk action. A bulk visit preserves state, so unless the action
  * deselects afterwards the client may hold keys for deleted rows, rows that no longer match the
  * filters (an action that changed the filtered attribute), or rows no longer selectable; the
- * banner count is then wrong and the next action posts dead keys. v5 does not reconcile (it can
- * only reset). The server computes survivors, since a selection spans pages the client never sees.
- * Survival is gated by existence, search, filters and selectability, by resolving the keys through
- * the rows' own path; the filter gate is the point, since the reader did not change the filter.
- * The shared machinery lives in ResolvesSelection.
+ * banner count is then wrong and the next action posts dead keys. The server computes survivors,
+ * since a selection spans pages the client never sees. Survival is gated by existence, search,
+ * filters and selectability, by resolving the keys through the rows' own path; the filter gate is
+ * the point, since the reader did not change the filter. The shared machinery lives in
+ * ResolvesSelection.
  */
 trait ReconcilesSelection
 {

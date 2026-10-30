@@ -12,12 +12,11 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
- * Record grouping, v5's groups()/defaultGroup(). A group order is an ordinary SortExpression;
- * relation paths order through RelationPath::orderSubquery(). Stronger than v5 in two places: a
- * morph class travels as a binding (v5 escapes it into SQL), and a dotted path is resolved as
- * relation or attribute (v5 calls the segment as a method, so a JSON-column group throws). The
- * group outranks the reader's sort, as in v5, so rows stay contiguous. One divergence: sorting by
- * the group's own column steers the group's direction instead of adding a dead second clause.
+ * A group order is an ordinary SortExpression; relation paths order through
+ * RelationPath::orderSubquery(). A morph class travels as a binding rather than escaped into
+ * SQL, and a dotted path is resolved as relation or attribute, so a JSON-column group works. The
+ * group outranks the reader's sort so rows stay contiguous; sorting by the group's own column
+ * steers the group's direction instead of adding a dead second clause.
  */
 trait CanGroupRecords
 {
@@ -38,7 +37,7 @@ trait CanGroupRecords
     private bool|Closure $isGroupsOnly = false;
 
     /**
-     * The groupings offered to the reader in the toolbar. A bare string is v5's shorthand for
+     * The groupings offered to the reader in the toolbar. A bare string is shorthand for
      * `Group::make($string)`.
      *
      *     ->groups([
@@ -72,10 +71,9 @@ trait CanGroupRecords
     }
 
     /**
-     * The group applied until the reader picks another, and the direction it runs in, v5's pair.
-     * An undeclared id is refused, where v5 builds an ad-hoc group for it: the selector could
-     * never offer it back. The pair is checked at serialization, so it does not matter whether
-     * groups() or defaultGroup() comes first.
+     * The group applied until the reader picks another, and the direction it runs in. An undeclared
+     * id is refused: the selector could never offer it back. The pair is checked at serialization,
+     * so it does not matter whether groups() or defaultGroup() comes first.
      */
     public function defaultGroup(string|Group $group, string $direction = 'asc'): static
     {
@@ -129,10 +127,8 @@ trait CanGroupRecords
     }
 
     /**
-     * v5's groupsOnly(): one summary row per group across the filtered set, only while a group is
-     * active (v5 also drops pagination and sorting when ungrouped). No record is fetched: the
-     * groups come from the summaries' grouped query, where v5 loads every record. No pages, sort
-     * or selection, as in v5.
+     * One summary row per group across the filtered set, only while a group is active. No record is
+     * fetched: the groups come from the summaries' grouped query. No pages, sort or selection.
      */
     public function groupsOnly(bool|Closure $condition = true): static
     {
@@ -146,7 +142,7 @@ trait CanGroupRecords
         return (bool) $this->evaluate($this->isGroupsOnly);
     }
 
-    /** Needs a group and a summarized column, or v5 renders an empty body. */
+    /** Needs a group and a summarized column, or the body renders empty. */
     private function assertGroupsOnlyRendersSomething(): void
     {
         if (! $this->isGroupsOnly()) {
@@ -164,7 +160,7 @@ trait CanGroupRecords
 
     /**
      * One per group across the filtered set, from the shared grouped query in group order, each
-     * summary headed by the title alone (v5's heading in this mode).
+     * summary headed by the title alone.
      *
      * @param  Builder<covariant Model>  $query  filtered, unpaginated
      * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
@@ -260,7 +256,7 @@ trait CanGroupRecords
     }
 
     /**
-     * Null while reordering, as v5's getTableGrouping() does; declaring both stays legal.
+     * Null while reordering; declaring both stays legal.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array{group: Group, direction: 'asc'|'desc'}|null
@@ -298,9 +294,9 @@ trait CanGroupRecords
     }
 
     /**
-     * Whitelisted against the declared ids, as a sort is. A leading `-` means descending (v5
-     * writes `status:desc`), matching `sort`. The key's presence means "ungrouped" even when its
-     * value is null: ConvertEmptyStringsToNull turns `group=` into null.
+     * Whitelisted against the declared ids, as a sort is. A leading `-` means descending, matching
+     * `sort`. The key's presence means "ungrouped" even when its value is null:
+     * ConvertEmptyStringsToNull turns `group=` into null.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array{group: Group|null, direction: 'asc'|'desc'}|null
@@ -357,7 +353,7 @@ trait CanGroupRecords
     }
 
     /**
-     * So resolving a title per row is not a query per row, as v5 does.
+     * So resolving a title per row is not a query per row.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping
@@ -396,7 +392,7 @@ trait CanGroupRecords
             $key = $group->resolveKey($record);
             $last = $descriptors === [] ? null : $descriptors[count($descriptors) - 1];
 
-            // Boundaries follow the key, not the title: v5 merges neighbours that read alike.
+            // Boundaries follow the key, not the title, so neighbours that read alike stay apart.
             if ($last !== null && $last['key'] === $key) {
                 $descriptors[count($descriptors) - 1]['count']++;
 
@@ -415,8 +411,7 @@ trait CanGroupRecords
             $descriptors[] = $descriptor;
         }
 
-        // A run that carries over from the previous page says so (v5's is indistinguishable from a
-        // new group).
+        // A run that carries over from the previous page says so.
         if ($continuesPreviousPage && $descriptors !== []) {
             $descriptors[0]['continued'] = true;
         }
@@ -473,7 +468,7 @@ trait CanGroupRecords
     /**
      * A closure-keyed group is refused on a query table: per-group summaries and the group
      * checkbox key groups in SQL, and no GROUP BY reproduces a closure. Checked over every
-     * declared group so the author meets it first. v5 silently misses rows here.
+     * declared group so the author meets it first.
      */
     private function assertGroupsSummarizable(): void
     {

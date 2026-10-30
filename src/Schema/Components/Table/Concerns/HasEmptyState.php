@@ -34,7 +34,7 @@ trait HasEmptyState
         return $this;
     }
 
-    /** A curated registry name; no default glyph (v5 falls back to an outlined X). */
+    /** A curated registry name; no default glyph. */
     public function emptyStateIcon(string|Closure $icon): static
     {
         $this->emptyStateIcon = $icon;
@@ -43,8 +43,7 @@ trait HasEmptyState
     }
 
     /**
-     * Ordinary Action nodes, as v5 takes Action and ActionGroup; typically the create action that
-     * would fill the table.
+     * Ordinary Action and ActionGroup nodes; typically the create action that would fill the table.
      */
     /**
      * @param  array<mixed>  $actions

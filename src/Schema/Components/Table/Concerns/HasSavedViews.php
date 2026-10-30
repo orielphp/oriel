@@ -91,7 +91,7 @@ trait HasSavedViews
 
     /**
      * Drops every saved view and both endpoints, for a ModalTableSelect's table: a picker is not
-     * where a view is applied or saved, and v5's has none.
+     * where a view is applied or saved.
      *
      * @internal
      */
