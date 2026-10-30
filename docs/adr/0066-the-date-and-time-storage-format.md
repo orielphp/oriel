@@ -21,9 +21,9 @@ Two further negatives, each re-run with the command seen to succeed:
 
 | Field | Stored string | Where fixed |
 | --- | --- | --- |
-| DatePicker | `Y-m-d` | `DatePicker.php:49` |
-| DateTimePicker | `Y-m-d\TH:i:s` (a `T` separator) | `DateTimePicker.php:55` |
-| TimePicker | `H:i:s` | `TimePicker.php:57` |
+| DatePicker | `Y-m-d` | `src/Schema/Components/Fields/DatePicker.php:49@b91cf50759` |
+| DateTimePicker | `Y-m-d\TH:i:s` (a `T` separator) | `src/Schema/Components/Fields/DateTimePicker.php:55@b91cf50759` |
+| TimePicker | `H:i:s` | `src/Schema/Components/Fields/TimePicker.php:57@b91cf50759` |
 
 Each was hardcoded inside `fillDefault()`, `default()` accepted any string unchecked, and precision was always full: the renderer's `composeTime()` wrote three components unconditionally and `padSeconds()` topped up the native control's two-part output, so **`seconds(false)` did not shorten the stored string** — it wrote `:00` for a unit the reader could not set.
 

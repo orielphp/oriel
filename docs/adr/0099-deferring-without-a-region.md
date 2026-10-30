@@ -92,7 +92,7 @@ A read-only adversarial pass attacked fourteen premises: 8 held, 6 were partly w
   - a relationship filter's options (`SelectFilter.php:437`, memoised at `:400`);
   - an applied lazy filter's selected labels (`:287`);
   - the query builder's picker options (`RelationshipConstraint.php:239`);
-  - a preloaded Select inside an action's inline schema (`Select.php:659`).
+  - a preloaded Select inside an action's inline schema (`src/Schema/Components/Fields/Select.php:659@051411c946`).
 - **`searchedAndFilteredQuery()` is skipped outright**, because it runs the author's own search and filter closures (`src/Schema/Components/Table.php:1016-1018@051411c946`).
 - **The region guard's stated job is anti-drift, not uniqueness** (ADR-0039 R2, `docs/adr/0039-per-region-partial-reloads.md:64`; `src/Page.php:469-473`). And it misses a real collision; see "Found and filed" item 1.
 - **`<Deferred>` tests only presence** (`vue3:862-872`). The fetch is `loadDeferredProps()`, driven by `page.deferredProps`, which only a server `DeferProp` creates.
