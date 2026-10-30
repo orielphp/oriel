@@ -16,8 +16,7 @@ namespace Oriel\Oriel\Results;
  * pair concerns one field, so it rides its own key in the `oriel` bag.
  *
  * The {value, label} pair is what selectedOptions already consumes, so the label renders on
- * arrival with no fetch. v5 cannot do that: with no response body to carry a label, it dispatches
- * a browser event whose listener makes a second RPC to re-read it.
+ * arrival with no fetch.
  *
  * What is specific to a create is the flash key, which tells the field to append the pair and
  * select it.

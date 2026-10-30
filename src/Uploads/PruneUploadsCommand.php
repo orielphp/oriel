@@ -11,9 +11,8 @@ use Illuminate\Console\Command;
  * and the temporary location, which makes it the only party that can tell an expired temporary
  * from a file an application meant to keep.
  *
- * This goes past v5: Livewire's local-disk cleanup runs inside the next successful upload and
- * ships no command, so an application whose uploads go quiet keeps its garbage. The host schedules
- * this instead:
+ * Cleanup that runs only inside the next successful upload leaves garbage behind once uploads go
+ * quiet, so the host schedules this instead:
  *
  *     Schedule::command('oriel:prune-uploads')->hourly();
  */

@@ -26,8 +26,7 @@ final class GlobalSearchController
         $search = $request->query('search');
         $search = is_string($search) ? trim($search) : '';
 
-        // A blank term returns no categories rather than every record, as v5's component returns
-        // null before anything is typed.
+        // A blank term returns no categories rather than every record, as in v5.
         if ($search === '') {
             return new JsonResponse(['groups' => []]);
         }

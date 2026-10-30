@@ -25,8 +25,8 @@ use SplTempFileObject;
 use Throwable;
 
 /**
- * v5's chunk job: one CSV file of rows for its keys, the export's counts moved under a row lock. A
- * record that throws is reported and counted as processed but not successful.
+ * One CSV file of rows for its keys, the export's counts moved under a row lock. A record that
+ * throws is reported and counted as processed but not successful.
  */
 class ExportCsv implements ShouldQueue
 {

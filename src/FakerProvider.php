@@ -11,9 +11,8 @@ use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 
 /**
- * v5's `FakerProvider`, brand-swapped: `filamentRichContent()`/`filamentMarkdown()` become
- * `orielRichContent()`/`orielMarkdown()`. Registered on the Faker generator by
- * `OrielServiceProvider`, the same idempotent, `afterResolving`-guarded way v5 registers its own.
+ * Adds `orielRichContent()` and `orielMarkdown()` to the Faker generator. Registered by
+ * `OrielServiceProvider`, idempotently and `afterResolving`-guarded.
  */
 final class FakerProvider extends Base
 {

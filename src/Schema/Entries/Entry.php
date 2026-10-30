@@ -22,14 +22,12 @@ use RuntimeException;
 /**
  * An infolist entry: a column outside a table.
  *
- * An Entry extends Component, as v5's Entry extends the base a form Field does. Oriel's Column is
- * not a Component, and columnSpan(), columnStart(), columnOrder(), visible(), hidden(), key() and
- * node serialization all live on Component, so an entry drops into a Grid, Section, Fieldset or
- * Tab with no special-casing.
+ * An Entry extends Component, as a form Field does. Oriel's Column is not a Component, and
+ * columnSpan(), columnStart(), columnOrder(), visible(), hidden(), key() and node serialization
+ * all live on Component, so an entry drops into a Grid, Section, Fieldset or Tab with no
+ * special-casing.
  *
- * The display surface is shared with Column through the traits below. v5 duplicates it (HasColor,
- * HasIcon, CanFormatState, HasTooltip and CanOpenUrl each exist under Infolists and Tables), which
- * means every fix lands twice or diverges.
+ * The display surface is shared with Column through the traits below, so a fix lands once.
  *
  * An entry inherits none of the table-only surface: no sorting, searching, toggling, pinning,
  * growth, summarizers, inline editing or row-anchor eligibility.
@@ -65,8 +63,8 @@ abstract class Entry extends Component
     protected bool|Closure $hiddenLabel = false;
 
     /**
-     * The name comes first, as in v5 (TextEntry::make('email')), naming the attribute to read off
-     * the record.
+     * The name comes first, as in v5 (`TextEntry::make('email')`), naming the attribute to read off the
+     * record.
      */
     public static function make(?string $name = null): static
     {
@@ -95,8 +93,8 @@ abstract class Entry extends Component
     }
 
     /**
-     * The value shown when the resolved state is blank. As in v5: optional, and when unset nothing
-     * renders rather than a stand-in dash.
+     * The value shown when the resolved state is blank. Optional, as in v5: when unset nothing renders
+     * rather than a stand-in dash.
      */
     public function placeholder(string|Closure|null $placeholder): static
     {
@@ -106,9 +104,9 @@ abstract class Entry extends Component
     }
 
     /**
-     * Author-supplied attributes on the entry's wrapper, v5's `extraEntryWrapperAttributes()`.
-     * Raw. The twin of `Field::extraFieldWrapperAttributes()`: `entries/OrielEntryFrame.vue` is
-     * the element every entry type draws through, so one bag reaches all of them.
+     * Author-supplied attributes on the entry's wrapper. Raw. The twin of
+     * `Field::extraFieldWrapperAttributes()`: `entries/OrielEntryFrame.vue` is the element every
+     * entry type draws through, so one bag reaches all of them.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -118,10 +116,10 @@ abstract class Entry extends Component
     }
 
     /**
-     * Hides the label visually, keeping it on the wire as the accessible name, v5's name and
-     * semantics: its wrapper emits the label with `fi-sr-only` rather than omitting it. It exists
-     * for the repeatable, which renders its item schema per item, labels and all, so without it a
-     * two-field repeatable prints both labels on every row.
+     * Hides the label visually, keeping it on the wire as the accessible name: its wrapper emits the
+     * label with `fi-sr-only` rather than omitting it. It exists for the repeatable, which renders
+     * its item schema per item, labels and all, so without it a two-field repeatable prints both
+     * labels on every row.
      */
     public function hiddenLabel(bool|Closure $condition = true): static
     {
@@ -135,7 +133,7 @@ abstract class Entry extends Component
         return true;
     }
 
-    /** An entry names its attribute `name`, matching v5's HasName. */
+    /** An entry names its attribute `name`, as in v5. */
     protected function stateKey(): string
     {
         return $this->name;

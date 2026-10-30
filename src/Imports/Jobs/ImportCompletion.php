@@ -17,10 +17,10 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
 
 /**
- * v5's batch `finally`, as an invokable the batch stores rather than a serialized closure: marks the
- * import complete and notifies its uploader, with a signed link to the failed rows when any failed.
- * A synchronous import notifies through the session, persistently; a queued one through the
- * database, the link stored as data since a stored notification carries no actions.
+ * A batch `finally` as an invokable the batch stores rather than a serialized closure: marks the
+ * import complete and notifies its uploader, with a signed link to the failed rows when any
+ * failed. A synchronous import notifies through the session, persistently; a queued one through
+ * the database, the link stored as data since a stored notification carries no actions.
  */
 class ImportCompletion
 {

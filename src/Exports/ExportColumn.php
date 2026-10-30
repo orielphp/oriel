@@ -16,11 +16,11 @@ use Oriel\Oriel\Schema\Concerns\Display\ResolvesDisplayState;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 
 /**
- * v5's ExportColumn: one column of the file, named by the attribute it reads (a dotted name walks a
- * relation, eager loaded), labelled, formatted, and enabled by default in the modal's column list.
+ * One column of the file, named by the attribute it reads (a dotted name walks a relation, eager
+ * loaded), labelled, formatted, and enabled by default in the modal's column list.
  *
  * Values are written as formatted. A value beginning with `=`, `+`, `-` or `@` can be read as a
- * formula by spreadsheet software; preventFormulaInjection() prefixes a quote, as v5's does.
+ * formula by spreadsheet software; preventFormulaInjection() prefixes a quote, as in v5.
  */
 class ExportColumn
 {
@@ -105,7 +105,7 @@ class ExportColumn
         return $this;
     }
 
-    /** v5's state(): a value, or a closure receiving the record. */
+    /** A value, or a closure receiving the record. */
     public function state(mixed $state): static
     {
         $this->getStateUsing = $state;
@@ -297,8 +297,8 @@ class ExportColumn
     }
 
     /**
-     * v5's rule: a quote before a formula trigger, except a signed number, which a spreadsheet reads
-     * as a number.
+     * A quote before a formula trigger, except a signed number, which a spreadsheet reads as a
+     * number, as in v5.
      */
     public static function neutralizeFormula(mixed $state): mixed
     {

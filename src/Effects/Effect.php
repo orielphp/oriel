@@ -67,15 +67,14 @@ final class Effect
     }
 
     /**
-     * Fires a DOM CustomEvent on `window`, the primitive Livewire's `$this->dispatch()` reaches
-     * the browser as.
+     * Fires a DOM CustomEvent on `window`.
      *
      * The name and payload are author-supplied and server-built, the same trust class as the
      * schema tree. Nothing here executes: `detail` reaches only listeners the host registered, and
      * what they do with it is the host's responsibility.
      *
-     * The name is validated where Livewire validates nothing, because an unvalidated name could be
-     * `click` or `submit`, which a `.window` listener cannot tell from the real event.
+     * The name is validated because an unvalidated name could be `click` or `submit`, which a
+     * `.window` listener cannot tell from the real event.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -87,15 +86,12 @@ final class Effect
     }
 
     /**
-     * Closes a notification already on screen, by the id it was sent under. v5 has no close API:
-     * it dispatches `close-notification` onto a window listener each rendered notification
-     * carries. Oriel's toaster owns a store rather than a window listener, so the renderer holds
-     * the dismissal. Useful against an author-chosen id, in practice on a persistent()
+     * Closes a notification already on screen, by the id it was sent under. The renderer's toast
+     * store holds the dismissal. Useful against an author-chosen id, in practice on a persistent()
      * notification.
      *
-     * An id not on screen is a silent no-op, as in v5 (`Notifications::removeNotification()`): a
-     * toast that expired before the handler ran is the ordinary case, unlike a misspelled region,
-     * which refresh() warns on.
+     * An id not on screen is a silent no-op, as in v5: a toast that expired before the handler ran is
+     * the ordinary case, unlike a misspelled region, which refresh() warns on.
      */
     public static function closeNotification(string $id): self
     {
@@ -103,8 +99,8 @@ final class Effect
     }
 
     /**
-     * v5's fillData() into the open modal of the action keyed `$target` (ADR-0113). Sent by
-     * MountedAction::fillData(), which cuts the values to that action's fields.
+     * Fills the open modal of the action keyed `$target`. Sent by MountedAction::fillData(), which
+     * cuts the values to that action's fields.
      *
      * @internal
      *

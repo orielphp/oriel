@@ -7,7 +7,7 @@ namespace Oriel\Oriel\Routing;
 use Illuminate\Routing\Route;
 
 /**
- * The routes a feature answers, configured together as PageRoutes does a page's two: middleware
+ * The routes a feature answers, configured together as PageRoutes does a page's: middleware
  * applied to one route and not its siblings would protect the submit and leave the upload open.
  *
  * `name()` is the one asymmetry: the first route takes the author's name and each sibling takes it

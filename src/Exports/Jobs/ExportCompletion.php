@@ -16,7 +16,7 @@ use Oriel\Oriel\Exports\Models\Export;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * v5's last job: marks the export complete and notifies its reader, with a download link per
+ * The last job: marks the export complete and notifies its reader, with a download link per
  * format unless every row failed. A synchronous export notifies through the session, persistently,
  * since the reader is still on the page; a queued one through the database.
  */

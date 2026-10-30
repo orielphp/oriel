@@ -14,8 +14,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * v5's download controller. Only the export's own reader downloads it, or whoever an ExportPolicy's
- * view() lets; the signed link names the guard the export was made under.
+ * Only the export's own reader downloads it, or whoever an ExportPolicy's view() lets; the signed
+ * link names the guard the export was made under.
  */
 final class DownloadExport
 {
@@ -34,8 +34,8 @@ final class DownloadExport
         if (is_object($policy) && method_exists($policy, 'view')) {
             Gate::forUser($user)->authorize('view', $model);
         } else {
-            // v5's is(): the owner's model and table as well as its key, so another guard's user
-            // holding the same id is not the owner.
+            // is() compares the owner's model and table as well as its key, so another guard's user holding
+            // the same id is not the owner.
             abort_unless($user instanceof Model && $model->user()->is($user), 403);
         }
 

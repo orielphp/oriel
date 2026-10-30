@@ -11,16 +11,15 @@ use Oriel\Oriel\ContentFaker;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 
 /**
- * v5's `MarkdownFaker`, ported whole: every concept it generates (heading, paragraph marks, lists,
- * blockquote, code block, horizontal rule, hard break, table, image) is plain CommonMark or GitHub-
- * flavoured Markdown, which `MarkdownRenderer` already supports, so nothing here is refused.
+ * Every concept it generates (heading, paragraph marks, lists, blockquote, code block,
+ * horizontal rule, hard break, table, image) is plain CommonMark or GitHub-flavoured Markdown,
+ * which `MarkdownRenderer` already supports, so nothing here is refused.
  *
  * `$field` is accepted for the same reason `RichContentFaker` reads one: API symmetry with
  * `FakerProvider::orielMarkdown()`. Oriel's markdown editor has no faker-relevant configuration of
  * its own today (no merge tags, no link protocol allow-list), so no generator method reads it yet.
  *
- * `toRenderedHtml()` is new against v5, which never renders its own Markdown: it exists so hostile
- * mode (Oriel's own addition, D1) can prove the belt strips what it generates.
+ * `toRenderedHtml()` exists so hostile mode can prove the belt strips what it generates.
  */
 final class MarkdownFaker extends ContentFaker
 {
@@ -305,7 +304,7 @@ final class MarkdownFaker extends ContentFaker
 
     /**
      * Markdown's own hostile shapes: a raw HTML block, raw inline HTML, and a `javascript:` link and
-     * image target, the equivalents the ADR-0057 sibling renderer strips.
+     * image target.
      */
     private function hostileCatalogue(): string
     {

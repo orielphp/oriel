@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Enums;
 
 /**
- * Where a table's filters render, v5's `Filament\Tables\Enums\FiltersLayout` minus one case. v5's
- * `Hidden` has no reader anywhere in v5, so a table setting it renders as one that never called
- * `filtersLayout()`; Oriel omits inert controls, so nine live cases ship.
+ * Where a table's filters render. There is no `Hidden` case: it would render as a table that
+ * never called `filtersLayout()`, and inert controls are omitted, so nine live cases ship.
  *
  * `Dropdown` is the default, as in v5, and is omitted from the wire.
  *

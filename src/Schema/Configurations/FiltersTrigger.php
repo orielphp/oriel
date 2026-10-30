@@ -6,10 +6,8 @@ namespace Oriel\Oriel\Schema\Configurations;
 
 /**
  * The chrome of a table's filters trigger: a label and an icon, nothing else, as `ReorderTrigger`
- * and `ColumnManagerTrigger` are. v5 hands the author a full `Action` (an icon, a colour, footer
- * actions, `authorize()`), and Oriel's `Action` has no icon surface, so what ports is the
- * footer-customiser pattern: the author is handed the resolved defaults and reads or replaces the
- * two things the control honours.
+ * and `ColumnManagerTrigger` are. Oriel's `Action` has no icon surface, so the author is handed
+ * the resolved defaults and reads or replaces the two things the control honours.
  */
 final class FiltersTrigger
 {

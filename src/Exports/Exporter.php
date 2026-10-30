@@ -21,8 +21,8 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Testing\TestableExport;
 
 /**
- * v5's Exporter: the columns a file can carry and how the export behaves. An application subclasses
- * it per model and names it on ExportAction::exporter().
+ * The columns a file can carry and how the export behaves. An application subclasses it per
+ * model and names it on ExportAction::exporter().
  *
  *     class UserExporter extends Exporter
  *     {

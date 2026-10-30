@@ -22,7 +22,7 @@ final class KeyValueEntry extends Entry
         return 'key-value-entry';
     }
 
-    /** The column heading for the key side, v5's keyLabel(). */
+    /** The column heading for the key side. */
     public function keyLabel(string $label): static
     {
         $this->keyLabel = $label;
@@ -30,7 +30,7 @@ final class KeyValueEntry extends Entry
         return $this;
     }
 
-    /** The column heading for the value side, v5's valueLabel(). */
+    /** The column heading for the value side. */
     public function valueLabel(string $label): static
     {
         $this->valueLabel = $label;

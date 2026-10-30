@@ -9,7 +9,6 @@ use Oriel\Oriel\Exports\Models\Export;
 use Oriel\Oriel\Exports\OrielExports;
 use Oriel\Oriel\Schema\Components\Action;
 
-/** v5's two export formats. */
 enum ExportFormat: string
 {
     case Csv = 'csv';

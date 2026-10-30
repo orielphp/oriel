@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Enums;
 
 /**
- * A bounded width vocabulary under v5's Width member names. The case value is the size token on
- * the wire, mapped to the renderer's max-width scale. Shared by a modal's `modal.width` and a
- * table's `filtersFormWidth`, which refuses the two ends of the scale (see
- * `HasFilterLayout::filtersFormWidth()`).
+ * A bounded width vocabulary. The case value is the size token on the wire, mapped to the
+ * renderer's max-width scale. Shared by a modal's `modal.width` and a table's `filtersFormWidth`,
+ * which refuses the two ends of the scale (see `HasFilterLayout::filtersFormWidth()`).
  */
 enum Width: string
 {

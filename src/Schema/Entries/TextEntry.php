@@ -12,9 +12,9 @@ use Oriel\Oriel\Schema\Concerns\HasAffixes;
  * A text entry, the infolist sibling of TextColumn. Every formatter and decoration is the shared
  * HasTextDisplay implementation, and TextColumnEntryParityTest fails if the two fork.
  *
- * Array display is entry-only and the full v5 surface: listWithLineBreaks() and bulleted() are
- * pure serialization, while limitList() and expandableLimitedList() carry client-side expand
- * state, the one interaction in an otherwise read-only family.
+ * Array display is entry-only and the full v5 surface: listWithLineBreaks() and bulleted() are pure
+ * serialization, while limitList() and expandableLimitedList() carry client-side expand state, the
+ * one interaction in an otherwise read-only family.
  */
 final class TextEntry extends Entry
 {
@@ -42,7 +42,7 @@ final class TextEntry extends Entry
         return $this;
     }
 
-    /** Renders an array value as a bulleted list, implying listWithLineBreaks as in v5. */
+    /** Renders an array value as a bulleted list, implying listWithLineBreaks, as in v5. */
     public function bulleted(bool|Closure $condition = true): static
     {
         $this->bulleted = $condition;

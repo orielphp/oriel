@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Search;
 
 /**
- * One global search hit, v5's value object including its `actions` member. v5's
- * `getGlobalSearchResultActions(Model $record)` is an ordinary static receiving only the record,
- * so nothing here is component-bound. The actions are descriptors rather than `Action` nodes; see
- * GlobalSearchResultAction for why and for the v5 mapping.
+ * One global search hit, including its `actions`. The actions are descriptors rather than
+ * `Action` nodes; see GlobalSearchResultAction for why.
  */
 final readonly class GlobalSearchResult
 {

@@ -7,14 +7,13 @@ namespace Oriel\Oriel\Schema\Configurations;
 /**
  * The chrome of a table's reorder-mode toggle: a label and an icon per state, nothing else.
  *
- * Not an `Action`, where v5's `reorderRecordsTriggerAction()` hands the author one to mutate. The
- * toggle is renderer chrome: a real `<Button>` carrying `:aria-pressed`, which v5's icon button
- * lacks, so an action node would lose the pressed state. And Oriel's `Action` has no icon surface
+ * Not an `Action`: the toggle is renderer chrome, a real `<Button>` carrying `:aria-pressed`, so
+ * an action node would lose the pressed state. And Oriel's `Action` has no icon surface
  * (`Action::hiddenLabel()` refuses on that ground).
  *
- * What ports is the footer-customiser pattern: the author is handed the resolved default and reads
- * or replaces the two things the control honours. A reorder trigger has exactly two settable
- * properties, so the refusal of anything else is structural.
+ * The author is handed the resolved default and reads or replaces the two things the control
+ * honours. A reorder trigger has exactly two settable properties, so the refusal of anything else
+ * is structural.
  */
 final class ReorderTrigger
 {

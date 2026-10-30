@@ -22,8 +22,8 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Support\NumberCast;
 
 /**
- * v5's ImportColumn: one attribute an importer writes, the file header it is read from, and how the
- * cell is cast, validated and written (a plain attribute, a BelongsTo, or a BelongsToMany).
+ * One attribute an importer writes, the file header it is read from, and how the cell is cast,
+ * validated and written (a plain attribute, a BelongsTo, or a BelongsToMany).
  */
 class ImportColumn
 {
@@ -120,8 +120,8 @@ class ImportColumn
     }
 
     /**
-     * v5's enum(): a backed enum's values validate the cell and become its examples. The cell is
-     * written as read; turning it into a case is the model's cast.
+     * A backed enum's values validate the cell and become its examples. The cell is written as read;
+     * turning it into a case is the model's cast.
      *
      * @param  class-string<BackedEnum>|Closure|null  $enum
      */
@@ -465,7 +465,7 @@ class ImportColumn
 
     /**
      * Rule::enum() casts an int case's cell loosely, so `1.5` and `01` pass as 1 and land as
-     * written, in v5 too. An int-backed enum therefore also wants the case's own digits.
+     * written. An int-backed enum therefore also wants the case's own digits.
      *
      * @param  class-string<BackedEnum>  $enum
      * @return list<mixed>
@@ -590,7 +590,7 @@ class ImportColumn
         return is_string($separator) ? $separator : null;
     }
 
-    /** Any separator but an empty one, a space included, where v5 ignores a blank one. */
+    /** Any separator but an empty one, a space included. */
     public function isMultiple(): bool
     {
         return ! in_array($this->getArraySeparator(), [null, ''], true);
@@ -764,8 +764,7 @@ class ImportColumn
 
     /**
      * The related records a cell may name. A BelongsToMany's pivot join would find only records
-     * already attached, so it becomes a left join carrying the pivot's own conditions, as v5's
-     * relationship joiner makes it.
+     * already attached, so it becomes a left join carrying the pivot's own conditions, as in v5.
      *
      * @param  BelongsToMany<Model, Model>  $relationship
      * @return Builder<Model>

@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * A layout container whose fields belong to one record reached through a relation of the form's
- * record, v5's contract of the same name. The form finds its containers through this, to fill them
- * from a record and save their state back through the relation.
+ * record. The form finds its containers through this, to fill them from a record and save their
+ * state back through the relation.
  */
 interface CanEntangleWithSingularRelationships
 {

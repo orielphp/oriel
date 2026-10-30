@@ -28,22 +28,22 @@ final class Notification
     public const string FLASH_KEY = 'oriel::notifications';
 
     /**
-     * The duration sentinel of a persistent notification, v5's own encoding (`persistent()` is
+     * The duration sentinel of a persistent notification, as in v5 (`persistent()` is
      * `duration('persistent')`). One field decides how long a toast lives, so `duration()` and
      * `persistent()` cannot disagree.
      */
     public const string PERSISTENT = 'persistent';
 
     /**
-     * Two is what the toast library supports (one action, one cancel) and what Filament's examples
-     * show; a third has nowhere to render. A toast counts its downloads against it.
+     * Two is what the toast library supports (one action, one cancel); a third has nowhere to
+     * render. A toast counts its downloads against it.
      */
     public const int MAX_ACTIONS = 2;
 
     /**
-     * Stamped on every stored payload as `data->format`, as Filament stamps `'filament'`:
-     * Laravel's `notifications` table holds every notification an application sends, so a reader
-     * must scope on it or render a mail receipt as a toast.
+     * Stamped on every stored payload as `data->format`: Laravel's `notifications` table holds every
+     * notification an application sends, so a reader must scope on it or render a mail receipt as a
+     * toast.
      */
     public const string FORMAT = 'oriel';
 
@@ -73,8 +73,8 @@ final class Notification
     private function __construct() {}
 
     /**
-     * The optional id follows v5's `make(?string $id = null)`. A predictable id makes a repeat
-     * send update the toast already on screen rather than stack a second one.
+     * A predictable id makes a repeat send update the toast already on screen rather than stack a
+     * second one.
      */
     public static function make(?string $id = null): self
     {
@@ -122,9 +122,7 @@ final class Notification
         return $this;
     }
 
-    /**
-     * Filament's convenience: a duration expressed in seconds.
-     */
+    /** A duration expressed in seconds. */
     public function seconds(float $seconds): self
     {
         return $this->duration((int) ($seconds * 1000));
@@ -158,9 +156,8 @@ final class Notification
     }
 
     /**
-     * An icon name from the renderer's registry (lucide on the reference stack, where v5 uses
-     * Heroicons): `registerIcons()` governs which exist, and an unknown name renders nothing with
-     * a development warning.
+     * An icon name from the renderer's registry: `registerIcons()` governs which exist, and an
+     * unknown name renders nothing with a development warning.
      */
     public function icon(string $icon): self
     {
@@ -169,10 +166,7 @@ final class Notification
         return $this;
     }
 
-    /**
-     * Left unset, the icon takes the notification's status colour, as v5's `getBaseIconColor() ??
-     * getStatus()` does.
-     */
+    /** Left unset, the icon takes the notification's status colour, as in v5. */
     public function iconColor(string $iconColor): self
     {
         $this->iconColor = $iconColor;
@@ -181,10 +175,9 @@ final class Notification
     }
 
     /**
-     * Buttons on the toast. Each is a real Action node, the shape v5 embeds through
-     * `$action->toArray()`, so confirmation, colour, disabled state and both click behaviours
-     * arrive with no second dispatch path. A modal form is refused: the effects channel opens a
-     * modal from a handler instead.
+     * Buttons on the toast. Each is a real Action node, so confirmation, colour, disabled state and
+     * both click behaviours arrive with no second dispatch path. A modal form is refused: the
+     * effects channel opens a modal from a handler instead.
      *
      * @param  array<Action>  $actions
      */
@@ -262,8 +255,7 @@ final class Notification
      * Stores the notification against one or more notifiables in Laravel's own `notifications`
      * table. Oriel ships no migration for it: `php artisan make:notifications-table` is Laravel's.
      *
-     * Filament's second `bool $isEventDispatched` argument fires a broadcast per recipient; Oriel
-     * has no broadcast channel, so the parameter is absent rather than inert. With no per-user
+     * There is no `$isEventDispatched` argument: Oriel has no broadcast channel. With no per-user
      * event to fire, the whole set goes to Laravel's sender, which accepts a model, an array or a
      * collection and owns the `NotificationSending` and `NotificationSent` events.
      *
@@ -276,25 +268,20 @@ final class Notification
         return $this;
     }
 
-    /**
-     * The Laravel notification this becomes on the database channel, matching
-     * Filament's `toDatabase()`.
-     */
+    /** The Laravel notification this becomes on the database channel. */
     public function toDatabase(): DatabaseNotification
     {
         return new DatabaseNotification($this->getDatabaseMessage());
     }
 
     /**
-     * The stored payload: the toast's wire payload with Filament's three differences
-     * (`getDatabaseMessage()`). The `id` is dropped, because Laravel writes the notification's
-     * uuid to the row's primary key and a second id in `data` would give two answers. The duration
-     * is forced persistent, since a stored notification never auto-dismisses. `format` is stamped
-     * so a reader can scope to Oriel's rows.
+     * The stored payload: the toast's wire payload with three differences. The `id` is dropped,
+     * because Laravel writes the notification's uuid to the row's primary key and a second id in
+     * `data` would give two answers. The duration is forced persistent, since a stored notification
+     * never auto-dismisses. `format` is stamped so a reader can scope to Oriel's rows.
      *
-     * Actions are refused rather than stored. Filament stores and rehydrates them for its bespoke
-     * reader; Oriel's reader is a Table whose record actions are declared on the table, so stored
-     * actions would be bytes nothing reads.
+     * Actions are refused rather than stored: the reader is a Table whose record actions are
+     * declared on the table, so stored actions would be bytes nothing reads.
      *
      * @return array<string, mixed>
      */
@@ -375,8 +362,7 @@ final class Notification
         $payload = $this->basePayload();
 
         if ($actions !== []) {
-            // An action the author did not style renders as a link on a toast, as v5's
-            // HasActions::getActions() stamps defaultView(LINK_VIEW).
+            // An action the author did not style renders as a link on a toast, as in v5.
             $payload['actions'] = array_map(static fn (Action $action): array => $action->toNotificationNode(), $actions);
         }
 
