@@ -7,10 +7,6 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
-/**
- * The createOptionForm() surface on Select. Its fields ride the named `create-option` slot,
- * symmetric with the edit form beside it, and the chrome rides one `createOption` object.
- */
 it('serializes the create form into the create-option slot and the chrome as one object', function () {
     $node = Select::make('team_id')
         ->label('Team')
@@ -154,9 +150,8 @@ it('refuses an empty create form, which would open a modal with nothing to fill'
 });
 
 /**
- * The legality matrix. Every combination the wire admits is asserted legal here; SelectFilter is
- * absent from the matrix because the methods do not exist on it, which is v5's own answer at
- * v5.7.4.
+ * The legality matrix. Every combination the wire admits is asserted legal here; SelectFilter
+ * is absent from the matrix because the methods do not exist on it, which is v5's own answer.
  */
 it('is legal on every options source the field has', function (callable $configure) {
     $node = $configure(Select::make('team_id'))

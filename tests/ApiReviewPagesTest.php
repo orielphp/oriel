@@ -28,13 +28,6 @@ use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
-/**
- * The 2026-10-20 API review, round 3: Section::footerActions() (D31), header hooks for any Page
- * (D32), the page options endpoint (D38) and rescued whenVisible() regions (D41).
- */
-
-// --- D31: Section::footerActions() -------------------------------------------------------------
-
 it('draws footer actions as the actions row the composition recipe built by hand', function (): void {
     $sugar = Section::make('API access')
         ->footerActions([Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger')])
@@ -91,8 +84,6 @@ it('keeps an action that asked not to grow, as the actions row does', function (
     expect(Section::make('A')->footerActions([Action::make('Save')])->toNode()['slots']['footer'][0])
         ->toBe(Actions::make([Action::make('Save')])->toNode());
 });
-
-// --- D32: header hooks for any Page ------------------------------------------------------------
 
 class ArpDashboardPage extends Page
 {
@@ -157,8 +148,6 @@ it('degrades to a bare heading named by the page title, with no band, when the h
         Text::make('Body')->toNode(),
     ]);
 });
-
-// --- D38: the page options endpoint ------------------------------------------------------------
 
 function arpMentorSelect(string $name = 'mentor_id', string $prefix = 'Mentor'): Select
 {
@@ -353,8 +342,6 @@ describe('a table on a page', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Give it optionsUrl()');
     });
 });
-
-// --- D41: rescued whenVisible() regions --------------------------------------------------------
 
 class ArpVisibleRegionPage extends Page
 {

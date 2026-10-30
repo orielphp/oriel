@@ -23,10 +23,10 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
- * The mutation handlers ask the model's policy before they write, as v5's resource actions do (audit
- * M6, ADR-0124). A policy that answers the ability decides; no policy, or a policy without the
- * method, allows, as v5 does by default. Authorization runs after the record is resolved, so a row
- * outside the scope is a 404 whatever the policy says.
+ * The mutation handlers ask the model's policy before they write, as v5's resource actions do.
+ * A policy that answers the ability decides; no policy, or a policy without the method, allows,
+ * as v5 does by default. Authorization runs after the record is resolved, so a row outside the
+ * scope is a 404 whatever the policy says.
  */
 class PaProject extends Model
 {

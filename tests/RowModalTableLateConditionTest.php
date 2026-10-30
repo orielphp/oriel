@@ -14,9 +14,10 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
- * A table drawn in a row modal names the outer row when whatever opens it is asked per row. That is
- * read when a request asks and not when the table took the opener, so a condition chained onto the
- * opener or its group afterwards still gates the inner action's round trips (audit L18).
+ * A table drawn in a row modal names the outer row when whatever opens it is asked per row.
+ * That is read when a request asks and not when the table took the opener, so a condition
+ * chained onto the opener or its group afterwards still gates the inner action's round
+ * trips.
  */
 
 final class RlProject extends Model

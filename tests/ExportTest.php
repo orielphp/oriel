@@ -35,8 +35,7 @@ use Oriel\Oriel\Schema\Components\ExportBulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 
-// v5's export: the modal that picks and names the columns, the queued batch that writes the files,
-// and the signed download. The testing queue is synchronous, so a submit runs the whole batch.
+// Mirrors v5's export. The testing queue is synchronous, so a submit runs the whole batch.
 
 class XptUser extends AuthUser
 {
@@ -396,7 +395,6 @@ it('notifies a queued export\'s reader through the database, its download links 
         ->and($data['downloads'][0]['label'])->toBe('Download .csv')
         ->and($data['downloads'][0]['url'])->toContain('signature=');
 
-    // The stored link downloads.
     $this->actingAs($this->reader)->get($data['downloads'][0]['url'])->assertOk();
 });
 

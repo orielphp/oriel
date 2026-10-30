@@ -63,8 +63,6 @@ function inlineLabelled(array $node): array
     return $found;
 }
 
-// --- The prop and its minimisation -------------------------------------------
-
 it('puts inlineLabel on the wire as true and nothing else', function (): void {
     expect(TextInput::make('a')->inlineLabel()->toNode()['props']['inlineLabel'])->toBeTrue();
 });
@@ -83,8 +81,6 @@ it('keeps the container itself off the wire: the prop belongs to the leaf that d
     expect($node)->not->toHaveKey('props')
         ->and(inlineLabelled($node))->toBe(['a']);
 });
-
-// --- The cascade -------------------------------------------------------------
 
 it('cascades a container setting to every field beneath it', function (): void {
     $node = Form::make()->inlineLabel()->schema([
@@ -171,8 +167,6 @@ it('lets a repeater own setting reach its items when the form declares nothing',
         ->and(count(array_filter(inlineLabelled($node), static fn (string $name): bool => str_ends_with($name, 'title'))))->toBeGreaterThanOrEqual(2);
 });
 
-// --- Closures ----------------------------------------------------------------
-
 it('resolves a Closure on a container once, at serialization', function (): void {
     $calls = 0;
 
@@ -200,8 +194,6 @@ it('treats a Closure returning null as a fall through', function (): void {
 
     expect(inlineLabelled($node))->toBe(['a']);
 });
-
-// --- Fields that carry the prop and fields that do not -----------------------
 
 it('does not mark a Hidden field, which draws no label', function (): void {
     $node = Section::make()->inlineLabel()->schema([Hidden::make('token'), TextInput::make('a')])->toNode();
@@ -232,8 +224,6 @@ it('omits the prop on the four containers that keep the label above their block 
     'rule builder' => [fn (): RuleBuilder => RuleBuilder::make('rules')->constraints([TextConstraint::make('name')])],
 ]);
 
-// --- Entries -----------------------------------------------------------------
-
 it('cascades an infolist setting to its entries, the entry own false winning', function (): void {
     $node = Infolist::make()->inlineLabel()->record(['a' => 1, 'b' => 2])->schema([
         TextEntry::make('a'),
@@ -260,8 +250,6 @@ it('cascades from a section inside an infolist to the entries in it', function (
 
     expect(inlineLabelled($node))->toBe(['A']);
 });
-
-// --- A subtree serialized on its own (the reactive form answer) --------------
 
 it('seeds a subtree serialized as its own root from the ancestors that declared a setting', function (): void {
     $form = Form::make()->schema([TextInput::make('a')]);

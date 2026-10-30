@@ -27,9 +27,6 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Table;
 
-/*
- * The resources slice of the 2026-10-20 API review round 2: D9, D22, D23, D24.
- */
 class R2Project extends Model
 {
     protected $table = 'r2_projects';

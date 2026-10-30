@@ -12,8 +12,8 @@ use Oriel\Oriel\Schema\Components\Table;
 
 /**
  * The `'all'` page size and the v5-named pagination surface. A real model on sqlite, because
- * `'all'` resolves to a COUNT of the filtered query and the interesting failures (an empty table,
- * a filtered total) are about what that count returns.
+ * `'all'` resolves to a COUNT of the filtered query and the interesting failures (an empty
+ * table, a filtered total) are about what that count returns.
  */
 class PagedRow extends Model
 {
@@ -113,11 +113,9 @@ it('counts only the FILTERED rows when all is chosen', function () {
         ->and($props['pagination']['total'])->toBe(2);
 });
 
-// ---- extremePaginationLinks() ----
-//
-// Pager chrome and nothing else: it changes no query, no bound, and no request the numbered pager
-// could not already make. So what is pinned here is the wire shape and the two strings the
-// controls need, plus the canonical minimisation that keeps a table that never asks unchanged.
+// Pager chrome and nothing else: it changes no query, no bound, and no request the numbered
+// pager could not already make. The canonical minimisation keeps a table that never asks
+// unchanged.
 
 it('omits the extreme-links flag by default, which is v5s default too', function () {
     $props = Table::make('rows')
@@ -172,10 +170,8 @@ it('keeps ONE pagination shape across both sources, so a static table carries th
     expect($props['pagination']['extremeLinks'])->toBeTrue();
 });
 
-// ---------------------------------------------------------------------------
-// `paginated(false)`. The wire answer is to omit the pagination block, so every pin below is an
-// absence with the positive control that produces it beside it.
-// ---------------------------------------------------------------------------
+// paginated(false) omits the pagination block, so every pin below is an absence with the
+// positive control that produces it beside it.
 
 it('omits the whole pagination block when the table paginates nothing', function () {
     $off = Table::make('rows')
@@ -237,10 +233,9 @@ it('ignores the page a reader claims, because there is no page to clamp', functi
 });
 
 it('can never be disabled by the ARRAY form, which is v5s own quirk ported rather than dropped', function () {
-    // v5 forwards an array to paginationPageOptions() and then hard-sets the
-    // condition true (`Table/Concerns/CanPaginateRecords.php:62-72`, v5.7.6),
-    // so this call is a page-size declaration wearing paginated()'s name and it
-    // RE-ENABLES a table that had switched pagination off.
+    // v5 forwards an array to paginationPageOptions() and then hard-sets the condition true, so
+    // this call is a page-size declaration wearing paginated()'s name and it RE-ENABLES a table
+    // that had switched pagination off.
     $props = Table::make('rows')
         ->query(PagedRow::query())
         ->columns([TextColumn::make('name')])
@@ -305,9 +300,9 @@ it('drops the PAGE summary row and re-heads the survivor as the total, the one r
 });
 
 // The default page size. v5 derives an unset default (10 when it is offered, else the first
-// option, `Table/Concerns/CanPaginateRecords.php:107-121`, v5.8.4), so a table that never names a
-// default can never land outside its own options. An explicit default outside them is refused at
-// build time, where v5 silently falls back to the first option.
+// option), so a table that never names a default can never land outside its own options. An
+// explicit default outside them is refused at build time, where v5 silently falls back to the
+// first option.
 it('lands an unset default on the first option when ten is not offered, as v5 derives it', function () {
     $pagination = Table::make('rows')
         ->query(PagedRow::query())

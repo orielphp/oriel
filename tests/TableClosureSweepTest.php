@@ -22,9 +22,9 @@ use Oriel\Oriel\Schema\Filters\QueryBuilder;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 
 /**
- * The second pass of the closure sweep: the table family's remaining scalar only setters take a
- * Closure, resolved where the value is read. Each case pairs the Closure with the literal it
- * stands for, so a setter that kept ignoring its Closure fails against the literal's result.
+ * The table family's remaining scalar only setters take a Closure, resolved where the value is
+ * read. Each case pairs the Closure with the literal it stands for, so a setter that kept
+ * ignoring its Closure fails against the literal's result.
  */
 function sweepTable(): Table
 {
@@ -43,10 +43,6 @@ function sweepProps(Table $table, ?Request $request = null): array
 
     return $table->toNode()['props'];
 }
-
-// ---------------------------------------------------------------------------
-// Group
-// ---------------------------------------------------------------------------
 
 it('resolves a Closure for a group\'s collapsible() and titlePrefixedWithLabel()', function (): void {
     $table = fn (Group $group): Table => Table::make('people')
@@ -68,10 +64,6 @@ it('resolves a Closure for a group\'s collapsible() and titlePrefixedWithLabel()
     expect($off['group'])->toBe(['key' => 'role'])
         ->and($off['groups'][0]['title'])->toBe('Role: owner');
 });
-
-// ---------------------------------------------------------------------------
-// Summarizer
-// ---------------------------------------------------------------------------
 
 function sweepSummary(Table $table): array
 {
@@ -119,9 +111,7 @@ it('refuses a summarizer Closure that asks for a record, since a summary has non
         ->toThrow(InvalidArgumentException::class, 'Unable to resolve closure parameter $record');
 });
 
-// ---------------------------------------------------------------------------
-// The query builder filter
-// ---------------------------------------------------------------------------
+// The query builder filter.
 
 function sweepQueryBuilder(QueryBuilder $filter): array
 {
@@ -205,10 +195,6 @@ it('parses a request through the resolved rule limits', function (): void {
         ->and($table(2)->matchingKeys($request))->toBe(['2']);
 });
 
-// ---------------------------------------------------------------------------
-// Editable columns
-// ---------------------------------------------------------------------------
-
 function sweepEditable(TextInputColumn $column): Table
 {
     return Table::make('tasks')
@@ -247,10 +233,6 @@ it('resolves a Closure for the control name when the column serializes', functio
         ->and(fn () => $name(fn (): string => ''))->toThrow(InvalidArgumentException::class, 'resolved an empty name()')
         ->and(fn () => $name(''))->toThrow(InvalidArgumentException::class, 'was given an empty name()');
 });
-
-// ---------------------------------------------------------------------------
-// Pagination options and the query string identity
-// ---------------------------------------------------------------------------
 
 it('resolves Closure page sizes and a Closure default wherever they are read', function (): void {
     sweepRows(7);
@@ -299,10 +281,6 @@ it('resolves a Closure query string identifier, for the wire and for the state i
         ->and(fn () => $table('a[b]'))
         ->toThrow(InvalidArgumentException::class, 'is not usable');
 });
-
-// ---------------------------------------------------------------------------
-// ColumnGroup
-// ---------------------------------------------------------------------------
 
 it('resolves a Closure for translateLabel()', function (): void {
     app('translator')->setLoaded(['*' => ['*' => ['en' => ['Project details' => 'Détails du projet']]]]);

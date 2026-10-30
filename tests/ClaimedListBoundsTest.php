@@ -12,8 +12,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /*
- * A claimed key list and a search term are bounded before they reach a query (audit L14): past the
- * bound the request is refused with a 413, not turned into a 500 by the database's own limits.
+ * A claimed key list and a search term are bounded before they reach a query: past the bound
+ * the request is refused with a 413, not turned into a 500 by the database's own limits.
  */
 class BoundRow extends Model
 {

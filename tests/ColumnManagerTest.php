@@ -5,9 +5,7 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
-// toggleable and toggledHiddenByDefault ride the column definition; reordering is one table-level
-// switch, reorderableColumns(), with fixed() the per-column opt-out. Every manager flag is omitted
-// at its default, so a plain column and table carry none.
+// Every manager flag is omitted at its default, so a plain column and table carry none.
 
 afterEach(function () {
     TextColumn::flushConfiguration();

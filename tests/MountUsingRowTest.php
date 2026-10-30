@@ -14,9 +14,9 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 
 /*
- * ADR-0114 inside a table row's modal (review round one, F2): a nested action whose only record
- * reader is its mountUsing() is handed the row's record, behind the row's own visibility, and the
- * row modal around it is not withheld for a closure it never draws.
+ * A nested action whose only record reader is its mountUsing() is handed the row's record,
+ * behind the row's own visibility, and the row modal around it is not withheld for a closure it
+ * never draws.
  */
 
 final class MurProject extends Model
@@ -60,8 +60,8 @@ class MurPage extends Page
         ])];
     }
 
-    // Review round two, N5: one closure instance both drawn and mounted. Undeclared return, since
-    // a mount closure declaring one is refused.
+    // One closure instance both drawn and mounted. Undeclared return, since a mount closure
+    // declaring one is refused.
     private static function sharedReader(): Action
     {
         $reads = fn (?Model $record) => $record?->getAttribute('code') !== 'hide';
@@ -123,7 +123,7 @@ it('draws the row modal whole when only a nested mountUsing() reads the record, 
     expect($rename['props'])->not->toHaveKey('record')
         ->and($rename['children'])->not->toBeEmpty()
         ->and(murFind($rename, 'audit')['props']['record'])->toBe('{key}')
-        // Review round two, N1: withheld until its row is named, it still opens only on its mount pass.
+        // Withheld until its row is named, it still opens only on its mount pass.
         ->and(murFind($rename, 'audit')['props']['opensAfterMount'] ?? false)->toBeTrue();
 });
 
@@ -150,9 +150,9 @@ it('runs no mountUsing() for a row whose modal around it is hidden for that reco
         ->and(MurSpy::$mounted)->toBe([]);
 });
 
-// Review round three, R1: forwarding the row's scope to the modal's content made a formless content
-// action reading $record refuse, so the row modal itself failed to open. The content keeps the
-// record its row modal lends it.
+// The content keeps the record its row modal lends it: forwarding the row's scope to the
+// modal's content would make a formless content action reading $record refuse, so the row modal
+// itself would fail to open.
 class MurPeekPage extends Page
 {
     protected function content(): array

@@ -5,9 +5,6 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
 
-// The per-column chrome: width, the heading's own wrap and tooltip, the click opt-out, and the
-// cross axis. Each is omitted at its default, so a column asking for none is unchanged.
-
 it('carries a verbatim css width and omits it when unset', function () {
     expect(TextColumn::make('title')->width('12rem')->toArray()['width'])->toBe('12rem')
         ->and(TextColumn::make('title')->toArray())->not->toHaveKey('width')

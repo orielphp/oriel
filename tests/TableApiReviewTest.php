@@ -20,10 +20,10 @@ use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\Filter;
 
 /**
- * The 2026-10-19 API review's table entries that are one assertion each: the VerticalAlignment
- * enum, completeEdit()'s body, searchDebounce()'s duration, per row money(), the actions column
- * label, plain string filter buttons, the filter layout setters, the closure sweep over the table
- * booleans, reorderable()'s v5 positions and the saved view delete control.
+ * Table entries that are one assertion each: the VerticalAlignment enum, completeEdit()'s body,
+ * searchDebounce()'s duration, per row money(), the actions column label, plain string filter
+ * buttons, the filter layout setters, the closure sweep over the table booleans,
+ * reorderable()'s v5 positions and the saved view delete control.
  */
 function reviewTable(): Table
 {
@@ -40,10 +40,6 @@ function reviewProps(Table $table, ?Request $request = null): array
     return $table->toNode()['props'];
 }
 
-// ---------------------------------------------------------------------------
-// VerticalAlignment
-// ---------------------------------------------------------------------------
-
 it('takes the VerticalAlignment enum or its string on a column, omitting the centre default', function (): void {
     $alignment = static fn (mixed $value): mixed => TextColumn::make('a')->verticalAlignment($value)->toArray()['verticalAlignment'] ?? null;
 
@@ -55,10 +51,6 @@ it('takes the VerticalAlignment enum or its string on a column, omitting the cen
         ->and($alignment(VerticalAlignment::Center))->toBeNull()
         ->and(fn () => TextColumn::make('a')->verticalAlignment('top'))->toThrow(InvalidArgumentException::class, 'Unknown flex vertical alignment "top"');
 });
-
-// ---------------------------------------------------------------------------
-// completeEdit() returns the cell body
-// ---------------------------------------------------------------------------
 
 class ReviewEditedTask extends Model
 {
@@ -100,9 +92,7 @@ it('still refuses a column the table never made editable, naming it', function (
         ->toThrow(InvalidArgumentException::class, 'The table declares no editable column named "missing"');
 });
 
-// ---------------------------------------------------------------------------
-// searchDebounce() takes v5's duration string
-// ---------------------------------------------------------------------------
+// searchDebounce() takes v5's duration string.
 
 it('takes milliseconds or a duration string for the search debounce, a string equal to its number', function (): void {
     $debounce = static fn (int|string|Closure $value): ?int => reviewProps(reviewTable()->searchable()->searchDebounce($value))['search']['debounce'] ?? null;
@@ -120,13 +110,9 @@ it('takes milliseconds or a duration string for the search debounce, a string eq
         ->and(fn () => reviewProps(reviewTable()->searchable()->searchDebounce(fn (): string => 'soon')))
         ->toThrow(InvalidArgumentException::class, 'but "soon" was given');
 
-    // The positive control: no debounce declared leaves the key off the wire.
+    // Positive control: no debounce declared leaves the key off the wire.
     expect(reviewProps(reviewTable()->searchable())['search'])->not->toHaveKey('debounce');
 });
-
-// ---------------------------------------------------------------------------
-// money() and numeric()
-// ---------------------------------------------------------------------------
 
 it('asks a money() currency Closure per row, and never for a row with no amount', function (): void {
     $asked = 0;
@@ -160,10 +146,6 @@ it('names numeric()\'s first parameter decimalPlaces, as v5 does', function (): 
         ->and(fn () => TextColumn::make('n')->numeric(decimals: 2))->toThrow(Error::class, 'Unknown named parameter $decimals');
 });
 
-// ---------------------------------------------------------------------------
-// recordActionsColumnLabel()
-// ---------------------------------------------------------------------------
-
 it('lets recordActionsColumnLabel() name the actions column, over the translation', function (): void {
     $table = fn (): Table => reviewTable()->recordActions([Action::make('View')->url('/members/{key}')]);
 
@@ -173,10 +155,6 @@ it('lets recordActionsColumnLabel() name the actions column, over the translatio
         ->and(reviewProps($table()->recordActionsColumnLabel(null))['translations']['actions'])->toBe('Actions')
         ->and(reviewProps($table()->recordActionsColumnLabel(fn (): string => ''))['translations']['actions'])->toBe('Actions');
 });
-
-// ---------------------------------------------------------------------------
-// filtersApplyAction() and siblings take a string
-// ---------------------------------------------------------------------------
 
 it('takes the replacement text itself for the three label-only filter buttons', function (): void {
     $filtered = fn (): Table => reviewFilteredTable();
@@ -192,7 +170,7 @@ it('takes the replacement text itself for the three label-only filter buttons', 
         ->and($labels['filtersReset'])->toBe('Start fresh')
         ->and($labels['clearFilters'])->toBe('Clear filters!');
 
-    // The positive control: left alone, the defaults stay.
+    // Positive control: left alone, the defaults stay.
     $defaults = reviewProps($filtered()->filtersResetAction(null))['translations'];
 
     expect($defaults['filtersReset'])->toBe('Reset filters')
@@ -205,10 +183,6 @@ it('takes the replacement text itself for the three label-only filter buttons', 
         ->and(fn () => reviewTable()->filtersRemoveAllAction(''))
         ->toThrow(InvalidArgumentException::class, 'filtersRemoveAllAction() takes the replacement text');
 });
-
-// ---------------------------------------------------------------------------
-// The filter layout setters
-// ---------------------------------------------------------------------------
 
 function reviewFilteredTable(): Table
 {
@@ -270,10 +244,6 @@ it('reads the resolved layout when it decides whether the reset position applies
         ->toThrow(InvalidArgumentException::class, 'filtersResetActionPosition() has no effect on FiltersLayout::Modal');
 });
 
-// ---------------------------------------------------------------------------
-// The closure sweep over table booleans
-// ---------------------------------------------------------------------------
-
 it('resolves deferFilters() and splitSearchTerms() when they are Closures', function (): void {
     expect(reviewProps(reviewFilteredTable()->deferFilters(fn (): bool => false)))->toHaveKey('liveFilters')
         ->and(reviewProps(reviewFilteredTable()->deferFilters(fn (): bool => true)))->not->toHaveKey('liveFilters')
@@ -320,9 +290,7 @@ it('splits the search term only while the splitSearchTerms() condition holds, tr
     Schema::dropIfExists('review_searched_people');
 });
 
-// ---------------------------------------------------------------------------
-// reorderable() in v5's positions
-// ---------------------------------------------------------------------------
+// reorderable() in v5's positions.
 
 function reviewReorderable(string $column = 'position'): Table
 {
@@ -359,10 +327,6 @@ it('resolves a Closure direction and refuses what it returns when it is not a di
     expect(fn () => reviewTable()->reorderable('position', direction: 'up'))->toThrow(InvalidArgumentException::class, 'The reorder direction "up" is not one of asc, desc')
         ->and(fn () => reviewTable()->reorderable('position; drop', true))->toThrow(InvalidArgumentException::class, 'not a plain identifier');
 });
-
-// ---------------------------------------------------------------------------
-// Saved views omit the delete control the closure refuses
-// ---------------------------------------------------------------------------
 
 function reviewViewsTable(?Closure $authorize): Table
 {

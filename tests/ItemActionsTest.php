@@ -109,8 +109,6 @@ it('keeps a confirmation on an item action, which asks before the post', functio
     expect($node['slots']['item-actions'][0]['props'])->toHaveKey('confirm');
 });
 
-// ---- MountedItem ----
-
 it('reads nothing when the request came from no item', function () {
     expect(MountedItem::fromRequest(Request::create('/', 'POST'), membersRepeater()))->toBeNull();
 });
@@ -235,10 +233,10 @@ it('answers the state to write back, cut to the declared fields and keeping a re
 });
 
 /*
- * The ADR-0112 flags hold on an answer: `fillState()` refuses, as a 422 naming the field, a list that
- * grows under addable(false) or shrinks under deletable(false). A row's record key is its identity
- * where it has one, so a keyed row dropped is a removal and a keyless row appearing is an addition
- * even when the count is unchanged; a row without one is counted.
+ * The item flags hold on an answer: `fillState()` refuses, as a 422 naming the field, a list
+ * that grows under addable(false) or shrinks under deletable(false). A row's record key is its
+ * identity where it has one, so a keyed row dropped is a removal and a keyless row appearing is
+ * an addition even when the count is unchanged; a row without one is counted.
  */
 function flaggedItem(string $kind, array $flags, array $rows, ?Model $record = null): MountedItem
 {

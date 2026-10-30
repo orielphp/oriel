@@ -11,8 +11,8 @@ use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 
 /*
- * ADR-0113's scope path: a nested modal's re-evaluation carries the chain, and the page resolves
- * the parents from its own walk, so the client supplies state and nothing else.
+ * A nested modal's re-evaluation carries the chain, and the page resolves the parents from its
+ * own walk, so the client supplies state and nothing else.
  */
 
 function masReferenceAction(): Action
@@ -76,11 +76,11 @@ class MasReviewPage extends Page
     protected function content(): array
     {
         return [
-            // F1: a nested live modal that reads no parent, under a parent with no key.
+            // A nested live modal that reads no parent, under a parent with no key.
             Action::make('Loose')->action('/mas/loose')->schema([TextInput::make('title')])->extraModalFooterActions([
                 Action::make('Plain')->key('zz-plain')->action('/mas/plain')->schema([TextInput::make('note')->visible(fn (Get $get): bool => $get('note') !== 'hide')]),
             ]),
-            // N1: the only closure reading the parent sits inside a repeater item.
+            // The only closure reading the parent sits inside a repeater item.
             Action::make('Rows parent')->key('rows-parent')->action('/mas/rows')->schema([TextInput::make('title')])->extraModalFooterActions([
                 Action::make('Rows child')->key('rows-child')->action('/mas/rows-child')->schema([
                     TextInput::make('note')->live(),
@@ -89,7 +89,7 @@ class MasReviewPage extends Page
                     ]),
                 ]),
             ]),
-            // Round three: a toggle the renderer seeds false for its null default.
+            // A toggle the renderer seeds false for its null default.
             Action::make('Toggle parent')->key('toggle-parent')->action('/mas/tp')->schema([TextInput::make('title')])->extraModalFooterActions([
                 Action::make('Toggle child')->key('toggle-child')->action('/mas/tc')->schema([
                     Toggle::make('urgent')->default(fn (?MountedAction $parentAction): ?bool => $parentAction === null ? null : ($parentAction->getRawData()['title'] ?? '') === 'Urgent'),
@@ -106,9 +106,9 @@ class MasReviewPage extends Page
                 })])
                 ->extraModalFooterActions([
                     Action::make('Typed')->key('typed')->action('/mas/typed')->schema([
-                        // F6: typed rather than named.
+                        // Typed rather than named.
                         TextInput::make('typed')->default(fn (?MountedAction $parent): string => $parent === null ? 'NONE' : 'HAS'),
-                        // F8: several reads of the parent in one pass.
+                        // Several reads of the parent in one pass.
                         TextInput::make('reads')->default(fn (?MountedAction $parentAction): string => implode('', array_map(fn (): string => (string) ($parentAction?->getRawData()['title'] ?? ''), range(1, 5)))),
                     ]),
                 ]),

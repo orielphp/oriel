@@ -19,8 +19,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * Summaries. A real model on in-memory sqlite, so the combined aggregate select executes against a
- * genuine grammar rather than a mock.
+ * A real model on in-memory sqlite, so the combined aggregate select executes against a genuine
+ * grammar rather than a mock.
  */
 class SummaryProject extends Model
 {
@@ -51,7 +51,6 @@ afterEach(function () {
     Schema::dropIfExists('summary_projects');
 });
 
-/** The query-path table under test: a status filter, a summarized budget. */
 function summaryQueryTable(): Table
 {
     return Table::make('projects')
@@ -65,15 +64,12 @@ function summaryQueryTable(): Table
         ]);
 }
 
-/** The rendered summaries block of a table, given a request. */
 function summariesOf(Table $table, Request $request = new Request): array
 {
     app()->instance('request', $request);
 
     return $table->toNode()['props']['summaries'] ?? [];
 }
-
-// ---- the invariant: the pin, and the mutation target ----
 
 it('narrows every summary by the same search and filters the rows are narrowed by', function () {
     $unfiltered = summariesOf(summaryQueryTable());
@@ -111,8 +107,6 @@ it('derives a summary from filteredQuery, so a filter reaches it with no second 
     expect($rowBudgets)->toBe([8400, null])
         ->and($node['summaries'][0]['values']['budget'])->toBe('8,400');
 });
-
-// ---- computation, query() mode ----
 
 it('sums, averages, counts, and ranges a column in one combined select', function () {
     $table = Table::make('projects')
@@ -202,8 +196,6 @@ it('suppresses either summary row on request', function () {
         ->and($noTotal[0]['heading'])->toBe('This page');
 });
 
-// ---- computation, records() mode ----
-
 it('summarizes a records() table over the declared rows', function () {
     $table = Table::make('projects')
         ->columns([
@@ -266,8 +258,6 @@ it('averages an empty set to nothing rather than to zero', function () {
     expect(summariesOf($table))->toBe([]);
 });
 
-// ---- using(), both sources ----
-
 it('runs a custom summarizer against the builder in query mode', function () {
     $table = Table::make('projects')
         ->query(SummaryProject::query())
@@ -306,8 +296,6 @@ it('keeps a custom summarizer out of the combined select', function () {
         ->and(Sum::make()->aggregates())->toBe(['sum(%s)'])
         ->and(Range::make()->aggregates())->toBe(['min(%s)', 'max(%s)']);
 });
-
-// ---- formatting ----
 
 it('formats a summary through the summarizer, not through the column', function () {
     $table = Table::make('projects')
@@ -361,8 +349,6 @@ it('collapses a range whose bounds are equal to the single value', function () {
     expect(summariesOf($table)[0]['values']['budget'])->toBe('12000');
 });
 
-// ---- wire shape and minimisation ----
-
 it('emits no summaries key at all when no column declares a summarizer', function () {
     $node = Table::make('projects')
         ->columns([TextColumn::make('name')])
@@ -411,8 +397,6 @@ it('emits a bare scalar for one unlabelled summarizer and a list otherwise', fun
     expect(summariesOf($scalar)[0]['values']['budget'])->toBe('12,000')
         ->and(summariesOf($labelled)[0]['values']['budget'])->toBe([['label' => 'Sum', 'value' => '12,000']]);
 });
-
-// ---- the construction guard ----
 
 it('builds a table whose first column carries a summarizer, leaving the renderer to share the heading cell', function () {
     $table = Table::make('projects')

@@ -14,9 +14,6 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Tests\Fixtures\FixtureProject;
 use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 
-// The SelectColumn tail: disabled options, remembered options, the native control, the dropdown's
-// side, label wrapping, the options cap, the message strings and the relationship source.
-
 /** @param  list<array<string, mixed>>  $records */
 function tailTable(SelectColumn $column, array $records = [['_key' => '1', 'status' => 'todo']]): Table
 {
@@ -72,8 +69,6 @@ function projectColumn(): SelectColumn
 {
     return SelectColumn::make('project_id')->updateStateUsing('/tasks/{key}/cell', 'patch');
 }
-
-// ---- disableOptionWhen ----
 
 it('marks a disabled option on the pair, and leaves the others bare', function (): void {
     $wire = tailColumnWire(tailTable(statusColumn()->disableOptionWhen(true, merge: false)->disableOptionWhen(false)));
@@ -174,8 +169,6 @@ it('serves disabled flags through the lazy options route the whitelist reads', f
     ]);
 });
 
-// ---- rememberOptions ----
-
 it('resolves a per-row source once across every row when remembered, and once per row otherwise', function (): void {
     $records = [
         ['_key' => '1', 'status' => 'todo'],
@@ -235,8 +228,6 @@ it('refuses an option whose label is not a scalar, such as v5\'s grouped encodin
         ->toThrow(InvalidArgumentException::class, 'label');
 });
 
-// ---- native, position, wrapOptionLabels ----
-
 it('wires a native control only when asked, and lets searchableOptions win as v5 does', function (): void {
     expect(tailColumnWire(tailTable(statusColumn())))->not->toHaveKey('native')
         ->and(tailColumnWire(tailTable(statusColumn()->native())))->toHaveKey('native', true)
@@ -272,8 +263,6 @@ it('wires wrapOptionLabels only when opted out, v5 defaulting to wrapping', func
         ->and(tailColumnWire(tailTable(statusColumn()->wrapOptionLabels(false))))->toHaveKey('wrapOptionLabels', false);
 });
 
-// ---- optionsLimit ----
-
 it('wires optionsLimit only when declared, and refuses a limit below one', function (): void {
     expect(tailColumnWire(tailTable(statusColumn())))->not->toHaveKey('optionsLimit')
         ->and(tailColumnWire(tailTable(statusColumn()->optionsLimit(2))))->toHaveKey('optionsLimit', 2)
@@ -294,8 +283,6 @@ it('caps the options route at a declared limit, leaving the whitelist whole', fu
     expect($table->editOptions('status', $record))->toHaveCount(2)
         ->and($table->validateEdit('status', 'c', $record))->toBe('c');
 });
-
-// ---- message strings ----
 
 it('wires each message string only when declared, as a plain string', function (): void {
     $lazy = SelectColumn::make('owner_id')
@@ -336,8 +323,6 @@ it('refuses a message closure that resolves to anything but a string', function 
     expect(fn () => tailColumnWire(tailTable(statusColumn()->searchableOptions()->noOptionsSearchResultsMessage(fn (): int => 3))))
         ->toThrow(InvalidArgumentException::class, 'noOptionsSearchResultsMessage()');
 });
-
-// ---- the relationship source ----
 
 describe('optionsRelationship', function (): void {
     beforeEach(function (): void {
@@ -599,8 +584,6 @@ describe('optionsRelationship', function (): void {
             ->and($rows[1]['project_id'])->toBe(['value' => 3]);
     });
 });
-
-// ---- the visibility gate ----
 
 it('refuses an edit to a hidden column as it refuses a read-only one', function (): void {
     $table = tailTable(statusColumn()->hidden());

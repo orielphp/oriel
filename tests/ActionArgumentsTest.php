@@ -14,9 +14,9 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Text;
 
 /*
- * ADR-0117: v5's arguments. The page builds an action per instance, so its closures read the
- * arguments it was declared with; its handler reads them off its request, sealed to its key on
- * the wire, so a reader can send only arguments the server issued for that action.
+ * v5's arguments. The page builds an action per instance, so its closures read the arguments it
+ * was declared with; its handler reads them off its request, sealed to its key on the wire, so
+ * a reader can send only arguments the server issued for that action.
  */
 
 final class AaSpy
@@ -95,7 +95,7 @@ beforeEach(function (): void {
     Page::route('aa-page', AaPage::class);
 });
 
-// ---- v5's HasArguments, whole ----
+// v5's HasArguments, whole.
 
 it('keeps v5\'s arguments(), mergeArguments(), getArguments(), resetArguments() and hasArguments()', function (): void {
     $action = Action::make('A');
@@ -122,8 +122,6 @@ it('hands the action\'s own closures its arguments, and an empty map when it was
     expect($props['label'])->toBe('Notify by email')
         ->and($bare['label'])->toBe('Got 0');
 });
-
-// ---- The seal ----
 
 it('seals the arguments of an action that posts, and its handler opens them through the action', function (): void {
     $seal = aaSealOf(aaDelete(7));
@@ -202,8 +200,8 @@ it('opens a seal issued under a key the application has since rotated out', func
     expect(fn () => aaDelete(0)->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $seal])))->toThrow(ValidationException::class);
 });
 
-// Review round two of the close-out, B-F1: the key is the encrypter's own, so a key the
-// application parses loosely and strict base64 rejects cannot leave the MAC keyed by nothing.
+// The key is the encrypter's own, so a key the application parses loosely and strict base64
+// rejects cannot leave the MAC keyed by nothing.
 it('seals under the key the application parsed, never an empty one', function (): void {
     $encoded = base64_encode(random_bytes(32));
     config()->set('app.key', 'base64:'.substr($encoded, 0, 10).'!'.substr($encoded, 10));
@@ -244,11 +242,9 @@ it('refuses arguments it cannot seal, by name', function (Closure $build, string
     'a url drawn from them' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete/'.$arguments['post'])->arguments(['post' => 7]), 'draws its action() url from $arguments'],
 ]);
 
-// The actions residue, member 8 (ADR-0117's R3-3, filed after its widening was reverted in round
-// four): the refusal read a parameter's NAME, so a closure reading the arguments off the action or
-// `$component` sealed a url no handler rebuilds, and the name-based widening then refused closures
-// that read only their record (R4-2). The page now measures it: the url its handler would rebuild,
-// with no arguments, against the one it seals.
+// The page measures the url its handler would rebuild, with no arguments, against the one it
+// seals, rather than reading a parameter's NAME: a closure can reach the arguments off the
+// action or `$component`.
 it('refuses a url read from the arguments however the closure reaches them', function (Closure $build): void {
     expect(fn () => $build()->toNode())->toThrow(LogicException::class, 'draws its action() url from $arguments');
 })->with([
@@ -268,12 +264,10 @@ it('seals a url closure that reaches the action or asks for the arguments but dr
     expect(aaProps($action))->toHaveKey('arguments')
         ->and(SealedArguments::open($action->requireArgumentsTarget(), aaProps($action)['arguments']))->toBe(['post' => 7]);
 })->with([
-    // R4-2's shape: the widening refused it, claiming it read the arguments.
+    // A closure that reads only its record, which a name-based check wrongly refused.
     'the action and its record' => [fn () => Action::make('Delete')->key('delete')->record(null)->action(fn (Action $action, ?Model $record): string => '/aa/delete/'.($record?->getKey() ?? 'none'))->arguments(['post' => 7])],
     'the arguments, unused' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete')->arguments(['post' => 7])],
 ]);
-
-// ---- The second submit ----
 
 it('makes v5\'s second submit: a gray button drawing its own arguments over its parent\'s, sealed to the parent', function (): void {
     $create = Action::make('Create')->key('create')->action('/aa/create')->arguments(['source' => 'toolbar'])->schema([TextInput::make('title')]);
@@ -317,8 +311,6 @@ it('refuses a second submit drawn where it cannot submit its modal, by name', fu
     }, 'declares no url() of its own'],
 ]);
 
-// ---- Parents: $parentAction->getArguments() ----
-
 it('reads a parent\'s arguments off its entry in the chain in the handler, opened against the parent\'s key', function (): void {
     $plan = Action::make('Plan')->key('plan')->action('/aa/plan')->arguments(['number' => 1])->schema([TextInput::make('title')]);
     $seal = aaSealOf($plan);
@@ -340,8 +332,7 @@ it('reads no arguments for a parent that posts nothing and whose entry carries n
     expect($mounted?->getArguments())->toBe([]);
 });
 
-// Review round two of the close-out, B-F2: a reader adding a seal to such a parent's entry is
-// refused, not answered with a 500.
+// A reader adding a seal to such a parent's entry is refused, not answered with a 500.
 it('refuses a seal a reader added to the entry of a parent that posts nothing', function (): void {
     $preview = Action::make('Preview')->key('preview')->modalContent([Text::make('A look.')]);
 

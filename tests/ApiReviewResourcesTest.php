@@ -25,9 +25,6 @@ use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\Table;
 
-/*
- * The resources slice of the 2026-10-19 API review: free wins 6 to 14.
- */
 class ArrProject extends Model
 {
     protected $table = 'arr_projects';

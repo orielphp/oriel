@@ -12,7 +12,7 @@ use Oriel\Oriel\Schema\Components\Table;
 
 /*
  * Two actions of one scope with one key collide silently (the last wins), so the table refuses
- * them when it builds, naming the key and the scope (ADR-0123 D5).
+ * them when it builds, naming the key and the scope.
  */
 function akuTable(): Table
 {

@@ -20,7 +20,6 @@ use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
-/** A filter carrying real schema, and the field-keyed query-string dialect every filter speaks. */
 class SchemaFilterPost extends Model
 {
     protected $table = 'schema_filter_posts';
@@ -85,8 +84,6 @@ function schemaFilterTitles(Table $table, string $query): array
     return $table->filteredQuery($request)->orderBy('id')->pluck('title')->all();
 }
 
-// The schema surface
-
 it('serializes a filter schema as ordinary schema nodes', function () {
     $node = schemaFilterTable([publishedRange()])->toNode();
 
@@ -120,8 +117,6 @@ it('refuses a schema entry that is not a schema component', function () {
     expect(fn () => Filter::make('published')->schema(['not-a-component']))
         ->toThrow(InvalidArgumentException::class, 'is not one');
 });
-
-// The field-keyed dialect
 
 it('applies a multi-field filter from the field-keyed query string', function () {
     $table = schemaFilterTable([publishedRange()]);
@@ -214,8 +209,6 @@ it('carries no value key when nothing in the schema state survived', function ()
 
     expect($node['props']['filters'][0])->not->toHaveKey('value');
 });
-
-// The field names the other types read, and commas in option values
 
 it('reads each built-in type under its Filament field name', function () {
     $base = schemaFilterTable([Filter::make('recent')->query(fn (Builder $query): Builder => $query->where('id', '<', 3))]);

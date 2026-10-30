@@ -8,13 +8,6 @@ use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 
-/**
- * The leaf fields DateTimePicker, TimePicker, ColorPicker and Hidden, mirroring
- * FormFieldWaveTest's structure.
- */
-
-// DateTimePicker, sharing DatePicker's HasDateTuners plus HasTimeTuners
-
 it('builds a native date-time picker, omitting every tuner at its default', function () {
     expect(DateTimePicker::make('appointment')->label('Appointment')->toNode())->toBe([
         'type' => 'date-time-picker',
@@ -65,8 +58,6 @@ it('omits an empty date-time default and emits a set one', function () {
         ->and(DateTimePicker::make('appointment')->default('2026-08-01T14:30:00')->toNode()['props'])
         ->toBe(['name' => 'appointment', 'default' => '2026-08-01T14:30:00']);
 });
-
-// TimePicker, sharing only HasTimeTuners
 
 it('builds a time picker, omitting every tuner at its default', function () {
     expect(TimePicker::make('slot')->label('Time slot')->toNode())->toBe([

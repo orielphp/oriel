@@ -22,11 +22,8 @@ use Oriel\Oriel\Search\OrielSearch;
 use Oriel\Oriel\Search\SearchRegistry;
 
 /**
- * The record title: v5's `$recordTitleAttribute`, `getRecordTitleAttribute()`, `hasRecordTitle()`
- * and `getRecordTitle()` on a Resource, and the three places Oriel names a record through it.
- *
- * Verified against Filament v5.9.0 (`222ece3`), `packages/panels/src/Resources/Resource/Concerns/HasLabels.php`
- * and `packages/panels/src/Resources/Pages/Concerns/InteractsWithRecord.php`.
+ * v5's `$recordTitleAttribute`, `getRecordTitleAttribute()`, `hasRecordTitle()` and
+ * `getRecordTitle()` on a Resource, and the three places Oriel names a record through it.
  */
 class RtItem extends Model
 {

@@ -33,9 +33,8 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
 
 /*
- * Round three of the API review, resources: the relation manager create, edit and bulk delete
- * factories reuse form() (D27), and every action Oriel builds hides where its route's policy
- * check would refuse it (D28).
+ * The relation manager create, edit and bulk delete factories reuse form(), and every action
+ * Oriel builds hides where its route's policy check would refuse it.
  */
 class R3aProject extends Model
 {

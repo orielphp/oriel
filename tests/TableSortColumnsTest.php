@@ -16,15 +16,12 @@ use Oriel\Oriel\Schema\Enums\PaginationMode;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
- * API review round 2, D20 and the column half of D10.
- *
- * D20 (option B): `sortable(array)` follows v5 exactly, including the reversal. v5's
- * `CanBeSortable::sortable()` stores the list and `InteractsWithTableQuery::applySort()` iterates
+ * `sortable(array)` follows v5 exactly, including the reversal: v5 stores the list and iterates
  * `array_reverse($this->getSortColumns(...))`, so `sortable(['a', 'b'])` emits `ORDER BY b, a`,
  * and the last entry leads. The first test pins that against the SQL, with the written order as
  * its control.
  *
- * D10: a column keyed by one of the names a serialized row carries for itself would overwrite it.
+ * A column keyed by one of the names a serialized row carries for itself would overwrite it.
  */
 class SortListRow extends Model
 {
@@ -257,9 +254,7 @@ it('refuses a sortable() list that could never run or order twice', function ():
         ->and(TextColumn::make('name')->sortable(sortUsing: fn (string $direction): SortExpression => SortExpression::column('a'))->sortable)->toBeTrue();
 });
 
-// ---------------------------------------------------------------------------
-// sortable(Closure), the boolean condition (the D1 closure sweep, as v5 reads it)
-// ---------------------------------------------------------------------------
+// As in v5, a sortable() closure is the boolean condition.
 
 it('resolves a sortable() closure as the boolean condition where the sort whitelist reads it', function (): void {
     $table = fn (bool $allowed): Table => sortListTable(TextColumn::make('name')->sortable(fn (): bool => $allowed));
@@ -295,10 +290,6 @@ it('lets a sortable() closure condition ride with sortUsing, and replaces it wit
         ->and(TextColumn::make('name')->sortable(false)->sortable(fn (): bool => true)->sortable)->toBeTrue()
         ->and(fn () => TextColumn::make('name')->sortable(false, sortUsing: $expression))->toThrow(InvalidArgumentException::class, 'passes sortUsing() while declaring itself not sortable');
 });
-
-// ---------------------------------------------------------------------------
-// D10, the column half
-// ---------------------------------------------------------------------------
 
 it('refuses a column keyed by a name the serialized row carries for itself', function (string $key): void {
     expect(fn () => TextColumn::make($key))

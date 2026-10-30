@@ -8,8 +8,6 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
-// TextColumn decorations.
-
 it('omits alignment when start and carries center or end on the column', function () {
     expect(TextColumn::make('n')->alignStart()->toArray())->not->toHaveKey('align')
         ->and(TextColumn::make('n')->alignCenter()->toArray()['align'])->toBe('center')
@@ -87,8 +85,6 @@ it('omits a null-resolved decoration, leaving a scalar cell', function () {
     expect(TextColumn::make('n')->color(fn (): ?string => null)->serializeCell('x'))->toBe('x');
 });
 
-// IconColumn.
-
 it('maps a boolean state to an icon, color, and accessible label', function () {
     $column = IconColumn::make('subscribed');
 
@@ -118,8 +114,6 @@ it('resolves an icon and color from the row state in by-state mode', function ()
 it('carries icon size on the column when set', function () {
     expect(IconColumn::make('s')->size('lg')->toArray()['size'])->toBe('lg');
 });
-
-// ImageColumn.
 
 it('emits a structured value and alt cell, alt defaulting to the label', function () {
     $column = ImageColumn::make('avatar')->label('Avatar');

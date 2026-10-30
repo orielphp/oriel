@@ -5,17 +5,15 @@ declare(strict_types=1);
 use Oriel\Oriel\Dev\ParityParser;
 
 /**
- * Guards docs/gap-to-one.md against the rows it maps. The map is a plan over the `missing` and
- * `partial` rows of docs/filament-parity.md: every one of them appears in it exactly once,
- * carrying a bin and a tier, and it names no row that is not one of them.
+ * Guards docs/gap-to-one.md: every `missing` or `partial` row of docs/filament-parity.md
+ * appears in it exactly once with a bin and a tier, and it names no other row.
  *
- * It asserts set identity rather than counts, because a count guard cannot see a list that names
- * the wrong rows while every count stays right. A map whose whole content is a list has to be
- * guarded on the list.
+ * It asserts set identity rather than counts, because a count guard cannot see a list that
+ * names the wrong rows while every count stays right.
  *
- * A row may be unsized in exactly two places: on a TAIL row, where a triage size is honest and a
- * fake-precise one is not, and on a DECIDE row at any tier, where the size is what the checkpoint
- * decides. A BUILD or REFUSE-CANDIDATE anchor carries a size or the suite goes red.
+ * A row may be unsized in exactly two places: on a TAIL row, where a triage size is honest and
+ * a fake-precise one is not, and on a DECIDE row at any tier, where the size is what the
+ * checkpoint decides. A BUILD or REFUSE-CANDIDATE anchor carries a size or the suite goes red.
  */
 /**
  * One mapped row: `| <feature> | <BIN> | <SIZE> | <TIER> | <rests on> |`.
@@ -26,9 +24,6 @@ use Oriel\Oriel\Dev\ParityParser;
  */
 const GAP_MAP_ROW_LINE = '/^\| (?<feature>[^|]+?) \| (?<bin>BUILD|REFUSE-CANDIDATE|DECIDE) \| (?<size>XS|S|S-M|M|M-L|L|—) \| (?<tier>ANCHOR|TAIL) \|/m';
 
-/**
- * The map's headline, which states the gap it claims to cover.
- */
 const GAP_MAP_TOTAL_LINE = '/^_(\d+) gap rows: (\d+) missing, (\d+) partial\._$/m';
 
 /**
@@ -89,10 +84,8 @@ function parityGapFeatures(): array
 }
 
 it('parses rows from the map at all', function (): void {
-    // POSITIVE CONTROL. Every assertion below compares the map's parsed rows
-    // against the inventory, and a map whose table shape has drifted parses to
-    // zero rows and would then only fail the identity test with a confusing
-    // message. This says so directly.
+    // POSITIVE CONTROL. A map whose table shape has drifted parses to zero rows and would then
+    // only fail the identity test with a confusing message. This says so directly.
     expect(gapMapRows())->not->toBeEmpty(
         'docs/gap-to-one.md parses to zero rows, so the row table has changed shape and GAP_MAP_ROW_LINE no longer matches it.',
     );
@@ -132,10 +125,8 @@ it('sizes every anchor it can honestly size', function (): void {
 });
 
 it('leaves an unsized row only where being unsized is the point', function (): void {
-    // POSITIVE CONTROL for the carve-out above. The DECIDE exemption is only
-    // defensible while it is narrow: if every row drifted to "—" the guard
-    // above would pass having checked nothing. The map is a sizing instrument,
-    // so the overwhelming majority of it has to carry a number.
+    // POSITIVE CONTROL for the carve-out above. The DECIDE exemption is only defensible while it
+    // is narrow: if every row drifted to "—" the guard above would pass having checked nothing.
     $rows = gapMapRows();
     $unsized = array_filter($rows, fn (array $row): bool => $row['size'] === '—');
 
@@ -172,21 +163,19 @@ it('states a gap total that agrees with the inventory', function (): void {
 });
 
 /**
- * The map must be a valid document. Its cells were once cut mid-sentence with a literal U+2026,
- * and one cut split a multi-byte character, so the file was not valid UTF-8. The map is
- * hand-maintained and the lost text was never committed, so it cannot be recovered.
+ * The map must be a valid document. Truncating a cell with a literal U+2026 can split a
+ * multi-byte character and leave invalid UTF-8.
  *
  * The first assertion catches an invalid document, which byte-oriented string functions and
- * `preg_match` without the `u` modifier cannot see. The second bounds the truncation rather than
- * forbidding it: it records the count so the damage cannot quietly widen, and rewriting a cell in
- * full lowers the ceiling.
+ * `preg_match` without the `u` modifier cannot see. The second bounds the truncation rather
+ * than forbidding it: it records the count so the damage cannot quietly widen, and rewriting a
+ * cell in full lowers the ceiling.
  */
 it('is a valid UTF-8 document', function (): void {
     $raw = file_get_contents(docsPath('gap-to-one.md'));
 
-    // A positive control for the check itself: the map really does carry
-    // multi-byte characters, so a pass cannot come from an all-ASCII file that
-    // this assertion could never fail on.
+    // Positive control: the map really does carry multi-byte characters, so a pass cannot come from
+    // an all-ASCII file that this assertion could never fail on.
     expect(preg_match('//u', $raw))->toBe(1, 'docs/gap-to-one.md is not valid UTF-8; the cell truncator has split a multi-byte character.');
     expect(strlen($raw))->toBeGreaterThan(mb_strlen($raw, 'UTF-8'));
 });
@@ -194,7 +183,6 @@ it('is a valid UTF-8 document', function (): void {
 it('does not truncate more of itself than it already has', function (): void {
     $raw = file_get_contents(docsPath('gap-to-one.md'));
 
-    // Every truncated line ends in the ellipsis it was cut with.
     $truncated = preg_match_all('/…\s*\|?\s*$/mu', $raw);
 
     expect($truncated)->toBeLessThanOrEqual(

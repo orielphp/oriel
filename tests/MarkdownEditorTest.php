@@ -9,36 +9,28 @@ use Oriel\Oriel\Markdown\MarkdownRenderer;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Envelope;
 
-/** The markdown editor, its server-rendered preview, and the trust statement that preview owes. */
 function markdownProps(MarkdownEditor $field): array
 {
     return Envelope::make($field)->toArray()['schema']['props'];
 }
 
-/** The rendered preview as a DOM, so the hostile matrix can ask about elements rather than about strings. */
+/** The rendered preview as a DOM, so the hostile matrix can ask about elements, not strings. */
 function renderedDom(string $html): DOMDocument
 {
     $dom = new DOMDocument;
-    // Wrapped so a fragment parses, and loaded quietly because hostile input is
-    // expected to be malformed; the assertions are about what survived, not about
-    // whether libxml liked it.
+    // Wrapped so a fragment parses, and loaded quietly because hostile input is expected to be
+    // malformed; the assertions are about what survived, not whether libxml liked it.
     @$dom->loadHTML('<!doctype html><html><body>'.$html.'</body></html>', LIBXML_NOERROR | LIBXML_NOWARNING);
 
     return $dom;
 }
 
-// ---------------------------------------------------------------------------
-// The field contract
-// ---------------------------------------------------------------------------
-
 it('serializes as a markdown-editor carrying only what was asked for', function () {
     $props = markdownProps(MarkdownEditor::make('description')->label('Description'));
 
-    // Canonical form: the v5 default minHeight, the default toolbar and the
-    // default post method are all absent, because the adapter holds them. The
-    // chrome is the one thing that always travels, because it is localized on
-    // the server and the toolbar's buttons are icon-only, so those strings ARE
-    // their accessible names.
+    // Canonical form: the v5 default minHeight, the default toolbar and the default post method are
+    // all absent, because the adapter holds them. The chrome always travels: it is localized on the
+    // server and the toolbar's buttons are icon-only, so those strings ARE their accessible names.
     expect(array_keys($props))->toBe(['name', 'label', 'translations'])
         ->and($props['name'])->toBe('description')
         ->and($props['label'])->toBe('Description');
@@ -84,13 +76,8 @@ it('requires a non-empty name like every other field', function () {
     expect(fn () => MarkdownEditor::make(''))->toThrow(InvalidArgumentException::class);
 });
 
-// ---------------------------------------------------------------------------
-// The toolbar
-// ---------------------------------------------------------------------------
-
 it('defaults to v5s five toolbar groups', function () {
-    // Verified against v5.7.6 MarkdownEditor::getDefaultToolbarButtons(). The
-    // default is not serialized, so it is read through hasToolbarButton().
+    // The default toolbar is v5's. It is not serialized, so it is read through hasToolbarButton().
     $field = MarkdownEditor::make('body');
 
     expect($field->hasToolbarButton('bold'))->toBeTrue()
@@ -159,10 +146,6 @@ it('refuses a toolbar modification against a closure-valued toolbar, as v5 does'
         ->toThrow(InvalidArgumentException::class);
 });
 
-// ---------------------------------------------------------------------------
-// The preview endpoint
-// ---------------------------------------------------------------------------
-
 it('carries a preview endpoint on the wire, and omits the default method', function () {
     $props = markdownProps(MarkdownEditor::make('body')->previewUsing('/preview'));
 
@@ -194,10 +177,6 @@ it('treats a missing or non-string body as an empty editor rather than an error'
     expect($field->renderPreview(Request::create('/preview', 'POST', [])))->toBe('')
         ->and($field->renderPreview(Request::create('/preview', 'POST', ['markdown' => ['a']])))->toBe('');
 });
-
-// ---------------------------------------------------------------------------
-// Attachments
-// ---------------------------------------------------------------------------
 
 it('carries the attachment surface under v5 names once an endpoint is declared', function () {
     $props = markdownProps(
@@ -272,15 +251,10 @@ it('re-checks the declared size ceiling on the SERVER, where the wire copy is on
         ->toThrow(ValidationException::class);
 });
 
-// ---------------------------------------------------------------------------
-// The hostile matrix, layer one: the render pipeline itself
-// ---------------------------------------------------------------------------
-
 it('renders benign markdown as formatted HTML', function () {
-    // The positive control. Every assertion below says something did not survive, and "did not
-    // survive" passes just as happily when nothing ran at all, for example a renderer that
-    // registered no core extension and returned an empty string for every input. This test tells
-    // the two apart.
+    // Positive control. Every assertion below says something did not survive, and that passes just
+    // as happily when nothing ran at all, for example a renderer that registered no core extension
+    // and returned an empty string. This test tells the two apart.
     $html = (new MarkdownRenderer)->render("# Title\n\n**bold** and [link](https://example.test)\n\n- one\n- two");
 
     expect($html)->toContain('<h1>Title</h1>')
@@ -305,10 +279,10 @@ dataset('hostile markdown', [
 ]);
 
 it('never lets reader-supplied markup become markup', function (string $source) {
-    // Asserted against a parsed DOM rather than substrings: the escaped rendering of `<a href="#"
-    // onclick="alert(1)">` legitimately contains the text "onclick", because escaping it to text
-    // is the correct outcome. A substring assertion cannot tell an executable attribute from the
-    // visible word, so element and attribute identity is what is measured.
+    // Asserted against a parsed DOM: the escaped rendering of `<a href="#" onclick="alert(1)">`
+    // legitimately contains the text "onclick", because escaping it to text is correct. A substring
+    // assertion cannot tell an executable attribute from the visible word, so element and attribute
+    // identity is what is measured.
     $dom = renderedDom((new MarkdownRenderer)->render($source));
 
     $dangerous = (new DOMXPath($dom))->query('//script | //iframe | //object | //embed | //style | //form | //svg | //*[starts-with(name(), "on")]');
@@ -334,9 +308,9 @@ it('strips an unsafe protocol from a link or image', function (string $source) {
         ->and($html)->not->toContain('data:text/html');
 })->with('unsafe link protocols');
 
-// Found by ADR-0115's mutation pass: every hostile case above is also stripped by the sanitizer or by
-// GFM's tag filter, so the parser's own escaping could be switched off with the suite green. Markup
-// the sanitizer allows tells the two apart: escaped, it is text; parsed, it would be an element.
+// Every hostile case above is also stripped by the sanitizer or by GFM's tag filter, so the
+// parser's own escaping could be switched off with the suite green. Markup the sanitizer allows
+// tells the two apart: escaped, it is text; parsed, it would be an element.
 it('escapes raw markup into text rather than parsing it, the parser\'s own belt', function () {
     $html = (new MarkdownRenderer)->render('<b>bold</b> and <kbd>K</kbd>');
 
@@ -357,17 +331,17 @@ it('severs the opener on every rendered link', function () {
 });
 
 it('drops a data: image, which is stricter than CommonMark alone would be', function () {
-    // CommonMark's own isLinkPotentiallyUnsafe() explicitly PERMITS data:image/png.
-    // The sanitizer's media allow-list is narrower on purpose, and this pins the
-    // difference so a future relaxation of it is a deliberate edit.
+    // CommonMark's own isLinkPotentiallyUnsafe() explicitly PERMITS data:image/png. The sanitizer's
+    // media allow-list is narrower on purpose, and this pins the difference so a future relaxation
+    // is a deliberate edit.
     expect((new MarkdownRenderer)->render('![x](data:image/png;base64,iVBORw0KGgo=)'))
         ->not->toContain('data:image');
 });
 
 it('keeps a relative link and a relative image, which carry no scheme to refuse', function () {
-    // A scheme allow-list answers "which protocols may appear", and a relative URL has no
-    // protocol, so the two never meet: symfony/html-sanitizer treats relative as its own axis and
-    // defaults it off, which silently drops every in-app href a writer types.
+    // A scheme allow-list answers "which protocols may appear", and a relative URL has no protocol,
+    // so the two never meet: symfony/html-sanitizer treats relative as its own axis and defaults it
+    // off, which silently drops every in-app href a writer types.
     $html = (new MarkdownRenderer)->render("[docs](/docs/getting-started)\n\n![logo](/img/logo.png)");
 
     expect($html)->toContain('href="/docs/getting-started"')
@@ -375,9 +349,8 @@ it('keeps a relative link and a relative image, which carry no scheme to refuse'
 });
 
 it('still refuses an unsafe protocol once relative URLs are allowed', function () {
-    // The other half: allowing the scheme-less case must not widen the scheme-bearing one. A
-    // relative URL cannot carry a scheme by construction, so this pair proves the boundary moved
-    // exactly that far.
+    // Allowing the scheme-less case must not widen the scheme-bearing one. A relative URL cannot
+    // carry a scheme, so this pair proves the boundary moved exactly that far.
     $html = (new MarkdownRenderer)->render("[click](javascript:alert('xss'))\n\n![x](javascript:alert(1))");
 
     expect($html)->not->toContain('javascript:');

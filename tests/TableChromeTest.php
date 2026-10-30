@@ -7,9 +7,6 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Table;
 
-// The table-level chrome: the search box's own words and timing, the columns-layout sort control's
-// "no sort" option, and the empty state's icon and actions.
-
 function chromeTable(): Table
 {
     return Table::make('projects')

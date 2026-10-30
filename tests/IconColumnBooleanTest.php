@@ -12,9 +12,7 @@ use Oriel\Oriel\Schema\Entries\IconEntry;
 use Oriel\Oriel\Schema\Enums\IconSize;
 
 /**
- * IconColumn and IconEntry share one trait, so every rule is asserted on both surfaces: a static
- * icon(), a boolean() that takes a Closure or false, a color() that wins in boolean mode, Closure
- * boolean icons and colours, a Closure size, and a null state that draws nothing.
+ * IconColumn and IconEntry share one trait, so every rule is asserted on both surfaces.
  */
 function iconCells(IconColumn $column, mixed $state, mixed $record = null): mixed
 {

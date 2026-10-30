@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-// A single-name use in the global namespace is a compile warning, which failOnWarning turns into exit 1 under serial pest while pest -p hides it.
+// A single-name use in the global namespace is a compile warning, which failOnWarning turns
+// into exit 1 under serial pest while pest -p hides it.
 it('keeps single-name use statements out of non-namespaced test files', function (): void {
     $offenders = [];
 

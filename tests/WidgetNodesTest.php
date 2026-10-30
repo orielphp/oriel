@@ -13,9 +13,6 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Envelope;
 
-// The stat and chart nodes, their construction guards, and the poll placement guard the region
-// mechanism needs.
-
 it('serializes a stat in canonical minimised form', function () {
     expect(Stat::make('Open projects', 42)->toNode())->toBe([
         'type' => 'stat',

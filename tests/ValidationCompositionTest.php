@@ -27,17 +27,16 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 
-// Validation composition. The schema is a rules source the application's FormRequest composes; the
-// FormRequest stays the authority and wins per key. A hidden field derives `exclude`, evaluated
-// server side from the posted values, which keeps the "a form may never hide a validation failure"
-// contract once required() is a rule.
+// The schema is a rules source the application's FormRequest composes; the FormRequest stays
+// the authority and wins per key. A hidden field derives `exclude`, evaluated server side from
+// the posted values, which keeps the "a form may never hide a validation failure" contract once
+// required() is a rule.
 
 function composedRequest(array $body): Request
 {
     return Request::create('/account', 'POST', $body);
 }
 
-/** A branch per account type, and a per-row condition. */
 function accountForm(): Form
 {
     return Form::make('/account')->schema([
@@ -55,7 +54,7 @@ function accountForm(): Form
     ]);
 }
 
-// ---- the field-level source, v5's assembly order ----
+// The field-level source follows v5's assembly order.
 
 it('derives nullable for an unconstrained field and required first for a required one', function (): void {
     expect(TextInput::make('a')->getValidationRules())->toBe(['nullable'])
@@ -130,8 +129,6 @@ it('puts nothing new on the wire: rules, attributes and messages never serialize
     expect($node)->toBe(['type' => 'text-input', 'props' => ['name' => 'a', 'required' => true]]);
 });
 
-// ---- the form-level walk and the exclusion ----
-
 it('derives exclude for the hidden branch and rules for the visible one, from the posted values', function (): void {
     $company = accountForm()->getValidationRules(composedRequest(['type' => 'company']));
 
@@ -142,7 +139,7 @@ it('derives exclude for the hidden branch and rules for the visible one, from th
         ->and($company['lines'])->toBe(['nullable', 'array', 'max:6'])
         ->and($company['lines.*'])->toBeInstanceOf(CompilableRules::class);
 
-    // The positive control: the other branch flips both verdicts.
+    // Positive control: the other branch flips both verdicts.
     $individual = accountForm()->getValidationRules(composedRequest(['type' => 'individual']));
 
     expect($individual['company_name'])->toBe(['exclude'])
@@ -210,8 +207,6 @@ it('lets a required() Closure and a rule Closure read another field on the poste
             TextInput::make('code')->required(fn (Get $get): bool => $get('type') === 'a'),
         ])->getValidationRules(composedRequest(['type' => 'b']))['code'])->toBe(['nullable']);
 });
-
-// ---- item fields: wildcard key, per-row compile, concrete error keys ----
 
 it('compiles repeater item rules per submitted row and reports the failure under the row it came from', function (): void {
     $payload = ['type' => 'individual', 'full_name' => 'Ada', 'lines' => [
@@ -302,8 +297,6 @@ it('collects attributes for every declared block under the builder wildcard path
         ->toBe(['content.*.data.text' => 'heading text', 'content.*.data.quote' => 'quote']);
 });
 
-// ---- edge cases, each pinned where it bit ----
-
 it('evaluates the exclusion against the data the validator validates when a request overrides validationData()', function (): void {
     $request = new class(['company_name' => '']) extends FormRequest
     {
@@ -321,9 +314,9 @@ it('evaluates the exclusion against the data the validator validates when a requ
         }
     };
 
-    // The body says nothing about the type; validationData() says company. The
-    // walk must follow validationData(), or company_name would be excluded while
-    // the validator validated the company branch.
+    // The body says nothing about the type; validationData() says company. The walk must follow
+    // validationData(), or company_name would be excluded while the validator validated the
+    // company branch.
     expect(accountForm()->getValidationRules($request)['company_name'])->toBe(['required']);
 });
 
@@ -507,8 +500,6 @@ it('leaves a select\'s option-modal form out of the parent form\'s rules and its
         ->and($rules['name'])->toBe(['required']);
 });
 
-// ---- the request-side half: composition and who wins ----
-
 final class ComposedAccountRequest extends FormRequest
 {
     use ComposesSchemaValidation;
@@ -652,8 +643,6 @@ it('refuses a composing request that declares its own rules()', function (): voi
 
     expect(fn () => $this->postJson('/composed-bypass', ['only' => 'x']))->toThrow(LogicException::class);
 });
-
-// ---- numeric state: a posted numeric string reaches validated() as a number ----
 
 function numericStateForm(): Form
 {

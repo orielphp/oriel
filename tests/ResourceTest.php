@@ -18,11 +18,6 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
-/**
- * The Resource surface. Route registration and naming, getUrl, derivations, the generic pages over
- * HTTP (titles, form pre-configuration, fill-from-record), the mutation handlers with their hook
- * order, and the guards.
- */
 class ResourceTestProject extends Model
 {
     protected $table = 'resource_test_projects';

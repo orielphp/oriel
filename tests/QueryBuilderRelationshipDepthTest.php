@@ -22,8 +22,8 @@ use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 
 /**
- * Query builder depth: scalar constraints read across a relationship (v5's
- * `Constraint::relationship()`), and the record picker searches past its preloaded page.
+ * Scalar constraints read across a relationship (v5's `Constraint::relationship()`), and the
+ * record picker searches past its preloaded page.
  */
 class QbdOwner extends Model
 {

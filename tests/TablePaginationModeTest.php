@@ -16,10 +16,8 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
- * v5's Simple and Cursor pagination modes. v5 keys the cursor on the table's page name
- * (`tables/src/Concerns/CanPaginateRecords.php:37-49`, v5.8.4) and draws both modes identically,
- * Previous and Next with no total
- * (`support/resources/views/components/pagination/index.blade.php:16`), so the wire carries what
+ * v5's Simple and Cursor pagination modes. v5 keys the cursor on the table's page name and
+ * draws both modes identically, Previous and Next with no total, so the wire carries what
  * that pager reads off the paginator and nothing more.
  */
 class ModeItem extends Model

@@ -13,8 +13,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 
 /**
- * Serializes a one-column records table with the given toolbar actions. Records-based so it needs
- * no request.
+ * Records-based so it needs no request.
  *
  * @param  array<Action|ActionGroup>  $toolbarActions
  * @return array<string, mixed>

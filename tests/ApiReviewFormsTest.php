@@ -22,9 +22,6 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 
-/**
- * The API review's round 2 form decisions: D10's field half, D12, D13, D18 and D25.
- */
 class ArfOwner extends Model
 {
     protected $table = 'arf_owners';
@@ -84,10 +81,6 @@ beforeEach(function (): void {
     });
 });
 
-// ---------------------------------------------------------------------------
-// D10: a field may not take a name from Oriel's request keys
-// ---------------------------------------------------------------------------
-
 it('refuses a field named with the _oriel_ prefix at make()', function (string $name): void {
     expect(fn () => TextInput::make($name))->toThrow(InvalidArgumentException::class, sprintf('The field name "%s" starts with _oriel_, a prefix Oriel reserves for its own request keys', $name));
 })->with(['_oriel_reactive', '_oriel_item.detail', '_oriel_mine']);
@@ -95,10 +88,6 @@ it('refuses a field named with the _oriel_ prefix at make()', function (string $
 it('accepts a name that only resembles the prefix', function (string $name): void {
     expect(TextInput::make($name)->toNode()['props']['name'])->toBe($name);
 })->with(['oriel_reactive', '_orielish', 'meta._oriel_x']);
-
-// ---------------------------------------------------------------------------
-// D13: a composing request refuses its own attributes() and messages()
-// ---------------------------------------------------------------------------
 
 class ArfAttributesRequest extends SchemaFormRequest
 {
@@ -181,10 +170,6 @@ it('composes ownAttributes() and ownMessages() over the derived ones', function 
     $this->postJson('/arf-own', ['name' => 'Ada'])->assertOk()->assertExactJson(['name' => 'Ada']);
 });
 
-// ---------------------------------------------------------------------------
-// D18: fill() and model() before schema()
-// ---------------------------------------------------------------------------
-
 it('replays a fill() made before schema()', function (): void {
     $form = Form::make('/x')
         ->fill(['name' => 'Ada'])
@@ -202,10 +187,6 @@ it('replays a model() set before schema() onto its relationship selects', functi
     expect(Form::make('/x')->model(ArfProject::class)->schema([$select()])->toNode()['children'][0]['props']['options'])->toBe([['value' => 1, 'label' => 'Grace']])
         ->and(fn () => Form::make('/x')->schema([$select()])->toNode())->toThrow(InvalidArgumentException::class, 'needs model context for relationship("owner"): call Form::model() on its form');
 });
-
-// ---------------------------------------------------------------------------
-// D12: validateSave() hands back what the form request validated
-// ---------------------------------------------------------------------------
 
 function arfSettingsForm(): Form
 {
@@ -269,10 +250,6 @@ it('returns a composing request\'s validated values, cast as validated() casts t
 
     expect($state)->toBe(['name' => 'Acme', 'seat_limit' => 5]);
 });
-
-// ---------------------------------------------------------------------------
-// D25: a relationship repeater fills and saves through the form
-// ---------------------------------------------------------------------------
 
 function arfTasks(): Repeater
 {

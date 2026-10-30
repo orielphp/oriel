@@ -34,9 +34,9 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Uploads\Upload;
 
 /**
- * The value contracts a composing request now derives (D7) and the setters that feed them. Every
- * format rule is run against the string the renderer writes, copied from the renderer source each
- * case cites, beside a value the control cannot produce, so the rule is shown doing the work.
+ * Every format rule is run against the string the renderer writes, copied from the renderer
+ * source each case cites, beside a value the control cannot produce, so the rule is shown doing
+ * the work.
  */
 
 /**

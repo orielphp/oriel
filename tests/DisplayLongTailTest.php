@@ -14,13 +14,9 @@ use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Enums\TextSize;
 
 /**
- * The display long tail. The shared-concern placement is covered by TextColumnEntryParityTest;
- * this file covers what each tuner does, and every construction-time refusal of an omitted v5
- * member.
+ * The shared-concern placement is covered by TextColumnEntryParityTest; this file covers what
+ * each tuner does, and every construction-time refusal of an omitted v5 member.
  */
-
-// ---- the relative-time locus ----
-
 it('renders since() as v5 wording and carries the instant for the client', function (): void {
     Carbon::setTestNow('2026-07-31T12:00:00+00:00');
 
@@ -43,7 +39,7 @@ it('omits the instant when the state is not a moment at all', function (): void 
     expect(TextColumn::make('created_at')->since()->serializeCell(null))->toBeNull();
 });
 
-// ---- the timezone fix: v5 applies it to three of four formatters ----
+// v5 applies the timezone to three of four formatters.
 
 it('applies the timezone to date, time and dateTime alike', function (): void {
     $moment = '2026-07-31T23:30:00+00:00';
@@ -52,8 +48,6 @@ it('applies the timezone to date, time and dateTime alike', function (): void {
         ->and(TextColumn::make('at')->timezone('Australia/Sydney')->time()->serializeCell($moment))->toBe('09:30')
         ->and(TextColumn::make('at')->timezone('Australia/Sydney')->dateTime()->serializeCell($moment))->toBe('Aug 1, 2026 09:30');
 });
-
-// ---- The *Tooltip() family ----
 
 it('pairs an absolute value with a relative tooltip', function (): void {
     Carbon::setTestNow('2026-07-31T12:00:00+00:00');
@@ -72,8 +66,6 @@ it('pairs a relative value with an absolute tooltip', function (): void {
             'since' => '2026-07-31T09:30:00+00:00',
         ]);
 });
-
-// ---- the money() locus ----
 
 it('formats money server side so the wire carries only the string', function (): void {
     expect(TextColumn::make('budget')->money('EUR')->serializeCell(1234.5))->toBe('€1,234.50');
@@ -95,8 +87,6 @@ it('keeps money() and the summarizer agreeing on argument order', function (): v
     expect((new ReflectionMethod($summary, 'money'))->getParameters()[2]->getName())
         ->toBe((new ReflectionMethod(TextColumn::make('x'), 'money'))->getParameters()[2]->getName());
 });
-
-// ---- weight / size / icon ----
 
 it('accepts a weight and a size as an enum or its string', function (): void {
     expect(TextColumn::make('n')->weight(FontWeight::Bold)->toArray()['weight'])->toBe('bold')
@@ -127,8 +117,6 @@ it('resolves a per-record icon and its own colour independently of the text colo
     expect($cell)->toBe(['value' => 'done', 'icon' => 'check', 'iconColor' => 'success']);
 });
 
-// ---- words() / limit() ----
-
 it('keeps the full value on the wire and states the truncation', function (): void {
     $column = TextColumn::make('summary')->words(3);
 
@@ -143,8 +131,6 @@ it('refuses limit() and words() together', function (): void {
         ->toThrow(InvalidArgumentException::class, 'truncates by characters or by words, not both');
 });
 
-// ---- copyable() ----
-
 it('refuses a copyable text column that is also a link', function (): void {
     expect(fn () => TextColumn::make('email')->copyable()->url('/x'))
         ->toThrow(InvalidArgumentException::class, 'is copyable and also sets url()');
@@ -154,8 +140,6 @@ it('drops row-link eligibility for a copyable text column', function (): void {
     expect(TextColumn::make('email')->copyable()->isRecordLinkEligible())->toBeFalse()
         ->and(TextColumn::make('email')->isRecordLinkEligible())->toBeTrue();
 });
-
-// ---- stacked images ----
 
 it('serializes a stacked list with the overflow counted server side', function (): void {
     $cell = ImageColumn::make('avatars')
@@ -208,8 +192,6 @@ it('refuses a ring or overlap the renderer has no class for', function (): void 
         ->and(fn () => ImageColumn::make('a')->stacked()->overlap(9))
         ->toThrow(InvalidArgumentException::class, 'must be one of 1, 2, 3, 4, 5, 6, 7, 8');
 });
-
-// ---- the repeatable item layout ----
 
 it('omits the contained default and emits only the opt-out', function (): void {
     $contained = RepeatableEntry::make('items')->schema([TextEntry::make('a')]);

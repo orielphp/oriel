@@ -13,9 +13,10 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
- * An action that hides itself per row through hiddenForRecord() or visibleForRecord() is refused a
- * forged mount for the row that hides it, at the top level, as a group member and as the only
- * member of a group (audit M8). Each refusal sits beside a row that keeps the action and mounts.
+ * An action that hides itself per row through hiddenForRecord() or visibleForRecord() is
+ * refused a forged mount for the row that hides it, at the top level, as a group member and
+ * as the only member of a group. Each refusal sits beside a row that keeps the action and
+ * mounts.
  */
 final class RrvProject extends Model
 {

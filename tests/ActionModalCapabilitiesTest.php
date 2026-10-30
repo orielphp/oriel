@@ -15,18 +15,12 @@ use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Testing\SchemaAssertions;
 
-/**
- * The presentation flag, the two dismissal flags, the schema body and footer slots, the extra
- * footer actions, and the parent-stack close.
- */
 function modalFormAction(): Action
 {
     return Action::make('Edit')
         ->action('/users/7')
         ->schema([TextInput::make('name')->label('Name')]);
 }
-
-// slideOver.
 
 it('flags a slide-over inside the existing modal chrome', function () {
     $modal = modalFormAction()->slideOver()->toNode()['props']['modal'];
@@ -45,7 +39,7 @@ it('refuses a slide-over on an action that opens nothing', function () {
         ->toThrow(InvalidArgumentException::class, 'slideOver()');
 });
 
-// The dismissal flags. Both default true, so only false travels.
+// Both dismissal flags default true, so only false travels.
 
 it('emits a dismissal opt-out only when the author declares one', function () {
     $modal = (array) modalFormAction()
@@ -71,8 +65,6 @@ it('refuses a dismissal flag on an action that opens nothing', function () {
         ->toThrow(InvalidArgumentException::class, 'closeModalByClickingAway()');
 });
 
-// cancelParentActions.
-
 it('flags the parent-stack close', function () {
     $modal = (array) modalFormAction()->cancelParentActions()->toNode()['props']['modal'];
 
@@ -83,8 +75,6 @@ it('refuses the parent-stack close on an action that opens nothing', function ()
     expect(fn () => Action::make('Ping')->action('/ping')->cancelParentActions()->toNode())
         ->toThrow(InvalidArgumentException::class, 'opens a modal');
 });
-
-// modalContent and modalContentFooter.
 
 it('opens a modal on content alone, with no form and no confirmation', function () {
     $node = Action::make('View')
@@ -125,8 +115,6 @@ it('guards a bulk action modal body against shadowing a selection key', function
         ->modalContent([TextInput::make('records')->label('Records')]))
         ->toThrow(InvalidArgumentException::class, 'collides with the selection payload');
 });
-
-// extraModalFooterActions.
 
 it('carries extra footer actions in their own slot', function () {
     $node = modalFormAction()
@@ -174,9 +162,9 @@ it('forwards the registration scope into a footer action', function () {
 });
 
 /**
- * Compound and reactive fields in a modal schema. A modal schema is a bare component list rather
- * than a Form node, and relationship options preload by walking that list separately, so a field
- * whose machinery lives below itself travels a path here that a top-level Form never takes.
+ * A modal schema is a bare component list rather than a Form node, and relationship options
+ * preload by walking that list separately, so a field whose machinery lives below itself
+ * travels a path here that a top-level Form never takes.
  */
 it('carries a Builder inside a modal schema, blocks and template intact', function () {
     $node = Action::make('Compose')

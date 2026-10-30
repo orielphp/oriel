@@ -6,7 +6,6 @@ use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
-/** The serialized cell of a single-colour-column table's first row. */
 function colourCell(ColorColumn $column, array $record = ['_key' => '1', 'name' => 'Slate', 'hex' => '#0f172a']): mixed
 {
     $node = Table::make('palette')

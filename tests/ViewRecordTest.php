@@ -16,10 +16,6 @@ use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
-/**
- * The resource view page, its registration, the view-over-edit recordUrl precedence, and the
- * no-leak property proven over a real record.
- */
 class ViewTestWidget extends Model
 {
     protected $table = 'view_test_widgets';

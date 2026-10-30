@@ -51,8 +51,6 @@ it('keeps a caller-supplied id and assigns a stable one otherwise', function () 
     expect($effect->toArray()['id'])->toBe($effect->toArray()['id']);
 });
 
-// The window event.
-
 it('builds an event effect carrying its name and payload', function () {
     $payload = Effect::event('shop:cart-updated', ['count' => 3])->toArray();
 
@@ -89,8 +87,6 @@ it('accepts the namespaced and hyphenated spellings a real listener uses', funct
     'underscored' => ['cart_updated'],
     'with digits' => ['step2-done'],
 ]);
-
-// Closing a notification by id.
 
 it('builds a close-notification effect targeting one id', function () {
     $payload = Effect::closeNotification('greeting')->toArray();

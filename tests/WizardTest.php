@@ -16,12 +16,6 @@ use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Envelope;
 
-/**
- * The Wizard node, its steps, and Action::steps().
- *
- * The last describe block drives real precognitive requests through a real FormRequest and pins
- * what validate-only does and does not scope.
- */
 function wizardSteps(): array
 {
     return [
@@ -29,8 +23,6 @@ function wizardSteps(): array
         Step::make('Review')->schema([Checkbox::make('confirmed')->label('Confirmed')]),
     ];
 }
-
-// The wire shape and its minimisation.
 
 it('serializes a wizard with its steps and omits every default', function () {
     $node = Wizard::make(wizardSteps())->toNode();
@@ -147,8 +139,6 @@ it('accepts steps through make or through steps, identically', function () {
         ->toBe(Wizard::make()->steps(wizardSteps())->toNode());
 });
 
-// The children guards.
-
 it('refuses a child that is not a step', function () {
     expect(fn () => Wizard::make([Text::make('Loose content')]))
         ->toThrow(InvalidArgumentException::class, 'only Step children');
@@ -176,9 +166,9 @@ it('refuses hiddenLabel() on the wizard, whose label is never drawn, as tabs and
         ->and(Wizard::make([Step::make('Details')])->label('Checkout')->toNode()['props']['label'])->toBe('Checkout');
 });
 
-// hiddenLabel() hides the step label visually and keeps the accessible name: `Wizard.php:484` at
-// v5.8.4 keeps the label text in the button and adds `fi-sr-only` to its span. The flag rides the
-// shared concern, so the positive control beside it is the omission.
+// hiddenLabel() hides the step label visually and keeps the accessible name: v5 keeps the label
+// text in the button and adds `fi-sr-only` to its span. The flag rides the shared concern, so
+// the positive control beside it is the omission.
 it('hides a step label visually only when asked, and omits the flag otherwise', function () {
     $hidden = Step::make('Details')->hiddenLabel()->toNode()['props'];
     $shown = Step::make('Details')->toNode()['props'];
@@ -211,8 +201,6 @@ it('carries a step decoration set and its own column grid', function () {
         'columns' => 2,
     ]);
 });
-
-// The footer action customisers, and what a client gesture can honour.
 
 it('reads only label and color off a customised footer control', function () {
     $props = Wizard::make(wizardSteps())
@@ -250,16 +238,12 @@ it('clears a footer customisation when passed null', function () {
         ->not->toHaveKey('nextAction');
 });
 
-// A wizard outside a form is legal.
-
 it('serializes a wizard outside a form, which is a read-only stepper', function () {
     $envelope = Envelope::make(Wizard::make(wizardSteps())->skippable())->toArray();
 
     expect($envelope['schema']['type'])->toBe('wizard')
         ->and($envelope['schema']['props']['skippable'])->toBeTrue();
 });
-
-// Action::steps(), and which combinations are legal.
 
 it('makes the steps the whole modal body, as exactly one wizard node', function () {
     $node = Action::make('Set up')->action('/setup')->steps(wizardSteps())->toNode();
@@ -336,8 +320,6 @@ it('nests a wizard inside a form without either noticing', function () {
 
     expect($node['children'][0]['type'])->toBe('wizard');
 });
-
-// The validate-only scoping, driven through a real FormRequest.
 
 class WizardStepRequest extends FormRequest
 {
@@ -419,8 +401,6 @@ it('runs every rule on the real submit, which is what reveals an earlier step', 
         ->assertStatus(422)
         ->assertJsonValidationErrors(['name']);
 });
-
-// ---- the wizard's own label setters ----
 
 it('puts its own submit and cancel words on the wire', function () {
     $node = Wizard::make(wizardSteps())

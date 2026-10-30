@@ -19,13 +19,11 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * The re-evaluation endpoint on a Resource's own pages.
- *
- * `Page::route()` pairs a page's GET with the POST its reactive forms send state to, and documents
- * that pairing as a security decision. `Page::prepareReactiveForms()` derives the endpoint from
- * the request URL by string arithmetic and never asks whether it is routed, so
- * `Resource::routes()` must register the same pairing, or a Resource create or edit form carrying
- * any reactive trigger advertises a URL that 404s on the first interaction.
+ * `Page::route()` pairs a page's GET with the POST its reactive forms send state to, and
+ * documents that pairing as a security decision. `Page::prepareReactiveForms()` derives the
+ * endpoint from the request URL by string arithmetic and never asks whether it is routed, so
+ * `Resource::routes()` must register the same pairing, or a Resource create or edit form
+ * carrying any reactive trigger advertises a URL that 404s on the first interaction.
  */
 class ReactiveRouteProject extends Model
 {
@@ -80,7 +78,6 @@ class ReactiveRouteResource extends Resource
     }
 }
 
-/** A resource whose form carries no reactive trigger at all. */
 class InertRouteResource extends ReactiveRouteResource
 {
     public static function form(Form $form): Form
@@ -175,9 +172,8 @@ it('answers 422 for a list posted to a single select, and still takes one for a 
 });
 
 /**
- * The positive control the doctrine asks for: the pairing must not fire where
- * there is nothing to re-evaluate, or "the route exists" would pass by
- * registering an endpoint for every page unconditionally.
+ * Positive control: the pairing must not fire where there is nothing to re-evaluate, or "the
+ * route exists" would pass by registering an endpoint for every page unconditionally.
  */
 it('does not mark a form reactive when no field carries a trigger', function (): void {
     InertRouteResource::routes('inert-projects');

@@ -35,7 +35,8 @@ use Oriel\Oriel\Schema\Support\FormState;
 
 // v5's container relationship() on the app-called save seam. The container's fields are one
 // record's, reached through a HasOne, a MorphOne or a BelongsTo of the form's record; the form
-// fills them from that record and saves them back when the application (or a resource page) asks.
+// fills them from that record and saves them back when the application (or a resource page)
+// asks.
 
 class CrMember extends Model
 {
@@ -468,10 +469,6 @@ it('refuses a relation that is not singular, a relation that is missing, a neste
     'the form itself' => [fn () => Form::make('/m')->relationship('team'), 'the page\'s submit root'],
 ]);
 
-// ---------------------------------------------------------------------------
-// A resource page, which owns its write, fills and saves them for the app
-// ---------------------------------------------------------------------------
-
 class CrMemberRequest extends FormRequest
 {
     public function authorize(): bool
@@ -540,8 +537,6 @@ it('creates a resource record and then its BelongsTo record, the parent carrying
     expect($member->team?->name)->toBe('Compilers');
 });
 
-// Edge cases, each reproduced red first.
-
 it('lets a hidden container neither decide nor delete: the first VISIBLE one decides (v5 :83-85)', function (): void {
     Schema::table('cr_profiles', function (Blueprint $table): void {
         $table->string('nick')->nullable();
@@ -563,8 +558,8 @@ it('lets a hidden container neither decide nor delete: the first VISIBLE one dec
 
     expect(CrProfile::query()->sole()->only(['bio', 'nick']))->toBe(['bio' => 'Keep me', 'nick' => 'new']);
 
-    // The positive control: shown, the same first container's false condition
-    // deletes the member's own record, as v5's does.
+    // Positive control: shown, the same first container's false condition deletes the member's own
+    // record, as v5's does.
     $form()->saveRelationships($member, ['advanced' => 'yes', 'profile' => ['bio' => '', 'nick' => 'x']]);
 
     expect(CrProfile::query()->count())->toBe(0);
@@ -628,8 +623,8 @@ it('refuses a relation named after one of the model\'s own methods before anythi
     expect($member->fresh())->not->toBeNull();
 });
 
-// v5 nests an author's dotted name under the container's state path whatever it starts with, so a
-// name starting with the relation must not read as already prefixed when schema() comes after
+// v5 nests an author's dotted name under the container's state path whatever it starts with, so
+// a name starting with the relation must not read as already prefixed when schema() comes after
 // relationship().
 it('names an author-dotted field the same whichever of relationship() and schema() came last', function (): void {
     $schemaFirst = Section::make('Team')->schema([TextInput::make('team.x')])->relationship('team');
@@ -741,9 +736,10 @@ class CrNameOnlyMembersRelationManager extends RelationManager
     }
 }
 
-// A relation manager's store and update save only the relation containers its form() declares, so
-// a modal drawing a container form() never declares would have its fields validated and written
-// nowhere. Refused at build time, since the reader would otherwise be told the save succeeded.
+// A relation manager's store and update save only the relation containers its form() declares,
+// so a modal drawing a container form() never declares would have its fields validated and
+// written nowhere. Refused at build time, since the reader would otherwise be told the save
+// succeeded.
 it('refuses a modal posting to a relation manager a relation container its form() never declares', function (): void {
     CrTeamResource::routes('cr-teams');
     CrNameOnlyMembersRelationManager::routes(CrTeamResource::class);
@@ -791,7 +787,7 @@ it('refuses a relation container on a modal posting to one of the manager\'s oth
     expect(fn () => $modal->toNode())->toThrow(LogicException::class, 'This modal posts profile.bio to CrMembersRelationManager\'s associate route, which does not save it');
 });
 
-// The positive controls: the same container declared by form(), and the same undeclared container
+// Positive controls: the same container declared by form(), and the same undeclared container
 // posted to the application's own route, which saves it through the app-called seam, both draw.
 it('draws a modal whose relation fields its manager\'s form() declares, and one posting to the application\'s own route', function (): void {
     CrTeamResource::routes('cr-teams');
@@ -833,8 +829,8 @@ class CrOperationMembersRelationManager extends RelationManager
 }
 
 // v5's CreateAction and EditAction build their schema for create and edit, so the routes build
-// form() under the operation they perform: a container shown only on create is saved by the store
-// route rather than hidden and written nowhere.
+// form() under the operation they perform: a container shown only on create is saved by the
+// store route rather than hidden and written nowhere.
 it('saves a relation container its manager\'s form() shows only for the operation the route performs', function (): void {
     CrTeamResource::routes('cr-teams');
     CrOperationMembersRelationManager::routes(CrTeamResource::class);

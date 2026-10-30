@@ -9,8 +9,8 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Support\Countries;
 
 /**
- * The three leaf fields the trial consumer asks for and v5 has no word for. Country is a configured `Select`
- * with no node of its own; Currency and Phone are nodes.
+ * v5 has no word for these. Country is a configured `Select` with no node of its own; Currency
+ * and Phone are nodes.
  */
 
 // Countries: the vocabulary both Country and Phone read from.
@@ -55,8 +55,6 @@ it('refuses an unknown code in except() too', function () {
     Countries::except(['ZZ']);
 })->throws(InvalidArgumentException::class, 'ZZ');
 
-// Dial codes: the second facet, keyed by the same vocabulary.
-
 it('carries a dial code for every country that has one and none for the seven that do not', function () {
     $dialable = Countries::dialableCodes();
 
@@ -99,8 +97,6 @@ it('splits a stored E.164 string on the longest matching dial code', function ()
     expect(array_values(array_unique($nanp)))->toBe(['+1'])
         ->and($nanp)->toHaveCount(25);
 });
-
-// Country: a factory over Select, so the wire type is `select`.
 
 it('builds a select over every country, carrying no node type of its own', function () {
     $node = Country::make('country')->label('Country')->toNode();

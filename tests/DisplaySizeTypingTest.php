@@ -12,20 +12,17 @@ use Oriel\Oriel\Schema\Entries\ImageEntry;
 use Oriel\Oriel\Schema\Enums\IconSize;
 
 /**
- * The truth assertions for display size typing. The defect class is silent falsehood: an icon size
- * accepted and ignored, or an image size accepted and misdrawn. So each half is asserted in the
- * shape that would catch it: a value the surface cannot draw is refused by name, and the values it
- * can draw reach the wire unchanged. A test checking only the accepted values would pass on either
- * defect.
+ * The defect class is silent falsehood: an icon size accepted and ignored, or an image size
+ * accepted and misdrawn. So each half is asserted in the shape that would catch it: a value the
+ * surface cannot draw is refused by name, and the values it can draw reach the wire unchanged.
+ * A test checking only the accepted values would pass on either defect.
  */
-
-/** One entry's serialized node. An entry reads its value from its Infolist's record. */
 function sizedEntryNode(mixed $entry, mixed $record): array
 {
     return Infolist::make()->schema([$entry])->record($record)->toNode()['children'][0];
 }
 
-// --- Icons: v5's six-case IconSize, and nothing else ----------------------
+// Icons: v5's six-case IconSize, and nothing else.
 
 it('accepts every one of v5\'s six icon sizes on both icon surfaces', function (string $size): void {
     expect(IconColumn::make('s')->size($size)->toArray()['size'])->toBe($size);
@@ -50,7 +47,7 @@ it('lets an icon size be unset again', function (): void {
     expect(IconColumn::make('s')->size('lg')->size(null)->toArray())->not->toHaveKey('size');
 });
 
-// --- Images: v5's CSS length, and nothing else ----------------------------
+// Images: v5's CSS length, and nothing else.
 
 it('normalises an integer image size to pixels on both image surfaces', function (): void {
     expect(ImageColumn::make('a')->size(24)->toArray()['size'])->toBe('24px');
@@ -73,8 +70,6 @@ it('refuses an image size that is not a CSS length, naming it', function (string
 it('lets an image size be unset again', function (): void {
     expect(ImageColumn::make('a')->size(24)->size(null)->toArray())->not->toHaveKey('size');
 });
-
-// --- The two vocabularies do not leak into each other ---------------------
 
 it('keeps the icon and image size vocabularies apart', function (): void {
     // The positive control for both refusal sets above, and the structural statement of the

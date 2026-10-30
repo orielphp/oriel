@@ -17,8 +17,7 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /*
- * groupsOnly(), a report of one summary row per group. The claims are about what is fetched and
- * what is left out, so they run on sqlite.
+ * The claims are about what is fetched and what is left out, so they run on sqlite.
  */
 class GroupsOnlyRow extends Model
 {

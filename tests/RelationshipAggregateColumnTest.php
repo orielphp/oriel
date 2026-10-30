@@ -13,9 +13,9 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * Relationship aggregate columns. A real model on in-memory sqlite, because the whole capability
- * is which SQL the table's one builder carries: asserting a stored property would pass on an
- * aggregate that never reached a query.
+ * A real model on in-memory sqlite, because the whole capability is which SQL the table's one
+ * builder carries: asserting a stored property would pass on an aggregate that never reached a
+ * query.
  */
 class AggregateSquad extends Model
 {
@@ -73,7 +73,6 @@ afterEach(function () {
     Schema::dropIfExists('aggregate_squads');
 });
 
-/** The serialized rows of a table, given a request. */
 function aggregateRows(Table $table, Request $request = new Request): array
 {
     app()->instance('request', $request);
@@ -85,8 +84,6 @@ function aggregateTable(array $columns): Table
 {
     return Table::make('squads')->query(AggregateSquad::query())->columns($columns);
 }
-
-// ---- the capability: an aggregate declared on a column reaches that cell ----
 
 it('puts a relationship count in the cell the column names', function () {
     $rows = aggregateRows(aggregateTable([
@@ -140,8 +137,6 @@ it('lands every one of v5s six aggregates under Laravels own alias', function ()
     ]);
 });
 
-// ---- the footer reads the same builder ----
-
 it('summarizes an aggregate column, because the footer reads the same builder', function () {
     $table = aggregateTable([
         TextColumn::make('name'),
@@ -166,7 +161,7 @@ it('sorts by an aggregate column, because the alias is in the outer select', fun
         ->and($descending)->toBe([3, 1, 0]);
 });
 
-// ---- the guard v5 does not have ----
+// v5 has no such guard.
 
 it('refuses a column key that cannot receive the aggregate, naming the key Laravel will write', function () {
     expect(fn () => TextColumn::make('mission_count')->counts('missions'))
@@ -177,8 +172,6 @@ it('accepts the agreeing key, so the guard above is not refusing everything', fu
     expect(TextColumn::make('missions_avg_hours')->avg('missions', 'hours'))
         ->toBeInstanceOf(TextColumn::class);
 });
-
-// ---- the seam: an author-hidden column costs no sub-select ----
 
 it('applies no aggregate for a column the author hid, matching v5s visible-columns gate', function () {
     $table = aggregateTable([

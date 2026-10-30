@@ -14,7 +14,7 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 
-// v5's six other closure utilities (Component.php:82-95), beside $get, $set, $operation and $record.
+// v5's six other closure utilities, beside $get, $set, $operation and $record.
 
 class CuProject extends Model
 {

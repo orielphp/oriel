@@ -22,9 +22,9 @@ use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Support\FormState;
 
-// A layout container deferred inside a page form. The page withholds it exactly as it withholds
-// one outside a form; what the form adds is that its own walks and its reactive pass must agree
-// about fields the reader has not been sent yet.
+// A layout container deferred inside a page form. The page withholds it as it does outside a
+// form; what the form adds is that its own walks and its reactive pass must agree about fields
+// the reader has not been sent yet.
 
 /**
  * The status select is live, the review note reads a WITHHELD field, and the
@@ -102,8 +102,7 @@ it('withholds a deferred section inside a page form on a full response', functio
     expect($section['props']['withheld'])->toBe('visible')
         ->and($section)->not->toHaveKey('children')
         ->and($section['props']['heading'])->toBe('Budget')
-        // The first render seeds the withheld field's default, so the note
-        // reading it is shown.
+        // The first render seeds the withheld field's default, so the note reading it is shown.
         ->and(dfmNames($form))->toBe(['status', 'review_note']);
 });
 
@@ -117,9 +116,9 @@ it('fills the section on a partial that names it, and keeps it withheld on one t
 });
 
 it('builds the arriving section against the posted state when the follow-up is the form\'s re-evaluation', function (): void {
-    // Why the renderer sends a reactive form's follow-up as its re-evaluation:
-    // a plain reload builds the section from the defaults, so a field the
-    // reader's own state reveals inside it is missing.
+    // A plain reload builds the section from the defaults, so a field the reader's own state
+    // reveals inside it is missing. That is why the renderer sends a reactive form's follow-up as
+    // its re-evaluation.
     $reload = $this->get('/deferred-form', dfmPartial('budget'))->json('props.envelope.schema.children.0');
     $reevaluation = $this->post('/deferred-form/'.Page::REACTIVE_SEGMENT, [
         Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => ''], 'updated' => null, Page::REACTIVE_FORM_KEY => '/projects/1'],
@@ -130,9 +129,9 @@ it('builds the arriving section against the posted state when the follow-up is t
 });
 
 it('answers a withheld field\'s default to $get on a re-evaluation that does not carry it', function (): void {
-    // The reader has not been sent the budget, so the re-evaluation cannot post
-    // it. Read as null, the note beside it would vanish on the first keystroke
-    // anywhere in the form, although nothing the reader did touched the budget.
+    // The reader has not been sent the budget, so the re-evaluation cannot post it. Read as null,
+    // the note beside it would vanish on the first keystroke anywhere in the form, although nothing
+    // the reader did touched the budget.
     $unsent = $this->post('/deferred-form/'.Page::REACTIVE_SEGMENT, [
         Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => ''], 'updated' => 'status', Page::REACTIVE_FORM_KEY => '/projects/1'],
     ], dfmPartial(null))->assertOk()->json('props.envelope.schema.children.0');
@@ -148,10 +147,9 @@ it('answers a withheld field\'s default to $get on a re-evaluation that does not
 });
 
 it('keeps a withheld section\'s fields in every walk the form runs on a submit', function (): void {
-    // The validation, savable and declared walks read the server's tree, which
-    // withholding never touches, so a submit that arrives without the section's
-    // fields is refused rather than trusted (the renderer holds it until they
-    // arrive; this is the server's half of that answer).
+    // The validation, savable and declared walks read the server's tree, which withholding never
+    // touches, so a submit that arrives without the section's fields is refused rather than
+    // trusted (the renderer holds it until they arrive; this is the server's half of that).
     $request = Request::create('/projects/1', 'POST', ['status' => 'active']);
     $form = dfmForm();
     $rules = $form->getValidationRules($request);
@@ -294,13 +292,9 @@ it('refuses an item deferral on the full response even when the form sits inside
     expect(fn () => invokePage($page, inertiaRequest()))->toThrow(LogicException::class, 'inside a repeater item');
 });
 
-// ---------------------------------------------------------------------------
-// Row seeds, dotted seeds, writes into a withheld section, and the refusals
-// ---------------------------------------------------------------------------
-
 /**
- * A repeater inside a deferred section, whose row condition reads the row's
- * own kind. The seed row is "hours", so the seed alone would ask for a rate.
+ * A repeater inside a deferred section, whose row condition reads the row's own kind. The seed
+ * row is "hours", so the seed alone would ask for a rate.
  */
 function dfmLinesForm(): Form
 {
@@ -365,9 +359,9 @@ class DeferredFormSetPage extends Page
     }
 }
 
-// A $set into a field whose section has not arrived names the path in reactiveWrites. The section
-// must then be sent with the written value, or the value goes nowhere and the section later
-// arrives at its default.
+// A $set into a field whose section has not arrived names the path in reactiveWrites. The
+// section must then be sent with the written value, or the value goes nowhere and the section
+// later arrives at its default.
 it('sends a withheld section whose field a $set wrote, carrying the written value', function (): void {
     Page::route('deferred-form-set', DeferredFormSetPage::class);
 
@@ -407,7 +401,8 @@ it('keeps a section withheld when the $set wrote nowhere inside it', function ()
 });
 
 // An option form rides its select's slots and the page pass reaches it, so a deferred container
-// there would be withheld inside a modal mounted outside the page, where nothing could ask for it.
+// there would be withheld inside a modal mounted outside the page, where nothing could ask for
+// it.
 it('refuses a container deferring inside a select\'s option form', function (): void {
     $form = Form::make('/x')->schema([
         Select::make('team_id')->options(['1' => 'Platform'])
@@ -418,9 +413,9 @@ it('refuses a container deferring inside a select\'s option form', function (): 
     expect(fn () => $form->toNode())->toThrow(LogicException::class, 'A Section inside an option form calls deferLoading()');
 });
 
-// The action's refusal must come first: if the page pass registered a container inside an action's
-// modal schema before the action refused it, a keyless one would report its missing key, and
-// adding the key would then produce the refusal.
+// The action's refusal must come first: if the page pass registered a container inside an
+// action's modal schema before the action refused it, a keyless one would report its missing
+// key, and adding the key would then produce the refusal.
 it('reports the modal refusal, not a missing key, for a keyless container in a modal inside a form', function (): void {
     $page = new class extends Page
     {

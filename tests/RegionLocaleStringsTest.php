@@ -11,7 +11,7 @@ use Oriel\Oriel\Schema\Components\Table;
  * `oriel` namespace falls back: a host's own strings are untouched.
  */
 
-/** The trial consumer's shape: the fallback is region-qualified too, so nothing reaches `en` by fallback. */
+/** The fallback is region-qualified too, so nothing reaches `en` by fallback. */
 function inLocale(string $locale): void
 {
     app()->setLocale($locale);

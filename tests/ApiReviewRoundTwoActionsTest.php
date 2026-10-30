@@ -8,10 +8,6 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Table;
 
-/*
- * The actions and notifications slice of the 2026-10-20 API review round 2: D11, D15, D16.
- */
-
 /**
  * @param  list<Action|ActionGroup>  $recordActions
  * @return array<string, mixed>

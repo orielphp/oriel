@@ -25,10 +25,9 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\TrashedFilter;
 
 /*
- * The soft-delete family on a relation manager: restore, forceDelete, bulkRestore, bulkForceDelete.
- * A trashed child resolves ONLY through the owner's relation (recordRouteBindingWithoutScopes), the
- * owner's `update` is asked first, then the child's own ability (restore and forceDelete with the
- * record, restoreAny and forceDeleteAny with the related class).
+ * A trashed child resolves ONLY through the owner's relation (recordRouteBindingWithoutScopes),
+ * the owner's `update` is asked first, then the child's own ability (restore and forceDelete
+ * with the record, restoreAny and forceDeleteAny with the related class).
  */
 class RsdProject extends Model
 {
@@ -385,8 +384,6 @@ function rsdSingles(): array
 }
 
 /**
- * One row per bulk route.
- *
  * @return array<string, array{string, string, string, Closure}>
  */
 function rsdBulks(): array
@@ -396,8 +393,6 @@ function rsdBulks(): array
         'bulkForceDelete' => ['delete', 'bulk-force-delete', 'forceDeleteAny', fn (int $id): bool => ! rsdExists(RsdItem::class, $id)],
     ];
 }
-
-// Registration.
 
 it('registers the four soft-delete routes with their verbs and names, ahead of the child wildcard', function (): void {
     Route::getRoutes()->refreshNameLookups();
@@ -456,7 +451,7 @@ it('builds the four factory actions over the presets, pointed at this parent', f
         ->and($bulkForce['props']['method'])->toBe('delete');
 });
 
-// The single routes. Each negative has its positive control beside it.
+// Each negative has its positive control beside it.
 
 it('acts on the owner\'s own trashed child, and only that one', function (string $route): void {
     [$verb, $suffix, , $landed] = rsdSingles()[$route];
@@ -585,8 +580,6 @@ it('sends the same notification the resource sends', function (): void {
 
     expect(array_column(Notification::flashed(), 'title'))->toBe(['Restored', 'Deleted permanently']);
 });
-
-// The bulk routes.
 
 it('acts on the owner\'s own trashed children in the selection, and never on a claimed foreign key', function (string $route): void {
     [$verb, $suffix, , $landed] = rsdBulks()[$route];
@@ -759,8 +752,6 @@ it('force deletes only the trashed rows of a selection, counting a live one as a
     'an explicit claim' => [['mode' => 'explicit', 'records' => ['10', '11']], '?items[filter][trashed][value]=1'],
     'select all over live and trashed' => [['mode' => 'all'], '?items[filter][trashed][value]=1'],
 ]);
-
-// Routes bind only where the related model soft deletes.
 
 it('binds the four soft-delete routes only for a manager whose related model soft deletes', function (): void {
     Route::getRoutes()->refreshNameLookups();

@@ -52,10 +52,8 @@ it('takes it out of a layout container too', function () {
 });
 
 it('takes it out of the SEARCH whitelist, which is the half a tree-only filter would miss', function () {
-    // v5 gates its search on the same isHidden() flag
-    // (tables/src/Concerns/CanSearchRecords.php:91,159,185,281), and so does Oriel, observed
-    // through what a reader can see: a table whose only searchable column is hidden offers no
-    // search box.
+    // v5 gates its search on the same isHidden() flag, and so does Oriel, observed through what a
+    // reader can see: a table whose only searchable column is hidden offers no search box.
     $hidden = Table::make('projects')
         ->columns([TextColumn::make('name')->label('Name'), TextColumn::make('secret')->label('Secret')->searchable()->hidden()])
         ->records([['_key' => '1', 'name' => 'Ada', 'secret' => 'x']]);

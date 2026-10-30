@@ -19,10 +19,6 @@ use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Envelope;
 
-/**
- * Merge tags (vocabulary on the editor, resolution on display) and private attachments (an
- * encrypted id re-signed on every fill and render).
- */
 function mergeTagProps(RichEditor $field): array
 {
     return Envelope::make($field)->toArray()['schema']['props'];
@@ -45,10 +41,6 @@ function imageSources(string $html): array
 
     return array_map(fn (Element $image): ?string => $image->getAttribute('src'), iterator_to_array($document->querySelectorAll('img')));
 }
-
-// ---------------------------------------------------------------------------
-// The vocabulary, on the editor
-// ---------------------------------------------------------------------------
 
 it('normalizes a list and a map as v5 does, a list entry being its own label', function () {
     expect(RichEditor::make('body')->mergeTags(['name', 'today' => "Today's date"])->getMergeTags())
@@ -104,10 +96,6 @@ it('refuses a label that is not a non-empty string', function (array $tags) {
     'a number' => [['name' => 5]],
     'empty' => [['name' => '']],
 ])->throws(InvalidArgumentException::class, 'must be a non-empty string');
-
-// ---------------------------------------------------------------------------
-// Resolution, and the trust statement: values reach the page only through both belts
-// ---------------------------------------------------------------------------
 
 it('resolves a tag to its value as escaped text', function () {
     expect(renderTags('<p>Dear '.tag('name').'</p>', ['name' => '<b>Ann</b> & Co']))
@@ -193,10 +181,6 @@ it('leaves content with no tags byte-for-byte to the sanitizer', function () {
     expect(renderTags($html, ['name' => 'Ann']))->toBe((new RichContentRenderer)->render($html));
 });
 
-// ---------------------------------------------------------------------------
-// The display door
-// ---------------------------------------------------------------------------
-
 it('resolves tags against the record on a TextEntry and a TextColumn alike', function () {
     $record = ['name' => 'Ann'];
     $value = '<p>Dear '.tag('name').', '.tag('lazy').'</p>';
@@ -217,10 +201,6 @@ it('refuses mergeTags() or getFileAttachmentUrlUsing() without html(), where the
     'mergeTags on an entry' => [fn () => Envelope::make(TextEntry::make('body')->mergeTags(['name' => 'Ann']))->toArray()],
     'the attachment URL on a column' => [fn () => TextColumn::make('body')->getFileAttachmentUrlUsing(fn (): string => '/x')->toArray()],
 ])->throws(InvalidArgumentException::class, 'need html()');
-
-// ---------------------------------------------------------------------------
-// Private attachments
-// ---------------------------------------------------------------------------
 
 function signedTestUrls(string $disk): void
 {
@@ -322,10 +302,6 @@ it('moves a public attachment off the private local disk, as v5 does', function 
         ->and(fn () => RichEditor::make('body')->fileAttachmentsVisibility('world')->getFileAttachmentsVisibility())
         ->toThrow(InvalidArgumentException::class, 'must be "public" or "private"');
 });
-
-// ---------------------------------------------------------------------------
-// The adversarial review's findings, each first reproduced red
-// ---------------------------------------------------------------------------
 
 it('resolves only within the sanitizer own input cap, so deep nesting cannot cost a parse', function () {
     $deep = '<p>data-id</p>'.str_repeat('<div>', 100000).'x'.str_repeat('</div>', 100000);

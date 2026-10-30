@@ -25,10 +25,9 @@ use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 
 /**
- * The second pass of the closure sweep over the field setters that took a scalar only. Each closure
- * serializes exactly as its literal does, the literal is shown to change the output (so the pairing
- * is not two defaults agreeing), and a check a literal meets at the call meets a closure when it
- * resolves.
+ * Each closure serializes exactly as its literal does, the literal is shown to change the
+ * output (so the pairing is not two defaults agreeing), and a check a literal meets at the
+ * call meets a closure when it resolves.
  */
 
 /**

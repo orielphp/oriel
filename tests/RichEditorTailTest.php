@@ -19,10 +19,8 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Envelope;
 
 /**
- * The rich editor's tail (ADR-0128): text colours, resizable images, alt-text, the sticky toolbar,
- * h4 to h6, highlight, small, lead, details, grid, `toText()`, and the belts every one of them
- * crosses. A belt assertion ships beside a positive control: a filter that drops everything would
- * pass a "gone" check on its own.
+ * A belt assertion ships beside a positive control: a filter that drops everything would pass a
+ * "gone" check on its own.
  */
 function tailProps(RichEditor $field): array
 {
@@ -41,10 +39,6 @@ function tailFind(string $html, string $selector): array
 }
 
 const TAIL_COLOR_SPAN = '<span class="oriel-color" data-color="red" style="--color: #dc2626; --dark-color: #f87171">red</span>';
-
-// ---------------------------------------------------------------------------
-// The vocabulary and the field contract
-// ---------------------------------------------------------------------------
 
 it('adds the tail tools to the vocabulary and leaves v5\'s default toolbar alone', function () {
     foreach (['h4', 'h5', 'h6', 'textColor', 'highlight', 'small', 'lead', 'details', 'grid', 'gridDelete'] as $tool) {
@@ -68,10 +62,6 @@ it('ships a label for each tool the toolbar carries, and for the panels that nee
     expect($translations)->toHaveKeys(['textColor', 'grid', 'details'])
         ->and($translations['textColor'])->toBe('Text colour');
 });
-
-// ---------------------------------------------------------------------------
-// Text colours
-// ---------------------------------------------------------------------------
 
 it('draws v5\'s default palette: twenty-six names carrying the 600 and the 400 shade', function () {
     $defaults = TextColor::getDefaults();
@@ -278,10 +268,6 @@ it('keeps a resized image\'s signed id and re-signs it on display, so a resize n
         ->and($image->getAttribute('src'))->not->toBe('https://expired.test/a.png');
 });
 
-// ---------------------------------------------------------------------------
-// The belts: the style a colour span carries is one exact shape on one element
-// ---------------------------------------------------------------------------
-
 it('drops a style on any element but a colour span, and any style but the two custom properties', function (string $stored) {
     $html = tailRender($stored);
 
@@ -343,10 +329,6 @@ it('keeps data-color on a span only', function () {
     expect($html)->not->toContain('data-color');
 });
 
-// ---------------------------------------------------------------------------
-// The class filter: four more tokens, each scoped to the element that carries it
-// ---------------------------------------------------------------------------
-
 it('lists the alignment classes unchanged and the scoped tokens beside them', function () {
     expect(AlignmentClassSanitizer::ALLOWED)->toBe(['oriel-align-start', 'oriel-align-center', 'oriel-align-end', 'oriel-align-justify'])
         ->and(AlignmentClassSanitizer::SCOPED)->toBe([
@@ -373,10 +355,6 @@ it('keeps a scoped token on its element and drops it everywhere else', function 
 it('still matches a scoped token exactly rather than by prefix', function () {
     expect(tailRender('<div class="oriel-lead-anything"><p>x</p></div>'))->not->toContain('oriel-lead');
 });
-
-// ---------------------------------------------------------------------------
-// Grid and details
-// ---------------------------------------------------------------------------
 
 const TAIL_GRID = '<div class="oriel-grid" data-cols="3" data-from-breakpoint="md"><div class="oriel-grid-col" data-col-span="1"><p>a</p></div><div class="oriel-grid-col" data-col-span="2"><p>b</p></div></div>';
 
@@ -421,10 +399,6 @@ it('keeps details with its summary and content div, and strips every other data-
 
     expect($other)->not->toContain('data-type');
 });
-
-// ---------------------------------------------------------------------------
-// Images: dimensions are attributes with a numeric value, and the alt is user input
-// ---------------------------------------------------------------------------
 
 it('keeps an image width and height, which is the positive control', function () {
     $image = tailFind(tailRender('<p><img src="https://h.test/a.png" alt="a" width="300" height="200"></p>'), 'img')[0];
@@ -498,10 +472,6 @@ it('names the attribute sanitizer\'s elements, so a new attribute is a visible d
         ->and((new ContentAttributeSanitizer)->getSupportedAttributes())->toBe(['style', 'data-color', 'data-cols', 'data-from-breakpoint', 'data-col-span', 'data-type', 'width', 'height', 'alt']);
 });
 
-// ---------------------------------------------------------------------------
-// The resize and sticky settings
-// ---------------------------------------------------------------------------
-
 it('travels resizableImages only when on', function () {
     expect(tailProps(RichEditor::make('body')->resizableImages()))->toHaveKey('resizableImages', true)
         ->and(tailProps(RichEditor::make('body')))->not->toHaveKey('resizableImages')
@@ -514,8 +484,8 @@ it('travels editableImageAlt only when on, with the image panel\'s labels and no
     $alt = tailProps(RichEditor::make('body')->editableImageAlt());
     $resize = tailProps(RichEditor::make('body')->resizableImages());
 
-    // The attaching field ships exactly what it shipped before the tail, which is what keeps
-    // every fixture that carries an attachment byte for byte.
+    // The attaching field ships exactly what it did before, which keeps every fixture carrying an
+    // attachment byte for byte.
     expect($attaches['translations'])->not->toHaveKeys(['imageToolbar', 'imageAlt', 'imageWidth'])
         ->and($attaches)->not->toHaveKey('editableImageAlt')
         ->and($alt)->toHaveKey('editableImageAlt', true)
@@ -565,10 +535,6 @@ it('evaluates the sticky settings as closures', function () {
     expect($props)->toHaveKey('stickyToolbar', true)->toHaveKey('stickyOffset', '3rem');
 });
 
-// ---------------------------------------------------------------------------
-// The upload message, and the members refused by name
-// ---------------------------------------------------------------------------
-
 it('lets the field word its uploading line, and ships the language file\'s otherwise', function () {
     $default = tailProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a'))['translations']['attaching'];
     $set = tailProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a')->uploadingFileMessage('One moment'))['translations']['attaching'];
@@ -608,15 +574,11 @@ it('refuses the custom blocks tool and the mention vocabulary the same way a too
         ->toThrow(InvalidArgumentException::class, 'customBlocks');
 });
 
-// ---------------------------------------------------------------------------
-// Found by the adversarial review (ADR-0128): each pinned red first
-// ---------------------------------------------------------------------------
-
 it('reads a nested table once, and in time proportional to its depth', function () {
     $nested = fn (int $depth): string => str_repeat('<table><tr><td>x', $depth).str_repeat('</td></tr></table>', $depth);
 
-    // The review's n=2 repro read "x x\nx": the inner row was collected by the outer table's
-    // descendant query and again by the recursion, doubling per level.
+    // The n=2 repro read "x x\nx": the inner row was collected by the outer table's descendant
+    // query and again by the recursion, doubling per level.
     expect((new RichContentRenderer)->toText($nested(2)))->toBe('x x');
 
     $start = hrtime(true);
@@ -685,10 +647,6 @@ it('drops each element that changes how a downstream reader parses what follows,
 it('renders a toolbar element beside the dropped ones, which is the control', function () {
     expect(tailRender('<pre><code>kept</code></pre><blockquote><p>q</p></blockquote>'))->toContain('<pre>')->toContain('<blockquote>');
 });
-
-// ---------------------------------------------------------------------------
-// toText()
-// ---------------------------------------------------------------------------
 
 it('extracts plain text with blocks on their own lines and a blank line between paragraphs', function () {
     $text = (new RichContentRenderer)->toText('<h2>Title</h2><p>First <strong>bold</strong> line.</p><p>Second.</p><ul><li><p>one</p></li><li><p>two</p></li></ul>');

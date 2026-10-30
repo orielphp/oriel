@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Chart;
 
-// The chart's half: the collapse pair over the shared vocabulary, and an empty state with more
-// than one fixed string.
-
 function chromeChart(): Chart
 {
     return Chart::make('Projects created')->labels(['Jan', 'Feb', 'Mar'])->dataset('Created', [1, 2, 3]);

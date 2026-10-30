@@ -17,11 +17,6 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Width;
 
-/*
- * The actions and notifications slice of the 2026-10-19 API review: free wins 40 to 46, the
- * closure sweep over action and group chrome, the inert configuration an action refuses, and
- * fillForm().
- */
 class ArwRecipient extends Model
 {
     use Notifiable;

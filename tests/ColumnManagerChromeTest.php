@@ -8,8 +8,6 @@ use Oriel\Oriel\Schema\Configurations\ColumnManagerTrigger;
 use Oriel\Oriel\Schema\Enums\ColumnManagerLayout;
 use Oriel\Oriel\Schema\Enums\ColumnManagerResetPosition;
 
-// The column manager's own chrome.
-
 function managerTable(): Table
 {
     return Table::make('projects')
