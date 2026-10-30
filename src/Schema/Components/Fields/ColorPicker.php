@@ -11,7 +11,7 @@ use Oriel\Oriel\Schema\Concerns\HasAffixes;
 
 /**
  * A text input plus a swatch trigger opening a picker; the value is a colour string in the
- * declared format(). v5 has no `hsla()`, so none is added.
+ * declared format(). There is no `hsla()`, as v5 has none.
  */
 final class ColorPicker extends Field
 {
@@ -20,13 +20,11 @@ final class ColorPicker extends Field
 
     private const array FORMATS = ['hex', 'hsl', 'rgb', 'rgba'];
 
-    /** A string in the declared format(). */
     public function default(string|Closure $default): static
     {
         return $this->propUnlessResolved('default', $default, '');
     }
 
-    /** Fill: a colour string passes through. */
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value)) {

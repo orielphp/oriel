@@ -7,10 +7,9 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 use Closure;
 
 /**
- * Hint text and an optional icon at the trailing edge of the label row, v5's HasHint. Divergences:
- * the hint is props here where v5 pushes Text and Icon components into afterLabel() (Oriel has no
- * Icon node; afterLabel() still takes any node). `hintIconTooltip()` is refused because the
- * tooltip is hintIcon()'s second argument, and `hintActions()` because the after-label slot
+ * Hint text and an optional icon at the trailing edge of the label row. The hint is props (Oriel
+ * has no Icon node); afterLabel() still takes any node. `hintIconTooltip()` is refused because
+ * the tooltip is hintIcon()'s second argument, and `hintActions()` because the after-label slot
  * already takes an Action.
  */
 trait HasHint

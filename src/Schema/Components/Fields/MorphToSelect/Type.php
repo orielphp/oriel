@@ -11,15 +11,14 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\LikeTerm;
 
 /**
- * One candidate type of a polymorphic relation, v5's MorphToSelect\Type. The candidates are
- * author-supplied in both frameworks. The alias is what the `_type` column stores; it defaults to
- * the model's getMorphClass(), so a morph map's short alias applies automatically.
+ * One candidate type of a polymorphic relation. The alias is what the `_type` column stores; it
+ * defaults to the model's getMorphClass(), so a morph map's short alias applies automatically.
  *
  * A type either embeds its records through options(), or reads them from its model through
- * titleAttribute() (or a search closure), as v5's does. The second kind is searched through the
- * options route when the picker is searchable; the picker owns that search, this class only holds
- * the declaration. modifyKeySelectUsing() and forceSearchCaseInsensitive() are v5's per-type
- * members: the first is read by the picker against the chosen type, the second by its search.
+ * titleAttribute() (or a search closure), as in v5. The second kind is searched through the options
+ * route when the picker is searchable; the picker owns that search, this class only holds the
+ * declaration. modifyKeySelectUsing() is read by the picker against the chosen type, and
+ * forceSearchCaseInsensitive() by its search.
  */
 final class Type
 {
@@ -60,7 +59,6 @@ final class Type
         return new self($model);
     }
 
-    /** Defaults to the model's morph class. */
     public function alias(string $alias): self
     {
         if ($alias === '') {
@@ -92,7 +90,7 @@ final class Type
         return $this->guardSource();
     }
 
-    /** v5's: the column that labels a record, read from the model rather than embedded. */
+    /** The column that labels a record, read from the model rather than embedded. */
     public function titleAttribute(?string $name): self
     {
         $this->titleAttribute = $name;
@@ -101,8 +99,8 @@ final class Type
     }
 
     /**
-     * v5's: the columns a search matches, the title attribute when unset. A dot traverses a
-     * relation or a JSON column, as every Oriel option search does.
+     * The columns a search matches, the title attribute when unset. A dot traverses a relation or a
+     * JSON column, as every Oriel option search does.
      *
      * @param  list<string>|null  $columns
      */
@@ -113,7 +111,7 @@ final class Type
         return $this;
     }
 
-    /** v5's: shapes the type's query, with `query` injected; it runs on the server only. */
+    /** Shapes the type's query, with `query` injected; it runs on the server only. */
     public function modifyOptionsQueryUsing(?Closure $callback): self
     {
         $this->modifyOptionsQueryUsing = $callback;
@@ -128,7 +126,7 @@ final class Type
         return $this->guardSource();
     }
 
-    /** v5's: replaces the whole search, with `search` injected. It owns its own limit. */
+    /** Replaces the whole search, with `search` injected. It owns its own limit. */
     public function getSearchResultsUsing(?Closure $callback): self
     {
         $this->getSearchResultsUsing = $callback;
@@ -136,7 +134,7 @@ final class Type
         return $this->guardSource();
     }
 
-    /** v5's: the stored key's label when no list holds it, with `value` injected. */
+    /** The stored key's label when no list holds it, with `value` injected. */
     public function getOptionLabelUsing(?Closure $callback): self
     {
         $this->getOptionLabelUsing = $callback;
@@ -145,8 +143,8 @@ final class Type
     }
 
     /**
-     * v5's: receives the key select as `select` and returns it, for this type alone. It runs when
-     * the select is serialized or validated, against the type the form state holds, on a copy, so
+     * Receives the key select as `select` and returns it, for this type alone. It runs when the
+     * select is serialized or validated, against the type the form state holds, on a copy, so
      * another type never sees what it changed. It runs after the picker's own
      * modifyKeySelectUsing().
      */
@@ -158,10 +156,10 @@ final class Type
     }
 
     /**
-     * v5's: compares `lower(column)` with the lowered term in this type's built-in search, for a
-     * database whose LIKE is case sensitive. Left unset it follows v5's default: forced on
-     * PostgreSQL, whose LIKE is case sensitive, and off elsewhere. A search closure is never
-     * affected, since it owns its own query.
+     * Compares `lower(column)` with the lowered term in this type's built-in search, for a database
+     * whose LIKE is case sensitive. Left unset it follows v5's default, forced on PostgreSQL, whose
+     * LIKE is case sensitive, and off elsewhere. A search closure is never affected, since it owns its
+     * own query.
      */
     public function forceSearchCaseInsensitive(?bool $condition = true): self
     {
@@ -215,7 +213,6 @@ final class Type
         return $this->options ?? [];
     }
 
-    /** Whether the records come from the model rather than from options(). */
     public function readsModel(): bool
     {
         return $this->titleAttribute !== null || $this->getOptionLabelFromRecordUsing !== null || $this->getSearchResultsUsing !== null;
@@ -243,8 +240,6 @@ final class Type
     }
 
     /**
-     * The columns a search matches, v5's `$searchColumns ?? [$titleAttribute]`.
-     *
      * @return list<string>
      */
     public function resolvedSearchColumns(): array
@@ -260,7 +255,7 @@ final class Type
         return [$this->titleAttribute];
     }
 
-    /** A record's label: the closure, else the title attribute, as v5 reads it. */
+    /** A record's label: the closure, else the title attribute, as in v5. */
     public function labelFor(Model $record): string
     {
         if ($this->getOptionLabelFromRecordUsing !== null) {
@@ -275,7 +270,7 @@ final class Type
     }
 
     /**
-     * Ordered by the title attribute when nothing else orders it, as v5 orders it.
+     * Ordered by the title attribute when nothing else orders it, as in v5.
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>

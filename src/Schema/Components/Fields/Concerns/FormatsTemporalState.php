@@ -14,8 +14,8 @@ use Illuminate\Support\Carbon;
  * The state of the three date and time pickers: a string in storageFormat(), which is what the
  * renderer submits and so the `date_format` rule composition derives. default() and a fill format
  * a date instance into it. A filled string in another shape (an `attributesToArray()` ISO string,
- * a TIME column's seconds on a minutes field) is parsed in the app timezone and reformatted, as
- * v5's hydration does; one that does not parse is kept for validation to name.
+ * a TIME column's seconds on a minutes field) is parsed in the app timezone and reformatted, as in
+ * v5; one that does not parse is kept for validation to name.
  */
 trait FormatsTemporalState
 {

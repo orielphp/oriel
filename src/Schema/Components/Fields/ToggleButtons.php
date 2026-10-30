@@ -13,12 +13,12 @@ use Oriel\Oriel\Schema\Enums\Size;
 
 /**
  * A segmented single or multi-choice control. Per-option colours and icons are parallel maps keyed
- * by option value, as in v5, so the options vocabulary is unchanged. Renders on the vendored
- * radio-group and checkbox primitives, `role="radiogroup"` single or `role="group"` multiple as in
- * v5, rather than toggle-group's `aria-pressed` buttons.
+ * by option value, so the options vocabulary is unchanged. Renders on the vendored radio-group and
+ * checkbox primitives, `role="radiogroup"` single or `role="group"` multiple as in v5, rather
+ * than toggle-group's `aria-pressed` buttons.
  *
  * Refused: `fixIndistinctState()` and `disableOptionsWhenSelectedInSiblingRepeaterItems()` (both
- * need `distinct()`), the custom shade form of `colors()`, and v5's enum-interface fallbacks.
+ * need `distinct()`), the custom shade form of `colors()`, and the enum-interface fallbacks.
  */
 final class ToggleButtons extends Field
 {
@@ -54,7 +54,7 @@ final class ToggleButtons extends Field
         return $this->propUnlessResolved('multiple', $condition, false);
     }
 
-    /** One wrapping row instead of the grid; as in v5, columns() and this are alternatives. */
+    /** One wrapping row instead of the grid, as in v5; columns() and this are alternatives. */
     public function inline(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('inline', $condition, false);
@@ -78,7 +78,10 @@ final class ToggleButtons extends Field
         return $this->propUnlessResolved('columns', $columns, 1);
     }
 
-    /** v5's default is Column, down each column then across; neither inline() nor grouped() reads it. */
+    /**
+     * The default is Column, as in v5, down each column then across; neither inline() nor grouped()
+     * reads it.
+     */
     public function gridDirection(GridDirection|string|Closure|null $direction): static
     {
         if (is_string($direction)) {
@@ -95,7 +98,7 @@ final class ToggleButtons extends Field
         return $this->propUnlessResolved('fullWidth', $condition, false);
     }
 
-    /** v5's five button sizes; `md` is the default and is omitted. A closure is checked when it resolves. */
+    /** Five button sizes; `md` is the default and is omitted. A closure is checked when it resolves. */
     public function size(Size|string|Closure $size): static
     {
         return $this->propUnlessResolved('size', $size instanceof Closure ? $size : self::sizeValue($size), Size::Medium->value);
@@ -112,8 +115,7 @@ final class ToggleButtons extends Field
     }
 
     /**
-     * Keyed by option value. Oriel's bounded colour set rather than v5's open one: an unknown name
-     * warns in the dev build.
+     * Keyed by option value. A bounded colour set: an unknown name warns in the dev build.
      *
      * @param  array<array-key, mixed>|Closure  $colors
      */
@@ -134,8 +136,8 @@ final class ToggleButtons extends Field
     }
 
     /**
-     * Keyed by option value. A disabled option with a tooltip stays enabled with `aria-disabled`,
-     * as in v5, since a disabled element cannot show a tooltip.
+     * Keyed by option value. A disabled option with a tooltip stays enabled with `aria-disabled`, as in
+     * v5, since a disabled element cannot show a tooltip.
      *
      * @param  array<array-key, mixed>|Closure  $tooltips
      */
@@ -145,9 +147,8 @@ final class ToggleButtons extends Field
     }
 
     /**
-     * v5's boolean(): options 1 and 0 with success/danger colours and check/cross icons, each
-     * overridable afterwards. Composition derives `boolean` in place of the whitelist, as on
-     * Radio.
+     * Options 1 and 0 with success/danger colours and check/cross icons, each overridable
+     * afterwards. Composition derives `boolean` in place of the whitelist, as on Radio.
      */
     public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null): static
     {
@@ -190,7 +191,7 @@ final class ToggleButtons extends Field
             $props['gridDirection'] = GridDirection::Row->value;
         }
 
-        // multiple() over boolean() would offer "both yes and no"; v5 draws it regardless.
+        // multiple() over boolean() would offer "both yes and no".
         if (($props['multiple'] ?? false) === true && $this->holdsBooleanOptions) {
             throw new InvalidArgumentException(sprintf(
                 'ToggleButtons "%s" declares boolean() with multiple(); the two values are mutually exclusive, so a multi-select over them cannot mean anything.',

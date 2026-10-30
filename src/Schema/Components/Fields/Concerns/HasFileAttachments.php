@@ -13,15 +13,15 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * The attachment surface both editors share, v5's HasFileAttachments. The application's endpoint
- * answers with the URL to embed (not an upload token), because a URL embedded in a document must
- * outlive the form. The endpoint stays the application's route; the field validates the file and
- * stores it on fileAttachmentsDisk() and fileAttachmentsDirectory(). v5's save-callback setters are
- * not ported: the endpoint is that callback.
+ * The attachment surface both editors share. The application's endpoint answers with the URL to
+ * embed (not an upload token), because a URL embedded in a document must outlive the form. The
+ * endpoint stays the application's route; the field validates the file and stores it on
+ * fileAttachmentsDisk() and fileAttachmentsDirectory(). The save-callback setters are not ported:
+ * the endpoint is that callback.
  */
 trait HasFileAttachments
 {
-    /** v5's default accepted types. */
+    /** The default accepted types, as in v5. */
     public const array DEFAULT_ATTACHMENT_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
     /** v5's default ceiling, in kilobytes. */
@@ -60,7 +60,6 @@ trait HasFileAttachments
 
     /**
      * Where the renderer POSTs an attachment; the application answers with the URL to embed.
-     * Oriel's own, since v5 uses Livewire's upload channel.
      */
     public function fileAttachmentsUsing(string|Closure $url, string $method = 'post'): static
     {
@@ -100,8 +99,8 @@ trait HasFileAttachments
     /**
      * The attachment boundary: the application's endpoint hands over the request and gets a file
      * to store or a ValidationException to return. The wire constraints are only an affordance, so
-     * they are re-checked here. v5 returns null on failure, which looks like a successful upload
-     * with no URL; this raises.
+     * they are re-checked here. A failure raises rather than returning null, which would look like a
+     * successful upload with no URL.
      *
      * @throws ValidationException
      */
@@ -166,8 +165,8 @@ trait HasFileAttachments
     }
 
     /**
-     * v5's rule: the default disk, except that Laravel's private `local` disk becomes `public` for
-     * a public attachment.
+     * The default disk, except that Laravel's private `local` disk becomes `public` for a public
+     * attachment, as in v5.
      */
     protected function attachmentDiskName(string $visibility): string
     {

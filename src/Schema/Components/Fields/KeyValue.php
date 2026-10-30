@@ -27,7 +27,6 @@ final class KeyValue extends Field implements ParsesFilterState
         return $this->propUnlessResolved('default', $default, []);
     }
 
-    /** Fill: any array; a scalar is ignored. */
     protected function fillDefault(mixed $value): void
     {
         if (is_array($value)) {
@@ -45,13 +44,13 @@ final class KeyValue extends Field implements ParsesFilterState
         return $this->prop('valueLabel', $label);
     }
 
-    /** v5's name. Unset, the key column's label stands in. */
+    /** Unset, the key column's label stands in. */
     public function keyPlaceholder(string|Closure|null $placeholder): static
     {
         return $this->propUnlessResolved('keyPlaceholder', $placeholder, null);
     }
 
-    /** v5's name. Unset, the value column's label stands in. */
+    /** Unset, the value column's label stands in. */
     public function valuePlaceholder(string|Closure|null $placeholder): static
     {
         return $this->propUnlessResolved('valuePlaceholder', $placeholder, null);
@@ -68,16 +67,15 @@ final class KeyValue extends Field implements ParsesFilterState
     }
 
     /**
-     * Locks the keys for a known shape while values stay writable. Rendered `readonly` where v5
-     * uses `disabled`, which would drop every key from the tab order. The four locks default to
-     * permitted and are omitted, matching v5.
+     * Locks the keys for a known shape while values stay writable. Rendered `readonly` rather than
+     * `disabled`, which would drop every key from the tab order. The four locks default to
+     * permitted and are omitted, as in v5.
      */
     public function editableKeys(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('editableKeys', $condition, true);
     }
 
-    /** The sibling of editableKeys() on v5's trait. */
     public function editableValues(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('editableValues', $condition, true);
@@ -147,7 +145,6 @@ final class KeyValue extends Field implements ParsesFilterState
         $props['keyLabel'] ??= $this->chrome('forms.key_value_key');
         $props['valueLabel'] ??= $this->chrome('forms.key_value_value');
 
-        // No add button, no add label.
         if (($props['addable'] ?? true) !== false) {
             $props['addActionLabel'] ??= $this->chrome('forms.key_value_add');
         } else {

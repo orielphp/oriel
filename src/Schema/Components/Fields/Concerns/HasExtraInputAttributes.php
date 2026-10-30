@@ -8,9 +8,9 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * v5's `extraInputAttributes()`: the RAW bag of ADR-0085 for the control the field draws, where
- * `extraFieldWrapperAttributes()` reaches the frame around it. Only the field types v5 gives the
- * setter use this concern, and `Field` serializes the bag for any that carry one.
+ * The RAW attribute bag for the control the field draws, where `extraFieldWrapperAttributes()`
+ * reaches the frame around it. Only the field types that expose `extraInputAttributes()` use this
+ * concern, and `Field` serializes the bag for any that carry one.
  *
  * What "the control" is differs per field, because each adapter owns its own element: a text input
  * is an `<input>`, a checkbox is reka's `<button role="checkbox">`. The author's key wins over the

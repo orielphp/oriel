@@ -7,9 +7,9 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 use Closure;
 
 /**
- * Whether a boolean field's label sits beside its control (the default in v5 and here) or above
- * it. Only `inline(false)` crosses the wire. v5 lets an inline label cancel an inline control, and
- * that rule is the renderer's: both `inline` and `inlineLabel` ride the node, and a label beside
+ * Whether a boolean field's label sits beside its control (the default) or above it. Only
+ * `inline(false)` crosses the wire. An inline label cancelling an inline control is the
+ * renderer's rule, as in v5: both `inline` and `inlineLabel` ride the node, and a label beside
  * its field puts the control beside it too, so the control leaves the label's row.
  */
 trait CanBeInline

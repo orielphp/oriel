@@ -21,12 +21,12 @@ use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
- * A type select plus a key select for a polymorphic relation. Like v5's, it is a fieldset wrapping
- * two ordinary Selects, so it adds no node type. The key select's `options(fn (Get $get))`
+ * A type select plus a key select for a polymorphic relation. It is a fieldset wrapping two
+ * ordinary Selects, so it adds no node type. The key select's `options(fn (Get $get))`
  * re-resolves on the server whenever the type changes, through the reactive round trip. The
  * columns follow Laravel's naming convention (`assignable_type`, `assignable_id`) rather than
- * reading a live relation as v5 does, so the field works outside resource pages; columnNames()
- * overrides them.
+ * reading a live relation, so the field works outside resource pages; columnNames() overrides
+ * them.
  *
  * A type that reads its model is searched through the options route when the picker is
  * searchable. The url carries the type selector's state as `type`, and the search resolves it
@@ -132,7 +132,7 @@ final class MorphToSelect extends Component
         return $this->rebuild();
     }
 
-    /** v5's default of 50: the cap on a type's search, and on its list when not searchable. */
+    /** Defaults to 50, as in v5: the cap on a type's search, and on its list when not searchable. */
     public function optionsLimit(int|Closure $limit): static
     {
         $this->optionsLimit = $limit;
@@ -141,9 +141,8 @@ final class MorphToSelect extends Component
     }
 
     /**
-     * v5's: receives the type half as `select`, or as `toggleButtons` under
-     * typeSelectToggleButtons(), and returns it. Evaluated once, when the halves are built, with
-     * no form state.
+     * Receives the type half as `select`, or as `toggleButtons` under typeSelectToggleButtons(), and
+     * returns it. Evaluated once, when the halves are built, with no form state.
      */
     public function modifyTypeSelectUsing(?Closure $callback): static
     {
@@ -152,7 +151,7 @@ final class MorphToSelect extends Component
         return $this->rebuild();
     }
 
-    /** v5's: receives the key half as `select` and returns it, evaluated as above. */
+    /** Receives the key half as `select` and returns it, evaluated as above. */
     public function modifyKeySelectUsing(?Closure $callback): static
     {
         $this->modifyKeySelectUsing = $callback;
@@ -161,8 +160,8 @@ final class MorphToSelect extends Component
     }
 
     /**
-     * v5's flag: draws the type half as a segmented control. The key half stays a select, since a
-     * type's records are unbounded.
+     * Draws the type half as a segmented control. The key half stays a select, since a type's
+     * records are unbounded.
      */
     public function typeSelectToggleButtons(bool|Closure $condition = true): static
     {
@@ -245,7 +244,7 @@ final class MorphToSelect extends Component
                 ->label(fn (): string => $this->ownLabel())
                 ->hiddenLabel()
                 ->options(array_map(static fn (Type $type): string => $type->resolvedLabel(), $byAlias))
-                // Inlined as in v5. searchable() is not forwarded: a segmented control has no
+                // Inlined, as in v5. searchable() is not forwarded: a segmented control has no
                 // search.
                 ->inline()
                 ->required(fn (): bool => $this->evaluate($this->required) === true)
@@ -262,7 +261,7 @@ final class MorphToSelect extends Component
                 ->required(fn (): bool => $this->evaluate($this->required) === true)
                 ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
                 ->live()
-            // As in v5: a changed type leaves the old key pointing at the wrong class, so it is
+            // As in v5, a changed type leaves the old key pointing at the wrong class, so it is
             // cleared.
                 ->afterStateUpdated(function (Set $set) use ($keyColumn): void {
                     $set($keyColumn, null);
@@ -286,8 +285,8 @@ final class MorphToSelect extends Component
             ->getOptionLabelUsing(fn (Get $get, mixed $value): ?string => $this->labelOf($chosen($get), $value))
             ->required(fn (Get $get): bool => $this->evaluate($this->required) === true && $chosen($get) !== null)
             ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
-            // Disabled rather than hidden (v5 hides it and adds dehydratedWhenHidden()), and still
-            // written: clearing the type must clear the key, and with no options only null passes.
+            // Disabled rather than hidden, and still written: clearing the type must
+            // clear the key, and with no options only null passes.
             ->disabled(fn (Get $get): bool => $chosen($get) === null)
             ->dehydrated();
 

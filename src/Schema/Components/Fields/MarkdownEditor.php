@@ -22,8 +22,8 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
  * Not ported: `commonMarkOptions()`/`commonMarkExtensions()` (the parser's configuration is the
  * security boundary); `length()` (a validation rule with no attribute; minLength()/maxLength()
  * ship through TextField); the save-callback setters (the application's endpoint is the
- * callback); `fileAttachmentsVisibility()` (v5's body only throws: an embedded URL must outlive the
- * form, so attachments are public).
+ * callback); `fileAttachmentsVisibility()` (an embedded URL must outlive the form, so
+ * attachments are public).
  */
 final class MarkdownEditor extends TextField
 {
@@ -31,7 +31,7 @@ final class MarkdownEditor extends TextField
     use InteractsWithToolbarButtons;
 
     /**
-     * v5's thirteen toolbar names. An unknown name is refused, where v5 logs and drops the button.
+     * The thirteen toolbar names. An unknown name is refused rather than dropped.
      *
      * @var list<string>
      */
@@ -48,7 +48,7 @@ final class MarkdownEditor extends TextField
         return 'markdown-editor';
     }
 
-    /** v5's name and default. A CSS length, since the surface is not a bare textarea. */
+    /** A CSS length, since the surface is not a bare textarea. */
     public function minHeight(string|Closure $height): static
     {
         return $this->propUnlessResolved('minHeight', $height, '11.25rem');
@@ -62,7 +62,7 @@ final class MarkdownEditor extends TextField
 
     /**
      * The application owns the route and its authorization. Without one there is simply no preview
-     * toggle; the editor still works (v5 has no working preview at all).
+     * toggle; the editor still works.
      */
     public function previewUsing(string|Closure $url, string $method = 'post'): static
     {
@@ -144,7 +144,7 @@ final class MarkdownEditor extends TextField
     }
 
     /**
-     * v5's five default groups, with `attachFiles` only when attachments are on.
+     * Five default groups, with `attachFiles` only when attachments are on.
      *
      * @return list<list<string>>
      */

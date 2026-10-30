@@ -6,7 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
 
-/** v5's pivotData(): the columns a BelongsToMany sync writes on every pivot row it keeps or adds. */
+/** The columns a BelongsToMany sync writes on every pivot row it keeps or adds. */
 trait HasPivotData
 {
     /** @var array<string, mixed>|Closure */

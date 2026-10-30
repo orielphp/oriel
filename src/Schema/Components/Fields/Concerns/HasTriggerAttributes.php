@@ -8,8 +8,8 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * v5's `extraTriggerAttributes()` for the pickers that draw a calendar popover: the bag for the
- * button that opens it. The RAW bag of ADR-0085, so names and values reach the button verbatim.
+ * The attribute bag for the button that opens the calendar popover on the pickers that draw one.
+ * RAW, so names and values reach the button verbatim.
  *
  * A native picker draws no such button, so the bag would reach nothing and is refused. A TimePicker
  * has no popover and does not use this concern.

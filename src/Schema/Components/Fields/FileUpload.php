@@ -133,7 +133,7 @@ final class FileUpload extends Field
         }
     }
 
-    /** A square, circular, 500 pixel image picker: the bundle v5's avatar() sets. */
+    /** A square, circular, 500 pixel image picker, as v5's avatar() sets. */
     public function avatar(): static
     {
         return $this->image()
@@ -829,8 +829,8 @@ final class FileUpload extends Field
     }
 
     /**
-     * v5's getImageEditorViewport{Width,Height}: the resize target scaled to the editor's parent
-     * first, then the crop ratio's own part, then the explicit value.
+     * The resize target scaled to the editor's parent first, then the crop ratio's own part, then the
+     * explicit value, as in v5.
      *
      * @param  array<string, mixed>  $props
      */

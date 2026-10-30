@@ -19,9 +19,8 @@ use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\GridDirection;
 
 /**
- * A multi-choice list; the wire value is the selected values, and columns() lays the options out
- * in a grid, column by column unless gridDirection() says otherwise, as in v5. relationship()
- * offers a BelongsToMany's records and syncs it.
+ * The wire value is the selected values. Options lay out column by column unless gridDirection()
+ * says otherwise, as in v5.
  */
 final class CheckboxList extends Field implements CanSaveThroughRelationship
 {
@@ -45,7 +44,6 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         return $this->propUnlessResolved('default', $default, []);
     }
 
-    /** Fill: only a list fits; anything else is ignored. */
     protected function fillDefault(mixed $value): void
     {
         if (is_array($value) && array_is_list($value)) {
@@ -58,7 +56,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         return $this->propUnlessResolved('columns', $columns, 1);
     }
 
-    /** v5's default is Column: the options read down each column, then across. */
+    /** Defaults to Column, as in v5: the options read down each column, then across. */
     public function gridDirection(GridDirection|string|Closure|null $direction): static
     {
         if (is_string($direction)) {
@@ -79,7 +77,6 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         return $this->prop('descriptions', $descriptions);
     }
 
-    /** Under relationship(): each option's description, read off its record. */
     public function getOptionDescriptionFromRecordUsing(?Closure $callback): static
     {
         $this->getOptionDescriptionFromRecordUsing = $callback;
@@ -94,8 +91,8 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Scoped to the filtered, enabled options, as in v5, so select-all under a search selects only
-     * what the reader sees.
+     * Scoped to the filtered, enabled options, as in v5, so select-all under a search selects only what
+     * the reader sees.
      */
     public function bulkToggleable(bool|Closure $condition = true): static
     {
@@ -103,8 +100,8 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * v5's relationship(): a BelongsToMany's records as the options, ordered by the title attribute
-     * unless modifyQueryUsing orders them, the list filled from the relation and synced to it.
+     * A BelongsToMany's records as the options, ordered by the title attribute unless
+     * modifyQueryUsing orders them, the list filled from the relation and synced to it.
      */
     public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null): static
     {
@@ -139,7 +136,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
      */
     protected function resolveProps(): array
     {
-        // v5's minItems()/maxItems() are validation only: the renderer draws no limit.
+        // minItems()/maxItems() are validation only, as in v5: the renderer draws no limit.
         $props = array_diff_key(parent::resolveProps(), ['minItems' => true, 'maxItems' => true]);
 
         if ($this->relationshipName !== null) {
@@ -171,8 +168,8 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
             }
         }
 
-        // Either affordance on a list with no options() is an authoring mistake (v5 draws both
-        // regardless); a relationship with no records yet is not.
+        // Either affordance on a list with no options() is an authoring mistake;
+        // a relationship with no records yet is not.
         foreach (['searchable', 'bulkToggleable'] as $affordance) {
             if ($this->relationshipName === null && ($props[$affordance] ?? false) === true && ($props['options'] ?? []) === []) {
                 throw new InvalidArgumentException(sprintf(
@@ -186,7 +183,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
 
         $translations = [];
 
-        // The search chrome reuses the select's two keys, as v5's CanBeSearchable does.
+        // The search chrome reuses the select's two keys.
         if (($props['searchable'] ?? false) === true) {
             $translations['search'] = $this->chrome('forms.select_search_prompt');
             $translations['no_search_results'] = $this->chrome('forms.select_no_results');

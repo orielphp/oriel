@@ -9,8 +9,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\Countries;
 
 /**
- * A telephone input with a dial-code picker; v5 has only `TextInput::tel()` (an input type and a
- * loose regex, both expressible here already). No library: intl-tel-input owns its markup, and
+ * A telephone input with a dial-code picker. No library: intl-tel-input owns its markup, and
  * libphonenumber-js's per-country validity belongs in the FormRequest. The value is canonical
  * E.164 (`+` then digits). Several countries share a calling code (`+1` covers twenty-five), so
  * splitting a stored value back into a country is a best-effort longest-prefix match that only

@@ -20,11 +20,11 @@ use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Support\GroupedScope;
 
 /**
- * A Repeater whose items are rows of a relation. v5 saves them inside its Livewire lifecycle;
- * here the wire carries item identity, this trait validates and diffs, and the form's
- * fillRelationships()/saveRelationships() call it, which a resource page does for you.
- * `dehydrated(false)` is not reproduced: the stateless wire must submit the rows. v5 lets a forged
- * key fall through to an insert without telling anyone; Oriel refuses the whole submission.
+ * A Repeater whose items are rows of a relation. The wire carries item identity, this trait
+ * validates and diffs, and the form's fillRelationships()/saveRelationships() call it, which a
+ * resource page does for you. `dehydrated(false)` is not reproduced: the stateless wire must
+ * submit the rows. A forged key refuses the whole submission rather than falling through to an
+ * insert.
  */
 trait CanSaveToRelationship
 {
@@ -44,8 +44,8 @@ trait CanSaveToRelationship
     /**
      * Only the name is checked here: that the relation exists and is HasOneOrMany is checked on
      * the first call with a parent, since the builder never owns a record. The name defaults to
-     * the field's, as in v5. modifyQueryUsing scopes the fill, the claim check and the delete
-     * alike, so the save never deletes a record the form was not shown.
+     * the field's, as in v5. modifyQueryUsing scopes the fill, the claim check and the delete alike, so
+     * the save never deletes a record the form was not shown.
      */
     public function relationship(string|Closure|null $name = null, ?Closure $modifyQueryUsing = null): static
     {
@@ -62,9 +62,8 @@ trait CanSaveToRelationship
     }
 
     /**
-     * Unlike v5, orderColumn() does not toggle reorderable() (v5's affordance depends on which of
-     * the two was called last); a relationship-backed reorderable() without an order column is
-     * refused.
+     * orderColumn() does not toggle reorderable(), so the result never depends on call order; a
+     * relationship-backed reorderable() without an order column is refused.
      */
     public function orderColumn(string|Closure $column = 'sort'): static
     {
@@ -219,8 +218,8 @@ trait CanSaveToRelationship
             ]);
         }
 
-        // The flags hide controls, and here they also hold at the server, where v5's save creates
-        // and deletes whatever the state says. Evaluated against the parent, as the page was.
+        // The flags hide controls, and they also hold at the server, where the state alone would
+        // create and delete. Evaluated against the parent, as the page was.
         if (count($claimed) !== count($rows) && ! $this->isAddable($this->flagContext($parent, $drawnWithoutRecord))) {
             throw ValidationException::withMessages([
                 $field => [__('oriel::forms.relationship_not_addable')],
@@ -239,8 +238,8 @@ trait CanSaveToRelationship
     /**
      * Updates the keyed rows, creates the keyless and deletes the absent. Never
      * delete-and-recreate: it would change primary keys, timestamps and every foreign key on each
-     * save. Deletes per model, as v5 does, so model events fire and soft deletes apply. The flags
-     * are judged as claimedRows() judged them.
+     * save. Deletes per model, as in v5, so model events fire and soft deletes apply. The flags are
+     * judged as claimedRows() judged them.
      *
      * @param  list<array<string, mixed>>  $rows
      */
@@ -329,9 +328,9 @@ trait CanSaveToRelationship
     }
 
     /**
-     * Permutes the order values the surviving rows already hold, rather than v5's 1..N
-     * renumbering, because the table reorder writes the same column by permutation. A row without
-     * a value takes one above the relation's current maximum.
+     * Permutes the order values the surviving rows already hold, rather than renumbering 1..N,
+     * because the table reorder writes the same column by permutation. A row without a value takes
+     * one above the relation's current maximum.
      *
      * @param  HasOneOrMany<Model, Model, Model>  $relation
      * @param  array<string, Model>  $existing
@@ -499,8 +498,6 @@ trait CanSaveToRelationship
     }
 
     /**
-     * With the two guards that need a parent.
-     *
      * @return HasOneOrMany<Model, Model, Model>
      */
     private function resolveRelation(Model $parent): HasOneOrMany
@@ -517,7 +514,7 @@ trait CanSaveToRelationship
 
         $relation = $parent->{$name}();
 
-        // v5 accepts BelongsToMany here and then deletes the related model instead of detaching
+        // A BelongsToMany here would delete the related model instead of detaching
         // it. Refused.
         if (! $relation instanceof HasOneOrMany) {
             throw new LogicException('Repeater::relationship(\''.$name.'\') needs a HasMany or HasOne relation; ['.$parent::class.'::'.$name.'()] returned ['.$relation::class.'].');
@@ -529,7 +526,7 @@ trait CanSaveToRelationship
     }
 
     /**
-     * A field named after a column the relation writes itself could never be saved, and was
+     * A field named after a column the relation writes itself could never be saved: it would be
      * dropped from the row in silence, the reader's value with it. Refused, as a dotted item name
      * is.
      *

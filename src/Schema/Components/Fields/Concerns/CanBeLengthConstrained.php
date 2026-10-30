@@ -8,13 +8,12 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * v5's CanBeLengthConstrained, on every TextField. Only the `maxlength`/`minlength` attributes
- * cross the wire; the FormRequest stays the validation authority, as with DatePicker's
- * minDate()/maxDate(). v5's `length()` is refused: it registers a rule and writes no attribute.
+ * On every TextField. Only the `maxlength`/`minlength` attributes cross the wire; the FormRequest
+ * stays the validation authority, as with DatePicker's minDate()/maxDate(). `length()` is
+ * refused: it registers a rule and writes no attribute.
  */
 trait CanBeLengthConstrained
 {
-    /** A browser constraint only; the FormRequest stays the authority. */
     public function maxLength(int|Closure $length): static
     {
         return $this->prop('maxLength', $this->assertPositive($length, 'maxLength'));
@@ -26,8 +25,8 @@ trait CanBeLengthConstrained
     }
 
     /**
-     * Zero renders an input nobody can type into and a negative bound is ignored by browsers; v5
-     * passes both through. A closure is checked when it resolves.
+     * Zero renders an input nobody can type into and a negative bound is ignored by browsers. A
+     * closure is checked when it resolves.
      */
     private function assertPositive(int|Closure $length, string $method): int|Closure
     {

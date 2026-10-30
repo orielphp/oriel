@@ -11,10 +11,10 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 
 /**
- * The rules a field declares, under v5's names. A rules source, not an authority: the
- * application's FormRequest composes them through Form::getValidationRules() and wins on any key.
- * Order follows v5: required or nullable, length rules, the option `in` rule, the value's format,
- * then the author's rules. A closure is a resolver evaluated with the ordinary bag ($get, $operation, $record).
+ * The rules a field declares. A rules source, not an authority: the application's FormRequest
+ * composes them through Form::getValidationRules() and wins on any key. Order follows v5:
+ * required or nullable, length rules, the option `in` rule, the value's format, then the author's
+ * rules. A closure is a resolver evaluated with the ordinary bag ($get, $operation, $record).
  */
 trait CanBeValidated
 {
@@ -45,7 +45,6 @@ trait CanBeValidated
         return $this->evaluate($this->propValue('required'), $this->evaluationBag()) === true;
     }
 
-    /** v5's rule(): a string, a rule object, or a closure resolving to either or a list. */
     public function rule(mixed $rule, bool|Closure $condition = true): static
     {
         $this->validationRules[] = [$rule, $condition];
@@ -136,12 +135,12 @@ trait CanBeValidated
     }
 
     /**
-     * Whether the field writes. Unset, it follows disabled(), as v5's disabled() makes saved()
-     * false; dehydrated() opts a disabled field back in, its posted value validated and trusted.
-     * A field that does not write derives `exclude` (dropped from validated data, its own rules
-     * skipped) and leaves a non-navigating save's writable set; a sibling rule such as `confirmed`
-     * still reads it. Divergence: v5 keeps validating unless validatedWhenNotDehydrated(false) is
-     * also called; Laravel has no rule for "validate, then drop".
+     * Whether the field writes. Unset, it follows disabled(); dehydrated() opts a disabled field
+     * back in, its posted value validated and trusted. A field that does not write derives `exclude`
+     * (dropped from validated data, its own rules skipped) and leaves a non-navigating save's
+     * writable set; a sibling rule such as `confirmed` still reads it. Unlike v5, which keeps
+     * validating, a non-writing field's own rules are skipped: Laravel has no rule for "validate,
+     * then drop".
      */
     public function dehydrated(bool|Closure $condition = true): static
     {
@@ -182,13 +181,13 @@ trait CanBeValidated
         return $dehydrated === null ? ! $this->isDisabled() : $dehydrated === true;
     }
 
-    /** Whether a posted numeric string is validated as the number it spells, as v5's state casts do. */
+    /** Whether a posted numeric string is validated as the number it spells, as in v5. */
     public function castsStateToNumber(): bool
     {
         return false;
     }
 
-    /** Whether that number is an integer rather than a float, as v5's integer() casts it. */
+    /** Whether that number is an integer rather than a float, as in v5. */
     public function castsStateToInteger(): bool
     {
         return false;
@@ -268,7 +267,7 @@ trait CanBeValidated
     }
 
     /**
-     * For v5's implicit `in` rule; null for a field without a closed option list.
+     * For the implicit `in` rule; null for a field without a closed option list.
      *
      * @return list<mixed>|null
      */
@@ -285,8 +284,7 @@ trait CanBeValidated
 
     /**
      * A field validated per value holds a list, so it derives `array`: otherwise a forged scalar
-     * would pass `nullable`, match no `{name}.*` rule and reach validated() untouched. Past v5,
-     * which derives `array` only from minItems()/maxItems().
+     * would pass `nullable`, match no `{name}.*` rule and reach validated() untouched.
      *
      * @return list<mixed>
      */
@@ -340,8 +338,7 @@ trait CanBeValidated
     }
 
     /**
-     * maxLength()/minLength() also derive `max:`/`min:` under composition, as v5's
-     * CanBeLengthConstrained does.
+     * maxLength()/minLength() also derive `max:`/`min:` under composition, as in v5.
      *
      * @return list<string>
      */

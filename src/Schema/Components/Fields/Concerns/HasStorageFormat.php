@@ -10,18 +10,18 @@ use InvalidArgumentException;
 /**
  * The storage format of a field with a time component: the string its state holds and submits, and
  * so the `date_format` rule the FormRequest owes it. Oriel converts nothing on the way in. The
- * default is derived as v5's getFormat() does, so `seconds(false)` shortens what is stored.
- * format() picks the separator (v5's `Y-m-d H:i:s` or the `T` form the native control emits) or
- * states the contract so a later seconds() flip is refused. The vocabulary is bounded to formats
- * v5 produces; arbitrary tokens are displayFormat()'s job.
+ * default is derived from seconds() as in v5, so `seconds(false)` shortens what is stored. format()
+ * picks the separator (a space or the `T` form the native control emits) or states the contract so
+ * a later seconds() flip is refused. The vocabulary is bounded to the formats v5 produces;
+ * arbitrary tokens are displayFormat()'s job.
  */
 trait HasStorageFormat
 {
     private string|Closure|null $declaredStorageFormat = null;
 
     /**
-     * v5's format(). An unknown format is refused here, or when a closure resolves; one whose
-     * precision disagrees with seconds() is refused at serialization, whichever was called first.
+     * An unknown format is refused here, or when a closure resolves; one whose precision disagrees
+     * with seconds() is refused at serialization, whichever was called first.
      */
     public function format(string|Closure $format): static
     {
@@ -30,7 +30,6 @@ trait HasStorageFormat
         return $this;
     }
 
-    /** The resolved storage format: whatever `format()` declared, else v5's derivation. */
     public function storageFormat(): string
     {
         return $this->resolvedDeclaredStorageFormat() ?? $this->derivedStorageFormat();
@@ -79,9 +78,9 @@ trait HasStorageFormat
 
     /**
      * Refuses a seconds-less format under a control that offers seconds, which would silently drop
-     * the picked seconds (v5 allows it). The reverse is legal: `seconds(false)` with `H:i:s`
-     * stores `:00`, which is what a TIME or DATETIME column wants. Checked at serialization
-     * because either call may come first.
+     * the picked seconds. The reverse is legal: `seconds(false)` with `H:i:s` stores `:00`, which is
+     * what a TIME or DATETIME column wants. Checked at serialization because either call may come
+     * first.
      */
     protected function guardStorageFormat(): void
     {
@@ -104,6 +103,6 @@ trait HasStorageFormat
      */
     abstract protected function storageFormats(): array;
 
-    /** v5's own derivation for this field, read off `secondsAreShown()`. */
+    /** The default format for this field, read off `secondsAreShown()`. */
     abstract protected function derivedStorageFormat(): string;
 }
