@@ -115,7 +115,10 @@ final class SavedView extends BaseSavedConfiguration
         return $this->carriesColumns;
     }
 
-    /** Draws the view as a link in the bar of shortcuts above the table's content, beside the picker. */
+    /**
+     * Draws the view as a link in the bar of shortcuts above the table's content, beside the
+     * picker.
+     */
     public function shortcut(bool $condition = true): static
     {
         $this->shortcut = $condition;

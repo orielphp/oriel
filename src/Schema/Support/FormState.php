@@ -36,9 +36,9 @@ final class FormState
 
     /**
      * v5's guard against a hook re-running on state it has already seen, ported as-is, keyed by
-     * `spl_object_id($callback) . md5(json_encode($state))`. A cascade is opt-in, so this bounds one
-     * an author asked for, where two hooks setting each other would otherwise recurse until the stack
-     * ran out.
+     * `spl_object_id($callback) . md5(json_encode($state))`. A cascade is opt-in, so this bounds
+     * one an author asked for, where two hooks setting each other would otherwise recurse until the
+     * stack ran out.
      *
      * @var array<string, true>
      */

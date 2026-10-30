@@ -907,6 +907,7 @@ it('drops every field under a plainly hidden container, and a field kept out on 
             [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha', 'buried' => 'b', 'locked' => 'l', 'secret' => 's', 'fresh' => 'f'],
         ]), $ours);
 
-    // `$ours` exists, so this is an edit: the edit-only locks hold and the create-only one does not.
+    // `$ours` exists, so this is an edit: the edit-only locks hold and the create-only one does
+    // not.
     expect(array_keys($rows[0]))->toBe([Repeater::RECORD_KEY, 'title', 'fresh']);
 });

@@ -82,8 +82,8 @@ final class BulkProcessingReport
     }
 
     /**
-     * Success only when every selected record was processed. An empty selection is Success, as in
-     * v5.
+     * Success only when every selected record was processed. As in v5, an empty selection is
+     * Success.
      */
     public function status(): BulkProcessingStatus
     {

@@ -23,7 +23,9 @@ use Oriel\Oriel\Schema\Enums\Alignment;
  */
 trait HasItemChrome
 {
-    /** Null until declared: reorder is then on by default, as in v5, where it can be drawn and kept. */
+    /**
+     * Null until declared: reorder is then on by default, as in v5, where it can be drawn and kept.
+     */
     private bool|Closure|null $reorderable = null;
 
     private bool|Closure $reorderableWithButtons = false;
@@ -50,7 +52,9 @@ trait HasItemChrome
         return $this;
     }
 
-    /** The grip, which also carries the arrow-key path, so turning it off leaves the buttons alone. */
+    /**
+     * The grip, which also carries the arrow-key path, so turning it off leaves the buttons alone.
+     */
     public function reorderableWithDragAndDrop(bool|Closure $condition = true): static
     {
         $this->reorderableWithDragAndDrop = $condition;
@@ -178,8 +182,8 @@ trait HasItemChrome
 
     /**
      * Where the add control sits. Bounded to the three members that mean something for one button:
-     * `justify` and `between` distribute several items and are refused rather than emitted as a prop
-     * the renderer would ignore. `left` and `right` normalise to `start` and `end`, as in v5.
+     * `justify` and `between` distribute several items and are refused rather than emitted as a
+     * prop the renderer would ignore. `left` and `right` normalise to `start` and `end`, as in v5.
      */
     public function addActionAlignment(Alignment|string|Closure $alignment): static
     {
@@ -231,8 +235,8 @@ trait HasItemChrome
      *
      * Dropping the header removes every item control with it and relocates nothing, so
      * `itemHeaders(false)` beside `reorderable()` would leave an undrawable handle. Oriel refuses a
-     * declared control there (guardItemHeaders()); the default reorder and removal go quietly, as
-     * in v5.
+     * declared control there (guardItemHeaders()); as in v5, the default reorder and removal go
+     * quietly.
      */
     protected function showItemHeaders(bool|Closure $condition): static
     {

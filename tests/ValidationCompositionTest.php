@@ -721,7 +721,8 @@ it('casts a posted number as v5 casts its state, and nothing that is not a numbe
     Route::post('/numeric-state-shapes', fn (NumericStateRequest $request): array => $request->validated());
     Route::post('/numeric-state-types', fn (NumericStateRequest $request): array => array_map(get_debug_type(...), Arr::dot($request->validated())));
 
-    // v5's slider and number casts are floatval(): a whole number the renderer posts is a float too.
+    // v5's slider and number casts are floatval(): a whole number the renderer posts is a float
+    // too.
     $this->postJson('/numeric-state-types', ['score' => 40, 'budget' => [10, 20.5], 'spinner' => null, 'lines' => [['share' => 1]]])
         ->assertOk()
         ->assertExactJson(['score' => 'float', 'budget.0' => 'float', 'budget.1' => 'float', 'spinner' => 'null', 'lines.0.share' => 'float']);

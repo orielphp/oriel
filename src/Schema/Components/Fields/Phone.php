@@ -20,7 +20,10 @@ final class Phone extends Field
     /** @var list<string>|Closure|null */
     private array|Closure|null $countryCodes = null;
 
-    /** Also the tie-breaker for a shared dial code such as `+1`. A closure is checked when it resolves. */
+    /**
+     * Also the tie-breaker for a shared dial code such as `+1`. A closure is checked when it
+     * resolves.
+     */
     public function defaultCountry(string|Closure $code): static
     {
         return $this->prop('defaultCountry', $code instanceof Closure ? $code : self::dialableCode($code));
@@ -64,7 +67,9 @@ final class Phone extends Field
         return array_values(array_unique(array_map(self::dialableCode(...), $codes)));
     }
 
-    /** Canonical E.164; anything else is refused at construction, since a default is authored code. */
+    /**
+     * Canonical E.164; anything else is refused at construction, since a default is authored code.
+     */
     public function default(string|Closure $default): static
     {
         if (is_string($default) && $default !== '' && preg_match('/^\+[0-9]+$/', $default) !== 1) {

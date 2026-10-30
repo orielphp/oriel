@@ -127,9 +127,9 @@ trait CanGroupRecords
     }
 
     /**
-     * One summary row per group across the filtered set, only while a group is active. No record is
-     * fetched: the groups come from the summaries' grouped query. No pages, sort or selection, as in
-     * v5.
+     * One summary row per group across the filtered set, only while a group is active. No record
+     * is fetched: the groups come from the summaries' grouped query. As in v5, no pages, sort or
+     * selection.
      */
     public function groupsOnly(bool|Closure $condition = true): static
     {

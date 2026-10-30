@@ -5,9 +5,9 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
-// `extraRecordLinkAttributes()`, v5's bag for the anchor that opens a record. It is table level: one
-// bag for every row's anchor, resolved once, so a closure cannot read a record where v5 evaluates
-// it per row. A table with no record url has no anchor, so the bag reaches nothing there.
+// `extraRecordLinkAttributes()`, v5's bag for the anchor that opens a record. It is table level:
+// one bag for every row's anchor, resolved once, so a closure cannot read a record where v5
+// evaluates it per row. A table with no record url has no anchor, so the bag reaches nothing there.
 
 function recordLinkTable(): Table
 {

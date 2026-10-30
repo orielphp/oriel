@@ -157,8 +157,8 @@ it('resolves an empty explicit list to nothing rather than to everything', funct
 // Oriel owns no merge. The endpoint decides, and an omitted key falls through to the field
 // default, which is what makes "these records disagree" expressible at all. This asserts the
 // resolution half: the values the endpoint would read are those of exactly the selected
-// records. The client-side half (an omitted key rendering the field default) is pinned in the
-// renderer and browser layers.
+// records, so a common-value computation over them is correct by construction. The client-side
+// half (an omitted key rendering the field default) is pinned in the renderer and browser layers.
 it('resolves to exactly the records a differing-values prefill would read', function () {
     $keys = selectableTable()->selectedKeys(prefillGet('mode=all&deselected[]=1'));
 

@@ -377,8 +377,8 @@ trait CanExportRecords
 
     /**
      * The label field, disabled while its column is unticked and required while ticked, which needs
-     * the page's round trip. A modal no page wires draws the label plain; the submit validates it the
-     * same way either way.
+     * the page's round trip. A modal no page wires draws the label plain; the submit validates it
+     * the same way either way.
      */
     private function exportLabelField(ExportColumn $column, bool $reactive): TextInput
     {
@@ -506,8 +506,8 @@ trait CanExportRecords
 
     /**
      * A checkbox and a label per column, the label required while its column is ticked, then the
-     * exporter's option fields. Select-all and deselect-all links are not drawn: they would be server
-     * closures on nested actions, and Oriel's actions post to routes.
+     * exporter's option fields. Select-all and deselect-all links are not drawn: they would be
+     * server closures on nested actions, and Oriel's actions post to routes.
      */
     private function composeExportSchema(bool $reactive = true): static
     {

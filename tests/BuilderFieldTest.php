@@ -447,10 +447,10 @@ describe('the error keys a real request produces, per block type (Rule::forEach)
     it('orders the error bag ITEM-major, unlike the repeater flat wildcard rules which are RULE-major', function (): void {
         // Measured on Laravel. Rule::forEach runs each submitted item's own rule set to completion
         // before the next item, so both of item 0's failures land before item 1's. RepeaterTest.php
-        // pins the opposite order for a flat wildcard rule (`items.*.title`): Laravel walks the rule
-        // list there and expands each wildcard across every item, so every title failure precedes any
-        // qty failure. A renderer assuming one ordering for the other field type would attach an error
-        // to the wrong row.
+        // pins the opposite order for a flat wildcard rule (`items.*.title`): Laravel walks the
+        // rule list there and expands each wildcard across every item, so every title failure
+        // precedes any qty failure. A renderer assuming one ordering for the other field type would
+        // attach an error to the wrong row.
         $response = test()->postJson('/builder-probe', [
             'content' => [
                 ['type' => 'heading', 'data' => []],

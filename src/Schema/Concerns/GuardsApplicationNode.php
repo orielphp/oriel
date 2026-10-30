@@ -21,10 +21,10 @@ trait GuardsApplicationNode
     /**
      * A namespaced wire type: the protocol's typeName pattern with the vendor prefix mandatory.
      *
-     * The mandatory colon is the collision guard, a structural rule rather than a list: a
-     * component returning `text` would otherwise replace the core component. A list of core type
-     * names would rot as core grows; requiring the namespace refuses every current and future core
-     * name, since no core type carries a colon and docs/advanced/extending.mdx reserves it for this.
+     * The mandatory colon is the collision guard, a structural rule rather than a list: a component
+     * returning `text` would otherwise replace the core component. A list of core type names would
+     * rot as core grows; requiring the namespace refuses every current and future core name, since
+     * no core type carries a colon and docs/advanced/extending.mdx reserves it for this.
      *
      * The renderer still lets a host register a core key to override that component, as
      * documented. The asymmetry is deliberate: restyling something Oriel already writes is the

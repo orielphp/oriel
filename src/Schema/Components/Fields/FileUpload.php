@@ -430,7 +430,9 @@ final class FileUpload extends Field
         return new InvalidArgumentException(sprintf('FileUpload::%s() is not carried: %s', $method, $ground));
     }
 
-    /** A display concern: where a claimed file lands is the application's claim handler's decision. */
+    /**
+     * A display concern: where a claimed file lands is the application's claim handler's decision.
+     */
     public function disk(string|Closure $disk): static
     {
         return $this->prop('disk', $disk);

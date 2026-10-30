@@ -28,7 +28,9 @@ use Oriel\Oriel\Support\PurposeEncrypter;
  */
 final class Upload
 {
-    /** Binds the token to this use, so no other encrypted value of the application decrypts as one. */
+    /**
+     * Binds the token to this use, so no other encrypted value of the application decrypts as one.
+     */
     private const string PURPOSE = 'oriel-upload-token';
 
     /** Payload keys are short because the token is base64 of ciphertext and rides in form state. */
@@ -211,7 +213,8 @@ final class Upload
     /**
      * A new random name with the temporary copy's extension, which `store()` derived from the
      * file's content. The reader's own name travels in the descriptor for display only: its
-     * extension is theirs to choose, and a sniffed PNG stored as `.html` is a page on a public disk.
+     * extension is theirs to choose, and a sniffed PNG stored as `.html` is a page on a public
+     * disk.
      */
     private static function storageName(string $temporaryPath): string
     {

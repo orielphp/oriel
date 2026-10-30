@@ -96,7 +96,10 @@ class Action extends Component
     /** Whether something above this action's table is asked its visibility of the outer row. */
     private bool|Closure $asksOuterRow = false;
 
-    /** Whether this action's table is itself drawn in a row's modal, so no row further out can be lent. */
+    /**
+     * Whether this action's table is itself drawn in a row's modal, so no row further out can be
+     * lent.
+     */
     private bool $tableInRowModal = false;
 
     /** Set by the page as it answers this action's own round trip, its record resolved. */
@@ -259,7 +262,10 @@ class Action extends Component
         return true;
     }
 
-    /** A closure reading form state counts as enabled here, as a field's does, since no state is held. */
+    /**
+     * A closure reading form state counts as enabled here, as a field's does, since no state is
+     * held.
+     */
     public function isDisabled(): bool
     {
         $disabled = $this->propValue('disabled');
@@ -279,7 +285,9 @@ class Action extends Component
         return $this->hidden($callback);
     }
 
-    /** Whether every group around this action, at any depth, is visible for the record. @internal */
+    /**
+     * Whether every group around this action, at any depth, is visible for the record. @internal
+     */
     public function groupsAllow(mixed $record): bool
     {
         return $this->group?->isVisibleForRecordWithParents($record) ?? true;
@@ -353,7 +361,9 @@ class Action extends Component
         return $props;
     }
 
-    /** Refused: iconButton() is the icon-only action, with its label kept as the accessible name. */
+    /**
+     * Refused: iconButton() is the icon-only action, with its label kept as the accessible name.
+     */
     public function hiddenLabel(bool|Closure $condition = true): static
     {
         throw new InvalidArgumentException('hiddenLabel() is not supported on an action. For an icon-only button call icon() and iconButton(): the icon is drawn alone and the label stays the accessible name.');
@@ -1157,7 +1167,8 @@ class Action extends Component
             }
         }
 
-        // A second submit keeps its parent's modal open with `keepsModalOpen`; it has none of its own.
+        // A second submit keeps its parent's modal open with `keepsModalOpen`; it has none of its
+        // own.
         if ($this->submitsModalOf === null && (bool) $this->evaluate($this->keepOpen)) {
             $chrome['keepOpen'] = true;
         }

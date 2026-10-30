@@ -137,7 +137,10 @@ class RsdRequest extends FormRequest
     }
 }
 
-/** Logs every ability asked and refuses the ones a test lists, so ability and subject are both observable. */
+/**
+ * Logs every ability asked and refuses the ones a test lists, so ability and subject are both
+ * observable.
+ */
 class RsdPolicy
 {
     /** @var list<string> */
@@ -239,7 +242,10 @@ class RsdPlainItemsRelationManager extends RelationManager
     }
 }
 
-/** A table that replaced its own scoped query with the model's, so the keys it selects reach other owners' rows. */
+/**
+ * A table that replaced its own scoped query with the model's, so the keys it selects reach other
+ * owners' rows.
+ */
 class RsdWideItemsRelationManager extends RsdItemsRelationManager
 {
     protected static string $relationship = 'wideItems';
@@ -707,7 +713,8 @@ it('refuses a bulk soft-delete write on a model that does not soft delete', func
         ->toThrow(RuntimeException::class, 'does not use the SoftDeletes trait');
 })->with(['bulkRestore', 'bulkForceDelete']);
 
-// A live row is not a candidate: the trashed row is the only thing these routes may remove or restore.
+// A live row is not a candidate: the trashed row is the only thing these routes may remove or
+// restore.
 
 it('answers a live child exactly as it answers a missing key, writes nothing, and fires no event', function (string $route): void {
     [$verb, $suffix, , $landed] = rsdSingles()[$route];
@@ -793,7 +800,10 @@ it('still honours except on a soft deleting manager, beside the conditional bind
         ->and($uris)->not->toContain('rsd-elsewhere/{record}/items/{child}/force');
 });
 
-/** A policy that denies delete and deleteAny and declares no forceDelete or forceDeleteAny, as v5 reads it. */
+/**
+ * A policy that denies delete and deleteAny and declares no forceDelete or forceDeleteAny, as v5
+ * reads it.
+ */
 class RsdLivePolicy
 {
     public function delete(?object $user, Model $record): bool
@@ -807,7 +817,10 @@ class RsdLivePolicy
     }
 }
 
-/** Binds a handler to a path the conditional registration would not, to prove the handler's own guard. */
+/**
+ * Binds a handler to a path the conditional registration would not, to prove the handler's own
+ * guard.
+ */
 function rsdForceRoute(string $verb, string $uri, string $handler): void
 {
     $manager = str_contains($uri, 'imposters') ? RsdImpostersRelationManager::class : RsdLivesRelationManager::class;

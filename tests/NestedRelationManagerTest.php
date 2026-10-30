@@ -208,7 +208,10 @@ class NmSubtaskResource extends Resource
     }
 }
 
-/** Every manager below notes the owner its table was built for, so a test can tell a handler reached it. */
+/**
+ * Every manager below notes the owner its table was built for, so a test can tell a handler reached
+ * it.
+ */
 abstract class NmManager extends RelationManager
 {
     /** @var list<int|string> */
@@ -454,7 +457,10 @@ function nmLabelRoutes(): array
     ];
 }
 
-/** The right-owner call answers past the boundary: the status the handler gives, or, for a route whose action is undeclared here, the owner's table built. */
+/**
+ * The right-owner call answers past the boundary: the status the handler gives, or, for a route
+ * whose action is undeclared here, the owner's table built.
+ */
 function nmAssertReached(TestResponse $response, int|string $control, int $owner): void
 {
     if ($control === 'reached') {

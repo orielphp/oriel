@@ -26,7 +26,9 @@ final class GridVocabulary
 {
     public const array BREAKPOINTS = ['default', 'sm', 'md', 'lg', 'xl', '2xl'];
 
-    /** The named order keywords. Tailwind v4 has no order-none, and an unset order already means 0. */
+    /**
+     * The named order keywords. Tailwind v4 has no order-none, and an unset order already means 0.
+     */
     public const array ORDER_KEYWORDS = ['first', 'last'];
 
     public const array START_KEYWORDS = ['auto'];

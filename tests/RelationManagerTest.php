@@ -779,8 +779,8 @@ it('resolves the picker route rather than letting the child wildcard swallow it'
 
     expect($resolve('/rm-projects/1/tags/attachable'))->toBe('rm-projects.tags.attachable')
         ->and($resolve('/rm-projects/1/tasks/associatable'))->toBe('rm-projects.tasks.associatable')
-        // The positive control: a real child key still reaches show, so the wildcard is not
-        // broken.
+        // The positive control: a real child key still reaches show, so the picker wins by
+        // registration order rather than by a broken wildcard.
         ->and($resolve('/rm-projects/1/tags/100'))->toBe('rm-projects.tags.show');
 });
 

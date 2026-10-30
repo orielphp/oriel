@@ -58,8 +58,8 @@ final class TagsInput extends Field
 
     /**
      * Key names as `event.key` reports them (`','`, `' '`, `'Tab'`), used both to commit on keydown
-     * and to split pasted text, as in v5. `separator()` is refused: it stores one delimited string, and
-     * there is no save-time shaping step.
+     * and to split pasted text, as in v5. `separator()` is refused: it stores one delimited string,
+     * and there is no save-time shaping step.
      *
      * @param  list<string>|Closure  $keys
      */

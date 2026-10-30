@@ -29,7 +29,10 @@ final class SoftDeleteState
         return in_array(SoftDeletes::class, class_uses_recursive($model), true);
     }
 
-    /** Callers have already checked the trait; `method_exists` is what lets the analyser see `restore()`. */
+    /**
+     * Callers have already checked the trait; `method_exists` is what lets the analyser see
+     * `restore()`.
+     */
     public static function restore(Model $record): bool
     {
         return method_exists($record, 'restore') && $record->restore() === true;

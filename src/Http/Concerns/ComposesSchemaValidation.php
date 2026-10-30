@@ -39,8 +39,8 @@ use ReflectionMethod;
  *
  * A request that declares rules(), attributes() or messages() is refused: a class method overrides
  * a trait's and would bypass composition. A Precognition request that reached the request without
- * the HandlePrecognitiveRequests middleware is refused. The form is built once per request with the posted body as
- * its state, so do not reuse it to render.
+ * the HandlePrecognitiveRequests middleware is refused. The form is built once per request with the
+ * posted body as its state, so do not reuse it to render.
  */
 trait ComposesSchemaValidation
 {

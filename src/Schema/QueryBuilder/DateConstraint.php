@@ -101,9 +101,9 @@ final class DateConstraint extends Constraint
 
     /**
      * The relative mode with a named preset: one `preset` setting over `DatePreset::vocabulary()`.
-     * The comparison is `where` only when hasTime() and the preset's own isTimeBased() both hold, as in
-     * v5: `past_month` on a datetime column still compares by calendar day, because the past month
-     * names a day, not a moment.
+     * The comparison is `where` only when hasTime() and the preset's own isTimeBased() both hold,
+     * as in v5: `past_month` on a datetime column still compares by calendar day, because the past
+     * month names a day, not a moment.
      */
     private function relative(string $name, string $labelKey, string $inverseLabelKey, string $direct, string $inverted): Operator
     {

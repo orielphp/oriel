@@ -30,8 +30,8 @@ final class FlexVocabulary
 
     /**
      * The `left` and `right` aliases, folded onto the logical cases so both authorings serialize
-     * identically. Tailwind's justify-start and justify-end are logical properties, so left-to-right
-     * renders the same and right-to-left gets the correct side.
+     * identically. Tailwind's justify-start and justify-end are logical properties, so
+     * left-to-right renders the same and right-to-left gets the correct side.
      */
     private const array ALIASES = ['left' => 'start', 'right' => 'end'];
 

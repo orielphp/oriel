@@ -197,8 +197,8 @@ final class MountedItem
      * keyless rows or a key more often than the list did, and removes when it holds fewer of any.
      * A row that gains or loses its key is therefore a removal beside an addition.
      *
-     * Keys compare as strings. The list is the request's own, so this holds a handler to what it was
-     * given; it is no check on what a reader posts.
+     * Keys compare as strings. The list is the request's own, so this holds a handler to what it
+     * was given; it is no check on what a reader posts.
      *
      * @param  list<mixed>  $answer
      *

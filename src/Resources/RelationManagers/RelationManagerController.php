@@ -61,7 +61,8 @@ final class RelationManagerController
         // as v5's CreateAction saves its form's.
         $form = $manager::relationshipForm(Operation::Create, $parent)->model($manager::getRelationship($parent)->getRelated()::class);
 
-        // A forged repeater claim is refused before any hook runs; the transaction rolls back a later refusal.
+        // A forged repeater claim is refused before any hook runs; the transaction rolls back a
+        // later refusal.
         $form->validateRelationshipClaims(null, $data);
 
         $manager::getRelationship($parent)->getRelated()->getConnection()->transaction(static function () use ($manager, $parent, $form, $data): void {
@@ -69,9 +70,9 @@ final class RelationManagerController
                 $creating = $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data));
                 $relation = $manager::getRelationship($parent);
 
-                // The pivot half first, as in v5: a pivot column name reaching the
-                // related model's create() would be an unknown attribute, a SQL error on an unguarded
-                // model and a silent drop on a guarded one.
+                // The pivot half first, as in v5: a pivot column name reaching the related model's
+                // create() would be an unknown attribute, a SQL error on an unguarded model and a
+                // silent drop on a guarded one.
                 $columns = $relation instanceof BelongsToMany ? $manager::getEditablePivotColumns($relation) : [];
                 $pivotData = Arr::only($creating, $columns);
 
@@ -192,7 +193,8 @@ final class RelationManagerController
         /** @var array<string, mixed> $validated */
         $validated = $formRequest->validated();
         $form = $manager::relationshipForm(Operation::Edit, $parent)->model($manager::getRelationship($parent)->getRelated()::class);
-        // A forged repeater claim is refused before any hook runs; the transaction rolls back a later refusal.
+        // A forged repeater claim is refused before any hook runs; the transaction rolls back a
+        // later refusal.
         $form->validateRelationshipClaims($record, $validated);
 
         $manager::getRelationship($parent)->getRelated()->getConnection()->transaction(static function () use ($manager, $parent, $form, $validated, $record): void {

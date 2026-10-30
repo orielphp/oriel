@@ -547,10 +547,12 @@ final class RichContentFaker extends ContentFaker
     /**
      * The belts' whole catalogue, mixed into one value so a hostile-mode test reaches both: a
      * `<script>`, an `on*` handler, a `javascript:` link, a `style` attribute, a class outside the
-     * allowed tokens, `srcset`, `data:` and `javascript:` media, an `<iframe>`, and an
-     * `<svg onload>`, and each tail attribute at a value the belt refuses: a colour span with an
-     * injected declaration, a custom property carrying a `url()`, a page-sized image, a grid
-     * outside its twelve tracks, a scoped token on the wrong element, a v5 class alias on the wrong element or beside a host utility, a stray `data-type`, and the elements that change how the rest of a document parses or moves.
+     * allowed tokens, `srcset`, `data:` and `javascript:` media, an `<iframe>`, and an `<svg
+     * onload>`, and each tail attribute at a value the belt refuses: a colour span with an injected
+     * declaration, a custom property carrying a `url()`, a page-sized image, a grid outside its
+     * twelve tracks, a scoped token on the wrong element, a v5 class alias on the wrong element or
+     * beside a host utility, a stray `data-type`, and the elements that change how the rest of a
+     * document parses or moves.
      */
     private function hostileCatalogue(): string
     {

@@ -95,10 +95,11 @@ trait HasColumnManager
     }
 
     /**
-     * Keeps the reader's column visibility and order in the host's storage instead of the browser's.
-     * `$load` answers the stored `['order' => [...], 'hidden' => [...]]`, or null for the declared
-     * layout; `$save` receives `$columns` in that shape after every change. Both receive `$viewer`
-     * and `$request`. The renderer posts to the columns endpoint Page::route() registers.
+     * Keeps the reader's column visibility and order in the host's storage instead of the
+     * browser's. `$load` answers the stored `['order' => [...], 'hidden' => [...]]`, or null for
+     * the declared layout; `$save` receives `$columns` in that shape after every change. Both
+     * receive `$viewer` and `$request`. The renderer posts to the columns endpoint Page::route()
+     * registers.
      */
     public function persistColumnsUsing(Closure $load, Closure $save): static
     {

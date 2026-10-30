@@ -17,8 +17,8 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * Actions behind one dropdown trigger. A nested group opens a submenu; dropdown(false) flattens it
- * into a divided block, and buttonGroup() draws a root group's actions inline as one segmented run,
- * as in v5.
+ * into a divided block, and, as in v5, buttonGroup() draws a root group's actions inline as one
+ * segmented run.
  */
 final class ActionGroup extends Component
 {
@@ -244,7 +244,9 @@ final class ActionGroup extends Component
         return false;
     }
 
-    /** Refused: iconButton() is the icon-only trigger, with its label kept as the accessible name. */
+    /**
+     * Refused: iconButton() is the icon-only trigger, with its label kept as the accessible name.
+     */
     public function hiddenLabel(bool|Closure $condition = true): static
     {
         throw new InvalidArgumentException('hiddenLabel() is not supported on an action group. For an icon-only trigger call iconButton(), with icon() to replace the ellipsis: the label stays the accessible name.');
@@ -252,9 +254,9 @@ final class ActionGroup extends Component
 
     /**
      * On the group's trigger: the root group's menu button, or a nested group's submenu trigger. A
-     * RAW bag. A flattened group draws no trigger, so it refuses the bag. Attributes for the wrapper
-     * around trigger and panel are refused: the dropdown's root here is renderless, so there is no
-     * element to land on.
+     * RAW bag. A flattened group draws no trigger, so it refuses the bag. Attributes for the
+     * wrapper around trigger and panel are refused: the dropdown's root here is renderless, so
+     * there is no element to land on.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -280,8 +282,8 @@ final class ActionGroup extends Component
         $this->assertNestedGroupIsNamed($hasDropdown, $props);
         $this->assertButtonGroupHoldsButtons($buttonGroup);
 
-        // What draws no trigger and no menu, and the setter to drop to get them back. A button group
-        // says it draws inline.
+        // What draws no trigger and no menu, and the setter to drop to get them back. A button
+        // group says it draws inline.
         [$subject, $setter] = match (true) {
             $buttonGroup => ['A button group draws its actions inline and has', 'buttonGroup()'],
             ! $hasDropdown => ['A flattened action group draws', 'dropdown(false)'],
@@ -467,7 +469,9 @@ final class ActionGroup extends Component
         return false;
     }
 
-    /** Every entry is asked per row with the group, since the group hides only when none is left. */
+    /**
+     * Every entry is asked per row with the group, since the group hides only when none is left.
+     */
     public function askedPerRow(): static
     {
         parent::askedPerRow();

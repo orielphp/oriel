@@ -28,7 +28,10 @@ use ReflectionNamedType;
  */
 trait HasExtraAttributes
 {
-    /** Keys the renderer's framework reads as props and not as attributes, so no HTML attribute can be meant by them. */
+    /**
+     * Keys the renderer's framework reads as props and not as attributes, so no HTML attribute can
+     * be meant by them.
+     */
     private const array FRAMEWORK_KEYS = ['ref', 'key', 'ref_for', 'ref_key', 'innerHTML', 'textContent', 'outerHTML', 'className', 'modelValue'];
 
     /** @var array<string, list<array<string, mixed>|Closure>> */

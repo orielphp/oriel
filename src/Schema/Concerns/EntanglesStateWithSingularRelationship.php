@@ -263,7 +263,9 @@ trait EntanglesStateWithSingularRelationship
         return $this;
     }
 
-    /** As mutateRelationshipDataBeforeCreateUsing(), before an existing related record is updated. */
+    /**
+     * As mutateRelationshipDataBeforeCreateUsing(), before an existing related record is updated.
+     */
     public function mutateRelationshipDataBeforeSaveUsing(?Closure $callback): static
     {
         $this->mutateRelationshipDataBeforeSaveUsing = $callback;
@@ -339,8 +341,8 @@ trait EntanglesStateWithSingularRelationship
 
     /**
      * The child schema takes the related record's model, as in v5, so a relationship select inside
-     * names a relation of the related model. A MorphTo naming no class cannot say which model that is,
-     * so its selects keep the form's.
+     * names a relation of the related model. A MorphTo naming no class cannot say which model that
+     * is, so its selects keep the form's.
      *
      * @param  class-string<Model>  $parent
      * @return class-string<Model>

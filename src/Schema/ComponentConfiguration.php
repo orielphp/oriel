@@ -45,7 +45,9 @@ final class ComponentConfiguration
         return self::current()->closures[$class] ?? [];
     }
 
-    /** Clears every default in effect: the current lifecycle's, or the boot-time ones before boot. */
+    /**
+     * Clears every default in effect: the current lifecycle's, or the boot-time ones before boot.
+     */
     public static function flush(): void
     {
         self::current()->closures = [];

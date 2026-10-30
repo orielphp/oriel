@@ -495,7 +495,10 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         return $pairs;
     }
 
-    /** A list needs multiple(), and multiple() refuses a scalar; checked here since either may be a closure. */
+    /**
+     * A list needs multiple(), and multiple() refuses a scalar; checked here since either may be a
+     * closure.
+     */
     private function guardDefaultShape(mixed $default, bool $multiple): void
     {
         if ($default === null || $multiple === is_array($default)) {

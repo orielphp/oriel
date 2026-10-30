@@ -771,8 +771,9 @@ it('keeps a leading orWhere and a raw OR in modifyQueryUsing inside their group,
     $post = RsyPost::findOrFail(1);
     RsyComment::insert(['id' => 14, 'post_id' => null, 'body' => 'Stray', 'team' => 'b']);
 
-    // A lone orWhere is one group, so it narrows like a where: the fill is team b's alone. Ungrouped,
-    // it would OR the parent's constraint away and fill every team b comment of every post.
+    // A lone orWhere is one group, so it narrows like a where: the fill is team b's alone.
+    // Ungrouped, it would OR the parent's constraint away and fill every team b comment of every
+    // post.
     foreach ([[fn (Builder $query): Builder => $query->orWhere('team', 'b'), [13]], [fn (Builder $query): Builder => $query->whereRaw("team = 'a' or team = 'b'"), [10, 13]]] as [$scope, $filled]) {
         $comments = fn (): Select => Select::make('comments')->multiple()->relationship(titleAttribute: 'body', modifyQueryUsing: $scope);
 
@@ -867,7 +868,9 @@ final class RsyScopedPostRequest extends FormRequest
     }
 }
 
-/** A sync field whose scope reads a disabled sibling, which the reader sees filled from the record. */
+/**
+ * A sync field whose scope reads a disabled sibling, which the reader sees filled from the record.
+ */
 class RsyScopedPostResource extends Resource
 {
     protected static ?string $model = RsyPost::class;

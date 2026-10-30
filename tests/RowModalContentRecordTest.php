@@ -408,7 +408,8 @@ class RmcUnkeyedMountPage extends Page
     }
 }
 
-// Where it stays reachable: a table inside a modal no table row opens.
+// A table inside a modal no table row opens: its row actions stay reachable though the
+// opener's visibility reads a record.
 class RmcOpenerInnerTablePage extends Page
 {
     protected function content(): array
@@ -539,7 +540,8 @@ class RmcOuterRowPage extends Page
     }
 }
 
-// An outer table whose query leaves a row out, to prove a key naming it is not found through the query.
+// An outer table whose query leaves a row out, to prove a key naming it is not found through the
+// query.
 class RmcScopedOuterRowPage extends Page
 {
     protected function content(): array
@@ -1175,6 +1177,8 @@ it('hands the mounts inside an opener holding a record that record, as v5 hands 
         ->and(json_encode($look))->toContain('Look at [Apollo]');
 });
 
+// Allowed, not refused: refusing this construct took whole pages down, so the refusal was
+// reverted rather than patched.
 it('asks a table inside a row modal about its own row, not the outer row action about it', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
     $task = RmcTask::create(['title' => 'Brief']);

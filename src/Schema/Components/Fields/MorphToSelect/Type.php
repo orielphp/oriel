@@ -158,8 +158,8 @@ final class Type
     /**
      * Compares `lower(column)` with the lowered term in this type's built-in search, for a database
      * whose LIKE is case sensitive. Left unset it follows v5's default, forced on PostgreSQL, whose
-     * LIKE is case sensitive, and off elsewhere. A search closure is never affected, since it owns its
-     * own query.
+     * LIKE is case sensitive, and off elsewhere. A search closure is never affected, since it owns
+     * its own query.
      */
     public function forceSearchCaseInsensitive(?bool $condition = true): self
     {

@@ -9,7 +9,9 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeLengthConstrained;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 use Stringable;
 
-/** Text input and textarea share a placeholder and a string default; an empty default is omitted. */
+/**
+ * Text input and textarea share a placeholder and a string default; an empty default is omitted.
+ */
 abstract class TextField extends Field
 {
     use CanBeLengthConstrained;

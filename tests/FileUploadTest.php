@@ -169,8 +169,8 @@ describe('the token', function (): void {
     });
 
     it('refuses a ciphertext the application made for anything else, even one shaped like a token', function (): void {
-        // Laravel's encrypted casts store Crypt::encryptString(json_encode(...)), so a value a reader
-        // could get the application to encrypt for them must not pass as a token.
+        // Laravel's encrypted casts store Crypt::encryptString(json_encode(...)), so a value a
+        // reader could get the application to encrypt for them must not pass as a token.
         $lookalike = Crypt::encryptString((string) json_encode(['k' => 'p', 'd' => 'local', 'p' => 'private/plan.txt', 'n' => 'plan.txt', 'f' => 'avatar']));
         $issued = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
 
@@ -238,8 +238,8 @@ describe('claiming', function (): void {
 
     it('names the stored file by what its content is, never by the extension the reader sent', function (string $sent): void {
         // A real upload, since UploadedFile::fake() reads its type off the name. A PNG with markup
-        // appended sniffs as image/png, so a `mimetypes:image/png` rule passes it; stored as `.html`
-        // on a public disk it would be served as a page from the application's own origin.
+        // appended sniffs as image/png, so a `mimetypes:image/png` rule passes it; stored as
+        // `.html` on a public disk it would be served as a page from the application's own origin.
         $path = tempnam(sys_get_temp_dir(), 'oriel');
         file_put_contents($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==').'<script>window.__xss=1</script>');
         $file = new UploadedFile($path, $sent, null, null, true);

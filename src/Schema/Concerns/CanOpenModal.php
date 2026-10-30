@@ -131,8 +131,8 @@ trait CanOpenModal
 
     /**
      * Stops the modal moving focus to its first field on open. Shipped on the close button's
-     * reasoning, and costlier to a keyboard reader: focus stays where it was, though the dialog still
-     * traps it, so a tab reaches it.
+     * reasoning, and costlier to a keyboard reader: focus stays where it was, though the dialog
+     * still traps it, so a tab reaches it.
      */
     public function modalAutofocus(bool|Closure $condition = true): static
     {
@@ -192,8 +192,9 @@ trait CanOpenModal
 
     /**
      * Takes away the modal's submit or cancel control. Only the false half: an Action, or a closure
-     * mutating the built one, cannot cross the wire and would duplicate `extraModalFooterActions()`.
-     * The flag has a use: a modal whose body is a report has nothing to submit.
+     * mutating the built one, cannot cross the wire and would duplicate
+     * `extraModalFooterActions()`. The flag has a use: a modal whose body is a report has nothing
+     * to submit.
      */
     public function modalSubmitAction(bool $condition): static
     {
@@ -269,8 +270,8 @@ trait CanOpenModal
     }
 
     /**
-     * Extra buttons in the modal's footer beside submit and cancel, ordered submit, extras, cancel,
-     * as in v5.
+     * Extra buttons in the modal's footer beside submit and cancel, ordered as in v5: submit,
+     * extras, cancel.
      *
      * Only a plain Action is accepted. An ActionGroup is refused: a dropdown inside a dialog is a
      * second portalled overlay with its own focus model. A bulk action is refused because a footer

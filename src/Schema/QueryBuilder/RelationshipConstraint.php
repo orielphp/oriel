@@ -150,8 +150,8 @@ final class RelationshipConstraint extends Constraint
     /**
      * The picker fetches as the reader types, so records past optionsLimit() are reachable.
      * Searched through the shared OptionSearch compiler on the title attribute, inside
-     * modifyOptionsQueryUsing(). Without preload() nothing is listed until the reader types, as in
-     * v5.
+     * modifyOptionsQueryUsing(). As in v5, without preload() nothing is listed until the reader
+     * types.
      */
     public function searchable(bool $condition = true): static
     {

@@ -581,7 +581,8 @@ it('judges a resource create\'s relationship repeater as the page drew it, with 
 
     expect(array_column(arfStoredTasks(ArfProject::query()->where('name', 'Fresh')->sole()), 'title'))->toBe(['Honest']);
 
-    // The edit sees its record: the closure answers false, so a new row is refused or the hidden repeater left alone.
+    // The edit sees its record: the closure answers false, so a new row is refused or the hidden
+    // repeater left alone.
     $response = $this->flushSession()->put("/arf-drawn/{$ours->id}", ['name' => 'Renamed', 'tasks' => [['title' => 'New']]]);
 
     $flag === 'addable'

@@ -441,8 +441,8 @@ abstract class Column
 
     /**
      * Whether the column fills the free space beside its siblings inside a layout Split. Growing is
-     * the default, as in v5, so only grow(false) reaches the wire. Outside a Split the flag is inert,
-     * as columnSpan() is inside a Flex.
+     * the default, as in v5, so only grow(false) reaches the wire. Outside a Split the flag is
+     * inert, as columnSpan() is inside a Flex.
      */
     public function grow(bool|Closure $condition = true): static
     {
@@ -509,9 +509,9 @@ abstract class Column
 
     /**
      * A CSS width, passed verbatim into the header cell's inline `style`, as v5 does. It rides the
-     * `<th>` rather than every body cell, since a table column's width is decided once by its header.
-     * The key, semantic and omit-when-unset shape match `HasTableColumnHeading::width()` on a
-     * repeater's table presentation; the two stay separate because they share no base.
+     * `<th>` rather than every body cell, since a table column's width is decided once by its
+     * header. The key, semantic and omit-when-unset shape match `HasTableColumnHeading::width()` on
+     * a repeater's table presentation; the two stay separate because they share no base.
      */
     public function width(string|Closure|null $width): static
     {
@@ -609,7 +609,10 @@ abstract class Column
         return $this->pushExtraAttributes('cell', $attributes, $merge);
     }
 
-    /** Whether the author declared a bag on the heading or the cell, which a layout table cannot draw. */
+    /**
+     * Whether the author declared a bag on the heading or the cell, which a layout table cannot
+     * draw.
+     */
     public function declaresCellChromeAttributes(): bool
     {
         return $this->hasExtraAttributeSlot('header') || $this->hasExtraAttributeSlot('cell');

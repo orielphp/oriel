@@ -79,8 +79,8 @@ trait HasImageDisplay
 
     /**
      * The image's drawn size as a CSS length (`int | string | Closure`, an int becoming `"{n}px"`),
-     * setting width and height together, as in v5. Unset, it draws `2.5rem`, or `2rem` when stacked, as
-     * in v5.
+     * setting width and height together, as in v5. Unset, it draws `2.5rem`, or `2rem` when
+     * stacked, as in v5.
      *
      * A closure resolves once, at serialization, and a null resolution leaves the size unset. The
      * tokens `sm` and `lg` are refused by name with their exact replacements (`sm` is
@@ -241,8 +241,8 @@ trait HasImageDisplay
 
     /**
      * The disk a stored path is read from. A path is resolved through a disk only once disk() or
-     * visibility() is declared, so a bare value stays the URL it always was; a URL or `data:` source
-     * is never resolved. A closure sees the source and the record.
+     * visibility() is declared, so a bare value stays the URL it always was; a URL or `data:`
+     * source is never resolved. A closure sees the source and the record.
      */
     public function disk(string|Closure|null $disk): static
     {

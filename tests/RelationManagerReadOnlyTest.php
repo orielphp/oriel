@@ -23,10 +23,10 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
- * The shared read only switch, v5's RelationManager::isReadOnly(): a read only manager refuses every
- * write route (403, after the parent resolves) and draws none of its write actions nor a reorder.
- * The matrix runs every write route of both relationship families and the soft delete family with
- * the switch on, and again with it off as the positive control.
+ * The shared read only switch, v5's RelationManager::isReadOnly(): a read only manager refuses
+ * every write route (403, after the parent resolves) and draws none of its write actions nor a
+ * reorder. The matrix runs every write route of both relationship families and the soft delete
+ * family with the switch on, and again with it off as the positive control.
  */
 class RoProject extends Model
 {
