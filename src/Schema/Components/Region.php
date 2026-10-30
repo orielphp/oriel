@@ -58,10 +58,9 @@ final class Region extends Component
     }
 
     /**
-     * A bounded hint about the region's space while in flight: a height, as v5's CanBeLazy
-     * placeholder height, plus a line count for the shimmer. An authored placeholder subtree is
-     * refused (a second schema to keep in step). Refused on a region the page does not defer,
-     * where it would paint nothing.
+     * A bounded hint about the region's space while in flight: a height, plus a line count for the
+     * shimmer. An authored placeholder subtree is refused (a second schema to keep in step). Refused
+     * on a region the page does not defer, where it would paint nothing.
      */
     public function skeleton(?string $height = null, ?int $lines = null): static
     {

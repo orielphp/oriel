@@ -20,8 +20,7 @@ use Oriel\Oriel\Schema\Entries\RepeatableEntry;
  * A form that commits without a page visit, shaped like the cell edit and the record reorder: a
  * `*Using(url)` setter, a core boundary that refuses or returns what to persist, and the
  * application's controller writing it. The body is the form's ordinary posted state, so the same
- * FormRequest validates both transports. v5 has no counterpart (its authors write a Livewire
- * method); its authorization model is followed below.
+ * FormRequest validates both transports.
  */
 trait CanSaveWithoutNavigating
 {
@@ -65,8 +64,8 @@ trait CanSaveWithoutNavigating
     /**
      * Evaluated server side in the boundary before anything is written; never serialized. Receives
      * `$viewer` (possibly null), `$record` and `$request`. Anything but a literal true refuses, so
-     * a null from a signed-out viewer fails closed. As v5's actions re-check authorization at the
-     * write entry point; v5's inline-edit columns skip policies, which is not reproduced.
+     * a null from a signed-out viewer fails closed. Authorization is re-checked at the write entry
+     * point, as an action's is.
      */
     public function authorizeSaveUsing(Closure $callback): static
     {

@@ -11,9 +11,9 @@ use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Entries\Entry;
 
 /**
- * Provides a record to its entries. v5 reaches it through the Livewire page; here it needs an
- * explicit home so infolists work on any Page and in modals, and entries stay testable on their
- * own. An entry placed directly in a Form needs no Infolist: it reads the form's record.
+ * Provides a record to its entries, so infolists work on any Page and in modals, and entries stay
+ * testable on their own. An entry placed directly in a Form needs no Infolist: it reads the
+ * form's record.
  */
 final class Infolist extends Component
 {
@@ -34,8 +34,7 @@ final class Infolist extends Component
 
     /**
      * Refuses a form Field anywhere in the subtree: an infolist owns no submission, so a field
-     * would have no form, target or validation path. v5 permits it. An entry inside a Form stays
-     * legal.
+     * would have no form, target or validation path. An entry inside a Form stays legal.
      *
      * @param  array<Component>  $components
      */

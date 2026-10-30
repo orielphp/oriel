@@ -16,12 +16,11 @@ use Oriel\Oriel\Schema\Concerns\InheritsColumns;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
- * v5's Wizard\Step: a required label, its own schema and grid (one column, or the Wizard's), and
- * description, icon and completedIcon. Its node key comes from the label, as Tab's does.
- * hiddenLabel() keeps the label as the button's accessible name and hides only the pixels, as v5
- * does. v5's beforeValidation()/afterValidation() hooks are absent: they run inside a Livewire
- * component, and the gate here is a stateless Precognition request. deferLoading() is v5's
- * `Schema::deferLoading()` on the step's child schema: the step keeps its label, icon and key and
+ * A required label, its own schema and grid (one column, or the Wizard's), and description, icon
+ * and completedIcon. Its node key comes from the label, as Tab's does. hiddenLabel() keeps the
+ * label as the button's accessible name and hides only the pixels, as in v5. There are no
+ * beforeValidation()/afterValidation() hooks: the gate is a stateless Precognition request.
+ * deferLoading() defers the step's child schema: the step keeps its label, icon and key and
  * sends its fields when it is named.
  */
 final class Step extends Component implements DefersLoading
@@ -33,8 +32,7 @@ final class Step extends Component implements DefersLoading
     use InheritsColumns;
 
     /**
-     * Required, as v5's make(string $label); nullable only for the base signature. It names the
-     * step and derives its key.
+     * Required, as in v5; nullable only for the base signature. It names the step and derives its key.
      */
     public static function make(?string $label = null): static
     {
@@ -61,13 +59,13 @@ final class Step extends Component implements DefersLoading
         return $this->prop('icon', $icon);
     }
 
-    /** v5's default is a check, supplied by the renderer, so only a different icon travels. */
+    /** The default is a check, as in v5, supplied by the renderer, so only a different icon travels. */
     public function completedIcon(string $icon): static
     {
         return $this->prop('completedIcon', $icon);
     }
 
-    /** A slug of the label, as Tab and v5's setUp() derive it. Called by Wizard. */
+    /** A slug of the label, as Tab derives it. Called by Wizard. */
     public function defaultKeyFromLabel(): static
     {
         if ($this->hasKey()) {

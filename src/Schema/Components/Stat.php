@@ -16,9 +16,8 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * One stats tile: a label, a value, and optionally a description, icon, colour, link and
- * sparkline. v5's StatsOverviewWidget is not reproduced: it is
- * `Grid::make(3)->schema([Stat::make(...)])` here. icon(), color() and url() come from the shared
- * display concerns.
+ * sparkline. There is no stats widget: use `Grid::make(3)->schema([Stat::make(...)])`. icon(),
+ * color() and url() come from the shared display concerns.
  */
 final class Stat extends Component
 {
@@ -88,7 +87,7 @@ final class Stat extends Component
         return $this;
     }
 
-    /** Defaults to After, where the value's icon defaults to Before; both are v5's defaults. */
+    /** Defaults to After, where the value's icon defaults to Before, as in v5. */
     public function descriptionIcon(string|Closure|null $icon, IconPosition|string|null $position = null): static
     {
         $this->descriptionIcon = $icon;
@@ -110,8 +109,8 @@ final class Stat extends Component
     }
 
     /**
-     * Drawn by Chart.js with an `aria-hidden` canvas, as in v5, since the label and value carry
-     * the information. An empty list is refused (v5 silently no-ops).
+     * Drawn by Chart.js with an `aria-hidden` canvas, as in v5, since the label and value carry the
+     * information. An empty list is refused.
      *
      * @param  list<int|float>|Closure|null  $chart
      */

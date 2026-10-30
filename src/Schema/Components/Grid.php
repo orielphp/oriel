@@ -13,7 +13,6 @@ use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
-/** v5's Grid::make(array|int $columns = 2). */
 final class Grid extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {
     use CanBeDisabled;

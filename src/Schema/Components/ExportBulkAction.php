@@ -7,7 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Oriel\Oriel\Schema\Concerns\CanExportRecords;
 
 /**
- * v5's ExportBulkAction: exports the selected rows, resolved as every bulk action's selection is.
+ * Exports the selected rows, resolved as every bulk action's selection is.
  *
  *     ExportBulkAction::make()->exporter(UserExporter::class)
  */

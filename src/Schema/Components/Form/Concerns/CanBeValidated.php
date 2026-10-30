@@ -21,9 +21,9 @@ use Oriel\Oriel\Schema\Support\ReactiveContext;
 use WeakReference;
 
 /**
- * The rules, attributes and messages a form derives from its schema, under v5's names, for the
- * application's FormRequest to compose (ComposesSchemaValidation is the request half). The request
- * spreads them under its own, so its keys win.
+ * The rules, attributes and messages a form derives from its schema, for the application's
+ * FormRequest to compose (ComposesSchemaValidation is the request half). The request spreads
+ * them under its own, so its keys win.
  *
  * Visibility is judged by the server from the values the validator will validate, through the same
  * FormState/Get machinery as a reactive round trip, never from the browser's claim. A hidden field
@@ -33,8 +33,8 @@ use WeakReference;
  *
  * Item fields compile per row under the owner's wildcard key (`lines.*`) through Laravel's
  * CompilableRules seam, so a per-row condition is answered per row and failures report at
- * `lines.2.hours`. Rows past maxItems() compile to nothing; the owner's `max:` reports them. v5
- * keys items by uuid; the wire here keys them by index.
+ * `lines.2.hours`. Rows past maxItems() compile to nothing; the owner's `max:` reports them. The
+ * wire keys items by index.
  *
  * A form that answered a validation call refuses to serialize afterwards, since its defaults now
  * hold the reader's values.

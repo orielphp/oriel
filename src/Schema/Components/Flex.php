@@ -18,8 +18,8 @@ use Oriel\Oriel\Schema\Support\FlexVocabulary;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * v5's Flex. Horizontal everywhere by default; from() names the breakpoint it becomes horizontal
- * at. columnSpan() and columnStart() do not apply to flex children; columnOrder() does.
+ * Horizontal everywhere by default; from() names the breakpoint it becomes horizontal at.
+ * columnSpan() and columnStart() do not apply to flex children; columnOrder() does.
  *
  * Not final: {@see Actions} is this row with its children's growth defaulted off.
  */
@@ -59,7 +59,7 @@ class Flex extends Component implements CanEntangleWithSingularRelationships, De
         );
     }
 
-    /** "start" is omitted. v5's name; null folds onto the default. */
+    /** "start" is omitted; null folds onto the default. */
     public function alignment(Alignment|string|Closure|null $alignment): static
     {
         return $this->boundedProp(
@@ -88,10 +88,9 @@ class Flex extends Component implements CanEntangleWithSingularRelationships, De
     }
 
     /**
-     * v5's Actions::sticky(), which Actions inherits. Pinned with a place-holding element and two
-     * observers rather than `position: sticky`, which has no range to stick through here. A plain
-     * Flex has no fullWidth(): its children already grow by default, and grow(false) is the off
-     * state.
+     * Inherited by Actions. Pinned with a place-holding element and two observers rather than
+     * `position: sticky`, which has no range to stick through here. A plain Flex has no
+     * fullWidth(): its children already grow by default, and grow(false) is the off state.
      */
     public function sticky(bool|Closure $condition = true): static
     {

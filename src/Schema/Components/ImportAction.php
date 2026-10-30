@@ -44,21 +44,20 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * v5's ImportAction: a CSV upload, a select per importer column over the file's headers (started on
- * v5's guesses), and a queued batch of chunk jobs whose refused rows the uploader downloads.
+ * A CSV upload, a select per importer column over the file's headers (started on a guess), and a
+ * queued batch of chunk jobs whose refused rows the uploader downloads.
  *
  * It answers three routes under one base url, its action(): the submit, `/upload` for the file and
- * `/example` for v5's example file. A resource registers all three for its list table; an
+ * `/example` for the example file. A resource registers all three for its list table; an
  * application page registers them itself and calls the table's import handlers.
  *
  *     ImportAction::make()->importer(ProjectImporter::class)
  */
 class ImportAction extends Action
 {
-    /** v5's getDefaultName(). */
     public const string KEY = 'import';
 
-    /** v5's accepted types, the upload's pre-flight filter; the endpoint's own rules decide. */
+    /** The upload's pre-flight filter; the endpoint's own rules decide. */
     private const array ACCEPTED_TYPES = ['text/csv', 'text/x-csv', 'application/csv', 'application/x-csv', 'text/comma-separated-values', 'text/x-comma-separated-values', 'text/plain', 'application/vnd.ms-excel'];
 
     /** Checked before its superset, as in v5. */
@@ -86,7 +85,7 @@ class ImportAction extends Action
 
     private string|Closure|null $authGuard = null;
 
-    /** v5's example link above the form, until the author draws content of their own. */
+    /** The example link above the form, until the author draws content of their own. */
     private bool $drawsExampleLink = true;
 
     /** @var array<string, array{headers: list<string>, reader: Reader<array<mixed>>}|null> */
@@ -225,7 +224,7 @@ class ImportAction extends Action
         return new JsonResponse(Upload::receive($file, $this->uploadBinding())->toArray());
     }
 
-    /** v5's example file: each column's example header over its examples. */
+    /** Each column's example header over its examples. */
     public function downloadExample(): StreamedResponse
     {
         $columns = $this->getImporter()::getColumns();
@@ -256,7 +255,7 @@ class ImportAction extends Action
 
     /**
      * The submit: validates the modal against the file it names, creates the Import and dispatches
-     * v5's batch of chunk jobs, then the completion job that notifies the uploader.
+     * the batch of chunk jobs, then the completion job that notifies the uploader.
      */
     public function startImport(Request $request): SymfonyResponse
     {
@@ -360,8 +359,8 @@ class ImportAction extends Action
             $completion->onConnection($connection);
         }
 
-        // v5's batch and its finally, the completion an invokable rather than a serialized
-        // closure. An empty batch never runs its finally, so a file with no rows completes at once.
+        // The completion is an invokable rather than a serialized closure. An empty batch never runs its
+        // finally, so a file with no rows completes at once.
         if ($jobs === []) {
             $completion->handle();
         } else {
@@ -415,8 +414,8 @@ class ImportAction extends Action
     }
 
     /**
-     * v5's file rules: a CSV or text file by its name and by its content, no larger than the
-     * application's cap (Livewire's 12 MB upload default is v5's), and the author's own.
+     * A CSV or text file by its name and by its content, no larger than the application's cap, and
+     * the author's own.
      *
      * @return list<mixed>
      */
@@ -442,7 +441,7 @@ class ImportAction extends Action
     }
 
     /**
-     * Each column's file header: the mapper's pick when the modal drew one, else v5's guess, which
+     * Each column's file header: the mapper's pick when the modal drew one, else the guess, which
      * must find every required column.
      *
      * @param  list<string>  $headers
@@ -481,7 +480,7 @@ class ImportAction extends Action
     }
 
     /**
-     * v5's guess: the first header, compared lowercased, among the column's guesses.
+     * The first header, compared lowercased, among the column's guesses.
      *
      * @param  list<string>  $headers
      * @return array<string, string>
@@ -598,7 +597,8 @@ class ImportAction extends Action
     }
 
     /**
-     * v5's duplicate-header rule, and an unreadable file refused rather than imported as nothing.
+     * Refuses a file whose headers repeat, as v5 does, and an unreadable file rather than importing it
+     * as nothing.
      *
      * @param  array{headers: list<string>, reader: Reader<array<mixed>>}|null  $opened
      * @return array{headers: list<string>, reader: Reader<array<mixed>>}
@@ -637,7 +637,7 @@ class ImportAction extends Action
     }
 
     /**
-     * v5's label, heading, submit label and width, each only where the author set nothing, and the
+     * Label, heading, submit label and width, each only where the author set nothing, and the
      * example file's link above the form.
      *
      * @param  array<string, mixed>  $props
@@ -665,9 +665,9 @@ class ImportAction extends Action
     }
 
     /**
-     * v5's modal: the file, then a select per column over its headers once it has any, then the
+     * The modal: the file, then a select per column over its headers once it has any, then the
      * importer's option fields. The upload is live, so the selects are drawn from the file and
-     * started on v5's guesses; a modal no page wires draws no selects and the submit guesses.
+     * started on guesses; a modal no page wires draws no selects and the submit guesses.
      */
     private function composeImportSchema(bool $reactive = true): static
     {

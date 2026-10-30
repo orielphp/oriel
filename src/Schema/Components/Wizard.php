@@ -14,11 +14,10 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * v5's Wizard: steps(), startOnStep(), skippable(), persistStepInQueryString() and the two footer
- * customisers. Built as Tabs with ordering and a gate, reusing the hidden-tab error handling
- * (revealing an error navigates back). The gate is a Precognition validate-only request scoped to
- * the step's fields and their `name.*` wildcards; the FormRequest stays the authority. Legal
- * outside a form, where nothing is validated and every step advances.
+ * Built as Tabs with ordering and a gate, reusing the hidden-tab error handling (revealing an
+ * error navigates back). The gate is a Precognition validate-only request scoped to the step's
+ * fields and their `name.*` wildcards; the FormRequest stays the authority. Legal outside a form,
+ * where nothing is validated and every step advances.
  */
 final class Wizard extends Component
 {
@@ -73,8 +72,8 @@ final class Wizard extends Component
     }
 
     /**
-     * The grid every step lays its content out in, v5's. A step is one column unless this or the
-     * step's own columns() says otherwise, and the step's own wins.
+     * The grid every step lays its content out in. A step is one column unless this or the step's
+     * own columns() says otherwise, and the step's own wins.
      *
      * @param  int|array<string, int|null>  $columns
      */
@@ -86,8 +85,8 @@ final class Wizard extends Component
     }
 
     /**
-     * v5's 1-indexed position; 1 is omitted. Not bounds-checked, since steps() may come later; the
-     * renderer falls back to the first step.
+     * 1-indexed, as in v5; 1 is omitted. Not bounds-checked, since steps() may come later; the renderer
+     * falls back to the first step.
      */
     public function startOnStep(int|Closure $startStep): static
     {
@@ -113,7 +112,7 @@ final class Wizard extends Component
         return $this->propUnlessResolved('startOnStep', $resolveStartStep, 1);
     }
 
-    /** Removes the gate entirely, as v5's does: a skippable wizard validates nothing on advance. */
+    /** Removes the gate entirely, as in v5: a skippable wizard validates nothing on advance. */
     public function skippable(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('skippable', $condition, false);
@@ -125,10 +124,9 @@ final class Wizard extends Component
     }
 
     /**
-     * v5's hiddenHeader(): the strip is removed, not hidden. Each panel is labelled by its step
-     * button, which lives in the strip, so the renderer swaps to an aria-label from the step's
-     * label, as v5 does (a label is always present). Visually hiding the buttons instead would
-     * leave one invisible tab stop per step.
+     * The strip is removed, not hidden. Each panel is labelled by its step button, which lives in
+     * the strip, so the renderer swaps to an aria-label from the step's label, as in v5 (a label is
+     * always present). Visually hiding the buttons instead would leave one invisible tab stop per step.
      */
     public function hiddenHeader(bool|Closure $condition = true): static
     {
@@ -136,8 +134,8 @@ final class Wizard extends Component
     }
 
     /**
-     * v5's name and shape: the parameter name, with the step's node key as the value, reusing the
-     * Tabs query-string machinery.
+     * The parameter name, with the step's node key as the value, reusing the Tabs query-string
+     * machinery.
      */
     public function persistStepInQueryString(string|Closure|null $key = 'step'): static
     {
@@ -160,9 +158,8 @@ final class Wizard extends Component
     }
 
     /**
-     * v5's name and closure shape. Here the control is a client gesture (a Precognition request,
-     * then a local index), so only `label` and `color` travel; an Action carrying anything else is
-     * refused by name.
+     * The control is a client gesture (a Precognition request, then a local index), so only `label`
+     * and `color` travel; an Action carrying anything else is refused by name.
      */
     public function nextAction(?Closure $callback): static
     {
@@ -193,9 +190,9 @@ final class Wizard extends Component
     }
 
     /**
-     * The first step's cancel in a modal, as v5 draws one. Always drawn in a modal wizard; this
-     * setter renames it (the default word rides `translations`). Outside a modal nothing is drawn:
-     * a page's dismiss is wherever the author routes.
+     * The first step's cancel in a modal, as in v5. Always drawn in a modal wizard; this setter renames
+     * it (the default word rides `translations`). Outside a modal nothing is drawn: a page's dismiss is
+     * wherever the author routes.
      */
     public function cancelLabel(string|Closure $label): static
     {

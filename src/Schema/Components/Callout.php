@@ -11,17 +11,16 @@ use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 
 /**
- * v5's Callout on Section's container chrome. status() takes one of the four names v5 gives an
- * icon, a colour and an announcement, `danger`, `info`, `success` and `warning`. v5 accepts any
- * string and draws a bare callout for the rest; Oriel refuses it. There is no `error` alias for
- * "danger".
+ * On Section's container chrome. status() takes one of four names, each with an icon, a colour
+ * and an announcement: `danger`, `info`, `success` and `warning`. Anything else is refused, and
+ * there is no `error` alias for "danger".
  */
 final class Callout extends Component
 {
     use HasContainerIcon;
     use ResolvesChrome;
 
-    /** The Oriel icon names for the four heroicons v5 uses per status. */
+    /** The icon names for each status. */
     private const STATUS_ICONS = [
         'danger' => 'circle-x',
         'info' => 'info',
@@ -113,7 +112,7 @@ final class Callout extends Component
     }
 
     /**
-     * v5's other name for footer(). A flex item grows by default, so an aligned action needs
+     * Another name for footer(). A flex item grows by default, so an aligned action needs
      * `grow(false)`.
      *
      * @param  array<Component>  $components
@@ -134,8 +133,7 @@ final class Callout extends Component
     }
 
     /**
-     * Actions pinned to the callout's top corner. v5's other name for
-     * controls().
+     * Actions pinned to the callout's top corner. Another name for controls().
      *
      * @param  array<Component>  $components
      */

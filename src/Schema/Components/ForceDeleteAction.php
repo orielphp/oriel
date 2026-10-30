@@ -7,8 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Oriel\Oriel\Schema\Support\SoftDeleteState;
 
 /**
- * v5's ForceDeleteAction: offered on exactly the records RestoreAction is. See RestoreAction for
- * the shape.
+ * Offered on exactly the records RestoreAction is. See RestoreAction for the shape.
  */
 class ForceDeleteAction extends Action
 {

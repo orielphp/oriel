@@ -12,9 +12,9 @@ use Oriel\Oriel\Schema\Concerns\CanBeContained;
 use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
 
 /**
- * v5's EmptyState: a required heading (an icon alone says nothing to a screen reader) and a
- * footer. Required at construction because Component::make() takes no parameters. Not the table's
- * empty state, which is table chrome.
+ * A required heading (an icon alone says nothing to a screen reader) and a footer. Required at
+ * construction because Component::make() takes no parameters. Not the table's empty state, which
+ * is table chrome.
  */
 final class EmptyState extends Component
 {

@@ -68,7 +68,7 @@ final class ActionGroup extends Component
     }
 
     /**
-     * v5's name for schema().
+     * Another name for schema().
      *
      * @param  array<Action|ActionGroup>  $actions
      */
@@ -96,7 +96,7 @@ final class ActionGroup extends Component
     }
 
     /**
-     * Splits v5's single Floating UI placement string: the vendored dropdown takes a side and an
+     * Splits a single Floating UI placement string: the vendored dropdown takes a side and an
      * alignment separately.
      */
     public function dropdownPlacement(string|Closure $placement): static
@@ -112,7 +112,7 @@ final class ActionGroup extends Component
     }
 
     /**
-     * A flag rather than v5's placement value: the vendored dropdown expresses it as collision
+     * A flag rather than a placement value: the vendored dropdown expresses it as collision
      * behaviour.
      */
     public function dropdownAutoPlacement(bool|Closure $condition = true): static
@@ -251,10 +251,10 @@ final class ActionGroup extends Component
     }
 
     /**
-     * v5's `extraAttributes()`, on the group's trigger: the root group's menu button, or a nested
-     * group's submenu trigger. The RAW bag of ADR-0085. A flattened group draws no trigger, so it
-     * refuses the bag. v5's `extraDropdownAttributes()`, the wrapper around trigger and panel, is
-     * refused: the dropdown's root here is renderless, so there is no element to land on.
+     * On the group's trigger: the root group's menu button, or a nested group's submenu trigger. A
+     * RAW bag. A flattened group draws no trigger, so it refuses the bag. Attributes for the wrapper
+     * around trigger and panel are refused: the dropdown's root here is renderless, so there is no
+     * element to land on.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -281,7 +281,7 @@ final class ActionGroup extends Component
         $this->assertButtonGroupHoldsButtons($buttonGroup);
 
         // What draws no trigger and no menu, and the setter to drop to get them back. A button group
-        // says it draws inline, since the method used to keep the menu.
+        // says it draws inline.
         [$subject, $setter] = match (true) {
             $buttonGroup => ['A button group draws its actions inline and has', 'buttonGroup()'],
             ! $hasDropdown => ['A flattened action group draws', 'dropdown(false)'],
@@ -383,8 +383,8 @@ final class ActionGroup extends Component
     }
 
     /**
-     * v5's root dropdown(false) renders the actions inline with no trigger, which has no Oriel
-     * node, so it is refused. Listing the actions without a group renders the same.
+     * A root dropdown(false) would render the actions inline with no trigger, which has no node, so
+     * it is refused. Listing the actions without a group renders the same.
      */
     private function assertFlatteningIsNested(bool $hasDropdown): void
     {
@@ -396,9 +396,9 @@ final class ActionGroup extends Component
     }
 
     /**
-     * v5 draws a button group's entries as buttons (ActionGroup::getActions()), so a nested group
-     * inside one is a menu trigger in the run: there is no menu for a dropdown(false) entry to
-     * flatten into, and a bulk action would turn the group into the selection's bulk menu.
+     * A button group draws its entries as buttons, so a nested group inside one is a menu trigger in
+     * the run: there is no menu for a dropdown(false) entry to flatten into, and a bulk action would
+     * turn the group into the selection's bulk menu.
      */
     private function assertButtonGroupHoldsButtons(bool $buttonGroup): void
     {

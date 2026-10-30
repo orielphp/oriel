@@ -11,10 +11,8 @@ use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\CanPoll;
 
 /**
- * A heading, an optional description and a data blob for Chart.js. A declarative builder rather
- * than v5's class to extend (there is no component lifecycle here), with `chartType()` in place of
- * v5's per-type subclasses, each of which carries `@deprecated Extend ChartWidget instead` and
- * overrides only `getType()`. Unlike v5, the data shape is validated at construction.
+ * A heading, an optional description and a data blob for Chart.js. A declarative builder with
+ * `chartType()` rather than per-type subclasses. The data shape is validated at construction.
  */
 final class Chart extends Component
 {
@@ -22,8 +20,8 @@ final class Chart extends Component
     use CanPoll;
 
     /**
-     * v5's eight, verbatim. `scatter` and `bubble` plot point objects and carry
-     * no labels; the other six plot a value per label.
+     * `scatter` and `bubble` plot point objects and carry no labels; the other six plot a value per
+     * label. All eight are v5's.
      */
     private const array TYPES = ['bar', 'line', 'pie', 'doughnut', 'polarArea', 'radar', 'scatter', 'bubble'];
 
@@ -140,7 +138,7 @@ final class Chart extends Component
         return $this;
     }
 
-    /** v5's empty-state actions are not built: nothing has asked for them. */
+    /** Empty-state actions are not built: nothing has asked for them. */
     public function emptyStateHeading(string|Closure $heading): static
     {
         $this->emptyStateHeading = $heading;
@@ -156,7 +154,7 @@ final class Chart extends Component
         return $this;
     }
 
-    /** No server default (v5 falls back to an outlined X). */
+    /** No server default. */
     public function emptyStateIcon(string|Closure $icon): static
     {
         $this->emptyStateIcon = $icon;
@@ -184,8 +182,7 @@ final class Chart extends Component
     }
 
     /**
-     * Merged over the renderer's defaults. JSON only, unlike v5's RawJs, so the prop cannot carry
-     * executable source.
+     * Merged over the renderer's defaults. JSON only, so the prop cannot carry executable source.
      *
      * @param  array<string, mixed>  $options
      */
@@ -274,8 +271,7 @@ final class Chart extends Component
     }
 
     /**
-     * Past v5: a series that does not line up with its axis draws a plausible picture of the wrong
-     * thing.
+     * A series that does not line up with its axis draws a plausible picture of the wrong thing.
      */
     private function assertData(): void
     {

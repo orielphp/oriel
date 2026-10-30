@@ -26,14 +26,13 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 
 /**
- * v5's FusedGroup: fields drawn as one bordered control under one label and one error message.
- * The members are ordinary fields. The renderer draws them frameless, aggregates their errors
- * into the group's own and names each member from its label, so the node carries no more than a
- * label, the grid and the chrome positions.
+ * Fields drawn as one bordered control under one label and one error message. The members are
+ * ordinary fields. The renderer draws them frameless, aggregates their errors into the group's
+ * own and names each member from its label, so the node carries no more than a label, the grid
+ * and the chrome positions.
  *
- * v5 accepts any component and documents four fields as fusing best; here the members are
- * limited to the controls that draw one bordered box, so a checkbox or a repeater fails when the
- * group is built instead of rendering broken.
+ * The members are limited to the controls that draw one bordered box, so a checkbox or a
+ * repeater fails when the group is built instead of rendering broken.
  */
 final class FusedGroup extends Component implements CanEntangleWithSingularRelationships
 {
@@ -92,7 +91,7 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
         return $this->pushExtraAttributes('fieldWrapper', $attributes, $merge);
     }
 
-    /** v5's sugar over belowContent(): one text under the group, nothing when it resolves blank. */
+    /** Sugar over belowContent(): one text under the group, nothing when it resolves blank. */
     public function helperText(string|Closure|null $text): static
     {
         if ($text === null) {

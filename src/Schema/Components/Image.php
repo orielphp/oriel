@@ -10,8 +10,8 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
- * v5's Image prime; no record, unlike HasImageDisplay. Url and alt are required, as in v5;
- * `alt('')` marks decoration explicitly.
+ * No record, unlike HasImageDisplay. Url and alt are required, as in v5; `alt('')` marks decoration
+ * explicitly.
  */
 final class Image extends Component
 {

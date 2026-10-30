@@ -14,8 +14,8 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
 
 /**
  * One block type a Builder holds, and the `builder-item` node each stored block of that type
- * renders as (v5's Builder\Block also extends the schema Component). The templates carry every
- * type's label and icon, so the picker needs no `blocks` prop.
+ * renders as. The templates carry every type's label and icon, so the picker needs no `blocks`
+ * prop.
  *
  * The name is the stored `type` discriminator: required, and unique within a Builder.
  */
@@ -52,7 +52,7 @@ final class Block extends Component
         return $this->prop('icon', $icon);
     }
 
-    /** v5's per-block maxItems(): greys the type out in the picker; composition enforces it. */
+    /** Greys the type out in the picker; composition enforces it. */
     public function maxItems(int|Closure $count): static
     {
         return $this->prop('maxItems', $count);
@@ -74,7 +74,6 @@ final class Block extends Component
         return is_string($label) && $label !== '' ? $label : Str::headline($this->blockType());
     }
 
-    /** The stored discriminator this block answers to. */
     public function blockType(): string
     {
         $type = $this->propValue('blockType');
@@ -84,8 +83,7 @@ final class Block extends Component
 
     /**
      * A stored block whose type this schema no longer declares: no schema, and its data carried
-     * verbatim so a submit returns it unchanged. v5 hides such a block while still saving it; this
-     * names it.
+     * verbatim so a submit returns it unchanged.
      *
      * @param  array<string, mixed>  $data
      */
@@ -100,7 +98,7 @@ final class Block extends Component
         return $block;
     }
 
-    /** An unlabelled block is titled from its name, v5's kebab-to-title fallback. */
+    /** An unlabelled block is titled from its name, kebab to title, as in v5. */
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();

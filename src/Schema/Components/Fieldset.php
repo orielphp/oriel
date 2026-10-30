@@ -17,8 +17,7 @@ use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
- * v5's Fieldset: a labelled, bordered group with its own grid. The two-column default is the
- * renderer's.
+ * A labelled, bordered group with its own grid. The two-column default is the renderer's.
  */
 final class Fieldset extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {

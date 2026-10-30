@@ -16,9 +16,8 @@ use Oriel\Oriel\Schema\Concerns\InheritsColumns;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
- * v5's Tabs\Tab: a label, its own schema and grid (one column, or the Tabs container's), an icon
- * and a badge. Its node key is derived
- * from the label when unset (v5's key() is a label slug), so it stays stable when a visible()
+ * A label, its own schema and grid (one column, or the Tabs container's), an icon and a badge.
+ * Its node key is derived from the label when unset, so it stays stable when a visible()
  * condition removes another tab.
  */
 final class Tab extends Component implements DefersLoading
@@ -70,7 +69,7 @@ final class Tab extends Component implements DefersLoading
         throw new InvalidArgumentException('hiddenLabel() has no renderer support on a tab: the tab strip\'s label is the tab\'s only accessible name today. Rendering an icon-only tab from this flag needs the renderer to read hiddenLabel, which it does not yet.');
     }
 
-    /** Numbers are cast to string, as v5 does, so the renderer never formats them. */
+    /** Numbers are cast to string, as in v5, so the renderer never formats them. */
     public function badge(string|int|float|Closure $badge): static
     {
         return $this->setBadge('label', $badge);
@@ -88,8 +87,7 @@ final class Tab extends Component implements DefersLoading
     }
 
     /**
-     * A slug of the label, as v5 derives it; an unlabelled tab keeps its authored key. Called by
-     * Tabs.
+     * A slug of the label, as in v5; an unlabelled tab keeps its authored key. Called by Tabs.
      */
     public function defaultKeyFromLabel(): static
     {
