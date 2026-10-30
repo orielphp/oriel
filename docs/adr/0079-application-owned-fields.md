@@ -36,7 +36,7 @@ Second, **"Oriel has ported two" is false.** Mapped element by element against `
 
 ### The hole this closes, verified five ways and re-verified here
 
-`Field` is `abstract` and not final (`src/Schema/Components/Fields/Field.php:24`), so an application can extend it today. `Component::type()` is `abstract protected` (`src/Schema/Component.php:557`) and `toNodeGuarded()` emits its return with no validation at all (`:723`). The colon guard is `final` on the SIBLING branch only (`src/Schema/CustomComponent.php`, whose docblock says final *"so the guard cannot be bypassed"*). And the protocol makes the vendor namespace OPTIONAL (`protocol/oriel-protocol.schema.json:19-22`).
+`Field` is `abstract` and not final (`src/Schema/Components/Fields/Field.php:24`), so an application can extend it today. `Component::type()` is `abstract protected` (`src/Schema/Component.php:563`) and `toNodeGuarded()` emits its return with no validation at all (`:723`). The colon guard is `final` on the SIBLING branch only (`src/Schema/CustomComponent.php`, whose docblock says final *"so the guard cannot be bypassed"*). And the protocol makes the vendor namespace OPTIONAL (`protocol/oriel-protocol.schema.json:19-22`).
 
 So an application field extending `Field` today could return `text-input` and replace the core one silently, and nothing anywhere would refuse it. Not a shipped defect, because nothing documented subclassing `Field` — but the hole is measurable, and documenting the practice without closing it would have shipped one.
 

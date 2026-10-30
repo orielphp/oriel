@@ -8,7 +8,7 @@ The maintainer pushed all three repositories on 2026-10-06 at 10:16 UTC. Local `
 
 | Repository | Pushed head | First CI at the head |
 | --- | --- | --- |
-| core | `6371eb6` | `PHPStan` green (run 37448716551), `Fix PHP code style issues` green (run 37448716276), `run-tests` RED (run 37448716278): `P8.5 - L12.* - prefer-stable` failed on `tests/NestedRelationManagerTest.php:674` "Expected response status code [419] but received 302", the other two legs (`prefer-lowest`, `L13.* prefer-stable`) cancelled by fail-fast, so Laravel 13 has not yet been read at this head |
+| core | `6371eb6` | `PHPStan` green (run 37448716551), `Fix PHP code style issues` green (run 37448716276), `run-tests` RED (run 37448716278): `P8.5 - L12.* - prefer-stable` failed on `tests/NestedRelationManagerTest.php:680` "Expected response status code [419] but received 302", the other two legs (`prefer-lowest`, `L13.* prefer-stable`) cancelled by fail-fast, so Laravel 13 has not yet been read at this head |
 | renderer | `4683806` | `ci` green (run 37448729953) |
 | playground | `de57bea` | `linter` green, `tests` run 37448769781: `tests` green (run 37448769781), Type analysis, Tests (feature and unit) and the Browser tests step all success, the browser step taking 29 minutes 33 seconds (the workflow sets no `timeout-minutes`) |
 
