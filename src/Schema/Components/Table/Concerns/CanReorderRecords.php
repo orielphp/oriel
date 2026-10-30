@@ -48,15 +48,15 @@ trait CanReorderRecords
 
     private ?Closure $modifyReorderTriggerUsing = null;
 
-    /** The idle and reordering icons, in the lucide registry's names. */
+    /** v5's pair, idle and reordering, in the lucide registry's names. */
     private const string REORDER_ICON = 'arrow-up-down';
 
     private const string REORDER_DONE_ICON = 'check';
 
     /**
-     * Positional order, as in v5: the sequence column, whether the reorder is on, then the direction.
-     * The column reaches SQL as an identifier, so it is validated. A Closure condition or direction
-     * resolves at serialization and at each request that reads the reorder.
+     * Positional order, as in v5: the sequence column, whether the reorder is on, then the
+     * direction. The column reaches SQL as an identifier, so it is validated. A Closure condition
+     * or direction resolves at serialization and at each request that reads the reorder.
      */
     public function reorderable(string $column, bool|Closure|string $condition = true, string|Closure|null $direction = null): static
     {
@@ -147,8 +147,9 @@ trait CanReorderRecords
     }
 
     /**
-     * Called once per state with that state's default. The carrier is a ReorderTrigger, not an
-     * Action: the toggle is renderer chrome, and only its label and icon exist to change.
+     * v5's name and closure arguments, called once per state with that state's default. The
+     * carrier is a ReorderTrigger, not an Action: the toggle is renderer chrome, and only its label
+     * and icon exist to change.
      */
     public function reorderRecordsTriggerAction(?Closure $callback): static
     {
@@ -363,6 +364,7 @@ trait CanReorderRecords
         });
     }
 
+    /** v5 asks the same of the same list. */
     private function writesToPivot(string $column): bool
     {
         return $this->reorderPivotQuery !== null && in_array($column, $this->reorderPivotColumns, true);
@@ -494,8 +496,8 @@ trait CanReorderRecords
             $reorder['active'] = true;
         }
 
-        // Icons travel only when an author changed one (the renderer draws the default pair); labels
-        // ride `translations`.
+        // Icons travel only when an author changed one (the renderer draws the default pair);
+        // labels ride `translations`.
         $idle = $this->reorderTrigger(false);
         $active = $this->reorderTrigger(true);
 

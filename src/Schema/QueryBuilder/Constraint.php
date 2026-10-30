@@ -64,8 +64,8 @@ abstract class Constraint
 
     /**
      * Whether this family's name is a relationship path rather than a plain label. Only the
-     * relationship family says yes, so `RelationshipConstraint::make('owner.team')` nests. Nothing
-     * in the rule tree reads a dot: a rule's `type` is an equality-compared key.
+     * relationship family says yes, so `RelationshipConstraint::make('owner.team')` nests as v5's
+     * does. Nothing in the rule tree reads a dot: a rule's `type` is an equality-compared key.
      */
     protected function namesAPath(): bool
     {
@@ -175,9 +175,9 @@ abstract class Constraint
     }
 
     /**
-     * Restricts the operator list to the named operators, in the given order. Oriel's operators have
-     * no author-facing class name, so names keep one vocabulary across PHP, the wire and the URL. An
-     * unknown name throws rather than quietly yielding fewer operators.
+     * Restricts the operator list to the named operators, in the given order. Oriel's operators
+     * have no author-facing class name, so names keep one vocabulary across PHP, the wire and the
+     * URL. An unknown name throws rather than quietly yielding fewer operators.
      *
      * @param  list<string>  $names
      */
@@ -269,8 +269,8 @@ abstract class Constraint
     }
 
     /**
-     * The family's own operators, in registration order, as in v5. buildOperators() appends `isFilled`,
-     * which must not appear here.
+     * The family's own operators, in registration order, as in v5. buildOperators() appends
+     * `isFilled`, which must not appear here.
      *
      * @return list<Operator>
      */
@@ -359,8 +359,8 @@ abstract class Constraint
             return $this->label;
         }
 
-        // Kebab, separators to spaces, first letter up, as in v5. Not Str::headline(), which the filters
-        // use: "created_at" reads "Created at" here and "Created At" through headline.
+        // Kebab, separators to spaces, first letter up, as in v5. Not Str::headline(), which the
+        // filters use: "created_at" reads "Created at" here and "Created At" through headline.
         return Str::of($this->name)->kebab()->replace(['-', '_'], ' ')->ucfirst()->value();
     }
 

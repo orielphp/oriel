@@ -105,9 +105,9 @@ abstract class Column
     public protected(set) ?Closure $sortUsing = null;
 
     /**
-     * The attributes ordering by this column orders by, in the author's written order. Null means the
-     * column's own key. Read by the table's query half, which applies them in REVERSE as v5 does;
-     * never on the wire.
+     * The attributes ordering by this column orders by, in the author's written order. Null means
+     * the column's own key. Read by the table's query half, which applies them in REVERSE as v5
+     * does; never on the wire.
      *
      * @var list<string>|null
      */
@@ -188,11 +188,10 @@ abstract class Column
     }
 
     /**
-     * Marks the column a permitted sort target: the header affordance and the sort whitelist
-     * entry.
+     * Marks the column a permitted sort target: the header affordance and the sort whitelist entry.
      *
-     * A Closure is the condition: it is evaluated with no record, once per read, so it may ask for
-     * the request or the signed-in user but not for `$record`.
+     * A Closure is the condition, as in v5: it is evaluated with no record, once per read, so it
+     * may ask for the request or the signed-in user but not for `$record`.
      *
      * An array names the attributes to order by instead of the column's own key and is applied in
      * REVERSE, as v5 does: `sortable(['last_name', 'first_name'])` orders by `first_name` and then
@@ -200,8 +199,8 @@ abstract class Column
      * table's model, as a `searchable()` target is.
      *
      * `sortUsing:` states what ordering by this column means. The closure receives the resolved
-     * `direction` and returns a SortExpression, and applies wherever the column is ordered by
-     * name, a click or a `defaultSort()`.
+     * `direction` and returns a SortExpression, and applies wherever the column is ordered by name,
+     * a click or a `defaultSort()`.
      *
      *     ->sortable(sortUsing: fn (string $direction): SortExpression =>
      *         SortExpression::column('due_date')
@@ -281,8 +280,8 @@ abstract class Column
     }
 
     /**
-     * Marks the column part of the table's search: the affordance and the search whitelist entry, with
-     * v5's signature and defaults.
+     * Marks the column part of the table's search: the affordance and the search whitelist entry,
+     * with v5's signature and defaults.
      *
      * A bool `$condition` toggles search, global by default. An array or string sets the column's
      * own search targets instead of its key (attribute names, dot paths or closures, OR'd); a bare
@@ -409,8 +408,8 @@ abstract class Column
     }
 
     /**
-     * Lets the reader hide or show the column from the column manager, as in v5: the second argument
-     * sets whether it starts hidden. Omitted from the wire when false.
+     * Lets the reader hide or show the column from the column manager, as in v5: the second
+     * argument sets whether it starts hidden. Omitted from the wire when false.
      */
     public function toggleable(bool|Closure $condition = true, bool|Closure $isToggledHiddenByDefault = false): static
     {
@@ -458,7 +457,8 @@ abstract class Column
      * the other is the author saying this table has no such column on this request.
      *
      * Resolved once per request with no record, since a column is declared once for the whole
-     * table; a per-record condition is a different capability.
+     * table; a per-record condition is a different capability, and v5 does not offer it here
+     * either.
      */
     public function hidden(bool|Closure $condition = true): static
     {
@@ -521,9 +521,9 @@ abstract class Column
     }
 
     /**
-     * Lets the heading wrap. v5's headings are `whitespace-nowrap` by default and this is the opt-out,
-     * so the flag rides the wire only when set. Separate from `wrap()`, the cell's own opt-out, as in
-     * v5.
+     * Lets the heading wrap. v5's headings are `whitespace-nowrap` by default and this is the
+     * opt-out, so the flag rides the wire only when set. Separate from `wrap()`, the cell's own
+     * opt-out, as in v5.
      */
     public function wrapHeader(bool|Closure $condition = true): static
     {
@@ -533,8 +533,9 @@ abstract class Column
     }
 
     /**
-     * A hover tooltip on the column heading, beside the cell `tooltip()`: one explains the value, the
-     * other the column. A heading has no record, so a Closure here resolves once at serialization.
+     * A hover tooltip on the column heading, beside the cell `tooltip()`: one explains the value,
+     * the other the column. A heading has no record, so a Closure here resolves once at
+     * serialization.
      */
     public function headerTooltip(string|Closure|null $tooltip): static
     {
@@ -544,10 +545,10 @@ abstract class Column
     }
 
     /**
-     * Stops the cell being clickable: it removes both the column's own url() or action() wrapper and
-     * the table's recordUrl() row anchor, as v5's row template does. That is why it disqualifies the
-     * column in isRecordLinkEligible() rather than being a renderer-only flag: the eligible set is
-     * decided on the server, where the declared shape is known.
+     * Stops the cell being clickable: it removes both the column's own url() or action() wrapper
+     * and the table's recordUrl() row anchor, as v5's row template does. That is why it
+     * disqualifies the column in isRecordLinkEligible() rather than being a renderer-only flag: the
+     * eligible set is decided on the server, where the declared shape is known.
      */
     public function disabledClick(bool|Closure $condition = true): static
     {
@@ -599,7 +600,7 @@ abstract class Column
 
     /**
      * On the column's body cell. Raw like the header bag. A closure resolves once when the table
-     * serializes and cannot read a record.
+     * serializes and cannot read a record, where v5 evaluates it per row.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */

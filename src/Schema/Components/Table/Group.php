@@ -22,7 +22,8 @@ use Oriel\Oriel\Schema\Support\DateDisplayFormat;
  *
  * Group order is an ordinary SortExpression and the base query is the escape hatch, so there is
  * no order closure; per-group summaries and group selection are built without author closures,
- * so there are no query closures.
+ * so there are no query closures. `getDescriptionUsing()` is not ported either: v5 marks it
+ * `@deprecated` in favour of getDescriptionFromRecordUsing().
  */
 final class Group
 {

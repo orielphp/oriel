@@ -20,10 +20,10 @@ use Oriel\Oriel\Schema\Filters\Concerns\HasIndicators;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * The shared filter base. Like a column, a filter is not a node: it serializes into the table
- * node's `filters` array through toArray(), and the table's HasFilters concern drives its request
- * resolution (parseValue and defaultValue feed the whitelisted applied set) and its query
- * application (apply).
+ * The shared filter base, under v5's BaseFilter name. Like a column, a filter is not a node: it
+ * serializes into the table node's `filters` array through toArray(), and the table's
+ * HasFilters concern drives its request resolution (parseValue and defaultValue feed the
+ * whitelisted applied set) and its query application (apply).
  */
 abstract class BaseFilter
 {
@@ -266,9 +266,9 @@ abstract class BaseFilter
     }
 
     /**
-     * The per-type whitelist over the field-keyed slice. Each type owns the field names it reads:
-     * `isActive` for the base filter, `value` for a ternary or single select, `values` for a
-     * multiple one.
+     * The per-type whitelist over the field-keyed slice. Each type owns the field names it reads,
+     * v5's own: `isActive` for the base filter, `value` for a ternary or single select, `values`
+     * for a multiple one.
      *
      * @param  array<array-key, mixed>  $raw
      */

@@ -21,12 +21,12 @@ use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
- * A type select plus a key select for a polymorphic relation. It is a fieldset wrapping two
- * ordinary Selects, so it adds no node type. The key select's `options(fn (Get $get))`
- * re-resolves on the server whenever the type changes, through the reactive round trip. The
- * columns follow Laravel's naming convention (`assignable_type`, `assignable_id`) rather than
- * reading a live relation, so the field works outside resource pages; columnNames() overrides
- * them.
+ * A type select plus a key select for a polymorphic relation. Like v5's, it is a fieldset
+ * wrapping two ordinary Selects, so it adds no node type. The key select's
+ * `options(fn (Get $get))` re-resolves on the server whenever the type changes, through the
+ * reactive round trip. The columns follow Laravel's naming convention (`assignable_type`,
+ * `assignable_id`) rather than reading a live relation, so the field works outside resource
+ * pages; columnNames() overrides them.
  *
  * A type that reads its model is searched through the options route when the picker is
  * searchable. The url carries the type selector's state as `type`, and the search resolves it
@@ -132,7 +132,9 @@ final class MorphToSelect extends Component
         return $this->rebuild();
     }
 
-    /** Defaults to 50, as in v5: the cap on a type's search, and on its list when not searchable. */
+    /**
+     * Defaults to 50, as in v5: the cap on a type's search, and on its list when not searchable.
+     */
     public function optionsLimit(int|Closure $limit): static
     {
         $this->optionsLimit = $limit;
@@ -141,8 +143,8 @@ final class MorphToSelect extends Component
     }
 
     /**
-     * Receives the type half as `select`, or as `toggleButtons` under typeSelectToggleButtons(), and
-     * returns it. Evaluated once, when the halves are built, with no form state.
+     * Receives the type half as `select`, or as `toggleButtons` under typeSelectToggleButtons(),
+     * and returns it. Evaluated once, when the halves are built, with no form state.
      */
     public function modifyTypeSelectUsing(?Closure $callback): static
     {

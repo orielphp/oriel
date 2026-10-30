@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Search;
 
 /**
- * One global search hit, including its `actions`. The actions are descriptors rather than
- * `Action` nodes; see GlobalSearchResultAction for why.
+ * One global search hit, v5's value object including its `actions` member. The actions are
+ * descriptors rather than `Action` nodes; see GlobalSearchResultAction for why.
  */
 final readonly class GlobalSearchResult
 {

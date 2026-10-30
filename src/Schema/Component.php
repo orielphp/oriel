@@ -505,8 +505,9 @@ abstract class Component
     }
 
     /**
-     * Shows this component only for the given operations, hiding it for the rest. Accepts the enum,
-     * its string value, or a list mixing both.
+     * Shows this component only for the given operations, hiding it for the rest. v5's signature:
+     * accepts the enum, its string value, or a list mixing both, since v5 unwraps `Operation` and
+     * compares strings.
      *
      * A closure rather than a resolved boolean, so the answer is computed when the operation is
      * known: a resource builds one form() for both its create and edit page, so a value baked in
@@ -803,7 +804,8 @@ abstract class Component
     protected function writeItemState(int $index, string $path, mixed $value): void {}
 
     /**
-     * Every closure a component evaluates gets its bag; a caller's own named values win.
+     * Every closure a component evaluates gets its bag, as v5 injects its utilities into every one;
+     * a caller's own named values win.
      *
      * @param  array<string, mixed>  $named
      */
@@ -841,8 +843,8 @@ abstract class Component
     }
 
     /**
-     * `$state` and `$rawState`: the state of the container this component sits in, as in v5, while the
-     * form's state is known. Empty otherwise, so a closure asking for them is refused by name.
+     * `$state` and `$rawState`: the state of the container this component sits in, as in v5, while
+     * the form's state is known. Empty otherwise, so a closure asking for them is refused by name.
      *
      * @return array<string, mixed>
      */
@@ -911,9 +913,9 @@ abstract class Component
 
     /**
      * The path an unnamed component inside a container bound to a relation resolves a relative
-     * `$get()` against: the relation. A field needs none, since its name carries the relation; a
-     * text or layout inside the container would otherwise read the form's root. Set by the
-     * container's walk, never by an author.
+     * `$get()` against: the relation, as v5's container `statePath` scopes every child. A field
+     * needs none, since its name carries the relation; a text or layout inside the container would
+     * otherwise read the form's root. Set by the container's walk, never by an author.
      */
     protected function resolveRelativeTo(?string $path): void
     {

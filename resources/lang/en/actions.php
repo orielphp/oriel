@@ -15,8 +15,8 @@ return [
     'delete' => 'Delete',
     'replicate' => 'Replicate',
     'delete_selected' => 'Delete selected',
-    // A nested action's request judged its parent invalid; the errors are painted on the parent's own
-    // fields behind it.
+    // A nested action's request judged its parent invalid; the errors are painted on the parent's
+    // own fields behind it.
     'parent_needs_attention' => 'The form behind this one needs attention.',
     'parent_chain_malformed' => 'This request described its open forms in a shape that could not be read.',
     // An item action's request did not name one of its field's rows.

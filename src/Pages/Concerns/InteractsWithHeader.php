@@ -14,12 +14,12 @@ use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
 
 /**
- * The page header and its two widget bands, for any Page that opts in by returning
- * `withHeader($body)` from content(), as the resource pages do.
+ * The page header and its two widget bands, under v5's names, for any Page that opts in by
+ * returning `withHeader($body)` from content(), as the resource pages do.
  *
- * The header row is heading and subheading as one group with the actions beside them, stacked
- * below `sm`. It degrades to what it holds, so a page with no actions and no subheading emits a
- * bare Heading.
+ * The header row is v5's: heading and subheading as one group with the actions beside them,
+ * stacked below `sm`. It degrades to what it holds, so a page with no actions and no subheading
+ * emits a bare Heading.
  *
  * Hooks rather than `$heading` and `$subheading` properties: a class cannot redeclare a property
  * its own trait declares with another default.

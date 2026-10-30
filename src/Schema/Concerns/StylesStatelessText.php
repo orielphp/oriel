@@ -14,7 +14,7 @@ use Oriel\Oriel\Schema\Enums\IconSize;
 use Oriel\Oriel\Schema\Enums\TextSize;
 
 /**
- * The type tuners on a stateless text node.
+ * The type tuners on a stateless text node, completing v5's `Text`.
  *
  * Not `Display\StylesDisplayText` plus `Display\HasTextIcon`: those are record-shaped, with
  * per-record closures and table cell decorations, and a stateless Text has no record or cell. What

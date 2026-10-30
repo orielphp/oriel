@@ -55,8 +55,8 @@ trait HasContentGrid
     }
 
     /**
-     * The grid draws on the record list of columns-layout mode and nowhere else; refused on a headed
-     * table, as striped() is in layout mode.
+     * The grid draws on the record list of columns-layout mode and nowhere else; refused on a
+     * headed table, as striped() is in layout mode.
      */
     private function guardContentGrid(): void
     {

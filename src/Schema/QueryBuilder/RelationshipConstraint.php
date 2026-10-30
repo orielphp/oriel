@@ -16,8 +16,8 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
- * A relation rather than a column, and questions about one: how many related rows there are,
- * whether there are any, and whether a particular record is among them.
+ * A relation rather than a column, and v5's questions about one: how many related rows there
+ * are, whether there are any, and whether a particular record is among them.
  *
  * The name is the relationship path, dots included. Wrapping a dotted attribute in
  * `whereHas($relationship, ...)` while the operator's own `apply()` opens a second `whereHas`
@@ -79,8 +79,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * A to-many relation. It makes the count operators meaningful, so all three are gated on it, as in
-     * v5, and a to-one relation offers only "is empty" and the record picker.
+     * A to-many relation. It makes the count operators meaningful, so all three are gated on it, as
+     * in v5, and a to-one relation offers only "is empty" and the record picker.
      */
     public function multiple(bool $condition = true): static
     {
@@ -131,10 +131,10 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * How many records the picker offers (v5's default is 50). A display bound, not the boundary's: a
-     * key past it that is genuinely in scope is still accepted, since otherwise what a request may name
-     * would depend on how many rows serialized. That is why the key check is a query rather than a
-     * membership test against these options.
+     * How many records the picker offers (v5's default is 50). A display bound, not the boundary's:
+     * a key past it that is genuinely in scope is still accepted, since otherwise what a request
+     * may name would depend on how many rows serialized. That is why the key check is a query
+     * rather than a membership test against these options.
      */
     public function optionsLimit(int $limit): static
     {
@@ -148,9 +148,10 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * The picker fetches as the reader types, so records past optionsLimit() are reachable. Searched
-     * through the shared OptionSearch compiler on the title attribute, inside
-     * modifyOptionsQueryUsing(). Without preload() nothing is listed until the reader types, as in v5.
+     * The picker fetches as the reader types, so records past optionsLimit() are reachable.
+     * Searched through the shared OptionSearch compiler on the title attribute, inside
+     * modifyOptionsQueryUsing(). Without preload() nothing is listed until the reader types, as in
+     * v5.
      */
     public function searchable(bool $condition = true): static
     {
@@ -360,9 +361,9 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * The three count operators and "is empty", plus the opt-in picker, each behind its own gate, as in
-     * v5. `isFilled` cannot be among them: a relation is empty, not null, which is what `isEmpty` is
-     * for.
+     * The three count operators and "is empty", plus the opt-in picker, each behind its own gate,
+     * as in v5. `isFilled` cannot be among them: a relation is empty, not null, which is what
+     * `isEmpty` is for.
      */
     protected function defaultOperators(): array
     {
@@ -399,8 +400,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * `has($path, <comparison>, $count)` for all three count operators, compiling to a correlated
-     * `exists` subquery with its own count predicate.
+     * `has($path, <comparison>, $count)`, v5's shape for all three count operators, compiling to a
+     * correlated `exists` subquery with its own count predicate.
      */
     private function count(string $name, string $labelKey, string $direct, string $inverted): Operator
     {
@@ -436,10 +437,10 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * `whereHas($path, fn ($related) => $related->whereKey($value))`, the inverse being
-     * `whereDoesntHave`, which reads "is not related to" rather than "is related to something else".
-     * The keys reaching `whereKey()` were resolved against the scoped query by the boundary, so this
-     * is the one operator whose settings a database round trip validated.
+     * `whereHas($path, fn ($related) => $related->whereKey($value))`, v5's compilation, the inverse
+     * being `whereDoesntHave`, which reads "is not related to" rather than "is related to something
+     * else". The keys reaching `whereKey()` were resolved against the scoped query by the boundary,
+     * so this is the one operator whose settings a database round trip validated.
      */
     private function isRelatedTo(): Operator
     {

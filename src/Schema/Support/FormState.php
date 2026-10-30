@@ -35,7 +35,7 @@ final class FormState
     private array $written = [];
 
     /**
-     * Guards against a hook re-running on state it has already seen, keyed by
+     * v5's guard against a hook re-running on state it has already seen, ported as-is, keyed by
      * `spl_object_id($callback) . md5(json_encode($state))`. A cascade is opt-in, so this bounds one
      * an author asked for, where two hooks setting each other would otherwise recurse until the stack
      * ran out.
@@ -173,8 +173,8 @@ final class FormState
 
     /**
      * True the first time this callback is asked about for the current state and false after, so a
-     * cascade converges. The state hash is part of the key, as in v5: the same hook should run again
-     * once the values it reads have moved.
+     * cascade converges. The state hash is part of the key, as in v5: the same hook should run
+     * again once the values it reads have moved.
      */
     public function shouldRun(Closure $callback): bool
     {

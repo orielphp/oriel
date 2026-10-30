@@ -156,8 +156,9 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * The number sits inside the label, as in v5, so blockLabels(false) hides it too. Every per-block
-     * control's accessible name carries the position, so a block stays nameable without it.
+     * The number sits inside the label, as in v5, so blockLabels(false) hides it too. Every
+     * per-block control's accessible name carries the position, so a block stays nameable without
+     * it.
      */
     public function blockNumbers(bool|Closure $condition = true): static
     {
@@ -196,7 +197,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * A bare integer is stored as its `lg` entry. The menu width derives from the count unless
+     * v5 stores a bare integer as its `lg` entry. The menu width derives from the count unless
      * blockPickerWidth() sets one, as in v5.
      *
      * @param  int|array<string, int|null>|Closure  $columns

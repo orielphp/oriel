@@ -34,8 +34,8 @@ final class DownloadExport
         if (is_object($policy) && method_exists($policy, 'view')) {
             Gate::forUser($user)->authorize('view', $model);
         } else {
-            // is() compares the owner's model and table as well as its key, so another guard's user holding
-            // the same id is not the owner.
+            // is() compares the owner's model and table as well as its key, so another guard's user
+            // holding the same id is not the owner.
             abort_unless($user instanceof Model && $model->user()->is($user), 403);
         }
 

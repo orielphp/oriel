@@ -15,10 +15,10 @@ use Oriel\Oriel\Search\GlobalSearchResult;
 use Oriel\Oriel\Search\GlobalSearchResultAction;
 
 /**
- * The per-Resource global search surface. A resource participates when
+ * The per-Resource global search surface, under v5's names. A resource participates when
  * `getGloballySearchableAttributes()` returns something. That defaults to the resource's record
  * title attribute, as in v5, so a resource with neither declares nothing and stays out;
- * `$isGloballySearchable` is the explicit off switch.
+ * `$isGloballySearchable` is the explicit off switch, as in v5.
  *
  * @phpstan-require-extends \Oriel\Oriel\Resources\Resource
  */
@@ -31,8 +31,8 @@ trait HasGlobalSearch
     protected static ?int $globalSearchSort = null;
 
     /**
-     * Whether the search folds case. Null follows v5's default, folding on PostgreSQL, whose LIKE is
-     * case sensitive, and not elsewhere.
+     * Whether the search folds case. Null follows v5's default, folding on PostgreSQL, whose LIKE
+     * is case sensitive, and not elsewhere.
      */
     protected static ?bool $isGlobalSearchForcedCaseInsensitive = null;
 
@@ -42,8 +42,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * The attributes `?search=` runs against. Dot notation crosses one relationship (`author.name`, as
-     * in v5) and is resolved through the same whereHas form.
+     * The attributes `?search=` runs against. Dot notation crosses one relationship (`author.name`,
+     * as in v5) and is resolved through the same whereHas form.
      *
      * @return list<string>
      */
@@ -129,8 +129,9 @@ trait HasGlobalSearch
     }
 
     /**
-     * The actions drawn beside one result. Declaring any turns the popup's result rows into a grid a
-     * reader can walk; a resource declaring none serializes without the key.
+     * The actions drawn beside one result, under v5's name and signature. Declaring any turns the
+     * popup's result rows into a grid a reader can walk; a resource declaring none serializes
+     * without the key.
      *
      * @return list<GlobalSearchResultAction>
      */
@@ -190,8 +191,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * One AND-ed group per word, every searchable attribute OR-ed within it: the table search's
-     * shape, so the splitting reuses the table's rule.
+     * One AND-ed group per word, every searchable attribute OR-ed within it: v5's shape and the
+     * table search's, so the splitting reuses the table's rule.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -237,8 +238,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * Reused from the table's search so a table and the palette cannot disagree about what two
-     * words mean. A quoted phrase is not supported.
+     * v5 splits global search terms too, by default. Reused from the table's search so a table and
+     * the palette cannot disagree about what two words mean. A quoted phrase is not supported.
      *
      * @return list<string>
      */

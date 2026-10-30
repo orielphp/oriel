@@ -189,8 +189,8 @@ abstract class Importer
 
     /**
      * The query the default resolveRecord() searches, as the exporter's hook narrows what it
-     * exports. The default is the whole model, as in v5: a row naming any key updates that record, so
-     * an importer that may only touch some records returns its scope here.
+     * exports. The default is the whole model, as in v5: a row naming any key updates that record,
+     * so an importer that may only touch some records returns its scope here.
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>

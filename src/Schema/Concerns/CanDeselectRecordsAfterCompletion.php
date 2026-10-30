@@ -7,12 +7,12 @@ namespace Oriel\Oriel\Schema\Concerns;
 use InvalidArgumentException;
 
 /**
- * Clears the selection once the action has run, the opt-in inverse of persisting it. Defaults to
- * false, as in v5.
+ * Clears the selection once the action has run, the opt-in inverse of persisting it. v5 spells
+ * it the same way and defaults it to false too.
  *
  * Oriel clears in Inertia's `onSuccess` only, so a validation failure or a 500 leaves the
- * selection for a retry, which matters more in a stateless model where a resubmit would otherwise
- * post an empty set.
+ * selection for a retry, which matters more in a stateless model where a resubmit would
+ * otherwise post an empty set.
  */
 trait CanDeselectRecordsAfterCompletion
 {

@@ -9,11 +9,13 @@ use InvalidArgumentException;
 
 /**
  * A refresh cadence for a node whose value goes stale on its own, shared by Stat and Chart. The
- * cadence rides the node, as in v5, and the client resolves it against the region the node sits in.
+ * cadence rides the node, as in v5, and the client resolves it against the region the node sits
+ * in.
  *
- * Off by default, so no widget polls unless told to, a cost the author did not ask for. A floor:
- * anything under a second is refused, since a tiny interval turns the page into a load generator
- * against its own application.
+ * Two deliberate divergences. Off by default, where v5's `$pollingInterval` is `'5s'`, so no
+ * widget polls unless told to, a cost the author did not ask for. A floor: anything under a
+ * second is refused, since a tiny interval turns the page into a load generator against its own
+ * application.
  *
  * The PHP surface takes v5's duration string (`'10s'`, `'750ms'`); the wire carries integer
  * milliseconds, so the renderer never parses a duration dialect.

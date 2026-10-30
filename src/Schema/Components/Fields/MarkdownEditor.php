@@ -31,7 +31,7 @@ final class MarkdownEditor extends TextField
     use InteractsWithToolbarButtons;
 
     /**
-     * The thirteen toolbar names. An unknown name is refused rather than dropped.
+     * v5's thirteen toolbar names. An unknown name is refused rather than dropped.
      *
      * @var list<string>
      */
@@ -48,7 +48,7 @@ final class MarkdownEditor extends TextField
         return 'markdown-editor';
     }
 
-    /** A CSS length, since the surface is not a bare textarea. */
+    /** v5's name and default. A CSS length, since the surface is not a bare textarea. */
     public function minHeight(string|Closure $height): static
     {
         return $this->propUnlessResolved('minHeight', $height, '11.25rem');
@@ -144,7 +144,7 @@ final class MarkdownEditor extends TextField
     }
 
     /**
-     * Five default groups, with `attachFiles` only when attachments are on.
+     * v5's five default groups, with `attachFiles` only when attachments are on.
      *
      * @return list<list<string>>
      */

@@ -314,9 +314,9 @@ class Action extends Component
     }
 
     /**
-     * A row action whose url() closure reads `$record`: its table resolves it for each row onto the
-     * row's `_actionUrls`, by this action's key, and the node carries no url. A `{key}` template
-     * stays one string the renderer fills.
+     * A row action whose url() closure reads `$record`, as v5's url(Closure) does: its table
+     * resolves it for each row onto the row's `_actionUrls`, by this action's key, and the node
+     * carries no url. A `{key}` template stays one string the renderer fills.
      *
      * @internal
      */
@@ -784,8 +784,8 @@ class Action extends Component
     {
         $this->placeholderScope = $scope;
         $this->drawnInModal = $opener !== null;
-        // What the opener's modal lends: a nested action gets its parent's record unless it holds one;
-        // null is the row.
+        // What the opener's modal lends, as v5 hands a nested action its parent's record unless it
+        // holds one; null is the row.
         $this->openerRecord = $opener?->lentRecord();
         $this->opener = $opener;
         $this->pathAsksRecord = $pathAsksRecord;

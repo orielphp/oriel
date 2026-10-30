@@ -66,9 +66,9 @@ trait HasArguments
     }
 
     /**
-     * What the handler receives as `$arguments`: the arguments this action's request carries, opened
-     * against the request this action makes, so the handler builds the action as the page builds it,
-     * as it names a parent through MountedAction. Empty when the request carries none.
+     * What the handler receives as `$arguments`: the arguments this action's request carries,
+     * opened against the request this action makes, so the handler builds the action as the page
+     * builds it, as it names a parent through MountedAction. Empty when the request carries none.
      *
      * @return array<string, mixed>
      *

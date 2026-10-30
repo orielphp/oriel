@@ -25,7 +25,7 @@ use ReflectionNamedType;
  */
 trait EvaluatesClosures
 {
-    /** The base types a held value is also handed to, beside its own class. */
+    /** The base types v5 hands a held value to, beside its own class. */
     private const array BASE_TYPED_INJECTIONS = [Model::class, Builder::class, EloquentCollection::class, Collection::class];
 
     /**
@@ -83,7 +83,7 @@ trait EvaluatesClosures
                     continue;
                 }
 
-                // A record the bag does not hold is no record: a fresh model is never built.
+                // A record the bag does not hold is no record: v5 never builds a fresh model.
                 if ((class_exists($className) || interface_exists($className) || app()->bound($className)) && (! is_a($className, Model::class, true) || app()->bound($className))) {
                     $arguments[] = app()->make($className);
 

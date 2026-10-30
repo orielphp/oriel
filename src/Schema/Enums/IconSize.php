@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Enums;
 
 /**
- * The sizes an icon-shaped surface may carry, six cases.
+ * The sizes an icon-shaped surface may carry, the six cases of v5's `IconSize`.
  *
- * Three size vocabularies exist: `TextSize` (four cases, display), `Size` (five, actions) and
- * this (six, adding `2xl`). `IconColumn` and `IconEntry` are typed on this enum.
+ * v5 has three size vocabularies and Oriel mirrors all three: `TextSize` (four cases, display),
+ * `Size` (five, actions) and this (six, adding `2xl`). v5 types `IconColumn` and `IconEntry` on
+ * this enum.
  *
  * An unrecognised string is refused, because the renderer compiles sizes to Tailwind class
  * literals and an arbitrary string would match no class. The refusal names the value and the six

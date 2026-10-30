@@ -108,7 +108,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * The name defaults to the field's; the title attribute may be omitted when
+     * v5's signature. The name defaults to the field's; the title attribute may be omitted when
      * getOptionLabelFromRecordUsing() labels the record.
      */
     public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null): static
@@ -123,8 +123,8 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * A class with a static `configure(Table $table): Table`, often the resource's own table class
-     * so the list and the picker share one declaration.
+     * A class with a static `configure(Table $table): Table`, v5's contract, often the resource's
+     * own table class so the list and the picker share one declaration.
      */
     public function tableConfiguration(string|Closure $tableConfiguration): static
     {
@@ -308,7 +308,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             ->modalCancelActionLabel($this->chrome('actions.confirm_cancel'));
     }
 
-    /** The picker's table: the configuration applied, then the picker's own overrides. */
+    /** The picker's table: the configuration applied, then v5's TableSelect overrides. */
     public function getTable(): Table
     {
         if ($this->table !== null) {

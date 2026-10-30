@@ -14,7 +14,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /**
  * A numeric column and v5's three comparisons, in v5's order: is minimum, is maximum, equals.
- * `isMin` is `>=` and inverts to `<`, `isMax` is `<=` and inverts to `>`.
+ * The names are v5's: `isMin` is `>=` and inverts to `<`, `isMax` is `<=` and inverts to `>`.
  *
  * A dotted attribute makes this constraint ask about related rows: `attribute('tasks.estimate')`
  * reads the `estimate` column of the `tasks` relation, and every comparison grows an `aggregate`
@@ -48,7 +48,7 @@ final class NumberConstraint extends Constraint
     }
 
     /**
-     * Accepts a dotted `relation.column`, which the base refuses for every other family. One
+     * Accepts v5's dotted `relation.column`, which the base refuses for every other family. One
      * relation segment only; see the class docblock.
      */
     public function attribute(string $column): static
@@ -190,8 +190,8 @@ final class NumberConstraint extends Constraint
                 $aggregate = $settings['aggregate'];
                 assert($aggregate instanceof Aggregate);
 
-                // Any: at least one related row satisfies the comparison, a `whereHas` over the related column
-                // rather than a sub-select over all of them.
+                // v5's blank aggregate, named: at least one related row satisfies the comparison, a
+                // `whereHas` over the related column rather than a sub-select over all of them.
                 if ($aggregate === Aggregate::Any) {
                     return $query->whereHas(
                         $constraint->relationshipPath(),

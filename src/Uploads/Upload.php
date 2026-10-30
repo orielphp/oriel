@@ -36,7 +36,7 @@ final class Upload
 
     private const KIND_RETAINED = 'r';
 
-    /** The two visibilities a descriptor's URL can be built for. */
+    /** The two visibilities a descriptor's URL can be built for, v5's vocabulary. */
     public const VISIBILITY_PUBLIC = 'public';
 
     public const VISIBILITY_PRIVATE = 'private';

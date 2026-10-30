@@ -42,9 +42,9 @@ trait CanSaveToRelationship
     private ?Closure $modifyRelationshipQueryUsing = null;
 
     /**
-     * Only the name is checked here: that the relation exists and is HasOneOrMany is checked on
-     * the first call with a parent, since the builder never owns a record. The name defaults to
-     * the field's, as in v5. modifyQueryUsing scopes the fill, the claim check and the delete alike, so
+     * Only the name is checked here: that the relation exists and is HasOneOrMany is checked on the
+     * first call with a parent, since the builder never owns a record. The name defaults to the
+     * field's, as in v5. modifyQueryUsing scopes the fill, the claim check and the delete alike, so
      * the save never deletes a record the form was not shown.
      */
     public function relationship(string|Closure|null $name = null, ?Closure $modifyQueryUsing = null): static

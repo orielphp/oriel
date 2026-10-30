@@ -51,6 +51,7 @@ final class RichContentFaker extends ContentFaker
         return app(self::class, ['faker' => $faker, 'field' => $field]);
     }
 
+    /** v5's `attribute()`, renamed: Oriel reads the field, not a model attribute. */
     public function field(?RichEditor $field): static
     {
         $this->field = $field;
@@ -238,9 +239,9 @@ final class RichContentFaker extends ContentFaker
     }
 
     /**
-     * The id is `FileAttachmentId::encode()`, the same call `saveUploadedFileAttachment()` makes, so
-     * it decodes and re-signs like a real upload's rather than being an arbitrary string no render
-     * pass could ever resolve.
+     * The id is `FileAttachmentId::encode()`, the same call `saveUploadedFileAttachment()` makes,
+     * so it decodes and re-signs like a real upload's rather than being an arbitrary string no
+     * render pass could ever resolve.
      */
     public function fileAttachment(string $disk, string $path, string $visibility = 'public', ?string $url = null, ?string $alt = null): static
     {

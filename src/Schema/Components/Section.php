@@ -66,9 +66,9 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * Declares the deferral, and keys the section from its heading when it has no key() of its own, as
-     * in v5, since the renderer asks for the content by that key and so it has to reach the wire. An
-     * explicit key() always wins, and a closure heading derives nothing.
+     * Declares the deferral, and keys the section from its heading when it has no key() of its own,
+     * as in v5, since the renderer asks for the content by that key and so it has to reach the
+     * wire. An explicit key() always wins, and a closure heading derives nothing.
      */
     public function deferLoading(bool|Closure $condition = true): static
     {
@@ -167,8 +167,8 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * The flex alignment vocabulary, with Justify folded onto Between for this row, as in v5. Read at
-     * serialization, so it may come before or after footerActions().
+     * The flex alignment vocabulary, with Justify folded onto Between for this row, as in v5. Read
+     * at serialization, so it may come before or after footerActions().
      */
     public function footerActionsAlignment(Alignment|string|Closure|null $alignment): static
     {

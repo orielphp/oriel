@@ -123,8 +123,8 @@ class Export extends Model
     }
 
     /**
-     * Nothing is pruned until `oriel.exports.retention_days` names an age; `model:prune --model=`
-     * then deletes the older ones.
+     * Nothing is pruned until `oriel.exports.retention_days` names an age, as v5 keeps every
+     * export; `model:prune --model=` then deletes the older ones.
      *
      * @return Builder<static>
      */

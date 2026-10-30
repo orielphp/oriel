@@ -83,21 +83,21 @@ final readonly class ReactiveContext
 
     /**
      * The named bag {@see EvaluatesClosures::evaluate()} resolves against. `get` and `set` also
-     * resolve by type, so `fn (Get $get)` and `fn ($get)` both work.
+     * resolve by type, so `fn (Get $get)` and `fn ($get)` both work, as in v5.
      *
      * `record` is the form's record, a relation container's related record inside it, or null,
      * never the container's empty instance of a typed model.
      *
      * `operation` injects the string, not the enum, as v5 does. The key is always present, so
      * `?string $operation` on a form with no operation resolves to null, where an enum-typed
-     * parameter falling through to the container would try to instantiate an enum. `context` is the
-     * other name for it.
+     * parameter falling through to the container would try to instantiate an enum. `context` is
+     * v5's other name for it.
      *
-     * `model` is the record's class, or the form's model when it has none.
+     * `model` is v5's class string: the record's class, or the form's model when it has none.
      *
-     * `parentAction` and `mountedActions` are the nearest parent, null at a root action, and the
-     * chain, root first, the current action last. Only a nested modal's re-evaluation carries them,
-     * so a first paint sees null and an empty chain.
+     * `parentAction` and `mountedActions` are v5's: the nearest parent, null at a root action, and
+     * the chain, root first, the current action last. Only a nested modal's re-evaluation carries
+     * them, so a first paint sees null and an empty chain.
      *
      * @return array<string, mixed>
      */

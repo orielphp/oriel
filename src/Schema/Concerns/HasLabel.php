@@ -18,8 +18,8 @@ trait HasLabel
     }
 
     /**
-     * Hides the label visually, keeping it on the wire as the accessible name. Omitted from the wire
-     * until set.
+     * Hides the label visually, keeping it on the wire as the accessible name, v5's name and
+     * semantics. Omitted from the wire until set.
      *
      * A table column does not get this: a headerless table is columns-layout mode's answer to a
      * redundant heading, not a per-column label flag.

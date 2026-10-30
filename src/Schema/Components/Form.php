@@ -236,8 +236,8 @@ final class Form extends Component
     }
 
     /**
-     * Once per relation: the first visible container naming it decides, as in v5, and only the fields
-     * containers draw are written. A relationship repeater saves from its validated rows,
+     * Once per relation: the first visible container naming it decides, as in v5, and only the
+     * fields containers draw are written. A relationship repeater saves from its validated rows,
      * claims checked first. Call after saving the parent; a BelongsTo saves the parent again once
      * it points at its record.
      *

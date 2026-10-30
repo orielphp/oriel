@@ -44,8 +44,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * A CSV upload, a select per importer column over the file's headers (started on a guess), and a
- * queued batch of chunk jobs whose refused rows the uploader downloads.
+ * A CSV upload, a select per importer column over the file's headers (started on v5's guesses),
+ * and a queued batch of chunk jobs whose refused rows the uploader downloads.
  *
  * It answers three routes under one base url, its action(): the submit, `/upload` for the file and
  * `/example` for the example file. A resource registers all three for its list table; an
@@ -57,7 +57,7 @@ class ImportAction extends Action
 {
     public const string KEY = 'import';
 
-    /** The upload's pre-flight filter; the endpoint's own rules decide. */
+    /** v5's accepted types, the upload's pre-flight filter; the endpoint's own rules decide. */
     private const array ACCEPTED_TYPES = ['text/csv', 'text/x-csv', 'application/csv', 'application/x-csv', 'text/comma-separated-values', 'text/x-comma-separated-values', 'text/plain', 'application/vnd.ms-excel'];
 
     /** Checked before its superset, as in v5. */
@@ -359,8 +359,8 @@ class ImportAction extends Action
             $completion->onConnection($connection);
         }
 
-        // The completion is an invokable rather than a serialized closure. An empty batch never runs its
-        // finally, so a file with no rows completes at once.
+        // The completion is an invokable rather than a serialized closure. An empty batch never
+        // runs its finally, so a file with no rows completes at once.
         if ($jobs === []) {
             $completion->handle();
         } else {
@@ -480,7 +480,7 @@ class ImportAction extends Action
     }
 
     /**
-     * The first header, compared lowercased, among the column's guesses.
+     * v5's guess: the first header, compared lowercased, among the column's guesses.
      *
      * @param  list<string>  $headers
      * @return array<string, string>
@@ -597,8 +597,8 @@ class ImportAction extends Action
     }
 
     /**
-     * Refuses a file whose headers repeat, as v5 does, and an unreadable file rather than importing it
-     * as nothing.
+     * Refuses a file whose headers repeat, as v5 does, and an unreadable file rather than importing
+     * it as nothing.
      *
      * @param  array{headers: list<string>, reader: Reader<array<mixed>>}|null  $opened
      * @return array{headers: list<string>, reader: Reader<array<mixed>>}
@@ -637,7 +637,7 @@ class ImportAction extends Action
     }
 
     /**
-     * Label, heading, submit label and width, each only where the author set nothing, and the
+     * v5's label, heading, submit label and width, each only where the author set nothing, and the
      * example file's link above the form.
      *
      * @param  array<string, mixed>  $props

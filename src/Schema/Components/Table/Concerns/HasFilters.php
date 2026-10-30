@@ -90,7 +90,8 @@ trait HasFilters
     }
 
     /**
-     * Its colour and footer actions are refused, as on ColumnManagerTrigger.
+     * v5's name and closure shape; its colour and footer actions are refused, as on
+     * ColumnManagerTrigger.
      */
     public function filtersTriggerAction(?Closure $callback): static
     {
@@ -100,8 +101,9 @@ trait HasFilters
     }
 
     /**
-     * Label only; the button exists only under deferred filters. Takes the replacement text, or a
-     * closure that receives the default and returns it.
+     * Label only: v5's other levers are Action variants, and the button exists only under deferred
+     * filters in both. Takes the replacement text, or a closure that receives the default and
+     * returns it.
      */
     public function filtersApplyAction(Closure|string|null $callback): static
     {
@@ -112,7 +114,7 @@ trait HasFilters
         return $this;
     }
 
-    /** Label only, as filtersApplyAction(). */
+    /** Label only, as filtersApplyAction(): v5's other levers are Action variants. */
     public function filtersResetAction(Closure|string|null $callback): static
     {
         self::assertLabelText('filtersResetAction', $callback);
@@ -262,8 +264,8 @@ trait HasFilters
     }
 
     /**
-     * True by default, as in v5. Travels positively as `keepSelectionWhenFiltered: true`, because Vue
-     * coerces an absent boolean prop to false.
+     * True by default, as in v5. Travels positively as `keepSelectionWhenFiltered: true`, because
+     * Vue coerces an absent boolean prop to false.
      */
     public function deselectAllRecordsWhenFiltered(bool|Closure $condition = true): static
     {
@@ -314,8 +316,8 @@ trait HasFilters
      */
     private function assertValidFilter(BaseFilter $filter): void
     {
-        // Only once the source is known: a records() closure applies base filters itself, as in v5. An
-        // earlier call is rechecked at serialization.
+        // Only once the source is known: a records() closure applies base filters itself, as in v5.
+        // An earlier call is rechecked at serialization.
         if ($filter instanceof Filter && ! $filter->hasQueryCallback() && ($this->query !== null || $this->records !== null)) {
             throw new InvalidArgumentException(sprintf('The filter "%s" requires a query() closure.', $filter->name()));
         }

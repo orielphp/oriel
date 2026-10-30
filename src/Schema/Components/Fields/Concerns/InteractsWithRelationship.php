@@ -148,7 +148,8 @@ trait InteractsWithRelationship
             return $related instanceof Model ? $related->getAttribute($this->keyColumn()) : null;
         }
 
-        // Fills a list through modifyQueryUsing, as v5 does, so the field shows only what it may write.
+        // Fills a list through modifyQueryUsing, as v5 does, so the field shows only what it may
+        // write.
         $keys = $this->scoped($relation->getQuery()->clone())
             ->pluck($relation->getRelated()->qualifyColumn($this->keyColumn()))
             ->unique()
@@ -160,8 +161,8 @@ trait InteractsWithRelationship
 
     /**
      * Writes the value through the relation, after the record is saved. A BelongsTo named for its
-     * foreign key rode the record's attributes already, and the through relations are read-only, as in
-     * v5. Every key is bounded by the field's query again, whatever validation said.
+     * foreign key rode the record's attributes already, and the through relations are read-only, as
+     * in v5. Every key is bounded by the field's query again, whatever validation said.
      */
     public function saveRelationship(Model $record, mixed $state): void
     {
@@ -462,8 +463,8 @@ trait InteractsWithRelationship
     }
 
     /**
-     * Order, as in v5: detach the in-scope records the value dropped, then attach what it added, the
-     * pivot data written on every row kept or added. A record outside the scope is neither
+     * Order, as in v5: detach the in-scope records the value dropped, then attach what it added,
+     * the pivot data written on every row kept or added. A record outside the scope is neither
      * detached nor attached, and a trashed one is out of the query and so kept.
      *
      * @param  BelongsToMany<Model, Model>  $relation

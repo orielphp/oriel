@@ -35,7 +35,8 @@ trait HasSummaries
     private bool|Closure $allSummary = true;
 
     /**
-     * Both on by default; the page row is dropped on a single page, where it equals the total.
+     * v5's summaries(), under v5's parameter names. Both on by default; the page row is dropped on
+     * a single page, where it equals the total.
      */
     public function summaries(bool|Closure $pageCondition = true, bool|Closure $allTableCondition = true): static
     {
@@ -193,9 +194,9 @@ trait HasSummaries
      * scoped query rather than merged by hand, which would be wrong for an average. A trailing
      * group continuing onto the next page gets its row where it ends, as in v5.
      *
-     * ponytail: the grouped query aggregates EVERY group in the filtered set, as in v5, not only the
-     * page's; restrict it with a whereIn over the page's
-     * raw keys if a table with very many groups ever measures slow.
+     * ponytail: the grouped query aggregates EVERY group in the filtered set, as in v5, not only
+     * the page's; restrict it with a whereIn over the page's raw keys if a table with very many
+     * groups ever measures slow.
      *
      * @param  list<array<string, mixed>>  $descriptors
      * @param  Builder<covariant Model>  $summaryQuery  filtered and sorted, unpaginated

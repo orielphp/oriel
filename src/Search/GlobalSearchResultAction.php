@@ -21,7 +21,9 @@ use Oriel\Oriel\Schema\Enums\Size;
  * search popup has no modal host, form or envelope and closes when a result is chosen, so
  * `requiresConfirmation()`, `schema()`, `prefill()` and `keepOpen()` would ship inert.
  *
- * `size` and `badgeSize` are typed on `Schema\Enums\Size` and `iconSize` on `IconSize`, as in v5.
+ * v5's link props port under these names: `href` as `url`, `labelSrOnly` as `hiddenLabel`,
+ * `target="_blank"` as `openUrlInNewTab`. `size` and `badgeSize` are typed on
+ * `Schema\Enums\Size` and `iconSize` on `IconSize`, as in v5.
  *
  * Not offered, because the capability does not exist in a search popup: a bound form (`form`,
  * `formId`, `type`), `loadingIndicator`, an icon alias layer, and `keyBindings`, which would put

@@ -16,8 +16,9 @@ use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
 /**
  * A local datetime string with no timezone, in the HasStorageFormat contract: `Y-m-d H:i:s` by
- * default, `Y-m-d H:i` under seconds(false), or the `T` form through format(). Carries both tuner
- * traits rather than a shared base, which would leave dead methods on each leaf.
+ * default, as in v5, `Y-m-d H:i` under seconds(false), or the `T` form through format().
+ * Carries both tuner traits rather than a shared base, which would leave dead methods on each
+ * leaf.
  */
 final class DateTimePicker extends Field
 {

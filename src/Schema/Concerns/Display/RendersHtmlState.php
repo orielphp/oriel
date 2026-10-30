@@ -10,8 +10,10 @@ use Oriel\Oriel\Markdown\MarkdownRenderer;
 use Oriel\Oriel\RichContent\RichContentRenderer;
 
 /**
- * The read side of rich content: where stored markup renders back to other readers, sanitized. It
- * lands once on the concern TextColumn and TextEntry share.
+ * The read side of rich content: where stored markup renders back to other readers, sanitized.
+ * v5's name and semantics: v5 puts `html()` on the format-state trait of both its Infolists and
+ * Tables packages, and the branch it turns on sanitizes the state. It lands once on the concern
+ * TextColumn and TextEntry share.
  *
  * Rich content is never auto-detected from a model implementing `HasRichContent`: that seam is
  * the model, which the application owns, so the builder says it instead.
@@ -19,8 +21,8 @@ use Oriel\Oriel\RichContent\RichContentRenderer;
  * The cell is `{html: ...}`. A cell carrying `html` is markup and one carrying `value` is data and
  * is escaped. The two keys never appear together, so the renderer never has to choose.
  *
- * `mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` land here for the same reason:
- * the builder says what a model attribute's settings would.
+ * `mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` are v5's model-attribute
+ * settings, landed here for the same reason: the builder says what v5 reads off the model.
  */
 trait RendersHtmlState
 {
@@ -38,7 +40,7 @@ trait RendersHtmlState
 
     /**
      * Renders the value as rich content: the stored markup is sanitized on the server and reaches
-     * the wire under `html`.
+     * the wire under `html`. v5's name and `bool | Closure` signature.
      */
     public function html(bool|Closure $condition = true): static
     {
@@ -48,11 +50,11 @@ trait RendersHtmlState
     }
 
     /**
-     * Renders the value as markdown. It is html() with a conversion first: the markdown becomes HTML
-     * through {@see MarkdownRenderer}, which escapes raw HTML and drops unsafe links, and that HTML
-     * then crosses the same server side sanitizer every html cell does, so nothing the author or a
-     * reader typed reaches the wire as markup unsanitized. `commonMarkOptions()` and
-     * `commonMarkExtensions()` are not carried.
+     * Renders the value as markdown, v5's name and `bool | Closure` signature. It is html() with a
+     * conversion first: the markdown becomes HTML through {@see MarkdownRenderer}, which escapes
+     * raw HTML and drops unsafe links, and that HTML then crosses the same server side sanitizer
+     * every html cell does, so nothing the author or a reader typed reaches the wire as markup
+     * unsanitized. `commonMarkOptions()` and `commonMarkExtensions()` are not carried.
      */
     public function markdown(bool|Closure $condition = true): static
     {
@@ -101,7 +103,7 @@ trait RendersHtmlState
         return $this;
     }
 
-    /** Whether this value renders as rich content: html() or markdown(). */
+    /** Whether this value renders as rich content, v5's name: html() or markdown(). */
     public function isHtml(): bool
     {
         return (bool) $this->evaluate($this->isHtml) || $this->isMarkdown();
@@ -116,9 +118,9 @@ trait RendersHtmlState
      * The sanitized cell, or null for a blank state so the shared placeholder path applies, as
      * CodeEntry and v5 do.
      *
-     * The formatter runs first and the sanitizer second, as in v5: `formatStateUsing()` produces the
-     * markup, and the sanitizer is the boundary it then crosses. Reversed, it would sanitize a value
-     * the author was about to replace.
+     * The formatter runs first and the sanitizer second, as in v5: `formatStateUsing()` produces
+     * the markup, and the sanitizer is the boundary it then crosses. Reversed, it would sanitize a
+     * value the author was about to replace.
      *
      * @return array<string, mixed>|null
      */

@@ -62,8 +62,8 @@ trait HasIconDisplay
     }
 
     /**
-     * The icon colour. A colour that resolves wins over trueColor and falseColor in boolean mode too,
-     * as in v5.
+     * The icon colour. A colour that resolves wins over trueColor and falseColor in boolean mode
+     * too, as in v5.
      */
     public function color(string|Closure|null $color): static
     {
@@ -73,9 +73,9 @@ trait HasIconDisplay
     }
 
     /**
-     * The icon's drawn size, on the six-case `IconSize` vocabulary. A string is accepted and held to
-     * the same six cases; anything else is refused by name rather than silently drawing the default,
-     * since the renderer cannot honour a raw CSS size.
+     * The icon's drawn size, on v5's six-case `IconSize` vocabulary. A string is accepted and held
+     * to the same six cases; anything else is refused by name rather than silently drawing the
+     * default, since the renderer cannot honour a raw CSS size.
      */
     public function size(IconSize|string|Closure|null $size): static
     {

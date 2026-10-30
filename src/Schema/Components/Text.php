@@ -44,7 +44,8 @@ final class Text extends Component
 
     /**
      * Draws the text as a badge. color() then colors the badge, which is `primary` unless set, and
-     * icon() sits inside it; neither reaches the label.
+     * icon() sits inside it; neither reaches the label. v5's text defaults to gray where this
+     * defaults to primary, as Badge and TextColumn::badge() do.
      */
     public function badge(bool|Closure $condition = true): static
     {

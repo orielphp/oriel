@@ -170,7 +170,7 @@ trait HasItemChrome
         return $props;
     }
 
-    /** The label on the add-item button, translated by default. */
+    /** The label on the add-item button, v5's name, translated by default. */
     public function addActionLabel(string|Closure $label): static
     {
         return $this->prop('addActionLabel', $label);
@@ -231,7 +231,8 @@ trait HasItemChrome
      *
      * Dropping the header removes every item control with it and relocates nothing, so
      * `itemHeaders(false)` beside `reorderable()` would leave an undrawable handle. Oriel refuses a
-     * declared control there (guardItemHeaders()); the default reorder and removal go quietly.
+     * declared control there (guardItemHeaders()); the default reorder and removal go quietly, as
+     * in v5.
      */
     protected function showItemHeaders(bool|Closure $condition): static
     {

@@ -91,7 +91,7 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
         return $this->pushExtraAttributes('fieldWrapper', $attributes, $merge);
     }
 
-    /** Sugar over belowContent(): one text under the group, nothing when it resolves blank. */
+    /** v5's sugar over belowContent(): one text under the group, nothing when it resolves blank. */
     public function helperText(string|Closure|null $text): static
     {
         if ($text === null) {

@@ -32,10 +32,10 @@ final class TextInput extends TextField
     private bool|Closure $isInteger = false;
 
     /**
-     * Bounded: an unstyled, unscanned type renders as something nobody designed. Named `inputType()`
-     * because `type()` is every Component's node-type hook (TextInputColumn keeps `type()`: a column
-     * has no such hook). email(), url(), tel() and password() each set both the attribute and the
-     * rule.
+     * Bounded: an unstyled, unscanned type renders as something nobody designed. Named
+     * `inputType()` because `type()` is every Component's node-type hook (TextInputColumn keeps
+     * `type()`: a column has no such hook). email(), url(), tel() and password() each set both the
+     * attribute and the rule.
      */
     public function inputType(string|Closure $type): static
     {
@@ -63,15 +63,15 @@ final class TextInput extends TextField
     }
 
     /**
-     * The `tel` type plus a loose pattern (Laravel has no `tel` rule). Use Phone for a real number.
-     * `telRegex()` is not ported; write `rule('regex:...')`.
+     * The `tel` type plus v5's loose pattern (Laravel has no `tel` rule). Use Phone for a real
+     * number. `telRegex()` is not ported; write `rule('regex:...')`.
      */
     public function tel(bool|Closure $condition = true): static
     {
         return $this->inputTypeSugar('tel', 'regex:'.self::TEL_PATTERN, $condition);
     }
 
-    /** The type only; no rule is registered. */
+    /** The type only; v5 registers no rule either. */
     public function password(bool|Closure $condition = true): static
     {
         return $this->inputTypeSugar('password', null, $condition);

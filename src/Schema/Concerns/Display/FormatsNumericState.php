@@ -40,10 +40,10 @@ trait FormatsNumericState
     }
 
     /**
-     * Formats the value as currency through Number::currency, in the order currency, divideBy, locale,
-     * decimalPlaces. divideBy converts a minor-unit column (cents) first, as in v5. A Closure currency
-     * is asked per row, after the null and non numeric states have passed through, so a row with no
-     * amount never asks for its currency.
+     * Formats the value as currency through Number::currency, v5's money() in name and argument
+     * order (currency, divideBy, locale, decimalPlaces). divideBy converts a minor-unit column
+     * (cents) first, as in v5. A Closure currency is asked per row, after the null and non numeric
+     * states have passed through, so a row with no amount never asks for its currency.
      */
     public function money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null): static
     {

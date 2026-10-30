@@ -158,9 +158,9 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * The label for the value a row holds. It exists for the lazy mode, where the cell has no option
-     * list to look a label up in. Without it the label falls back to resolving the row's whole
-     * declared source, v5's own fallback, which costs what the lazy mode was avoiding.
+     * The label for the value a row holds. It exists for the lazy mode, where the cell has no
+     * option list to look a label up in. Without it the label falls back to resolving the row's
+     * whole declared source, v5's own fallback, which costs what the lazy mode was avoiding.
      */
     public function getOptionLabelUsing(Closure $callback): static
     {
@@ -189,7 +189,7 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * Swaps the cell's listbox for a combobox with a filter input. The `Options` suffix is because a
+     * Swaps the cell's listbox for a combobox with a filter input. The `Options` suffix is v5's: a
      * Column already has `searchable()`, which puts the column into the table's search.
      *
      * Where the search runs follows from the option source. A lazy column sends the term to the
@@ -308,8 +308,8 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * A native `<select>` in the cell. Off by default, where v5 defaults it on. `searchableOptions()`
-     * wins, since a native select has no filter input.
+     * A native `<select>` in the cell. Off by default, where v5 defaults it on.
+     * `searchableOptions()` wins, as in v5, since a native select has no filter input.
      */
     public function native(bool|Closure $condition = true): static
     {
@@ -319,8 +319,8 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * The side the dropdown opens on: `top` or `bottom`, and it stops flipping once set, as in v5. Null
-     * restores the default, which opens where there is room.
+     * The side the dropdown opens on: `top` or `bottom`, and it stops flipping once set, as in v5.
+     * Null restores the default, which opens where there is room.
      */
     public function position(string|Closure|null $position): static
     {
@@ -342,9 +342,9 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * How many options are shown at once (v5's default is 50). It caps the relationship search and a
-     * searchable relationship's preload, the options route's answer, and, once declared, the list the
-     * cell draws. It never caps what a write may choose.
+     * How many options are shown at once (v5's default is 50). It caps the relationship search and
+     * a searchable relationship's preload, the options route's answer, and, once declared, the list
+     * the cell draws. It never caps what a write may choose.
      */
     public function optionsLimit(int|Closure $limit): static
     {

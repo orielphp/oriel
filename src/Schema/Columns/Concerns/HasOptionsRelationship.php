@@ -46,10 +46,10 @@ trait HasOptionsRelationship
     private ?string $optionsModelClass = null;
 
     /**
-     * The relation must be a BelongsTo whose foreign key is this column, since that key is the value a
-     * cell holds and writes. modifyQueryUsing receives `query` and `search` (null outside a search),
-     * never the row: the related set is table-wide. It turns rememberOptions() on, as v5 does, so the
-     * related query runs once per request.
+     * The relation must be a BelongsTo whose foreign key is this column, since that key is the
+     * value a cell holds and writes. modifyQueryUsing receives `query` and `search` (null outside a
+     * search), never the row: the related set is table-wide. It turns rememberOptions() on, as v5
+     * does, so the related query runs once per request.
      */
     public function optionsRelationship(string|Closure $name, string|Closure|null $titleAttribute = null, ?Closure $modifyQueryUsing = null): static
     {
@@ -80,8 +80,8 @@ trait HasOptionsRelationship
     }
 
     /**
-     * Compares `lower(column)` with the lowered term in the relationship search. Unset, it follows v5's
-     * default, forced on PostgreSQL, whose LIKE is case sensitive, and off elsewhere.
+     * Compares `lower(column)` with the lowered term in the relationship search. Unset, it follows
+     * v5's default, forced on PostgreSQL, whose LIKE is case sensitive, and off elsewhere.
      */
     public function forceOptionsSearchCaseInsensitive(bool|Closure|null $condition = true): static
     {

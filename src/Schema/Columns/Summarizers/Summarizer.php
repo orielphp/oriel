@@ -64,8 +64,8 @@ class Summarizer
     }
 
     /**
-     * The subclass hook for its own defaults. Sum and Average call numeric() here, as in v5; Count and
-     * Range do not.
+     * The subclass hook for its own defaults. Sum and Average call numeric() here, as in v5; Count
+     * and Range do not.
      */
     protected function setUp(): void {}
 
@@ -124,8 +124,8 @@ class Summarizer
     }
 
     /**
-     * Formats the value as currency through Number::currency. divideBy converts a minor-unit
-     * column (cents) before formatting, as in v5. The parameters follow v5's order (currency, divideBy,
+     * Formats the value as currency through Number::currency. divideBy converts a minor-unit column
+     * (cents) before formatting, as in v5. The parameters follow v5's order (currency, divideBy,
      * locale, decimalPlaces), identical on the column and the summarizer, so a positional decimal
      * count must be named: `money('USD', 0, decimalPlaces: 2)`.
      */

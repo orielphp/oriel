@@ -54,8 +54,8 @@ trait ResolvesSelection
     }
 
     /**
-     * The cap on the resolved list: refuses rather than truncating, as v5 does here, since truncation
-     * would silently act on an arbitrary subset. The other site is filteredQuery().
+     * The cap on the resolved list: refuses rather than truncating, as v5 does here, since
+     * truncation would silently act on an arbitrary subset. The other site is filteredQuery().
      *
      * @param  list<string>  $keys
      * @return list<string>
@@ -208,8 +208,9 @@ trait ResolvesSelection
     }
 
     /**
-     * A records() closure's selection, as in v5: through resolveSelectedRecordsUsing() when declared,
-     * else against the current page re-run with the request's state. Selectability gates either way.
+     * A records() closure's selection, as in v5: through resolveSelectedRecordsUsing() when
+     * declared, else against the current page re-run with the request's state. Selectability gates
+     * either way.
      *
      * @param  list<string>  $keys
      * @param  list<string>  $deselected

@@ -8,10 +8,10 @@ use Oriel\Oriel\Schema\Component;
 
 /**
  * The eight extra-content positions a labelled component offers around its label and content,
- * shared by Field and Entry.
+ * from v5's `Entry` and `Field`, whose lists agree on these eight.
  *
  * The positions are named slots, not new machinery: a named region carrying a node list,
- * minimised away when empty.
+ * minimised away when empty, which is the shape v5 uses too.
  *
  * A trait rather than methods on each base: a Field and an Entry are different hierarchies sharing
  * this surface exactly. The slot names are the method names in kebab-case, as the protocol

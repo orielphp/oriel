@@ -15,9 +15,9 @@ use Illuminate\Support\Carbon;
  * The resolved timezone applies to date(), time(), dateTime() and since() alike, `time()`
  * included.
  *
- * since() renders the Carbon wording server side and also puts the ISO-8601 instant on the cell,
- * so the renderer repaints it from the client clock and keeps it fresh: an Inertia page never
- * re-renders, so a server-only string would go stale. The first paint is the server wording.
+ * since() renders v5's Carbon wording server side and also puts the ISO-8601 instant on the
+ * cell, so the renderer repaints it from the client clock and keeps it fresh: an Inertia page
+ * never re-renders, so a server-only string would go stale. The first paint is v5's wording.
  */
 trait FormatsDateTimeState
 {
@@ -51,8 +51,8 @@ trait FormatsDateTimeState
     }
 
     /**
-     * The default omits seconds to pair with dateTime()'s `M j, Y H:i`: a time() showing seconds
-     * beside a dateTime() that does not would be inconsistent in one table.
+     * The default omits seconds to pair with dateTime()'s `M j, Y H:i`; v5's is `H:i:s`, and a
+     * time() showing seconds beside a dateTime() that does not would be inconsistent in one table.
      */
     public function time(string $format = 'H:i'): static
     {
@@ -60,9 +60,10 @@ trait FormatsDateTimeState
     }
 
     /**
-     * Formats the value as a relative time ("3 minutes ago") through Carbon diffForHumans(). The cell
-     * also carries the ISO-8601 instant under `since`, so the renderer keeps the phrase current as the
-     * page ages; the server string is the first paint.
+     * Formats the value as a relative time ("3 minutes ago") through the same Carbon
+     * diffForHumans() call as v5's since(). The cell also carries the ISO-8601 instant under
+     * `since`, so the renderer keeps the phrase current as the page ages; the server string is the
+     * first paint.
      */
     public function since(): static
     {

@@ -12,23 +12,23 @@ use PHPUnit\Framework\Assert;
 
 /**
  * Test-facing assertions over a serialized envelope or node, so a test addresses a component by
- * name rather than hand-walking positional indexes into children and slots. The schema is a
- * parameter, so these are static methods rather than a Livewire macro: there is no live
- * instance.
+ * name rather than hand-walking positional indexes into children and slots. The set and names
+ * come from v5's `Testing/` namespace, but not the mechanism: the schema is a parameter, so
+ * these are static methods rather than a Livewire macro: there is no live instance.
  *
  * `assertSchemaComponentVisible()` and `assertSchemaComponentHidden()` are refused. Oriel omits
  * an invisible component's subtree from serialization, so "visible" is exactly "exists" and
  * "hidden" exactly "does not exist". `assertSchemaComponentHidden()` would read as proof a node
  * was rendered but concealed when it proves only that nothing was sent.
  *
- * A component is addressed by its `name` prop, and a component with no name (a Section, a Grid, a
- * Text) by the `key()` its author gave it.
+ * A component is addressed by its `name` prop, and a component with no name (a Section, a Grid,
+ * a Text) by the `key()` its author gave it.
  *
- * A `hidden` field is different and is found normally: it is on the wire and carries a value, it
- * simply draws nothing.
+ * A `hidden` field is different and is found normally: it is on the wire and carries a value,
+ * it simply draws nothing.
  *
- * Every method takes the schema as a serialized node, or as the Component, Envelope or Page that
- * serializes to one, so a page test passes the page.
+ * Every method takes the schema as a serialized node, or as the Component, Envelope or Page
+ * that serializes to one, so a page test passes the page.
  */
 final class SchemaAssertions
 {
@@ -62,8 +62,8 @@ final class SchemaAssertions
     }
 
     /**
-     * Every component of `$type` beneath `$schema`, in document order. A depth test asks which types
-     * reached this far.
+     * Every component of `$type` beneath `$schema`, in document order. A depth test asks which
+     * types reached this far.
      *
      * @param  array<string, mixed>|Component|Envelope|Page  $schema
      * @return list<array<string, mixed>>

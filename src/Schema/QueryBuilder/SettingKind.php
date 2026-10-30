@@ -31,8 +31,8 @@ enum SettingKind
     case OptionList;
 
     /**
-     * A related-record count, a whole number of at least one. A tampered `-1` or `0` would otherwise
-     * reach `has()`.
+     * A related-record count, a whole number of at least one: v5's declared minimum, which v5 never
+     * enforces. A tampered `-1` or `0` would otherwise reach `has()`.
      */
     case Count;
 

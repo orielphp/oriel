@@ -52,8 +52,8 @@ trait HasRecordActions
     }
 
     /**
-     * A string is accepted too, as in v5. `after-cells` is refused by name: it equals `after-columns`
-     * while the selection cell is always leading.
+     * A string is accepted too, as in v5. `after-cells` is refused by name: it equals
+     * `after-columns` while the selection cell is always leading.
      */
     public function recordActionsPosition(RecordActionsPosition|string|Closure|null $position): static
     {
@@ -107,8 +107,8 @@ trait HasRecordActions
     }
 
     /**
-     * Separate from the position, as in v5. The shared Alignment vocabulary: the renderer maps start,
-     * center and end, and folds left and right as in v5.
+     * Separate from the position, as in v5. The shared Alignment vocabulary: the renderer maps
+     * start, center and end, and folds left and right as in v5.
      */
     public function recordActionsAlignment(Alignment|string|Closure|null $alignment): static
     {
@@ -144,8 +144,8 @@ trait HasRecordActions
     }
 
     /**
-     * Refused rather than coerced, as striped(), toggleable() and fixed() are in this mode. Rerun at
-     * serialization, since columns() may come later.
+     * Refused rather than coerced, as striped(), toggleable() and fixed() are in this mode. Rerun
+     * at serialization, since columns() may come later.
      */
     private function guardRecordActionsPosition(): void
     {

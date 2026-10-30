@@ -14,7 +14,7 @@ return [
     'created' => 'Created',
     'saved' => 'Saved',
     'deleted' => 'Deleted',
-    // :label is the model label, singular and plural.
+    // v5's delete modal headings; :label is the model label, singular and plural.
     'delete_title' => 'Delete :label',
     'delete_selected_title' => 'Delete selected :label',
     // Keyed beside the existing 'deleted' key; v5 words these on the action rather than the page.
@@ -29,8 +29,8 @@ return [
     'bulk_processed_partial' => 'Processed :count of :total records',
     'bulk_processed_none' => 'None of the :total records could be processed',
 
-    // The relation-manager attach/detach and associate/dissociate families; :label is the related
-    // model's label.
+    // The relation-manager attach/detach and associate/dissociate families, in v5's wording;
+    // :label is the related model's label.
     'record' => 'Record',
     'attach' => 'Attach',
     'attach_title' => 'Attach :label',

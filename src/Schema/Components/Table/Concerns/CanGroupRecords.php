@@ -37,7 +37,7 @@ trait CanGroupRecords
     private bool|Closure $isGroupsOnly = false;
 
     /**
-     * The groupings offered to the reader in the toolbar. A bare string is shorthand for
+     * The groupings offered to the reader in the toolbar. A bare string is v5's shorthand for
      * `Group::make($string)`.
      *
      *     ->groups([

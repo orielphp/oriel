@@ -38,7 +38,7 @@ trait InteractsWithRecord
 
     /**
      * What the page calls its record: the resource's record title when it declares one, else the
-     * lowercase model label.
+     * lowercase model label, kept where v5 falls back to the title-cased one.
      */
     public function getRecordTitle(): string
     {

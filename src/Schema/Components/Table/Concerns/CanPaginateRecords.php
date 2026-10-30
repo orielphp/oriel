@@ -10,13 +10,13 @@ use LogicException;
 use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
- * Page-size declaration. A requested per_page counts only when declared, else the default, which
- * is why `'all'` is safe: it must be declared first. `'all'` needs no ceiling: a huge declared
- * option was always expressible.
+ * Page-size declaration under v5's names. A requested per_page counts only when declared, else
+ * the default, which is why `'all'` is safe: it must be declared first. `'all'` needs no
+ * ceiling: a huge declared option was always expressible.
  */
 trait CanPaginateRecords
 {
-    /** The literal for every matching row on one page. */
+    /** v5's literal for every matching row on one page. */
     public const string ALL_PAGES = 'all';
 
     /** @var list<int|'all'>|Closure */

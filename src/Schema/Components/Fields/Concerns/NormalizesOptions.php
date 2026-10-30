@@ -48,7 +48,7 @@ trait NormalizesOptions
     private bool $holdsBooleanOptions = false;
 
     /**
-     * For the implicit `in` rule, so a permissive FormRequest cannot accept a value the reader
+     * For v5's implicit `in` rule, so a permissive FormRequest cannot accept a value the reader
      * was never offered. Select derives nothing for an open option set.
      *
      * @return list<mixed>|null

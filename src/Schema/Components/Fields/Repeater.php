@@ -105,9 +105,9 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     }
 
     /**
-     * One field repeated as a flat list of bare values (`["a", "b"]`), so the rules are `items`
-     * and `items.*`. Nodes are named `items.0` and the template `items.*`; the field's own name
-     * never reaches the wire. The field needs a label: it renders visually hidden, as in v5, but stays
+     * One field repeated as a flat list of bare values (`["a", "b"]`), so the rules are `items` and
+     * `items.*`. Nodes are named `items.0` and the template `items.*`; the field's own name never
+     * reaches the wire. The field needs a label: it renders visually hidden, as in v5, but stays
      * each row's accessible name.
      */
     public function simple(Field $field): static
@@ -158,8 +158,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     }
 
     /**
-     * Defaults to 1, as in v5. Never on the wire: the server has already expanded that many items. A
-     * closure resolves at serialization.
+     * Defaults to 1, as in v5. Never on the wire: the server has already expanded that many items.
+     * A closure resolves at serialization.
      */
     public function defaultItems(int|Closure $count): static
     {
@@ -188,9 +188,9 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
     /**
      * A heading per item, resolved against that item's row. The closure receives `state` and
-     * `index` (null for the template), as in v5. A null result carries no label and the renderer shows
-     * a positional fallback. It resolves against the state the server knew, so it does not follow
-     * typing.
+     * `index` (null for the template), as in v5. A null result carries no label and the renderer
+     * shows a positional fallback. It resolves against the state the server knew, so it does not
+     * follow typing.
      */
     public function itemLabel(string|Closure|null $label): static
     {
@@ -242,8 +242,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
     /**
      * Fills from related records, each item carrying its record key. Each record contributes its
-     * whole attribute set, as in v5, but only declared fields are bound, and submitted rows are built
-     * from the nodes. The relation's order is used as given: the app orders it.
+     * whole attribute set, as in v5, but only declared fields are bound, and submitted rows are
+     * built from the nodes. The relation's order is used as given: the app orders it.
      *
      * @param  iterable<int|string, Model>  $records
      */
@@ -440,8 +440,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         $this->guardItemHeaders(['extraItemActions()' => $this->hasExtraItemActions() && $this->simpleField === null && $tableColumns === []]);
         $this->slot('item-actions', $this->itemActionsDrawn());
 
-        // As v5 does, relationship() turns reorder off and orderColumn() back on; a header-less item has
-        // nowhere to draw it.
+        // As v5 does, relationship() turns reorder off and orderColumn() back on; a header-less
+        // item has nowhere to draw it.
         $props = $this->resolveItemControls(
             $props,
             reorderPossible: ! ($this->hasRelationship() && $this->getOrderColumn() === null)

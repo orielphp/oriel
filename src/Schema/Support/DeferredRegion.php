@@ -48,8 +48,8 @@ final class DeferredRegion
     }
 
     /**
-     * Switches this region to the visible trigger: the content is fetched when the region scrolls
-     * into view rather than right after the page paints. A failure is contained and retryable under
+     * Switches this region to v5's trigger: the content is fetched when the region scrolls into
+     * view rather than right after the page paints. A failure is contained and retryable under
      * either trigger.
      */
     public function whenVisible(bool $condition = true): self

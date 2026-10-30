@@ -50,8 +50,8 @@ trait HasDisplayLabel
     }
 
     /**
-     * The attribute this component reads. A Column stores it as `key` and an Entry as `name`, so the
-     * derivation reaches it through this.
+     * The attribute this component reads. A Column stores it as `key` and an Entry as `name`, so
+     * the derivation reaches it through this.
      */
     abstract protected function stateKey(): string;
 }

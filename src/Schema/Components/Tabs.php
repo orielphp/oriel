@@ -63,8 +63,8 @@ final class Tabs extends Component
     }
 
     /**
-     * The grid every tab lays its content out in. A tab is one column unless this or the tab's own
-     * columns() says otherwise, and the tab's own wins.
+     * The grid every tab lays its content out in, v5's. A tab is one column unless this or the
+     * tab's own columns() says otherwise, and the tab's own wins.
      *
      * @param  int|array<string, int|null>  $columns
      */

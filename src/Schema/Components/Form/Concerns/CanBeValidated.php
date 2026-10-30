@@ -21,9 +21,9 @@ use Oriel\Oriel\Schema\Support\ReactiveContext;
 use WeakReference;
 
 /**
- * The rules, attributes and messages a form derives from its schema, for the application's
- * FormRequest to compose (ComposesSchemaValidation is the request half). The request spreads
- * them under its own, so its keys win.
+ * The rules, attributes and messages a form derives from its schema, under v5's names, for the
+ * application's FormRequest to compose (ComposesSchemaValidation is the request half). The
+ * request spreads them under its own, so its keys win.
  *
  * Visibility is judged by the server from the values the validator will validate, through the same
  * FormState/Get machinery as a reactive round trip, never from the browser's claim. A hidden field

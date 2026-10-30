@@ -14,8 +14,8 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
 
 /**
  * One block type a Builder holds, and the `builder-item` node each stored block of that type
- * renders as. The templates carry every type's label and icon, so the picker needs no `blocks`
- * prop.
+ * renders as (v5's Builder\Block also extends the schema Component). The templates carry every
+ * type's label and icon, so the picker needs no `blocks` prop.
  *
  * The name is the stored `type` discriminator: required, and unique within a Builder.
  */

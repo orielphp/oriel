@@ -41,7 +41,7 @@ final class MountedAction
 
     /**
      * The parent `$action` names, over the state the request carries for it, or null when it
-     * carries none (the parent is not open).
+     * carries none: the parent is not open, as a v5 root action's `$parentAction` is null.
      *
      * @throws ValidationException when the chain is malformed
      */
@@ -85,8 +85,8 @@ final class MountedAction
     }
 
     /**
-     * For a nested action's mount pass, the one place on the scope path a parent is judged: validated
-     * at `$position`, its place in the chain nearest first, and never written.
+     * For a nested action's mount pass, the one place on the scope path a parent is judged:
+     * validated at `$position`, its place in the chain nearest first, and never written.
      *
      * @internal
      *

@@ -13,18 +13,19 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 /**
  * The trashed-state filter: live records, all records, or only deleted ones.
  *
- * A factory rather than a subclass, because `TernaryFilter` is final, as every concrete filter is
- * (the `Country` factory returning a `Select` is the same pattern). The returned object is a
- * `TernaryFilter`, so every setter stays available and a `->label()` after `make()` overrides the
- * default. Its defaults land before `TernaryFilter::configureUsing()` runs, so an application
- * default wins over them.
+ * A factory rather than a subclass, because `TernaryFilter` is final, as every concrete filter
+ * is (the `Country` factory returning a `Select` is the same pattern). The returned object is a
+ * `TernaryFilter`, so every setter stays available and a `->label()` after `make()` overrides
+ * the default. Its defaults land before `TernaryFilter::configureUsing()` runs, as v5's setUp()
+ * precedes configure(), so an application default wins over them.
  *
  * Each filter is applied directly to the outer builder, and Laravel's three macros call
  * `withoutGlobalScope($this)` themselves, so no base-query seam is needed.
  *
- * The three states: true is with-trashed, false only-trashed, blank without-trashed. Blank is a
- * real branch, so `appliesWhenAbsent()` is true and the default list is scoped to live records
- * when the reader has touched nothing, which makes the filter safe to add to an existing table.
+ * The three states follow v5: true is with-trashed, false only-trashed, blank without-trashed.
+ * Blank is a real branch, so `appliesWhenAbsent()` is true and the default list is scoped to
+ * live records when the reader has touched nothing, which makes the filter safe to add to an
+ * existing table.
  */
 final class TrashedFilter
 {
@@ -48,8 +49,8 @@ final class TrashedFilter
                 false: static fn (Builder $query): Builder => self::unscoped($query)->whereNotNull(self::deletedAtColumn($query)),
                 blank: static fn (Builder $query): Builder => self::unscoped($query)->whereNull(self::deletedAtColumn($query)),
             )
-            // The chip is the bare label with no filter-label prefix, read live so a relabelled filter's
-            // chip follows it.
+            // v5's chip is the bare label, with no filter-label prefix, read live so a relabelled
+            // filter's chip follows it.
             ->indicateUsing(static fn (array $state, TernaryFilter $filter): array => match ($state['value'] ?? null) {
                 '1' => [Indicator::make($filter->getTrueLabel())],
                 '0' => [Indicator::make($filter->getFalseLabel())],

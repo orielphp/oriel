@@ -83,7 +83,8 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * The constraint menu's layout, forwarded into the rule builder this filter composes.
+     * The constraint menu's layout, forwarded into the rule builder this filter composes: v5 puts
+     * it on this filter as well as on the field.
      *
      * @param  int|array<string, int|null>|Closure  $columns
      */
@@ -167,7 +168,7 @@ final class QueryBuilder extends BaseFilter
 
     /**
      * The tree is the filter's whole state, so a filter-level default() could describe nothing a
-     * tree does not.
+     * tree does not; v5 offers none either.
      */
     public function defaultValue(): mixed
     {
@@ -208,9 +209,9 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * One chip per top-level rule, each removing that rule, with no filter-label prefix, as in v5. The
-     * summary reads the rule builder's own vocabulary, so a select setting names its option label
-     * rather than its stored value.
+     * One chip per top-level rule, each removing that rule, with no filter-label prefix, as in v5.
+     * The summary reads the rule builder's own vocabulary, so a select setting names its option
+     * label rather than its stored value.
      */
     protected function defaultIndicators(mixed $applied, array $state): array
     {

@@ -14,13 +14,13 @@ use Oriel\Oriel\Schema\Support\RelationPath;
 
 /**
  * Global search exists when a column is globally searchable(), when the table declares extra
- * targets, or when forced with searchable(true|false). Per-column search is separate, gated on
- * searchable(isIndividual: true). As in v5, each column search is its own AND group, targets OR
- * within a group, and splitSearchTerms() makes each word its own AND group; the group keeps an OR
- * from leaking past a scoped base query.
+ * targets, or when forced with searchable(true|false), as v5's tri-state. Per-column search is
+ * separate, gated on searchable(isIndividual: true). As in v5, each column search is its own
+ * AND group, targets OR within a group, and splitSearchTerms() makes each word its own AND
+ * group; the group keeps an OR from leaking past a scoped base query.
  *
- * Terms split on whitespace only, so a quoted phrase is not one word. Each target is resolved on
- * its own terms, not by the column's name.
+ * Terms split on whitespace only, so a quoted phrase is not one word. Each target is resolved
+ * on its own terms, not by the column's name.
  */
 trait CanSearchRecords
 {
@@ -32,7 +32,7 @@ trait CanSearchRecords
 
     /**
      * Integer milliseconds on the wire, since the renderer owns the timer; the setter takes either
-     * those or a duration string. The default stays 400ms.
+     * those or v5's duration string. The default stays 400ms, not v5's 500.
      */
     private int|string|Closure|null $searchDebounce = null;
 

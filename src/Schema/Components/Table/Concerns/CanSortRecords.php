@@ -123,9 +123,10 @@ trait CanSortRecords
     }
 
     /**
-     * The qualified key follows every order so a page boundary cannot reshuffle tying rows. Turn it
-     * off only for a model with no primary key (`->defaultKeySort(false)`); a non-total order can
-     * then show a tying row on two pages or none.
+     * v5's name, default and semantics: the qualified key follows every order so a page boundary
+     * cannot reshuffle tying rows. Turn it off only for a model with no primary key
+     * (`->defaultKeySort(false)`); a non-total order can then show a tying row on two pages or
+     * none.
      */
     public function defaultKeySort(bool|Closure $condition = true): static
     {
@@ -420,8 +421,8 @@ trait CanSortRecords
     }
 
     /**
-     * Appended last. It runs even when the table states no order, as in v5: it reorders nothing, only
-     * settles ties the base order leaves. Its direction follows the primary.
+     * Appended last. It runs even when the table states no order, as in v5: it reorders nothing,
+     * only settles ties the base order leaves. Its direction follows the primary.
      *
      * @param  Builder<covariant Model>  $query
      * @param  'asc'|'desc'  $direction
@@ -443,8 +444,9 @@ trait CanSortRecords
     }
 
     /**
-     * Both the qualified name and the bare column, so `defaultSort('id')` on `users.id` is not
-     * duplicated. An Expression clause is skipped: it is not a plain key reference.
+     * Both of v5's checks: the qualified name and the bare column, so `defaultSort('id')` on
+     * `users.id` is not duplicated. An Expression clause is skipped: it is not a plain key
+     * reference.
      *
      * @param  Builder<covariant Model>  $query
      */

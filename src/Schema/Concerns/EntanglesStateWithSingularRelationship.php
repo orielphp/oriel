@@ -24,14 +24,15 @@ use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
  * A container's `relationship()`: the container's fields are one record's, reached through a
  * HasOne, a MorphOne or a BelongsTo of the form's record.
  *
- * Every field inside is renamed under the relation (`team` and `name` become `team.name`), which
- * is also the path a relative `$get()` inside resolves against. Nothing else rides the wire:
- * Inertia's form data nests a dotted field name, so the fields post as one nested object, the
- * shape Laravel validates (its validator escapes a flat dotted key).
+ * v5 renames the container's state path to the relation, so its fields nest under it. Every
+ * field inside is renamed the same way (`team` and `name` become `team.name`), which is also
+ * the path a relative `$get()` inside resolves against. Nothing else rides the wire: Inertia's
+ * form data nests a dotted field name, so the fields post as one nested object, the shape
+ * Laravel validates (its validator escapes a flat dotted key).
  *
  * Oriel owns no submit, so the application's controller calls the form's `saveRelationships()`
- * with the parent it resolved and the state it validated; a resource page calls it for you. No key
- * rides the wire: the related record is resolved from the parent on the server.
+ * with the parent it resolved and the state it validated; a resource page calls it for you. No
+ * key rides the wire: the related record is resolved from the parent on the server.
  */
 trait EntanglesStateWithSingularRelationship
 {
@@ -116,8 +117,8 @@ trait EntanglesStateWithSingularRelationship
     }
 
     /**
-     * Fills from `$record->attributesToArray()`, as v5 does, so a field reads the attribute its name
-     * names, casts and appends included.
+     * Fills from `$record->attributesToArray()`, as v5 does, so a field reads the attribute its
+     * name names, casts and appends included.
      */
     public function fillFromRelationship(?Model $record): static
     {
@@ -160,13 +161,13 @@ trait EntanglesStateWithSingularRelationship
     }
 
     /**
-     * A condition that turns false deletes the record a HasOne or MorphOne holds, as in v5, since that
-     * record is the parent's own, but only dissociates a BelongsTo's, whose record other parents may
-     * point at.
+     * A condition that turns false deletes the record a HasOne or MorphOne holds, as in v5, since
+     * that record is the parent's own, but only dissociates a BelongsTo's, whose record other
+     * parents may point at.
      *
      * A null state is a container the submit did not carry (hidden, and a hidden field is never
-     * posted): nothing is read or written, as in v5. The hooks of every container sharing the relation
-     * run in turn; this container's alone when none is named.
+     * posted): nothing is read or written, as in v5. The hooks of every container sharing the
+     * relation run in turn, as v5's do; this container's alone when none is named.
      *
      * @param  array<string, mixed>|null  $state
      * @param  list<CanEntangleWithSingularRelationships>  $sharing
@@ -225,9 +226,9 @@ trait EntanglesStateWithSingularRelationship
         $record = new $class;
         $record->fill($state);
 
-        // Inverted write for BelongsTo, as in v5: the related record is saved first, so the parent's
-        // foreign key has something to point at, then the parent is saved again carrying it. The
-        // caller already saved the parent, so the foreign key must be nullable.
+        // Inverted write for BelongsTo, as in v5: the related record is saved first, so the
+        // parent's foreign key has something to point at, then the parent is saved again carrying
+        // it. The caller already saved the parent, so the foreign key must be nullable.
         if ($relation instanceof BelongsTo) {
             $record->save();
             $relation->associate($record);
@@ -311,9 +312,9 @@ trait EntanglesStateWithSingularRelationship
     }
 
     /**
-     * Each container writes its own child state, as in v5, which holds only the fields it draws, so a
-     * validated key no field draws is never written to the record, however loose the application's
-     * rules.
+     * Each container writes its own child state, as in v5, which holds only the fields it draws, so
+     * a validated key no field draws is never written to the record, however loose the
+     * application's rules.
      *
      * @return list<string>
      */

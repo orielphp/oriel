@@ -34,8 +34,8 @@ trait HasDateTuners
 
     /**
      * PHP date tokens for the calendar's display only; the stored value is HasStorageFormat's.
-     * Inert on a native input, as in v5. A literal format is checked here; a closure is the author's
-     * responsibility.
+     * Inert on a native input, as in v5. A literal format is checked here; a closure is the
+     * author's responsibility.
      */
     public function displayFormat(string|Closure $format): static
     {
@@ -75,8 +75,8 @@ trait HasDateTuners
     }
 
     /**
-     * A set of days, separate from the minDate()/maxDate() range, as in v5. A list crosses the wire;
-     * the renderer builds reka's isDateDisabled predicate from it.
+     * A set of days, separate from the minDate()/maxDate() range, as in v5. A list crosses the
+     * wire; the renderer builds reka's isDateDisabled predicate from it.
      *
      * @param  list<string>|Closure  $dates
      */

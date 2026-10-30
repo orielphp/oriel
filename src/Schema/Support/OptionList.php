@@ -15,9 +15,9 @@ namespace Oriel\Oriel\Schema\Support;
 final class OptionList
 {
     /**
-     * Accepts a map of value to label, an explicit list of ['value' => ..., 'label' => ...] pairs
-     * when a value must keep a type an associative key would coerce, or a plain scalar list where
-     * each entry is both value and label.
+     * Accepts a v5-style map of value to label, an explicit list of ['value' => ..., 'label' =>
+     * ...] pairs when a value must keep a type an associative key would coerce, or a plain scalar
+     * list where each entry is both value and label.
      *
      * @param  array<array-key, mixed>  $options
      * @return list<array{value: mixed, label: mixed}>

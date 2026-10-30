@@ -51,8 +51,8 @@ final readonly class RelationshipAggregation
     }
 
     /**
-     * Whether an aggregate can be compiled over this relation at all. Asked while binding the model,
-     * so an unsupported relation is an authoring error reported before the page renders.
+     * Whether an aggregate can be compiled over this relation at all. Asked while binding the
+     * model, so an unsupported relation is an authoring error reported before the page renders.
      *
      * @param  Relation<covariant Model, covariant Model, mixed>  $relation
      */
@@ -65,9 +65,9 @@ final readonly class RelationshipAggregation
     private const array COMPARISONS = ['>=', '<', '<=', '>', '=', '!='];
 
     /**
-     * Compares the aggregate to a bound number: the composed sub-select in parentheses, its bindings
-     * (a relationship() scope's) ahead of the number. Only this package's own SQL and a comparison
-     * from the fixed list reach the string; every value is bound.
+     * Compares the aggregate to a bound number: the composed sub-select in parentheses, its
+     * bindings (a relationship() scope's) ahead of the number. Only this package's own SQL and a
+     * comparison from the fixed list reach the string; every value is bound.
      *
      * @template TQuery of Builder<covariant Model>
      *

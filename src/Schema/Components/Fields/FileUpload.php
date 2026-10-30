@@ -829,8 +829,8 @@ final class FileUpload extends Field
     }
 
     /**
-     * The resize target scaled to the editor's parent first, then the crop ratio's own part, then the
-     * explicit value, as in v5.
+     * The resize target scaled to the editor's parent first, then the crop ratio's own part, then
+     * the explicit value, as in v5.
      *
      * @param  array<string, mixed>  $props
      */

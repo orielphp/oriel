@@ -56,8 +56,8 @@ trait HasFilterLayout
     }
 
     /**
-     * The shared grid vocabulary: 1 to 12, or a breakpoint map. The per-layout default is derived by
-     * the renderer from the layout it already receives, so an unset value is omitted.
+     * The shared grid vocabulary: 1 to 12, or a breakpoint map. v5's per-layout default is derived
+     * by the renderer from the layout it already receives, so an unset value is omitted.
      *
      * @param  int|array<string, int>|Closure|null  $columns
      */
@@ -74,9 +74,9 @@ trait HasFilterLayout
 
     /**
      * The shared Width vocabulary rather than a filters-only enum, as the case or its string. Only
-     * the size scale the default spans (2xl to 6xl) is plausible, so the ends are refused here. Only
-     * for the six boxed layouts (Dropdown, Modal, the before/after-content family); refused at
-     * serialization for the three inline ones.
+     * the size scale v5's own default spans (2xl to 6xl) is plausible, so the ends are refused
+     * here. Only for the six boxed layouts (Dropdown, Modal, the before/after-content family);
+     * refused at serialization for the three inline ones.
      */
     public function filtersFormWidth(Width|string|Closure|null $width): static
     {

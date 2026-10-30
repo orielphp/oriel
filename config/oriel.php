@@ -12,9 +12,10 @@ return [
      * once it declares getGloballySearchableAttributes(), so discovery finds candidates rather than
      * conscripting them.
      *
-     * `resources` is the escape hatch. Listing anything here short circuits discovery, so the
-     * searchable set is exactly the list. Every entry is validated at read time: a class that is not
-     * an Oriel Resource is refused with a message naming it.
+     * `resources` is the escape hatch, as v5 has both discoverResources() and resources([...]).
+     * Listing anything here short circuits discovery, so the searchable set is exactly the list.
+     * Every entry is validated at read time: a class that is not an Oriel Resource is refused with
+     * a message naming it.
      *
      * The endpoint itself is not registered here. The application registers it with
      * OrielSearch::routes() from its own routes file, inside whatever middleware group should guard
@@ -51,7 +52,8 @@ return [
      */
     'exports' => [
         'disk' => null,
-        // Days an export and its files are kept before `model:prune --model=` deletes them. Null keeps every export.
+        // Days an export and its files are kept before `model:prune --model=` deletes them. Null
+        // keeps every export.
         'retention_days' => null,
     ],
 

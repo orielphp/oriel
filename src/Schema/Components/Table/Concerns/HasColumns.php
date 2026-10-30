@@ -35,8 +35,9 @@ trait HasColumns
 
     /**
      * The declared set minus columns the author's hidden()/visible() took away this request. A
-     * virtual property, because many sites read `$this->flatColumns` directly; filtering behind the
-     * name covers them all. Resolved per read, against the live request.
+     * virtual property, because many sites read `$this->flatColumns` directly, as v5 gates each
+     * equivalent on isHidden(); filtering behind the name covers them all. Resolved per read,
+     * against the live request.
      *
      * @var list<Column>
      */
@@ -65,9 +66,9 @@ trait HasColumns
     }
 
     /**
-     * `columns()` is a reset followed by this, as in v5. A push inside `Table::configureUsing()` runs
-     * inside make(), before the table's own columns() resets the set, so it survives only on a table
-     * that never calls columns(), as in v5. A duplicate key is refused.
+     * `columns()` is a reset followed by this, as in v5. A push inside `Table::configureUsing()`
+     * runs inside make(), before the table's own columns() resets the set, so it survives only on a
+     * table that never calls columns(), as in v5. A duplicate key is refused.
      *
      * @param  array<Column|LayoutComponent|ColumnGroup>  $columns
      */

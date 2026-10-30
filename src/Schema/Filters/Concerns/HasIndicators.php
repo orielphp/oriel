@@ -11,10 +11,10 @@ use Oriel\Oriel\Schema\Filters\Indicator;
 /**
  * A filter's active chips: `indicator()` renames the chip's prefix or replaces the chip outright,
  * and `indicateUsing()` replaces the type's default with the author's closure, evaluated with
- * `data` and `state` over the applied, field-keyed state.
+ * v5's `data` and `state` over the applied, field-keyed state.
  *
  * The closure may return one indicator, a list or a map: a string key sets that indicator's
- * `removeField()`, and a bare string becomes `Indicator::make()`.
+ * `removeField()`, and a bare string becomes `Indicator::make()`, both v5's rules.
  *
  * One divergence: a `removeField()` naming no field of the filter is refused. v5 silently clears
  * the whole filter instead, so a typo removes more than the chip said it would.
@@ -121,8 +121,8 @@ trait HasIndicators
     }
 
     /**
-     * "{indicator}: {value}", the default chip text, as in v5, unless `indicator()` was handed a whole
-     * Indicator, which is then the chip as it stands.
+     * "{indicator}: {value}", the default chip text, as in v5, unless `indicator()` was handed a
+     * whole Indicator, which is then the chip as it stands.
      *
      * @param  array<string, mixed>  $state
      */

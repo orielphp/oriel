@@ -42,11 +42,11 @@ trait HasRecordUrl
     }
 
     /**
-     * On the anchor that opens a record. A RAW bag, one for the table, resolved once. A table with
-     * no record url draws no anchor, so the bag reaches nothing there, and it is not refused because
-     * a resource's table is built before its list page applies the default record url. An `href` is
-     * refused: the anchor's address is recordUrl(), and a second one would send a middle click or a
-     * new tab somewhere the row click does not go.
+     * On the anchor that opens a record. A RAW bag, one for the table, resolved once, where v5
+     * evaluates it per record. A table with no record url draws no anchor, so the bag reaches
+     * nothing there, and it is not refused because a resource's table is built before its list page
+     * applies the default record url. An `href` is refused: the anchor's address is recordUrl(),
+     * and a second one would send a middle click or a new tab somewhere the row click does not go.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */

@@ -18,7 +18,7 @@ namespace Oriel\Oriel\RichContent;
  */
 final class CssColor
 {
-    /** The functional notations, whose arguments are numbers. */
+    /** The functional notations v5 accepts, whose arguments are numbers. */
     private const string FUNCTIONAL = '/^(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\([0-9a-z.%\/ ,+-]*\)$/iD';
 
     /** The colour, trimmed, or null when it is not one this belt will carry. */
