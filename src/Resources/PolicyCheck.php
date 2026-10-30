@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\Gate;
 use ReflectionMethod;
 
 /**
- * v5's default for a resource action: the model's policy answers the ability when it declares that
- * method. With no policy, or a policy without the method, nothing is asked beyond what v5 still
- * asks there, a `Gate::before()` callback that refuses.
+ * The model's policy answers the ability when it declares that method. With no policy, or a
+ * policy without the method, nothing is asked beyond a `Gate::before()` callback that refuses,
+ * as v5 does.
  */
 final class PolicyCheck
 {

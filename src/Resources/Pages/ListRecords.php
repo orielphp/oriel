@@ -16,12 +16,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The resource list page. The resource's table() is served as-is, with the auto record URL applied
- * around it: rows link to the view or edit page when the author never called recordUrl(), as v5
- * does. The auto URL applies to the Eloquent query() path; a table on the array records() path
- * sets its own.
+ * around it: rows link to the view or edit page when the author never called recordUrl(), as in v5.
+ * The auto URL applies to the Eloquent query() path; a table on the array records() path sets its
+ * own.
  *
- * The "New {label}" Create action is the page's default header action beside the heading, where
- * v5's generated list page puts it. Overriding getHeaderActions() replaces it.
+ * The "New {label}" Create action is the page's default header action beside the heading, as in v5.
+ * Overriding getHeaderActions() replaces it.
  */
 class ListRecords extends Page
 {
@@ -37,14 +37,14 @@ class ListRecords extends Page
 
         $table = $resource::getTable();
 
-        // View before edit, as v5's ListRecords iterates ['view', 'edit'] and takes the first that
-        // resolves. Only for a page the resource declares: without one there is nothing to link,
+        // View before edit, as in v5, taking the first that resolves. Only for a page the resource
+        // declares:
+        // without one there is nothing to link,
         // and the closure would throw per row at serialization. An explicit recordUrl() always
         // wins over this default.
         //
-        // v5 also consults canView() and canEdit() here. Oriel reaches authorization through
-        // ordinary Laravel middleware and policies, so this precedence is by page registration
-        // only.
+        // Authorization is ordinary Laravel middleware and policies, so this precedence is
+        // by page registration only.
         foreach (['view', 'edit'] as $page) {
             if (! $resource::hasPage($page)) {
                 continue;
@@ -66,7 +66,6 @@ class ListRecords extends Page
         return $this->resource($request)::getTable()->export($action, $request);
     }
 
-    /** An import action's submit. */
     public function import(Request $request, string $action): SymfonyResponse
     {
         return $this->resource($request)::getTable()->import($action, $request);
@@ -78,7 +77,6 @@ class ListRecords extends Page
         return $this->resource($request)::getTable()->receiveImportUpload($action, $request);
     }
 
-    /** An import action's example file. */
     public function importExample(Request $request, string $action): StreamedResponse
     {
         return $this->resource($request)::getTable()->importExample($action);

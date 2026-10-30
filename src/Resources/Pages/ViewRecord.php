@@ -13,8 +13,8 @@ use Oriel\Oriel\Schema\Components\Table;
 
 /**
  * The resource view page. The record resolves through the resource's resolveRecord() as
- * EditRecord's does. The Edit action is the page's default header action, beside the heading where
- * v5's generated view page puts it.
+ * EditRecord's does. The Edit action is the page's default header action, beside the heading, as in
+ * v5.
  */
 class ViewRecord extends Page
 {
@@ -37,9 +37,8 @@ class ViewRecord extends Page
     }
 
     /**
-     * A relation manager's table for this record, drawn read only as v5 draws a manager on a view
-     * page by default: no reorder, and the author declares no write action beside it. The manager's
-     * write routes stay open to its edit page.
+     * A relation manager's table for this record, drawn read only, as in v5: no reorder, and the author
+     * declares no write action beside it. The manager's write routes stay open to its edit page.
      *
      * @param  class-string<RelationManager>  $manager
      */

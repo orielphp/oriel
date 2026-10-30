@@ -7,8 +7,8 @@ namespace Oriel\Oriel\Resources\Pages;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader as InteractsWithPageHeader;
 
 /**
- * The page header of the four generic resource pages: any page's header hooks, plus v5's
- * `$heading` and `$subheading` properties and the nested resource's parent beneath the heading.
+ * The page header of the four generic resource pages: any page's header hooks, plus `$heading`
+ * and `$subheading` properties and the nested resource's parent beneath the heading.
  */
 trait InteractsWithHeader
 {
