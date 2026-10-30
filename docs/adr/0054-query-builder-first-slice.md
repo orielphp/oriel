@@ -16,7 +16,7 @@ The election collapsed the estimate on this reasoning: v5's `RuleBuilder extends
 
 The first clause is true. The second is not, and the correction is load bearing.
 
-v5 nests three levels: `RuleBuilder` → an `or` `Block` → a `Repeater('groups')` → a nested `RuleBuilder('rules')` (`packages/query-builder/src/Forms/Components/RuleBuilder.php:50-72`). That is a Builder inside a Repeater inside a Builder. Oriel refuses exactly that shape, deliberately and with tests: `ExpandsItemSchemas::guardNoNestedSubtreeState()` throws `InvalidArgumentException` on any `OwnsSubtreeState` descendant of a Builder block or Repeater schema, and `tests/BuilderFieldTest.php:285-314` pins all four permutations, including one buried inside a Grid. The guard's own message states the reason: index-stable error routing across two levels was unverified, so it was refused rather than guessed at.
+v5 nests three levels: `RuleBuilder` → an `or` `Block` → a `Repeater('groups')` → a nested `RuleBuilder('rules')` (`packages/query-builder/src/Forms/Components/RuleBuilder.php:50-72`). That is a Builder inside a Repeater inside a Builder. Oriel refuses exactly that shape, deliberately and with tests: `ExpandsItemSchemas::guardNoNestedSubtreeState()` throws `InvalidArgumentException` on any `OwnsSubtreeState` descendant of a Builder block or Repeater schema, and `tests/BuilderFieldTest.php:281-310` pins all four permutations, including one buried inside a Grid. The guard's own message states the reason: index-stable error routing across two levels was unverified, so it was refused rather than guessed at.
 
 ADR-0043 shipped a **flat** Builder. The recursion the election counted on had never been built.
 

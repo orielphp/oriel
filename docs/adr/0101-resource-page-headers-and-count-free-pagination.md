@@ -35,7 +35,7 @@ The session started from 98 unpushed commits (44 core, 20 renderer, 34 playgroun
 
 **Three shape details, each measured rather than chosen.**
 
-- The header degrades to what it holds: a bare `Heading` with no actions and no subheading, a `Stack` under a subheading, and the `Flex` only when there are actions. That kept the create and edit envelopes byte-identical, so the two positional core pins (`tests/ResourceReactiveRouteTest.php:120,152`) did not move.
+- The header degrades to what it holds: a bare `Heading` with no actions and no subheading, a `Stack` under a subheading, and the `Flex` only when there are actions. That kept the create and edit envelopes byte-identical, so the two positional core pins (`tests/ResourceReactiveRouteTest.php:117,149`) did not move.
 - The actions sit in their own `Flex` with `grow(false)`. Every child of a `Flex` grows by default, and without it the title and the actions split the row in half.
 - The actions sit level with the heading's top, where v5 centres them against a subheading. `Flex` has no per-breakpoint cross-axis alignment, and `verticalAlignment('center')` would also centre them in the phone column. Measured: about 20px higher than v5 beside a heading and subheading, about 4px beside a heading alone.
 
@@ -93,12 +93,12 @@ Fixed with the existing rule rather than new machinery: `supersedeOrielPolls(onl
 
 ## Rider 2: the form-bound deferral server half (PRICED, M, still DECIDE)
 
-The client half exists, re-verified: `OrielForm` registers late fields through `form.defaults(seeds)` in a deep watch on its node (`../oriel-vue3/src/components/OrielForm.vue:927-967`). The server half was priced with a reflection probe, re-run by hand:
+The client half exists, re-verified: `OrielForm` registers late fields through `form.defaults(seeds)` in a deep watch on its node (`../oriel-vue3/src/components/OrielForm.vue:929-969`). The server half was priced with a reflection probe, re-run by hand:
 
 | Obligation | Where | Today | Size |
 | --- | --- | --- | --- |
-| Lift the refusal and register form-nested containers | `src/Schema/Components/Form.php:285`, `src/Page.php:301`, the `$insideForm` skip at `src/Page.php:311-314` | Refused, and skipped even if it were not | S |
-| Pre-arrival submit | `form.submit()` at `../oriel-vue3/src/components/OrielForm.vue:1016` sends no `X-Oriel-Loaded` | A submit before the section arrives posts none of its fields while the rules walk still demands them, so a `required` one fails on a field the reader never saw | S |
+| Lift the refusal and register form-nested containers | `src/Schema/Components/Form.php:285`, `src/Page.php:302`, the `$insideForm` skip at `src/Page.php:312-315` | Refused, and skipped even if it were not | S |
+| Pre-arrival submit | `form.submit()` at `../oriel-vue3/src/components/OrielForm.vue:1018` sends no `X-Oriel-Loaded` | A submit before the section arrives posts none of its fields while the rules walk still demands them, so a `required` one fails on a field the reader never saw | S |
 | Serialize the fields in form context on the follow-up | `content()` rebuilds the whole form per request | Works unchanged (probe) | XS |
 | Validation, savable set, unique names, reactive seed | `src/Schema/Components/Form/Concerns/CanBeValidated.php:344@3ec1a46c74`, `src/Schema/Components/Form/Concerns/CanSaveWithoutNavigating.php:244-289@3ec1a46c74`, `src/Schema/Components/Form.php:345@3ec1a46c74` | All ungated on withholding, so they already see a withheld container's fields (probe; the negative "no withheld gate" checked against the positive control `src/Schema/Concerns/CanDeferLoading.php:74@3ec1a46c74`) | XS |
 

@@ -43,7 +43,7 @@ Five setters attach to something Oriel does not have. Each negative was run with
 | `extraSidebarAttributes()` | a Panel's sidebar | Zero. ADR-0052 established that Oriel's registry is a manifest and not a Panel; there is no sidebar to attribute. Control: `class Section` resolves in the same scope. |
 | `extraTopbarAttributes()` | a Panel's topbar | Zero, same ground, same control. |
 | `Js::extraAttributes()` | a registered `<script>` tag | Zero asset registry in `oriel/src` against a control of three `ServiceProvider` files. Oriel ships a `dist` bundle the consumer imports; it never writes a script tag. |
-| `MentionProvider::extraAttributes()` | a rich-editor mention | Zero. `mentions()` is already listed as unported on `src/Schema/Components/Fields/RichEditor.php:63`; the only other two hits for the word are ordinary English. Control: six files reference `tiptap`. |
+| `MentionProvider::extraAttributes()` | a rich-editor mention | Zero. `mentions()` is already listed as unported on `src/Schema/Components/Fields/RichEditor.php:65`; the only other two hits for the word are ordinary English. Control: six files reference `tiptap`. |
 
 These are refusals in the strict sense this project uses: not "declined", but "the thing it modifies does not exist, so there is nothing to port."
 

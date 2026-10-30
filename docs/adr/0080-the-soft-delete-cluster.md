@@ -18,7 +18,7 @@ The eleventh election named three remaining session-shaped items and ordered non
 - **`filament-parity.md:236` cross-references a row that does not exist.** Its closing sentence names "the `rejected` `reportBulkProcessingFailure()` re-offer row"; measured, the term appears exactly twice in the document and neither occurrence is a row of its own (positive control: 32 `| rejected |` cells, so the search reached rejected rows). That is the seventh rotted cross-reference this document family has produced.
 - **`reportBulkProcessingFailure()` has 8 consumer sites, not 9.** The ninth occurrence in `packages/*/src` is the trait's own declaration at `actions/src/Concerns/InteractsWithSelectedRecords.php:139`. (Counted personally rather than inherited: 13 occurrences across `packages/` in total, the other four being prose in `tables/docs/04-actions.md`, so the record's figure was a SOURCE count and is right as one.) The eight are Delete, ForceDelete and Restore BulkAction (two each) plus Detach and Dissociate (one each), which does match the record's description of them.
 - **`excludeWhenResolvingRecord()`'s "only consumer is `TrashedFilter.php:37`" HELD exactly** — two occurrences total, one declaration and one call.
-- **The second `resolveRecord` seam is two methods but THREE query paths.** `RelationManager::resolveRecord()` (`src/Resources/RelationManagers/RelationManager.php:474`, and the record's path omitted the `Resources/` segment) branches to a pivot `firstOrFail()` and a relation `findOrFail()`. A scoping change applied to one and not the other would leave a trashed child resolvable through one route and 404ing through the other, depending on a relationship flag set elsewhere.
+- **The second `resolveRecord` seam is two methods but THREE query paths.** `RelationManager::resolveRecord()` (`src/Resources/RelationManagers/RelationManager.php:477`, and the record's path omitted the `Resources/` segment) branches to a pivot `firstOrFail()` and a relation `findOrFail()`. A scoping change applied to one and not the other would leave a trashed child resolvable through one route and 404ing through the other, depending on a relationship flag set elsewhere.
 
 ### Filament v5, re-verified at v5.8.1 (`2a8d99a`) on a fresh clone
 
@@ -102,7 +102,7 @@ Answered by the gap map's position 1. Three things are corrected here rather tha
 
 - The reserved row-key set is five, and the ADR-0011 D3 security pin widens with it.
 - `key()` means identity as well as list reconciliation on a row action.
-- The ADR-0040 S1 illustration moved off the playground's Projects table, which now declares bulk actions and so no longer emits `selectable` on its wire. The no-bulk-action case is illustrated by `app/Tables/QueryBuilderProjectsTable.php`, and the rule stays pinned both ways in `tests/TableSelectionTest.php:84,95`.
+- The ADR-0040 S1 illustration moved off the playground's Projects table, which now declares bulk actions and so no longer emits `selectable` on its wire. The no-bulk-action case is illustrated by `app/Tables/QueryBuilderProjectsTable.php`, and the rule stays pinned both ways in `tests/TableSelectionTest.php:78,89`.
 - `DocsSnippetsTest`'s skip list gained `private static `, closing a gap it had carried since it was written: a bare private method fragment parsed as a syntax error rather than as a skip.
 
 ## Rejected

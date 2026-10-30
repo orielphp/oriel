@@ -33,7 +33,7 @@ Each was hardcoded inside `fillDefault()`, `default()` accepted any string unche
 
 Proven through the real boundary rather than inferred: the setting serializes as a `date-time-picker` node, and `RuleTree::fromState()` throws `InvalidRuleTree` on `2026-06-01T10:00:00` while accepting `2026-06-01 10:00:00`. So `DateConstraint::time()`'s `isAfter` and `isBefore` were broken end to end, refusing every value a reader could enter, with ADR-0054's whole-tree 422.
 
-Two things let it survive. **No test anywhere pinned a picker's storage string** — the only `T`-shaped strings in the suite were ISO-8601 display values for `TextColumn::date()`. And the one test covering the path, `tests/QueryBuilderTest.php:619`, hand-authored `'2026-06-01 10:00:00'`, a string only a test produces. It asserted the working half of a broken pair: rule 9's shape one level out, and the ADR-0063 precedent of a test asserting the defect as the feature.
+Two things let it survive. **No test anywhere pinned a picker's storage string** — the only `T`-shaped strings in the suite were ISO-8601 display values for `TextColumn::date()`. And the one test covering the path, `tests/QueryBuilderTest.php:596`, hand-authored `'2026-06-01 10:00:00'`, a string only a test produces. It asserted the working half of a broken pair: rule 9's shape one level out, and the ADR-0063 precedent of a test asserting the defect as the feature.
 
 The playground hid it too, for a different reason worth keeping: `call_at`'s rule was the tolerant `'date'`, which absorbs either separator. A tolerant rule does not merely fail to catch a wrong format; it guarantees nothing will ever catch it.
 
