@@ -477,13 +477,6 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Query parameters appended to the serialized optionsUrl, resolved with the form's state, so a
-     * search can carry what the reader chose elsewhere (MorphToSelect's type). Null drops the url,
-     * leaving the embedded options.
-     *
-     * @internal
-     */
-    /**
      * @internal For MorphToSelect, whose key rule is scoped to the chosen type, so the options this
      * select draws (a capped first page, or another type's) must not also close its values.
      */
@@ -494,6 +487,13 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
+    /**
+     * Query parameters appended to the serialized optionsUrl, resolved with the form's state, so a
+     * search can carry what the reader chose elsewhere (MorphToSelect's type). Null drops the url,
+     * leaving the embedded options. Not v5's: v5 reads the state on the live component.
+     *
+     * @internal
+     */
     public function optionsUrlQueryUsing(Closure $callback): static
     {
         $this->optionsUrlQueryUsing = $callback;
