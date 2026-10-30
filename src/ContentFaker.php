@@ -9,13 +9,12 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * v5's `Filament\Forms\Components\ContentFaker`, ported whole: the article skeleton and the
- * text/image/link helpers both concrete fakers share.
+ * The article skeleton and the text/image/link helpers both concrete fakers share.
  *
- * `hostile()` is Oriel's own addition, the maintainer's D1. v5's fakers generate only well-formed
- * content and never reach a sanitizer belt; a test built on that content cannot prove the belts
- * work. Toggling hostile mode mixes the belts' whole catalogue into the next generated value, on
- * the same Faker generator every well-formed call uses, so output stays seeded and reproducible.
+ * `hostile()` mixes the belts' whole catalogue into the next generated value. Well-formed content
+ * never reaches a sanitizer belt, so a test built on it cannot prove the belts work; the
+ * catalogue is drawn from the same Faker generator every well-formed call uses, so output stays
+ * seeded and reproducible.
  */
 abstract class ContentFaker
 {
@@ -30,7 +29,7 @@ abstract class ContentFaker
         return app(static::class, ['faker' => $faker]);
     }
 
-    /** A recorded divergence from v5: opts into the hostile catalogue documented on the concrete class. */
+    /** Opts into the hostile catalogue documented on the concrete class. */
     public function hostile(bool $hostile = true): static
     {
         $this->hostile = $hostile;

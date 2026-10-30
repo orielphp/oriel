@@ -13,17 +13,13 @@ namespace Oriel\Oriel\Results;
  * commits through the path a pick writes through, so a stale validation verdict retires and a
  * `live()` field re-checks, because the label the reader sees changed even though the key did not.
  *
- * The key does not change, as in v5, whose edit action calls only `refreshSelectedOptionLabel()`
- * and never `$component->state()`. A route that changes the key describes a different record.
+ * The key does not change, as in v5: a route that changes the key describes a different record.
  *
  *     $team->update($request->validated());
  *
  *     UpdatedOption::make($team->getKey(), $team->name)->send();
  *
  *     return back();
- *
- * v5 needs a second RPC here, as after a create; Oriel's edit submit is an ordinary visit whose
- * flashed payload is the new pair.
  */
 final class UpdatedOption extends OptionResult
 {

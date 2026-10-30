@@ -19,7 +19,7 @@ use Oriel\Oriel\Exports\Exporter;
 use Oriel\Oriel\Exports\Models\Export;
 use RuntimeException;
 
-/** v5's XLSX job: one workbook built from the header file and the chunk files, in page order. */
+/** One workbook built from the header file and the chunk files, in page order. */
 class CreateXlsxFile implements ShouldQueue
 {
     use Dispatchable;

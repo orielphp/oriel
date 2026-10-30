@@ -17,8 +17,7 @@ namespace Oriel\Oriel\Schema\Enums;
  * component swaps in. `Visible` is `Inertia::optional()`, advertised nowhere and fetched when the
  * renderer's IntersectionObserver sees the region.
  *
- * v5 has only `Visible`'s counterpart: `CanBeLazy` injects `x-intersect`, so a v5 widget is
- * viewport-triggered. `Load` covers a region that should fetch as soon as the page mounts.
+ * `Load` covers a region that should fetch as soon as the page mounts.
  */
 enum DeferTrigger: string
 {

@@ -89,14 +89,13 @@ final class RepeatableEntry extends Entry
 
     /**
      * Renders the items as table rows under column headings rather than stacked label and value
-     * pairs, v5's `RepeatableEntry::table([TableColumn::make(...)])`.
+     * pairs.
      *
      * A presentation prop, not a table: no sorting, searching, selection, pagination, row identity
-     * or state, since the rows are the item schema expanded server side and read-only. v5's
-     * rendering is the same, an inline HTML table with no Livewire or Alpine binding.
+     * or state, since the rows are the item schema expanded server side and read-only.
      *
-     * Columns pair with the item schema by position, as in v5: the nth child entry of every item
-     * lands under the nth heading. A cell whose entry has no state draws that entry's placeholder.
+     * Columns pair with the item schema by position, as in v5: the nth child entry of every item lands
+     * under the nth heading. A cell whose entry has no state draws that entry's placeholder.
      *
      * @param  array<TableColumn>|Closure|null  $columns
      */
@@ -110,8 +109,8 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * Lays the items out in a grid of N columns, v5's grid(). One column, the stacked rendering,
-     * is the default and is omitted.
+     * Lays the items out in a grid of N columns. One column, the stacked rendering, is the default
+     * and is omitted.
      */
     public function grid(int $columns = 2): static
     {
@@ -131,9 +130,9 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * Draws each item as its own contained card, v5's contained(), which defaults to true.
-     * `contained(false)` draws plain rows separated by a rule. True is the wire default, so only
-     * an explicit `contained: false` is emitted.
+     * Draws each item as its own contained card, which defaults to true, as in v5. `contained(false)`
+     * draws plain rows separated by a rule. True is the wire default, so only an explicit
+     * `contained: false` is emitted.
      */
     public function contained(bool $condition = true): static
     {
@@ -146,8 +145,7 @@ final class RepeatableEntry extends Entry
 
     /**
      * grid() and contained() tune the item layout, and table() replaces it with rows under
-     * headings. v5 accepts the pairing and never reaches the grid or contained path, because its
-     * render early-returns into the table branch; Oriel refuses configuration it would discard.
+     * headings. Oriel refuses configuration it would discard.
      */
     private function guardItemLayout(): void
     {
@@ -211,11 +209,10 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * The headings, resolved and guarded. v5 pairs cells to columns positionally and silently
-     * discards every child entry past `count($tableColumns)`, so a third entry in a two-column
-     * table vanishes with no error. A mismatch throws here and names both counts. An empty array
-     * is refused too: `table([])` reads as a request that produced nothing, and the stacked
-     * rendering is asked for by not calling this.
+     * The headings, resolved and guarded. Cells pair to columns by position, so a mismatch throws
+     * and names both counts rather than silently discarding the extra entries. An empty array is
+     * refused too: `table([])` reads as a request that produced nothing, and the stacked rendering
+     * is asked for by not calling this.
      *
      * @return list<array<string, mixed>>
      */

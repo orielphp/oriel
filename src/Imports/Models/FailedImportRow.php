@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One row the import refused, as the file carried it, with the reason. Pruned after a month, as
- * in v5.
+ * One row the import refused, as the file carried it, with the reason. Pruned after a month, as in
+ * v5.
  *
  * @property array<string, mixed> $data
  * @property ?string $validation_error

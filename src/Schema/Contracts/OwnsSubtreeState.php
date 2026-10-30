@@ -44,8 +44,7 @@ interface OwnsSubtreeState
 
     /**
      * Rules every item carries beside its fields' own, keyed relative to the item. A Repeater has
-     * none. A Builder has its discriminator: `type` is required and must name a declared block,
-     * stricter than v5's `required` alone, since a value must be one the author declared.
+     * none. A Builder has its discriminator: `type` is required and must name a declared block.
      *
      * @return array<string, list<mixed>>
      */

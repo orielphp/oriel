@@ -28,15 +28,15 @@ use Oriel\Oriel\Support\PurposeEncrypter;
  */
 final class Upload
 {
-    /** Payload keys are short because the token is base64 of ciphertext and rides in form state. */
     /** Binds the token to this use, so no other encrypted value of the application decrypts as one. */
     private const string PURPOSE = 'oriel-upload-token';
 
+    /** Payload keys are short because the token is base64 of ciphertext and rides in form state. */
     private const KIND_PENDING = 'p';
 
     private const KIND_RETAINED = 'r';
 
-    /** The two visibilities a descriptor's URL can be built for, v5's vocabulary. */
+    /** The two visibilities a descriptor's URL can be built for. */
     public const VISIBILITY_PUBLIC = 'public';
 
     public const VISIBILITY_PRIVATE = 'private';
@@ -126,8 +126,7 @@ final class Upload
 
         $target = trim(trim($directory, '/').'/'.self::storageName($payload['p']), '/');
 
-        // Same disk is the common case, and a rename beats a read and write, as in v5's
-        // moveFiles().
+        // Same disk is the common case, and a rename beats a read and write, as in v5.
         if ($payload['d'] === $disk) {
             $source->move($payload['p'], $target);
 

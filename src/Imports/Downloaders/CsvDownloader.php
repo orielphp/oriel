@@ -11,7 +11,7 @@ use Oriel\Oriel\Imports\Models\Import;
 use SplTempFileObject;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** v5's failed rows file: the refused rows as uploaded, with an error column. */
+/** The failed rows file: the refused rows as uploaded, with an error column. */
 class CsvDownloader implements Downloader
 {
     public function __invoke(Import $import): StreamedResponse

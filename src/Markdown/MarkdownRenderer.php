@@ -20,18 +20,17 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
  *
  * The parser escapes raw HTML (`html_input` is `escape`) and drops unsafe link protocols
  * (`allow_unsafe_links` is false). Both are non-default in league/commonmark, so a renderer that
- * merely instantiates it is unsafe. Filament v5 leaves both at their defaults and relies on the
- * sanitizer alone.
+ * merely instantiates it is unsafe.
  *
- * symfony/html-sanitizer then runs over the output regardless, the library v5's
- * `Str::sanitizeHtml()` uses. It is an allow-list, so anything unlisted cannot survive.
+ * symfony/html-sanitizer then runs over the output regardless. It is an allow-list, so anything
+ * unlisted cannot survive.
  *
  * The belts are not symmetric, as mutation measured: the sanitizer alone holds the whole hostile
  * matrix, and only it blocks `data:image/*` URLs (which CommonMark permits) and adds
  * `rel="noopener"`. Neither is removable.
  *
- * Filament's `commonMarkOptions()` and `commonMarkExtensions()` are deliberately not ported: the
- * only interesting use here would be turning the safety off.
+ * No author-facing CommonMark options or extensions are exposed: the only interesting use would
+ * be turning the safety off.
  */
 final readonly class MarkdownRenderer
 {

@@ -11,8 +11,8 @@ use Oriel\Oriel\Imports\Models\Import;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * v5's failed rows download. Only the import's own uploader downloads it, or whoever an
- * ImportPolicy's view() lets; the signed link names the guard the import was made under.
+ * Only the import's own uploader downloads it, or whoever an ImportPolicy's view() lets; the
+ * signed link names the guard the import was made under.
  */
 final class DownloadImportFailureCsv
 {
@@ -31,8 +31,8 @@ final class DownloadImportFailureCsv
         if (is_object($policy) && method_exists($policy, 'view')) {
             Gate::forUser($user)->authorize('view', $model);
         } else {
-            // v5's is(): the owner's model and table as well as its key, so another guard's user
-            // holding the same id is not the owner.
+            // is() compares the owner's model and table as well as its key, so another guard's user holding
+            // the same id is not the owner.
             abort_unless($user instanceof Model && $model->user()->is($user), 403);
         }
 

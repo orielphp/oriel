@@ -13,7 +13,7 @@ use LogicException;
 use Oriel\Oriel\Imports\Importer;
 
 /**
- * v5's import record: who uploaded which file, through which importer, and how many of its rows
+ * The import record: who uploaded which file, through which importer, and how many of its rows
  * went in. The table is the `create_imports_table` migration this package publishes.
  *
  * @property int $id
@@ -49,8 +49,8 @@ class Import extends Model
     protected static bool $hasPolymorphicUserRelationship = false;
 
     /**
-     * v5's switch for an application whose readers are more than one model: `user` becomes a
-     * MorphTo, over a `user_type` column beside `user_id`.
+     * Switch for an application whose readers are more than one model: `user` becomes a MorphTo,
+     * over a `user_type` column beside `user_id`.
      */
     public static function polymorphicUserRelationship(bool $condition = true): void
     {

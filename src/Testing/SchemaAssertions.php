@@ -12,21 +12,17 @@ use PHPUnit\Framework\Assert;
 
 /**
  * Test-facing assertions over a serialized envelope or node, so a test addresses a component by
- * name rather than hand-walking positional indexes into children and slots.
+ * name rather than hand-walking positional indexes into children and slots. The schema is a
+ * parameter, so these are static methods rather than a Livewire macro: there is no live
+ * instance.
  *
- * The set and names come from v5's `Testing/` namespace, but not the mechanism: every v5 schema
- * assertion is a Livewire macro walking a live `Schema` the harness keeps. Oriel has no such
- * instance, so the schema is a parameter, which is why these are static methods rather than a
- * macro.
- *
- * `assertSchemaComponentVisible()` and `assertSchemaComponentHidden()` are refused. v5's live tree
- * retains hidden components, so its two queries differ; Oriel omits an invisible component's
- * subtree from serialization, so "visible" is exactly "exists" and "hidden" exactly "does not
- * exist". `assertSchemaComponentHidden()` would read as proof a node was rendered but concealed
- * when it proves only that nothing was sent.
+ * `assertSchemaComponentVisible()` and `assertSchemaComponentHidden()` are refused. Oriel omits
+ * an invisible component's subtree from serialization, so "visible" is exactly "exists" and
+ * "hidden" exactly "does not exist". `assertSchemaComponentHidden()` would read as proof a node
+ * was rendered but concealed when it proves only that nothing was sent.
  *
  * A component is addressed by its `name` prop, and a component with no name (a Section, a Grid, a
- * Text) by the `key()` its author gave it, which v5 uses for everything.
+ * Text) by the `key()` its author gave it.
  *
  * A `hidden` field is different and is found normally: it is on the wire and carries a value, it
  * simply draws nothing.
@@ -38,8 +34,8 @@ final class SchemaAssertions
 {
     /**
      * The component addressed by `$name`, anywhere beneath `$schema`. A component's addressable
-     * identity is its `name` prop, also its rule key. v5 addresses by `key()`; here the name is
-     * what a test, a validation message and an error bag all agree on.
+     * identity is its `name` prop, also its rule key: the name is what a test, a validation message
+     * and an error bag all agree on.
      *
      * @param  array<string, mixed>|Component|Envelope|Page  $schema
      * @return array<string, mixed>|null
@@ -66,9 +62,8 @@ final class SchemaAssertions
     }
 
     /**
-     * Every component of `$type` beneath `$schema`, in document order. v5 has no single equivalent
-     * (its `$checkComponentUsing` closure answers about one component); a depth test asks which
-     * types reached this far.
+     * Every component of `$type` beneath `$schema`, in document order. A depth test asks which types
+     * reached this far.
      *
      * @param  array<string, mixed>|Component|Envelope|Page  $schema
      * @return list<array<string, mixed>>
@@ -87,10 +82,8 @@ final class SchemaAssertions
     }
 
     /**
-     * v5's `assertSchemaComponentExists($key, $schema, $checkComponentUsing)`, the schema first
-     * because it cannot be implied. The closure receives the serialized node where v5's receives
-     * the live Component; in both it keeps an existence assertion from being satisfied by the
-     * wrong component.
+     * The schema comes first because it cannot be implied. The closure receives the serialized node
+     * and keeps an existence assertion from being satisfied by the wrong component.
      *
      * @param  array<string, mixed>|Component|Envelope|Page  $schema
      * @param  (Closure(array<string, mixed>): bool)|null  $checkComponentUsing
@@ -121,8 +114,7 @@ final class SchemaAssertions
     }
 
     /**
-     * v5's `assertSchemaComponentDoesNotExist()`, which is also this wire's spelling of v5's
-     * `assertSchemaComponentHidden()` (see the class docblock).
+     * Also the spelling of `assertSchemaComponentHidden()` on this wire (see the class docblock).
      *
      * @param  array<string, mixed>|Component|Envelope|Page  $schema
      */
@@ -135,14 +127,12 @@ final class SchemaAssertions
     }
 
     /**
-     * v5's `assertSchemaStateSet()` and `assertFormSet()`, over the state the wire carries: each
-     * field's serialized `default`, which is what `getState()` returns server side, compared with
-     * `assertEquals()` as v5 does. An expected `null` asserts the key is present and null; absence
-     * is `assertSchemaComponentDoesNotExist()`.
+     * Asserts the state the wire carries: each field's serialized `default`, which is what
+     * `getState()` returns server side, compared with `assertEquals()`, as v5 does. An expected `null`
+     * asserts the key is present and null; absence is `assertSchemaComponentDoesNotExist()`.
      *
-     * v5's closure form receives the schema's raw state and returns the expected map. Here it
-     * receives every serialized default keyed by the name that addresses it, so a field with no
-     * default is absent from the map.
+     * The closure form receives every serialized default keyed by the name that addresses it and
+     * returns the expected map, so a field with no default is absent from the map.
      *
      * @param  array<string, mixed>|Component|Envelope|Page  $schema
      * @param  array<string, mixed>|Closure(array<string, mixed>): array<string, mixed>  $state
@@ -161,8 +151,7 @@ final class SchemaAssertions
     }
 
     /**
-     * v5's `assertSchemaComponentStateSet()`: the component exists and its serialized `default`
-     * equals `$state`.
+     * The component exists and its serialized `default` equals `$state`.
      *
      * @param  array<string, mixed>|Component|Envelope|Page  $schema
      */
@@ -185,8 +174,7 @@ final class SchemaAssertions
     }
 
     /**
-     * v5's `assertSchemaComponentStateNotSet()`: the component exists and its serialized `default`
-     * differs from `$state`.
+     * The component exists and its serialized `default` differs from `$state`.
      *
      * @param  array<string, mixed>|Component|Envelope|Page  $schema
      */

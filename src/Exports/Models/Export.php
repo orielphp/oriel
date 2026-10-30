@@ -16,7 +16,7 @@ use LogicException;
 use Oriel\Oriel\Exports\Exporter;
 
 /**
- * v5's export record: who asked, which exporter, where the files are and how far the jobs got.
+ * The export record: who asked, which exporter, where the files are and how far the jobs got.
  * The table is the `create_exports_table` migration this package publishes.
  *
  * @property int $id
@@ -54,8 +54,8 @@ class Export extends Model
     protected static bool $hasPolymorphicUserRelationship = false;
 
     /**
-     * v5's switch for an application whose readers are more than one model: `user` becomes a
-     * MorphTo, over a `user_type` column beside `user_id`.
+     * Switch for an application whose readers are more than one model: `user` becomes a MorphTo,
+     * over a `user_type` column beside `user_id`.
      */
     public static function polymorphicUserRelationship(bool $condition = true): void
     {
@@ -123,8 +123,8 @@ class Export extends Model
     }
 
     /**
-     * Nothing is pruned until `oriel.exports.retention_days` names an age, as v5 keeps every
-     * export; `model:prune --model=` then deletes the older ones.
+     * Nothing is pruned until `oriel.exports.retention_days` names an age; `model:prune --model=`
+     * then deletes the older ones.
      *
      * @return Builder<static>
      */

@@ -17,9 +17,6 @@ use InvalidArgumentException;
  * The split sits where consumers discriminate: an application commonly stores saved views and
  * export layouts in one table with a `type` column. Only one subclass ships, so this abstraction
  * has a single consumer; a second (a named export layout) needs a payload and nothing else.
- *
- * v5 has nothing to port: no saved view, preset or saved filter set in its packages or docs.
- * Ecosystem plugins fill the gap, which is not a naming source.
  */
 abstract class BaseSavedConfiguration
 {

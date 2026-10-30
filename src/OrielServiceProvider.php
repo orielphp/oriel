@@ -21,10 +21,10 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 class OrielServiceProvider extends PackageServiceProvider
 {
     /**
-     * v5's own `FormsServiceProvider::packageRegistered()`, ported whole: `fakerphp/faker` is a
-     * suggested dev dependency here too (`composer.json`), so a consumer without it still boots.
-     * Idempotent against every already-resolved `Generator` binding, then `afterResolving` for
-     * every one resolved later, so the provider lands whichever `fake()` a consumer already has.
+     * `fakerphp/faker` is a suggested dev dependency (`composer.json`), so a consumer without it
+     * still boots. Idempotent against every already-resolved `Generator` binding, then
+     * `afterResolving` for every one resolved later, so the provider lands whichever `fake()` a
+     * consumer already has.
      */
     public function packageRegistered(): void
     {
@@ -68,11 +68,10 @@ class OrielServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * v5's `SupportServiceProvider` wiring for `ComponentManager`: `configureUsing()` before boot
-     * lands on the singleton, and from `booted()` on each lifecycle works on a scoped clone of it.
-     * v5 also re-resolves the clone on Octane's `RequestReceived`; that is not needed here, because
-     * the container remembers the resolution past Octane's scope reset and the next lookup clones
-     * afresh.
+     * Wires the configuration registry: `configureUsing()` before boot lands on the singleton, and
+     * from `booted()` on each lifecycle works on a scoped clone of it. It is not re-resolved on
+     * Octane's `RequestReceived`, because the container remembers the resolution past Octane's scope
+     * reset and the next lookup clones afresh.
      */
     private function registerComponentConfiguration(): void
     {
@@ -96,10 +95,11 @@ class OrielServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * Shares the flashed side channels to Inertia when the application uses it: notifications,
-     * effects and the modal host's localized chrome. A no-op without Inertia. The prop is one
-     * merged bag; add new channels here, since a second share() call would replace this one by
-     * key.
+     * Shares the flashed side channels and the host chrome strings to Inertia when the application
+     * uses it: notifications, effects, created and updated options, and the localized chrome of the
+     * modal host, toasts, deferred regions and non-visit failures. A no-op without Inertia. The prop
+     * is one merged bag; add new channels here, since a second share() call would replace this one
+     * by key.
      *
      * The bag is wrapped in Inertia::always() because a partial reload filters shared props like
      * page props: on an only:['envelope'] visit the bag would be dropped while the flash aged out,

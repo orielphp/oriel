@@ -22,9 +22,9 @@ use Oriel\Oriel\Schema\Support\GroupedScope;
 use Oriel\Oriel\Testing\TestableImport;
 
 /**
- * v5's Importer: the columns a file can fill and how one row becomes one record. A row is remapped
- * from the file's headers to the columns, cast, resolved to a record, validated, filled and saved;
- * a lifecycle hook runs between each step when the importer declares it (`beforeValidate()`,
+ * The columns a file can fill and how one row becomes one record. A row is remapped from the
+ * file's headers to the columns, cast, resolved to a record, validated, filled and saved; a
+ * lifecycle hook runs between each step when the importer declares it (`beforeValidate()`,
  * `afterSave()`, `beforeCreate()`, and so on).
  *
  * No step consults a policy, as in v5: an importer that must authorize a row does it in its own
@@ -166,9 +166,9 @@ abstract class Importer
     }
 
     /**
-     * The record this row writes. v5's default finds the model by its key column, and a row without
-     * one fails; a null answer skips the row. Resolution runs through the model's own scopes, so a soft-deleted record is
-     * not found unless this override asks for `withTrashed()`.
+     * The record this row writes. The default finds the model by its key column, and a row without
+     * one fails; a null answer skips the row. Resolution runs through the model's own scopes, so a
+     * soft-deleted record is not found unless this override asks for `withTrashed()`.
      */
     public function resolveRecord(): ?Model
     {
@@ -189,8 +189,8 @@ abstract class Importer
 
     /**
      * The query the default resolveRecord() searches, as the exporter's hook narrows what it
-     * exports. The default is the whole model, as v5's is: a row naming any key updates that
-     * record, so an importer that may only touch some records returns its scope here.
+     * exports. The default is the whole model, as in v5: a row naming any key updates that record, so
+     * an importer that may only touch some records returns its scope here.
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -424,7 +424,7 @@ abstract class Importer
         }
     }
 
-    /** v5's CanCallHooks: the importer's own hook, then one per trait, named hook plus trait. */
+    /** The importer's own hook, then one per trait, named hook plus trait. */
     private function callHook(string $hook): void
     {
         if (method_exists($this, $hook)) {

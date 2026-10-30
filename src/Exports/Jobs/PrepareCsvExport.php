@@ -24,9 +24,9 @@ use Oriel\Oriel\Exports\Models\Export;
 use SplTempFileObject;
 
 /**
- * v5's first job: writes the header row (a label the reader typed is neutralized as a formula, whatever
- * a column opts into), then splits the query's keys into chunks, each a job in
- * the batch, in the query's own order.
+ * The first job: writes the header row (a label the reader typed is neutralized as a formula,
+ * whatever a column opts into), then splits the query's keys into chunks, each a job in the
+ * batch, in the query's own order.
  */
 class PrepareCsvExport implements ShouldQueue
 {

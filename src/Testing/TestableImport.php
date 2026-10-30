@@ -19,9 +19,9 @@ use Oriel\Oriel\Imports\Models\Import;
 use PHPUnit\Framework\Assert;
 
 /**
- * v5's TestableImport: one row through the importer's whole pipeline, hooks and save included, and
- * an assertion on how it ended. The error assertions are the ones v5 borrows from Livewire's
- * TestsValidation, written out here because no Livewire component holds the validator.
+ * One row through the importer's whole pipeline, hooks and save included, and an assertion on
+ * how it ended. The error assertions are written out here because no Livewire component holds
+ * the validator.
  */
 final class TestableImport
 {

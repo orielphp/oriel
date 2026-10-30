@@ -21,21 +21,13 @@ use Oriel\Oriel\Schema\Enums\Size;
  * search popup has no modal host, form or envelope and closes when a result is chosen, so
  * `requiresConfirmation()`, `schema()`, `prefill()` and `keepOpen()` would ship inert.
  *
- * v5 renders a result action through its link component, whose props map as follows. Ported:
- * `href` (as `url`), `icon`, `iconPosition`, `iconSize`, `color`, `badge`, `badgeColor`,
- * `badgeSize`, `size`, `weight`, `labelSrOnly` (as `hiddenLabel`), `target` (as
- * `openUrlInNewTab`), `tooltip`, `disabled`. `size` and `badgeSize` are typed on
- * `Schema\Enums\Size` and `iconSize` on `IconSize`, as in v5.
+ * `size` and `badgeSize` are typed on `Schema\Enums\Size` and `iconSize` on `IconSize`, as in v5.
  *
- * Refused, because the capability does not exist here: `form` and `formId` bind to a Livewire
- * form, and there is none in a search popup; `type` matters only for a control that submits a
- * form; `loadingIndicator` is Livewire's `wire:loading`; `iconAlias` resolves through Filament's
- * alias registry, which Oriel's directly named registry has no layer for; `keyBindings` would put
- * one global shortcut on an action shown once per visible result.
- *
- * Structurally absent, because Oriel already has the behaviour: `spaMode` opts into
- * `wire:navigate`, and every Inertia navigation is already a client-side visit; `tag` chooses
- * `<a>` or `<button>`, which Oriel derives from `url` or `action`.
+ * Not offered, because the capability does not exist in a search popup: a bound form (`form`,
+ * `formId`, `type`), `loadingIndicator`, an icon alias layer, and `keyBindings`, which would put
+ * one global shortcut on an action shown once per visible result. `spaMode` and `tag` are
+ * structurally absent: every Inertia navigation is already a client-side visit, and the element
+ * is derived from `url` or `action`.
  */
 final class GlobalSearchResultAction
 {
@@ -157,8 +149,7 @@ final class GlobalSearchResultAction
     }
 
     /**
-     * v5 resolves an unset badge size to `Size::ExtraSmall` inside `generateButtonHtml()` rather
-     * than on a property, so the default lives on the renderer here (see toArray()).
+     * An unset badge size resolves to `Size::ExtraSmall` on the renderer, as in v5 (see toArray()).
      */
     public function badgeSize(Size|string $size): self
     {
@@ -196,8 +187,8 @@ final class GlobalSearchResultAction
     }
 
     /**
-     * v5's `labelSrOnly`, under Oriel's name for it (`HasLabel::hiddenLabel()`). An icon-only
-     * action must still say what it does, so the label is hidden visually, never dropped.
+     * An icon-only action must still say what it does, so the label is hidden visually, never
+     * dropped.
      */
     public function hiddenLabel(bool $condition = true): self
     {
@@ -206,7 +197,6 @@ final class GlobalSearchResultAction
         return $this;
     }
 
-    /** v5's `target="_blank"`, under Oriel's own name for it. */
     public function openUrlInNewTab(bool $condition = true): self
     {
         $this->openUrlInNewTab = $condition;

@@ -7,11 +7,9 @@ namespace Oriel\Oriel\Schema\Configurations;
 /**
  * The chrome of a table's column-manager trigger: a label and an icon, nothing else.
  *
- * v5 hands the author a full `Action` (an icon, a colour, footer actions, `authorize()`); Oriel's
- * `Action` has no icon surface (`Action::hiddenLabel()` refuses on that ground), so it cannot
- * carry this. What ports is the footer-customiser pattern: the author is handed the resolved
- * defaults and reads or replaces the two things the control honours, and nothing else can be
- * passed. Worth revisiting against v5's member if `Action` gains an icon surface.
+ * `Action` has no icon surface (`Action::hiddenLabel()` refuses on that ground), so the trigger
+ * cannot be one. The author is handed the resolved defaults and reads or replaces the two things
+ * the control honours, and nothing else can be passed.
  */
 final class ColumnManagerTrigger
 {

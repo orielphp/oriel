@@ -11,8 +11,8 @@ use Illuminate\Notifications\Notification as LaravelNotification;
  * payload `Notification::getDatabaseMessage()` built and nothing else; it exists because Laravel's
  * channels dispatch notification objects, not arrays.
  *
- * The name is Filament v5's, collision with Laravel's Eloquent model of the same basename
- * included: parity comes before avoiding a collision v5 lives with too.
+ * The name matches Filament's, collision with Laravel's Eloquent model of the same basename
+ * included: parity comes before avoiding that collision.
  *
  * The stored row's `type` is this class's FQCN (`DatabaseChannel::buildPayload()` falls back to
  * `get_class()`), a stable value to filter on, though `data->format` is the intended scoping key.

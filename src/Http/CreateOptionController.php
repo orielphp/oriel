@@ -14,11 +14,11 @@ use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * A resource select's create-option route, the POST beside its options GET: v5's createOptionUsing()
- * served by a route the resource registers. It rebuilds the resource form, finds the select the
- * page draws enabled (a hidden, disabled or unknown one 404s), validates the posted modal with the
- * rules its fields declare, asks the related model's `create` policy when the select has a
- * relationship, creates the option and flashes it to the select that asked through CreatedOption.
+ * A resource select's create-option route, the POST beside its options GET, registered by the
+ * resource. It rebuilds the resource form, finds the select the page draws enabled (a hidden,
+ * disabled or unknown one 404s), validates the posted modal with the rules its fields declare,
+ * asks the related model's `create` policy when the select has a relationship, creates the
+ * option and flashes it to the select that asked through CreatedOption.
  */
 final class CreateOptionController
 {

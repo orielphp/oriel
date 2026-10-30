@@ -22,8 +22,8 @@ use Oriel\Oriel\Imports\Models\Import;
 use Throwable;
 
 /**
- * v5's chunk job: imports its rows as the uploader, in one transaction, and records each refused
- * row with its reason. The rows ride the payload, serialized with no classes allowed back.
+ * Imports its rows as the uploader, in one transaction, and records each refused row with its
+ * reason. The rows ride the payload, serialized with no classes allowed back.
  */
 class ImportCsv implements ShouldQueue
 {

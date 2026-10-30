@@ -9,7 +9,7 @@ use Oriel\Oriel\Exports\ExportColumn;
 use Oriel\Oriel\Exports\Exporter;
 use Oriel\Oriel\Exports\Models\Export;
 
-/** v5's TestableExport: one record through the exporter, formatted as a file row. */
+/** One record through the exporter, formatted as a file row. */
 final class TestableExport
 {
     public function __construct(
