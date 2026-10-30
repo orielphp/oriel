@@ -151,7 +151,7 @@ final class Form extends Component
     }
 
     /**
-     * v5's Schema::getComponents(): the components schema() declared, the default slot only.
+     * The components schema() declared, the default slot only.
      *
      * @return list<Component>
      */
@@ -236,8 +236,8 @@ final class Form extends Component
     }
 
     /**
-     * Once per relation: the first visible container naming it decides, as in v5, and only the
-     * fields containers draw are written. A relationship repeater saves from its validated rows,
+     * Once per relation: the first visible container naming it decides, as in v5, and only the fields
+     * containers draw are written. A relationship repeater saves from its validated rows,
      * claims checked first. Call after saving the parent; a BelongsTo saves the parent again once
      * it points at its record.
      *
@@ -373,8 +373,7 @@ final class Form extends Component
     }
 
     /**
-     * Refused: v5's nested Form takes a relationship, but an Oriel Form is the page's submit root,
-     * which HTML cannot nest, and owns no record.
+     * Refused: an Oriel Form is the page's submit root, which HTML cannot nest, and owns no record.
      */
     public function relationship(string $name): never
     {
@@ -647,7 +646,7 @@ final class Form extends Component
 
     /**
      * A nested modal's chain, root first, itself last, for its closures' `$parentAction` and
-     * `$mountedActions` (ADR-0113). Set by the action whose fields this form lends.
+     * `$mountedActions`. Set by the action whose fields this form lends.
      *
      * @internal
      *
@@ -813,8 +812,8 @@ final class Form extends Component
     }
 
     /**
-     * v5's record(): what `$record` resolves to in this form's closures, and a relation container's
-     * parent. Resource record pages set it.
+     * What `$record` resolves to in this form's closures, and a relation container's parent.
+     * Resource record pages set it.
      */
     public function record(?Model $record): static
     {
@@ -1066,7 +1065,7 @@ final class Form extends Component
     }
 
     /**
-     * A nested modal's parent-drawn defaults (ADR-0113 D5). A re-evaluation answers a field with its
+     * A nested modal's parent-drawn defaults. A re-evaluation answers a field with its
      * posted value, so a default drawn from the parents would never reach a field the form already
      * holds; the renderer names the fields still at their first-paint seed until an answer lands,
      * and those take the parent-drawn value, written back as a `$set` is.

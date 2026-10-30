@@ -14,9 +14,9 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * v5's Tabs. The label names the tablist (the APG pattern requires one) and travels as its
- * aria-label. Only Tab children: another component would have no trigger and vanish. The
- * hidden-tab error marking is renderer-side.
+ * The label names the tablist (the APG pattern requires one) and travels as its aria-label. Only
+ * Tab children: another component would have no trigger and vanish. The hidden-tab error marking
+ * is renderer-side.
  */
 final class Tabs extends Component
 {
@@ -63,8 +63,8 @@ final class Tabs extends Component
     }
 
     /**
-     * The grid every tab lays its content out in, v5's. A tab is one column unless this or the
-     * tab's own columns() says otherwise, and the tab's own wins.
+     * The grid every tab lays its content out in. A tab is one column unless this or the tab's own
+     * columns() says otherwise, and the tab's own wins.
      *
      * @param  int|array<string, int|null>  $columns
      */
@@ -75,7 +75,7 @@ final class Tabs extends Component
         return $this;
     }
 
-    /** v5's 1-indexed position; 1 is the default and omitted. */
+    /** 1-indexed, as in v5; 1 is the default and omitted. */
     public function activeTab(int|Closure $activeTab): static
     {
         if (! $activeTab instanceof Closure) {
@@ -100,7 +100,7 @@ final class Tabs extends Component
         return $this->propUnlessResolved('activeTab', $resolveActiveTab, 1);
     }
 
-    /** v5's default is contained, so only `contained(false)` is emitted. */
+    /** Contained by default, as in v5, so only `contained(false)` is emitted. */
     public function contained(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('contained', $condition, true);
@@ -115,7 +115,7 @@ final class Tabs extends Component
         return $this->propUnlessResolved('vertical', $condition, false);
     }
 
-    /** v5's default is to scroll; `scrollable(false)` wraps instead. */
+    /** Scrolls by default, as in v5; `scrollable(false)` wraps instead. */
     public function scrollable(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('scrollable', $condition, true);

@@ -314,9 +314,9 @@ class Action extends Component
     }
 
     /**
-     * A row action whose url() closure reads `$record`, as v5's url(Closure) does: its table
-     * resolves it for each row onto the row's `_actionUrls`, by this action's key, and the node
-     * carries no url. A `{key}` template stays one string the renderer fills.
+     * A row action whose url() closure reads `$record`: its table resolves it for each row onto the
+     * row's `_actionUrls`, by this action's key, and the node carries no url. A `{key}` template
+     * stays one string the renderer fills.
      *
      * @internal
      */
@@ -388,8 +388,8 @@ class Action extends Component
     }
 
     /**
-     * v5's fillForm(): prefill() with data only, an array or a closure returning one, which rides
-     * the node. Null clears it.
+     * prefill() with data only, an array or a closure returning one, which rides the node. Null
+     * clears it.
      *
      * @param  array<string, mixed>|Closure|null  $data
      */
@@ -586,9 +586,9 @@ class Action extends Component
     }
 
     /**
-     * v5's record(): what `$record` resolves to in this action's closures and in its modal's. A
-     * resource record page hands its header actions the page's record; a row action is handed its
-     * row's when its modal is drawn.
+     * What `$record` resolves to in this action's closures and in its modal's. A resource record
+     * page hands its header actions the page's record; a row action is handed its row's when its
+     * modal is drawn.
      */
     public function record(?Model $record): static
     {
@@ -635,7 +635,7 @@ class Action extends Component
 
     /**
      * A withheld modal names its row. A formless one says so, since a record and no fields is also
-     * a withheld form's shape and nothing the client holds tells the two apart (ADR-0116).
+     * a withheld form's shape and nothing the client holds tells the two apart.
      *
      * @return array<string, mixed>
      */
@@ -649,7 +649,7 @@ class Action extends Component
     }
 
     /**
-     * Makes this the second submit of `$parent`'s modal form (v5's `makeModalSubmitAction()`).
+     * Makes this the second submit of `$parent`'s modal form.
      *
      * @internal
      */
@@ -721,9 +721,9 @@ class Action extends Component
 
     /**
      * The request this action makes with no arguments, which is what its handler rebuilds, since it
-     * cannot know the instance it was not told about (the actions residue, member 8). Measured
-     * rather than read off the url closure's parameters, which cannot see the arguments reached
-     * through the action itself; null when the url cannot be drawn without them.
+     * cannot know the instance it was not told about. Measured rather than read off the url
+     * closure's parameters, which cannot see the arguments reached through the action itself; null
+     * when the url cannot be drawn without them.
      */
     private function argumentlessTarget(): ?string
     {
@@ -784,8 +784,8 @@ class Action extends Component
     {
         $this->placeholderScope = $scope;
         $this->drawnInModal = $opener !== null;
-        // What the opener's modal lends, as v5's prepareModalAction() hands a nested action its
-        // parent's record unless it holds one; null is the row.
+        // What the opener's modal lends: a nested action gets its parent's record unless it holds one;
+        // null is the row.
         $this->openerRecord = $opener?->lentRecord();
         $this->opener = $opener;
         $this->pathAsksRecord = $pathAsksRecord;
@@ -797,8 +797,8 @@ class Action extends Component
         // in a row that context is the row, whose record they fetch on their own round trips
         foreach ($this->slotDrawn() as [$drawn, $asks]) {
             if ($drawn instanceof Table) {
-                // A table in a row's modal names that row as well as its own (member 3).
-                // Two row modals deep, no row further out than the nearest is lent (R4-1).
+                // A table in a row's modal names that row as well as its own.
+                // Two row modals deep, no row further out than the nearest is lent.
                 if ($scope === PlaceholderScope::Row) {
                     $lendsNothing = $this->lentRecord() === null;
                     $namesOuterRow = ! $this->tableInRowModal && ($this->asksRow() || ($lendsNothing && self::asked($asks)));
@@ -987,8 +987,8 @@ class Action extends Component
 
     /**
      * Refuses a savesForm() action with no form around it, which the renderer draws as a live
-     * button that saves nothing (the actions residue, member 4). Walked from a page's roots as the
-     * page's own walk reaches actions; a form answers for its own, and an action for its modal.
+     * button that saves nothing. Walked from a page's roots as the page's own walk reaches actions;
+     * a form answers for its own, and an action for its modal.
      *
      * @internal
      *

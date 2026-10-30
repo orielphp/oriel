@@ -23,8 +23,8 @@ use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Support\FlexVocabulary;
 
 /**
- * v5's Section: a bordered surface with an optional heading, description, column grid and
- * client-only collapse.
+ * A bordered surface with an optional heading, description, column grid and client-only
+ * collapse.
  */
 final class Section extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {
@@ -66,9 +66,9 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * Declares the deferral, and keys the section from its heading when it has no key() of its
-     * own, as v5 does: the renderer asks for the content by that key, so it has to reach the wire.
-     * An explicit key() always wins, and a closure heading derives nothing.
+     * Declares the deferral, and keys the section from its heading when it has no key() of its own, as
+     * in v5, since the renderer asks for the content by that key and so it has to reach the wire. An
+     * explicit key() always wins, and a closure heading derives nothing.
      */
     public function deferLoading(bool|Closure $condition = true): static
     {
@@ -96,7 +96,7 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * Implies collapsible. Stored in localStorage, as v5 does; identity is the node key, else the
+     * Implies collapsible. Stored in localStorage, as in v5; identity is the node key, else the
      * heading, hashed with the page path in the renderer.
      */
     public function persistCollapsed(bool|Closure $condition = true): static
@@ -120,8 +120,7 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * headerActions() writes this same slot, as in v5 (whose header actions are the after-header
-     * default); the last call wins.
+     * headerActions() writes this same slot, as in v5; the last call wins.
      *
      * @param  array<Component>  $components
      */
@@ -149,8 +148,8 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * v5's footerActions(): the actions as an {@see Actions} row in the footer, which footer()
-     * also writes, so the last call wins. Repeated calls add to the row, as in v5.
+     * The actions as an {@see Actions} row in the footer, which footer() also writes, so the last
+     * call wins. Repeated calls add to the row, as in v5.
      *
      * @param  array<Component>  $actions
      */
@@ -168,7 +167,7 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * The flex alignment vocabulary, with v5's fold of Justify onto Between for this row. Read at
+     * The flex alignment vocabulary, with Justify folded onto Between for this row, as in v5. Read at
      * serialization, so it may come before or after footerActions().
      */
     public function footerActionsAlignment(Alignment|string|Closure|null $alignment): static

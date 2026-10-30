@@ -10,9 +10,8 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Enums\IconSize;
 
 /**
- * v5's Icon prime: a bare icon an author places, not a record-bound IconEntry. Unlike icons beside
- * text, it has no words next to it, so label() names it; an unlabelled one is treated as
- * decoration and hidden.
+ * A bare icon an author places, not a record-bound IconEntry. Unlike icons beside text, it has no
+ * words next to it, so label() names it; an unlabelled one is treated as decoration and hidden.
  */
 final class Icon extends Component
 {

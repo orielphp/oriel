@@ -11,8 +11,8 @@ use Oriel\Oriel\Schema\Enums\TextSize;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * v5's UnorderedList: children plus a size and v5's two-column default from `sm` up. The list
- * semantics are the point: a screen reader hears the item count and position.
+ * Children plus a size and v5's two-column default from `sm` up. The list semantics are the point:
+ * a screen reader hears the item count and position.
  */
 final class UnorderedList extends Component
 {
@@ -50,8 +50,8 @@ final class UnorderedList extends Component
     }
 
     /**
-     * v5 sets `columns(['sm' => 2])` in its setUp(), and an omitted prop means that, so it is the
-     * only value omitted: `columns(1)` has to reach the wire.
+     * An omitted prop means `['sm' => 2]`, so it is the only value omitted: `columns(1)` has to
+     * reach the wire.
      *
      * @param  int|array<string, int|null>  $columns
      */

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 /**
- * v5's ForceDeleteBulkAction. No per-record visibility: a bulk action is drawn once per table. The
- * endpoint is the author's; BulkProcessingReport turns per-record outcomes into the notification.
+ * No per-record visibility: a bulk action is drawn once per table. The endpoint is the author's;
+ * BulkProcessingReport turns per-record outcomes into the notification.
  */
 class ForceDeleteBulkAction extends BulkAction
 {

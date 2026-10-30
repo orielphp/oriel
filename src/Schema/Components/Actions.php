@@ -9,9 +9,9 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 
 /**
- * v5's Actions row: a Flex whose children take only the width they need, so alignment() has free
- * space to distribute. It serializes as the `flex` node with `grow: false` on each child, so no
- * renderer change is involved. sticky(), verticalAlignment() and from() are the Flex ones.
+ * A Flex whose children take only the width they need, so alignment() has free space to
+ * distribute. It serializes as the `flex` node with `grow: false` on each child, so no renderer
+ * change is involved. sticky(), verticalAlignment() and from() are the Flex ones.
  *
  * A child's own grow(false) or closure is kept. A literal grow(true) is the Flex default and
  * leaves no trace on the child, so the row cannot tell it from an unset one.

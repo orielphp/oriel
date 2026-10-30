@@ -9,8 +9,8 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\StylesStatelessText;
 
 /**
- * v5's Text prime. Oriel's Badge is its own node rather than a Text modifier, so badge() is sugar
- * that serializes as `Badge > Text`: the node in the layout is the badge, and the text is its label.
+ * Badge is its own node rather than a Text modifier, so badge() is sugar that serializes as
+ * `Badge > Text`: the node in the layout is the badge, and the text is its label.
  */
 final class Text extends Component
 {
@@ -44,8 +44,7 @@ final class Text extends Component
 
     /**
      * Draws the text as a badge. color() then colors the badge, which is `primary` unless set, and
-     * icon() sits inside it; neither reaches the label. v5's text defaults to gray where this
-     * defaults to primary, as Badge and TextColumn::badge() do.
+     * icon() sits inside it; neither reaches the label.
      */
     public function badge(bool|Closure $condition = true): static
     {

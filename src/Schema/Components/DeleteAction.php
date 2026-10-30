@@ -7,9 +7,9 @@ namespace Oriel\Oriel\Schema\Components;
 use Oriel\Oriel\Schema\Support\SoftDeleteState;
 
 /**
- * v5's DeleteAction: hidden once the record is trashed, so exactly one of delete, restore and
- * force delete is offered per row. Defaults land in instantiate() so configureUsing() still wins;
- * the endpoint is the author's.
+ * Hidden once the record is trashed, so exactly one of delete, restore and force delete is
+ * offered per row. Defaults land in instantiate() so configureUsing() still wins; the endpoint is
+ * the author's.
  */
 class DeleteAction extends Action
 {

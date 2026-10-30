@@ -13,11 +13,10 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * Previous and next record inside the table's own filtered, ordered set, with the reader's
- * position. v5 has no equivalent (its record pages resolve one model with no list context). Server
- * computed, since the order is SQL. Two urls and two numbers travel; a missing url means an edge,
- * drawn disabled rather than removed. It does not wrap, unlike the consumer: "Next" from "340 of
- * 340" landing on "1 of 340" would contradict the readout. A record that has left the set draws no
- * neighbours and says why.
+ * position. Server computed, since the order is SQL. Two urls and two numbers travel; a missing
+ * url means an edge, drawn disabled rather than removed. It does not wrap: "Next" from "340 of
+ * 340" landing on "1 of 340" would contradict the readout. A record that has left the set draws
+ * no neighbours and says why.
  */
 final class RecordNavigation extends Component
 {
