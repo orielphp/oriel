@@ -55,7 +55,7 @@ abstract class Page
 
     /**
      * Left unset, `getTitle()` falls back to a headline of the class basename without its `Page`
-     * suffix, so `UsersPage` reads "Users". v5's `BasePage` keeps the suffix.
+     * suffix, so `UsersPage` reads "Users".
      */
     protected static ?string $title = null;
 
@@ -155,21 +155,20 @@ abstract class Page
     /**
      * The payload member carrying a nested modal's chain, nearest first, each `{key, state}`: what
      * the reader has typed in the modals it is drawn inside. Only state is taken from it; the page
-     * resolves the parents themselves from its own walk (ADR-0113).
+     * resolves the parents themselves from its own walk.
      */
     public const string REACTIVE_PARENTS_KEY = 'parents';
 
     /**
      * The payload member naming, until a nested modal's first answer lands, the fields that still
      * hold what the renderer seeded at first paint. A default drawn from the parents is written
-     * into exactly those (ADR-0113 D5): only the renderer knows its own seeds.
+     * into exactly those: only the renderer knows its own seeds.
      */
     public const string REACTIVE_OPENING_KEY = 'opening';
 
     /**
      * The payload member, a literal true, marking a nested action's mount pass: sent on its click
-     * before its modal opens, it runs the action's `mountUsing()`, whose failure declines the open
-     * (ADR-0114).
+     * before its modal opens, it runs the action's `mountUsing()`, whose failure declines the open.
      */
     public const string REACTIVE_MOUNTING_KEY = 'mounting';
 
@@ -220,11 +219,10 @@ abstract class Page
     }
 
     /**
-     * v5's canAccess(): whether the reader may read this page. Asked before anything builds, on
-     * the page's GET and on all three endpoints route() registers, as v5 asks it on mount and on every
-     * Livewire request: a re-evaluation re-renders the page's content over POST, so it is
-     * authorized as the read it is, whatever a host's verb-based authorizer makes of a POST. True
-     * by default, leaving the host's middleware to decide.
+     * Whether the reader may read this page. Asked before anything builds, on the page's GET and on
+     * all three endpoints route() registers: a re-evaluation re-renders the page's content over
+     * POST, so it is authorized as the read it is, whatever a host's verb-based authorizer makes of
+     * a POST. True by default, leaving the host's middleware to decide.
      */
     public static function canAccess(): bool
     {
@@ -826,9 +824,9 @@ abstract class Page
                 continue;
             }
 
-            // v5 resolves every record in the chain before it asks any visibility (R3-5), so the row
-            // an action names is fetched first, and the outer row of a table inside a row's modal.
-            // A pinned opener lends its record with no row named, whichever table's modal draws it.
+            // v5 resolves every record in the chain before it asks any visibility, so the row an action
+            // names is fetched first, and the outer row of a table inside a row's modal. A pinned opener
+            // lends its record with no row named, whichever table's modal draws it.
             $segment = [];
 
             foreach ($ancestors as $ancestor) {
@@ -865,9 +863,9 @@ abstract class Page
                 }
             }
 
-            // v5 refuses to mount an action hidden for its record. Asked where the table draws it,
-            // of the row actions it serializes per row, never of what their modals draw (review
-            // round one, F4 and F5); an outer table's are asked of the outer row.
+            // v5 refuses to mount an action hidden for its record. Asked where the table draws it, of the
+            // row actions it serializes per row, never of what their modals draw; an outer table's are
+            // asked of the outer row.
             if ($row !== null) {
                 foreach (self::rowLevel([...self::afterNearestTable($ancestors), $action]) as $component) {
                     if (! $component->isVisibleForRecord($row)) {
@@ -876,8 +874,8 @@ abstract class Page
                 }
             }
 
-            // v5 hands a nested action its parent's record unless it holds one
-            // (CanOpenModal.php:464-476): its own, else the nearest opener's own, else the row.
+            // v5 hands a nested action its parent's record unless it holds one: its own, else the nearest
+            // opener's own, else the row.
             if ($action->getRecord() === null) {
                 foreach (array_reverse($ancestors) as $ancestor) {
                     if ($ancestor instanceof Table) {
@@ -920,8 +918,8 @@ abstract class Page
                 return null;
             }
 
-            // A mount pass runs mountUsing() before the modal's pass, over a chain whose parents
-            // it may judge (ADR-0114).
+            // A mount pass runs mountUsing() before the modal's pass, over a chain whose parents it may
+            // judge.
             if (($payload[self::REACTIVE_MOUNTING_KEY] ?? null) === true && $action->hasMountUsing()) {
                 $errors = $action->mountErrors($this->mountedChain($action, $ancestors, $payload, mounting: true) ?? []);
 
@@ -1066,13 +1064,13 @@ abstract class Page
             }
         }
 
-        // A row further out than the outer one is named by no key, so a row action there asking
-        // its record visibility cannot be asked, and nothing answers (review round one, F3).
+        // A row further out than the outer one is named by no key, so a row action there asking its
+        // record visibility cannot be asked, and nothing answers.
         foreach ($tables as $position => $further) {
             $next = $tables[$position + 1] ?? $outer;
 
             foreach (self::rowLevel(array_slice($ancestors, $further + 1, $next - $further - 1)) as $component) {
-                // The action on the chain, not a group's aggregate over its other members (R2-2).
+                // The action on the chain, not a group's aggregate over its other members.
                 if ($component instanceof Action && $component->hasRecordVisibility()) {
                     return false;
                 }
@@ -1150,7 +1148,7 @@ abstract class Page
         return $found;
     }
 
-    /** Whether the region's placeholder sits inside a form in the page's content (review round one, S-F3). */
+    /** Whether the region's placeholder sits inside a form in the page's content. */
     private function regionSitsInForm(string $name): bool
     {
         foreach ($this->content() as $component) {
@@ -1199,8 +1197,8 @@ abstract class Page
 
     /**
      * The record a row action's modal is drawn against: the row the request names, found through
-     * the nearest table's query with the reader's search and filters, as v5 resolves a table
-     * record. None for a key that table cannot reach.
+     * the nearest table's query with the reader's search and filters, as in v5. None for a key that
+     * table cannot reach.
      *
      * @param  list<Component>  $ancestors
      */
@@ -1865,11 +1863,9 @@ abstract class Page
     }
 
     /**
-     * The page body as a flat sibling list, mirroring Filament v5's
-     * `content(Schema $schema): Schema`: an ordered container of sibling
-     * components with no forced single root. The base class supplies that
-     * root (see envelope()); an author who needs a different one returns a
-     * single-element list holding their own container.
+     * The page body as a flat sibling list, as v5's content() does: an ordered container of sibling
+     * components with no forced single root. The base class supplies that root (see envelope()); an
+     * author who needs a different one returns a single-element list holding their own container.
      *
      * @return array<Component>
      */
@@ -1897,7 +1893,7 @@ abstract class Page
 
     /**
      * The request `__invoke` stashed. Page code reads it here rather than through a parameter, so
-     * `content()` keeps Filament's signature.
+     * `content()` takes none.
      */
     protected function request(): Request
     {

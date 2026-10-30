@@ -14,16 +14,15 @@ use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
 
 /**
- * v5's page header and its two widget bands, under v5's names, for any Page that opts in. v5
- * spreads these across BasePage, InteractsWithHeaderActions and Page; here the page composes them
- * from shipped nodes by returning `withHeader($body)` from content(), as the resource pages do.
+ * The page header and its two widget bands, for any Page that opts in by returning
+ * `withHeader($body)` from content(), as the resource pages do.
  *
- * The header row is v5's (`panels/resources/css/components/header.css`): heading and subheading as
- * one group with the actions beside them, stacked below `sm`. It degrades to what it holds, so a
- * page with no actions and no subheading emits a bare Heading.
+ * The header row is heading and subheading as one group with the actions beside them, stacked
+ * below `sm`. It degrades to what it holds, so a page with no actions and no subheading emits a
+ * bare Heading.
  *
- * Hooks rather than v5's `$heading` and `$subheading` properties: a class cannot redeclare a
- * property its own trait declares with another default.
+ * Hooks rather than `$heading` and `$subheading` properties: a class cannot redeclare a property
+ * its own trait declares with another default.
  */
 trait InteractsWithHeader
 {
@@ -78,7 +77,7 @@ trait InteractsWithHeader
     }
 
     /**
-     * The page as v5 lays it out: header, header widgets, the body, footer widgets.
+     * Header, header widgets, the body, footer widgets, as in v5.
      *
      * @param  array<Component>  $body
      * @return array<Component>
@@ -105,7 +104,7 @@ trait InteractsWithHeader
 
         $actions = $this->getHeaderActions();
 
-        // v5's record page hands its actions the page's record.
+        // As in v5, a record page hands its actions the page's record.
         if (method_exists($this, 'getRecord')) {
             $record = $this->getRecord();
 

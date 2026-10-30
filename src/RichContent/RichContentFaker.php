@@ -13,20 +13,20 @@ use Oriel\Oriel\ContentFaker;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 
 /**
- * v5's `RichContentFaker`, ported onto ADR-0057's HTML-string state rather than a TipTap document:
- * Oriel's rich editor has no server-side document model, so this faker writes the HTML string the
- * editor itself would emit directly, in the shape read off `OrielRichEditor.vue`'s extensions
- * (StarterKit at heading levels 1-6, subscript, superscript, highlight, small, the class-based
- * text-align, the colour span, the lead, grid and details blocks, the `data-id` image, the table
- * kit, and the merge-tag span), rather than building a node tree and converting it.
+ * The rich-content faker, writing the HTML string the editor itself would emit directly, in the
+ * shape read off `OrielRichEditor.vue`'s extensions (StarterKit at heading levels 1-6,
+ * subscript, superscript, highlight, small, the class-based text-align, the colour span, the
+ * lead, grid and details blocks, the `data-id` image, the table kit, and the merge-tag span),
+ * rather than building a node tree and converting it: Oriel's rich editor has no server-side
+ * document model.
  *
- * `toHtml()` is the unsanitized stored value (v5's contract: verbatim, matching ADR-0057 D2).
- * `toRenderedHtml()` is the display door, `RichContentRenderer`, both belts included, and
- * `toText()` is its plain-text reading of the same value.
+ * `toHtml()` is the unsanitized stored value, verbatim, as in v5. `toRenderedHtml()` is the display
+ * door, `RichContentRenderer`, both belts included, and `toText()` is its plain-text reading of the
+ * same value.
  *
- * Refused, because Oriel has no such concept (ADR-0128): `mention()`/`mentions()`, `customBlock()`,
- * the raw `block()`/`inline()` node escape hatches (there is no node tree to splice one into), and
- * JSON mode (`toArray()`/`toValue()`, ADR-0057 D2).
+ * Refused, because Oriel has no such concept: `mention()`/`mentions()`, `customBlock()`, the raw
+ * `block()`/`inline()` node escape hatches (there is no node tree to splice one into), and JSON
+ * mode (`toArray()`/`toValue()`).
  */
 final class RichContentFaker extends ContentFaker
 {
@@ -51,7 +51,6 @@ final class RichContentFaker extends ContentFaker
         return app(self::class, ['faker' => $faker, 'field' => $field]);
     }
 
-    /** v5's `attribute()`, renamed to what Oriel reads: the field, not a model attribute. */
     public function field(?RichEditor $field): static
     {
         $this->field = $field;
@@ -185,7 +184,7 @@ final class RichContentFaker extends ContentFaker
         return $this;
     }
 
-    /** The whole first row is `<th>`, as v5's own `table()` builds it, never only its first column. */
+    /** The whole first row is `<th>`, as in v5, never only its first column. */
     public function table(int $columns = 3, int $rows = 2): static
     {
         if ($columns < 1 || $rows < 1) {
@@ -239,9 +238,9 @@ final class RichContentFaker extends ContentFaker
     }
 
     /**
-     * v5's `fileAttachment()`, honest under ADR-0110: the id is `FileAttachmentId::encode()`, the
-     * same call `saveUploadedFileAttachment()` makes, so it decodes and re-signs like a real
-     * upload's rather than being an arbitrary string no render pass could ever resolve.
+     * The id is `FileAttachmentId::encode()`, the same call `saveUploadedFileAttachment()` makes, so
+     * it decodes and re-signs like a real upload's rather than being an arbitrary string no render
+     * pass could ever resolve.
      */
     public function fileAttachment(string $disk, string $path, string $visibility = 'public', ?string $url = null, ?string $alt = null): static
     {
@@ -316,7 +315,7 @@ final class RichContentFaker extends ContentFaker
         return $this;
     }
 
-    /** v5's `lead()`: an introduction block of one or more paragraphs. */
+    /** An introduction block of one or more paragraphs. */
     public function lead(int $paragraphs = 1): static
     {
         if ($paragraphs < 1) {
@@ -335,9 +334,9 @@ final class RichContentFaker extends ContentFaker
     }
 
     /**
-     * v5's `textColor()`: a colour span over some words of the last paragraph. The name is drawn
-     * from the field's own palette, or v5's defaults, and the span is written as the editor writes
-     * it, name and both shades.
+     * A colour span over some words of the last paragraph. The name is drawn from the field's own
+     * palette, or the default palette, and the span is written as the editor writes it, name and
+     * both shades.
      */
     public function textColor(?string $color = null): static
     {
@@ -403,7 +402,7 @@ final class RichContentFaker extends ContentFaker
         return $this;
     }
 
-    /** v5's `details()`: a summary and one or more paragraphs behind it. */
+    /** A summary and one or more paragraphs behind it. */
     public function details(int $paragraphs = 1): static
     {
         if ($paragraphs < 1) {
@@ -469,7 +468,7 @@ final class RichContentFaker extends ContentFaker
         return $this;
     }
 
-    /** The unsanitized stored value, verbatim as ADR-0057 D2 keeps it, hostile catalogue included. */
+    /** The unsanitized stored value, verbatim, hostile catalogue included. */
     public function toHtml(): string
     {
         $html = implode('', array_column($this->content, 'html'));
@@ -477,7 +476,7 @@ final class RichContentFaker extends ContentFaker
         return $this->hostile ? $html.$this->hostileCatalogue() : $html;
     }
 
-    /** The display door: both belts, merge tags and attachment ids resolved first (ADR-0110). */
+    /** The display door: both belts, merge tags and attachment ids resolved first. */
     public function toRenderedHtml(): string
     {
         return ($this->renderer ?? new RichContentRenderer)->render($this->toHtml());
