@@ -67,10 +67,6 @@ function positions(): array
     return SortedRow::query()->orderBy('id')->pluck('position', 'id')->all();
 }
 
-// ---------------------------------------------------------------------------
-// The wire
-// ---------------------------------------------------------------------------
-
 it('emits the endpoint only when both halves were declared', function () {
     app()->instance('request', Request::create('/rows'));
 
@@ -124,10 +120,6 @@ it('carries the record-scoped chrome, never the column reorder pair', function (
         ->and($translations['reorderRecordGrabbed'])->toContain('up and down');
 });
 
-// ---------------------------------------------------------------------------
-// The mode
-// ---------------------------------------------------------------------------
-
 it('orders by the sequence column and drops the reader sort while the mode is on', function () {
     app()->instance('request', Request::create('/rows', 'GET', ['reordering' => '1', 'sort' => '-name']));
 
@@ -176,10 +168,6 @@ it('keeps pagination on while reordering, diverging from v5 by design', function
         ->and($props['pagination']['lastPage'])->toBe(3);
 });
 
-// ---------------------------------------------------------------------------
-// The boundary
-// ---------------------------------------------------------------------------
-
 it('refuses an empty claim whole', function () {
     $request = Request::create('/rows/reorder', 'PATCH', ['keys' => []]);
 
@@ -215,10 +203,6 @@ it('accepts the same filtered claim once every key really is inside the view', f
 
     expect(reorderTable()->validateReorder($request))->toBe(['5', '1', '3']);
 });
-
-// ---------------------------------------------------------------------------
-// The permute write
-// ---------------------------------------------------------------------------
 
 it('permutes the values the claimed rows already hold, rather than assigning 1..N', function () {
     reorderTable()->applyReorder(['3', '1', '5', '2', '4']);
@@ -299,10 +283,6 @@ it('drops a row deleted between the claim and the write rather than refusing the
     expect(positions())->toBe([1 => 10, 2 => 20, 4 => 40, 5 => 50]);
 });
 
-// ---------------------------------------------------------------------------
-// Author errors, at construction
-// ---------------------------------------------------------------------------
-
 it('refuses half a declaration, in either direction', function () {
     app()->instance('request', Request::create('/rows'));
 
@@ -371,11 +351,9 @@ it('reorders correctly under an active SEARCH, exactly as under a filter', funct
     expect(positions())->toBe([1 => 30, 2 => 20, 3 => 40, 4 => 10, 5 => 50]);
 });
 
-// ---------------------------------------------------------------------------
-// `reorderRecordsTriggerAction()`. v5's name and v5's closure arguments; a `ReorderTrigger`
-// carrier rather than v5's `Action`, because the toggle is chrome rather than an action node and
-// Oriel's Action has no icon surface (ReorderTrigger's own docblock).
-// ---------------------------------------------------------------------------
+// reorderRecordsTriggerAction() takes v5's name and v5's closure arguments, but returns a
+// `ReorderTrigger` carrier rather than v5's `Action`, because the toggle is chrome rather
+// than an action node and Oriel's Action has no icon surface.
 
 it('draws v5s own icon pair per state, which Oriel did not swap at all before', function () {
     // Nothing is emitted, because the renderer owns the default pair. The pin is that an untouched

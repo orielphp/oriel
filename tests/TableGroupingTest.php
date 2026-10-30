@@ -168,10 +168,9 @@ it('applies the default group and describes each contiguous run', function () {
 });
 
 it('opens a new group on the KEY, so two neighbours that read alike stay two groups', function () {
-    // The divergence from v5, and it is reachable rather than theoretical: v5
-    // compares the rendered TITLE (index.blade.php:2019, v5.7.6) and keys collapse
-    // state on it too, so a getTitleFromRecordUsing() that is not injective merges
-    // distinct groups under one header and folds them together.
+    // The divergence from v5, and it is reachable rather than theoretical: v5 compares the
+    // rendered TITLE and keys collapse state on it too, so a getTitleFromRecordUsing() that is
+    // not injective merges distinct groups under one header and folds them together.
     $props = groupedProps(
         groupedTable()
             ->groups([
@@ -397,10 +396,9 @@ it('carries the collapse flags on the active group, where only one can be active
 });
 
 it('reads the empty value as "off" after Laravel has turned it into null', function () {
-    // The reported property: a reader who turns grouping off on a table with a
-    // defaultGroup() stays grouped. Laravel's global ConvertEmptyStringsToNull
-    // cleans the QUERY bag too (TransformsRequest::clean()), so the client's
-    // `group=` reaches the table as a present key holding null.
+    // A reader who turns grouping off on a table with a defaultGroup() stays grouped. Laravel's
+    // global ConvertEmptyStringsToNull cleans the QUERY bag too, so the client's `group=`
+    // reaches the table as a present key holding null.
     $request = Request::create('/rows', 'GET', ['group' => '']);
     (new ConvertEmptyStringsToNull)->handle($request, fn () => null);
 
@@ -573,11 +571,10 @@ it('refuses to group through a to-many relation, which has no one value per row'
 });
 
 it('refuses grouping in columns-layout mode, where there is no row to head', function () {
-    // v5 does group in its content-grid branch, and its header there is a bare
-    // div sitting as a direct child of a role="list" beside the role="listitem"
-    // records, which axe reads as aria-required-children. Doing it correctly is a
-    // heading plus a nested list per group, which is a second rendering of the
-    // feature rather than a flag, so it is filed rather than half-built.
+    // v5 does group in its content-grid branch, and its header there is a bare div sitting as a
+    // direct child of a role="list" beside the role="listitem" records, which axe reads as
+    // aria-required-children. Doing it correctly is a heading plus a nested list per group,
+    // which is a second rendering of the feature rather than a flag.
     expect(fn (): array => groupedProps(
         Table::make('rows')
             ->query(GroupedRow::query())
@@ -588,11 +585,11 @@ it('refuses grouping in columns-layout mode, where there is no row to head', fun
 
 /**
  * Group::date(): the key folds to a day and the title formats. v5 has two more `isDate()`
- * branches: `groupByRaw("date(col)")` (`tables/src/Grouping/Group.php:343` at v5.8.4) serves
- * per-group aggregates and `whereDate()` (`:422`) serves a group scope.
+ * branches: `groupByRaw("date(col)")` serves per-group aggregates and `whereDate()` serves a
+ * group scope.
  *
- * The title reuses the shared date display vocabulary, extracted to a support class that records
- * why its bound travels.
+ * The title reuses the shared date display vocabulary, extracted to a support class that
+ * records why its bound travels.
  */
 describe('Group::date() (ADR-0094)', function (): void {
     it('folds a datetime column to its day, where a plain group splits every row', function () {

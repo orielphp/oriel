@@ -44,9 +44,7 @@ function filledDefault(object $field, DateTimeInterface $moment): mixed
 
 describe('the derived storage format is v5\'s own', function (): void {
     it('defaults each picker to the format v5 getFormat() derives', function (): void {
-        // Verified against the monorepo filamentphp/filament at v5.7.6 (e220b31),
-        // packages/forms/src/Components/DateTimePicker.php:665-686: v5 composes
-        // the storage format from hasDate()/hasTime()/hasSeconds() rather than
+        // v5 composes the storage format from hasDate()/hasTime()/hasSeconds() rather than
         // defaulting to a fixed string.
         expect(DateTimePicker::make('a')->storageFormat())->toBe('Y-m-d H:i:s')
             ->and(TimePicker::make('b')->storageFormat())->toBe('H:i:s');

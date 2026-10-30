@@ -164,8 +164,6 @@ it('omits disabled entirely when the same closure resolves false', function () {
         ->not->toHaveKey('disabled');
 });
 
-// afterStateUpdated and $set.
-
 it('fires the updated field hooks and nothing else', function () {
     $fired = [];
 
@@ -326,12 +324,10 @@ it('converges when two opted-in hooks set each other', function () {
     expect($calls)->toBeGreaterThan(1)->toBeLessThan(10);
 });
 
-// Nested repeater item paths.
-
 it('resolves a condition inside a repeater item against that item own row', function () {
-    // THE NATURAL AUTHORING FORM. `$get('kind')` inside an item means that item's
-    // kind, because a path is relative to the calling component's container exactly
-    // as v5's is. The author cannot write the row index, so nothing else would do.
+    // `$get('kind')` inside an item means that item's kind, because a path is relative to the
+    // calling component's container exactly as v5's is. The author cannot write the row index,
+    // so nothing else would do.
     $form = Form::make('/store')
         ->schema([
             Repeater::make('items')->schema([
@@ -434,8 +430,6 @@ it('routes a $set cascade on an item path to the template field that declares it
     expect($fired)->toBeTrue();
 });
 
-// The live() signature.
-
 it('emits live per keystroke for a bare live(), matching v5', function () {
     expect(TextInput::make('a')->live()->toNode()['props'])
         ->toBe(['name' => 'a', 'live' => true]);
@@ -469,8 +463,6 @@ it('drops the live modifiers when the condition resolves false', function () {
 it('accepts a closure live condition', function () {
     expect(TextInput::make('a')->live(condition: fn (): bool => true)->toNode()['props']['live'])->toBeTrue();
 });
-
-// The Operation enum and its three helpers.
 
 it('shows and hides by operation', function () {
     $build = fn (Operation $operation): array => fieldNames(
@@ -530,8 +522,6 @@ it('resolves $operation to null outside a resource rather than dying', function 
     expect($seen)->toBeNull();
 });
 
-// Additivity and the actionable refusal.
-
 it('serializes a form with no reactivity and no operation exactly as before', function () {
     expect(Form::make('/store')->schema([TextInput::make('a')])->toNode())
         ->toBe([
@@ -556,11 +546,9 @@ it('carries the re-evaluation url on the wire', function () {
     expect(Form::make('/store')->reactive('/pages/1')->toNode()['props']['reactive'])->toBe('/pages/1');
 });
 
-// The first-render seed, and what it can see.
-//
-// Every case here asserts a paint that happens before any round trip. The reactive cases above
-// post state explicitly, which is the second render onward; these pass none, which is what a
-// reader's first paint actually is.
+// Every case here asserts a paint that happens before any round trip. The reactive cases
+// above post state explicitly, which is the second render onward; these pass none, which is
+// what a reader's first paint actually is.
 
 it('resolves a prefilled row condition on the FIRST render, with no state posted', function () {
     // `items.0` charges by the hour, so its rate belongs on screen the moment the page paints, not

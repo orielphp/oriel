@@ -12,18 +12,18 @@ use Oriel\Oriel\Schema\Support\LikeExpression;
 use Oriel\Oriel\Schema\Support\LikeTerm;
 
 /**
- * The LIKE escape, asserted at the two levels the fix needs.
+ * The LIKE escape, asserted at two levels.
  *
  * The results surface lives beside each search feature it belongs to (SearchTailTest for the
  * table, SelectBreadthTest for the form select, RelationManagerTest for the picker,
- * GlobalSearchTest for the palette, QueryBuilderTest for the constraint), because that is where a
- * reader's term enters. What lives here is what none of those can see: that the one template
- * compiles correctly on all five drivers Oriel asserts SQL for, and that a term is neutralised the
- * same way whatever the engine.
+ * GlobalSearchTest for the palette, QueryBuilderTest for the constraint), because that is where
+ * a reader's term enters. What lives here is what none of those can see: that the one template
+ * compiles correctly on all five drivers Oriel asserts SQL for, and that a term is neutralised
+ * the same way whatever the engine.
  *
- * Only SQLite runs live. The other four are asserted at the compiled SQL: `DB::build()` produces a
- * real Connection and Grammar from a config array without opening a PDO handle, since Laravel
- * realises the handle lazily and nothing here executes a query.
+ * Only SQLite runs live. The other four are asserted at the compiled SQL: `DB::build()`
+ * produces a real Connection and Grammar from a config array without opening a PDO handle,
+ * since Laravel realises the handle lazily and nothing here executes a query.
  */
 class LeWidget extends Model
 {
@@ -94,8 +94,6 @@ function leNames(string $term, string $column = 'name'): array
     return $query->pluck('name')->all();
 }
 
-// --- The term ------------------------------------------------------------
-
 it('neutralises the three metacharacters it owns, and nothing else', function () {
     $query = LeWidget::query();
 
@@ -153,8 +151,6 @@ it('refuses a column carrying a placeholder, which would shift every later bindi
     expect(LikeExpression::for(LeWidget::query()->getQuery()->getGrammar(), 'name')->getValue(LeWidget::query()->getQuery()->getGrammar()))
         ->toBe('"name" like ? escape \'!\'');
 });
-
-// --- The clause, per driver ----------------------------------------------
 
 it('emits one template on every driver, byte-identical to the fluent form but for the clause', function () {
     foreach (likeGrammars() as $driver => $grammar) {
@@ -223,8 +219,6 @@ it('emits a single-byte escape literal, which is the whole reason the character 
         expect($grammar->quoteString(LikeTerm::ESCAPE))->toBe("'!'", "{$driver} quoted the escape character unexpectedly");
     }
 });
-
-// --- The results, live on SQLite ----------------------------------------
 
 it('matches each metacharacter literally against real rows', function () {
     expect(leNames('%'))->toBe(['ten%off'])

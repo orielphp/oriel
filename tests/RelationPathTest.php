@@ -416,8 +416,8 @@ it('refuses a relation path under a null order or a fallback chain', function ()
 });
 
 it('refuses a sortable to-many path on the RENDER path, before any reader clicks', function (): void {
-    // Eagerly, exactly as the JSON refusal already was: v5 defers the identical
-    // check to applySort(), so its authors meet it on the first click instead.
+    // Eagerly, as the JSON refusal is: v5 defers the identical check to applySort(), so its
+    // authors meet it on the first click instead.
     $table = rpPosts()->columns([TextColumn::make('id'), TextColumn::make('comments.body')->sortable()]);
 
     expect(fn (): array => rpRows($table))->toThrow(InvalidArgumentException::class);

@@ -163,10 +163,6 @@ function rrRequest(array $items): Request
     return Request::create('/', 'POST', ['tasks' => $items]);
 }
 
-// ---------------------------------------------------------------------------
-// The wire identity
-// ---------------------------------------------------------------------------
-
 it('carries each existing row identity on the item node, beside the index', function (): void {
     [$ours] = rrSeed();
 
@@ -227,10 +223,6 @@ it('never binds the reserved key as one of the item fields', function (): void {
     expect($names)->toBe(['tasks.0.title'])
         ->and($names)->not->toContain('tasks.0.'.Repeater::RECORD_KEY);
 });
-
-// ---------------------------------------------------------------------------
-// The membership boundary
-// ---------------------------------------------------------------------------
 
 it('refuses WHOLE when a row claims another parent\'s child, and writes nothing', function (): void {
     [$ours, $theirs, $a, $b, $c, $foreign] = rrSeed();
@@ -306,10 +298,6 @@ it('treats a missing key and an explicit null key alike, as a create', function 
     expect($rows)->toHaveCount(2);
 });
 
-// ---------------------------------------------------------------------------
-// The diff
-// ---------------------------------------------------------------------------
-
 it('updates the keyed, creates the keyless, and deletes the absent', function (): void {
     [$ours, $theirs, $a, $b, $c, $foreign] = rrSeed();
 
@@ -332,7 +320,6 @@ it('updates the keyed, creates the keyless, and deletes the absent', function ()
     expect(RrTask::find($a->id))->not->toBeNull()
         ->and(RrTask::find($a->id)->title)->toBe('Alpha renamed');
 
-    // The absent one is gone, and the other parent's row is untouched.
     expect(RrTask::find($b->id))->toBeNull()
         ->and($theirs->tasks()->count())->toBe(1)
         ->and($foreign->fresh()->title)->toBe('Not ours');
@@ -349,9 +336,7 @@ it('deletes through the relation, so another parent\'s identical row survives', 
         ->and($foreign->fresh())->not->toBeNull();
 });
 
-// ---------------------------------------------------------------------------
-// The scope: modifyQueryUsing narrows the fill, the claims and the delete alike
-// ---------------------------------------------------------------------------
+// modifyQueryUsing narrows the fill, the claims and the delete alike.
 
 function rrScopedRepeater(): Repeater
 {
@@ -441,10 +426,6 @@ it('refuses a scope that returns something other than a builder', function (): v
         ->toThrow(InvalidArgumentException::class, "The modifyQueryUsing() on Repeater::make('tasks') closure must return an Eloquent builder or nothing (mutating the one it was given); it returned string.");
 });
 
-// ---------------------------------------------------------------------------
-// The order stamping
-// ---------------------------------------------------------------------------
-
 it('permutes the values the rows already hold rather than renumbering them', function (): void {
     [$ours, , $a, $b, $c] = rrSeed();
 
@@ -529,9 +510,7 @@ it('leaves the order column alone when none was declared', function (): void {
     expect($ours->tasks()->orderBy('id')->pluck('position')->all())->toBe([10, 20]);
 });
 
-// ---------------------------------------------------------------------------
-// The guards v5 lacks
-// ---------------------------------------------------------------------------
+// The guards v5 lacks.
 
 it('refuses simple() beside relationship(), because a bare row cannot carry identity', function (): void {
     expect(fn (): array => Repeater::make('tasks')
@@ -583,10 +562,6 @@ it('refuses a relation name that is not a plain identifier', function (): void {
         ->toThrow(InvalidArgumentException::class);
 });
 
-// ---------------------------------------------------------------------------
-// The modes matrix cell that IS legal
-// ---------------------------------------------------------------------------
-
 it('allows table() beside relationship(), presentation being orthogonal to persistence', function (): void {
     [$ours] = rrSeed();
 
@@ -601,10 +576,6 @@ it('allows table() beside relationship(), presentation being orthogonal to persi
     expect($node['props']['tableColumns'])->toHaveCount(1)
         ->and($node['children'][0]['props']['recordKey'])->toBe(1);
 });
-
-// ---------------------------------------------------------------------------
-// The item-container flags on the relationship path
-// ---------------------------------------------------------------------------
 
 it('turns the default reorder off without an order column, as v5\'s relationship() does, and on with one', function (): void {
     $without = Repeater::make('tasks')->schema([TextInput::make('title')])->relationship('tasks')->toNode()['props'];
@@ -672,10 +643,6 @@ it('lets deletable(false) and addable(false) through a reorder and an edit of ev
 
     expect($rows)->toHaveCount(3);
 });
-
-// ---------------------------------------------------------------------------
-// The adversarial review's findings at the boundary
-// ---------------------------------------------------------------------------
 
 it('refuses a key that names a member only after a cast, so validation and save agree on identity', function (): void {
     [$ours, , $a, $b, $c] = rrSeed();
@@ -774,10 +741,6 @@ it('follows a reorder closure on a relationship-backed repeater with no order co
     expect($props['reorderable'])->toBeFalse();
 });
 
-// ---------------------------------------------------------------------------
-// The re-review's residuals
-// ---------------------------------------------------------------------------
-
 it('gives a flag closure the operation the page gave it', function (): void {
     // Fresh, as a later request holds it: a parent created in this request is still a create.
     $ours = rrSeed()[0]->fresh();
@@ -818,9 +781,9 @@ it('drops a field the form plainly never saves, and an undeclared foreign key, f
 });
 
 /*
- * The relation writes its own foreign key, its record's key and a morph type, so a row can never
- * save a field declared under one of those names. It used to be dropped from the row in silence,
- * and the reader's value with it; it is refused as a dotted item name is.
+ * The relation writes its own foreign key, its record's key and a morph type, so a row can
+ * never save a field declared under one of those names: it is refused, as a dotted item name
+ * is, rather than dropped from the row in silence along with the reader's value.
  */
 function rrKeyNamedRepeater(string $name, string $relation = 'tasks'): Repeater
 {
@@ -911,10 +874,6 @@ it('follows an order-column closure rather than refusing on what it returns', fu
     expect($absent['reorderable'])->toBeFalse()
         ->and($present['reorderable'])->toBeFalse();
 });
-
-// ---------------------------------------------------------------------------
-// The third probe's residuals
-// ---------------------------------------------------------------------------
 
 it('tells a flag closure the operation is a create while the parent is being created', function (): void {
     $parent = new RrProject(['name' => 'Fresh']);

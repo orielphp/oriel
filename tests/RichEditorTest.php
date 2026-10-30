@@ -30,10 +30,6 @@ function richDom(string $html): DOMDocument
     return $dom;
 }
 
-// ---------------------------------------------------------------------------
-// The field contract
-// ---------------------------------------------------------------------------
-
 it('serializes as a rich-editor carrying only what was asked for', function () {
     $props = richProps(RichEditor::make('body')->label('Body'));
 
@@ -57,10 +53,6 @@ it('keeps the state a plain string, which is what makes it a text field', functi
 it('omits an empty default per canonical form', function () {
     expect(richProps(RichEditor::make('body')->default('')))->not->toHaveKey('default');
 });
-
-// ---------------------------------------------------------------------------
-// The toolbar, through the concern both editors now share
-// ---------------------------------------------------------------------------
 
 it('defaults to Filament v5 six groups, with attachFiles only when attachments are on', function () {
     $withoutAttachments = RichEditor::make('body');
@@ -115,10 +107,6 @@ it('names the rich editor in its refusals, not the markdown one', function () {
         ->toThrow(InvalidArgumentException::class, 'rich editor "body"');
 });
 
-// ---------------------------------------------------------------------------
-// The floating table toolbar
-// ---------------------------------------------------------------------------
-
 it('ships the eleven cell-operation labels whenever a table is reachable', function () {
     $translations = richProps(RichEditor::make('body'))['translations'];
 
@@ -145,10 +133,6 @@ it('scopes button labels to the resolved toolbar', function () {
     expect($translations)->toHaveKey('bold')
         ->and($translations)->not->toHaveKey('italic');
 });
-
-// ---------------------------------------------------------------------------
-// The attachment boundary, shared with the markdown editor
-// ---------------------------------------------------------------------------
 
 it('carries the attachment props under Filament names and drops them together when off', function () {
     $on = richProps(RichEditor::make('body')
@@ -234,10 +218,6 @@ it('still enforces a well typed closure constraint, beside the fail-closed ones'
         ->and(fn () => $field->validateFileAttachment($pdf))->toThrow(ValidationException::class);
 });
 
-// ---------------------------------------------------------------------------
-// THE DISPLAY SIDE. Belt one: the allow-list.
-// ---------------------------------------------------------------------------
-
 dataset('hostile rich content', [
     'a raw script block' => '<p>ok</p><script>window.__xss=1</script>',
     'an image with an error handler' => '<img src="https://h.test/x.png" onerror="window.__xss=1">',
@@ -311,10 +291,6 @@ it('renders blank content as blank rather than as an empty element', function ()
         ->and((new RichContentRenderer)->render('   '))->toBe('');
 });
 
-// ---------------------------------------------------------------------------
-// THE DISPLAY SIDE. Belt two: the class filter.
-// ---------------------------------------------------------------------------
-
 it('keeps the alignment classes the renderer stylesheet defines', function () {
     $html = (new RichContentRenderer)->render('<p class="oriel-align-center">centred</p>');
 
@@ -364,23 +340,19 @@ it('lists exactly the four classes the stylesheet defines', function () {
     ]);
 });
 
-// ---------------------------------------------------------------------------
-// THE DISPLAY SIDE. Belt two against a prototype-shaped attribute key.
-//
 // GHSA-cp6q-959q-f8rh (moderate, CWE-79 with CWE-1321) turned an own `__proto__` key handed to
 // Tiptap's `mergeAttributes()` into inherited executable DOM attributes. Oriel's stored-content
-// path is not reachable because this belt strips the key the advisory needs, and this block guards
-// that: the hostile dataset above checks `on*` attribute names only, and a `__proto__` attribute
-// passes that check trivially.
+// path is not reachable because the class filter strips the key the advisory needs, and this
+// block guards that: the hostile dataset above checks `on*` attribute names only, and a
+// `__proto__` attribute passes that check trivially.
 //
 // The mixed cases are the load-bearing ones. A test that feeds only a hostile attribute passes
-// just as happily on a belt that rejects the whole element, a different and lossier property than
-// the one Oriel relies on. The mixed cases pin per-attribute filtering: the allowed class survives
-// on the same element the hostile key is dropped from.
+// just as happily on a belt that rejects the whole element, a different and lossier property
+// than the one Oriel relies on. The mixed cases pin per-attribute filtering: the allowed class
+// survives on the same element the hostile key is dropped from.
 //
-// `class="text-center"` is stripped by this belt too, so it is asserted as stripped and can never
-// be mistaken for a positive control.
-// ---------------------------------------------------------------------------
+// `class="text-center"` is stripped by this belt too, so it is asserted as stripped and can
+// never be mistaken for a positive control.
 
 dataset('prototype-shaped attribute keys', [
     'the advisory\'s own key' => '__proto__',
@@ -432,10 +404,6 @@ it('strips the class the audit first mistook for a positive control', function (
 
     expect($html)->toBe('<p>vacuous</p>');
 });
-
-// ---------------------------------------------------------------------------
-// html() on the shared display concern
-// ---------------------------------------------------------------------------
 
 it('renders an html entry cell as markup under the one markup key', function () {
     $entry = TextEntry::make('body')->html();

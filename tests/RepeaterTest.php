@@ -128,9 +128,9 @@ describe('item naming (N2)', function (): void {
     });
 
     it('names the template field with the wildcard, so it IS the rule key', function (): void {
-        // Elected deliberately: `items.*.title` is simultaneously the Laravel
-        // rule key, the Precognition pattern a wizard step must send, and the
-        // client's instantiation blueprint. One string, three jobs.
+        // `items.*.title` is simultaneously the Laravel rule key, the Precognition pattern a
+        // wizard step must send, and the client's instantiation blueprint. One string, three
+        // jobs.
         expect(templateNode(itemsField())['children'][0]['props']['name'])->toBe('items.*.title');
     });
 
@@ -277,11 +277,10 @@ describe('fill (ADR-0029)', function (): void {
     });
 
     it('expands an empty record list to no items, because defaultItems is a DEFAULT', function (): void {
-        // Verified against v5 rather than assumed: defaultItems() there is
-        // implemented on top of default() (Repeater.php:725-740), so it never
-        // applies once hydrated state exists. A record with an empty collection
-        // therefore shows an empty repeater and the reader adds the first row; a
-        // create form, which has no state at all, gets its blank item.
+        // In v5 defaultItems() is implemented on top of default(), so it never applies once
+        // hydrated state exists. A record with an empty collection therefore shows an empty
+        // repeater and the reader adds the first row; a create form, which has no state at all,
+        // gets its blank item.
         $field = itemsField()->defaultItems(2);
         Form::make('/p')->schema([$field])->fill(['items' => []]);
 
@@ -413,9 +412,8 @@ describe('the wire props', function (): void {
         expect(itemNodes(itemsField())[0])->not->toHaveKey('props');
     });
 
-    // v5 injects `index` alongside `state` (Repeater::getItemLabel(), 5.x :1264-1277), so an
-    // author can write a positional label server side. The template has no index, so it receives
-    // null.
+    // v5 injects `index` alongside `state`, so an author can write a positional label server
+    // side. The template has no index, so it receives null.
     it('injects the item index into an itemLabel closure, and null for the template', function (): void {
         $field = Repeater::make('items')
             ->schema([TextInput::make('title')])
@@ -803,8 +801,7 @@ describe('table mode (ADR-0064 D2)', function (): void {
         $node = $field->toNode();
 
         // One column for one non-hidden field is accepted, and the Hidden node still rides the
-        // item; v5 drops a trailing Hidden from the DOM entirely once the columns run out
-        // (Repeater.php:2059-2061, v5.7.6).
+        // item; v5 drops a trailing Hidden from the DOM entirely once the columns run out.
         expect($node['props']['tableColumns'])->toHaveCount(1)
             ->and(fieldNamesIn($node))->toContain('lines.0.kind');
     });
@@ -849,8 +846,7 @@ describe('table mode (ADR-0064 D2)', function (): void {
 });
 
 describe('repeater table column vertical alignment', function (): void {
-    // v5.7.6 reads getVerticalAlignment() in exactly one place, on the cell (Repeater.php:2070),
-    // where the header reads getAlignment()/getWidth() at :1966-67, so this is cell-only.
+    // v5 reads getVerticalAlignment() in exactly one place, on the cell, so this is cell-only.
     it('carries each of the three cross-axis values on the wire', function (string $value): void {
         $column = RepeaterTableColumn::make('Notes')->verticalAlignment($value);
 

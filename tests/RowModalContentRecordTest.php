@@ -16,10 +16,10 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 
 /*
- * ADR-0114 amendment: the row's record for every action a row modal draws. v5 hands a nested
- * action its parent's record unless it holds one (CanOpenModal.php:464-476), footer and content
- * alike, so here the row action owns the row and every action its modal draws takes, in order, its
- * own record, the record the modal lends it, or the row fetched by key on its own round trip.
+ * The row's record for every action a row modal draws. v5 hands a nested action its parent's
+ * record unless it holds one, footer and content alike, so here the row action owns the row
+ * and every action its modal draws takes, in order, its own record, the record the modal
+ * lends it, or the row fetched by key on its own round trip.
  */
 
 final class RmcProject extends Model
@@ -71,7 +71,7 @@ class RmcPage extends Page
     }
 }
 
-// R1's footer twin: a formless footer action drawing the lent record.
+// A formless footer action drawing the lent record.
 class RmcFootPeekPage extends Page
 {
     protected function content(): array
@@ -88,8 +88,8 @@ class RmcFootPeekPage extends Page
     }
 }
 
-// Review round two of the close-out, A-F1 and A-F2: a formless mounter naming its row withholds what
-// it draws, as a withheld form does, so nothing in it is drawn with no record on the page.
+// A formless mounter naming its row withholds what it draws, as a withheld form does, so
+// nothing in it is drawn with no record on the page.
 class RmcStrictMountPage extends Page
 {
     protected function content(): array
@@ -103,7 +103,7 @@ class RmcStrictMountPage extends Page
                     Action::make('Outer')->key('outer')->mountUsing(fn (): null => null)->modalContent([
                         Action::make('Lent')->key('lent')->modalContent([Text::make()->content(fn (?Model $record): string => 'Lent at ['.$record?->getAttribute('name').']')]),
                     ]),
-                    // Round three, R3-2: a confirmation draws no content, and serialized it read no record.
+                    // A confirmation draws no content and, serialized, reads no record.
                     Action::make('Confirm strict')->key('confirm-strict')->action('/rmc/confirm')->requiresConfirmation()->mountUsing(fn (): null => null)->modalContent([
                         Text::make()->content(fn (Model $record): string => 'Confirm at ['.$record->getAttribute('name').']'),
                     ]),
@@ -199,7 +199,7 @@ class RmcRecordsPage extends Page
     }
 }
 
-// Review round one, F1: a formless mounter whose content reads the record its row modal lends.
+// A formless mounter whose content reads the record its row modal lends.
 class RmcPeekMountPage extends Page
 {
     protected function content(): array
@@ -219,7 +219,7 @@ class RmcPeekMountPage extends Page
     }
 }
 
-// Review round one, F3 and F4c: records() tables and their nested fetchers.
+// records() tables and their nested fetchers.
 class RmcRecordsSubmenuPage extends Page
 {
     protected function content(): array
@@ -256,7 +256,7 @@ class RmcRecordsPinnedPage extends Page
     }
 }
 
-// Review round one, F5: a formless nested action drawing its own record withholds nothing.
+// A formless nested action drawing its own record withholds nothing.
 class RmcOwnRecordPage extends Page
 {
     protected function content(): array
@@ -273,7 +273,7 @@ class RmcOwnRecordPage extends Page
     }
 }
 
-// Review round one, F6: an opener holding a record that is not a row lends it to the mounts inside.
+// An opener holding a record that is not a row lends it to the mounts inside.
 class RmcRecordOpenerPage extends Page
 {
     protected function content(): array
@@ -294,7 +294,7 @@ class RmcRecordOpenerPage extends Page
     }
 }
 
-// Review round one, F7: a table inside a row modal's content asks visibility of its own rows only.
+// For a table inside a row modal's content, which asks visibility of its own rows only.
 final class RmcTask extends Model
 {
     protected $table = 'rmc_tasks';
@@ -321,7 +321,7 @@ class RmcInnerTablePage extends Page
     }
 }
 
-// Review round one, F4a: an unkeyed content action that fetches its row.
+// An unkeyed content action that fetches its row.
 class RmcUnkeyedPage extends Page
 {
     protected function content(): array
@@ -334,7 +334,7 @@ class RmcUnkeyedPage extends Page
     }
 }
 
-// Review round one, F4b: a column's action is never answered by its page, so the advice says so.
+// A column's action is never answered by its page, so the advice says so.
 class RmcColumnActionPage extends Page
 {
     protected function content(): array
@@ -345,7 +345,7 @@ class RmcColumnActionPage extends Page
     }
 }
 
-// Review round two, R2-1 and R2-4: a content mounter reading the row, under a formless row action.
+// A content mounter reading the row, under a formless row action.
 class RmcContentMountPage extends Page
 {
     protected function content(): array
@@ -358,7 +358,7 @@ class RmcContentMountPage extends Page
     }
 }
 
-// Review round two, R2-2: a nested action whose visible() reads its record.
+// A nested action whose visible() reads its record.
 class RmcVisiblePage extends Page
 {
     protected function content(): array
@@ -380,7 +380,6 @@ class RmcVisiblePage extends Page
     }
 }
 
-// Review round two, R2-7 and R2-8.
 class RmcOpenerNonNullablePage extends Page
 {
     protected function content(): array
@@ -409,7 +408,7 @@ class RmcUnkeyedMountPage extends Page
     }
 }
 
-// Review round one, F7, where it stays reachable: a table inside a modal no table row opens.
+// Where it stays reachable: a table inside a modal no table row opens.
 class RmcOpenerInnerTablePage extends Page
 {
     protected function content(): array
@@ -424,9 +423,9 @@ class RmcOpenerInnerTablePage extends Page
     }
 }
 
-// The actions residue, member 1: an opener holding its own record inside a row modal lends that
-// record to what its modal draws, as v5's prepareModalAction() hands a nested action its parent's
-// unless it holds one, so nothing under it fetches the row.
+// An opener holding its own record inside a row modal lends that record to what its modal
+// draws, as v5's prepareModalAction() hands a nested action its parent's unless it holds
+// one, so nothing under it fetches the row.
 class RmcPinnedOpenerPage extends Page
 {
     protected function content(): array
@@ -450,8 +449,8 @@ class RmcPinnedOpenerPage extends Page
     }
 }
 
-// Member 1's positive control: an opener holding no record lends the row, so what it draws still
-// names the row and fetches it.
+// Positive control: an opener holding no record lends the row, so what it draws still names
+// the row and fetches it.
 class RmcPlainOpenerPage extends Page
 {
     protected function content(): array
@@ -482,8 +481,8 @@ class RmcRecordsPinnedOpenerPage extends Page
     }
 }
 
-// Member 2: an intermediate opener whose visible() reads the record it is lent. It was drawn with
-// the row, so what it opens names the row on every round trip and it is asked against that row.
+// An intermediate opener whose visible() reads the record it is lent. It was drawn with the
+// row, so what it opens names the row on every round trip and it is asked against that row.
 class RmcGatePage extends Page
 {
     protected function content(): array
@@ -501,8 +500,8 @@ class RmcGatePage extends Page
     }
 }
 
-// Member 2 under member 1: the gate is lent the opener's own record, so nothing under it names the
-// row, and the gate is asked against that record.
+// The gate is lent the opener's own record, so nothing under it names the row, and the gate
+// is asked against that record.
 class RmcPinnedGatePage extends Page
 {
     protected function content(): array
@@ -520,7 +519,7 @@ class RmcPinnedGatePage extends Page
     }
 }
 
-// Member 3: a table inside a row modal names the outer row too, so the outer row action's record
+// A table inside a row modal names the outer row too, so the outer row action's record
 // visibility is asked before the inner table's row is answered.
 class RmcOuterRowPage extends Page
 {
@@ -573,8 +572,8 @@ class RmcRecordsOuterRowPage extends Page
     }
 }
 
-// Member 7 (R4-1): a withheld modal still refuses a parent reader in its content as the page loads,
-// as a modal drawn whole does, rather than on its first round trip.
+// A withheld modal still refuses a parent reader in its content as the page loads, as a
+// modal drawn whole does, rather than on its first round trip.
 function rmcParentReader(): Text
 {
     return Text::make()->content(fn (?MountedAction $parentAction): string => 'Parent '.($parentAction?->getKey() ?? 'none'));
@@ -602,9 +601,9 @@ class RmcWithheldParentReaderPage extends Page
     }
 }
 
-// Review round one of the residue. F1: an action whose own visible() reads the lent row. F4/F5: a
-// nested action's record visibility, which the drawing never asks. F3: tables two deep under an
-// outer row action hidden for every row. F2's guard was reverted in round three and is filed.
+// An action whose own visible() reads the lent row; a nested action's record visibility,
+// which the drawing never asks; tables two deep under an outer row action hidden for every
+// row.
 class RmcReviewPage extends Page
 {
     protected function shape(): string
@@ -664,9 +663,9 @@ class RmcReviewTwoDeepPlainPage extends RmcReviewPage
     }
 }
 
-// Review round two of the residue. R2-1: a table's header or toolbar action is not a row action, so
-// nothing under it was lent a row to be asked against. R2-2: a row group's other member asking its
-// record visibility says nothing about the row action on the chain.
+// A table's header or toolbar action is not a row action, so nothing under it is lent a row
+// to be asked against. A row group's other member asking its record visibility says nothing
+// about the row action on the chain.
 class RmcToolbarNestedPage extends Page
 {
     protected function content(): array
@@ -700,8 +699,8 @@ class RmcTwoDeepGroupPage extends Page
     }
 }
 
-// The actions residue, F2: a table inside a row's modal under something asked its visibility of the
-// outer row. Its row actions that re-evaluate name their row, so the outer row can be lent.
+// A table inside a row's modal under something asked its visibility of the outer row. Its
+// row actions that re-evaluate name their row, so the outer row can be lent.
 class RmcOuterReaderPage extends Page
 {
     protected function shape(): string
@@ -721,8 +720,8 @@ class RmcOuterReaderPage extends Page
             'opener' => [$projects($open([Action::make('Mid')->key('mid')->visible($gate)->modalContent([$tasks()->recordActions([$live('live')])])]))],
             'pinned', 'pinned-closed' => [$projects($open([Section::make('Tasks')->visible($gate)->schema([$tasks()->recordActions([$live('live')])])])->record(RmcProject::query()->where('name', $this->shape() === 'pinned' ? 'Pinned' : 'Closed')->firstOrFail()))],
             'bare' => [$projects($open([$tasks()->recordActions([$live('live')])]))],
-            // Review round one: two row modals deep the page cannot lend a row further out than one,
-            // and a records() table cannot find its row, so neither names the outer row (R4-1, R4-2).
+            // Two row modals deep the page cannot lend a row further out than one, and a
+            // records() table cannot find its row, so neither names the outer row.
             'middle', 'middle-hidden', 'middle-nested' => (function () use ($open, $projects, $tasks, $live): array {
                 $subtasks = Section::make('Subtasks')->visible(fn (?RmcTask $record): bool => $record?->getAttribute('title') !== 'Done')->schema([
                     Table::make('subtasks')->queryStringIdentifier('subtasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([$live('deep')]),
@@ -1084,9 +1083,9 @@ it('validates a content link\'s placeholders by its opener\'s rules, as a footer
         ->and($rowKey)->toBeInstanceOf(Table::class);
 });
 
-// Review round two, R2-1 filed this shape, refused by name because it arrived as a record and no
-// fields, a withheld form's shape. The wire now says which one it is (`formless`), so it names its row
-// on its mount pass and is answered drawn against that row, in the content and in the footer.
+// A formless content modal arrives as a record and no fields, which a withheld form's shape
+// also is; `formless` on the wire says which, so it names its row on its mount pass and is
+// answered drawn against that row, in the content and in the footer.
 it('names its row from a formless content modal in a row modal, and says it has no form', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
@@ -1176,14 +1175,11 @@ it('hands the mounts inside an opener holding a record that record, as v5 hands 
         ->and(json_encode($look))->toContain('Look at [Apollo]');
 });
 
-// Review round one, F7. Round two's R2-6 refused this construct instead, and round three found that
-// refusal took whole pages down; by the N2 precedent it was reverted rather than patched a third time,
-// and the outer row's visibility, which this round trip cannot name, is filed.
 it('asks a table inside a row modal about its own row, not the outer row action about it', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
     $task = RmcTask::create(['title' => 'Brief']);
 
-    // The outer row is named too since the residue's member 3, and asked of the outer row action.
+    // The outer row is named too, and asked of the outer row action.
     $scope = rmcScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $apollo->getKey()]);
 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
@@ -1245,7 +1241,6 @@ it('asks a table\'s own row visibility of its own row actions only, not of the o
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
 
-// The actions residue, member 1.
 it('hands what an opener holding its own record draws in a row modal that record, and names no row', function (): void {
     RmcProject::create(['name' => 'Apollo']);
     RmcProject::create(['name' => 'Pinned']);
@@ -1293,7 +1288,6 @@ it('leaves what an opener holding its own record draws alone in a records() tabl
     $this->get('/rmc-records-pinned-opener', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
 });
 
-// Member 2.
 it('has what an intermediate opener reading its lent record opens name the row, whatever it reads itself', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
@@ -1352,7 +1346,6 @@ it('answers nothing under an intermediate opener its opener\'s own record hides'
         ->and(rmcScope($this, '/rmc-pinned-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live']))->toBeNull();
 });
 
-// Member 3.
 it('has a table inside a row modal name the outer row, and a table outside one name none', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
@@ -1394,7 +1387,6 @@ it('refuses a fetcher of a table inside a records() table\'s row modal, whose ou
     expect(fn () => $this->get('/rmc-records-outer-row', ['X-Inertia' => 'true']))->toThrow(LogicException::class, '"retitle"');
 });
 
-// Member 7.
 it('refuses a parent reader in a withheld modal\'s content as the page loads, as in a modal drawn whole', function (string $shape): void {
     RmcProject::create(['name' => 'Apollo']);
     $this->withoutExceptionHandling();
@@ -1402,7 +1394,6 @@ it('refuses a parent reader in a withheld modal\'s content as the page loads, as
     expect(fn () => $this->get('/rmc-withheld-parent-reader?shape='.$shape, ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'reads $parentAction or $mountedActions');
 })->with(['form', 'formless', 'confirm', 'drawn whole']);
 
-// Review round one of the residue.
 it('has an action whose own visible() reads the lent row name its row, and asks it against that row', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
     $closed = RmcProject::create(['name' => 'Closed', 'code' => 'closed']);
@@ -1462,7 +1453,6 @@ it('answers nothing two tables deep under an outer row action that asks its row,
         ->and(rmcScope($this, '/rmc-review-two-deep-plain', $payload)['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
 
-// Review round two of the residue.
 it('answers what a table\'s header or toolbar action draws, which no row lends a record to', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
@@ -1480,8 +1470,8 @@ it('answers two tables deep past a row group whose other member asks its record 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
 
-// F2: a row action of a table in a row's modal, under something asked its visibility of the outer
-// row, re-evaluating with no record of its own to fetch.
+// A row action of a table in a row's modal, under something asked its visibility of the
+// outer row, re-evaluating with no record of its own to fetch.
 function rmcLive(string $action, ?Model $row = null, ?Model $outer = null): array
 {
     return ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => $action, ...($row === null ? [] : [Page::REACTIVE_RECORD_KEY => (string) $row->getKey()]), ...($outer === null ? [] : [Page::REACTIVE_OUTER_RECORD_KEY => (string) $outer->getKey()])];
@@ -1554,7 +1544,8 @@ it('leaves a row action of a table under nothing reading the outer row unnamed',
         ->and(rmcScope($this, '/rmc-outer-reader-bare', rmcLive('live'))['key'] ?? null)->toBe('live');
 });
 
-// R3-1: the inner table's header, toolbar and empty-state actions name no row, so they still answer.
+// The inner table's header, toolbar and empty-state actions name no row, so they still
+// answer.
 it('answers the header, toolbar and empty-state actions of a table under a layout reading the outer row', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
@@ -1563,7 +1554,7 @@ it('answers the header, toolbar and empty-state actions of a table under a layou
     }
 });
 
-// Review round one: where the page cannot lend the outer row, the row actions name none, as before.
+// Where the page cannot lend the outer row, the row actions name none.
 it('leaves the row actions of a table two row modals deep unnamed, so they answer as before (R4-1)', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
     $task = RmcTask::create(['title' => 'Brief']);

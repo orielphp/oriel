@@ -15,15 +15,11 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 
-// Editable columns, the security posture, and cell links and actions.
-
 /** @return array<string, mixed> */
 function editableColumnWire(Column $column): array
 {
     return $column->toArray();
 }
-
-// ---- endpoint emission and minimisation ----
 
 it('emits no editable block until the author declares an endpoint', function (): void {
     $wire = editableColumnWire(ToggleColumn::make('done'));
@@ -68,8 +64,6 @@ it('rejects a placeholder other than {key} in an update endpoint', function (): 
     expect(fn () => ToggleColumn::make('done')->updateStateUsing('/cell/{id}'))
         ->toThrow(InvalidArgumentException::class, '{id}');
 });
-
-// ---- cell shapes ----
 
 it('serializes a toggle cell as a real boolean', function (): void {
     expect(ToggleColumn::make('done')->serializeCell(1))->toBe(['value' => true])
@@ -160,8 +154,6 @@ it('keeps formatStateUsing governing what a text input cell shows', function ():
     expect($column->serializeCell('ada'))->toBe(['value' => 'ADA']);
 });
 
-// ---- the editable chrome, including the 419 message ----
-
 it('emits the editable chrome, expiry message included, only for an editable table', function (): void {
     $plain = Table::make('tasks')
         ->columns([TextColumn::make('name')])
@@ -177,8 +169,6 @@ it('emits the editable chrome, expiry message included, only for an editable tab
         ->and($editable['editExpired'])->toBe('Your session has expired. Reload the page and try again.')
         ->and($editable)->toHaveKeys(['editCell', 'editSaving', 'editFailed']);
 });
-
-// ---- validation authority, server side only ----
 
 it('never serializes the declared rules', function (): void {
     $wire = editableColumnWire(
@@ -200,8 +190,6 @@ it('falls back to the column label as the validation attribute', function (): vo
         ->and(TextInputColumn::make('due_date')->validationAttribute('Deadline')->getValidationAttribute())
         ->toBe('Deadline');
 });
-
-// ---- the server-side security gate ----
 
 /**
  * The one row the fixture table holds. An array-backed table's record is the row array, and
@@ -305,8 +293,6 @@ it('exposes only editable columns through the editable lookup', function (): voi
         ->and($table->findColumn('title'))->not->toBeNull();
 });
 
-// ---- the lifecycle hooks ----
-
 /**
  * A table whose one editable column carries whichever hooks the test declares.
  * The hooks write into $seen by reference, which is how each test reads what its
@@ -347,9 +333,8 @@ it('fires the before-hook at the tail of validateEdit with the state, the record
 });
 
 it('shows the before-hook the record as it stands before the write, which is where the old value lives', function (): void {
-    // v5 injects no $old on a column hook and neither does this. It does not
-    // need to: the hook runs before the application writes, so the row still
-    // holds the previous value. Asserted rather than asserted-about.
+    // v5 injects no $old on a column hook and neither does this. It does not need to: the hook
+    // runs before the application writes, so the row still holds the previous value.
     $old = null;
 
     $table = hookedTasksTable(function (mixed $record) use (&$old): void {
@@ -489,8 +474,6 @@ it('keeps both hooks off the wire entirely', function (): void {
         ->and(json_encode($wire))->not->toContain('StateUpdated');
 });
 
-// ---- cell links, cell actions, and anchor precedence ----
-
 it('emits a static cell url on the column and a per-record url on the cell', function (): void {
     $static = editableColumnWire(TextColumn::make('t')->url('/docs/{key}'));
     $perRecord = TextColumn::make('o')->url(fn (): string => '/people/1');
@@ -572,8 +555,6 @@ it('runs the copyable disqualifier from the base for every column type', functio
         ->and(IconColumn::make('i')->url('/d')->hasCellUrl())->toBeTrue();
 });
 
-// ---- per-row options, the lazy transport, and the boundary ----
-
 /**
  * Two rows whose allowed sets do not overlap, which is what makes every
  * assertion below non-degenerate: a check that ignored the record would still
@@ -585,8 +566,6 @@ function transitionTable(): Table
         ->columns([
             SelectColumn::make('status')
                 ->updateStateUsing('/cell')
-                // The allowed NEXT statuses, read off the row. planned may become
-                // active but never done.
                 ->options(fn (mixed $record): array => match ($record['status']) {
                     'planned' => ['planned' => 'Planned', 'active' => 'Active'],
                     'active' => ['active' => 'Active', 'done' => 'Done'],
@@ -627,8 +606,8 @@ it('keeps a table-wide array source on the column, unchanged', function (): void
 });
 
 it('refuses a value that belongs to another row', function (): void {
-    // THE BOUNDARY. done is a real declared option of this column, offered to the
-    // row below; it is refused here because this row does not offer it.
+    // done is a real declared option of this column, offered to the row below; it is refused
+    // here because this row does not offer it.
     $table = transitionTable();
 
     expect(fn () => $table->validateEdit('status', 'done', ['_key' => '1', 'status' => 'planned']))
@@ -811,7 +790,7 @@ it('lets one row offer nothing while its neighbour offers choices', function ():
         ->toThrow(ValidationException::class);
 });
 
-// ---- the create-option surface on a cell (past v5) ----
+// The create-option surface on a cell, beyond v5.
 
 it('serializes the create-option modal with its fields on the column', function (): void {
     $wire = editableColumnWire(
@@ -923,7 +902,7 @@ describe('CheckboxColumn and the editable name (ADR-0094)', function (): void {
     });
 });
 
-// ---- the searchable cell (v5's searchableOptions) ----
+// The searchable cell, as in v5.
 
 it('marks a searchable column and leaves every other one alone', function (): void {
     $table = Table::make('t')
@@ -1015,8 +994,7 @@ it('answers a searchable cell own route from the declaration the whitelist uses'
 
     $record = ['_key' => '1', 'owner_id' => 1];
 
-    // The search half was already shipped when the flag was not: this pins that
-    // the route a searchable cell now types into narrows the SAME declaration
+    // Pins that the route a searchable cell types into narrows the SAME declaration
     // validateEdit() re-runs, rather than a second list that could drift.
     expect($table->editOptions('owner_id', $record, 'gr'))
         ->toBe([['value' => 2, 'label' => 'Grace Hopper']])

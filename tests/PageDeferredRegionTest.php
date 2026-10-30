@@ -9,12 +9,10 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
-// A region that does not resolve on the page's first paint.
-//
-// The load-bearing assertion is the one the feature is: a deferred region's closure does not run
-// on the first response. Everything else describes the contract around that fact. It is asserted
-// by counting closure invocations rather than inspecting the payload, because a payload can miss a
-// key for several reasons and only one of them is the feature working.
+// The load-bearing assertion is the one the feature is: a deferred region's closure does not
+// run on the first response. It is asserted by counting closure invocations rather than
+// inspecting the payload, because a payload can miss a key for several reasons and only one
+// of them is the feature working.
 
 /**
  * A page with one eager region and two deferred ones, each counting its own
@@ -78,10 +76,6 @@ function deferredCounters(): object
         public int $notes = 0;
     };
 }
-
-// ---------------------------------------------------------------------------
-// THE FEATURE: a deferred region costs the first paint nothing
-// ---------------------------------------------------------------------------
 
 it('does not run a deferred region\'s closure on the first paint, and still runs an eager one', function (): void {
     $counters = deferredCounters();
@@ -169,10 +163,6 @@ it('co-groups regions into one request when the author asks', function (): void 
     ]);
 });
 
-// ---------------------------------------------------------------------------
-// The second request: a deferred region resolves exactly like any other
-// ---------------------------------------------------------------------------
-
 it('resolves a deferred region on the partial that requests it, and nothing else', function (): void {
     $counters = deferredCounters();
 
@@ -215,10 +205,6 @@ it('re-resolves a deferred region on every later partial, so a poll keeps workin
     expect($counters->live)->toBe(2);
 });
 
-// ---------------------------------------------------------------------------
-// The wire contract: the derived marker and the authored skeleton
-// ---------------------------------------------------------------------------
-
 it('stamps the placeholder with the trigger the page declared', function (): void {
     $body = invokePage(deferredRegionPage(deferredCounters()), inertiaRequest());
 
@@ -245,10 +231,6 @@ it('carries only the skeleton members the author declared', function (): void {
     // omitted rather than serialized empty.
     expect(Region::make('c')->skeleton()->toNode()['props'])->toBe(['name' => 'c']);
 });
-
-// ---------------------------------------------------------------------------
-// The guards
-// ---------------------------------------------------------------------------
 
 it('refuses a skeleton on a region the page does not defer', function (): void {
     $page = new class extends Page
@@ -319,10 +301,6 @@ it('refuses a group name that is not kebab-case, because it becomes a wire key',
         }
     }, inertiaRequest()))->toThrow(InvalidArgumentException::class, 'kebab-case');
 });
-
-// ---------------------------------------------------------------------------
-// Additivity
-// ---------------------------------------------------------------------------
 
 it('leaves a page whose regions are all eager byte-identical to before this record', function (): void {
     $eager = new class extends Page
