@@ -14,26 +14,23 @@ return [
     'created' => 'Created',
     'saved' => 'Saved',
     'deleted' => 'Deleted',
-    // v5's delete modal headings; :label is the model label, singular and plural.
+    // :label is the model label, singular and plural.
     'delete_title' => 'Delete :label',
     'delete_selected_title' => 'Delete selected :label',
-    // v5 words these on the action rather than the page, in filament-actions::restore and
-    // ::force-delete; the sense is the same and the placement follows Oriel's existing 'deleted'
-    // key rather than v5's.
+    // Keyed beside the existing 'deleted' key; v5 words these on the action rather than the page.
     'restored' => 'Restored',
     'force_deleted' => 'Deleted permanently',
     'bulk_deleted' => 'Deleted :count records',
     'bulk_deleted_noun' => 'Deleted :count :noun',
     'empty_noun' => 'No :plural',
-    // Three titles rather than two, because v5 distinguishes 'none of them' from 'some of them' in
-    // its own wording and a partial outcome that does not say how partial is barely better than a
-    // bare success.
+    // Three titles rather than two, as v5 does: a partial outcome that does not say how partial is
+    // barely better than a bare success.
     'bulk_processed' => 'Processed :count records',
     'bulk_processed_partial' => 'Processed :count of :total records',
     'bulk_processed_none' => 'None of the :total records could be processed',
 
-    // The relation-manager attach/detach and associate/dissociate families. The v5 wording, with
-    // :label the related model's label.
+    // The relation-manager attach/detach and associate/dissociate families; :label is the related
+    // model's label.
     'record' => 'Record',
     'attach' => 'Attach',
     'attach_title' => 'Attach :label',
@@ -58,9 +55,8 @@ return [
     'bulk_dissociated' => 'Dissociated :count records',
     'bulk_dissociated_noun' => 'Dissociated :count :noun',
 
-    // Record-to-record navigation inside the table's filtered, ordered set. The position string
-    // travels as a template and the renderer substitutes, which is how every other interpolating
-    // chrome string on this wire works.
+    // The position string travels as a template and the renderer substitutes it, as every other
+    // interpolating chrome string on this wire does.
     'navigation_label' => 'Record navigation',
     'navigation_previous' => 'Previous record',
     'navigation_next' => 'Next record',

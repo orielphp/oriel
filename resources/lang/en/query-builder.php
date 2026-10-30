@@ -6,9 +6,8 @@ declare(strict_types=1);
  * The query builder's chrome and its operator vocabulary.
  *
  * Every operator carries two labels, one per direction, because the inverse is an option of the
- * same select rather than a separate control. The wording is Filament v5's
- * (packages/query-builder/resources/lang/en/query-builder.php, v5.7.6), including the readings
- * that surprise: "Is minimum" inverts to "Is less than", not to "Is not minimum".
+ * same select rather than a separate control. The wording is v5's, including the readings that
+ * surprise: "Is minimum" inverts to "Is less than", not to "Is not minimum".
  */
 
 return [
@@ -28,11 +27,9 @@ return [
     'max_rules_reached' => 'This query builder allows at most :count rules.',
     /*
      * A rule whose required setting is still blank never reaches the wire, because the boundary
-     * refuses a tree whose settings are not exactly the declared set. The reader is told that,
-     * which is where Oriel departs from v5: v5 keeps such a rule in state, leaves Apply enabled,
-     * shows nothing at all, and drops the rule silently at compile time
-     * (`ruleSchemaPassesValidation()`, v5.7.6). Silence is the client-side twin of the widening
-     * the boundary exists to refuse.
+     * refuses a tree whose settings are not exactly the declared set. The reader is told, since
+     * dropping the rule silently would be the client-side twin of the widening the boundary exists
+     * to refuse.
      *
      * Interpolated rather than pluralised, matching `tables.selected_count` (":count selected")
      * and `resources.bulk_deleted` ("Deleted :count records"): the count is only known on the
@@ -60,11 +57,9 @@ return [
         'equals' => ['label' => 'Equals', 'inverse_label' => 'Does not equal'],
 
         /*
-         * v5's four aggregate labels verbatim (`operators.number.aggregates.*.label`, v5.7.6),
-         * plus `any`, the mode v5 reaches by leaving its aggregate select blank and therefore
-         * never labels at all. Naming it is the divergence Aggregate's own docblock argues for:
-         * blank silently changes the question from "the sum satisfies this" to "at least one
-         * related row satisfies this".
+         * The four aggregate labels, word for word from v5, plus `any`, which v5 reaches by leaving its
+         * select blank and never labels. Naming it matters: blank silently changes the question from
+         * "the sum satisfies this" to "at least one related row satisfies this".
          */
         'aggregates' => [
             'any' => 'Any one of',
@@ -76,13 +71,12 @@ return [
     ],
 
     /*
-     * The relationship family. v5's own wording (`operators.relationship.*.label.direct` /
-     * `.inverse`, v5.7.6), including the readings that surprise: "Has minimum" inverts to "Has
-     * less than", and `equals` reads simply "Has" / "Does not have".
+     * The relationship family. v5's own wording, including the readings that surprise: "Has
+     * minimum" inverts to "Has less than", and `equals` reads simply "Has" / "Does not have".
      *
-     * The picker carries four labels rather than two because v5 words it by cardinality as well as
-     * by direction: a to-one relation reads "Is" / "Is not" and a to-many reads "Contains" / "Does
-     * not contain". One flag picks the pair here, where v5 has two that can disagree.
+     * The picker carries four labels rather than two because the wording differs by cardinality as
+     * well as by direction: a to-one relation reads "Is" / "Is not" and a to-many reads "Contains"
+     * / "Does not contain". One flag picks the pair here.
      */
     'relationship' => [
         'has_min' => ['label' => 'Has minimum', 'inverse_label' => 'Has less than'],
@@ -105,20 +99,15 @@ return [
         'is_year' => ['label' => 'Is year', 'inverse_label' => 'Is not year'],
 
         /*
-         * v5 fuses these into `isAfter` / `isBefore`'s own "relative" mode
-         * (a Select('mode') hiding its siblings); DateConstraint's class
-         * docblock explains why they ship as separate operators here instead.
-         * v5 names no separate label for either reading, so these are Oriel's
-         * own, chosen to read beside the absolute pair: "(preset)" for a
-         * NAMED window (`past_month`, `today`, ...), "(custom)" for the
-         * tense/value/unit group v5 itself calls "Custom" in the preset list.
+         * Oriel's own labels, chosen to read beside the absolute pair: "(preset)" for a NAMED window
+         * (`past_month`, `today`, ...), "(custom)" for the tense/value/unit group.
          */
         'is_after_relative' => ['label' => 'Is after (preset)', 'inverse_label' => 'Is not after (preset)'],
         'is_after_offset' => ['label' => 'Is after (custom)', 'inverse_label' => 'Is not after (custom)'],
         'is_before_relative' => ['label' => 'Is before (preset)', 'inverse_label' => 'Is not before (preset)'],
         'is_before_offset' => ['label' => 'Is before (custom)', 'inverse_label' => 'Is not before (custom)'],
 
-        // v5's `unit_labels` (packages/query-builder/resources/lang/en/query-builder.php, v5.7.6), verbatim.
+        // Verbatim from v5.
         'units' => [
             'second' => 'Seconds',
             'minute' => 'Minutes',
@@ -130,7 +119,7 @@ return [
             'year' => 'Years',
         ],
 
-        // v5's `presets`, verbatim, minus `custom` (this package's isAfterOffset/isBeforeOffset).
+        // Verbatim from v5, minus `custom` (covered by isAfterOffset/isBeforeOffset).
         'presets' => [
             'past_decade' => 'Past decade',
             'past_5_years' => 'Past 5 years',
@@ -163,7 +152,7 @@ return [
             'next_decade' => 'Next decade',
         ],
 
-        // v5's tense options, verbatim (`form.tense.options`).
+        // Verbatim from v5.
         'tenses' => [
             'past' => 'Past',
             'future' => 'Future',

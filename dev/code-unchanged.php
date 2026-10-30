@@ -204,7 +204,6 @@ function scriptTokens(string $source, int $firstLine = 1, bool $javascript = tru
     return $tokens;
 }
 
-/** The offset just past the string or template literal opening at $start. */
 function literalEnd(string $source, int $start): int
 {
     $quote = $source[$start];
@@ -227,7 +226,6 @@ function literalEnd(string $source, int $start): int
     return $length;
 }
 
-/** The offset just past the `}` closing a template expression that opens before $start. */
 function expressionEnd(string $source, int $start): int
 {
     $depth = 1;

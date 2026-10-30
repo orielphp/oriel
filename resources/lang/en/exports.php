@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// v5's `filament-actions::export` strings, word for word.
+// Word for word from v5.
 return [
     'label' => 'Export :label',
     'modal' => [

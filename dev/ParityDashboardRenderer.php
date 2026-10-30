@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Dev;
 
 /**
- * Renders the parsed parity inventory as a self-contained static HTML page:
- * inline CSS and JS, zero runtime dependencies, opens from disk, dark mode via
- * prefers-color-scheme. The committed truth stays docs/filament-parity.md; the
- * output is gitignored and regenerated on demand by `composer parity:html`.
+ * Renders the parity inventory as a self-contained static HTML page (inline CSS and JS, opens
+ * from disk). The committed truth stays docs/filament-parity.md; the output is gitignored and
+ * regenerated on demand by `composer parity:html`.
  *
  * @phpstan-import-type Block from ParityParser
  * @phpstan-import-type Blocks from ParityParser
