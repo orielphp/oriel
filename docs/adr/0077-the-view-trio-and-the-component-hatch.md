@@ -76,7 +76,7 @@ The threat model is quoted rather than paraphrased, because every trust story be
 
 **And what it still lets through**, measured with a per-mechanism predicate after a first predicate proved vacuous: `style="position:fixed;inset:0;z-index:9999"` (a full-page overlay), `style="background:url(//evil/t.png)"` (exfiltration by request), and `class="hidden fixed inset-0"` (the host's own compiled utilities) all **survive** the wide belt. Those are precisely the two risks ADR-0057 D5 names as belt 2's reason to exist and as v5's documented accepted risk.
 
-**Cost:** a new final sibling class (the belt is deliberately unparameterised — `RichContentRenderer.php:67-69`: *"THERE IS NO AUTHOR-FACING CONFIGURATION… the only interesting thing a setter could do is turn it off"*), plus the thing the codebase has never had: an allow-list an application configures, because Oriel cannot know the elements and attributes an app's own markup uses. That is a per-app-configurable security boundary, which is the exact thing that docblock refuses. **M or more, for the smallest fraction of the four.**
+**Cost:** a new final sibling class (the belt is deliberately unparameterised — `src/RichContent/RichContentRenderer.php:67-69@2b13d232d4`: *"THERE IS NO AUTHOR-FACING CONFIGURATION… the only interesting thing a setter could do is turn it off"*), plus the thing the codebase has never had: an allow-list an application configures, because Oriel cannot know the elements and attributes an app's own markup uses. That is a per-app-configurable security boundary, which is the exact thing that docblock refuses. **M or more, for the smallest fraction of the four.**
 
 ### (c) The registered-component seam — ELECTED
 
