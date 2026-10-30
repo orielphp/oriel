@@ -20,7 +20,7 @@ use Oriel\Oriel\Schema\Support\SortExpression;
  * query's ORDER BY, so a clicked column is the sort rather than a tiebreaker behind a relation's
  * `->latest()`; a table with no order leaves it alone. Behind every order the qualified primary
  * key is appended unless already ordered, so pagination is stable; `defaultKeySort(false)` turns
- * it off. Every order is a SortExpression, so null ordering and fallback chains share one
+ * it off, as in v5. Every order is a SortExpression, so null ordering and fallback chains share one
  * applier.
  */
 trait CanSortRecords
@@ -50,7 +50,7 @@ trait CanSortRecords
      */
     private array $defaultSortExpressions = [];
 
-    /** Appends the primary key so a paginated order is total. */
+    /** Appends the primary key so a paginated order is total; true by default, as in v5. */
     private bool|Closure $hasDefaultKeySort = true;
 
     /**
@@ -134,6 +134,7 @@ trait CanSortRecords
         return $this;
     }
 
+    /** A closure is evaluated per serialization, as in v5. */
     private function hasDefaultKeySort(): bool
     {
         return (bool) $this->evaluate($this->hasDefaultKeySort);
@@ -333,7 +334,7 @@ trait CanSortRecords
      */
     private function applyOrder(Builder $query, array $order): Builder
     {
-        // The tiebreaker follows the primary's direction, ascending when there is none.
+        // The tiebreaker follows the primary's direction, ascending when there is none, as in v5.
         $direction = 'asc';
 
         if ($order !== []) {
@@ -419,8 +420,8 @@ trait CanSortRecords
     }
 
     /**
-     * Appended last. It runs even when the table states no order: it reorders nothing, only settles
-     * ties the base order leaves. Its direction follows the primary.
+     * Appended last. It runs even when the table states no order, as in v5: it reorders nothing, only
+     * settles ties the base order leaves. Its direction follows the primary.
      *
      * @param  Builder<covariant Model>  $query
      * @param  'asc'|'desc'  $direction

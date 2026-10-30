@@ -18,8 +18,8 @@ use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
  * Record reordering, and the boundary an app's reorder handler calls before writing. reorderable()
- * names the sequence column, a condition and the direction; reorderUsing() names where to post.
- * The app owns the route and its authorization, since Oriel does not own the write.
+ * names the sequence column, a condition and the direction, in v5's order; reorderUsing() names
+ * where to post. The app owns the route and its authorization, since Oriel does not own the write.
  *
  * The write permutes the values the claimed rows already hold rather than renumbering 1..N, so a
  * reorder under a filter, a search or across pages leaves unseen rows' positions intact.
@@ -54,8 +54,8 @@ trait CanReorderRecords
     private const string REORDER_DONE_ICON = 'check';
 
     /**
-     * v5's positional order: the sequence column, whether the reorder is on, then the direction. The
-     * column reaches SQL as an identifier, so it is validated. A Closure condition or direction
+     * Positional order, as in v5: the sequence column, whether the reorder is on, then the direction.
+     * The column reaches SQL as an identifier, so it is validated. A Closure condition or direction
      * resolves at serialization and at each request that reads the reorder.
      */
     public function reorderable(string $column, bool|Closure|string $condition = true, string|Closure|null $direction = null): static
@@ -111,7 +111,7 @@ trait CanReorderRecords
      * Marks the rows as pivot rows, so a pivot-owned sequence column is written to the pivot. Four
      * facts rather than a relation handle, so the table stays model-agnostic; the relation manager
      * is the only caller. The column list is pushed rather than a verdict, since the reorder
-     * column is named later.
+     * column is named later, as v5 does.
      *
      * @param  Closure(): QueryBuilder  $pivotQuery
      * @param  list<string>  $pivotColumns

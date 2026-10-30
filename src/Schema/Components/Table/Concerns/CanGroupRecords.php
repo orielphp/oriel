@@ -15,8 +15,8 @@ use Oriel\Oriel\Schema\Support\SortExpression;
  * A group order is an ordinary SortExpression; relation paths order through
  * RelationPath::orderSubquery(). A morph class travels as a binding rather than escaped into
  * SQL, and a dotted path is resolved as relation or attribute, so a JSON-column group works. The
- * group outranks the reader's sort so rows stay contiguous; sorting by the group's own column
- * steers the group's direction instead of adding a dead second clause.
+ * group outranks the reader's sort, as in v5, so rows stay contiguous; sorting by the group's own
+ * column steers the group's direction instead of adding a dead second clause.
  */
 trait CanGroupRecords
 {
@@ -128,7 +128,8 @@ trait CanGroupRecords
 
     /**
      * One summary row per group across the filtered set, only while a group is active. No record is
-     * fetched: the groups come from the summaries' grouped query. No pages, sort or selection.
+     * fetched: the groups come from the summaries' grouped query. No pages, sort or selection, as in
+     * v5.
      */
     public function groupsOnly(bool|Closure $condition = true): static
     {
@@ -160,7 +161,7 @@ trait CanGroupRecords
 
     /**
      * One per group across the filtered set, from the shared grouped query in group order, each
-     * summary headed by the title alone.
+     * summary headed by the title alone, as in v5.
      *
      * @param  Builder<covariant Model>  $query  filtered, unpaginated
      * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
@@ -256,7 +257,7 @@ trait CanGroupRecords
     }
 
     /**
-     * Null while reordering; declaring both stays legal.
+     * Null while reordering, as in v5; declaring both stays legal.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array{group: Group, direction: 'asc'|'desc'}|null
@@ -353,7 +354,7 @@ trait CanGroupRecords
     }
 
     /**
-     * So resolving a title per row is not a query per row.
+     * So resolving a title per row is not a query per row, as in v5.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping

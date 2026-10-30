@@ -56,7 +56,7 @@ final class Group
         return new self($id);
     }
 
-    /** The id stays the wire and query-string identity. */
+    /** The id stays the wire and query-string identity, as in v5. */
     public function column(string $column): static
     {
         if (trim($column) === '') {
@@ -98,7 +98,7 @@ final class Group
         return $this;
     }
 
-    /** On by default: "Status: Active". */
+    /** On by default, as in v5: "Status: Active". */
     public function titlePrefixedWithLabel(bool|Closure $condition = true): static
     {
         $this->titlePrefixedWithLabel = $condition;
@@ -135,6 +135,7 @@ final class Group
         return $this->id;
     }
 
+    /** Defaults to the id, as in v5. */
     public function getColumn(): string
     {
         return $this->column ?? $this->id;

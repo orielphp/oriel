@@ -41,6 +41,7 @@ trait HasFilters
         ));
     }
 
+    /** Deferred behind Apply by default, as in v5. */
     private bool|Closure $deferFilters = true;
 
     /** The renderer's default glyph; the icon is minimised against it. */
@@ -62,6 +63,7 @@ trait HasFilters
      */
     private FiltersResetPosition|Closure|null $filtersResetPosition = null;
 
+    /** As in v5, a search or filter change drops the selection. */
     private bool|Closure $deselectAllRecordsWhenFiltered = true;
 
     /**
@@ -260,8 +262,8 @@ trait HasFilters
     }
 
     /**
-     * Travels positively as `keepSelectionWhenFiltered: true`, because Vue coerces an absent boolean
-     * prop to false.
+     * True by default, as in v5. Travels positively as `keepSelectionWhenFiltered: true`, because Vue
+     * coerces an absent boolean prop to false.
      */
     public function deselectAllRecordsWhenFiltered(bool|Closure $condition = true): static
     {
@@ -312,8 +314,8 @@ trait HasFilters
      */
     private function assertValidFilter(BaseFilter $filter): void
     {
-        // Only once the source is known: a records() closure applies base filters itself. An earlier
-        // call is rechecked at serialization.
+        // Only once the source is known: a records() closure applies base filters itself, as in v5. An
+        // earlier call is rechecked at serialization.
         if ($filter instanceof Filter && ! $filter->hasQueryCallback() && ($this->query !== null || $this->records !== null)) {
             throw new InvalidArgumentException(sprintf('The filter "%s" requires a query() closure.', $filter->name()));
         }

@@ -65,9 +65,9 @@ trait HasColumns
     }
 
     /**
-     * `columns()` is a reset followed by this. A push inside `Table::configureUsing()` runs inside
-     * make(), before the table's own columns() resets the set, so it survives only on a table that
-     * never calls columns(). A duplicate key is refused.
+     * `columns()` is a reset followed by this, as in v5. A push inside `Table::configureUsing()` runs
+     * inside make(), before the table's own columns() resets the set, so it survives only on a table
+     * that never calls columns(), as in v5. A duplicate key is refused.
      *
      * @param  array<Column|LayoutComponent|ColumnGroup>  $columns
      */
@@ -216,7 +216,7 @@ trait HasColumns
             }
         }
 
-        // No column manager in this mode.
+        // No column manager in this mode, as in v5.
         foreach ($this->declaredFlatColumns as $column) {
             if ($column->isToggleable) {
                 throw new InvalidArgumentException(sprintf(
@@ -240,7 +240,7 @@ trait HasColumns
             }
         }
 
-        // One collapsible container per table; a second is refused.
+        // One collapsible container per table, as in v5; a second is refused.
         $collapsible = [];
 
         foreach ($this->layoutContainers() as $container) {
@@ -257,7 +257,7 @@ trait HasColumns
         }
     }
 
-    /** Gates the columns-layout sort control. */
+    /** Gates the columns-layout sort control, as in v5. */
     private function hasSortableColumn(): bool
     {
         foreach ($this->flatColumns as $column) {

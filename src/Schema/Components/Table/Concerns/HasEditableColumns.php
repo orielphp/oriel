@@ -158,7 +158,7 @@ trait HasEditableColumns
      * value validateEdit() returned, and the record as written (capture the old value in the
      * before-hook). The cell is serialized from the record after the hook ran, so a hook that
      * touched the record is reflected, and it carries anything a closure computed for it.
-     * Nothing is caught: a throw reaches the handler after the write committed; the cell
+     * Nothing is caught: a throw reaches the handler after the write committed, as in v5; the cell
      * then rolls back optimistically though the row holds the new value, so wrap the call for
      * tolerance. An undeclared name throws: it already passed validation, so a mismatch is a
      * wiring bug.
@@ -185,8 +185,8 @@ trait HasEditableColumns
      * One row's options, optionally narrowed by a search term: the whole server side of the lazy
      * mode (the route resolves its record, calls this, returns the result), so offered and
      * accepted sets are one declaration. Filters on the label, case-insensitively, as the renderer
-     * does; a relationship column searches its title attribute in SQL instead. Capped at the
-     * column's optionsLimit() (a relationship always, at 50 when undeclared). A disabled
+     * and v5 do; a relationship column searches its title attribute in SQL instead. Capped at the
+     * column's optionsLimit() (a relationship always, at v5's 50 when undeclared). A disabled
      * option rides its pair with `disabled: true`. A bad column name throws rather than returning
      * an empty list: it is authored into a route, so a mismatch is a wiring bug; whitelist a
      * request-supplied name with findEditableColumn() first. `$record` may be null for a

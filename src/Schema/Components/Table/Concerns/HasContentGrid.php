@@ -10,7 +10,7 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * The records of a columns-layout table draw as cards in a responsive grid rather than as a
- * divided list. The shape is an array of breakpoint to column count, over Grid's bounded
+ * divided list. The shape is v5's array of breakpoint to column count, over Grid's bounded
  * vocabulary (1 to 12 columns, `default` to `2xl`), so a count with no class in the renderer's
  * literal tables is refused.
  */

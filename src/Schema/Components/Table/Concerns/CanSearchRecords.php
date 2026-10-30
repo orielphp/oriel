@@ -15,9 +15,9 @@ use Oriel\Oriel\Schema\Support\RelationPath;
 /**
  * Global search exists when a column is globally searchable(), when the table declares extra
  * targets, or when forced with searchable(true|false). Per-column search is separate, gated on
- * searchable(isIndividual: true). Each column search is its own AND group, targets OR within a
- * group, and splitSearchTerms() makes each word its own AND group; the group keeps an OR from
- * leaking past a scoped base query.
+ * searchable(isIndividual: true). As in v5, each column search is its own AND group, targets OR
+ * within a group, and splitSearchTerms() makes each word its own AND group; the group keeps an OR
+ * from leaking past a scoped base query.
  *
  * Terms split on whitespace only, so a quoted phrase is not one word. Each target is resolved on
  * its own terms, not by the column's name.
@@ -171,7 +171,7 @@ trait CanSearchRecords
         return $this;
     }
 
-    /** Applies to the global term and every column search; searchUsing() bypasses it. */
+    /** Applies to the global term and every column search; searchUsing() bypasses it, as in v5. */
     public function splitSearchTerms(bool|Closure $condition = true): static
     {
         $this->splitSearchTerms = $condition;
@@ -273,8 +273,8 @@ trait CanSearchRecords
     }
 
     /**
-     * Column searches first, then the global term, each its own AND group. Returns the builder so
-     * rendering and resolution share one applier.
+     * Column searches first, then the global term, each its own AND group, as in v5. Returns the
+     * builder so rendering and resolution share one applier.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, string>  $columnSearches  Already whitelisted by resolveColumnSearches().
@@ -343,7 +343,7 @@ trait CanSearchRecords
     }
 
     /**
-     * Every globally searchable column, then the extra targets, ORed in document order.
+     * Every globally searchable column, then the extra targets, ORed in document order, as in v5.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -436,7 +436,8 @@ trait CanSearchRecords
     }
 
     /**
-     * Folded on PostgreSQL, whose LIKE is case sensitive, and left to the collation elsewhere.
+     * As in v5, folded on PostgreSQL, whose LIKE is case sensitive, and left to the collation
+     * elsewhere.
      *
      * @param  Builder<covariant Model>  $query
      */

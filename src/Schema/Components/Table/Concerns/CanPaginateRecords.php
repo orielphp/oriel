@@ -32,8 +32,8 @@ trait CanPaginateRecords
     private PaginationMode|Closure|null $paginationMode = null;
 
     /**
-     * The whole bar goes as one unit. The array form declares page sizes and re-enables pagination;
-     * it never disables.
+     * The whole bar goes as one unit. As in v5, the array form declares page sizes and re-enables
+     * pagination; it never disables.
      *
      * @param  bool|array<int|string>|Closure  $condition
      */
@@ -55,8 +55,8 @@ trait CanPaginateRecords
     }
 
     /**
-     * `'all'` is a legal member, not in the default list, as in v5. A Closure resolves wherever the options
-     * are read, with no record.
+     * `'all'` is a legal member, not in the default list, as in v5. A Closure resolves wherever the
+     * options are read, with no record.
      *
      * @param  array<int|string>|Closure  $options
      */
@@ -134,7 +134,7 @@ trait CanPaginateRecords
     }
 
     /**
-     * 10 when offered, else the first option, as v5 derives it.
+     * 10 when offered, else the first option, as in v5.
      *
      * @return int|'all'
      */

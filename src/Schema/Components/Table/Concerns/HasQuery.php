@@ -179,7 +179,7 @@ trait HasQuery
      * Refuses at build time what a records() closure cannot serve, each of which would go quiet:
      * summaries, grouping over an order the closure never saw, reordering, and the query-shaped
      * declarations that only run against an Eloquent builder. Select-all-matching is not among
-     * them: a closure table is page-only by construction, and says so on the wire.
+     * them: a closure table is page-only by construction, as in v5, and says so on the wire.
      */
     private function assertClosureSourceIsServable(): void
     {
