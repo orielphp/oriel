@@ -12,9 +12,8 @@ use Symfony\Component\HtmlSanitizer\Visitor\AttributeSanitizer\AttributeSanitize
  * content may carry are the four alignment classes Oriel's stylesheet defines.
  *
  * Alignment is the one toolbar output Symfony's safe set drops, since `text-align` lives in
- * `style`. v5 re-allows `style` on every element and documents the residual risk (the sanitizer
- * does not parse CSS, so `position: fixed` survives). Oriel configures Tiptap to emit a class
- * instead and allows no `style` anywhere.
+ * `style`. Oriel configures Tiptap to emit a class instead and allows no `style` anywhere (the
+ * sanitizer does not parse CSS, so `position: fixed` would survive).
  *
  * The value is filtered rather than the attribute merely allowed: the host page compiles its own
  * stylesheet, so an arbitrary `class` would reach its utility classes (an overlay, a fixed
@@ -23,9 +22,9 @@ use Symfony\Component\HtmlSanitizer\Visitor\AttributeSanitizer\AttributeSanitize
  * The belts are asymmetric, as mutation measured: without the allow-list a `<script>` gets
  * through; without this one an overlay does. Neither is removable.
  *
- * The four alignment tokens may sit on any element. The four the tail tools add (ADR-0128) are
- * SCOPED: each is kept only on the element the editor writes it to, so `oriel-grid` on a `span`
- * or `oriel-color` on a `div` is dropped like any host utility. The scope is narrower than the
+ * The four alignment tokens may sit on any element. The four the tail tools add are SCOPED: each
+ * is kept only on the element the editor writes it to, so `oriel-grid` on a `span` or
+ * `oriel-color` on a `div` is dropped like any host utility. The scope is narrower than the
  * stylesheet strictly needs, on purpose: a token that cannot land on an element has no rule to
  * misfire there.
  */

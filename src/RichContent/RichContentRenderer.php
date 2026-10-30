@@ -31,12 +31,11 @@ use Throwable;
  * So rendering is the boundary, not storage. The state is stored verbatim: sanitising on the way
  * in is lossy, corrupts a document that quotes markup, and puts the decision where a migration or
  * import could bypass it. The column is assumed to hold whatever an attacker could post, and every
- * path out goes through this class. v5 takes the same posture in its docs
- * (`packages/forms/docs/10-rich-editor.md`).
+ * path out goes through this class.
  *
  * Three independent belts. The allow-list is `symfony/html-sanitizer` on `allowSafeElements()` (no
  * `script`, `iframe` or `on*` handler), with link schemes narrowed to http, https and mailto and
- * media schemes to http and https, dropping the `data:` URIs Symfony and v5 permit; it stops
+ * media schemes to http and https, dropping the `data:` URIs Symfony permits; it stops
  * execution. The class filter (`AlignmentClassSanitizer`) allows `class` so alignment survives
  * without `style`, and filters its value to the four alignment classes; it stops a reader reaching
  * the host page's utility classes.
@@ -44,14 +43,13 @@ use Throwable;
  * Merge tags and attachment URLs resolve BEFORE both belts, so a resolved value, markup included,
  * reaches the page only through them.
  *
- * v5 allows `style` on every element and `data:` media URIs, both documented by v5 as accepted
- * risk. Here content is always reader-supplied, so both are narrowed, and the belts have no
- * author-facing configuration at all: they are the security boundary, so a setter could only turn
- * them off.
+ * Content is always reader-supplied here, so `style` and `data:` media URIs are narrowed, and the
+ * belts have no author-facing configuration at all: they are the security boundary, so a setter
+ * could only turn them off.
  */
 final readonly class RichContentRenderer
 {
-    /** Symfony's own default and v5's, set explicitly so the resolution pass can share it. */
+    /** Symfony's own default, set explicitly so the resolution pass can share it. */
     private const int MAX_INPUT_LENGTH = 20_000;
 
     /** Above this, the edit surface keeps stored URLs: the parse is quadratic in nesting depth. */
@@ -73,10 +71,10 @@ final readonly class RichContentRenderer
     }
 
     /**
-     * v5's name and values: a string or number renders as text, an `Htmlable` as markup (which the
-     * belts then sanitize), and a Closure is called once, when its tag first appears. A tag the
-     * content carries and the map does not renders as nothing, as in v5; with no map at all, tags
-     * are left alone. A Closure map is evaluated only when the content carries a tag.
+     * A string or number renders as text, an `Htmlable` as markup (which the belts then sanitize),
+     * and a Closure is called once, when its tag first appears. A tag the content carries and the
+     * map does not renders as nothing, as in v5; with no map at all, tags are left alone. A Closure map
+     * is evaluated only when the content carries a tag.
      *
      * @param  array<array-key, mixed>|Closure  $tags
      */
@@ -86,11 +84,11 @@ final readonly class RichContentRenderer
     }
 
     /**
-     * v5's name and forms: a palette keyed by the name the editor stores, whose values are
-     * `TextColor` objects, or a colour keyed to its label. A colour span's stored name resolves
-     * against it, and with no palette against v5's defaults, so a palette change restyles old
-     * content. A name the palette lacks is read as a colour of its own, as v5 does, and one that
-     * is neither paints nothing. A Closure is evaluated only when the content carries a colour.
+     * A palette keyed by the name the editor stores, whose values are `TextColor` objects, or a
+     * colour keyed to its label. A colour span's stored name resolves against it, and with no
+     * palette against the default palette, so a palette change restyles old content. A name the
+     * palette lacks is read as a colour of its own, as in v5, and one that is neither paints nothing. A
+     * Closure is evaluated only when the content carries a colour.
      *
      * @param  array<array-key, mixed>|Closure|null  $colors
      */
@@ -129,8 +127,8 @@ final readonly class RichContentRenderer
     }
 
     /**
-     * The content as plain text, v5's `toText()`: merge tags resolved and flattened to text, and
-     * read from what the belts left, so no hostile markup reaches a mail's text part either.
+     * The content as plain text: merge tags resolved and flattened to text, and read from what the
+     * belts left, so no hostile markup reaches a mail's text part either.
      */
     public function toText(string $html): string
     {
@@ -151,7 +149,7 @@ final readonly class RichContentRenderer
     {
         $storage = Storage::disk($disk);
 
-        // v5's expiry, rounded to the hour so a page rendered twice in it carries one URL.
+        // Rounded to the hour, as in v5, so a page rendered twice in it carries one URL.
         return $visibility === 'private'
             ? $storage->temporaryUrl($path, now()->addMinutes(30)->endOfHour())
             : $storage->url($path);
@@ -420,10 +418,9 @@ final readonly class RichContentRenderer
             ->dropElement('marquee')
             ->allowLinkSchemes(['http', 'https', 'mailto'])
             ->allowMediaSchemes(['http', 'https'])
-            // A relative URL carries no scheme, so it cannot be `javascript:`, and Symfony checks
-            // it apart from the scheme lists. Both are v5's setting too; without them an internal
-            // link and an attachment from the app's own disk silently lose their attribute.
-            // `MarkdownRenderer` carries the same pair.
+            // A relative URL carries no scheme, so it cannot be `javascript:`, and Symfony checks it apart
+            // from the scheme lists. Without them an internal link and an attachment from the app's own disk
+            // silently lose their attribute. `MarkdownRenderer` carries the same pair.
             ->allowRelativeLinks()
             ->allowRelativeMedias()
             // Allowed, then narrowed to four literal tokens by the sanitizer below. Both halves

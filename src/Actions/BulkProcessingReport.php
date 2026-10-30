@@ -10,10 +10,9 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 
 /**
  * The arithmetic behind a bulk action's outcome: how many selected records the handler processed,
- * and what to tell the reader when that is fewer than all of them. v5 keeps this inside its own
- * action pipeline (`reportBulkProcessingFailure()` decrements a count `Action::getStatus()` reads
- * back); here the bulk pipeline is the application's route, so the count ships as a value the
- * handler holds, and the handler decides when to send.
+ * and what to tell the reader when that is fewer than all of them. The bulk pipeline is the
+ * application's route, so the count ships as a value the handler holds, and the handler decides
+ * when to send.
  *
  *     $report = BulkProcessingReport::for(count($keys));
  *
@@ -48,7 +47,6 @@ final class BulkProcessingReport
         return new self($total);
     }
 
-    /** One record the handler could not process, v5's `reportBulkProcessingFailure()`. */
     public function reportFailure(int $records = 1): self
     {
         if ($records < 1) {
@@ -84,8 +82,7 @@ final class BulkProcessingReport
     }
 
     /**
-     * v5's `Action::getStatus()`: success only when every selected record was processed. An empty
-     * selection is Success, as v5's nought-equals-nought arithmetic gives.
+     * Success only when every selected record was processed. An empty selection is Success, as in v5.
      */
     public function status(): BulkProcessingStatus
     {

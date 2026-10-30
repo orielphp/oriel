@@ -14,10 +14,10 @@ use Symfony\Component\HtmlSanitizer\Visitor\AttributeSanitizer\AttributeSanitize
  * through Symfony's own list.
  *
  * - `style` on a `span`: exactly `--color: <colour>; --dark-color: <colour>`, with at most the one
- *   trailing semicolon Tiptap writes, which is v5's colour
- *   span minus every other declaration. A custom property paints nothing until the stylesheet's
- *   `.oriel-color` rule reads it, so what this admits is a colour and no layout, no `url()`, no
- *   `position`. Anywhere else `style` stays refused.
+ *   trailing semicolon Tiptap writes, which is v5's colour span minus every other declaration. A
+ *   custom property paints nothing until the stylesheet's `.oriel-color` rule reads it, so what
+ *   this admits is a colour and no layout, no `url()`, no `position`. Anywhere else `style` stays
+ *   refused.
  * - `data-color` on a `span`: a name or a colour, the two things a stored colour is.
  * - `data-cols`, `data-col-span` and `data-from-breakpoint` on a `div`: the grid's column count,
  *   a column's span and the breakpoint it collapses to, each from a closed set the stylesheet

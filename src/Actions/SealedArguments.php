@@ -10,12 +10,12 @@ use InvalidArgumentException;
 use JsonException;
 
 /**
- * An action's arguments as they ride the wire and come back on its request (ADR-0117): the JSON of
- * the values and an HMAC binding them to the request the action makes, its method and its
- * declared url, under the application's key. The handler builds the action as the page builds it,
- * so it names the same target, and a reader can send only arguments the server issued for that
- * route. Tamper-evident, not secret: the values are readable, since the page already shows what
- * they name. Not the key: per-instance actions on one route carry keys of their own.
+ * An action's arguments as they ride the wire and come back on its request: the JSON of the
+ * values and an HMAC binding them to the request the action makes, its method and its declared
+ * url, under the application's key. The handler builds the action as the page builds it, so it
+ * names the same target, and a reader can send only arguments the server issued for that route.
+ * Tamper-evident, not secret: the values are readable, since the page already shows what they
+ * name. Not the key: per-instance actions on one route carry keys of their own.
  *
  * @internal
  */
@@ -50,8 +50,8 @@ final class SealedArguments
     }
 
     /**
-     * The arguments a seal carries for `$target`, or an empty map when there is no seal: a v5
-     * action given none reads none. A null target, an action that makes no POST, opens no seal.
+     * The arguments a seal carries for `$target`, or an empty map when there is no seal: an action
+     * given none reads none. A null target, an action that makes no POST, opens no seal.
      *
      * @return array<string, mixed>
      *

@@ -16,12 +16,11 @@ use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Form;
 
 /**
- * The item a repeater or builder item action was clicked in, as its handler reads it. v5 hands the
- * action `$arguments['item']` and reads the item off the Livewire component that holds the whole
- * form; here the click posts the field's rows and the position it was clicked at, so the handler
- * names the field, as it names a parent for MountedAction, and the request supplies state, never a
- * schema. The position is the reader's own input: an item added in the browser has no identity the
- * server could seal, so the handler treats it as it treats any posted value.
+ * The item a repeater or builder item action was clicked in, as its handler reads it. The click
+ * posts the field's rows and the position it was clicked at, so the handler names the field, as
+ * it names a parent for MountedAction, and the request supplies state, never a schema. The
+ * position is the reader's own input: an item added in the browser has no identity the server
+ * could seal, so the handler treats it as it treats any posted value.
  *
  * Rows are cut to the fields the schema declares and validated with the rules the form composes for
  * them. A field the reader may not write (disabled, hidden, not dehydrated) is dropped from the
@@ -109,8 +108,7 @@ final class MountedItem
     }
 
     /**
-     * v5's `getRawItemState()`: the item's declared fields as the reader's browser holds them,
-     * unvalidated.
+     * The item's declared fields as the reader's browser holds them, unvalidated.
      *
      * @return mixed a row's fields by name, or the bare value of a simple() row
      */
@@ -122,9 +120,9 @@ final class MountedItem
     }
 
     /**
-     * v5's `getItemState()`: the item validated with the rules its field composes, numbers cast as
-     * validated() casts them. An invalid item stops the action and reports its fields at their own
-     * paths (`members.2.email`), which the renderer paints on that item.
+     * The item validated with the rules its field composes, numbers cast as validated() casts them.
+     * An invalid item stops the action and reports its fields at their own paths
+     * (`members.2.email`), which the renderer paints on that item.
      *
      * @return mixed a row's fields by name, or the bare value of a simple() row
      *
@@ -155,8 +153,8 @@ final class MountedItem
     }
 
     /**
-     * v5's `$component->getState()`: every row of the field cut to its declared fields, each
-     * relationship-backed row keeping its record key, unvalidated.
+     * Every row of the field cut to its declared fields, each relationship-backed row keeping its
+     * record key, unvalidated.
      *
      * @return list<mixed>
      */
@@ -166,11 +164,11 @@ final class MountedItem
     }
 
     /**
-     * v5's `$component->state($state)`: the rows the field should hold. Nothing is written here and
-     * nothing is fixed at the server: the answer is the `state` a non-navigating write hands back,
-     * which the renderer writes over the field, and the form validates whatever it then submits.
-     * Rows are cut to the declared fields; a row keeping its record key is a claim the save checks
-     * against the relation, and a row without one is a new item.
+     * The rows the field should hold. Nothing is written here and nothing is fixed at the server:
+     * the answer is the `state` a non-navigating write hands back, which the renderer writes over
+     * the field, and the form validates whatever it then submits. Rows are cut to the declared
+     * fields; a row keeping its record key is a claim the save checks against the relation, and a
+     * row without one is a new item.
      *
      * ```php
      * return response()->json(['state' => $item->fillState($rows)]);

@@ -11,7 +11,7 @@ use Dom\Text;
 
 /**
  * Plain text from markup that has already crossed the belts, for a mail's text part, a
- * notification or a search index: what v5's `RichContentRenderer::toText()` is for.
+ * notification or a search index.
  *
  * Blocks are separated by a blank line. A list is one block with an item per line, a table is one
  * block with a row per line and a tab between cells, and a hard break is a newline. Whitespace

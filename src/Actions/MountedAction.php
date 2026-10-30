@@ -14,9 +14,8 @@ use Oriel\Oriel\Schema\Components\Action;
 
 /**
  * An action open in the reader's modal stack, read by an action nested inside it: the action as
- * the page declares it, and the state its modal holds (ADR-0113). v5 reads that state off the
- * Livewire component every modal shares; here it rides the nested action's own request, so the
- * handler names the parent and the request supplies state, never a schema.
+ * the page declares it, and the state its modal holds. The state rides the nested action's own
+ * request, so the handler names the parent and the request supplies state, never a schema.
  */
 final class MountedAction
 {
@@ -42,7 +41,7 @@ final class MountedAction
 
     /**
      * The parent `$action` names, over the state the request carries for it, or null when it
-     * carries none: the parent is not open, as a v5 root action's `$parentAction` is null.
+     * carries none (the parent is not open).
      *
      * @throws ValidationException when the chain is malformed
      */
@@ -86,8 +85,8 @@ final class MountedAction
     }
 
     /**
-     * For a nested action's mount pass (ADR-0114), the one place on the scope path a parent is
-     * judged: validated at `$position`, its place in the chain nearest first, and never written.
+     * For a nested action's mount pass, the one place on the scope path a parent is judged: validated
+     * at `$position`, its place in the chain nearest first, and never written.
      *
      * @internal
      *
@@ -100,7 +99,7 @@ final class MountedAction
 
     /**
      * The posted chain as `[key, state, seal]` entries, refusing any that is not one. The seal is
-     * the parent's sealed arguments as posted, opened only when read (ADR-0117).
+     * the parent's sealed arguments as posted, opened only when read.
      *
      * @internal
      *
@@ -135,9 +134,9 @@ final class MountedAction
     }
 
     /**
-     * v5's `getArguments()` on a mounted parent (ADR-0117). In the handler, the arguments its entry
-     * in the chain carries, opened against the request the parent makes; on the page, the arguments
-     * it was declared with, since the page resolved it from its own schema.
+     * The parent's arguments. In the handler, the arguments its entry in the chain carries, opened
+     * against the request the parent makes; on the page, the arguments it was declared with, since
+     * the page resolved it from its own schema.
      *
      * @return array<string, mixed>
      *
@@ -208,8 +207,8 @@ final class MountedAction
     }
 
     /**
-     * Fills the parent's open modal with the values that name its fields, as v5's fillData()
-     * hydrates its schema. Nothing is written here: the parent validates them at its own submit.
+     * Fills the parent's open modal with the values that name its fields. Nothing is written here:
+     * the parent validates them at its own submit.
      *
      * @param  array<array-key, mixed>  $data
      */

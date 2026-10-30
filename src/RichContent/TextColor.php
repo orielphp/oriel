@@ -9,12 +9,11 @@ use InvalidArgumentException;
 
 /**
  * One entry of a rich editor's text colour palette: a label the picker shows, the colour applied
- * in light mode and the one applied in dark mode. v5's name, `make()` signature and
- * `getDefaults()`.
+ * in light mode and the one applied in dark mode.
  *
- * Unlike v5's, a colour that is not one the belt would carry is refused here, at construction,
- * because the display door would drop it (`CssColor`) and a palette entry that paints nothing is a
- * defect found by a reader instead of by the author.
+ * A colour that is not one the belt would carry is refused at construction, because the display
+ * door would drop it (`CssColor`) and a palette entry that paints nothing is a defect found by a
+ * reader instead of by the author.
  */
 final readonly class TextColor
 {
@@ -61,7 +60,7 @@ final readonly class TextColor
     }
 
     /**
-     * A palette as a author writes it, v5's two forms, as `name => TextColor`. A TextColor is keyed
+     * A palette as an author writes it, in two forms, as `name => TextColor`. A TextColor is keyed
      * by the name the editor stores in `data-color`; a string value is a label keyed by the colour
      * itself, which is then its own stored name. Every key must be a name or a colour the
      * attribute belt carries, so a palette entry the display door would drop cannot be declared.
@@ -107,8 +106,8 @@ final readonly class TextColor
     }
 
     /**
-     * v5's default palette: Tailwind's, the 600 shade in light mode and the 400 in dark mode,
-     * keyed by the name the editor stores. Values are v5.9.0's own.
+     * The default palette, as in v5: Tailwind's, the 600 shade in light mode and the 400 in dark mode,
+     * keyed by the name the editor stores.
      *
      * @return array<string, self>
      */
