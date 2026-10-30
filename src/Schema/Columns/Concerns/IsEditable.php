@@ -16,9 +16,8 @@ use ReflectionNamedType;
  * The shared surface of an editable column: the endpoint a committed edit posts to, its method,
  * the per-column validation rules, and the disabled state.
  *
- * updateStateUsing() carries v5's name with a stateless meaning: v5 takes a Closure run against a
- * live Livewire component; with no such component, the equivalent is an addressable endpoint, as
- * with Action::action().
+ * updateStateUsing() takes an addressable endpoint, as Action::action() does, since there is no
+ * live component to run a Closure against.
  *
  * The endpoint is the security gate: a column emits one only when the author declared it, so a
  * column nobody made editable has no way to be written. The server still validates the column name
@@ -53,11 +52,10 @@ trait IsEditable
     private string|Closure|null $inputName = null;
 
     /**
-     * The `name` the drawn control carries, for native form participation. v5's `CheckboxColumn`
-     * is a real `<input type="checkbox">` and posts inside an enclosing form for free. Neither
-     * Oriel primitive is native: reka's `SwitchRoot` and `CheckboxRoot` are ARIA `<button>`s that
-     * emit their hidden native input only when given a `name`. The commit is unchanged; the name
-     * is for a surrounding form that wants the value in its own submission.
+     * The `name` the drawn control carries, for native form participation. Neither Oriel primitive is
+     * native: reka's `SwitchRoot` and `CheckboxRoot` are ARIA `<button>`s that emit their hidden
+     * native input only when given a `name`. The commit is unchanged; the name is for a surrounding
+     * form that wants the value in its own submission.
      */
     public function name(string|Closure $name): static
     {
@@ -96,10 +94,9 @@ trait IsEditable
 
     /**
      * Blocks editing without hiding the value. A closure that asks for `$record` resolves per row,
-     * as v5 binds the record before isDisabled() both when it draws the cell and when it accepts
-     * the write: the cell carries `disabled: true` and validateEdit() refuses a write to it. Any
-     * other condition is column-wide, resolved once at serialization. Omitted from the wire when
-     * false.
+     * both when the cell is drawn and when the write is accepted: the cell carries `disabled: true`
+     * and validateEdit() refuses a write to it. Any other condition is column-wide, resolved once at
+     * serialization. Omitted from the wire when false.
      */
     public function disabled(bool|Closure $condition = true): static
     {
@@ -160,20 +157,16 @@ trait IsEditable
     }
 
     /**
-     * Runs server side after the edit is validated and before the application writes it, v5's
-     * `beforeStateUpdated()`. `$state` is the value about to be written, `$record` the row as it
-     * stands now, and `$column` this builder.
+     * Runs server side after the edit is validated and before the application writes it. `$state` is
+     * the value about to be written, `$record` the row as it stands now, and `$column` this builder.
      *
-     * A single closure that replaces any previous one, null clearing it: v5's column shape (a
-     * `?Closure` property), unlike Field::afterStateUpdated(), which appends because v5's field
-     * hook does. The asymmetry is v5's.
+     * A single closure that replaces any previous one, null clearing it, unlike
+     * Field::afterStateUpdated(), which appends. The asymmetry is v5's.
      *
-     * It can veto, which v5's cannot: a ValidationException from here refuses the write, and
-     * because the hook runs inside `Table::validateEdit()` the handler's catch turns it into the
-     * 422 the cell already renders. v5 calls its hook as a bare statement, outside the error
-     * contract that wraps only its rules check.
+     * It can veto: a ValidationException from here refuses the write, and because the hook runs inside
+     * `Table::validateEdit()` the handler's catch turns it into the 422 the cell already renders.
      *
-     * No old value is injected, as in v5: this runs before the write, so `$record` still holds it.
+     * No old value is injected: this runs before the write, so `$record` still holds it.
      */
     public function beforeStateUpdated(?Closure $callback): static
     {
@@ -238,9 +231,9 @@ trait IsEditable
     }
 
     /**
-     * Per-column validation rules, v5's CanBeValidated::rules(). They never reach the wire: the
-     * application's edit handler enforces them server side through Table::validateEdit(), and the
-     * client is never the validation authority.
+     * Per-column validation rules. They never reach the wire: the application's edit handler enforces
+     * them server side through Table::validateEdit(), and the client is never the validation
+     * authority.
      *
      * A Closure resolves when a rule set is read, in validateEdit(), with no record.
      *

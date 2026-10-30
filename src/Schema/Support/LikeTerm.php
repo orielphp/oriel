@@ -94,8 +94,8 @@ final class LikeTerm
     /**
      * The contains comparison every search surface wants: escape the term, wrap it in wildcards,
      * compare. Most call sites want exactly this and would otherwise repeat the two steps.
-     * `$caseInsensitive` compares `lower(column)` against the lowered term, v5's forced case
-     * insensitive search, for a driver whose LIKE or collation is case sensitive.
+     * `$caseInsensitive` compares `lower(column)` against the lowered term, for a driver whose LIKE
+     * or collation is case sensitive.
      *
      * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
      */
@@ -105,9 +105,9 @@ final class LikeTerm
     }
 
     /**
-     * v5's rule for a search left to default: forced case insensitive on PostgreSQL, whose LIKE is
-     * case sensitive, and off elsewhere; an explicit setting wins. The one place the rule lives,
-     * so a surface cannot fold under a second one.
+     * The rule for a search left to default, as in v5: forced case insensitive on PostgreSQL, whose
+     * LIKE is case sensitive, and off elsewhere; an explicit setting wins. The one place the rule
+     * lives, so a surface cannot fold under a second one.
      */
     public static function foldsCaseInsensitively(?bool $forced, string $driver): bool
     {

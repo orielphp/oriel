@@ -9,10 +9,10 @@ use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Concerns\HasToggleAppearance;
 
 /**
- * An inline boolean switch in a table cell, v5's ToggleColumn. The cell state is the raw value
- * cast to a boolean, and a change commits immediately: there is nothing to blur out of, which is
- * also what v5 does (no debounce anywhere). The cell is always `{ value }`, so the renderer tells
- * an editable boolean from a formatted string without consulting the column.
+ * An inline boolean switch in a table cell. The cell state is the raw value cast to a boolean, and
+ * a change commits immediately: there is nothing to blur out of, as in v5. The cell is always `{
+ * value }`, so the renderer tells an editable boolean from a formatted string without consulting
+ * the column.
  */
 final class ToggleColumn extends Column implements Editable
 {

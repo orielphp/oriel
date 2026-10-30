@@ -16,14 +16,13 @@ use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
- * An inline select in a table cell, v5's SelectColumn. A selection commits immediately, as in v5.
+ * An inline select in a table cell. A selection commits immediately, as in v5.
  *
  * The option source's shape decides everything. An array source is table-wide: it serializes once
  * at column level and every row offers it. A Closure source is per row: it resolves once per cell
  * with that row's record and rides the cell, and the column carries `optionsPerRecord` so the
- * renderer knows where to look, as `urlPerRecord` does for a Closure `url()`. That is v5's rule
- * too: `hasDynamicOptions()` is `$this->options instanceof Closure`, and its write path binds the
- * record before it validates.
+ * renderer knows where to look, as `urlPerRecord` does for a Closure `url()`, which is v5's rule
+ * too.
  *
  * The whitelist is re-derived from the same declaration at submit time, with the row's record, so
  * an out-of-row value is refused even though the client only saw its own row's set.
@@ -31,10 +30,10 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  * falling back to a table-wide list, because a silently wider whitelist is the failure this design
  * removes.
  *
- * The options closure receives `record` and the column, never `state`, a deliberate divergence: v5
- * evaluates its options against the submitted value at validation time, so a closure keyed off
- * `$state` approves whatever it was given. A closure wanting the row's current value reads it off
- * the record, which cannot be forged; one declaring `$state` fails loudly.
+ * The options closure receives `record` and the column, never `state`: evaluating options against
+ * the submitted value at validation time would approve whatever a closure keyed off `$state` was
+ * given. A closure wanting the row's current value reads it off the record, which cannot be
+ * forged; one declaring `$state` fails loudly.
  *
  * In the lazy mode, `optionsUrl()` points a per-row column at a route that serves the same
  * declared source (`Table::editOptions()`), so nothing is embedded per cell and the accepted set
@@ -48,7 +47,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  *
  * `disableOptionWhen()` greys options out and subtracts them from the whitelist in the same
  * place, so a disabled option can be held and shown but never written. A Closure condition makes
- * the list per row, v5's `hasDynamicOptions()`, since it may read the row's record.
+ * the list per row, since it may read the row's record.
  *
  * `optionsRelationship()` is the third source: a BelongsTo's related records, table-wide, with a
  * write accepted when its key exists in the same scoped query (see HasOptionsRelationship).
@@ -159,10 +158,9 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * The label for the value a row holds, v5's `getOptionLabelUsing()`. It exists for the lazy
-     * mode, where the cell has no option list to look a label up in. Without it the label falls
-     * back to resolving the row's whole declared source, v5's own fallback, which costs what the
-     * lazy mode was avoiding.
+     * The label for the value a row holds. It exists for the lazy mode, where the cell has no option
+     * list to look a label up in. Without it the label falls back to resolving the row's whole
+     * declared source, v5's own fallback, which costs what the lazy mode was avoiding.
      */
     public function getOptionLabelUsing(Closure $callback): static
     {
@@ -172,7 +170,7 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * The empty-selection label, v5's placeholder. Rendered as a selectable empty option unless
+     * The empty-selection label. Rendered as a selectable empty option unless
      * selectablePlaceholder(false) removes it, which is how a column declares that clearing the
      * value is not allowed.
      */
@@ -191,16 +189,15 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * Swaps the cell's listbox for a combobox with a filter input, v5's `searchableOptions()`. The
-     * `Options` suffix is v5's: a Column already has `searchable()`, which puts the column into
-     * the table's search.
+     * Swaps the cell's listbox for a combobox with a filter input. The `Options` suffix is because a
+     * Column already has `searchable()`, which puts the column into the table's search.
      *
      * Where the search runs follows from the option source. A lazy column sends the term to the
      * `optionsUrl()` route, and `Table::editOptions()` answers from the declaration the whitelist
      * re-derives from. A table-wide or per-row list is already in the client, so the combobox
      * filters it there, as the form Select does.
      *
-     * v5's array overload names the SQL columns a relationship search ORs across, overriding the
+     * The array overload names the SQL columns a relationship search ORs across, overriding the
      * title attribute; a dot traverses a relation, through the shared OptionSearch. It is refused
      * on a column with no relationship search, which has no SQL to name them in.
      *
@@ -226,8 +223,8 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * How long the combobox waits before sending a search term, v5's name and its default of
-     * 1000ms. Omitted at the default.
+     * How long the combobox waits before sending a search term, v5's default 1000ms. Omitted at the
+     * default.
      */
     public function optionsSearchDebounce(int|Closure $debounce): static
     {
@@ -243,8 +240,8 @@ final class SelectColumn extends Column implements Editable
 
     /**
      * A form for creating a new option from inside a cell, the form select's create-option surface
-     * at cell scale. Past v5 deliberately: v5's SelectColumn has none. It uses the form select's
-     * names, so an author moving between a form select and a table cell writes the same thing.
+     * at cell scale. It uses the form select's names, so an author moving between a form select and
+     * a table cell writes the same thing.
      *
      * The fields ride the serialized `createOption` object rather than a named slot, because a
      * Column is not a Component and has no slots.
@@ -284,7 +281,7 @@ final class SelectColumn extends Column implements Editable
 
     /**
      * The create modal's heading, the form select's name. As there, it is the only chrome setter
-     * that ports: v5 reaches a submit label and a width only through an Action-mutating closure,
+     * that ports: a submit label and a width are reachable only through an Action-mutating closure,
      * which is refused.
      */
     public function createOptionModalHeading(string|Closure $heading): static
@@ -295,14 +292,13 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * Resolves the option source once and reuses it for every later row's display, v5's
-     * `rememberOptions()`, which caches `getOptions()` on the column instance.
+     * Resolves the option source once and reuses it for every later row's display.
      *
-     * The cost is staleness, and it is v5's: a per-row Closure then shows every row the FIRST
-     * record's list. It suits a Closure that reads no record (a lookup table built per request),
-     * not one that does. Past v5, `validateEdit()` never reads the memo for a Closure source: it
-     * resolves the row being written, so one row cannot write another's options. Disable
-     * conditions are still evaluated per row.
+     * The cost is staleness, as in v5: a per-row Closure then shows every row the FIRST record's
+     * list. It suits a Closure that reads no record (a lookup table built per request), not one that
+     * does. `validateEdit()` never reads the memo for a Closure source: it resolves the row being
+     * written, so one row cannot write another's options. Disable conditions are still evaluated per
+     * row.
      */
     public function rememberOptions(bool|Closure $condition = true): static
     {
@@ -312,9 +308,8 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * A native `<select>` in the cell, v5's `native()`. v5 defaults it on; Oriel keeps its listbox
-     * as the default and opts in. `searchableOptions()` wins, as v5's `isNative = ! searchable &&
-     * native` has it, since a native select has no filter input.
+     * A native `<select>` in the cell. Off by default, where v5 defaults it on. `searchableOptions()`
+     * wins, since a native select has no filter input.
      */
     public function native(bool|Closure $condition = true): static
     {
@@ -324,8 +319,8 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * The side the dropdown opens on, v5's `position()`: `top` or `bottom`, and v5 stops flipping
-     * it once set. Null restores the default, which opens where there is room.
+     * The side the dropdown opens on: `top` or `bottom`, and it stops flipping once set, as in v5. Null
+     * restores the default, which opens where there is room.
      */
     public function position(string|Closure|null $position): static
     {
@@ -338,7 +333,7 @@ final class SelectColumn extends Column implements Editable
         return $this;
     }
 
-    /** v5's `wrapOptionLabels()`, on by default; `false` truncates a long label to one line. */
+    /** On by default, as in v5; `false` truncates a long label to one line. */
     public function wrapOptionLabels(bool|Closure $condition = true): static
     {
         $this->wrapOptionLabels = $condition;
@@ -347,9 +342,9 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * How many options are shown at once, v5's `optionsLimit()` (default 50). It caps the
-     * relationship search and a searchable relationship's preload, the options route's answer,
-     * and, once declared, the list the cell draws. It never caps what a write may choose.
+     * How many options are shown at once (v5's default is 50). It caps the relationship search and a
+     * searchable relationship's preload, the options route's answer, and, once declared, the list the
+     * cell draws. It never caps what a write may choose.
      */
     public function optionsLimit(int|Closure $limit): static
     {
@@ -363,9 +358,9 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * v5's four message strings, each overriding the table's own word for one state of the cell's
-     * list: fetching it, empty, no match for the term, and fetching a match for the term. Strings
-     * only; v5 also takes Htmlable, which would be an unbelted markup sink.
+     * Four message strings, each overriding the table's own word for one state of the cell's list:
+     * fetching it, empty, no match for the term, and fetching a match for the term. Strings only,
+     * since an Htmlable would be an unbelted markup sink.
      */
     public function optionsLoadingMessage(string|Closure|null $message): static
     {
@@ -397,14 +392,13 @@ final class SelectColumn extends Column implements Editable
 
     /**
      * Whether the declared source resolves per row: a Closure source, or a Closure disable
-     * condition, either of which may read the row (v5's `hasDynamicOptions()`).
+     * condition, either of which may read the row.
      */
     public function hasOptionsPerRecord(): bool
     {
         return $this->options instanceof Closure || $this->hasDynamicDisabledOptions();
     }
 
-    /** Whether the column declares any option source at all. */
     public function hasOptionSource(): bool
     {
         return $this->options instanceof Closure || $this->options !== [] || $this->hasOptionsRelationship();
@@ -668,7 +662,7 @@ final class SelectColumn extends Column implements Editable
             $column['searchableOptions'] = true;
         }
 
-        // v5's own default is 1000ms, so only a departure from it travels.
+        // Only a departure from v5's default 1000ms travels.
         if ($debounce !== null && $debounce !== 1000) {
             $column['optionsSearchDebounce'] = $debounce;
         }
@@ -727,7 +721,7 @@ final class SelectColumn extends Column implements Editable
 
     /**
      * The pair for the value a row holds, or null when there is nothing to name: the resolver
-     * first, then the row's declared source, v5's fallback order.
+     * first, then the row's declared source, as in v5.
      *
      * @return array{value: mixed, label: mixed}|null
      */
@@ -930,8 +924,8 @@ final class SelectColumn extends Column implements Editable
 
     /**
      * native, position, wrapOptionLabels and optionsLimit, each only when it departs from the
-     * default. A native select draws the browser's own list, so a side or a wrap on it would be
-     * inert, and it has no open to fetch a lazy list on; all three are refused.
+     * default. A native select draws the browser's own list and has no open to fetch on, so a lazy
+     * url, a side, a wrap or a limit on it is refused.
      *
      * @return array<string, mixed>
      */

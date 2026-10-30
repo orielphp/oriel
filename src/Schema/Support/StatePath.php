@@ -16,10 +16,10 @@ final readonly class StatePath
 {
     /**
      * The prefix is the calling component's container path, so inside `lines.2.hourly_rate` the
-     * prefix is `lines.2` and a bare `kind` resolves to `lines.2.kind`. As in v5, a leading `/`
-     * makes a path absolute and each leading `../` climbs one container: `../../total` from that
-     * row reads the form's `total`. An empty prefix (a top-level field, or a component with no
-     * name) makes relative and absolute identical.
+     * prefix is `lines.2` and a bare `kind` resolves to `lines.2.kind`. As in v5, a leading `/` makes a
+     * path absolute and each leading `../` climbs one container: `../../total` from that row reads the
+     * form's `total`. An empty prefix (a top-level field, or a component with no name) makes relative
+     * and absolute identical.
      */
     public static function resolve(string $prefix, string $path, bool $isAbsolute): string
     {

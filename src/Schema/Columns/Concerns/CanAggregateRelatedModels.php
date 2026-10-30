@@ -12,24 +12,22 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Relationship aggregate columns, under v5's concern name and signatures: counts(), exists(),
- * avg(), max(), min() and sum().
+ * Relationship aggregate columns: counts(), exists(), avg(), max(), min() and sum().
  *
  * The aggregate is plain Eloquent, as in v5 (`withAvg`, `withCount`, `withExists`, `withMax`,
  * `withMin`, `withSum`), and the result reaches the cell by Laravel's attribute naming convention:
- * v5's docs state that the column must be named `users_count`. The display resolver reads that
- * flat key off the model, and the footer aggregates over `fromSub($query->toBase(),
- * 'oriel_summary')`, so it sees the alias too.
+ * the column must be named `users_count`. The display resolver reads that flat key off the model,
+ * and the footer aggregates over `fromSub($query->toBase(), 'oriel_summary')`, so it sees the alias
+ * too.
  *
- * One guard v5 lacks: because the convention is the contract,
- * `TextColumn::make('mission_count')->counts('missions')` renders an empty cell forever in v5,
- * silently. The setter refuses a key that cannot receive the aggregate and names the key Laravel
- * will write. It stands down where the answer is unknowable before the query runs: a Closure
- * specification or an Expression aggregate column.
+ * Because the convention is the contract, `TextColumn::make('mission_count')->counts('missions')`
+ * would render an empty cell forever, so the setter refuses a key that cannot receive the
+ * aggregate and names the key Laravel will write. It stands down where the answer is unknowable
+ * before the query runs: a Closure specification or an Expression aggregate column.
  *
- * Two v5 holes are inherited because they already fail loudly: an unknown relationship throws in
- * Eloquent, and `searchable()` over an aggregate emits `where <alias> like ?`, which no supported
- * driver accepts.
+ * An unknown relationship throws in Eloquent, and `searchable()` over an aggregate emits
+ * `where <alias> like ?`, which no supported driver accepts. Both already fail loudly, so neither
+ * is guarded.
  */
 trait CanAggregateRelatedModels
 {
@@ -94,8 +92,7 @@ trait CanAggregateRelatedModels
     }
 
     /**
-     * Folds this column's aggregates into the table's one builder, v5's shape without its
-     * `->when()` chain.
+     * Folds this column's aggregates into the table's one builder.
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -172,7 +169,7 @@ trait CanAggregateRelatedModels
 
     /**
      * The relationship names a specification resolves to: a bare string, a list
-     * of names, or the KEYS of the scoping-closure form v5 documents.
+     * of names, or the KEYS of the scoping-closure form.
      *
      * @param  string|array<mixed>|null  $relationships
      * @return list<string>

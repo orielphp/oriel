@@ -10,9 +10,8 @@ use InvalidArgumentException;
  * The bounded key-binding vocabulary, validated where the author writes it rather than where it
  * silently fails to fire.
  *
- * The spelling is Mousetrap's because it is v5's: v5 binds a shortcut through Alpine's
- * `x-mousetrap.global.{binding}`, so an author porting a screen writes `mod+s` and expects it to
- * work.
+ * The spelling is Mousetrap's because v5's is: an author porting a screen writes `mod+s` and
+ * expects it to work.
  *
  * Only the single-chord form is admitted: zero or more modifiers and exactly one key. Mousetrap
  * also accepts sequences (`g i`), key names Oriel's matcher does not map, and `keypress`

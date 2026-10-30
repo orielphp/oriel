@@ -7,11 +7,11 @@ namespace Oriel\Oriel\Schema\Columns\Layout;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * A responsive grid of children, v5's `Columns\Layout\Grid::make($columns)->schema($schema)`. v5
- * takes the track count first and the children through schema(), unlike its Split, Stack and Panel
- * siblings, and Oriel keeps that asymmetry to follow v5's shape. Track counts normalise through
- * the same GridVocabulary::normalizeColumns() the schema-layout Grid uses, so a breakpoint map
- * means the same in both.
+ * A responsive grid of children, `Grid::make($columns)->schema($schema)`. It takes the track count
+ * first and the children through schema(), unlike its Split, Stack and Panel siblings, an
+ * asymmetry that follows v5's shape. Track counts normalise through the same
+ * GridVocabulary::normalizeColumns() the schema-layout Grid uses, so a breakpoint map means the
+ * same in both.
  */
 final class Grid extends Component
 {

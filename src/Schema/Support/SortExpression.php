@@ -16,9 +16,8 @@ use InvalidArgumentException;
  * a fallback chain ("by due date, or by arrival if it has none").
  *
  * No raw SQL, no arbitrary function call, no CASE expression, and no closure handing you a
- * builder. v5 offers that escape hatch twice (`defaultSort()`'s closure form and
- * `sortable(query:)`); Oriel's escape hatch is your base query: order your own builder, declare no
- * sort, and the table leaves your ordering as written.
+ * builder. The escape hatch is your base query: order your own builder, declare no sort, and the
+ * table leaves your ordering as written.
  *
  * Immutable and fluent by copy, so an expression can be shared, stored on a constant, or handed to
  * two tables.
@@ -125,8 +124,8 @@ final readonly class SortExpression
     /**
      * Whether this is nothing more than "order by that column". Such an expression defers to the
      * column's own sortUsing() when it has one, so ordering by a column means one thing whether a
-     * reader clicked it or a defaultSort() named it, as in v5. An expression with null ordering or
-     * a chain is used verbatim.
+     * reader clicked it or a defaultSort() named it, as in v5. An expression with null ordering or a
+     * chain is used verbatim.
      */
     public function isPlainColumnReference(): bool
     {

@@ -8,9 +8,9 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * v5's `CanBeHiddenResponsively`, carried by a table column and a layout container alike: the
- * reader's screen takes the node off. `hiddenFrom('md')` hides it once the screen is at least that
- * wide and `visibleFrom('md')` hides it until the screen is.
+ * Responsive hiding, carried by a table column and a layout container alike: the reader's screen
+ * takes the node off. `hiddenFrom('md')` hides it once the screen is at least that wide and
+ * `visibleFrom('md')` hides it until the screen is.
  *
  * A different thing from `hidden()`, which is the author saying the table has no such column on
  * this request, and from the column manager's toggle, which is the reader's own choice. This is
@@ -18,15 +18,14 @@ use InvalidArgumentException;
  * search whitelists, the summaries or an export, all of which read the column whether or not this
  * screen draws it.
  *
- * Two deliberate departures from v5. A breakpoint outside `sm`, `md`, `lg`, `xl` and `2xl` is
- * refused where v5 accepts any string and writes a class no stylesheet has a rule for, so the
- * column simply never hides. And the `hasDynamicHiddenFrom()` and `hasDynamicVisibleFrom()`
- * methods are not carried: they exist only to defeat v5's per-column attribute HTML cache, which
- * Oriel has no counterpart of.
+ * A breakpoint outside `sm`, `md`, `lg`, `xl` and `2xl` is refused, because a class no stylesheet
+ * has a rule for would leave the column never hiding. The `hasDynamicHiddenFrom()` and
+ * `hasDynamicVisibleFrom()` methods are not carried: they exist only to defeat v5's per-column
+ * attribute HTML cache, which Oriel has no counterpart of.
  */
 trait CanBeHiddenResponsively
 {
-    /** The five breakpoints v5's stylesheet has a rule for, which are Tailwind's defaults. */
+    /** The five breakpoints the stylesheet has a rule for, which are Tailwind's defaults. */
     private const array HIDING_BREAKPOINTS = ['sm', 'md', 'lg', 'xl', '2xl'];
 
     protected string|Closure|null $hiddenFrom = null;

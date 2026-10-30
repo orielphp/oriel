@@ -8,11 +8,10 @@ use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * A row of children side by side, v5's `Columns\Layout\Split::make($schema)->from($breakpoint)`.
- * The row stacks below the named breakpoint and sits side by side from it, the semantics the Flex
- * node carries, through the same bounded breakpoint vocabulary and the same literal Tailwind class
- * table. v5 interpolates any string into a class name; Oriel bounds it, because a value with no
- * table row has no class to become and would silently render nothing.
+ * A row of children side by side. The row stacks below the named breakpoint and sits side by side
+ * from it, the semantics the Flex node carries, through the same bounded breakpoint vocabulary and
+ * the same literal Tailwind class table. The breakpoint is bounded because a value with no table
+ * row has no class to become and would silently render nothing.
  */
 final class Split extends Component
 {
