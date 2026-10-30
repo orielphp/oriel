@@ -10,16 +10,18 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Support\OptionList;
 
 /**
- * A column with a known set of values, and a single `is` operator over it. Under `multiple()` the
- * setting becomes a list and the comparison `whereIn`, as in v5.
+ * A column with a known set of values, and v5's single `is` operator over it. Under
+ * `multiple()` the setting becomes a list and the comparison `whereIn`, as in v5.
  *
  * The boundary checks membership against the declared options, as an editable SelectColumn
- * validates against `OptionList::values()`: passing the submitted value into `whereIn` or `where`
- * unchecked would let a tampered payload probe for values outside the declared vocabulary.
- * Nothing leaks (the column is authored and the value bound), but the vocabulary is the contract.
+ * validates against `OptionList::values()`: passing the submitted value into `whereIn` or
+ * `where` unchecked would let a tampered payload probe for values outside the declared
+ * vocabulary. Nothing leaks (the column is authored and the value bound), but the vocabulary is
+ * the contract.
  *
- * Async option sources (`getSearchResultsUsing()`, `searchable()`, `optionsLimit()` and the rest)
- * are not offered: a set not fully known at serialization cannot carry the membership check.
+ * Async option sources (`getSearchResultsUsing()`, `searchable()`, `optionsLimit()` and the
+ * rest) are not offered: a set not fully known at serialization cannot carry the membership
+ * check.
  */
 final class SelectConstraint extends Constraint
 {

@@ -22,10 +22,10 @@ use RuntimeException;
 /**
  * An infolist entry: a column outside a table.
  *
- * An Entry extends Component, as a form Field does. Oriel's Column is not a Component, and
- * columnSpan(), columnStart(), columnOrder(), visible(), hidden(), key() and node serialization
- * all live on Component, so an entry drops into a Grid, Section, Fieldset or Tab with no
- * special-casing.
+ * An Entry extends Component, as v5's Entry extends the base a form Field does. Oriel's Column
+ * is not a Component, and columnSpan(), columnStart(), columnOrder(), visible(), hidden(),
+ * key() and node serialization all live on Component, so an entry drops into a Grid, Section,
+ * Fieldset or Tab with no special-casing.
  *
  * The display surface is shared with Column through the traits below, so a fix lands once.
  *
@@ -33,8 +33,8 @@ use RuntimeException;
  * growth, summarizers, inline editing or row-anchor eligibility.
  *
  * An entry serializes a resolved value. Neither the record nor the attribute name crosses the
- * wire, so an infolist ships exactly what its entries display: an attribute no entry names cannot
- * appear in the envelope.
+ * wire, so an infolist ships exactly what its entries display: an attribute no entry names
+ * cannot appear in the envelope.
  */
 abstract class Entry extends Component
 {
@@ -63,8 +63,8 @@ abstract class Entry extends Component
     protected bool|Closure $hiddenLabel = false;
 
     /**
-     * The name comes first, as in v5 (`TextEntry::make('email')`), naming the attribute to read off the
-     * record.
+     * The name comes first, as in v5 (`TextEntry::make('email')`), naming the attribute to read off
+     * the record.
      */
     public static function make(?string $name = null): static
     {
@@ -93,8 +93,8 @@ abstract class Entry extends Component
     }
 
     /**
-     * The value shown when the resolved state is blank. Optional, as in v5: when unset nothing renders
-     * rather than a stand-in dash.
+     * The value shown when the resolved state is blank. Optional, as in v5: when unset nothing
+     * renders rather than a stand-in dash.
      */
     public function placeholder(string|Closure|null $placeholder): static
     {
@@ -116,10 +116,10 @@ abstract class Entry extends Component
     }
 
     /**
-     * Hides the label visually, keeping it on the wire as the accessible name: its wrapper emits the
-     * label with `fi-sr-only` rather than omitting it. It exists for the repeatable, which renders
-     * its item schema per item, labels and all, so without it a two-field repeatable prints both
-     * labels on every row.
+     * Hides the label visually, keeping it on the wire as the accessible name, v5's name and
+     * semantics: its wrapper emits the label with `fi-sr-only` rather than omitting it. It exists
+     * for the repeatable, which renders its item schema per item, labels and all, so without it a
+     * two-field repeatable prints both labels on every row.
      */
     public function hiddenLabel(bool|Closure $condition = true): static
     {

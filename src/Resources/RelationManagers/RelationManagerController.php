@@ -57,7 +57,8 @@ final class RelationManagerController
         /** @var array<string, mixed> $data */
         $data = $formRequest->validated();
 
-        // A container bound to a relation is saved after the child, through the child's relation.
+        // A container bound to a relation is saved after the child, through the child's relation,
+        // as v5's CreateAction saves its form's.
         $form = $manager::relationshipForm(Operation::Create, $parent)->model($manager::getRelationship($parent)->getRelated()::class);
 
         // A forged repeater claim is refused before any hook runs; the transaction rolls back a later refusal.
@@ -223,7 +224,7 @@ final class RelationManagerController
     /**
      * The attach write. `recordId` is core's own envelope field, validated here beside the bulk
      * envelope's `mode`; the author's pivot fields are validated by the optional $attachRequest,
-     * and only declared pivot columns reach the write.
+     * and only declared pivot columns reach the write, as in v5.
      */
     public function attach(Request $request): SymfonyResponse
     {
@@ -636,8 +637,8 @@ final class RelationManagerController
     }
 
     /**
-     * The picker's submitted keys. One field name serves the single and the multiple picker, as in v5
-     * (`$data['recordId']`, the write branching on `is_array`). Non-scalars are dropped here and
+     * The picker's submitted keys. One field name serves the single and the multiple picker, as in
+     * v5 (`$data['recordId']`, the write branching on `is_array`). Non-scalars are dropped here and
      * unknown keys by the write, so neither reaches Eloquent.
      *
      * @return list<int|string>

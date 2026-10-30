@@ -120,8 +120,8 @@ class ImportColumn
     }
 
     /**
-     * A backed enum's values validate the cell and become its examples. The cell is written as read;
-     * turning it into a case is the model's cast.
+     * A backed enum's values validate the cell and become its examples. The cell is written as
+     * read; turning it into a case is the model's cast.
      *
      * @param  class-string<BackedEnum>|Closure|null  $enum
      */
@@ -590,7 +590,7 @@ class ImportColumn
         return is_string($separator) ? $separator : null;
     }
 
-    /** Any separator but an empty one, a space included. */
+    /** Any separator but an empty one, a space included, where v5 ignores a blank one. */
     public function isMultiple(): bool
     {
         return ! in_array($this->getArraySeparator(), [null, ''], true);

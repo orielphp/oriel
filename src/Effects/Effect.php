@@ -90,8 +90,8 @@ final class Effect
      * store holds the dismissal. Useful against an author-chosen id, in practice on a persistent()
      * notification.
      *
-     * An id not on screen is a silent no-op, as in v5: a toast that expired before the handler ran is
-     * the ordinary case, unlike a misspelled region, which refresh() warns on.
+     * An id not on screen is a silent no-op, as in v5: a toast that expired before the handler ran
+     * is the ordinary case, unlike a misspelled region, which refresh() warns on.
      */
     public static function closeNotification(string $id): self
     {

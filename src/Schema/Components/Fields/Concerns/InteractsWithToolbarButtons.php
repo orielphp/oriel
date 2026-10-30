@@ -88,8 +88,8 @@ trait InteractsWithToolbarButtons
     }
 
     /**
-     * Order, as in v5: the declared or default set, then disableAll, removals, restorations. Emptied
-     * groups collapse so no separator draws around nothing.
+     * Order, as in v5: the declared or default set, then disableAll, removals, restorations.
+     * Emptied groups collapse so no separator draws around nothing.
      *
      * @return list<list<string>>
      */

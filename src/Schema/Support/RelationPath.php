@@ -19,18 +19,18 @@ use InvalidArgumentException;
  * A dot-path column key resolved against the query model as a relation chain.
  *
  * Inferred rather than declared, unlike `jsonPath()`: that one must be a contract because
- * `Model::getCastType()` returns a class string for every `Castable`, so no cast list recognises
- * `AsArrayObject`. `Model::isRelation()` has no such hole, so a declaration here would cost a
- * keystroke for a check that cannot be wrong.
+ * `Model::getCastType()` returns a class string for every `Castable`, so no cast list
+ * recognises `AsArrayObject`. `Model::isRelation()` has no such hole, so a declaration here
+ * would cost a keystroke for a check that cannot be wrong; v5 infers too.
  *
- * Precedence mirrors v5's walk: a real attribute wins over a relation of the same name, so a JSON
- * column called `owner` stays a JSON column. The walk stops at the first segment that is not a
- * relation, and the rest is an attribute path on the model it reached, so a relation path and a
- * JSON path compose (`author.meta.title` orders by `meta->title` on the authors table).
+ * Precedence mirrors v5's walk: a real attribute wins over a relation of the same name, so a
+ * JSON column called `owner` stays a JSON column. The walk stops at the first segment that is
+ * not a relation, and the rest is an attribute path on the model it reached, so a relation path
+ * and a JSON path compose (`author.meta.title` orders by `meta->title` on the authors table).
  *
- * To-one for ordering, any relation for searching: an order needs one value per row, so a to-many
- * hop has no non-guessing answer, while a search asks whether any related row matches, which is
- * exactly an EXISTS.
+ * To-one for ordering, any relation for searching: an order needs one value per row, so a
+ * to-many hop has no non-guessing answer (v5 refuses it too), while a search asks whether any
+ * related row matches, which is exactly an EXISTS.
  */
 final readonly class RelationPath
 {
@@ -143,9 +143,9 @@ final readonly class RelationPath
      * A correlated scalar subquery yielding this path's value per base row, handed straight to
      * `orderBy()`.
      *
-     * The final related table is the subquery's FROM, every intermediate hop is joined inside it, and
-     * only the first hop correlates to the base table. One extra ORDER BY term per sorted path and no
-     * outer join, so the row set cannot change shape.
+     * v5's shape: the final related table is the subquery's FROM, every intermediate hop is joined
+     * inside it, and only the first hop correlates to the base table. One extra ORDER BY term per
+     * sorted path and no outer join, so the row set cannot change shape.
      *
      * Passed as a builder rather than a string, which is what makes it safe on a surface taking a
      * request parameter: `orderBy()` routes a builder through `createSub()`, lifting its bindings

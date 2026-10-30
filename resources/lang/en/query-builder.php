@@ -57,9 +57,9 @@ return [
         'equals' => ['label' => 'Equals', 'inverse_label' => 'Does not equal'],
 
         /*
-         * The four aggregate labels, word for word from v5, plus `any`, which v5 reaches by leaving its
-         * select blank and never labels. Naming it matters: blank silently changes the question from
-         * "the sum satisfies this" to "at least one related row satisfies this".
+         * The four aggregate labels, word for word from v5, plus `any`, which v5 reaches by leaving
+         * its select blank and never labels. Naming it matters: blank silently changes the question
+         * from "the sum satisfies this" to "at least one related row satisfies this".
          */
         'aggregates' => [
             'any' => 'Any one of',
@@ -99,8 +99,9 @@ return [
         'is_year' => ['label' => 'Is year', 'inverse_label' => 'Is not year'],
 
         /*
-         * Oriel's own labels, chosen to read beside the absolute pair: "(preset)" for a NAMED window
-         * (`past_month`, `today`, ...), "(custom)" for the tense/value/unit group.
+         * Oriel's own labels, chosen to read beside the absolute pair: "(preset)" for a NAMED
+         * window (`past_month`, `today`, ...), "(custom)" for the tense/value/unit group v5 calls
+         * "Custom".
          */
         'is_after_relative' => ['label' => 'Is after (preset)', 'inverse_label' => 'Is not after (preset)'],
         'is_after_offset' => ['label' => 'Is after (custom)', 'inverse_label' => 'Is not after (custom)'],

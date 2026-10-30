@@ -365,7 +365,7 @@ final class Slider extends Field
         if ((is_int($step) || is_float($step)) && $this->resolve('nonLinearPoints') === null) {
             [$start, $end] = $this->padding();
 
-            // `multiple_of` where it is exact: whole numbers stepping from zero. Other tracks
+            // v5's own rule where it is exact: whole numbers stepping from zero. Other tracks
             // carry float noise in noUiSlider's percentages.
             $whole = is_int($min) && is_int($max) && is_int($step) && is_int($start) && is_int($end);
             $fromZero = $whole && $min % $step === 0 && (! $endpoint || ($max - $min) % $step === 0);

@@ -44,13 +44,13 @@ final class KeyValue extends Field implements ParsesFilterState
         return $this->prop('valueLabel', $label);
     }
 
-    /** Unset, the key column's label stands in. */
+    /** v5's name. Unset, the key column's label stands in. */
     public function keyPlaceholder(string|Closure|null $placeholder): static
     {
         return $this->propUnlessResolved('keyPlaceholder', $placeholder, null);
     }
 
-    /** Unset, the value column's label stands in. */
+    /** v5's name. Unset, the value column's label stands in. */
     public function valuePlaceholder(string|Closure|null $placeholder): static
     {
         return $this->propUnlessResolved('valuePlaceholder', $placeholder, null);

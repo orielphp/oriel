@@ -46,10 +46,11 @@ use WeakMap;
 
 /**
  * List, Create, View and Edit from one class. A Resource is PHP composition over the Form and
- * Table builders and emits only existing nodes. The static API is $model, form(), table(),
- * getPages(), getUrl(), the label and slug derivations and the mutation hooks. Routing is plain
- * Laravel registered by routes() from the app's routes file, and validation is owned by
- * app-supplied FormRequest classes ($storeRequest and $updateRequest).
+ * Table builders and emits only existing nodes. The static API mirrors v5's Resource anatomy
+ * ($model, form(), table(), getPages(), getUrl(), the label and slug derivations and the
+ * mutation hooks). Routing is plain Laravel registered by routes() from the app's routes file,
+ * and validation is owned by app-supplied FormRequest classes ($storeRequest and
+ * $updateRequest).
  */
 abstract class Resource
 {
@@ -123,8 +124,8 @@ abstract class Resource
     abstract public static function table(Table $table): Table;
 
     /**
-     * Optional with a no-op default, as v5's Resource::infolist() is, so a view page registered without
-     * overriding this renders an empty container rather than throwing.
+     * Optional with a no-op default, as v5's Resource::infolist() is, so a view page registered
+     * without overriding this renders an empty container rather than throwing.
      */
     public static function infolist(Infolist $infolist): Infolist
     {
@@ -143,8 +144,8 @@ abstract class Resource
     }
 
     /**
-     * Whether the resource declares the named page. The list page gates its create-action default on
-     * this.
+     * Whether the resource declares the named page. The list page gates its create-action default
+     * on this.
      */
     public static function hasPage(string $page): bool
     {
@@ -207,8 +208,8 @@ abstract class Resource
     }
 
     /**
-     * The route parameter naming the parent record: the inverse relationship's name, singular, snake
-     * case. `record` stays the child's own key.
+     * The route parameter naming the parent record, as in v5: the inverse relationship's name,
+     * singular, snake case. `record` stays the child's own key.
      */
     public static function getParentRouteParameterName(): string
     {
@@ -317,9 +318,9 @@ abstract class Resource
     }
 
     /**
-     * What a reader needs on a record to reach its nested resources: `view` or `update`. With no
-     * policy, or none declaring either method, nothing refuses. Override on the parent resource to
-     * answer differently, or to opt out with an empty body.
+     * What a reader needs on a record to reach its nested resources: `view` or `update`, as v5 asks
+     * `canView() || canEdit()`. With no policy, or none declaring either method, nothing refuses.
+     * Override on the parent resource to answer differently, or to opt out with an empty body.
      */
     public static function authorizeAsParent(Model $parent): void
     {
@@ -611,8 +612,8 @@ abstract class Resource
 
     /**
      * The path the resource's routes sit under by default: its slug, or for a nested resource its
-     * parent's registered prefix, the parent record's parameter and its own slug
-     * (`/{parent-slug}/{course}/{child-slug}`).
+     * parent's registered prefix, the parent record's parameter and its own slug, v5's
+     * `/{parent-slug}/{course}/{child-slug}`.
      */
     public static function getRoutePrefix(): string
     {
@@ -699,10 +700,11 @@ abstract class Resource
     /**
      * Registers the resource's named routes through the Route facade. Call it from a routes file
      * inside whatever middleware group should own these screens: registration must run when
-     * route:cache does, which a provider boot does not. Route names are "{slug}.{name}", for example
-     * "projects.edit", and the path prefix defaults to the slug. Every route carries the resource
-     * class as a "resource" default, which lets the generic page classes serve any resource and
-     * serializes into the route cache. "record" and "resource" are reserved parameter names.
+     * route:cache does, which a provider boot does not. Route names are "{slug}.{name}", for
+     * example "projects.edit", and the path prefix defaults to the slug. Every route carries the
+     * resource class as a "resource" default, which lets the generic page classes serve any
+     * resource and serializes into the route cache. "record" and "resource" are reserved parameter
+     * names.
      *
      * Every mutation route is bound whether or not an action points at it, since a declared action
      * lives on a table or page the resource cannot see. `except` names the ones an application
@@ -819,7 +821,8 @@ abstract class Resource
     }
 
     /**
-     * A page URL by name, relative like every URL the wire carries.
+     * A page URL by name, relative like every URL the wire carries. v5's null-means-index default
+     * is spelled 'index', since there is no panel indirection.
      *
      * @param  array<string, mixed>  $parameters
      */
@@ -847,7 +850,8 @@ abstract class Resource
      * query, so binding uses it as a membership test: the model's own query, limited to the keys
      * the table's query selects, so nothing the table selects, joins or groups reaches the record
      * that is bound. A table fed by `records()` has no query and binds through the model. Filters,
-     * search and sort are the reader's browsing and are not part of it.
+     * search and sort are the reader's browsing and are not part of it. This is v5's
+     * `getRecordRouteBindingEloquentQuery()` under a shorter name.
      *
      * Soft deletes are the motivating override and are opt-in, as in v5:
      *
@@ -860,7 +864,8 @@ abstract class Resource
      * automatic would widen what every resource exposes by URL the day its model gained the trait.
      *
      * The override point is a scope list rather than a query, for the reason on
-     * `RelationManager::recordRouteBindingWithoutScopes()`: one shape across both classes.
+     * `RelationManager::recordRouteBindingWithoutScopes()`: one shape across both classes. v5's
+     * generated override is a scope removal and nothing else, so no used expressiveness is lost.
      *
      * @return Builder<covariant Model>
      */

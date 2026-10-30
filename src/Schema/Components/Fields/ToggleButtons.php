@@ -98,7 +98,10 @@ final class ToggleButtons extends Field
         return $this->propUnlessResolved('fullWidth', $condition, false);
     }
 
-    /** Five button sizes; `md` is the default and is omitted. A closure is checked when it resolves. */
+    /**
+     * v5's five button sizes; `md` is the default and is omitted. A closure is checked when it
+     * resolves.
+     */
     public function size(Size|string|Closure $size): static
     {
         return $this->propUnlessResolved('size', $size instanceof Closure ? $size : self::sizeValue($size), Size::Medium->value);
@@ -136,8 +139,8 @@ final class ToggleButtons extends Field
     }
 
     /**
-     * Keyed by option value. A disabled option with a tooltip stays enabled with `aria-disabled`, as in
-     * v5, since a disabled element cannot show a tooltip.
+     * Keyed by option value. A disabled option with a tooltip stays enabled with `aria-disabled`,
+     * as in v5, since a disabled element cannot show a tooltip.
      *
      * @param  array<array-key, mixed>|Closure  $tooltips
      */

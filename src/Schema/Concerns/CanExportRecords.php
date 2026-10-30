@@ -402,7 +402,7 @@ trait CanExportRecords
     }
 
     /**
-     * The label, heading, submit label and width defaults, each only where the author set nothing,
+     * v5's label, heading, submit label and width defaults, each only where the author set nothing,
      * read at serialization so the order of the author's calls does not matter.
      *
      * @param  array<string, mixed>  $props

@@ -11,8 +11,10 @@ use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\CanPoll;
 
 /**
- * A heading, an optional description and a data blob for Chart.js. A declarative builder with
- * `chartType()` rather than per-type subclasses. The data shape is validated at construction.
+ * A heading, an optional description and a data blob for Chart.js. A declarative builder rather
+ * than v5's class to extend (there is no component lifecycle here), with `chartType()` in place
+ * of v5's per-type subclasses, which v5 deprecates and which override only `getType()`. The
+ * data shape is validated at construction.
  */
 final class Chart extends Component
 {

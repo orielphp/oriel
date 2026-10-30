@@ -81,7 +81,8 @@ final class TagsInput extends Field
     }
 
     /**
-     * Chips default to `secondary`. Emitted whenever called: no value means "the absent default".
+     * Chips default to `secondary` where v5's default to `primary`; `color('primary')` gives v5's
+     * look. Emitted whenever called: no value means "the absent default".
      */
     public function color(string|Closure $color): static
     {

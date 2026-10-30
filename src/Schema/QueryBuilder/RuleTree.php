@@ -34,8 +34,9 @@ final readonly class RuleTree
     public const string OR_TYPE = 'or';
 
     /**
-     * Bounds a tree carries when its author names none. Twenty-five leaf rules across three levels of
-     * OR nesting is past any hand-built tree and far short of one that costs anything to compile.
+     * Bounds a tree carries when its author names none; v5 leaves both off. Twenty-five leaf rules
+     * across three levels of OR nesting is past any hand-built tree and far short of one that costs
+     * anything to compile.
      */
     public const int DEFAULT_MAX_RULES = 25;
 
@@ -205,8 +206,8 @@ final readonly class RuleTree
             throw new InvalidRuleTree(sprintf('Rule %d carries no operator.', $index));
         }
 
-        // The inverse rides the operator string as a ".inverse" suffix rather than a sibling flag, as in
-        // v5, since the two directions are one select in the UI.
+        // The inverse rides the operator string as a ".inverse" suffix rather than a sibling flag,
+        // as in v5, since the two directions are one select in the UI.
         $inverse = str_ends_with($rawOperator, '.inverse');
         $operatorName = $inverse ? substr($rawOperator, 0, -strlen('.inverse')) : $rawOperator;
 
@@ -289,7 +290,8 @@ final readonly class RuleTree
     }
 
     /**
-     * A related-record count, at least one.
+     * A related-record count, at least one: the minimum v5's control declares and never enforces on
+     * the way in.
      */
     private static function count(mixed $value): ?int
     {
@@ -415,7 +417,7 @@ final readonly class RuleTree
         return ($constraint->hasTime() || ! $unit->isTimeUnit()) ? $unit : null;
     }
 
-    /** The two tenses, plain strings rather than an enum; see SettingKind::Tense. */
+    /** v5's two tenses, plain strings rather than an enum; see SettingKind::Tense. */
     private static function tense(mixed $value): ?string
     {
         return (is_string($value) && in_array($value, ['past', 'future'], true)) ? $value : null;

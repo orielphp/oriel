@@ -12,7 +12,8 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Relationship aggregate columns: counts(), exists(), avg(), max(), min() and sum().
+ * Relationship aggregate columns, under v5's concern name and signatures: counts(), exists(),
+ * avg(), max(), min() and sum().
  *
  * The aggregate is plain Eloquent, as in v5 (`withAvg`, `withCount`, `withExists`, `withMax`,
  * `withMin`, `withSum`), and the result reaches the cell by Laravel's attribute naming convention:

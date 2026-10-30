@@ -72,8 +72,8 @@ final class Wizard extends Component
     }
 
     /**
-     * The grid every step lays its content out in. A step is one column unless this or the step's
-     * own columns() says otherwise, and the step's own wins.
+     * The grid every step lays its content out in, v5's. A step is one column unless this or the
+     * step's own columns() says otherwise, and the step's own wins.
      *
      * @param  int|array<string, int|null>  $columns
      */
@@ -85,8 +85,8 @@ final class Wizard extends Component
     }
 
     /**
-     * 1-indexed, as in v5; 1 is omitted. Not bounds-checked, since steps() may come later; the renderer
-     * falls back to the first step.
+     * 1-indexed, as in v5; 1 is omitted. Not bounds-checked, since steps() may come later; the
+     * renderer falls back to the first step.
      */
     public function startOnStep(int|Closure $startStep): static
     {
@@ -134,8 +134,8 @@ final class Wizard extends Component
     }
 
     /**
-     * The parameter name, with the step's node key as the value, reusing the Tabs query-string
-     * machinery.
+     * v5's name and shape: the parameter name, with the step's node key as the value, reusing the
+     * Tabs query-string machinery.
      */
     public function persistStepInQueryString(string|Closure|null $key = 'step'): static
     {
@@ -158,8 +158,9 @@ final class Wizard extends Component
     }
 
     /**
-     * The control is a client gesture (a Precognition request, then a local index), so only `label`
-     * and `color` travel; an Action carrying anything else is refused by name.
+     * v5's name and closure shape. The control is a client gesture (a Precognition request, then a
+     * local index), so only `label` and `color` travel; an Action carrying anything else is refused
+     * by name.
      */
     public function nextAction(?Closure $callback): static
     {
@@ -190,9 +191,9 @@ final class Wizard extends Component
     }
 
     /**
-     * The first step's cancel in a modal, as in v5. Always drawn in a modal wizard; this setter renames
-     * it (the default word rides `translations`). Outside a modal nothing is drawn: a page's dismiss is
-     * wherever the author routes.
+     * The first step's cancel in a modal, as in v5. Always drawn in a modal wizard; this setter
+     * renames it (the default word rides `translations`). Outside a modal nothing is drawn: a
+     * page's dismiss is wherever the author routes.
      */
     public function cancelLabel(string|Closure $label): static
     {

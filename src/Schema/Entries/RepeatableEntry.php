@@ -92,10 +92,11 @@ final class RepeatableEntry extends Entry
      * pairs.
      *
      * A presentation prop, not a table: no sorting, searching, selection, pagination, row identity
-     * or state, since the rows are the item schema expanded server side and read-only.
+     * or state, since the rows are the item schema expanded server side and read-only. v5's
+     * rendering is the same, an inline HTML table with no Livewire or Alpine binding.
      *
-     * Columns pair with the item schema by position, as in v5: the nth child entry of every item lands
-     * under the nth heading. A cell whose entry has no state draws that entry's placeholder.
+     * Columns pair with the item schema by position, as in v5: the nth child entry of every item
+     * lands under the nth heading. A cell whose entry has no state draws that entry's placeholder.
      *
      * @param  array<TableColumn>|Closure|null  $columns
      */
@@ -130,9 +131,9 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * Draws each item as its own contained card, which defaults to true, as in v5. `contained(false)`
-     * draws plain rows separated by a rule. True is the wire default, so only an explicit
-     * `contained: false` is emitted.
+     * Draws each item as its own contained card, which defaults to true, as in v5.
+     * `contained(false)` draws plain rows separated by a rule. True is the wire default, so only an
+     * explicit `contained: false` is emitted.
      */
     public function contained(bool $condition = true): static
     {

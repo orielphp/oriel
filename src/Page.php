@@ -220,9 +220,10 @@ abstract class Page
 
     /**
      * Whether the reader may read this page. Asked before anything builds, on the page's GET and on
-     * all three endpoints route() registers: a re-evaluation re-renders the page's content over
-     * POST, so it is authorized as the read it is, whatever a host's verb-based authorizer makes of
-     * a POST. True by default, leaving the host's middleware to decide.
+     * all three endpoints route() registers, as v5 asks it on mount and on every request: a
+     * re-evaluation re-renders the page's content over POST, so it is authorized as the read it is,
+     * whatever a host's verb-based authorizer makes of a POST. True by default, leaving the host's
+     * middleware to decide.
      */
     public static function canAccess(): bool
     {
@@ -824,9 +825,9 @@ abstract class Page
                 continue;
             }
 
-            // v5 resolves every record in the chain before it asks any visibility, so the row an action
-            // names is fetched first, and the outer row of a table inside a row's modal. A pinned opener
-            // lends its record with no row named, whichever table's modal draws it.
+            // v5 resolves every record in the chain before it asks any visibility, so the row an
+            // action names is fetched first, and the outer row of a table inside a row's modal. A
+            // pinned opener lends its record with no row named, whichever table's modal draws it.
             $segment = [];
 
             foreach ($ancestors as $ancestor) {
@@ -863,9 +864,9 @@ abstract class Page
                 }
             }
 
-            // v5 refuses to mount an action hidden for its record. Asked where the table draws it, of the
-            // row actions it serializes per row, never of what their modals draw; an outer table's are
-            // asked of the outer row.
+            // v5 refuses to mount an action hidden for its record. Asked where the table draws it,
+            // of the row actions it serializes per row, never of what their modals draw; an outer
+            // table's are asked of the outer row.
             if ($row !== null) {
                 foreach (self::rowLevel([...self::afterNearestTable($ancestors), $action]) as $component) {
                     if (! $component->isVisibleForRecord($row)) {
@@ -874,8 +875,8 @@ abstract class Page
                 }
             }
 
-            // v5 hands a nested action its parent's record unless it holds one: its own, else the nearest
-            // opener's own, else the row.
+            // v5 hands a nested action its parent's record unless it holds one: its own, else the
+            // nearest opener's own, else the row.
             if ($action->getRecord() === null) {
                 foreach (array_reverse($ancestors) as $ancestor) {
                     if ($ancestor instanceof Table) {
@@ -918,8 +919,8 @@ abstract class Page
                 return null;
             }
 
-            // A mount pass runs mountUsing() before the modal's pass, over a chain whose parents it may
-            // judge.
+            // A mount pass runs mountUsing() before the modal's pass, over a chain whose parents it
+            // may judge.
             if (($payload[self::REACTIVE_MOUNTING_KEY] ?? null) === true && $action->hasMountUsing()) {
                 $errors = $action->mountErrors($this->mountedChain($action, $ancestors, $payload, mounting: true) ?? []);
 
@@ -1893,7 +1894,7 @@ abstract class Page
 
     /**
      * The request `__invoke` stashed. Page code reads it here rather than through a parameter, so
-     * `content()` takes none.
+     * `content()` takes no request, as Filament's does not.
      */
     protected function request(): Request
     {

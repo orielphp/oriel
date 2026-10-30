@@ -145,8 +145,8 @@ trait HasEditableColumns
         $validator->validate();
 
         // The before-hook runs last, after every refusal: a ValidationException from it leaves
-        // through the same throw site as a failed rule, so it becomes the same 422. Running last means
-        // the hook receives a validated column and value.
+        // through the same throw site as a failed rule, so it becomes the same 422. Running last
+        // means the hook receives a validated column and value.
         $column->callBeforeStateUpdated($value, $record);
 
         return $value;

@@ -50,8 +50,8 @@ final class SealedArguments
     }
 
     /**
-     * The arguments a seal carries for `$target`, or an empty map when there is no seal: an action
-     * given none reads none. A null target, an action that makes no POST, opens no seal.
+     * The arguments a seal carries for `$target`, or an empty map when there is no seal: as in v5,
+     * an action given none reads none. A null target, an action that makes no POST, opens no seal.
      *
      * @return array<string, mixed>
      *

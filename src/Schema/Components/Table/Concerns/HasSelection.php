@@ -50,7 +50,7 @@ trait HasSelection
 
     /**
      * Checkboxes without a bulk action, so a toolbar Action with accessSelectedRecords() has a
-     * selection.
+     * selection; v5 spells it the same.
      */
     public function selectable(bool|Closure|null $condition = true): static
     {
@@ -134,8 +134,8 @@ trait HasSelection
     }
 
     /**
-     * A group checkbox covers the whole group, as in v5, unless selectCurrentPageOnly(). A records()
-     * source is one page.
+     * A group checkbox covers the whole group, as in v5, unless selectCurrentPageOnly(). A
+     * records() source is one page.
      */
     private function selectsGroupsAcrossPages(): bool
     {
@@ -146,11 +146,11 @@ trait HasSelection
     }
 
     /**
-     * Every selectable key each group holds across the filtered set, which the checkbox writes
-     * into the existing selection (explicit list or except-list), as in v5, so the envelope needs no
+     * Every selectable key each group holds across the filtered set, which the checkbox writes into
+     * the existing selection (explicit list or except-list), as in v5, so the envelope needs no
      * third mode. Keys come from the shared grouped read and are resolved in PHP as the page's rows
-     * are, so SQL and rows cannot disagree (a plain `where(column, key)` misses a blank group stored as
-     * '').
+     * are, so SQL and rows cannot disagree (a plain `where(column, key)` misses a blank group
+     * stored as '').
      *
      * ponytail: every render ships the keys of the groups on its page and hydrates
      * their rows; a third envelope mode naming groups rather than keys

@@ -68,7 +68,7 @@ final class ActionGroup extends Component
     }
 
     /**
-     * Another name for schema().
+     * v5's name for schema().
      *
      * @param  array<Action|ActionGroup>  $actions
      */
@@ -96,7 +96,7 @@ final class ActionGroup extends Component
     }
 
     /**
-     * Splits a single Floating UI placement string: the vendored dropdown takes a side and an
+     * Splits v5's single Floating UI placement string: the vendored dropdown takes a side and an
      * alignment separately.
      */
     public function dropdownPlacement(string|Closure $placement): static
@@ -396,9 +396,9 @@ final class ActionGroup extends Component
     }
 
     /**
-     * A button group draws its entries as buttons, so a nested group inside one is a menu trigger in
-     * the run: there is no menu for a dropdown(false) entry to flatten into, and a bulk action would
-     * turn the group into the selection's bulk menu.
+     * As in v5, a button group draws its entries as buttons, so a nested group inside one is a menu
+     * trigger in the run: there is no menu for a dropdown(false) entry to flatten into, and a bulk
+     * action would turn the group into the selection's bulk menu.
      */
     private function assertButtonGroupHoldsButtons(bool $buttonGroup): void
     {

@@ -35,8 +35,8 @@ trait HasExtraAttributes
     private array $extraAttributeBags = [];
 
     /**
-     * The default replaces everything set before it, and `merge: true` appends a layer whose keys win
-     * over the layers beneath, as in v5.
+     * The default replaces everything set before it, and `merge: true` appends a layer whose keys
+     * win over the layers beneath, as in v5.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */

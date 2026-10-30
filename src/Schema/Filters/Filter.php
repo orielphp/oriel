@@ -109,15 +109,15 @@ final class Filter extends BaseFilter
         return false;
     }
 
-    /** The typed state the query closure is handed too. */
+    /** The typed state the query closure is handed too, v5's `['isActive' => true]`. */
     protected function indicatorState(mixed $applied): array
     {
         return $this->hasSchema() ? parent::indicatorState($applied) : ['isActive' => $applied === true];
     }
 
     /**
-     * The label alone while active, and nothing for a filter carrying its own schema, which leaves
-     * it to `indicateUsing()`.
+     * The label alone while active, and nothing for a filter carrying its own schema, which v5
+     * leaves to `indicateUsing()`.
      */
     protected function defaultIndicators(mixed $applied, array $state): array
     {

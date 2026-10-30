@@ -30,8 +30,8 @@ trait HasColumnManager
     private ColumnManagerLayout|Closure $columnManagerLayout = ColumnManagerLayout::Dropdown;
 
     /**
-     * Unset means Header, as in v5; Footer puts it beneath the toggles. Refused in the modal layout,
-     * where it is always in the footer after Apply.
+     * Unset means Header, as in v5; Footer puts it beneath the toggles. Refused in the modal
+     * layout, where it is always in the footer after Apply.
      */
     private ColumnManagerResetPosition|Closure|null $columnManagerResetPosition = null;
 

@@ -65,7 +65,8 @@ trait CanSaveWithoutNavigating
      * Evaluated server side in the boundary before anything is written; never serialized. Receives
      * `$viewer` (possibly null), `$record` and `$request`. Anything but a literal true refuses, so
      * a null from a signed-out viewer fails closed. Authorization is re-checked at the write entry
-     * point, as an action's is.
+     * point, as v5's actions re-check it; v5's inline-edit columns skip policies, which is not
+     * reproduced.
      */
     public function authorizeSaveUsing(Closure $callback): static
     {

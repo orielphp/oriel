@@ -17,8 +17,8 @@ use Oriel\Oriel\Schema\Support\LikeTerm;
  * A type either embeds its records through options(), or reads them from its model through
  * titleAttribute() (or a search closure), as in v5. The second kind is searched through the options
  * route when the picker is searchable; the picker owns that search, this class only holds the
- * declaration. modifyKeySelectUsing() is read by the picker against the chosen type, and
- * forceSearchCaseInsensitive() by its search.
+ * declaration. modifyKeySelectUsing() and forceSearchCaseInsensitive() are v5's per-type
+ * members: the first is read by the picker against the chosen type, the second by its search.
  */
 final class Type
 {

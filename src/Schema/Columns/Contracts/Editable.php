@@ -18,7 +18,9 @@ interface Editable
      */
     public function isEditable(): bool;
 
-    /** Whether the author disabled writes to the whole column; the server refuses them, as in v5. */
+    /**
+     * Whether the author disabled writes to the whole column; the server refuses them, as in v5.
+     */
     public function isDisabled(): bool;
 
     /** Whether writes to this row's cell are refused, per row when the condition reads the record. */

@@ -57,7 +57,7 @@ final class TimePicker extends Field
     }
 
     /**
-     * The two storage formats. `seconds(false)->format('H:i:s')` edits to the minute and stores
+     * v5's two storage formats. `seconds(false)->format('H:i:s')` edits to the minute and stores
      * `:00` (what a TIME column wants), and pins the contract against a later seconds() change.
      *
      * @return list<string>

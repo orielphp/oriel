@@ -85,9 +85,9 @@ abstract class Field extends Component
     }
 
     /**
-     * RAW attributes on the field's wrapper, the one shared field frame, so this reaches every field
-     * type. extraInputAttributes() targets each control's own markup, and only some field types
-     * expose it.
+     * RAW attributes on the field's wrapper, the one shared field frame, so this reaches every
+     * field type. extraInputAttributes() targets each control's own markup, and only the field
+     * types v5 gives it expose it.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -144,9 +144,9 @@ abstract class Field extends Component
 
     /**
      * Live validation through Precognition, plus a schema re-evaluation on a reactive() form so
-     * `$get` closures recompute and afterStateUpdated hooks fire. A bare call fires per keystroke,
-     * `live(onBlur: true)` on blur. `onBlur` with `debounce` is refused: the debounce would be
-     * silently ignored.
+     * `$get` closures recompute and afterStateUpdated hooks fire. v5's signature: a bare call fires
+     * per keystroke, `live(onBlur: true)` on blur. `onBlur` with `debounce` is refused: the
+     * debounce would be silently ignored.
      */
     public function live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true): static
     {
@@ -195,8 +195,8 @@ abstract class Field extends Component
 
     /**
      * Server-side, on a reactive form, with `$state`, `$old`, `$get`, `$set`, `$operation` and the
-     * component injected. Hooks append, as in v5; null clears them. Only values a `$set` wrote reach
-     * the client.
+     * component injected. Hooks append, as in v5; null clears them. Only values a `$set` wrote
+     * reach the client.
      */
     public function afterStateUpdated(?Closure $callback): static
     {

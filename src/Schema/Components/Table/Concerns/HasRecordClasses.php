@@ -9,8 +9,9 @@ use Illuminate\Support\Arr;
 use InvalidArgumentException;
 
 /**
- * All forms, including the conditional class array (`['class' => $condition]`). Resolved server
- * side through Laravel's Arr::toCssClasses(), so one class string reaches the wire.
+ * All of v5's forms, including the conditional class array (`['class' => $condition]`).
+ * Resolved server side through Laravel's Arr::toCssClasses(), so one class string reaches the
+ * wire.
  */
 trait HasRecordClasses
 {

@@ -7,14 +7,16 @@ namespace Oriel\Oriel\Schema\Concerns;
 use Closure;
 
 /**
- * Client-only collapse. Composed into `Section`, `Repeater` and `Builder`.
+ * Client-only collapse, under v5's name. v5 composes `CanBeCollapsed` into exactly `Section`,
+ * `Repeater` and `Builder`, and Oriel mirrors that set.
  *
  * `persistCollapsed()` stays on `Section`: per-item persistence needs an item identity stable
- * across visits, which Oriel lacks. An item's id is a per-mount counter, and a new unsaved row has
- * no record key. On the compound fields today it would serialize a prop nothing reads.
+ * across visits, which Oriel lacks. An item's id is a per-mount counter, and a new unsaved row
+ * has no record key. On the compound fields today it would serialize a prop nothing reads.
  *
- * `Table\Group` declares its own plain-bool `$isCollapsible` instead. `Columns\Layout\Component`
- * is its own hierarchy and cannot reach `propUnlessResolved()`.
+ * `Table\Group` is excluded on v5's own factoring: v5's group declares its own plain-bool
+ * `$isCollapsible`, which Oriel's Group mirrors. `Columns\Layout\Component` is its own
+ * hierarchy and cannot reach `propUnlessResolved()`.
  */
 trait CanBeCollapsed
 {

@@ -109,7 +109,8 @@ return [
     'summary' => 'Summary',
     'summary_page' => 'This page',
     'summary_total' => 'Total',
-    // A per-group summary row's heading; :group is the group's finished title, label prefix included.
+    // A per-group summary row's heading in v5's wording; :group is the group's finished title,
+    // label prefix included.
     'summary_group' => ':group summary',
     // Columns-layout mode. The sort control is the whole sort affordance in this mode, because the
     // header that normally carries it does not exist: v5 renders exactly this pair of selects in

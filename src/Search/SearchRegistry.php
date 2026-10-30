@@ -10,12 +10,13 @@ use SplFileInfo;
 use Symfony\Component\Finder\Finder;
 
 /**
- * The cross-resource registry global search needs. There is no Panel to enumerate through: a list
- * of classes renders nothing, owns no URL namespace (the application registers the endpoint
- * through `OrielSearch::routes()`) and claims no navigation.
+ * The cross-resource registry global search needs. There is no Panel to enumerate through: a
+ * list of classes renders nothing, owns no URL namespace (the application registers the
+ * endpoint through `OrielSearch::routes()`) and claims no navigation.
  *
- * Discovery is the default. An explicit `resources([...])` list short-circuits discovery, so an
- * application wanting the list visible in its own configuration can have it.
+ * Discovery is the default, closest to v5. An explicit `resources([...])` list, v5's other
+ * half, short-circuits discovery, so an application wanting the list visible in its own
+ * configuration can have it.
  */
 final class SearchRegistry
 {

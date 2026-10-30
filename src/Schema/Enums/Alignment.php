@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Enums;
 
 /**
- * The horizontal alignment vocabulary a column carries, each case backed by the exact wire
- * string, so `Alignment::Center` and a bare `'center'` normalise to the same value.
+ * The horizontal alignment vocabulary a column carries, v5's `Alignment` member set, each case
+ * backed by the exact wire string, so `Alignment::Center` and a bare `'center'` normalise to
+ * the same value.
  *
  * Unlike `color()`, a free string so any renderer can map an open palette, alignment is a small
  * closed CSS vocabulary, so an enum documents the set and lets `alignment()` reject an unknown
- * string at build time. The reference renderer maps `start`, `center` and `end`; the rest ride the
- * wire and degrade per the tolerant runtime.
+ * string at build time. The reference renderer maps `start`, `center` and `end`; the rest ride
+ * the wire and degrade per the tolerant runtime.
  */
 enum Alignment: string
 {

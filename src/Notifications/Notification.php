@@ -41,9 +41,9 @@ final class Notification
     public const int MAX_ACTIONS = 2;
 
     /**
-     * Stamped on every stored payload as `data->format`: Laravel's `notifications` table holds every
-     * notification an application sends, so a reader must scope on it or render a mail receipt as a
-     * toast.
+     * Stamped on every stored payload as `data->format`: Laravel's `notifications` table holds
+     * every notification an application sends, so a reader must scope on it or render a mail
+     * receipt as a toast.
      */
     public const string FORMAT = 'oriel';
 
@@ -275,10 +275,10 @@ final class Notification
     }
 
     /**
-     * The stored payload: the toast's wire payload with three differences. The `id` is dropped,
-     * because Laravel writes the notification's uuid to the row's primary key and a second id in
-     * `data` would give two answers. The duration is forced persistent, since a stored notification
-     * never auto-dismisses. `format` is stamped so a reader can scope to Oriel's rows.
+     * The stored payload: the toast's wire payload with v5's three differences. The `id` is
+     * dropped, because Laravel writes the notification's uuid to the row's primary key and a second
+     * id in `data` would give two answers. The duration is forced persistent, since a stored
+     * notification never auto-dismisses. `format` is stamped so a reader can scope to Oriel's rows.
      *
      * Actions are refused rather than stored: the reader is a Table whose record actions are
      * declared on the table, so stored actions would be bytes nothing reads.

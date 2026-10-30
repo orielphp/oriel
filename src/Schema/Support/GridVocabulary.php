@@ -9,18 +9,18 @@ use InvalidArgumentException;
 
 /**
  * The bounded layout vocabulary: column counts 1 to 12, spans 1 to 12 or "full", and orders and
- * starts 1 to 12, -1 to -12, or a named keyword. Breakpoint keys are exactly default, sm, md, lg,
- * xl and 2xl. The renderer maps values through literal Tailwind class tables, so a value outside
- * this vocabulary has no class; the construction guard is what bounds the contract.
+ * starts 1 to 12, -1 to -12, or a named keyword. Breakpoint keys are exactly default, sm, md,
+ * lg, xl and 2xl. The renderer maps values through literal Tailwind class tables, so a value
+ * outside this vocabulary has no class; the construction guard is what bounds the contract.
  *
- * A bare value applies from lg upward. Normalisation produces one wire shape per meaning: null
- * entries drop, a "default" entry equal to the prop's implicit base drops, and an object left with
- * only "lg" collapses to the bare value.
+ * A bare value carries v5's semantics, applying from lg upward. Normalisation produces one wire
+ * shape per meaning: null entries drop, a "default" entry equal to the prop's implicit base
+ * drops, and an object left with only "lg" collapses to the bare value.
  *
  * Only `columns` and `columnSpan` have an implicit base (1, so a bare span leaves a span of 1
  * below lg). `columnOrder` and `columnStart` have none, since CSS already defaults them; the
- * asymmetry is v5's, whose columnSpan() stores ['default' => 1, 'lg' => $span] while columnOrder()
- * and columnStart() store only ['lg' => $value].
+ * asymmetry is v5's, whose columnSpan() stores ['default' => 1, 'lg' => $span] while
+ * columnOrder() and columnStart() store only ['lg' => $value].
  */
 final class GridVocabulary
 {

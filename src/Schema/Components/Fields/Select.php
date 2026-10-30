@@ -79,7 +79,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     private ?array $searchColumns = null;
 
     /**
-     * Null means undeclared, which differs from an explicit `preload(false)` the guards can refuse.
+     * Null means undeclared (v5's default), which differs from an explicit `preload(false)` the
+     * guards can refuse.
      */
     private bool|Closure|null $preloaded = null;
 
@@ -159,8 +160,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Options 1 and 0 labelled from the localized chrome, with a `-` placeholder, as in v5. Composition
-     * derives `boolean` in place of the whitelist, as on Radio.
+     * Options 1 and 0 labelled from the localized chrome, with a `-` placeholder, as in v5.
+     * Composition derives `boolean` in place of the whitelist, as on Radio.
      */
     public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null, string|Closure|null $placeholder = null): static
     {
@@ -224,10 +225,10 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Whether a relationship's options are embedded at serialization: a searchable relationship
-     * select is lazy unless preload() is called; a non-searchable one always embeds. preload(false)
-     * is a no-op wherever there is nothing to make lazy, as in v5. preload() without relationship() is
-     * refused.
+     * Whether a relationship's options are embedded at serialization, v5's name and default: a
+     * searchable relationship select is lazy unless preload() is called; a non-searchable one
+     * always embeds. preload(false) is a no-op wherever there is nothing to make lazy, as in v5.
+     * preload() without relationship() is refused.
      */
     public function preload(bool|Closure $condition = true): static
     {
@@ -256,8 +257,8 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     /**
      * A modal form editing the selected option, in the `edit-option` slot; shown only while
-     * something is selected, as in v5. The renderer GETs editOptionUrl() when it opens and fills the
-     * form from the JSON, so values are read fresh.
+     * something is selected, as in v5. The renderer GETs editOptionUrl() when it opens and fills
+     * the form from the JSON, so values are read fresh, as v5 reads the record server side.
      *
      * @param  list<Component>  $components
      */
@@ -273,8 +274,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Both forms with one schema. The two urls stay separate: a create posts to a collection, an
-     * edit addresses one record.
+     * v5's sugar for both forms with one schema. The two urls stay separate: a create posts to a
+     * collection, an edit addresses one record.
      *
      * @param  list<Component>  $components
      */
@@ -443,7 +444,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Defaults to v5's 50. Server side only; an app-owned optionsUrl endpoint enforces its own limit.
+     * Defaults to v5's 50. Server side only; an app-owned optionsUrl endpoint enforces its own
+     * limit.
      */
     public function optionsLimit(int|Closure $limit): static
     {
@@ -528,7 +530,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
-    /** Each resolves into the translations bag over the localized default. */
+    /** v5's names; each resolves into the translations bag over the localized default. */
     public function searchPrompt(string|Closure $message): static
     {
         $this->searchPrompt = $message;
@@ -735,7 +737,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         }
     }
 
-    /** Only searchable-and-not-preloaded fails to embed. */
+    /** v5's gate read the other way up: only searchable-and-not-preloaded fails to embed. */
     private function preloadsOptions(bool $searchable): bool
     {
         if (! $searchable) {
@@ -746,8 +748,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * preload() without relationship() is refused: declared options already ride the node. A preload
-     * that resolves false asks for nothing and is a no-op anywhere.
+     * preload() without relationship() is refused: declared options already ride the node. A
+     * preload that resolves false asks for nothing and is a no-op anywhere.
      */
     private function guardPreload(): void
     {
@@ -759,8 +761,9 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * The two shapes where declared search columns compile to no SQL: without a relationship (nothing
-     * would be searched) and beside getSearchResultsUsing() (the closure would silently win).
+     * The two shapes where declared search columns compile to no SQL: without a relationship
+     * (nothing would be searched) and beside getSearchResultsUsing() (the closure would silently
+     * win).
      */
     private function guardSearchColumns(): void
     {

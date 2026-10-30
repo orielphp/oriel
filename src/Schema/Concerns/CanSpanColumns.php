@@ -51,8 +51,9 @@ trait CanSpanColumns
     }
 
     /**
-     * The grid line the item starts on. Grid-only: `grid-column-start` means nothing outside a grid
-     * item, so a start there is ignored.
+     * The grid line the item starts on. It lives here because v5 declares columnStart() in this
+     * same trait. Grid-only: `grid-column-start` means nothing outside a grid item, so a start
+     * there is ignored.
      *
      * @param  int|string|array<string, int|string|null>|Closure  $start
      */

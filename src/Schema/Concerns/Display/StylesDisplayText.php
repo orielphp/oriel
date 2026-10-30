@@ -66,7 +66,9 @@ trait StylesDisplayText
         return $this;
     }
 
-    /** Accepts the enum or its string value, and `base` as an alias for the medium case, as in v5. */
+    /**
+     * Accepts the enum or its string value, and `base` as an alias for the medium case, as in v5.
+     */
     public function size(TextSize|string|null $size): static
     {
         if ($size === 'base') {

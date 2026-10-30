@@ -7,10 +7,10 @@ namespace Oriel\Oriel\Schema\Concerns;
 use Closure;
 
 /**
- * Text and icons on the leading and trailing edges of a value. Used on `TextInput`, `TagsInput`,
- * `Select`, `DateTimePicker` (so `DatePicker` and `TimePicker`), `ColorPicker` and `TextEntry`,
- * form fields and an infolist entry alike, so it lives under `Schema/Concerns/` rather than with
- * the fields.
+ * Text and icons on the leading and trailing edges of a value. v5 uses it on `TextInput`,
+ * `TagsInput`, `Select`, `DateTimePicker` (so `DatePicker` and `TimePicker`), `ColorPicker` and
+ * `TextEntry`, form fields and an infolist entry alike, so it lives under `Schema/Concerns/`
+ * rather than with the fields.
  *
  * Not an affix: `prefixAction()` and `suffixAction()` put a real `<button>` in the slot, an
  * Action with its own dispatch, authorization and modal, which Oriel models as an Action node.
@@ -70,8 +70,8 @@ trait HasAffixes
     }
 
     /**
-     * The leading icon's colour. `gray` is what an unset affix icon colour resolves to in v5, so it is
-     * the omitted default.
+     * The leading icon's colour. `gray` is what an unset affix icon colour resolves to in v5, so it
+     * is the omitted default.
      */
     public function prefixIconColor(string|Closure|null $color): static
     {

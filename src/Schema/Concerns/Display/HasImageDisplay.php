@@ -26,10 +26,10 @@ use Throwable;
  */
 trait HasImageDisplay
 {
-    /** The overlaps the renderer has a literal class for. */
+    /** The overlaps the renderer has a literal class for, v5's -space-x-1 to 8. */
     private const OVERLAPS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-    /** The ring widths the renderer has a literal class for. */
+    /** The ring widths the renderer has a literal class for, the ones v5's CSS defines. */
     private const RINGS = [0, 1, 2, 4];
 
     protected bool|Closure $circular = false;
@@ -59,8 +59,8 @@ trait HasImageDisplay
     protected bool|Closure $limitedRemainingText = false;
 
     /**
-     * On each <img> the cell or entry draws. A raw bag, so the names reach the image verbatim, `src`
-     * and `alt` included.
+     * On each <img> the cell or entry draws. A raw bag, so the names reach the image verbatim,
+     * `src` and `alt` included.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -252,8 +252,8 @@ trait HasImageDisplay
     }
 
     /**
-     * `public` or `private`, as on FileUpload: a private file gets a signed temporary URL where
-     * the disk can sign one. Unset, a disk named `public` is public and any other is private, as in v5.
+     * `public` or `private`, as on FileUpload: a private file gets a signed temporary URL where the
+     * disk can sign one. Unset, a disk named `public` is public and any other is private, as in v5.
      * Declaring it resolves paths through the default disk when disk() names none.
      */
     public function visibility(string|Closure|null $visibility): static
@@ -268,8 +268,8 @@ trait HasImageDisplay
     }
 
     /**
-     * What draws when the value is blank, or names a file the disk does not hold. A closure sees the
-     * source and the record.
+     * What draws when the value is blank, or names a file the disk does not hold. A closure sees
+     * the source and the record.
      */
     public function defaultImageUrl(string|Closure|null $url): static
     {
@@ -279,9 +279,9 @@ trait HasImageDisplay
     }
 
     /**
-     * Whether a stored path is checked to exist before its URL is built; on by default, as in v5. Turn
-     * it off on a remote disk to save a request per image; a missing file then draws as a broken image
-     * rather than the default.
+     * Whether a stored path is checked to exist before its URL is built; on by default, as in v5.
+     * Turn it off on a remote disk to save a request per image; a missing file then draws as a
+     * broken image rather than the default.
      */
     public function checkFileExistence(bool|Closure $condition = true): static
     {
@@ -460,8 +460,8 @@ trait HasImageDisplay
     }
 
     /**
-     * Null when the file is missing, a signed URL for a private one where the disk can sign, and the
-     * plain URL otherwise.
+     * Null when the file is missing, a signed URL for a private one where the disk can sign, and
+     * the plain URL otherwise.
      *
      * @param  array<string, mixed>  $injections
      */

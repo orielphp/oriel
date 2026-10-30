@@ -44,8 +44,8 @@ return [
     'slider_handle' => ':position of :count',
 
     'builder_add' => 'Add block',
-    // Names each between-slot by position; one shared string would leave DOM order to disambiguate N
-    // identical controls.
+    // Names each between-slot by position; one shared string would leave DOM order to disambiguate
+    // N identical controls.
     'builder_add_between' => 'Add a block after block :position',
     'builder_add_first' => 'No blocks yet.',
     'builder_item_position' => 'Block :position',

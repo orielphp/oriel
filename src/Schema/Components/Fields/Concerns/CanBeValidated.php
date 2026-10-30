@@ -11,10 +11,11 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 
 /**
- * The rules a field declares. A rules source, not an authority: the application's FormRequest
- * composes them through Form::getValidationRules() and wins on any key. Order follows v5:
- * required or nullable, length rules, the option `in` rule, the value's format, then the author's
- * rules. A closure is a resolver evaluated with the ordinary bag ($get, $operation, $record).
+ * The rules a field declares, under v5's names. A rules source, not an authority: the
+ * application's FormRequest composes them through Form::getValidationRules() and wins on any
+ * key. Order follows v5: required or nullable, length rules, the option `in` rule, the value's
+ * format, then the author's rules. A closure is a resolver evaluated with the ordinary bag
+ * ($get, $operation, $record).
  */
 trait CanBeValidated
 {
@@ -135,12 +136,12 @@ trait CanBeValidated
     }
 
     /**
-     * Whether the field writes. Unset, it follows disabled(); dehydrated() opts a disabled field
-     * back in, its posted value validated and trusted. A field that does not write derives `exclude`
-     * (dropped from validated data, its own rules skipped) and leaves a non-navigating save's
-     * writable set; a sibling rule such as `confirmed` still reads it. Unlike v5, which keeps
-     * validating, a non-writing field's own rules are skipped: Laravel has no rule for "validate,
-     * then drop".
+     * Whether the field writes. Unset, it follows disabled(), as v5's disabled() makes saved()
+     * false; dehydrated() opts a disabled field back in, its posted value validated and trusted. A
+     * field that does not write derives `exclude` (dropped from validated data, its own rules
+     * skipped) and leaves a non-navigating save's writable set; a sibling rule such as `confirmed`
+     * still reads it. Unlike v5, which keeps validating, a non-writing field's own rules are
+     * skipped: Laravel has no rule for "validate, then drop".
      */
     public function dehydrated(bool|Closure $condition = true): static
     {
@@ -267,7 +268,7 @@ trait CanBeValidated
     }
 
     /**
-     * For the implicit `in` rule; null for a field without a closed option list.
+     * For v5's implicit `in` rule; null for a field without a closed option list.
      *
      * @return list<mixed>|null
      */

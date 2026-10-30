@@ -12,12 +12,12 @@ use Oriel\Oriel\Schema\Support\FlexVocabulary;
  * A column of children stacked vertically, `Stack::make($schema)->alignment()->space()`.
  *
  * A Stack is a `flex-col` box, so its alignment is the cross axis and resolves to the `items-*`
- * family FlexVocabulary bounds. The method is `alignment()` with the alignStart, alignCenter
- * and alignEnd sugar Column carries, and the wire key is `align`, as on a Column.
+ * family FlexVocabulary bounds. The method is v5's `alignment()` with the alignStart,
+ * alignCenter and alignEnd sugar Column carries, and the wire key is `align`, as on a Column.
  *
- * space() is bounded to three tiers: 1, 2 and 3 are small, medium and large. A fourth value is
- * refused, because the renderer resolves the tier through a literal class table and a value with
- * no row would emit nothing.
+ * space() is bounded to v5's three tiers: 1, 2 and 3 are small, medium and large. A fourth
+ * value is refused, because the renderer resolves the tier through a literal class table and a
+ * value with no row would emit nothing.
  */
 final class Stack extends Component
 {

@@ -126,8 +126,8 @@ abstract class RelationManager
     protected static ?string $modelLabel = null;
 
     /**
-     * The table's plural noun. Declared (with or without the singular), the empty state and the bulk
-     * notifications name the rows by it instead of by "records".
+     * The table's plural noun. Declared (with or without the singular), the empty state and the
+     * bulk notifications name the rows by it instead of by "records".
      */
     protected static ?string $pluralModelLabel = null;
 
@@ -139,7 +139,8 @@ abstract class RelationManager
     protected static bool $preloadRecordSelect = false;
 
     /**
-     * The columns the picker's search ORs across. Null takes `$recordTitleAttribute`.
+     * The columns the picker's search ORs across. Null takes `$recordTitleAttribute`, v5's own
+     * `??=` fallback.
      *
      * @var list<string>|null
      */
@@ -156,8 +157,8 @@ abstract class RelationManager
     protected static bool $readOnly = false;
 
     /**
-     * Whether the picker's search folds case. Null follows v5's default, folding on PostgreSQL, whose
-     * LIKE is case sensitive, and not elsewhere.
+     * Whether the picker's search folds case. Null follows v5's default, folding on PostgreSQL,
+     * whose LIKE is case sensitive, and not elsewhere.
      */
     protected static ?bool $forceSearchCaseInsensitive = null;
 
@@ -251,8 +252,8 @@ abstract class RelationManager
     abstract public function table(Table $table): Table;
 
     /**
-     * The child form, used by the create and edit modal actions. Optional, as in v5: a manager whose
-     * rows are edited some other way returns the builder untouched.
+     * The child form, used by the create and edit modal actions. Optional, as in v5: a manager
+     * whose rows are edited some other way returns the builder untouched.
      */
     public function form(Form $form): Form
     {
@@ -260,8 +261,8 @@ abstract class RelationManager
     }
 
     /**
-     * The manager's form(), built only to save through its relation containers, so its url is
-     * never rendered. Built for the operation the route performs, as in v5; otherwise a container shown
+     * The manager's form(), built only to save through its relation containers, so its url is never
+     * rendered. Built for the operation the route performs, as in v5; otherwise a container shown
      * only on create or on edit would be hidden when its route saved, and written nowhere.
      */
     public static function relationshipForm(?Operation $operation = null, Model|Closure|null $owner = null): Form
@@ -378,9 +379,9 @@ abstract class RelationManager
     }
 
     /**
-     * The query string identity of this manager's table, as in v5, so two managers on one page never
-     * collide. It is the slug rather than the class basename: it is unique per parent and already a
-     * valid region name.
+     * The query string identity of this manager's table, as in v5, so two managers on one page
+     * never collide. It is the slug rather than the class basename: it is unique per parent and
+     * already a valid region name.
      */
     public static function getQueryStringIdentifier(): string
     {
@@ -399,7 +400,8 @@ abstract class RelationManager
      * set the morph type, so nothing branches on it.
      *
      * HasManyThrough and HasOneThrough are refused: they cannot be created through, so accepting
-     * one would add a class of manager with no create action.
+     * one would add a class of manager with no create action. v5 lists them as compatible but
+     * offers them neither attach nor associate, so they are read-only in practice there.
      *
      * An unsupported relationship is refused at construction with the supported list named, rather
      * than failing as a TypeError at click time.
@@ -458,7 +460,8 @@ abstract class RelationManager
     }
 
     /**
-     * The inverse (HasMany, MorphMany) twin of the guard above, for the associate family.
+     * The inverse (HasMany, MorphMany) twin of the guard above, for the associate family. v5
+     * reaches the same refusal.
      *
      * @return HasMany<Model, Model>|MorphMany<Model, Model>
      */
@@ -675,9 +678,10 @@ abstract class RelationManager
      * `get()` and so inside `paginate()`, and builds the pivot from public API
      * (`newExistingPivot`, `getPivotAccessor`, `setRelation`).
      *
-     * Pivot columns are aliased in both duplicate modes, so the pivot's `id` never collides with the
-     * related model's while `getTableRecordKey()` reads that attribute, and the one naming
-     * convention is `pivot.role`.
+     * Pivot columns are aliased in both duplicate modes, a deliberate divergence: v5 leaves them
+     * bare when duplicates are allowed, so its pivot `id` collides with the related model's while
+     * `getTableRecordKey()` reads that attribute. v5 therefore has two pivot naming conventions
+     * (`pivot.role` deduplicated, bare `role` otherwise); Oriel has one, `pivot.role`.
      *
      * Pivot casts apply for free: the values land on a real Pivot instance, so the pivot class's
      * own casts read them.
@@ -691,7 +695,7 @@ abstract class RelationManager
         $columns = static::pivotColumns($relation);
         $accessor = $relation->getPivotAccessor();
 
-        // https://github.com/laravel/framework/issues/4962, the same ambiguity:
+        // https://github.com/laravel/framework/issues/4962, the same ambiguity v5 guards:
         // without the related table's wildcard, a pivot column sharing a name with a
         // related column wins the bare select.
         $query->addSelect($query->getModel()->getTable().'.*');
@@ -729,11 +733,12 @@ abstract class RelationManager
 
     /**
      * The policy check the controller's write handlers run before they write, with v5's ability
-     * names against the related model's policy: `create`, `update`, `delete`, `deleteAny`, `attach`,
-     * `detach`, `detachAny`, `associate`, `dissociate`, `dissociateAny`, `restore`, `forceDelete`,
-     * `restoreAny`, `forceDeleteAny`. `$record` is the child resolved through the parent, null for
-     * the abilities that name no row. With no policy, or none declaring the method, nothing is
-     * asked, as in v5. Override to answer differently, or to opt a manager out with an empty body.
+     * names against the related model's policy: `create`, `update`, `delete`, `deleteAny`,
+     * `attach`, `detach`, `detachAny`, `associate`, `dissociate`, `dissociateAny`, `restore`,
+     * `forceDelete`, `restoreAny`, `forceDeleteAny`. `$record` is the child resolved through the
+     * parent, null for the abilities that name no row. With no policy, or none declaring the
+     * method, nothing is asked, as in v5. Override to answer differently, or to opt a manager out
+     * with an empty body.
      */
     public static function authorizeMutation(Model $parent, string $ability, ?Model $record = null): void
     {
@@ -741,10 +746,10 @@ abstract class RelationManager
     }
 
     /**
-     * The policy check the manager's reads run, with v5's `viewAny` (the manager as a whole) and `view`
-     * (one row) against the related model's policy. Override to answer differently, or to opt a
-     * manager out with an empty body. The write handlers never ask these: a write asks its own
-     * ability, as in v5's actions.
+     * The policy check the manager's reads run, with v5's `viewAny` (the manager as a whole) and
+     * `view` (one row) against the related model's policy. Override to answer differently, or to
+     * opt a manager out with an empty body. The write handlers never ask these: a write asks its
+     * own ability, as in v5's actions.
      */
     public static function authorizeView(Model $parent, string $ability, ?Model $record = null): void
     {
@@ -787,7 +792,7 @@ abstract class RelationManager
         if ($relation instanceof BelongsToMany && static::allowsDuplicates()) {
             // The key the row action sent is a pivot key under this regime, so resolving it as a
             // related-model key would find the wrong row, or the right model on the wrong pivot
-            // row.
+            // row. v5 branches the same way.
             return static::pivotQuery($relation)
                 ->where(
                     static::qualifiedPivotColumn($relation, static::pivotKeyName($relation)),
@@ -827,8 +832,11 @@ abstract class RelationManager
      * paths, a pivot-keyed `firstOrFail()` under allowDuplicates and a relation `findOrFail()`
      * otherwise, and the second is a `Relation`, not a `Builder`. Reaching through it with
      * `getQuery()` would drop the pivot-column selection `BelongsToMany::find()` adds. Both forward
-     * `withoutGlobalScopes()` without loss. A scope list cannot widen resolution past the parent,
-     * which the boundary on `resolveRecord()` depends on.
+     * `withoutGlobalScopes()` without loss.
+     *
+     * This costs nothing: v5's own generated override is exactly
+     * `->withoutGlobalScopes([SoftDeletingScope::class])`, and a scope list cannot widen
+     * resolution past the parent, which the boundary on `resolveRecord()` depends on.
      *
      * @return list<class-string<Scope<covariant Model>>>
      */
@@ -911,7 +919,7 @@ abstract class RelationManager
      *
      * It shapes the accepted set as well as the picker: a scoped options source is also the
      * accepted set, as in v5. The write path calls it with an empty search, the same call the
-     * unsearched picker makes, so a closure sees one shape.
+     * unsearched picker makes, so a closure sees one shape (v5 passes `null` there).
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -961,8 +969,8 @@ abstract class RelationManager
     }
 
     /**
-     * The picker's search columns, falling back to the record title attribute. A dot traverses, per
-     * OptionSearch.
+     * The picker's search columns, falling back to the record title attribute as v5's
+     * `$searchColumns ??= [$titleAttribute]` does. A dot traverses, per OptionSearch.
      *
      * @return list<string>
      */
@@ -1303,8 +1311,8 @@ abstract class RelationManager
      * save splits them back out with `Arr::only` and `Arr::except`. Both halves live here because
      * the fill is a route (`show`) and the save is a route (`update`).
      *
-     * The field names are flat and equal to the pivot column names, as v5's are; the `pivot.` prefix is
-     * the table-column convention and does not appear in a form.
+     * The field names are flat and equal to the pivot column names, as v5's are; the `pivot.`
+     * prefix is the table-column convention and does not appear in a form.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      * @param  array<string, mixed>  $data
@@ -1339,7 +1347,8 @@ abstract class RelationManager
 
     /**
      * The pivot columns an author may edit: whatever `withPivot()` declared, minus the two pivot
-     * foreign keys and the pivot's own key, which identify the row rather than describe it.
+     * foreign keys and the pivot's own key, which identify the row rather than describe it. v5's
+     * `getPivotColumns()` does not include those keys either.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      * @return list<string>
@@ -1513,7 +1522,8 @@ abstract class RelationManager
     }
 
     /**
-     * The picker field. `recordId` carries the related record's key in both families.
+     * The picker field. `recordId` is v5's field name, and it carries the related record's key in
+     * both families.
      *
      * Public so an author wanting a preloaded or multiple picker composes their own schema from it.
      * It cannot be dropped by accident: attachAction() always includes it, and pivot fields go
@@ -1535,7 +1545,7 @@ abstract class RelationManager
         // search. The picker declares no relationship() on the field, so the field's own lazy gate
         // never fires.
         //
-        // Capped at the picker's optionsLimit. Unlike the filter's
+        // Capped at the picker's optionsLimit, as v5 caps its eager list. Unlike the filter's
         // preload this list is not a whitelist (the write path re-derives the accepted set through
         // pickableQuery()), so truncating it costs only a scroll.
         if (! static::preloadsRecordSelect()) {
@@ -1554,7 +1564,7 @@ abstract class RelationManager
      * the author's pivot fields, pointed at the attach route.
      *
      * The factory sits on the manager because the manager knows the relationship, the route and the
-     * picker URL.
+     * picker URL. The v5 name is kept as the method name.
      *
      * @param  class-string<resource>  $resource
      * @param  list<Component>  $pivotFields
@@ -1596,8 +1606,9 @@ abstract class RelationManager
     }
 
     /**
-     * A confirm, never a form. `{key}` is the row's own key, a pivot key under duplicates, so one URL
-     * shape serves both modes. The chrome is label and colour only.
+     * A confirm, never a form. `{key}` is the row's own key, a pivot key under duplicates, so one
+     * URL shape serves both modes. The chrome is label and colour only: Oriel's Action has no icon
+     * surface.
      *
      * @param  class-string<resource>  $resource
      */
@@ -1685,7 +1696,7 @@ abstract class RelationManager
 
     /**
      * A modal of the manager's form() under the create operation, posting to this parent's store
-     * route, with a second submit that keeps the modal open (`another: false` hides it).
+     * route, with v5's second submit that keeps the modal open (`another: false` hides it).
      *
      * @param  class-string<resource>  $resource
      */
@@ -1851,7 +1862,9 @@ abstract class RelationManager
      *
      * With duplicates they are pivot keys, and the rows are resolved through the parent's relation
      * first, then deleted by the keys that survived. `newPivotStatement()` is not parent-scoped,
-     * so deleting straight off it would let a crafted pivot key reach another parent's row.
+     * so deleting straight off it would let a crafted pivot key reach another parent's row. v5
+     * deletes through the hydrated pivot model instead, which removes one row only when the pivot
+     * class has an incrementing key, and every duplicate otherwise.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      * @param  list<int|string>  $keys

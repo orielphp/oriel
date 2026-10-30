@@ -7,15 +7,16 @@ namespace Oriel\Oriel\Schema\Support;
 use InvalidArgumentException;
 
 /**
- * The bounded dropdown placement vocabulary, bounded like FlexVocabulary and GridVocabulary: the
- * renderer resolves each half through a literal prop the vendored panel accepts.
+ * The bounded dropdown placement vocabulary, bounded like FlexVocabulary and GridVocabulary:
+ * the renderer resolves each half through a literal prop the vendored panel accepts.
  *
- * A placement is one token (`bottom-end`, `top`, `left-start`), split on the server into the
- * `side` and `align` the vendored dropdown takes, so an unknown value is a construction-time
- * error quoting the author's spelling rather than a silent no-op in the browser.
+ * A placement is one token (`bottom-end`, `top`, `left-start`), as v5 carries one Floating UI
+ * placement string, split on the server into the `side` and `align` the vendored dropdown
+ * takes, so an unknown value is a construction-time error quoting the author's spelling rather
+ * than a silent no-op in the browser.
  *
- * The token admits the four sides, each optionally suffixed `-start` or `-end`, and a bare side
- * centres, which reka calls `center`.
+ * The sets match: v5 admits the four sides, each optionally suffixed `-start` or `-end`, and a
+ * bare side centres, which reka calls `center`.
  */
 final class DropdownVocabulary
 {

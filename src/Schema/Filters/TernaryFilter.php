@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  * `filter[name][value]=1`, `=0` or absent, as in v5. The default mapping is a boolean column
  * (where(attribute, true/false)); nullable() swaps to whereNotNull and whereNull; queries()
  * replaces the mapping with three request-time closures. It extends the base directly rather
- * than SelectFilter.
+ * than SelectFilter, whose v5 topology exists for form-field reuse Oriel lacks.
  */
 final class TernaryFilter extends BaseFilter
 {
@@ -116,7 +116,7 @@ final class TernaryFilter extends BaseFilter
         return (bool) $this->evaluate($this->nullable);
     }
 
-    /** "{indicator}: {true or false label}". */
+    /** v5's "{indicator}: {true or false label}". */
     protected function defaultIndicators(mixed $applied, array $state): array
     {
         return match ($applied) {

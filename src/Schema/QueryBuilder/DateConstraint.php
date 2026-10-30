@@ -13,7 +13,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /**
  * A date column and its comparisons in v5's order (is after, is before, is date, is month, is
- * year), with a relative-date mode and `time()`.
+ * year), with v5's relative-date mode and `time()`.
  *
  * The relative mode cannot be one Select('mode') whose value hides sibling settings: the boundary
  * accepts exactly an operator's declared settings, so a settings list that changes with another
@@ -25,7 +25,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
  * `isAfterOffset` and `isBeforeOffset` are the relative mode with `custom`, the tense, value and
  * unit group always visible; `value` reuses SettingKind::Count (see offset()).
  *
- * `isDate`, `isMonth` and `isYear` have no relative reading and ignore `time()`; `isDate`
+ * `isDate`, `isMonth` and `isYear` have no relative reading in v5 and ignore `time()`; `isDate`
  * compiles to `whereDate` either way.
  */
 final class DateConstraint extends Constraint
@@ -136,8 +136,8 @@ final class DateConstraint extends Constraint
      * The relative mode with `custom`, the tense, value and unit group, as its own operator with
      * all three settings always visible (see the class docblock).
      *
-     * `value` reuses SettingKind::Count rather than a fourth numeric kind: a whole number of at
-     * least one.
+     * `value` reuses SettingKind::Count rather than a fourth numeric kind: v5 declares the same
+     * bound, a whole number of at least one.
      *
      * The comparison is `where` only when hasTime() and the chosen unit's isTimeUnit() both hold,
      * the unit-based twin of relative()'s preset check.
@@ -230,6 +230,8 @@ final class DateConstraint extends Constraint
     }
 
     /**
+     * The month names in the active locale, as in v5.
+     *
      * @return array<int, string>
      */
     private static function monthOptions(): array

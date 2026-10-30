@@ -21,8 +21,8 @@ final class Textarea extends TextField
     }
 
     /**
-     * Grows to fit its content via CSS `field-sizing: content`; unsupported browsers keep the rows()
-     * height. rows() stays the minimum height, as in v5.
+     * Grows to fit its content via CSS `field-sizing: content`; unsupported browsers keep the
+     * rows() height. rows() stays the minimum height, as in v5.
      */
     public function autosize(bool|Closure $condition = true): static
     {

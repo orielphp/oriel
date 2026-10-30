@@ -9,7 +9,8 @@ use InvalidArgumentException;
 
 /**
  * One entry of a rich editor's text colour palette: a label the picker shows, the colour applied
- * in light mode and the one applied in dark mode.
+ * in light mode and the one applied in dark mode. v5's name, `make()` signature and
+ * `getDefaults()`.
  *
  * A colour that is not one the belt would carry is refused at construction, because the display
  * door would drop it (`CssColor`) and a palette entry that paints nothing is a defect found by a
@@ -60,9 +61,9 @@ final readonly class TextColor
     }
 
     /**
-     * A palette as an author writes it, in two forms, as `name => TextColor`. A TextColor is keyed
-     * by the name the editor stores in `data-color`; a string value is a label keyed by the colour
-     * itself, which is then its own stored name. Every key must be a name or a colour the
+     * A palette as an author writes it, in v5's two forms, as `name => TextColor`. A TextColor is
+     * keyed by the name the editor stores in `data-color`; a string value is a label keyed by the
+     * colour itself, which is then its own stored name. Every key must be a name or a colour the
      * attribute belt carries, so a palette entry the display door would drop cannot be declared.
      *
      * @param  array<array-key, mixed>  $colors
@@ -106,8 +107,8 @@ final readonly class TextColor
     }
 
     /**
-     * The default palette, as in v5: Tailwind's, the 600 shade in light mode and the 400 in dark mode,
-     * keyed by the name the editor stores.
+     * The default palette, as in v5: Tailwind's, the 600 shade in light mode and the 400 in dark
+     * mode, keyed by the name the editor stores.
      *
      * @return array<string, self>
      */

@@ -78,9 +78,9 @@ trait HasStorageFormat
 
     /**
      * Refuses a seconds-less format under a control that offers seconds, which would silently drop
-     * the picked seconds. The reverse is legal: `seconds(false)` with `H:i:s` stores `:00`, which is
-     * what a TIME or DATETIME column wants. Checked at serialization because either call may come
-     * first.
+     * the picked seconds. The reverse is legal: `seconds(false)` with `H:i:s` stores `:00`, which
+     * is what a TIME or DATETIME column wants. Checked at serialization because either call may
+     * come first.
      */
     protected function guardStorageFormat(): void
     {

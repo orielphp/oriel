@@ -69,7 +69,8 @@ trait HasQuery
     }
 
     /**
-     * The scoped query: a clone, so reading it stacks nothing. Null for a records() table.
+     * v5's name, and the scoped query it returns: a clone, so reading it stacks nothing. Null for a
+     * records() table.
      *
      * @return Builder<covariant Model>|null
      */
@@ -166,7 +167,7 @@ trait HasQuery
     /**
      * Receives the claimed keys, the except-list and whether deselections are tracked, under v5's
      * six names, and returns the rows; selectability and the cap still apply. Without it, a
-     * selection resolves against the current page.
+     * selection resolves against the current page, as in v5.
      */
     public function resolveSelectedRecordsUsing(?Closure $callback): static
     {

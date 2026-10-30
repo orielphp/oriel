@@ -8,9 +8,9 @@ use Closure;
 use Oriel\Oriel\Schema\Enums\Operation;
 
 /**
- * Container disabled(): every field inside reads as disabled and is not written, and a field's own
- * disabled(false) does not lift it. The condition never reaches the wire on the container; each
- * field below carries its own `disabled` prop.
+ * v5's container disabled(): every field inside reads as disabled and is not written, and a
+ * field's own disabled(false) does not lift it. The condition never reaches the wire on the
+ * container; each field below carries its own `disabled` prop.
  */
 trait CanBeDisabled
 {

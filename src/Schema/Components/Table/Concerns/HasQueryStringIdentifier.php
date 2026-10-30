@@ -13,6 +13,8 @@ use InvalidArgumentException;
  * tables on one page would share `sort`, `page`, `per_page`, `search` and `filter[...]`; an
  * identifier namespaces all five as a nested bracket (`tasks[sort]=-due_at`), which Laravel parses
  * natively, so resolvers read one shape either way. Opt-in, so an unnamed table keeps bare keys.
+ * v5's name; v5 namespaces only the paginator's page key, since only its page components bind
+ * state to the URL.
  */
 trait HasQueryStringIdentifier
 {

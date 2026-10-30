@@ -13,8 +13,9 @@ final class SharedOperators
     /**
      * "Is filled" and "Is blank", offered only on a `nullable()` constraint.
      *
-     * Oriel asks the family: an empty string is a meaningful blank for text alone, so number, date
-     * and boolean columns test NULL only and need no cast on any driver.
+     * A correctness divergence from v5, which reads filled as NOT NULL and `!= ''` for every
+     * family. Oriel asks the family: an empty string is a meaningful blank for text alone, so
+     * number, date and boolean columns test NULL only and need no cast on any driver.
      */
     public static function isFilled(bool $emptyStringIsBlank = false): Operator
     {

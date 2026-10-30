@@ -91,8 +91,8 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Scoped to the filtered, enabled options, as in v5, so select-all under a search selects only what
-     * the reader sees.
+     * Scoped to the filtered, enabled options, as in v5, so select-all under a search selects only
+     * what the reader sees.
      */
     public function bulkToggleable(bool|Closure $condition = true): static
     {
@@ -183,7 +183,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
 
         $translations = [];
 
-        // The search chrome reuses the select's two keys.
+        // The search chrome reuses the select's two keys, as v5's CanBeSearchable does.
         if (($props['searchable'] ?? false) === true) {
             $translations['search'] = $this->chrome('forms.select_search_prompt');
             $translations['no_search_results'] = $this->chrome('forms.select_no_results');

@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Enums;
 
 /**
- * The sizes an action-shaped surface may carry, five cases, typing an action's `size` and
- * `badgeSize`. One of three size vocabularies, beside `TextSize` (display) and `IconSize` (icons).
+ * The sizes an action-shaped surface may carry, the five cases of v5's `Size`, typing an
+ * action's `size` and `badgeSize`. One of three size vocabularies, beside `TextSize` (display)
+ * and `IconSize` (icons).
  */
 enum Size: string
 {

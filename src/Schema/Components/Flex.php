@@ -59,7 +59,7 @@ class Flex extends Component implements CanEntangleWithSingularRelationships, De
         );
     }
 
-    /** "start" is omitted; null folds onto the default. */
+    /** "start" is omitted. v5's name; null folds onto the default. */
     public function alignment(Alignment|string|Closure|null $alignment): static
     {
         return $this->boundedProp(

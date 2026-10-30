@@ -49,7 +49,7 @@ use Throwable;
  */
 final readonly class RichContentRenderer
 {
-    /** Symfony's own default, set explicitly so the resolution pass can share it. */
+    /** Symfony's own default and v5's, set explicitly so the resolution pass can share it. */
     private const int MAX_INPUT_LENGTH = 20_000;
 
     /** Above this, the edit surface keeps stored URLs: the parse is quadratic in nesting depth. */
@@ -418,9 +418,10 @@ final readonly class RichContentRenderer
             ->dropElement('marquee')
             ->allowLinkSchemes(['http', 'https', 'mailto'])
             ->allowMediaSchemes(['http', 'https'])
-            // A relative URL carries no scheme, so it cannot be `javascript:`, and Symfony checks it apart
-            // from the scheme lists. Without them an internal link and an attachment from the app's own disk
-            // silently lose their attribute. `MarkdownRenderer` carries the same pair.
+            // A relative URL carries no scheme, so it cannot be `javascript:`, and Symfony checks
+            // it apart from the scheme lists. Both are v5's setting too; without them an internal
+            // link and an attachment from the app's own disk silently lose their attribute.
+            // `MarkdownRenderer` carries the same pair.
             ->allowRelativeLinks()
             ->allowRelativeMedias()
             // Allowed, then narrowed to four literal tokens by the sanitizer below. Both halves

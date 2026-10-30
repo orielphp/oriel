@@ -39,8 +39,8 @@ trait HasExtraItemActions
     }
 
     /**
-     * The item actions this field draws, checked as an item action must be, since each is a post from
-     * the item's header.
+     * The item actions this field draws, checked as an item action must be, since each is a post
+     * from the item's header.
      *
      * @return list<Action>
      */

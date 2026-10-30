@@ -94,11 +94,11 @@ final class SelectFilter extends BaseFilter
 
     /**
      * The author's own application, in place of the equality, the whereIn and the relationship's
-     * whereHas. The closure receives `query` (the Builder), and `data` and `state` (the same array:
-     * `['value' => 'x']`, or `['values' => ['x', 'y']]` under multiple()). It runs only while the
-     * filter has a value, and that value has passed the same whitelist as ever, so it is one of the
-     * offered options unless the options come from an endpoint. The options themselves, a
-     * relationship's included, are unaffected.
+     * whereHas. The closure receives `query` (the Builder), and `data` and `state` (the same array,
+     * v5's shape: `['value' => 'x']`, or `['values' => ['x', 'y']]` under multiple()). It runs only
+     * while the filter has a value, and that value has passed the same whitelist as ever, so it is
+     * one of the offered options unless the options come from an endpoint. The options themselves,
+     * a relationship's included, are unaffected.
      */
     public function query(Closure $callback): self
     {
@@ -179,8 +179,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Whether a relationship filter's options ride the table node. The default is false, as in v5: a
-     * searchable relationship filter is lazy and opts in. The two shapes where preload() would do
+     * Whether a relationship filter's options ride the table node. The default is false, as in v5:
+     * a searchable relationship filter is lazy and opts in. The two shapes where preload() would do
      * nothing are refused, as on the field.
      */
     public function preload(bool|Closure $condition = true): self
@@ -218,8 +218,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * The cap on one page of search results. Server-side only, never serialized, and deliberately
-     * not a cap on the preload (see resolveRelationshipOptions()).
+     * The cap on one page of search results, v5's name and place. Server-side only, never
+     * serialized, and deliberately not a cap on the preload (see resolveRelationshipOptions()).
      */
     public function optionsLimit(int|Closure $limit): self
     {
@@ -327,7 +327,7 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * The chip: "{indicator}: {label}", a multiple filter's labels joined into one chip with ", "
+     * v5's chip: "{indicator}: {label}", a multiple filter's labels joined into one chip with ", "
      * and a final " & " in the options' order, and no chip when no label names the applied value
      * (an async value this server cannot name).
      */
@@ -488,9 +488,9 @@ final class SelectFilter extends BaseFilter
 
         $options = [];
 
-        // Deliberately unlimited: this list doubles as the membership whitelist, so truncating it would
-        // refuse values the filter really offers. optionsLimit() caps one search page, where there is no
-        // whitelist to damage.
+        // Deliberately unlimited: this list doubles as the membership whitelist, so truncating it
+        // would refuse values the filter really offers. optionsLimit() caps one search page, where
+        // there is no whitelist to damage.
         foreach ($query->pluck($this->relationshipTitleAttribute ?? '', $related->getKeyName()) as $key => $title) {
             $options[(string) $key] = is_scalar($title) ? (string) $title : '';
         }
@@ -574,8 +574,8 @@ final class SelectFilter extends BaseFilter
             return is_string($value) && $value !== '' && $accepts($value) ? $value : null;
         }
 
-        // A multiple() select travels as a bracketed array under `values`, as in v5. Unknown members drop,
-        // the valid remainder applies, and an empty remainder reads as absent.
+        // A multiple() select travels as a bracketed array under `values`, as in v5. Unknown
+        // members drop, the valid remainder applies, and an empty remainder reads as absent.
         $values = $raw['values'] ?? null;
 
         if (! is_array($values)) {

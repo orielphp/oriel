@@ -124,8 +124,8 @@ final readonly class SortExpression
     /**
      * Whether this is nothing more than "order by that column". Such an expression defers to the
      * column's own sortUsing() when it has one, so ordering by a column means one thing whether a
-     * reader clicked it or a defaultSort() named it, as in v5. An expression with null ordering or a
-     * chain is used verbatim.
+     * reader clicked it or a defaultSort() named it, as in v5. An expression with null ordering or
+     * a chain is used verbatim.
      */
     public function isPlainColumnReference(): bool
     {

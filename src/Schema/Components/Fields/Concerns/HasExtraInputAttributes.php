@@ -9,7 +9,7 @@ use InvalidArgumentException;
 
 /**
  * The RAW attribute bag for the control the field draws, where `extraFieldWrapperAttributes()`
- * reaches the frame around it. Only the field types that expose `extraInputAttributes()` use this
+ * reaches the frame around it. Only the field types v5 gives `extraInputAttributes()` use this
  * concern, and `Field` serializes the bag for any that carry one.
  *
  * What "the control" is differs per field, because each adapter owns its own element: a text input

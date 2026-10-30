@@ -97,10 +97,10 @@ trait HasFileAttachments
     }
 
     /**
-     * The attachment boundary: the application's endpoint hands over the request and gets a file
-     * to store or a ValidationException to return. The wire constraints are only an affordance, so
-     * they are re-checked here. A failure raises rather than returning null, which would look like a
-     * successful upload with no URL.
+     * The attachment boundary: the application's endpoint hands over the request and gets a file to
+     * store or a ValidationException to return. The wire constraints are only an affordance, so
+     * they are re-checked here. A failure raises rather than returning null, which would look like
+     * a successful upload with no URL.
      *
      * @throws ValidationException
      */

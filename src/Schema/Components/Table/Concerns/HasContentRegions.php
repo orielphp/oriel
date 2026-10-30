@@ -10,9 +10,10 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Enums\TableRegion;
 
 /**
- * Five places inside the table node that draw the host's own nodes: TOOLBAR_START, TOOLBAR_END,
- * CONTENT_BEFORE and CONTENT_AFTER, plus a footer after the pagination. Each is a named slot, so
- * its nodes serialize as page content does.
+ * Five places inside the table node that draw the host's own nodes, where v5 injects markup
+ * through TablesRenderHook: TOOLBAR_START, TOOLBAR_END, CONTENT_BEFORE and CONTENT_AFTER, plus
+ * a footer after the pagination. Each is a named slot, so its nodes serialize as page content
+ * does.
  */
 trait HasContentRegions
 {
