@@ -65,9 +65,9 @@ trait RendersHtmlState
 
     /**
      * The values stored merge tags resolve to, keyed by tag id: text, an `Htmlable` (sanitized with
-     * the rest), or a Closure called once, when its tag first appears. The map or any value may take
-     * `$record` and `$state`. A reader can place any tag id, so every value here is readable by
-     * whoever writes the content and can view it.
+     * the rest), or a Closure called once, when its tag first appears. The map or any value may
+     * take `$record` and `$state`. A reader can place any tag id, so every value here is readable
+     * by whoever writes the content and can view it.
      *
      * @param  array<array-key, mixed>|Closure|null  $tags
      */
@@ -93,8 +93,8 @@ trait RendersHtmlState
     }
 
     /**
-     * Replaces the URL a stored attachment resolves to, `fn (string $file, Model $record): ?string`,
-     * for a disk or a check of your own; a null answer removes the image's `src`.
+     * Replaces the URL a stored attachment resolves to, `fn (string $file, Model $record):
+     * ?string`, for a disk or a check of your own; a null answer removes the image's `src`.
      */
     public function getFileAttachmentUrlUsing(?Closure $callback): static
     {

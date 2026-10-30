@@ -262,7 +262,9 @@ abstract class Constraint
         return $operators;
     }
 
-    /** The family's reading of "filled". Only text overrides it; see SharedOperators::isFilled(). */
+    /**
+     * The family's reading of "filled". Only text overrides it; see SharedOperators::isFilled().
+     */
     protected function isFilledOperator(): Operator
     {
         return SharedOperators::isFilled();
@@ -399,11 +401,11 @@ abstract class Constraint
     }
 
     /**
-     * Applies one validated rule to the query. The column is qualified against the query's table
-     * so a rule stays unambiguous under a join, as v5 does. A relationship attribute applies inside
-     * `whereHas()`, qualified against the related table, the inverse included, as in v5: "author name
-     * does not contain ada" matches a record with an author whose name lacks it, never one with no
-     * author.
+     * Applies one validated rule to the query. The column is qualified against the query's table so
+     * a rule stays unambiguous under a join, as v5 does. A relationship attribute applies inside
+     * `whereHas()`, qualified against the related table, the inverse included, as in v5: "author
+     * name does not contain ada" matches a record with an author whose name lacks it, never one
+     * with no author.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, mixed>  $settings

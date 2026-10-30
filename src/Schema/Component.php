@@ -51,7 +51,9 @@ abstract class Component
     use HasExtraAttributes;
     use ResolvesChrome;
 
-    /** The protocol schema's slotName pattern: kebab-case, the shape of an unnamespaced type name. */
+    /**
+     * The protocol schema's slotName pattern: kebab-case, the shape of an unnamespaced type name.
+     */
     private const string SLOT_NAME_PATTERN = '/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/';
 
     /** @var array<string, mixed> */
@@ -66,7 +68,9 @@ abstract class Component
     /** @var array<string, list<Component>> */
     private array $slots = [];
 
-    /** The component whose schema() or slot() holds this one, for what a container cascades down. */
+    /**
+     * The component whose schema() or slot() holds this one, for what a container cascades down.
+     */
     private ?Component $container = null;
 
     private ?string $key = null;
@@ -181,8 +185,8 @@ abstract class Component
     }
 
     /**
-     * Whether this ancestor's own declaration disables what it holds. A repeater's rows are
-     * judged by the repeater's own dehydration, as they hang from a wrapper the chain does not cross.
+     * Whether this ancestor's own declaration disables what it holds. A repeater's rows are judged
+     * by the repeater's own dehydration, as they hang from a wrapper the chain does not cross.
      */
     protected function disablesWhatItHolds(bool $withoutState): bool
     {
@@ -223,7 +227,9 @@ abstract class Component
         return $this->disablesWhatItHolds(false);
     }
 
-    /** As isUnsavedByContainer(), decided from the operation alone, as isHiddenAt() decides hidden. */
+    /**
+     * As isUnsavedByContainer(), decided from the operation alone, as isHiddenAt() decides hidden.
+     */
     protected function isUnsavedByContainerAt(string $operation): bool
     {
         for ($above = $this->container; $above !== null; $above = $above->container) {

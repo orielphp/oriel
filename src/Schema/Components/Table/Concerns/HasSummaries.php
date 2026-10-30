@@ -189,9 +189,9 @@ trait HasSummaries
     /**
      * Per-group summary rows, attached to the page's group descriptors. One extra query whatever
      * the group count: the footer's plan with a GROUP BY on the group key, since a group's total
-     * spans pages. A using() summarizer runs once per group on the page, as in v5. Where several stored
-     * values share a key (NULL and '', a boolean's false and NULL), that group is re-read in one
-     * scoped query rather than merged by hand, which would be wrong for an average. A trailing
+     * spans pages. A using() summarizer runs once per group on the page, as in v5. Where several
+     * stored values share a key (NULL and '', a boolean's false and NULL), that group is re-read in
+     * one scoped query rather than merged by hand, which would be wrong for an average. A trailing
      * group continuing onto the next page gets its row where it ends, as in v5.
      *
      * ponytail: the grouped query aggregates EVERY group in the filtered set, as in v5, not only

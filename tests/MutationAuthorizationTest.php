@@ -303,7 +303,10 @@ function paPolicy(string $variant): void
     }
 }
 
-/** Refuses every ability on the children and none on the parent, so only a child's answer can matter. */
+/**
+ * Refuses every ability on the children and none on the parent, so only a child's answer can
+ * matter.
+ */
 function paChildrenDeny(): void
 {
     paPolicy('allows');

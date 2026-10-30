@@ -26,7 +26,9 @@ final class Badge extends Component
         return $badge;
     }
 
-    /** A Filament color name from the shared vocabulary; "primary" is the default and is omitted. */
+    /**
+     * A Filament color name from the shared vocabulary; "primary" is the default and is omitted.
+     */
     public function color(string|Closure $color): static
     {
         return $this->propUnlessResolved('color', $color, 'primary');

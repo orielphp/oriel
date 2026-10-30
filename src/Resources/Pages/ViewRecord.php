@@ -13,8 +13,8 @@ use Oriel\Oriel\Schema\Components\Table;
 
 /**
  * The resource view page. The record resolves through the resource's resolveRecord() as
- * EditRecord's does. The Edit action is the page's default header action, beside the heading, as in
- * v5.
+ * EditRecord's does. As in v5, the Edit action is the page's default header action, beside the
+ * heading.
  */
 class ViewRecord extends Page
 {

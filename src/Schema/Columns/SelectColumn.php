@@ -295,10 +295,10 @@ final class SelectColumn extends Column implements Editable
      * Resolves the option source once and reuses it for every later row's display.
      *
      * The cost is staleness, as in v5: a per-row Closure then shows every row the FIRST record's
-     * list. It suits a Closure that reads no record (a lookup table built per request), not one that
-     * does. `validateEdit()` never reads the memo for a Closure source: it resolves the row being
-     * written, so one row cannot write another's options. Disable conditions are still evaluated per
-     * row.
+     * list. It suits a Closure that reads no record (a lookup table built per request), not one
+     * that does. `validateEdit()` never reads the memo for a Closure source: it resolves the row
+     * being written, so one row cannot write another's options. Disable conditions are still
+     * evaluated per row.
      */
     public function rememberOptions(bool|Closure $condition = true): static
     {

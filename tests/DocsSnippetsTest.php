@@ -255,9 +255,9 @@ function isExecutableSnippet(string $code): bool
 }
 
 /**
- * The fixture path a block opts into parity with, read from an
- * `<!-- oriel:parity <path> -->` marker (on an `.mdx` page, a JSX comment holding the same text) on the
- * nearest non-blank line above the fence, or null when there is none.
+ * The fixture path a block opts into parity with, read from an `<!-- oriel:parity <path> -->`
+ * marker (on an `.mdx` page, a JSX comment holding the same text) on the nearest non-blank line
+ * above the fence, or null when there is none.
  *
  * @param  list<string>  $lines
  */
@@ -533,7 +533,8 @@ function snippetBuilderOutput(mixed $value): array
 
 /**
  * Every capturable builder inside $value: a bare statement can evaluate to a builder directly, or
- * to an array holding one or more of them (a list of columns, a map of named filters), at any depth.
+ * to an array holding one or more of them (a list of columns, a map of named filters), at any
+ * depth.
  *
  * @return list<Component|Envelope|Column|BaseFilter|Constraint|Notification|BaseSavedConfiguration>
  */

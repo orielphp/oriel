@@ -128,8 +128,8 @@ final class SchemaAssertions
 
     /**
      * Asserts the state the wire carries: each field's serialized `default`, which is what
-     * `getState()` returns server side, compared with `assertEquals()`, as v5 does. An expected `null`
-     * asserts the key is present and null; absence is `assertSchemaComponentDoesNotExist()`.
+     * `getState()` returns server side, compared with `assertEquals()`, as v5 does. An expected
+     * `null` asserts the key is present and null; absence is `assertSchemaComponentDoesNotExist()`.
      *
      * The closure form receives every serialized default keyed by the name that addresses it and
      * returns the expected map, so a field with no default is absent from the map.

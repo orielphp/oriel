@@ -78,7 +78,8 @@ describe('date and time pickers derive date_format from the storage format the r
     ]);
 
     it('derives the date bounds, the upper one running to the end of its day as the renderer lets it', function (): void {
-        // OrielDateTimePicker.vue: nativeMax is `${maxDate}T23:59:59`, so the last day is pickable whole.
+        // OrielDateTimePicker.vue: nativeMax is `${maxDate}T23:59:59`, so the last day is pickable
+        // whole.
         $date = fn (): Field => DatePicker::make('at')->minDate('2026-01-10')->maxDate('2026-01-20');
         $moment = fn (): Field => DateTimePicker::make('at')->minDate('2026-01-10')->maxDate('2026-01-20');
 
@@ -130,7 +131,8 @@ describe('dates and numbers reach default() and the date bounds as a fill alread
         config(['app.timezone' => 'Pacific/Auckland']);
         $filled = fn (Field $field, string $value): mixed => Form::make('/x')->schema([$field])->fill(['at' => $value])->toNode()['children'][0]['props']['default'] ?? null;
 
-        // A `date` cast through attributesToArray() serializes in UTC: midnight in Auckland is noon the day before.
+        // A `date` cast through attributesToArray() serializes in UTC: midnight in Auckland is noon
+        // the day before.
         expect($filled(DatePicker::make('at'), '2026-08-13T12:00:00.000000Z'))->toBe('2026-08-14')
             ->and($filled(TimePicker::make('at')->seconds(false), '10:00:00'))->toBe('10:00')
             ->and($filled(DateTimePicker::make('at'), '2026-08-14 13:45:30'))->toBe('2026-08-14 13:45:30')
@@ -148,7 +150,8 @@ describe('a list or a map field derives array', function (): void {
 });
 
 describe('boolean() derives boolean in place of the option whitelist', function (): void {
-    // The option values are the integers 1 and 0 (OptionList keeps their type), which the controls submit.
+    // The option values are the integers 1 and 0 (OptionList keeps their type), which the controls
+    // submit.
     it('takes 1, 0 and a JSON boolean, and refuses anything else', function (Closure $field): void {
         expect(accepts($field, 1))->toBeTrue()
             ->and(accepts($field, 0))->toBeTrue()
@@ -207,7 +210,8 @@ describe('a file upload derives SignedUpload and its file counts', function (): 
         Storage::fake('public');
     });
 
-    // vue3/src/components/OrielFileUpload.vue: `model.value = props.multiple === true ? tokens : (tokens[0] ?? "")`.
+    // vue3/src/components/OrielFileUpload.vue: `model.value = props.multiple === true ? tokens :
+    // (tokens[0] ?? "")`.
     it('takes the token the endpoint issued for this field and refuses any other string', function (): void {
         $token = Upload::receive(UploadedFile::fake()->create('brief.pdf'), 'at')->value;
         $other = Upload::receive(UploadedFile::fake()->create('brief.pdf'), 'elsewhere')->value;
@@ -266,7 +270,8 @@ describe('FileUpload::validateUpload() checks the file against the declaration',
 });
 
 describe('phone, currency and colour derive the shape their control writes', function (): void {
-    // vue3/src/components/OrielPhone.vue: `model.value = digits === "" ? "" : `${selectedDial.value}${digits}``.
+    // vue3/src/components/OrielPhone.vue: `model.value = digits === "" ? "" :
+    // `${selectedDial.value}${digits}``.
     it('takes the canonical E.164 string the phone field writes', function (): void {
         $field = fn (): Field => Phone::make('at');
 
@@ -276,8 +281,8 @@ describe('phone, currency and colour derive the shape their control writes', fun
             ->and(accepts($field, '+64 21 123'))->toBeFalse();
     });
 
-    // vue3/src/components/OrielCurrency.vue: `model.value = value.toFixed(places.value)`, never below zero
-    // unless allowNegative() lifts the control's `valueRange`.
+    // vue3/src/components/OrielCurrency.vue: `model.value = value.toFixed(places.value)`, never
+    // below zero unless allowNegative() lifts the control's `valueRange`.
     it('takes the fixed-point amount the currency field writes', function (): void {
         $field = fn (): Field => Currency::make('at');
         $places = fn (): Field => Currency::make('at')->decimalPlaces(2);
@@ -291,8 +296,8 @@ describe('phone, currency and colour derive the shape their control writes', fun
             ->and(accepts($places, '1.234'))->toBeFalse();
     });
 
-    // vue3/src/lib/colorFormat.ts formatColor(): `#rrggbb[aa]`, `rgb(r, g, b)`, `rgba(r, g, b, a)` with
-    // the alpha rounded to three places, and `hsl(h, s%, l%)` with whole numbers.
+    // vue3/src/lib/colorFormat.ts formatColor(): `#rrggbb[aa]`, `rgb(r, g, b)`, `rgba(r, g, b, a)`
+    // with the alpha rounded to three places, and `hsl(h, s%, l%)` with whole numbers.
     it('takes the string the swatch writes in each format and refuses the others', function (Closure $field, array $written, array $refused): void {
         foreach ($written as $value) {
             expect(accepts($field, $value))->toBeTrue("{$value} should pass");
@@ -310,8 +315,8 @@ describe('phone, currency and colour derive the shape their control writes', fun
 });
 
 describe('a range slider derives its handle spacing', function (): void {
-    // vue3/src/lib/slider.ts maps minDifference to noUiSlider's margin and maxDifference to its limit;
-    // constrained handles never pass each other.
+    // vue3/src/lib/slider.ts maps minDifference to noUiSlider's margin and maxDifference to its
+    // limit; constrained handles never pass each other.
     it('takes handles the slider can place and refuses the rest, naming the bound', function (): void {
         $field = fn (): Field => Slider::make('at')->default([20, 80])->minDifference(10)->maxDifference(50);
 

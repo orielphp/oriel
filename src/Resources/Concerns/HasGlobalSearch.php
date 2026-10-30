@@ -68,8 +68,8 @@ trait HasGlobalSearch
 
     /**
      * The model's own query, limited to the keys the resource's list table selects, as in v5, so a
-     * record the list scopes out does not appear here to 404 on open. Override to widen or narrow it;
-     * the search endpoint reaches across every registered resource at once.
+     * record the list scopes out does not appear here to 404 on open. Override to widen or narrow
+     * it; the search endpoint reaches across every registered resource at once.
      *
      * @return Builder<covariant Model>
      */

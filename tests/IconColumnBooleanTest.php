@@ -73,7 +73,8 @@ it('draws nothing for boolean(false) with no icon, and the icon when there is on
     expect(iconCells(IconColumn::make('on')->boolean(false), true))->toBeNull()
         ->and(iconCells(IconColumn::make('on')->boolean(false)->icon('star'), true)['icon'])->toBe('star');
 
-    // boolean(true) still clears an icon() that came before it, which is how it re-enables the pair.
+    // boolean(true) still clears an icon() that came before it, which is how it re-enables the
+    // pair.
     expect(iconCells(IconColumn::make('on')->icon('star')->boolean(), false)['icon'])->toBe('circle-x');
 });
 

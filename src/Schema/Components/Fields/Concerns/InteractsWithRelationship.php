@@ -106,7 +106,10 @@ trait InteractsWithRelationship
         return $relation;
     }
 
-    /** The column a record is known by: a BelongsTo's owner key, a BelongsToMany's related key, else the related key. */
+    /**
+     * The column a record is known by: a BelongsTo's owner key, a BelongsToMany's related key, else
+     * the related key.
+     */
     public function keyColumn(): string
     {
         $relation = $this->getRelationship();
@@ -118,7 +121,9 @@ trait InteractsWithRelationship
         };
     }
 
-    /** Whether the value is written through the relation rather than riding the record's attributes. */
+    /**
+     * Whether the value is written through the relation rather than riding the record's attributes.
+     */
     public function savesThroughRelationship(): bool
     {
         $relation = $this->getRelationship();

@@ -32,7 +32,10 @@ trait CanBeMounted
 {
     private ?Closure $mountUsing = null;
 
-    /** What the closure returns is ignored, so one declaring a return type other than void is refused. */
+    /**
+     * What the closure returns is ignored, so one declaring a return type other than void is
+     * refused.
+     */
     public function mountUsing(?Closure $callback): static
     {
         $returns = $callback === null ? null : new ReflectionFunction($callback)->getReturnType();

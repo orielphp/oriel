@@ -231,8 +231,7 @@ final class Table extends Component implements DefersLoading
         }
 
         // Refused: grouping a columns-layout list would need a bare div inside the `role="list"`,
-        // an ARIA violation, and doing it correctly is a second rendering of the feature. Not
-        // built.
+        // an ARIA violation, and doing it correctly is a second rendering of the feature.
         if ($this->hasColumnsLayout() && $this->hasGroups()) {
             throw new InvalidArgumentException(
                 'This table declares groups() and layout columns: columns-layout mode renders a list of records rather than a table body, so there is no row to put a group header between. Drop one or the other.',
@@ -892,8 +891,9 @@ final class Table extends Component implements DefersLoading
 
     /**
      * Starts the export the named export action's submit asked for, from the reader's search,
-     * filters and sort, or from the selection for an export bulk action. A resource's and a relation
-     * manager's export routes call this; so does an application's own route for a table on its page.
+     * filters and sort, or from the selection for an export bulk action. A resource's and a
+     * relation manager's export routes call this; so does an application's own route for a table on
+     * its page.
      */
     public function export(string $action, Request $request): SymfonyResponse
     {
@@ -969,8 +969,9 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The row a key names, through the query with the reader's search and filters, as v5's
-     * resolveTableRecord() finds it; null for a records() source or a key outside the query.
+     * The row a key names, through the query with the reader's search and filters; null for a
+     * records() source or a key outside the query. v5's resolveTableRecord() applies the filters
+     * only, so a row outside the reader's search resolves there and not here.
      */
     public function findRecord(string $key, Request $request): ?Model
     {
@@ -1655,8 +1656,8 @@ final class Table extends Component implements DefersLoading
 
         $sort = $reordering ? null : $this->resolveSort($state);
 
-        // Grouping leads, so the reader's sort orders within groups. No grouping while reordering,
-        // as in v5.
+        // Grouping leads, so the reader's sort orders within groups. As in v5, no grouping while
+        // reordering.
         $grouping = $this->resolveGrouping($state);
         $this->assertGroupsSummarizable();
 
@@ -1692,8 +1693,7 @@ final class Table extends Component implements DefersLoading
             $pageOption = $this->resolvePageOption($state);
             $page = $this->resolvePage($state);
 
-            // `'all'` needs the filtered total first, handed to the paginator as `total:`, as in
-            // v5.
+            // As in v5, `'all'` counts the filtered total first, for the paginator's `total:`.
             $total = $pageOption === self::ALL_PAGES
                 ? (clone $query)->toBase()->getCountForPagination()
                 : null;
@@ -1892,8 +1892,8 @@ final class Table extends Component implements DefersLoading
     /**
      * A records() closure's page: the state is resolved and bounded as on the query path, and the
      * closure applies it. What it returns picks the pager, as in v5: LengthAwarePaginator numbered,
-     * Paginator previous/next, CursorPaginator cursor, plain rows one page. Summaries and groups were
-     * refused at build.
+     * Paginator previous/next, CursorPaginator cursor, plain rows one page. Summaries and groups
+     * were refused at build.
      *
      * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */

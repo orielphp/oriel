@@ -501,7 +501,8 @@ it('exports inside the table\'s query scope, for the reader\'s view and for a se
 
     $csvs = Export::query()->orderBy('id')->get()->map(fn (Export $export): string => xptCsv($export))->all();
 
-    // Grace sits outside the scope: the reader's view and a selection that names her both leave her out.
+    // Grace sits outside the scope: the reader's view and a selection that names her both leave her
+    // out.
     expect($csvs)->toBe(["\u{FEFF}Name\nAda\nAlan\n", "\u{FEFF}Name\nAda\nAlan\n"]);
 });
 

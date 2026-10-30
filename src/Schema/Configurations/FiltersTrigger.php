@@ -6,8 +6,9 @@ namespace Oriel\Oriel\Schema\Configurations;
 
 /**
  * The chrome of a table's filters trigger: a label and an icon, nothing else, as `ReorderTrigger`
- * and `ColumnManagerTrigger` are. Oriel's `Action` has no icon surface, so the author is handed
- * the resolved defaults and reads or replaces the two things the control honours.
+ * and `ColumnManagerTrigger` are: the renderer draws it as table chrome and reads only its label
+ * and icon. The author is handed the resolved defaults and reads or replaces the two things the
+ * control honours.
  */
 final class FiltersTrigger
 {

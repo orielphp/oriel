@@ -84,7 +84,8 @@ class EditRecord extends Page
         // rendered decides.
         $form = $resource::authorForm(Form::make($resource::routeUrl('update', ['record' => $record]))->operation(Operation::Edit)->record($record))->model($resource::getModel());
 
-        // A forged repeater claim is refused before any hook runs; the transaction rolls back a later refusal.
+        // A forged repeater claim is refused before any hook runs; the transaction rolls back a
+        // later refusal.
         $form->validateRelationshipClaims($record, $data);
 
         $record->getConnection()->transaction(static function () use ($resource, $form, $record, $data): void {

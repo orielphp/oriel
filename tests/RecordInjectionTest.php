@@ -816,8 +816,8 @@ it('404s a hidden action\'s select on the plain options route too, beside a visi
 
     $this->getJson(route('rij-row-options.options', ['field' => 'auditor', 'search' => 'a']))->assertNotFound();
     $this->getJson(route('rij-row-options.options', ['field' => 'recipient', 'search' => 'a']))->assertNotFound();
-    // A row action with a per row visibility is reached through its row: the plain route, which holds
-    // no row to ask it about, refuses its select, and the row path below answers it.
+    // A row action with a per row visibility is reached through its row: the plain route, which
+    // holds no row to ask it about, refuses its select, and the row path below answers it.
     $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'search' => 'a']))->assertNotFound();
     $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'search' => 'a', 'action' => 'rename', 'row' => RijProject::create(['name' => 'Kept', 'team' => 'a'])->getKey()]))->assertOk();
 });

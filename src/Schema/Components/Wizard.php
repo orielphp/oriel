@@ -126,7 +126,8 @@ final class Wizard extends Component
     /**
      * The strip is removed, not hidden. Each panel is labelled by its step button, which lives in
      * the strip, so the renderer swaps to an aria-label from the step's label, as in v5 (a label is
-     * always present). Visually hiding the buttons instead would leave one invisible tab stop per step.
+     * always present). Visually hiding the buttons instead would leave one invisible tab stop per
+     * step.
      */
     public function hiddenHeader(bool|Closure $condition = true): static
     {

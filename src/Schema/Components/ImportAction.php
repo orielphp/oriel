@@ -542,9 +542,9 @@ class ImportAction extends Action
     }
 
     /**
-     * Reads a CSV as v5 does: copied to a seekable stream, converted to UTF-8 from the first of v5's
-     * encodings the opening lines are valid in, split on the author's delimiter or the likeliest of
-     * v5's four, the header on its offset row.
+     * Reads a CSV as v5 does: copied to a seekable stream, converted to UTF-8 from the first of
+     * v5's encodings the opening lines are valid in, split on the author's delimiter or the
+     * likeliest of v5's four, the header on its offset row.
      *
      * @param  resource  $source
      * @return array{headers: list<string>, reader: Reader<array<mixed>>}|null
@@ -620,7 +620,10 @@ class ImportAction extends Action
         return $opened;
     }
 
-    /** What an import token is bound to: this action of this importer, so no other upload field's token passes, nor a sibling action's. */
+    /**
+     * What an import token is bound to: this action of this importer, so no other upload field's
+     * token passes, nor a sibling action's.
+     */
     private function uploadBinding(): string
     {
         $url = $this->propValue('action');
@@ -628,7 +631,9 @@ class ImportAction extends Action
         return 'oriel-import:'.$this->getImporter().':'.$this->keyValue().':'.(is_string($url) ? $url : '');
     }
 
-    /** Before serializing: a modal no page wired is drawn without the mapper, and guesses instead. */
+    /**
+     * Before serializing: a modal no page wired is drawn without the mapper, and guesses instead.
+     */
     private function composeUnwiredImportSchema(): void
     {
         if (! $this->hasProp('reactive')) {

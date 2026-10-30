@@ -7,9 +7,10 @@ namespace Oriel\Oriel\Schema\Configurations;
 /**
  * The chrome of a table's column-manager trigger: a label and an icon, nothing else.
  *
- * `Action` has no icon surface (`Action::hiddenLabel()` refuses on that ground), so the trigger
- * cannot be one. The author is handed the resolved defaults and reads or replaces the two things
- * the control honours, and nothing else can be passed.
+ * Not an `Action`, which is what v5 hands the closure: the renderer draws the trigger as table
+ * chrome and reads only its label and icon, so an action's other setters would be inert. The
+ * author is handed the resolved defaults and reads or replaces the two things the control
+ * honours, and nothing else can be passed.
  */
 final class ColumnManagerTrigger
 {

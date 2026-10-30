@@ -8,8 +8,7 @@ namespace Oriel\Oriel\Schema\Configurations;
  * The chrome of a table's reorder-mode toggle: a label and an icon per state, nothing else.
  *
  * Not an `Action`: the toggle is renderer chrome, a real `<Button>` carrying `:aria-pressed`, so
- * an action node would lose the pressed state. And Oriel's `Action` has no icon surface
- * (`Action::hiddenLabel()` refuses on that ground).
+ * an action node would lose the pressed state.
  *
  * The author is handed the resolved default and reads or replaces the two things the control
  * honours. A reorder trigger has exactly two settable properties, so the refusal of anything else

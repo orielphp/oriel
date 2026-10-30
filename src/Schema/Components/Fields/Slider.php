@@ -257,7 +257,7 @@ final class Slider extends Field
 
     /**
      * The rules for one value, in v5's order: `numeric`, padded `min:`/`max:`, then `integer` for a
-     * step of 1 or `multiple_of:` otherwise. With several handles these move to `{name}.*`, as in v5.
+     * step of 1 or `multiple_of:` otherwise. As in v5, several handles move these to `{name}.*`.
      *
      * @return list<mixed>
      */

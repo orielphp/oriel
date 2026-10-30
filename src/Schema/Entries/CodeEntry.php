@@ -112,8 +112,8 @@ final class CodeEntry extends Entry
     /**
      * The cell: the raw code beside the markup that renders it. `html` is what the reader sees;
      * `code` is what `copyable()` copies, since a reader copying a snippet wants the snippet, not
-     * the highlighter's spans. A blank state returns null so the shared placeholder path applies,
-     * as in v5.
+     * the highlighter's spans. As in v5, a blank state returns null so the shared placeholder path
+     * applies.
      *
      * @return array{code: string, html: string}|null
      */

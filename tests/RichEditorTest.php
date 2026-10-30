@@ -21,7 +21,9 @@ function richProps(RichEditor $field): array
     return Envelope::make($field)->toArray()['schema']['props'];
 }
 
-/** Rendered content as a DOM, so the hostile matrix asks about elements rather than about strings. */
+/**
+ * Rendered content as a DOM, so the hostile matrix asks about elements rather than about strings.
+ */
 function richDom(string $html): DOMDocument
 {
     $dom = new DOMDocument;

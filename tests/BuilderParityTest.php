@@ -894,7 +894,7 @@ function fixtureBuilders(): array
 
             return $field;
         },
-        // extraItemActions(): declared once and drawn in every item, beside the item's rows.
+        // v5's extraItemActions(): declared once and drawn in every item, beside the item's rows.
         'nodes/repeater-item-actions.json' => function (): Component {
             $field = Repeater::make('members')
                 ->label('Members')
@@ -1631,17 +1631,17 @@ function fixtureBuilders(): array
         'pages/view-record.json' => fn (): Envelope => viewRecordPage(),
         'nodes/table-summaries.json' => fn (): Component => summarizedProjectsTable(),
         'nodes/table-layout-columns.json' => fn (): Component => layoutColumnsInboxTable(),
-        // The responsive table: the two breakpoint keys on columns and containers, the stacking flag
-        // and the grid map. Two fixtures because they answer two questions, which columns the screen
-        // draws and how the records are arranged.
+        // The responsive table: the two breakpoint keys on columns and containers, the stacking
+        // flag and the grid map. Two fixtures because they answer two questions, which columns the
+        // screen draws and how the records are arranged.
         'nodes/table-responsive.json' => fn (): Component => responsiveMembersTable(),
         'nodes/table-content-grid.json' => fn (): Component => responsiveCardsTable(),
         'nodes/table-column-groups.json' => fn (): Component => columnGroupsOrdersTable(),
         'nodes/table-column-bags.json' => fn (): Component => columnBagsTable(),
         'nodes/table-image-bags.json' => fn (): Component => imageBagsTable(),
-        // An action group's trigger bag: the root group's button and a nested group's submenu trigger,
-        // each its own, with the actions inside carrying none.
-        // The calendar trigger's bag, beside the wrapper bag it must not merge with.
+        // An action group's trigger bag: the root group's button and a nested group's submenu
+        // trigger, each its own, with the actions inside carrying none. The calendar trigger's bag,
+        // beside the wrapper bag it must not merge with.
         'nodes/date-picker-trigger-bag.json' => fn (): Component => DatePicker::make('due')
             ->label('Due')
             ->native(false)
@@ -1714,8 +1714,8 @@ function fixtureBuilders(): array
                 ['_key' => '1', 'name' => 'Ada Lovelace', 'plan' => 'Pro'],
                 ['_key' => '2', 'name' => 'Grace Hopper', 'plan' => 'Free'],
             ]),
-        // The control's own bag on every field type v5 gives it, each beside a wrapper bag where the
-        // two must stay on separate elements.
+        // The control's own bag on every field type v5 gives it, each beside a wrapper bag where
+        // the two must stay on separate elements.
         'nodes/field-input-bags.json' => fn (): Component => Stack::make()->schema([
             TextInput::make('title')->label('Title')->extraInputAttributes(['data-testid' => 'title-control'])->extraFieldWrapperAttributes(['data-testid' => 'title-wrapper']),
             Textarea::make('notes')->label('Notes')->extraInputAttributes(['data-testid' => 'notes-control']),
@@ -2544,8 +2544,8 @@ function columnBagsTable(): Table
 }
 
 /**
- * The image bag on a column and on an entry: one bag on the <img> itself, beside the cell bag and the
- * entry wrapper bag, so a fixture shows the three are separate and carried together.
+ * The image bag on a column and on an entry: one bag on the <img> itself, beside the cell bag and
+ * the entry wrapper bag, so a fixture shows the three are separate and carried together.
  */
 function imageBagsTable(): Table
 {

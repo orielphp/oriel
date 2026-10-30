@@ -528,8 +528,8 @@ describe('optionsRelationship', function (): void {
         $table = relationshipTable(projectColumn()->optionsRelationship('project', 'name'));
         $task = FixtureTask::query()->findOrFail(1);
 
-        // SQLite compares text to an INTEGER column by type affinity, so each of these finds the row
-        // with id 2 on its own, and only the check that the record found IS the key asked for
+        // SQLite compares text to an INTEGER column by type affinity, so each of these finds the
+        // row with id 2 on its own, and only the check that the record found IS the key asked for
         // refuses them. The grouped scope is SQL structure and plays no part in it.
         foreach (['02', '+2', ' 2', '2 ', '2.0'] as $spelling) {
             expect(fn () => $table->validateEdit('project_id', $spelling, $task))->toThrow(ValidationException::class);

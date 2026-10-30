@@ -114,7 +114,10 @@ abstract class RelationManager
      */
     protected static ?string $recordTitleAttribute = null;
 
-    /** Deprecated: declare $modelLabel, which every noun the manager draws reads; this one only falls back. */
+    /**
+     * Deprecated: declare $modelLabel, which every noun the manager draws reads; this one only
+     * falls back.
+     */
     protected static ?string $recordLabel = null;
 
     /**
@@ -133,8 +136,8 @@ abstract class RelationManager
 
     /**
      * Whether the picker's options ride the attach or associate modal rather than arriving from the
-     * options route. The picker is built by the manager, which knows the relationship, the route and
-     * the scope, so the lever lives here.
+     * options route. The picker is built by the manager, which knows the relationship, the route
+     * and the scope, so the lever lives here.
      */
     protected static bool $preloadRecordSelect = false;
 
@@ -149,10 +152,11 @@ abstract class RelationManager
     /**
      * The shared read only switch. On, every write route answers 403 after the parent resolves, the
      * action factories return hidden actions and the table draws no reorder. An action the author
-     * builds by hand is refused on click, not hidden, and the export route stays open as a read. The
-     * page decides, through `getTable($parent, readOnly: true)` or `ViewRecord::relationTable()`,
-     * which only take the reorder away (the author declares no write action on that page), since the
-     * write routes are shared with the edit page and cannot tell which page asked.
+     * builds by hand is refused on click, not hidden, and the export route stays open as a read.
+     * The page decides, through `getTable($parent, readOnly: true)` or
+     * `ViewRecord::relationTable()`, which only take the reorder away (the author declares no write
+     * action on that page), since the write routes are shared with the edit page and cannot tell
+     * which page asked.
      */
     protected static bool $readOnly = false;
 
@@ -228,8 +232,8 @@ abstract class RelationManager
     }
 
     /**
-     * Runs a write with the owner readable through writeOwner(), restoring the previous scope whether
-     * the write returns or throws.
+     * Runs a write with the owner readable through writeOwner(), restoring the previous scope
+     * whether the write returns or throws.
      *
      * @template TReturn
      *
@@ -756,7 +760,10 @@ abstract class RelationManager
         PolicyCheck::authorize($ability, $record ?? static::getRelationship($parent)->getRelated()::class);
     }
 
-    /** Whether the reader may see this manager's rows at all, the answer an author hides a region on. */
+    /**
+     * Whether the reader may see this manager's rows at all, the answer an author hides a region
+     * on.
+     */
     public static function canViewAny(Model $parent): bool
     {
         return self::allowsView($parent, 'viewAny');
@@ -1018,9 +1025,9 @@ abstract class RelationManager
      * lives on a table the manager cannot see. `except` names the ones an application draws no
      * action for and leaves unbound (the names in OPTIONAL_ROUTES); a name for the other
      * relationship family is harmless. A form request is asked for only where its route binds, so
-     * an attach only manager leaves out `store` and `update` and names neither. The four soft-delete
-     * routes (restore, forceDelete, bulkRestore, bulkForceDelete) bind only where the related model
-     * uses SoftDeletes.
+     * an attach only manager leaves out `store` and `update` and names neither. The four
+     * soft-delete routes (restore, forceDelete, bulkRestore, bulkForceDelete) bind only where the
+     * related model uses SoftDeletes.
      *
      * @param  class-string<resource>  $resource
      * @param  list<string>  $except
@@ -1096,7 +1103,8 @@ abstract class RelationManager
                         ->name("{$name}.import-example")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
 
-                // Before {child}, so the literal segment is not swallowed by a child keyed "options".
+                // Before {child}, so the literal segment is not swallowed by a child keyed
+                // "options".
                 Route::get('/options/{field}', [RelationManagerController::class, 'options'])
                     ->name("{$name}.options")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
@@ -1497,7 +1505,10 @@ abstract class RelationManager
         return static::$title ?? Str::headline(static::getRelationshipName());
     }
 
-    /** The one noun every consumer of the manager's rows reads: headings, the empty state, notifications. */
+    /**
+     * The one noun every consumer of the manager's rows reads: headings, the empty state,
+     * notifications.
+     */
     public static function getModelLabel(): string
     {
         return static::$modelLabel ?? static::$recordLabel ?? self::derivedModelLabel();
@@ -1508,7 +1519,10 @@ abstract class RelationManager
         return static::$pluralModelLabel ?? Str::plural(static::getModelLabel());
     }
 
-    /** A bulk notification's title, counting in the manager's noun once it declares one and in "records" before. */
+    /**
+     * A bulk notification's title, counting in the manager's noun once it declares one and in
+     * "records" before.
+     */
     private static function bulkTitle(string $key, int $count): string
     {
         if (static::$modelLabel === null && static::$pluralModelLabel === null) {
@@ -1564,7 +1578,7 @@ abstract class RelationManager
      * the author's pivot fields, pointed at the attach route.
      *
      * The factory sits on the manager because the manager knows the relationship, the route and the
-     * picker URL. The v5 name is kept as the method name.
+     * picker URL. Named after v5's `AttachAction`.
      *
      * @param  class-string<resource>  $resource
      * @param  list<Component>  $pivotFields
@@ -1607,8 +1621,8 @@ abstract class RelationManager
 
     /**
      * A confirm, never a form. `{key}` is the row's own key, a pivot key under duplicates, so one
-     * URL shape serves both modes. The chrome is label and colour only: Oriel's Action has no icon
-     * surface.
+     * URL shape serves both modes. The chrome is label and colour only, where v5 also draws an
+     * x-mark icon.
      *
      * @param  class-string<resource>  $resource
      */
@@ -1863,8 +1877,8 @@ abstract class RelationManager
      * With duplicates they are pivot keys, and the rows are resolved through the parent's relation
      * first, then deleted by the keys that survived. `newPivotStatement()` is not parent-scoped,
      * so deleting straight off it would let a crafted pivot key reach another parent's row. v5
-     * deletes through the hydrated pivot model instead, which removes one row only when the pivot
-     * class has an incrementing key, and every duplicate otherwise.
+     * deletes through the hydrated pivot model instead, which removes one row only when that model
+     * carries its key attribute, and every duplicate otherwise.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      * @param  list<int|string>  $keys
@@ -1930,8 +1944,8 @@ abstract class RelationManager
     /**
      * The dissociate write: the foreign key back to null, over records resolved through the
      * parent's relation, so a key belonging to another parent dissociates nothing. The singular
-     * action saves the model and the bulk action runs one UPDATE; the split exists because the model
-     * save fires the events an application may listen for.
+     * action saves the model and the bulk action runs one UPDATE; the split exists because the
+     * model save fires the events an application may listen for.
      *
      * @param  HasMany<Model, Model>|MorphMany<Model, Model>  $relation
      * @param  list<int|string>  $keys

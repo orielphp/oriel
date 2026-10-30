@@ -20,7 +20,10 @@ enum ExportFormat: string
         return Action::make($this->getDownloadLabel())->url($this->getDownloadUrl($export, $authGuard))->openUrlInNewTab();
     }
 
-    /** A signed link to the download route, so a stored notification can carry it out of the session. */
+    /**
+     * A signed link to the download route, so a stored notification can carry it out of the
+     * session.
+     */
     public function getDownloadUrl(Export $export, string $authGuard): string
     {
         return URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => $authGuard, 'export' => $export->id, 'format' => $this->value], absolute: false);

@@ -19,7 +19,9 @@ trait HasCellState
 
     protected mixed $defaultState = null;
 
-    /** The state outright: a value, or a closure over `record`. The record's attribute is not read. */
+    /**
+     * The state outright: a value, or a closure over `record`. The record's attribute is not read.
+     */
     public function state(mixed $state): static
     {
         if ($state instanceof Closure) {

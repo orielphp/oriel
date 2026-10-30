@@ -73,8 +73,8 @@ final readonly class RichContentRenderer
     /**
      * A string or number renders as text, an `Htmlable` as markup (which the belts then sanitize),
      * and a Closure is called once, when its tag first appears. A tag the content carries and the
-     * map does not renders as nothing, as in v5; with no map at all, tags are left alone. A Closure map
-     * is evaluated only when the content carries a tag.
+     * map does not renders as nothing, as in v5; with no map at all, tags are left alone. A Closure
+     * map is evaluated only when the content carries a tag.
      *
      * @param  array<array-key, mixed>|Closure  $tags
      */
@@ -87,8 +87,8 @@ final readonly class RichContentRenderer
      * A palette keyed by the name the editor stores, whose values are `TextColor` objects, or a
      * colour keyed to its label. A colour span's stored name resolves against it, and with no
      * palette against the default palette, so a palette change restyles old content. A name the
-     * palette lacks is read as a colour of its own, as in v5, and one that is neither paints nothing. A
-     * Closure is evaluated only when the content carries a colour.
+     * palette lacks is read as a colour of its own, as in v5, and one that is neither paints
+     * nothing. A Closure is evaluated only when the content carries a colour.
      *
      * @param  array<array-key, mixed>|Closure|null  $colors
      */
@@ -351,7 +351,8 @@ final readonly class RichContentRenderer
         }
 
         if ($value === null || is_scalar($value) || $value instanceof Stringable) {
-            // The HTML parser would end a text node at a NUL; the replacement character keeps the rest.
+            // The HTML parser would end a text node at a NUL; the replacement character keeps the
+            // rest.
             return str_replace("\0", "\u{FFFD}", (string) $value);
         }
 

@@ -9,12 +9,12 @@ namespace Oriel\Oriel\RichContent;
  * construction guard, the display door's resolution and the attribute belt, so the three cannot
  * disagree about what survives.
  *
- * v5's `Str::sanitizeCssColor()` is the model: a hex, a bare keyword (CSS's longest is twenty letters), or a functional notation.
- * The functional form is tightened here. v5 allows anything inside the parentheses but
- * `( ) ; : " '`, which admits a brace, a backslash escape and a comment opener, and the value is
- * written into a `style` attribute where a stray one is parsed by a CSS tokenizer rather than by
- * this class. The arguments here are the characters a colour's numbers, units and separators are
- * made of, and nothing else.
+ * v5's `Str::sanitizeCssColor()` is the model: a hex, a bare keyword (CSS's longest is twenty
+ * letters), or a functional notation. The functional form is tightened here. v5 allows anything
+ * inside the parentheses but `( ) ; : " '`, which admits a brace, a backslash escape and a comment
+ * opener, and the value is written into a `style` attribute where a stray one is parsed by a CSS
+ * tokenizer rather than by this class. The arguments here are the characters a colour's numbers,
+ * units and separators are made of, and nothing else.
  */
 final class CssColor
 {

@@ -48,6 +48,8 @@ interface DefersLoading
      */
     public function withhold(): static;
 
-    /** Undoes withhold() for this response, for a node whose content a hook has just written into. */
+    /**
+     * Undoes withhold() for this response, for a node whose content a hook has just written into.
+     */
     public function release(): static;
 }

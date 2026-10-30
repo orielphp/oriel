@@ -28,7 +28,9 @@ trait CanLimitItemsLength
         return $this->itemCount('minItems');
     }
 
-    /** The bound when it was declared as a number: a closure needs form state a bare request lacks. */
+    /**
+     * The bound when it was declared as a number: a closure needs form state a bare request lacks.
+     */
     public function getDeclaredMaxItems(): ?int
     {
         $count = $this->propValue('maxItems');

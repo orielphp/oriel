@@ -485,7 +485,8 @@ it('judges a manager store\'s relationship repeater as the modal drew it, with n
 
     expect(R2Subtask::query()->where('task_id', R2Task::query()->where('name', 'Fresh')->sole()->id)->pluck('name')->all())->toBe(['Honest']);
 
-    // The update sees its child: the closure answers false, so a new row is refused or the hidden repeater left alone.
+    // The update sees its child: the closure answers false, so a new row is refused or the hidden
+    // repeater left alone.
     $response = $this->flushSession()->put(str_replace('{key}', (string) $task->id, R2DrawnSubtasksManager::getUrl(R2ProjectResource::class, 'update', $project)), ['name' => 'Renamed', 'subtasks' => [['name' => 'Kept', '__key' => $kept->id], ['name' => 'New']]]);
 
     $flag === 'addable'

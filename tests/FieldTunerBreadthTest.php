@@ -24,7 +24,10 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 // TextColumnEntryParityTest. A tuner added to one consumer and not the others fails here
 // without anyone extending a fixture.
 
-/** Every class v5 gives the capability to, so the two sets are compared rather than asserted separately. */
+/**
+ * Every class v5 gives the capability to, so the two sets are compared rather than asserted
+ * separately.
+ */
 $affixConsumers = [TextInput::class, TagsInput::class, Select::class, DatePicker::class, DateTimePicker::class, TimePicker::class, ColorPicker::class, TextEntry::class];
 
 $lengthConsumers = [TextInput::class, Textarea::class, MarkdownEditor::class, RichEditor::class];

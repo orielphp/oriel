@@ -83,7 +83,10 @@ class CpTag extends Model
     public $timestamps = false;
 }
 
-/** Mass assignment guarded the way an application model usually is, so an unknown attribute is dropped, not an error. */
+/**
+ * Mass assignment guarded the way an application model usually is, so an unknown attribute is
+ * dropped, not an error.
+ */
 class CpFillableTag extends Model
 {
     protected $table = 'cp_tags';

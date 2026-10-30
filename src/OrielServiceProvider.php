@@ -70,8 +70,8 @@ class OrielServiceProvider extends PackageServiceProvider
     /**
      * Wires the configuration registry: `configureUsing()` before boot lands on the singleton, and
      * from `booted()` on each lifecycle works on a scoped clone of it. It is not re-resolved on
-     * Octane's `RequestReceived`, because the container remembers the resolution past Octane's scope
-     * reset and the next lookup clones afresh.
+     * Octane's `RequestReceived`, because the container remembers the resolution past Octane's
+     * scope reset and the next lookup clones afresh.
      */
     private function registerComponentConfiguration(): void
     {
@@ -97,9 +97,9 @@ class OrielServiceProvider extends PackageServiceProvider
     /**
      * Shares the flashed side channels and the host chrome strings to Inertia when the application
      * uses it: notifications, effects, created and updated options, and the localized chrome of the
-     * modal host, toasts, deferred regions and non-visit failures. A no-op without Inertia. The prop
-     * is one merged bag; add new channels here, since a second share() call would replace this one
-     * by key.
+     * modal host, toasts, deferred regions and non-visit failures. A no-op without Inertia. The
+     * prop is one merged bag; add new channels here, since a second share() call would replace this
+     * one by key.
      *
      * The bag is wrapped in Inertia::always() because a partial reload filters shared props like
      * page props: on an only:['envelope'] visit the bag would be dropped while the flash aged out,

@@ -110,8 +110,8 @@ class Summarizer
 
     /**
      * Formats the value through Number::format, as in v5. Every argument may be a Closure, resolved
-     * when the summary is formatted; a summary has no record, so a closure asking for one is refused by
-     * the evaluator.
+     * when the summary is formatted; a summary has no record, so a closure asking for one is
+     * refused by the evaluator.
      */
     public function numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null): static
     {

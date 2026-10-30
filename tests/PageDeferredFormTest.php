@@ -181,8 +181,8 @@ it('accepts every layout that defers outside a form inside one too', function ()
     expect($form->toNode()['children'])->toHaveCount(2);
 });
 
-// A wizard step defers as a tab does: it keeps its label, its key and its slots and sends its fields
-// when the renderer names it.
+// A wizard step defers as a tab does: it keeps its label, its key and its slots and sends its
+// fields when the renderer names it.
 function dfmWizardForm(): Form
 {
     return Form::make('/orders')->schema([

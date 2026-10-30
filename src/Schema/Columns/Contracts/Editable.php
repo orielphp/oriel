@@ -23,7 +23,9 @@ interface Editable
      */
     public function isDisabled(): bool;
 
-    /** Whether writes to this row's cell are refused, per row when the condition reads the record. */
+    /**
+     * Whether writes to this row's cell are refused, per row when the condition reads the record.
+     */
     public function isDisabledFor(mixed $record): bool;
 
     /**

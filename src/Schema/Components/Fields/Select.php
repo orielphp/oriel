@@ -513,10 +513,11 @@ final class Select extends Field implements CanSaveThroughRelationship
      * Options from an Eloquent relation, modifyQueryUsing applied and capped at optionsLimit, the
      * value filled from the relation and saved back through it, and every value validated against
      * the same query. The name defaults to the field's; the title attribute may be omitted when
-     * getOptionLabelFromRecordUsing() labels the record. `ignoreRecord` leaves the form's own record
-     * out, for a relation to its own model. Needs model context: Form::model() on a page (Resource
-     * pages call it), or the owning table's model for action-schema fields. Searchable on a resource
-     * schema, the resource options route serves the search and the field serializes its optionsUrl.
+     * getOptionLabelFromRecordUsing() labels the record. `ignoreRecord` leaves the form's own
+     * record out, for a relation to its own model. Needs model context: Form::model() on a page
+     * (Resource pages call it), or the owning table's model for action-schema fields. Searchable on
+     * a resource schema, the resource options route serves the search and the field serializes its
+     * optionsUrl.
      */
     public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null, bool $ignoreRecord = false): static
     {
@@ -530,7 +531,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
-    /** v5's names; each resolves into the translations bag over the localized default. */
+    /** These four resolve into the translations bag over the localized default. */
     public function searchPrompt(string|Closure $message): static
     {
         $this->searchPrompt = $message;
@@ -723,7 +724,8 @@ final class Select extends Field implements CanSaveThroughRelationship
 
         $misshapen = is_array($props['default']) !== $multiple;
 
-        // A filled value is the client's (or a record's), not the author's declaration: a 422, not a 500.
+        // A filled value is the client's (or a record's), not the author's declaration: a 422, not
+        // a 500.
         if ($misshapen && $this->defaultFilled) {
             throw ValidationException::withMessages([$this->fieldName() => sprintf('The %s field takes %s.', $this->fieldName(), $multiple ? 'a list of values' : 'one value')]);
         }

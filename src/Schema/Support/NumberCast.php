@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Support;
 
 /**
- * v5's number casts: intval() for an integer, floatval() otherwise, numbers only. A number too large
- * to represent is left as written, for the rules to judge, rather than becoming infinity.
+ * v5's number casts: intval() for an integer, floatval() otherwise, numbers only. A number too
+ * large to represent is left as written, for the rules to judge, rather than becoming infinity.
  */
 final class NumberCast
 {

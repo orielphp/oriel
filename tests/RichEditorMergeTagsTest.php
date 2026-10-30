@@ -272,7 +272,8 @@ it('re-signs the editor default, unsanitized, so the edit surface shows the stor
 
 it('stores an attachment by its content with the sniffed type, and answers a URL and a decodable id', function () {
     signedTestUrls('local');
-    // A real upload, not UploadedFile::fake(), whose type is read off the name rather than the bytes.
+    // A real upload, not UploadedFile::fake(), whose type is read off the name rather than the
+    // bytes.
     $path = tempnam(sys_get_temp_dir(), 'oriel');
     file_put_contents($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
     $png = new UploadedFile($path, 'shot.html', null, null, true);

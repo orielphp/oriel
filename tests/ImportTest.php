@@ -914,7 +914,8 @@ it('runs the importer\'s hooks, skips a row it resolves to nothing, and fails on
         'The email column was not mapped to a column in the file, but it is required for creating new records.',
         'The email column was not mapped to a column in the file, but it is required for creating new records.',
     ])
-        // A blank score is ignored, so Grace keeps hers; the skipped row counts as imported, as in v5.
+        // A blank score is ignored, so Grace keeps hers; as in v5, the skipped row counts as
+        // imported.
         ->and(ImpMember::query()->where('name', 'Grace')->value('score'))->toEqual(7)
         ->and($import->successful_rows)->toBe(2)
         ->and(ImpHookImporter::$calls)->toBe(['beforeValidate:csv', 'afterSaveImpAudits', 'afterUpdate']);

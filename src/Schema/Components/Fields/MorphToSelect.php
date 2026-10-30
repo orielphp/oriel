@@ -37,8 +37,8 @@ use Oriel\Oriel\Schema\Support\OptionSearch;
  * (Select::modifyWhenResolvedUsing()). A type's forceSearchCaseInsensitive() reaches its built-in
  * search through OptionSearch.
  *
- * Refused: `preload()`, `native()` (the renderer derives its presentation), `allowHtml()` (markup is
- * never passed through) and `searchingMessage()` (no Oriel equivalent).
+ * Refused: `preload()`, `native()` (the renderer derives its presentation), `allowHtml()` (markup
+ * is never passed through) and `searchingMessage()` (no Oriel equivalent).
  */
 final class MorphToSelect extends Component
 {

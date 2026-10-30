@@ -320,8 +320,8 @@ trait HasSavedViews
 
     /**
      * The renderer's reading of a stored order: a column the order leaves out is seated after the
-     * last present member of its own group, so a short order keeps its groups, and any other goes to
-     * the tail in declaration order.
+     * last present member of its own group, so a short order keeps its groups, and any other goes
+     * to the tail in declaration order.
      *
      * @param  list<string>  $order
      * @param  list<string>  $declared

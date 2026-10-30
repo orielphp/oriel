@@ -114,7 +114,10 @@ abstract class Page
 
     public const string COLUMNS_REGION = self::OPTIONS_REGION;
 
-    /** Route parameter names no page URI is likely to hold: the page's own parameters sit beside them. */
+    /**
+     * Route parameter names no page URI is likely to hold: the page's own parameters sit beside
+     * them.
+     */
     private const string OPTIONS_FIELD = 'orielField';
 
     private const string OPTIONS_REGION = 'orielRegion';

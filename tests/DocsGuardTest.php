@@ -76,11 +76,11 @@ it('cites no lettered cluster of the consumer audit, since its ledger has none',
 });
 
 /**
- * A commit cited in backticks in docs/ or CLAUDE.md must be one the current history holds, so a history
- * rewrite cannot strand a citation unnoticed. A token of another repository is listed under that
- * repository's label, and a sibling's are checked against its main wherever the sibling is checked
- * out beside this one (CI checks this repository out alone). All-digit tokens are CI run ids.
- * Needs the full history, so CI checks out with fetch-depth 0.
+ * A commit cited in backticks in docs/ or CLAUDE.md must be one the current history holds, so a
+ * history rewrite cannot strand a citation unnoticed. A token of another repository is listed under
+ * that repository's label, and a sibling's are checked against its main wherever the sibling is
+ * checked out beside this one (CI checks this repository out alone). All-digit tokens are CI run
+ * ids. Needs the full history, so CI checks out with fetch-depth 0.
  */
 it('cites only commits the current history holds, or a listed commit of another repository', function (): void {
     $root = dirname(__DIR__);

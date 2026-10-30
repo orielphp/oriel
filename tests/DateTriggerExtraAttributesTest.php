@@ -6,9 +6,9 @@ use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 
-// `extraTriggerAttributes()`, v5's bag for the button that opens the calendar. A native picker draws
-// no such button, so the bag would reach nothing and is refused there. A time-only picker has no
-// popover at all, so it has no setter.
+// `extraTriggerAttributes()`, v5's bag for the button that opens the calendar. A native picker
+// draws no such button, so the bag would reach nothing and is refused there. A time-only picker has
+// no popover at all, so it has no setter.
 
 function triggerProps(DatePicker|DateTimePicker $field): array
 {
@@ -59,7 +59,8 @@ it('refuses the bag on a native picker, which draws no trigger, and builds the s
         ->and(fn () => DateTimePicker::make('due')->native()->extraTriggerAttributes(['data-a' => '1'])->toNode())
         ->toThrow(InvalidArgumentException::class, 'native');
 
-    // POSITIVE CONTROL: the same native fields without a bag build, and a calendar one with it does too.
+    // POSITIVE CONTROL: the same native fields without a bag build, and a calendar one with it does
+    // too.
     expect(DatePicker::make('due')->toNode()['type'])->toBe('date-picker')
         ->and(DatePicker::make('due')->native(false)->extraTriggerAttributes(['data-a' => '1'])->toNode()['type'])->toBe('date-picker');
 });

@@ -174,7 +174,7 @@ final class RichEditor extends TextField
         return TextColor::normalize($colors, sprintf('rich editor "%s"', $this->stateKey()));
     }
 
-    /** v5's name: a colour picker beside the palette, whose pick is stored as its own value. */
+    /** A colour picker beside the palette, whose pick is stored as its own value. */
     public function customTextColors(bool|Closure $condition = true): static
     {
         $this->customTextColors = $condition;
@@ -187,9 +187,7 @@ final class RichEditor extends TextField
         return (bool) $this->evaluate($this->customTextColors);
     }
 
-    /**
-     * v5's name: drag handles on the selected image, and a width field for those who cannot drag.
-     */
+    /** Drag handles on the selected image, and a width field for those who cannot drag. */
     public function resizableImages(bool|Closure $condition = true): static
     {
         $this->resizableImages = $condition;
@@ -219,7 +217,7 @@ final class RichEditor extends TextField
         return (bool) $this->evaluate($this->editableImageAlt);
     }
 
-    /** v5's name: the toolbar stays in view while a long document scrolls beneath it. */
+    /** The toolbar stays in view while a long document scrolls beneath it. */
     public function stickyToolbar(bool|Closure $condition = true): static
     {
         $this->stickyToolbar = $condition;
@@ -232,7 +230,7 @@ final class RichEditor extends TextField
         return (bool) $this->evaluate($this->stickyToolbar);
     }
 
-    /** v5's name: the docked panels stay in view too. */
+    /** The docked panels stay in view too. */
     public function stickyPanels(bool|Closure $condition = true): static
     {
         $this->stickyPanels = $condition;
@@ -246,7 +244,7 @@ final class RichEditor extends TextField
     }
 
     /**
-     * v5's name: the distance from the top of the scroll viewport the sticky toolbar holds, for a
+     * The distance from the top of the scroll viewport the sticky toolbar holds, for a
      * page with its own fixed header. A length (`4rem`, `64px`) or a bare custom property
      * (`var(--topbar-height)`); anything else is refused, because the value reaches a style.
      */
@@ -272,7 +270,7 @@ final class RichEditor extends TextField
         return $offset;
     }
 
-    /** v5's name. Only `mergeTags` exists here, since custom blocks are refused. */
+    /** Only `mergeTags` exists here, since custom blocks are refused. */
     public function activePanel(string|Closure|null $panel): static
     {
         $this->activePanel = $panel;
@@ -301,7 +299,7 @@ final class RichEditor extends TextField
         return is_string($message) ? $message : $this->chrome('forms.rich_noMergeTagSearchResults');
     }
 
-    /** v5's name: the line shown while an attachment uploads. */
+    /** The line shown while an attachment uploads. */
     public function uploadingFileMessage(string|Closure|null $message): static
     {
         $this->uploadingFileMessage = $message;
@@ -513,7 +511,9 @@ final class RichEditor extends TextField
         return $labels;
     }
 
-    /** A private attachment's stored URL has expired by the next visit, so each fill re-signs it. */
+    /**
+     * A private attachment's stored URL has expired by the next visit, so each fill re-signs it.
+     */
     private function withFreshAttachmentUrls(string $html): string
     {
         $callback = $this->getFileAttachmentUrlUsing;

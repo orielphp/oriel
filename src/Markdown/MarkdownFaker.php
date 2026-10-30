@@ -296,15 +296,17 @@ final class MarkdownFaker extends ContentFaker
         return $markdown === '' ? $this->hostileCatalogue() : $markdown."\n\n".$this->hostileCatalogue();
     }
 
-    /** The display door: `MarkdownRenderer`, parser escaping and the sanitizer belt both included. */
+    /**
+     * The display door: `MarkdownRenderer`, parser escaping and the sanitizer belt both included.
+     */
     public function toRenderedHtml(): string
     {
         return ($this->renderer ?? new MarkdownRenderer)->render($this->toString());
     }
 
     /**
-     * Markdown's own hostile shapes: a raw HTML block, raw inline HTML, and a `javascript:` link and
-     * image target.
+     * Markdown's own hostile shapes: a raw HTML block, raw inline HTML, and a `javascript:` link
+     * and image target.
      */
     private function hostileCatalogue(): string
     {
