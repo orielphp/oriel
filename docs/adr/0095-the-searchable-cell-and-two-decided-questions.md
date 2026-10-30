@@ -39,7 +39,7 @@ The `Filter chrome and indicators` row keeps its `partial` and this member stops
 
 ## D1. The searchable cell, and the fact that sized it
 
-**`SelectColumn`'s searchable family ships**, at the M the gap read carried, and the load-bearing fact held: `Table::editOptions()` already applied the search filter server-side (`HasEditableColumns.php:266`, the `$search === ''` early return with a case-insensitive `str_contains` over the label beneath it), so the backend half was largely built and the remainder was ONE combobox-in-a-cell surface rather than six levers.
+**`SelectColumn`'s searchable family ships**, at the M the gap read carried, and the load-bearing fact held: `Table::editOptions()` already applied the search filter server-side (`src/Schema/Components/Table/Concerns/HasEditableColumns.php:266@f66d7a4565`, the `$search === ''` early return with a case-insensitive `str_contains` over the label beneath it), so the backend half was largely built and the remainder was ONE combobox-in-a-cell surface rather than six levers.
 
 `searchableOptions()` carries v5's own name, including the `Options` suffix, for the reason v5 gives it one: a Column already has `searchable()`, which puts the column into the table's own search, and the two would collide on one class.
 

@@ -63,7 +63,7 @@ Three of the four members are label replacements over node-owned translatable de
 
 **`filtersResetActionPosition()` is excluded by name, and it is a DECIDE rather than chrome.** It is not inert in v5 — five call sites read it — but Oriel draws the reset only at v5's `Footer` while v5's DEFAULT is `Header`, so the port is not a setter: it is a header action slot, and then a choice between adopting v5's default (breaking, moving the control on every filtered table) or recording a default divergence. Same shape as the ADR-0055 D3 rename decision.
 
-**The indicator family carries at S-M**, down from the map's implied M-and-a-new-channel. Measured, it needs one optional ARRAY on a per-filter wire object that `Table.php:311-336` already assembles and conditionally extends twice (`value`, `selectedOptions`) — a new prop on a built channel, not a new channel. The colour rides the shipped badge map. `removeField()` is the cheapest member rather than the dearest: per-part client removal ships twice already (by member, by tree index) and the URL writer needs no change.
+**The indicator family carries at S-M**, down from the map's implied M-and-a-new-channel. Measured, it needs one optional ARRAY on a per-filter wire object that `src/Schema/Components/Table.php:311-336@1cf92b791e` already assembles and conditionally extends twice (`value`, `selectedOptions`) — a new prop on a built channel, not a new channel. The colour rides the shipped badge map. `removeField()` is the cheapest member rather than the dearest: per-part client removal ships twice already (by member, by tree index) and the URL writer needs no change.
 
 **One attribution is corrected.** The parity row credits ADR-0012's amendment with the per-value chip divergence. ADR-0012 A2 records "one chip per active filter" and never contemplates a multi-value filter; the divergence is ADR-0030's, and the renderer already cites it correctly.
 
@@ -144,7 +144,7 @@ The demo converts the tasks relation manager's `done` column, which is what a ch
 | Wizard step hidden label | — (new row) | **`full`** | `Step::hiddenLabel()` |
 | SelectColumn (editable select) | `partial` | `partial` | CARRIED WHOLE, named below |
 
-**`SelectColumn`'s searchable family is carried, not entered**, and its ground is re-stated rather than inherited: the load-bearing fact is that `Table::editOptions()` already applies the search filter server-side (`HasEditableColumns.php:266`), so the backend half is largely shipped and the remainder is one combobox-in-a-cell surface. It is the largest single member left in cluster F and it wants its own sitting.
+**`SelectColumn`'s searchable family is carried, not entered**, and its ground is re-stated rather than inherited: the load-bearing fact is that `Table::editOptions()` already applies the search filter server-side (`src/Schema/Components/Table/Concerns/HasEditableColumns.php:266@1cf92b791e`), so the backend half is largely shipped and the remainder is one combobox-in-a-cell surface. It is the largest single member left in cluster F and it wants its own sitting.
 
 ## Sizes, moved and held
 

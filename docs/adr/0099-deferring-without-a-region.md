@@ -93,12 +93,12 @@ A read-only adversarial pass attacked fourteen premises: 8 held, 6 were partly w
   - an applied lazy filter's selected labels (`:287`);
   - the query builder's picker options (`RelationshipConstraint.php:239`);
   - a preloaded Select inside an action's inline schema (`Select.php:659`).
-- **`searchedAndFilteredQuery()` is skipped outright**, because it runs the author's own search and filter closures (`Table.php:1016-1018`).
+- **`searchedAndFilteredQuery()` is skipped outright**, because it runs the author's own search and filter closures (`src/Schema/Components/Table.php:1016-1018@051411c946`).
 - **The region guard's stated job is anti-drift, not uniqueness** (ADR-0039 R2, `docs/adr/0039-per-region-partial-reloads.md:64`; `src/Page.php:469-473`). And it misses a real collision; see "Found and filed" item 1.
 - **`<Deferred>` tests only presence** (`vue3:862-872`). The fetch is `loadDeferredProps()`, driven by `page.deferredProps`, which only a server `DeferProp` creates.
-- **Absent pagination already has a meaning.** It means `paginated(false)` today, because the block is emitted only when non-null (`Table.php:533-534`), and the selection total falls back to `rows?.length` (`composables/orielSelection.ts:164`). A withheld table would read "All 0 selected", so the total is gated while withheld.
-- **`records()` tables gain nothing.** Their data is the author's own code in `content()` (`Concerns/HasQuery.php:52-58`), so deferring one withholds no work. It is refused.
-- **"deferred" is already taken twice** on this node, by `columnManager.deferred` (`OrielTable.vue:203`) and by deferred filters (`Table.php:365-369`), so the wire name is something else.
+- **Absent pagination already has a meaning.** It means `paginated(false)` today, because the block is emitted only when non-null (`src/Schema/Components/Table.php:533-534@051411c946`), and the selection total falls back to `rows?.length` (`composables/orielSelection.ts:164`). A withheld table would read "All 0 selected", so the total is gated while withheld.
+- **`records()` tables gain nothing.** Their data is the author's own code in `content()` (`src/Schema/Components/Table/Concerns/HasQuery.php:52-58@051411c946`), so deferring one withholds no work. It is refused.
+- **"deferred" is already taken twice** on this node, by `columnManager.deferred` (`OrielTable.vue:203`) and by deferred filters (`src/Schema/Components/Table.php:365-369@051411c946`), so the wire name is something else.
 
 ## The decisions
 
@@ -119,12 +119,12 @@ Four rounds, where the round plan opened with two. The D2 verdict opened the oth
 
 1. **`Table::deferLoading(bool|Closure $condition = true)`**, v5's name. It is refused on a `records()` table and inside a deferred region, where it would be redundant. The doctrine reason is the same for both: an accepted setting that does nothing is an inert control.
 2. **`deferLoading()` on the display containers outside a form**: Section, Fieldset, Grid, Flex and a Tabs tab, which are the Oriel counterparts of v5's layouts that take a child schema. It is refused anywhere inside a `Form`, with the reason from D2b.
-3. **Keys.** A table keys on its `id` (`Table::make(?string $id)`, `Table.php:120`) and a container on its `key()` (`src/Schema/Component.php:180`). A deferred node with no key, or two sharing one, are refused at serialization, which is v5's own `LogicException` rule.
+3. **Keys.** A table keys on its `id` (`Table::make(?string $id)`, `src/Schema/Components/Table.php:120@051411c946`) and a container on its `key()` (`src/Schema/Component.php:180`). A deferred node with no key, or two sharing one, are refused at serialization, which is v5's own `LogicException` rule.
 4. **A request-aware pass in `Page`**, modelled on `prepareReactiveForms()` (`src/Page.php:187-248`), run from `envelope()` (`:159`) and `regionNodes()` (`:454`). On a full response every deferred node withholds. On a partial, a deferred node fills only when its key is in the loaded set. The partial test copies `PropsResolver.php:146` exactly, through `Header::PARTIAL_COMPONENT` (`Support/Header.php:35`). With no request, which is `envelope()` called directly, nothing withholds; that early return is the existing one at `:196-200`, and it leaves every parity test and fixture as it is.
 5. **A withheld table** emits its chrome and its request state (sort, search, filters, column searches, group). It withholds rows, pagination, groups and summaries, and skips `searchedAndFilteredQuery()`. `reconciledSelection` stays OUTSIDE the withheld set, because a session flash lasts exactly one request (`Illuminate/Session/Store.php:181-183,233-240`) and the follow-up would lose it.
 6. **A withheld container** emits itself, meaning its heading, description and chrome, and withholds its children and slots.
 7. **The wire.** One prop on a withheld node, named at the build; it carries the trigger for a container. The protocol schema moves zero bytes, since node props are open (`protocol/oriel-protocol.schema.json:37-41`) and two shipped table fixtures already carry no `rows`. One node fixture pins each withheld shape.
-   **The forward-compatibility cost is recorded rather than hidden.** A renderer that ignores the prop renders a withheld table's EMPTY STATE (`OrielTable.vue:339`, `displayRows = props.rows ?? []`, with `emptyStateHeading` always sent, `Table.php:543`). ADR-0002's ignore-unknown tolerance was written for props that add, not for a prop that says the others are incomplete. It is accepted before 1.0, with one first-party renderer.
+   **The forward-compatibility cost is recorded rather than hidden.** A renderer that ignores the prop renders a withheld table's EMPTY STATE (`OrielTable.vue:339`, `displayRows = props.rows ?? []`, with `emptyStateHeading` always sent, `src/Schema/Components/Table.php:543@051411c946`). ADR-0002's ignore-unknown tolerance was written for props that add, not for a prop that says the others are incomplete. It is accepted before 1.0, with one first-party renderer.
 8. **The loaded-set header**, named at the build. It travels client to server only and is read in `Page` only.
 
 **Renderer.**
