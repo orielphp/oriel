@@ -10,17 +10,11 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /**
- * The shared field frame's server half: the ten extra-content positions a field offers, the eight
- * an entry offers, and the hint family.
- *
- * The frame itself is renderer-side, so these assert the wire. What a server test can hold that a
- * renderer test cannot is the minimisation (a field declaring none of this emits none of it) and
- * the asymmetry between a field's ten positions and an entry's eight, which is v5's own and why
- * the positions are split across two traits.
+ * The frame itself is renderer-side, so these assert the wire. What a server test can hold that
+ * a renderer test cannot is the minimisation (a field declaring none of this emits none of it)
+ * and the asymmetry between a field's ten positions and an entry's eight, which is v5's own and
+ * why the positions are split across two traits.
  */
-
-// --- The positions ---------------------------------------------------------
-
 it('emits a declared position as a named slot carrying whole nodes', function () {
     $node = TextInput::make('vat')->afterLabel([Badge::make('EU only')])->toNode();
 
@@ -29,10 +23,9 @@ it('emits a declared position as a named slot carrying whole nodes', function ()
 });
 
 it('offers a field all ten of v5 positions, under v5 own names', function () {
-    // v5 declares ten position constants on Field.php:47-65 at v5.8.1. The
-    // point of asserting all ten in one place is that a trait split across two
-    // files could silently drop one, and a per-position test would not notice
-    // which of the ten was missing.
+    // v5 declares ten position constants. The point of asserting all ten in one place is that a
+    // trait split across two files could silently drop one, and a per-position test would not
+    // notice which of the ten was missing.
     $field = TextInput::make('vat')
         ->aboveLabel([Text::make('above-label')])
         ->belowLabel([Text::make('below-label')])
@@ -57,9 +50,9 @@ it('offers a field all ten of v5 positions, under v5 own names', function () {
 });
 
 it('offers an entry the same eight and NOT the two error-message positions', function () {
-    // The asymmetry is v5's own (Entry.php:40-54 declares eight) and it is a
-    // capability question rather than an oversight: an entry displays a
-    // resolved value and has no error message for content to sit around.
+    // The asymmetry is v5's own (it declares eight) and it is a capability question rather than an
+    // oversight: an entry displays a resolved value and has no error message for content to sit
+    // around.
     $entry = TextEntry::make('vat')
         ->aboveLabel([Text::make('above-label')])
         ->belowLabel([Text::make('below-label')])
@@ -87,8 +80,6 @@ it('emits no slots key at all for a field declaring no extra content', function 
     // The minimisation that keeps ten setters from costing every existing field a byte.
     expect(TextInput::make('vat')->label('VAT')->toNode())->not->toHaveKey('slots');
 });
-
-// --- The hint family -------------------------------------------------------
 
 it('carries the hint as props rather than as composed child nodes', function () {
     // A deliberate divergence: v5's setUpHint() pushes Text and Icon components into its own
@@ -139,13 +130,10 @@ it('gives every field type the hint family, not only the text input', function (
         ->and($node['props']['hintIconTooltip'])->toBe('Why we ask');
 });
 
-// --- Slot naming -----------------------------------------------------------
-
 it('names every position in the kebab-case the protocol schema constrains', function () {
-    // Component::slot() refuses anything else, so this is really asserting that
-    // the ten camelCase METHOD names (which follow v5, per standing rule 1) map
-    // to the ten kebab-case WIRE names the protocol requires, without either
-    // vocabulary leaking into the other.
+    // Component::slot() refuses anything else, so this is really asserting that the ten camelCase
+    // METHOD names (which follow v5) map to the ten kebab-case WIRE names the protocol requires,
+    // without either vocabulary leaking into the other.
     $slots = TextInput::make('vat')
         ->aboveErrorMessage([Text::make('x')])
         ->belowErrorMessage([Text::make('y')])

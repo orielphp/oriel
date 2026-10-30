@@ -21,12 +21,8 @@ use Oriel\Oriel\Search\OrielSearch;
 use Oriel\Oriel\Search\SearchRegistry;
 
 /**
- * Actions on a global search result.
- *
- * The descriptor is verified against Filament v5.8.1's own surface: the static that produces them
- * (`packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php:67-70`) and the link view
- * every returned Action is forced into
- * (`packages/support/resources/views/components/link.blade.php`, 22 props).
+ * The descriptor mirrors v5's own surface: the static that produces the actions and the link
+ * view every returned Action is forced into (22 props).
  */
 class GsaThing extends Model
 {
@@ -107,8 +103,6 @@ afterEach(function () {
     Schema::dropIfExists('gsa_things');
 });
 
-// --- The endpoint's payload ---------------------------------------------
-
 it('omits the actions key entirely for a resource that declares none', function () {
     config()->set('oriel.search.resources', [GsaPlainResource::class]);
 
@@ -136,8 +130,6 @@ it('serializes the declared actions per result, keyed on that result\'s own reco
         'color' => 'danger',
     ]);
 });
-
-// --- The descriptor -----------------------------------------------------
 
 it('accepts v5\'s fifth size step on all three action props, by case and by string', function () {
     // `TextSize` has four cases, and v5 types these three props on the five-case `Size`. Both
@@ -276,8 +268,6 @@ it('writes urlInNewTab, which is the key Action writes, not its authoring name',
 
     expect($keys)->toContain('urlInNewTab')->not->toContain('openUrlInNewTab');
 });
-
-// --- The guards ---------------------------------------------------------
 
 it('refuses an action that would both navigate and mutate, whichever order it is declared in', function () {
     expect(fn () => GlobalSearchResultAction::make('Edit')->url('/x')->action('/y'))

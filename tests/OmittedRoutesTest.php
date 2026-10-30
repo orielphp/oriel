@@ -17,9 +17,9 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
- * routes() takes an except list for the mutation routes an application draws no action for, so no
- * URL answers for an action that was never offered (audit M6). The default binds every route, as it
- * always did, and each omission sits beside the routes that stay bound.
+ * routes() takes an except list for the mutation routes an application draws no action for, so
+ * no URL answers for an action that was never offered. The default binds every route, and each
+ * omission sits beside the routes that stay bound.
  */
 class OrProject extends Model
 {

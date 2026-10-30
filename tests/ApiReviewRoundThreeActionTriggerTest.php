@@ -11,11 +11,6 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Enums\Size;
 
-/*
- * D33 of the 2026-10-20 API review round 3: icon(), iconPosition(), iconButton(), tooltip() and
- * size() on an action and on an action group's trigger.
- */
-
 /** @return array<string, mixed> */
 function r3tProps(Action|ActionGroup $component): array
 {

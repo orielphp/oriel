@@ -11,11 +11,6 @@ use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
 
-/*
- * Tabs, flex, the order and start vocabulary, and the section's persisted collapse with its named
- * regions.
- */
-
 it('emits a tabs node with tab children keyed from their labels', function () {
     $node = Tabs::make('Account settings')
         ->tabs([
@@ -334,8 +329,8 @@ it('resolves a closure sticky at serialization', function () {
 
 it('has no fullWidth to call on a flex, because growing is already the default', function () {
     // A plain Flex has no fullWidth(): its children already grow (CanGrow), so the setter would
-    // re-spell a per-child concern at the wrong scope and the opposite polarity. Actions, the
-    // Flex whose children default to grow(false), owns fullWidth() (ADR-0146 D26).
+    // re-spell a per-child concern at the wrong scope and the opposite polarity. Actions, the Flex
+    // whose children default to grow(false), owns fullWidth().
     expect(method_exists(Flex::class, 'fullWidth'))->toBeFalse()
         // POSITIVE CONTROL: the concern that covers it IS reachable from a
         // child, so this is a deliberate absence rather than a missing feature.

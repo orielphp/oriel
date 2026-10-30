@@ -11,8 +11,9 @@ use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 
 /**
  * `MarkdownFaker`: a near-verbatim port of v5's, since every concept it generates is plain
- * CommonMark/GFM, which `MarkdownRenderer` already renders. `toRenderedHtml()` is new against v5:
- * it exists so hostile mode (D1, Oriel's own addition) can prove the belt strips what it generates.
+ * CommonMark/GFM, which `MarkdownRenderer` already renders. `toRenderedHtml()` is new against
+ * v5: it exists so hostile mode, Oriel's own addition, can prove the belt strips what it
+ * generates.
  */
 it('generates a heading with the right number of leading #s at every level, 1 through 6', function (int $level) {
     $markdown = (new MarkdownFaker(Factory::create()))->heading($level)->toString();
@@ -96,10 +97,6 @@ it('generates an image, escaping markdown-significant characters in the alt text
     expect($markdown)->toBe('![A \\[bracket\\]](<https://example.com/a.png>)');
 });
 
-// ---------------------------------------------------------------------------
-// Article assembly
-// ---------------------------------------------------------------------------
-
 it('builds an article as a plain paragraph introduction plus headed sections', function () {
     $markdown = (new MarkdownFaker(Factory::create()))->article(depth: 2)->toString();
 
@@ -110,10 +107,6 @@ it('rejects an article depth outside 1 to 5', function () {
     expect(fn () => (new MarkdownFaker(Factory::create()))->article(depth: 0))->toThrow(InvalidArgumentException::class)
         ->and(fn () => (new MarkdownFaker(Factory::create()))->article(depth: 6))->toThrow(InvalidArgumentException::class);
 });
-
-// ---------------------------------------------------------------------------
-// Rendering, seeding, extension, and the field accepted for API symmetry
-// ---------------------------------------------------------------------------
 
 it('renders through MarkdownRenderer, and accepts an overridden one via renderUsing()', function () {
     $faker = (new MarkdownFaker(Factory::create()))->paragraphs(1);
@@ -148,10 +141,6 @@ it('is macroable', function () {
 
     expect(class_uses_recursive(MarkdownFaker::class))->toContain(Macroable::class);
 });
-
-// ---------------------------------------------------------------------------
-// Hostile mode (D1): markdown's own hostile shapes
-// ---------------------------------------------------------------------------
 
 it('generates none of the hostile catalogue by default', function () {
     $markdown = (new MarkdownFaker(Factory::create()))->article()->toString();

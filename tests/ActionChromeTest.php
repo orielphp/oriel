@@ -7,8 +7,6 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\ReplicateAction;
 use Oriel\Oriel\Schema\Enums\Width;
 
-// The trigger's chrome, the group's dropdown geometry, and the replicate preset.
-
 it('carries the trigger chrome and omits every member at its default', function () {
     $bare = Action::make('Save')->action('/save')->toNode()['props'];
 
@@ -124,7 +122,7 @@ it('ships the replicate preset as a label, a key and a verb, leaving the copy to
         // carries none, which is canonical form rather than an omission.
         ->and($props)->not->toHaveKey('method')
         ->and($props['action'])->toBe('/projects/{key}/replicate')
-        // No icon: Action has no icon surface to give one (Action.php:294).
+        // No icon: Action has no icon surface to give one.
         ->and($props)->not->toHaveKey('icon')
         // No confirmation by default, matching v5, which opens no dialog for a
         // copy the way it does for a delete.

@@ -29,12 +29,11 @@ use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /*
- * The key select's async options. The options route carries the type selector's state as `type`,
- * and the server resolves it against the declared types by alias and nothing else: a class name,
- * an undeclared alias, an embedded type's alias or an empty one answers 404, as an undeclared
- * field does. The search runs the type's own query, LIKE-escaped, limited, over its declared
- * columns only, and the ADR-0121 gate holds for the key select's ancestors and for the type
- * selector beside it.
+ * The options route carries the type selector's state as `type`, and the server resolves it
+ * against the declared types by alias and nothing else: a class name, an undeclared alias, an
+ * embedded type's alias or an empty one answers 404, as an undeclared field does. The search
+ * runs the type's own query, LIKE-escaped, limited, over its declared columns only, and the
+ * options gate holds for the key select's ancestors and for the type selector beside it.
  */
 class MtsPerson extends Model
 {
@@ -217,8 +216,6 @@ afterEach(function (): void {
     Schema::dropIfExists('mts_tasks');
 });
 
-// ---- the wire: the discriminator rides the existing optionsUrl ----
-
 it('points the key select at the options route with the chosen type as the discriminator', function () {
     $key = mtsKeySelect(['assignable_type' => 'person']);
 
@@ -262,8 +259,6 @@ it('labels through the type modifyOptionsQueryUsing, so an out-of-scope key gets
 
     expect($key)->not->toHaveKey('selectedOptions');
 });
-
-// ---- the route ----
 
 it('searches the chosen type through the options route', function () {
     $this->get('/mts-tasks/options/assignable_id?type=person&search=ada')
@@ -362,7 +357,6 @@ it('never widens what the record says, nor invents a type for a record that hold
     // Record 2 stores no type at all.
     $this->get('/mts-tasks/options/pin_id/2?type=person&search=ada')->assertNotFound();
     $this->get('/mts-tasks/options/pin_id/2?type=team&search=pl')->assertNotFound();
-    // A record that does not exist.
     $this->get('/mts-tasks/options/pin_id/99?type=person&search=ada')->assertNotFound();
     // Positive control: the record that holds the type answers.
     $this->get('/mts-tasks/options/pin_id/1?type=person&search=ada')->assertOk();
@@ -372,8 +366,8 @@ it('answers 404 for a hidden type selector even when the request matches the rec
     $this->get('/mts-tasks/options/veiled_id/1?type=person&search=ada')->assertNotFound();
 });
 
-// The previous behaviour, kept: an enabled type selector takes its discriminator from the request,
-// with or without a record, and the record's own stored type does not bind it.
+// An enabled type selector takes its discriminator from the request, with or without a record,
+// and the record's own stored type does not bind it.
 it('keeps an enabled type selector answering from the request alone', function () {
     $this->get('/mts-tasks/options/open_pin_id?type=team&search=plat')->assertOk()->assertExactJson([['value' => 1, 'label' => 'Platform']]);
     $this->get('/mts-tasks/options/open_pin_id/1?type=team&search=plat')->assertOk()->assertExactJson([['value' => 1, 'label' => 'Platform']]);
@@ -386,8 +380,8 @@ it('answers a type selector disabled on edit by the request on the create page',
     $this->get('/mts-tasks/options/edit_pin_id?type=person&search=ada')->assertOk()->assertJsonCount(2);
 });
 
-// A type selector disabled by a closure over $get is the reader's own interface logic, which the
-// route has no state to ask (ADR-0121 D1), so it answers like an enabled one.
+// A type selector disabled by a closure over $get is the reader's own interface logic, which
+// the route has no state to ask, so it answers like an enabled one.
 it('answers when the type selector is disabled by a state-reading closure', function () {
     $this->get('/mts-tasks/options/state_locked_id?type=person&search=ada')->assertOk()->assertJsonCount(2);
 });
@@ -411,8 +405,6 @@ it('labels search results through getOptionLabelFromRecordUsing()', function () 
         ->assertOk()
         ->assertExactJson([['value' => 2, 'label' => 'GRACE HOPPER']]);
 });
-
-// ---- validation: the async key must be one the chosen type's query returns ----
 
 it('validates an async key against the chosen type query, and an embedded one against its options', function () {
     $validate = function (array $body): array {
@@ -449,8 +441,6 @@ it('judges the key of a locked type selector against the stored type, not the po
         ->and(fn () => $validate(['pin_type' => 'person', 'pin_id' => 99]))->toThrow(ValidationException::class)
         ->and(fn () => $validate(['pin_type' => 'team', 'pin_id' => 3]))->toThrow(ValidationException::class);
 });
-
-// ---- the builder ----
 
 it('embeds a query-backed type capped at optionsLimit when the picker is not searchable, with no route', function () {
     $field = MorphToSelect::make('assignable')->optionsLimit(1)->types([mtsPerson()]);
@@ -522,8 +512,6 @@ it('refuses a search-only type on a picker that is not searchable', function () 
         ->toThrow(InvalidArgumentException::class, 'searchable()');
 });
 
-// ---- Type::modifyKeySelectUsing(): one key select, the chosen type's callback ----
-
 function mtsModifiedPicker(): MorphToSelect
 {
     return MorphToSelect::make('subject')
@@ -586,8 +574,6 @@ it('validates with the chosen type callback, so a rule a callback adds binds tha
         ->and($rules('team'))->not->toContain('required');
 });
 
-// ---- Type::forceSearchCaseInsensitive() ----
-
 it('follows v5 by default, forcing case folding on PostgreSQL only, and takes an explicit answer', function () {
     $plain = mtsPerson();
 
@@ -632,8 +618,6 @@ it('finds a differently cased term through a case sensitive LIKE only when force
     }
 });
 
-// ---- a per-type callback may not change what the route and the save judge ----
-
 function mtsGatedPicker(Closure $change): MorphToSelect
 {
     return MorphToSelect::make('subject')->types([
@@ -672,8 +656,6 @@ it('keeps a picker wide hidden() excluding the key from the save', function () {
 
     expect($rules['subject_id'])->toBe(['exclude']);
 });
-
-// ---- a type selector the page disables is read from the record, not from posted state ----
 
 /** @return array<string, mixed> */
 function mtsFieldKey(string $field, array $state, ?MtsTask $record): array
@@ -716,8 +698,6 @@ it('judges a disabled type selector key against the stored type in the picker ru
     expect(Validator::make($body, array_intersect_key($form->getValidationRules(Request::create('/mts-tasks/1', 'PUT', $body)), ['pin_id' => 1]))->passes())->toBeTrue();
 });
 
-// ---- the term folds as the driver's lower() does ----
-
 it('folds a forced term ASCII only on SQLite, whose lower() does the same, so a non-ASCII row is still found', function () {
     MtsPerson::insert([['id' => 5, 'name' => 'Émile Zola', 'archived' => false]]);
 
@@ -739,8 +719,6 @@ it('binds the term folded the way each driver lowers the column', function (stri
     'mariadb folds Unicode' => ['mariadb', '%éab%'],
     'pgsql folds Unicode' => ['pgsql', '%éab%'],
 ]);
-
-// ---- a forced fold reaches a column that traverses a relation ----
 
 it('folds a forced search through a relation column, compiled per driver', function (string $driver, string $operand, string $binding) {
     config()->set("database.connections.mts_{$driver}", ['driver' => $driver, 'database' => 'compilation', 'prefix' => '']);

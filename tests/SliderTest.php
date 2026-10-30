@@ -11,7 +11,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Envelope;
 
 /**
- * v5's slider, its 21 setters on the wire as data, the RawJs refusals, the per-handle names v5
+ * v5's slider: its setters on the wire as data, the RawJs refusals, the per-handle names v5
  * does not give, and the rules it derives.
  */
 function sliderProps(Slider $field): array
@@ -24,10 +24,6 @@ function sliderRules(Slider $field): array
 {
     return Form::make('/prices')->schema([$field])->getValidationRules(Request::create('/prices', 'POST'));
 }
-
-// ---------------------------------------------------------------------------
-// The wire
-// ---------------------------------------------------------------------------
 
 it('serializes as a slider carrying only what was asked for, and required as v5 makes it', function (): void {
     expect(sliderProps(Slider::make('rating')->label('Rating')))->toEqual([
@@ -123,8 +119,8 @@ it('switches every behavior off, Tap included, with behavior(null)', function ()
         ->and(sliderProps(Slider::make('a')->behavior([]))['behavior'])->toBe('none');
 });
 
-// v5 sends its pips object only when a mode is set (slider.js:47-56), so the
-// rest of the family is inert without one and does not travel.
+// v5 sends its pips object only when a mode is set, so the rest of the family is inert without
+// one and does not travel.
 it('drops the pip density, values and stepping when no pip mode is set, and carries them with one', function (): void {
     $inert = sliderProps(Slider::make('a')->pipsDensity(5)->pipsValues(4)->steppedPips());
     $live = sliderProps(Slider::make('a')->pips(PipsMode::Count, 5)->pipsValues(4)->steppedPips());
@@ -137,10 +133,6 @@ it('names a handle only on a slider with several, since one handle is the field'
     expect(sliderProps(Slider::make('a')->default(40)))->not->toHaveKey('translations')
         ->and(sliderProps(Slider::make('a')->default([20, 40, 60]))['translations'])->toBe(['handle' => ':position of :count']);
 });
-
-// ---------------------------------------------------------------------------
-// The refusals: code on the wire, and what noUiSlider would throw in the browser
-// ---------------------------------------------------------------------------
 
 it('refuses v5\'s two RawJs pip setters by name', function (string $method): void {
     expect(fn () => Slider::make('a')->{$method}('$value'))->toThrow(LogicException::class, "Slider::{$method}() is refused: v5 takes a RawJs expression there");
@@ -176,10 +168,6 @@ it('refuses a default that is not a number or a list of them', function (): void
         ->and(fn () => Slider::make('a')->default(['low' => 1]))->toThrow(InvalidArgumentException::class, 'a non-empty list of numbers');
 });
 
-// ---------------------------------------------------------------------------
-// Fill
-// ---------------------------------------------------------------------------
-
 it('fills from a record, taking a decimal column and an array cast as numbers', function (): void {
     $form = Form::make('/prices')->schema([Slider::make('one'), Slider::make('pair')->default([0, 100]), Slider::make('kept')->default(5)])
         ->fill(['one' => '12.5', 'pair' => ['20', 70], 'kept' => 'not a number']);
@@ -190,9 +178,7 @@ it('fills from a record, taking a decimal column and an array cast as numbers', 
         ->and($children[2]['props']['default'])->toBe(5);
 });
 
-// ---------------------------------------------------------------------------
-// The rules (a composition of v5's setUp())
-// ---------------------------------------------------------------------------
+// The rules, a composition of v5's setUp().
 
 it('derives v5\'s rules for one handle, the bounds moved in by the padding', function (): void {
     expect(sliderRules(Slider::make('price')))->toBe(['price' => ['required', 'numeric', 'min:0', 'max:100']])
@@ -236,10 +222,10 @@ it('validates a submission against those rules: a forged count, shape and place 
     'an unrounded value' => [['price' => [20.25, 70]], false],
 ]);
 
-// The composed request pushes the posted body into the form, through each field's fill, before the
-// rules are read. A slider's shape therefore cannot be read off its state, or a posted scalar
-// would earn a range slider scalar rules and a posted third value would earn `size:3`. v5 reads it
-// off the state (`isMultiple()`); Oriel reads the author's default.
+// The composed request pushes the posted body into the form, through each field's fill, before
+// the rules are read. A slider's shape therefore cannot be read off its state, or a posted
+// scalar would earn a range slider scalar rules and a posted third value would earn `size:3`.
+// v5 reads it off the state (`isMultiple()`); Oriel reads the author's default.
 it('keeps the shape the author declared, whatever the body posts', function (mixed $posted): void {
     $form = Form::make('/prices')->schema([Slider::make('price')->default([20, 70])]);
     $request = Request::create('/prices', 'POST', ['price' => $posted]);
@@ -264,8 +250,8 @@ it('fills only a value that fits the declared shape', function (): void {
         ->and($children[2]['props'])->not->toHaveKey('default');
 });
 
-// Measured against noUiSlider 15.8.1 itself: it counts steps from the minimum, rounds a padded end
-// to its nearest step even past the padding, and reaches the maximum exactly only with no end
+// Measured against noUiSlider itself: it counts steps from the minimum, rounds a padded end to
+// its nearest step even past the padding, and reaches the maximum exactly only with no end
 // padding. v5's `multiple_of` counts from zero and its padded `max:` refuses such values.
 it('accepts exactly the values noUiSlider can land on', function (Closure $build, array $landable, array $not): void {
     $rules = sliderRules($build());
@@ -304,8 +290,8 @@ it('refuses a step that is not above zero, and allows a maximum difference on a 
         ->and(sliderProps(Slider::make('a')->default([10, 60])->nonLinearPoints(['50%' => 20])->maxDifference(30))['maxDifference'])->toBe(30);
 });
 
-// Each landable value below was produced by a real noUiSlider 15.8.1 instance (happy-dom), and
-// each refused one was not.
+// Each landable value below was produced by a real noUiSlider instance (happy-dom), and each
+// refused one was not.
 it('mirrors noUiSlider\'s own arithmetic at the padded ends and past them', function (Closure $build, array $landable, array $not): void {
     $rules = sliderRules($build());
 

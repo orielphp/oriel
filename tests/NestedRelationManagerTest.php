@@ -677,7 +677,8 @@ it('refuses a two-level manager 403 when the grandparent allows neither view nor
 
     expect(NmComment::find(4000)->title)->toBe('Sub comment');
 
-    // A write asks the direct parent's update, as a nested resource's own write does (ADR-0139 D3); the grandparent answers the boundary alone.
+    // A write asks the direct parent's update, as a nested resource's own write does; the
+    // grandparent answers the boundary alone.
     NmPolicy::$denied = [NmProjectPolicy::class => ['update']];
 
     nmCall('PUT', '/nm-projects/1/nm-tasks/10/nm-subtasks/100/nm-comments/4000', ['title' => 'Renamed'])->assertRedirect('/nm-projects/1/nm-tasks/10/nm-subtasks/100/edit');

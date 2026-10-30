@@ -14,12 +14,9 @@ use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 
-// The non-navigating form save, its triggers, and the write boundary.
-
 /**
- * A form carrying the elected shape: an endpoint, a declared authorization
- * decision, and one trigger, so every test below starts from something that
- * actually serializes.
+ * A form carrying an endpoint, a declared authorization decision, and one trigger, so every
+ * test below starts from something that actually serializes.
  */
 function savableForm(?Closure $authorize = null): Form
 {
@@ -45,8 +42,6 @@ function saveRequest(array $body, ?Authenticatable $viewer = null): Request
 
     return $request;
 }
-
-// ---- The endpoint pair on the wire ----
 
 it('emits no save block until the author declares an endpoint', function (): void {
     $props = Form::make('/settings')->schema([TextInput::make('name')])->toNode()['props'];
@@ -80,8 +75,6 @@ it('never serializes the authorization decision', function (): void {
 
     expect(json_encode($node))->not->toContain('authorize');
 });
-
-// ---- The two triggers ----
 
 it('emits the field trigger in both of its forms', function (): void {
     $onChange = Toggle::make('a')->savesOnChange()->toNode()['props'];
@@ -131,8 +124,6 @@ it('finds an action trigger nested in a section footer, not only beside the subm
 
     expect($form->toNode()['props'])->toHaveKey('save');
 });
-
-// ---- The construction guards ----
 
 it('refuses a trigger with no endpoint to commit to', function (): void {
     $field = Form::make('/settings')->schema([Toggle::make('a')->savesOnChange()]);
@@ -214,8 +205,6 @@ it('leaves a form that declares no save exactly as it was', function (): void {
 
     expect($before['props'])->toBe(['action' => '/settings', 'submitLabel' => 'Submit', ...formChrome()]);
 });
-
-// ---- The authorization boundary ----
 
 it('refuses the write when the check does not return true', function (): void {
     $form = savableForm(fn (): bool => false);
@@ -307,8 +296,6 @@ it('authorizes BEFORE it looks at the body, so a refusal leaks no field names', 
     expect(fn (): array => $form->validateSave(saveRequest(['forged' => 1])))
         ->toThrow(AuthorizationException::class, 'not allowed to save');
 });
-
-// ---- The scope bound ----
 
 it('returns exactly the declared fields the body carried', function (): void {
     $state = savableForm()->validateSave(saveRequest([

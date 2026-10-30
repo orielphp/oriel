@@ -22,10 +22,6 @@ use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\TrashedFilter;
 
-/**
- * The soft-delete cluster. The trashed filter, per-record row-action visibility riding the fifth
- * reserved row key, and the three row presets.
- */
 class SdProject extends Model
 {
     use SoftDeletes;
@@ -75,8 +71,6 @@ afterEach(function () {
 });
 
 /**
- * The rows a table serializes under one query string.
- *
  * The request is bound into the container rather than passed, because `toNode()` takes no
  * arguments and reads `request()` itself. Passing one is silently ignored by PHP.
  *
@@ -111,8 +105,6 @@ function sdTable(): Table
         ->filters([TrashedFilter::make()])
         ->defaultSort('name');
 }
-
-// --- The filter's three states ------------------------------------------
 
 it('scopes to live records when the reader has touched nothing, because blank is a real branch', function () {
     // The whole point of appliesWhenAbsent(): a table that merely DECLARES the
@@ -169,8 +161,6 @@ it('refuses loudly on a model that does not soft-delete, naming the model and th
         ->toThrow(InvalidArgumentException::class, 'does not use the SoftDeletes trait');
 });
 
-// --- Per-record row action visibility -----------------------------------
-
 it('hides restore and force delete on a live row and delete on a trashed one', function () {
     $rows = sdRows(
         sdTable()->recordActions([
@@ -210,8 +200,6 @@ it('emits the reserved key on a records() table too, not only a query() one', fu
         ->and($node['props']['rows'][1])->not->toHaveKey('_hiddenActions');
 });
 
-// --- The addressability guards ------------------------------------------
-
 it('refuses a per-record row action that carries no key, because a row could not name it', function () {
     Table::make('projects')
         ->columns([TextColumn::make('name')])
@@ -239,8 +227,6 @@ it('leaves a key optional on an action that asks no per-record question', functi
 
     expect($node['props']['recordActions'][0])->not->toHaveKey('key');
 });
-
-// --- The group collapse (the renderer's empty-dropdown edge) ------------
 
 it('hides a whole group for a row when every one of its children is hidden there', function () {
     $node = Table::make('projects')
@@ -281,8 +267,6 @@ it('keeps a group visible for a row where at least one child survives', function
     expect($node['props']['rows'][0]['_hiddenActions'])->toBe(['restore']);
 });
 
-// --- The presets' own defaults ------------------------------------------
-
 it('gives each preset v5 label, colour, verb and key', function () {
     $node = Table::make('projects')
         ->columns([TextColumn::make('name')])
@@ -309,8 +293,6 @@ it('gives each preset v5 label, colour, verb and key', function () {
         ->and($delete['props']['label'])->toBe('Delete')
         ->and($delete['props']['method'])->toBe('delete');
 });
-
-// --- The bulk twins and the processing report --------------------------
 
 it('gives each bulk twin v5 label, colour, verb and key', function () {
     $node = Table::make('projects')

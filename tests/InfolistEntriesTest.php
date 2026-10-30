@@ -22,7 +22,7 @@ function entryNode(Entry $entry, mixed $record): array
 }
 
 // IconEntry, ImageEntry and ColorEntry mirror the column display types through the shared
-// concerns. One test each for the wire shape and its canonical minimisation.
+// concerns.
 
 it('emits an icon-entry node with the boolean cell and omits size until set', function () {
     $bare = entryNode(IconEntry::make('subscribed'), ['subscribed' => true]);
@@ -102,8 +102,6 @@ it('gives a decorated TextEntry a structured value while a plain one stays scala
     expect($plain['props']['value'])->toBe('Member')
         ->and($decorated['props']['value'])->toBe(['value' => 'Owner', 'color' => 'success']);
 });
-
-// A dotted name walks the record rather than reading it as one flat attribute.
 
 it('resolves a dotted attribute path inside an entry', function () {
     $node = entryNode(TextEntry::make('owner.name'), ['owner' => ['name' => 'Ada']]);
@@ -226,10 +224,9 @@ it('still allows a colour entry that links without being copyable', function () 
     expect(ColorEntry::make('colour')->url('/x')->hasCellUrl())->toBeTrue();
 });
 
-// hiddenLabel() is v5's name for label suppression, on the shared Schemas HasLabel concern. It
-// hides the label visually (`fi-sr-only`) rather than dropping it, so the accessible name
-// survives. Oriel keeps the label on the wire for that reason and carries the suppression as its
-// own flag, canonically omitted until set.
+// hiddenLabel() is v5's name for label suppression. It hides the label visually (`fi-sr-only`)
+// rather than dropping it, so the accessible name survives. Oriel keeps the label on the wire
+// for that reason and carries the suppression as its own flag, canonically omitted until set.
 it('carries hiddenLabel only once set, and keeps the label on the wire beside it', function () {
     $bare = entryNode(TextEntry::make('label'), ['label' => 'Draft the brief']);
     $hidden = entryNode(TextEntry::make('label')->hiddenLabel(), ['label' => 'Draft the brief']);

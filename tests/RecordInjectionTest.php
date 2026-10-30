@@ -168,8 +168,6 @@ afterEach(function (): void {
     Schema::dropIfExists('rij_projects');
 });
 
-// ---- the form's record and operation on a resource page ----
-
 it('hands a resource edit form its record and the edit operation, and a create form neither record nor edit', function (): void {
     $project = RijProject::create(['name' => 'Apollo']);
 
@@ -276,8 +274,6 @@ it('hands a resource record page\'s header actions the page record, through a gr
         ->and(rijFind($edit, 'label', 'Copy Apollo'))->not->toBeNull();
 });
 
-// ---- a relation container ----
-
 it('hands a relation container\'s fields the related record and its condition the parent and $get', function (): void {
     $project = RijProject::create(['name' => 'Apollo']);
     $brief = RijBrief::create(['project_id' => $project->getKey(), 'summary' => 'Moon']);
@@ -354,8 +350,6 @@ it('resolves $record to null outside any record, never to an empty model the con
     expect(Form::make()->schema([$field])->toNode()['children'][0]['props']['helperText'])->toBe('none')
         ->and(Form::make()->record(RijProject::make(['name' => 'x']))->schema([TextInput::make('b')->helperText(fn (RijProject $project): string => $project->getAttribute('name'))])->toNode()['children'][0]['props']['helperText'])->toBe('x');
 });
-
-// ---- a table row's record in its modal ----
 
 function rijRowTable(): Table
 {
@@ -710,8 +704,6 @@ it('404s the options route on a soft-deleted record the resource has not opted i
 
     Schema::dropIfExists('rij_soft_projects');
 });
-
-// ---- a table row action's own async select ----
 
 class RijRowOptionsResource extends Resource
 {

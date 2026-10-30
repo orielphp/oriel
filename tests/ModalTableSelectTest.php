@@ -275,8 +275,6 @@ function mtsValidates(Form $form, array $data): bool
     return Validator::make($data, $form->getValidationRules($request))->passes();
 }
 
-// ---- the wire: a select, its action, the action's table ----
-
 it('serializes as a select carrying its select action, whose modal holds the table', function (): void {
     $node = mtsNode(mtsCategoryPicker());
     $action = $node['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0];
@@ -354,8 +352,6 @@ it('picks from the table\'s own query without a relationship, and labels through
         ->and(array_column($node['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0]['slots']['modal-content'][0]['props']['rows'], '_key'))->toBe(['1', '2']);
 });
 
-// ---- validation: the query is the scope ----
-
 it('refuses a forged key and one modifyQueryUsing excludes, beside keys it offers', function (): void {
     $scoped = fn (): Form => mtsForm([
         ModalTableSelect::make('category_id')->relationship('category', 'name', fn (Builder $query): Builder => $query->where('active', true))->tableConfiguration(MtsCategoriesTable::class),
@@ -380,8 +376,6 @@ it('refuses a key outside the table\'s own query when there is no relationship',
     expect(mtsValidates($form(), ['category_id' => 1]))->toBeTrue()
         ->and(mtsValidates($form(), ['category_id' => 3]))->toBeFalse();
 });
-
-// ---- the relationship lifecycle, single mode ----
 
 it('leaves a BelongsTo named for its foreign key to the record\'s attributes', function (): void {
     $form = mtsForm([mtsCategoryPicker()]);
@@ -461,8 +455,6 @@ it('fills a HasOneThrough and never writes it, as v5\'s through relations are re
     expect(MtsFrame::findOrFail(100)->cover_id)->toBe(10);
 });
 
-// ---- the page: the table is withheld until its modal asks ----
-
 it('withholds the picker\'s table on the page and serves it when the renderer names it loaded', function (): void {
     $page = new class extends Page
     {
@@ -502,8 +494,6 @@ it('withholds the picker\'s table on the page and serves it when the renderer na
 
     expect(array_column($table(invokePage($page, $follow))['props']['rows'], '_key'))->toBe(['1', '2', '3']);
 });
-
-// ---- refusals ----
 
 it('refuses tableSelect(), MorphTo, a one relation under multiple(), and a nested name', function (): void {
     expect(fn () => mtsCategoryPicker()->tableSelect(fn () => null))->toThrow(LogicException::class, 'no TableSelect component')
@@ -554,8 +544,6 @@ it('refuses a picker saving through its relation inside a relation container, be
     expect($contained(ModalTableSelect::make('post_id')->relationship('post', 'title')->tableConfiguration(MtsFramesTable::class))->withoutRelationships(['cover' => ['post_id' => 1]]))
         ->toBe([]);
 });
-
-// ---- the adversarial review's findings, each pinned red first ----
 
 class MtsPostRequest extends SchemaFormRequest
 {

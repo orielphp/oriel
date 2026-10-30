@@ -14,10 +14,10 @@ use Oriel\Oriel\RichContent\TextColor;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 
 /**
- * `RichContentFaker`: v5's faker ported onto ADR-0057's HTML-string state. `toHtml()` is the
- * unsanitized stored value; `toRenderedHtml()` is the display door, `RichContentRenderer`, both
- * belts included (ADR-0057 D5, ADR-0110). The hostile catalogue (D1, Oriel's own addition) proves
- * faked content actually reaches those belts, which v5's own well-formed-only fakers never do.
+ * v5's faker ported onto an HTML-string state. `toHtml()` is the unsanitized stored value;
+ * `toRenderedHtml()` is the display door, `RichContentRenderer`, both belts included. The
+ * hostile catalogue, Oriel's own addition, proves faked content actually reaches those belts,
+ * which v5's own well-formed-only fakers never do.
  */
 function richDocument(string $html): HTMLDocument
 {
@@ -29,10 +29,6 @@ function richElements(string $html, string $selector): array
 {
     return iterator_to_array(richDocument($html)->querySelectorAll($selector));
 }
-
-// ---------------------------------------------------------------------------
-// Block content
-// ---------------------------------------------------------------------------
 
 it('generates headings at the levels the editor is configured for, and refuses the rest', function () {
     foreach ([1, 3, 4, 6] as $level) {
@@ -123,10 +119,6 @@ it('generates an image with no width or height attribute, matching what setImage
     expect($defaulted)->toContain('https://picsum.photos/seed/');
 });
 
-// ---------------------------------------------------------------------------
-// Attachments and merge tags
-// ---------------------------------------------------------------------------
-
 it('generates a file attachment id that FileAttachmentId itself decodes, honest under ADR-0110', function () {
     $html = (new RichContentFaker(Factory::create()))->fileAttachment('public', 'attachments/a.png', 'private')->toHtml();
     $image = richElements($html, 'img')[0];
@@ -157,10 +149,6 @@ it('takes an explicit merge tag id without consulting the field', function () {
     expect($html)->toContain('data-id="explicit"');
 });
 
-// ---------------------------------------------------------------------------
-// Alignment
-// ---------------------------------------------------------------------------
-
 it('applies one of the four alignment classes to a random heading or paragraph', function () {
     $html = (new RichContentFaker(Factory::create()))->heading()->paragraphs(2)->textAlignment('center')->toHtml();
 
@@ -178,10 +166,6 @@ it('rejects an alignment outside the four the editor supports', function () {
         ->toThrow(InvalidArgumentException::class);
 });
 
-// ---------------------------------------------------------------------------
-// Refusals: concepts Oriel's rich editor does not have (ADR-0128)
-// ---------------------------------------------------------------------------
-
 it('refuses every member built on a concept the rich editor does not have', function (string $method, string $fragment) {
     $faker = new RichContentFaker(Factory::create());
 
@@ -195,10 +179,6 @@ it('refuses every member built on a concept the rich editor does not have', func
     ['toArray', 'JSON storage mode'],
     ['toValue', 'JSON storage mode'],
 ]);
-
-// ---------------------------------------------------------------------------
-// Article assembly
-// ---------------------------------------------------------------------------
 
 it('builds an article as a lead introduction plus headed sections, as v5\'s does', function () {
     $html = (new RichContentFaker(Factory::create()))->article()->toHtml();
@@ -214,15 +194,11 @@ it('rejects an article depth outside 1 to 5', function () {
 });
 
 it('builds a deep article down to h6, now that the editor carries the levels', function () {
-    // depth 5 nests to heading level 6. It threw at depth 3 while the editor stopped at h3.
+    // depth 5 nests to heading level 6.
     $html = (new RichContentFaker(Factory::create()))->article(depth: 5)->toHtml();
 
     expect(richElements($html, 'h2'))->not->toBeEmpty();
 });
-
-// ---------------------------------------------------------------------------
-// Rendering, seeding, and extension
-// ---------------------------------------------------------------------------
 
 it('renders through RichContentRenderer by default, and through an overridden renderer via renderUsing()', function () {
     $faker = (new RichContentFaker(Factory::create()))
@@ -256,10 +232,6 @@ it('is macroable', function () {
 
     expect(class_uses_recursive(RichContentFaker::class))->toContain(Macroable::class);
 });
-
-// ---------------------------------------------------------------------------
-// Hostile mode (D1): the belts' whole catalogue, one entry per line
-// ---------------------------------------------------------------------------
 
 dataset('rich hostile catalogue', [
     'a <script> element' => ['<script>alert(1)</script>', fn (HTMLDocument $rendered) => iterator_to_array($rendered->querySelectorAll('script'))],
@@ -340,10 +312,6 @@ it('leaves hostile mode off by default, and toggles off again when passed false'
     $faker->hostile()->hostile(false);
     expect($faker->paragraphs(1)->toHtml())->not->toContain('<script');
 });
-
-// ---------------------------------------------------------------------------
-// The tail members (ADR-0128)
-// ---------------------------------------------------------------------------
 
 it('generates a lead, details and a grid that the display door keeps whole', function () {
     $faker = (new RichContentFaker(Factory::create()))->lead(2)->details(2)->grid([1, 2], 'md');

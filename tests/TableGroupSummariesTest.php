@@ -21,8 +21,8 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /*
- * Per-group summary rows. The claims are about SQL (one grouped query, whole-group totals, what a
- * stored key means), so they run on a real in-memory sqlite model rather than on records().
+ * The claims are about SQL (one grouped query, whole-group totals, what a stored key means), so
+ * they run on a real in-memory sqlite model rather than on records().
  */
 class SummaryGroupRow extends Model
 {

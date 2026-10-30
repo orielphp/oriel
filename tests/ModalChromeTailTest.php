@@ -5,8 +5,8 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
-// The modal chrome tail. Every member is emitted only at its non-default, so a modal that asks for
-// none of them keeps its wire shape.
+// Every member is emitted only at its non-default, so a modal that asks for none of them keeps
+// its wire shape.
 
 function tailModal(): Action
 {

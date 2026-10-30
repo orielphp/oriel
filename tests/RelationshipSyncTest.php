@@ -387,8 +387,6 @@ function rsyNode(mixed $field, ?RsyPost $record = null): array
     return $form->toNode()['children'][0];
 }
 
-// ---- the sync: detach what was dropped, attach what was added ----
-
 it('fills a multiple select from its BelongsToMany and syncs it on save, leaving another record\'s rows alone', function (): void {
     $post = RsyPost::findOrFail(1);
 
@@ -491,8 +489,6 @@ it('syncs a single select\'s BelongsToMany to the one record it holds', function
     expect(rsyTagIds(2))->toBe([1]);
 });
 
-// ---- the foreign-key families ----
-
 it('re-parents a HasMany: every in-scope child released, the picked ones claimed', function (): void {
     $post = RsyPost::findOrFail(1);
     $comments = fn (): Select => Select::make('comments')->multiple()->relationship(titleAttribute: 'body', modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'a'));
@@ -554,8 +550,6 @@ it('associates a BelongsTo named for its relation, and strips it from the record
     expect($post->fresh()->author_id)->toBe(2);
 });
 
-// ---- validation boundary: every relationship select checks its query ----
-
 it('validates a foreign-key relationship select against its query, which it did not before', function (): void {
     $scoped = fn (): Form => rsyForm([Select::make('author_id')->relationship('author', 'name', fn (Builder $query): Builder => $query->where('team', 'a'))]);
 
@@ -599,8 +593,6 @@ it('hands $record to modifyQueryUsing on the fill and on the save', function ():
 
     expect(array_unique($seen))->toBe([1]);
 });
-
-// ---- the write boundary ----
 
 it('saves no sync field that is disabled, hidden or dehydrated(false), and none disabled even under dehydrated()', function (): void {
     $post = RsyPost::findOrFail(2);
@@ -658,8 +650,6 @@ it('rejects a resource save carrying a forged key, and writes nothing', function
         ->and(RsyPost::findOrFail(1)->title)->toBe('One');
 });
 
-// ---- the checkbox list ----
-
 it('offers a checkbox list the BelongsToMany\'s records ordered by title, filled from the relation', function (): void {
     $post = RsyPost::findOrFail(1);
     RsyTag::insert(['id' => 6, 'name' => 'Aardvark', 'team' => 'a']);
@@ -709,8 +699,6 @@ it('refuses a checkbox list over anything but a BelongsToMany, beside options, a
         ->and(fn () => rsyNode(CheckboxList::make('tags')->relationship(titleAttribute: 'name')->options(['a' => 'A'])))->toThrow(InvalidArgumentException::class, 'mutually exclusive')
         ->and(fn () => CheckboxList::make('tags')->options(['a' => 'A'])->getOptionDescriptionFromRecordUsing(fn (): string => 'x')->toNode())->toThrow(InvalidArgumentException::class, 'no record to describe');
 });
-
-// ---- the multiple picker ----
 
 function rsyPicker(): ModalTableSelect
 {
@@ -778,8 +766,6 @@ it('refuses the multiple picker\'s members on a single one, and ignoreRelatedRec
         ->and(fn () => rsyNode(ModalTableSelect::make('comments')->multiple()->relationship(titleAttribute: 'body')->tableConfiguration(RsyCommentsTable::class)->ignoreRelatedRecords()))->toThrow(LogicException::class, 'ignoreRelatedRecords()')
         ->and(fn () => rsyNode(rsyPicker()->default(1)))->toThrow(InvalidArgumentException::class, 'list of keys');
 });
-
-// ---- the adversarial review's findings, each red first ----
 
 it('keeps a leading orWhere and a raw OR in modifyQueryUsing inside their group, in the fill, the release, the claim and the attach', function (): void {
     $post = RsyPost::findOrFail(1);

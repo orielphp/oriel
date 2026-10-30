@@ -6,12 +6,9 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /**
- * The editOptionForm() surface on Select, and the guards that keep an incoherent edit modal from
- * serializing at all.
- *
  * The two forms are symmetric on the wire: `create-option` and `edit-option` slots, one chrome
- * object each. The assertions below are written so that a regression which put either form back
- * into `children` fails here rather than in the renderer.
+ * object each. The assertions below are written so that a regression which put either form
+ * back into `children` fails here rather than in the renderer.
  */
 it('serializes the edit form into the edit-option slot and the chrome as one object', function () {
     $node = Select::make('team_id')

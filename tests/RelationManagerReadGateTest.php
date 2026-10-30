@@ -18,9 +18,9 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
- * A manager's reads ask the related model's viewAny, and the prefill read asks view for its row, as
- * v5 asks both before it shows a manager or a row (RelationManager::canViewForRecord and the
- * ViewAction authorization). A refusal answers 404, as a row outside the scope does.
+ * A manager's reads ask the related model's viewAny, and the prefill read asks view for its
+ * row, as v5 asks both before it shows a manager or a row. A refusal answers 404, as a row
+ * outside the scope does.
  */
 class RgProject extends Model
 {

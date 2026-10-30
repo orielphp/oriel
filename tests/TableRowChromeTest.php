@@ -10,8 +10,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 
 /**
- * The table-level row chrome: striping, the append form of the column and row-action setters, and
- * the build-time modifier v5 hangs off the latter.
+ * The table-level row chrome: striping, the append form of the column and row-action setters,
+ * and the build-time modifier v5 hangs off the latter.
  */
 function rowChromeTable(): Table
 {
@@ -24,8 +24,6 @@ function rowChromeProps(Table $table): array
 {
     return $table->toNode()['props'];
 }
-
-// ---- striped() ----
 
 it('omits the striped prop by default, which is v5s default too', function () {
     expect(rowChromeProps(rowChromeTable()))->not->toHaveKey('striped');
@@ -60,8 +58,6 @@ it('still serializes a columns-layout table that is NOT striped, the control for
 
     expect($props['columnsLayout'])->toBeTrue();
 });
-
-// ---- pushColumns() ----
 
 it('appends to a declared column set rather than replacing it', function () {
     $props = Table::make('members')
@@ -108,8 +104,6 @@ it('reaches a pushed columns-layout container the same way a declared one is rea
 
     expect($props['columnsLayout'])->toBeTrue();
 });
-
-// ---- pushRecordActions() and modifyUngroupedRecordActionsUsing() ----
 
 it('appends row actions rather than replacing them', function () {
     $props = rowChromeTable()
@@ -179,11 +173,9 @@ it('accepts a url the modifier introduces that carries only {key}, the control f
     expect($props['recordActions'][0]['props']['url'])->toBe('/members/{key}');
 });
 
-// ---- recordClasses() ----
-//
 // The union is the point. v5 accepts a literal string, a literal conditional class array, a
-// Closure returning either, and null. Every form is exercised, and each suppression ships beside
-// the control that proves the same table can put a class on a row at all.
+// Closure returning either, and null. Every form is exercised, and each suppression ships
+// beside the control that proves the same table can put a class on a row at all.
 
 function classedTable(): Table
 {
@@ -254,8 +246,6 @@ it('refuses a resolved value that is not a class list, rather than writing "Arra
 it('accepts an integer, since Laravel numbers a class list happily', function () {
     expect(classesOf(classedTable()->recordClasses(fn (): array => ['ok'])))->toBe(['ok', 'ok']);
 });
-
-// ---- recordActionsPosition() ----
 
 function positionedTable(): Table
 {

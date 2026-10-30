@@ -10,12 +10,9 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
- * The chrome both compound fields draw around their expanded items, in one shared concern because
- * v5 declares every member of it twice.
- *
- * Cites are v5.7.6 (`e220b31`). `truncateItemLabel()` and `itemHeaders()` are Repeater names whose
- * Builder equivalents are `truncateBlockLabel()` and `blockHeaders()`, so each capability is a
- * pair of setters.
+ * Shared by both compound fields because v5 declares every member of it twice.
+ * `truncateItemLabel()` and `itemHeaders()` are Repeater names whose Builder equivalents are
+ * `truncateBlockLabel()` and `blockHeaders()`, so each capability is a pair of setters.
  */
 function chromeRepeater(): Repeater
 {
@@ -29,8 +26,8 @@ function chromeBuilder(): Builder
 
 describe('the label truncation pair', function (): void {
     it('omits itself at its true default, so an untuned field stays byte identical', function (): void {
-        // The default is v5's and it is also what both renderers already did
-        // unconditionally, so ON must not reach the wire at all.
+        // The default is v5's and it is also what both renderers already did unconditionally, so ON
+        // must not reach the wire at all.
         expect(chromeRepeater()->truncateItemLabel()->toNode()['props'])->not->toHaveKey('truncateLabel')
             ->and(chromeBuilder()->truncateBlockLabel()->toNode()['props'])->not->toHaveKey('truncateLabel');
     });
@@ -63,10 +60,9 @@ describe('the item header pair', function (): void {
     });
 
     it('refuses a header-less item beside a control the header is the only place to draw', function (): void {
-        // v5 ships NO guard here: itemHeaders(false) beside reorderable() leaves a
-        // repeater whose reorder state exists in Alpine and whose handle is never
-        // drawn (`Repeater.php:1641` AND-gates the whole header block away).
-        // Refusing is the deliberate divergence.
+        // v5 ships NO guard here: itemHeaders(false) beside reorderable() leaves a repeater whose
+        // reorder state exists in Alpine and whose handle is never drawn (v5 AND-gates the whole
+        // header block away). Refusing is the deliberate divergence.
         foreach (['reorderable', 'collapsible', 'cloneable'] as $control) {
             expect(fn (): array => chromeRepeater()->itemHeaders(false)->{$control}()->toNode())
                 ->toThrow(InvalidArgumentException::class, 'unreachable');
@@ -93,12 +89,12 @@ describe('the item header pair', function (): void {
     });
 
     it('allows a header-less item whose controls are all off, including one a closure turned off', function (): void {
-        // The positive control the refusals need: the combination that IS legal
-        // still serializes, so the guard is not simply refusing everything.
+        // Positive control: the combination that IS legal still serializes, so the guard is not
+        // simply refusing everything.
         expect(chromeRepeater()->itemHeaders(false)->reorderable(fn (): bool => false)->toNode()['props']['itemHeaders'])
             ->toBeFalse();
 
-        // And the coherent use the docs name: a fixed-length list.
+        // The coherent use the docs name: a fixed-length list.
         expect(chromeRepeater()->itemHeaders(false)->minItems(3)->maxItems(3)->defaultItems(3)->toNode()['props']['itemHeaders'])
             ->toBeFalse();
     });
@@ -144,10 +140,9 @@ it('leaves an untuned field byte identical, so every default above is genuinely 
 
 /**
  * Both are Builder only, and the asymmetry is v5's. On a Builder `$hasBlockLabels` initialises
- * true (`forms/src/Components/Builder.php:59` at v5.8.4) and a Block always has a label, so
- * `blockNumbers()` draws by default. On a Repeater the number renders only inside `if
- * (filled($itemLabel))` (`Repeater.php:1685,1693`) and `itemLabel` initialises to null, so v5's
- * `itemNumbers()` is inert until an unrelated setter is called.
+ * true and a Block always has a label, so `blockNumbers()` draws by default. On a Repeater the
+ * number renders only inside `if (filled($itemLabel))` and `itemLabel` initialises to null, so
+ * v5's `itemNumbers()` is inert until an unrelated setter is called.
  */
 describe('the block heading pair', function (): void {
     it('omits both at their v5 defaults, so an untuned builder stays byte identical', function (): void {
@@ -162,8 +157,7 @@ describe('the block heading pair', function (): void {
             ->and(chromeBuilder()->blockNumbers(false)->toNode()['props']['blockNumbers'])->toBeFalse();
     });
 
-    // The Repeater deliberately gets neither, which is what stops this looking
-    // like an oversight later.
+    // The Repeater deliberately gets neither, which stops this looking like an oversight later.
     it('puts neither on the repeater, because v5 gates its equivalent on a setter Oriel has not got', function (): void {
         expect(method_exists(Repeater::class, 'blockLabels'))->toBeFalse()
             ->and(method_exists(Repeater::class, 'blockNumbers'))->toBeFalse()
@@ -187,9 +181,9 @@ describe('the between-item pickers', function (): void {
     it('emits the flag and its word together, because neither is useful alone', function (): void {
         $props = chromeBuilder()->addBetweenAction()->toNode()['props'];
 
-        // The positive control for the suppression above: the same builder, with
-        // the affordance asked for, carries both. So the absence is the FLAG
-        // rather than a chrome bag that never had the key.
+        // Positive control for the suppression above: the same builder, with the affordance asked
+        // for, carries both. So the absence is the FLAG rather than a chrome bag that never had the
+        // key.
         expect($props['addBetween'])->toBeTrue()
             ->and($props['translations']['add_between'])->toBe('Add a block after block :position');
     });

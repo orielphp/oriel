@@ -10,9 +10,8 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Text;
 
 /*
- * ADR-0114 amendment: a nested action whose modal has no form (a confirmation, or content only)
- * runs the same mount pass before it opens. v5 mounts every action before its modal opens, form or
- * not (InteractsWithActions.php:196-199, the modal synced open only at :242).
+ * A nested action whose modal has no form (a confirmation, or content only) runs the same mount
+ * pass before it opens. v5 mounts every action before its modal opens, form or not.
  */
 
 final class MufSpy

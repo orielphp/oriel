@@ -94,8 +94,8 @@ it('drops a hidden header action, and omits the key when every one is hidden', f
     expect($props['headerActions'])->toHaveCount(1)
         ->and($props['headerActions'][0]['props']['label'])->toBe('Visible');
 
-    // The positive control the suppression doctrine asks for: the same setter
-    // with everything hidden emits no key at all, rather than an empty list.
+    // Positive control: the same setter with everything hidden emits no key at all, rather than an
+    // empty list.
     $empty = headerProps(
         headerTable()->headerActions([Action::make('Hidden')->url('/b')->hidden()]),
     );

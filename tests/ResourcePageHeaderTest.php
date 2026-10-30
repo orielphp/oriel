@@ -296,8 +296,8 @@ function headerPageChildren(string $url): array
 }
 
 /**
- * v5's header row (`panels/resources/css/components/header.css:2`): the title
- * group and the actions beside it, stacked below `sm` and a row from it.
+ * v5's header row: the title group and the actions beside it, stacked below `sm` and a row from
+ * it.
  *
  * @param  array<string, mixed>  $header
  * @return array<string, mixed> The actions group.

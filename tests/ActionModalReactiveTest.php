@@ -27,10 +27,9 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
 /**
- * The page's re-evaluation endpoint reaches an action's modal. The page emits its endpoint on a
- * keyed action whose modal schema reads state, and a re-evaluation naming that action answers with
- * the action alone, through a sibling prop, so the envelope and every page form in it stay
- * unbuilt.
+ * The page emits its endpoint on a keyed action whose modal schema reads state, and a
+ * re-evaluation naming that action answers with the action alone, through a sibling prop, so
+ * the envelope and every page form in it stay unbuilt.
  */
 function amsEstimateAction(string $key = 'estimate'): Action
 {

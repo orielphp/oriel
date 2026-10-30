@@ -9,10 +9,6 @@ use Oriel\Oriel\Schema\Enums\FiltersLayout;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\Filter;
 
-/**
- * Where a table's filters render, the filter form's column count, and the width of the layouts
- * that render the form inside a bounded box.
- */
 function filterLayoutTable(): Table
 {
     return Table::make('members')

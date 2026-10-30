@@ -44,8 +44,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Uploads\Upload;
 use PHPUnit\Framework\AssertionFailedError;
 
-// v5's import: the upload, the mapper over the file's headers, the queued chunk jobs and the failed
-// rows file. The testing queue is synchronous, so a submit runs the whole batch.
+// Mirrors v5's import. The testing queue is synchronous, so a submit runs the whole batch.
 
 class ImpUser extends AuthUser
 {
@@ -1323,7 +1322,6 @@ describe('ImportColumn::enum()', function (): void {
     });
 });
 
-// The adversarial review's findings on the import write path, each pinned red first.
 describe('the import review', function (): void {
     it('matches a rule whose name is also a facade alias, date and file among them', function (): void {
         ImpCheckedImporter::test()

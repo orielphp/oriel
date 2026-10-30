@@ -8,11 +8,9 @@ use Oriel\Oriel\Schema\Enums\GridDirection;
 use Oriel\Oriel\Schema\Enums\Size;
 
 /**
- * The segmented choice field.
- *
- * The load-bearing assertion in this file is the one about what does not move: the colours, icons
- * and tooltips ride beside the options rather than inside them, which is why the shared normaliser
- * and every fixture that uses it stay where they are.
+ * The load-bearing assertion in this file is the one about what does not move: the colours,
+ * icons and tooltips ride beside the options rather than inside them, which is why the shared
+ * normaliser and every fixture that uses it stay where they are.
  */
 function toggleOptions(): array
 {
@@ -114,8 +112,8 @@ it('omits an empty list default but keeps a scalar one', function () {
         ->not->toHaveKey('default');
 });
 
-// boolean() is sugar over the same three setters in v5 (ToggleButtons.php:242-260),
-// so it is asserted as sugar: an author can override any of the three afterwards.
+// boolean() is sugar over the same three setters in v5, so it is asserted as sugar: an author
+// can override any of the three afterwards.
 it('seeds boolean() with v5s own colours and icons, and lets an author override them', function () {
     $props = ToggleButtons::make('active')->boolean()->toNode()['props'];
 
@@ -172,7 +170,7 @@ it('drops the derived whitelist on boolean(), the way Radio does', function () {
         ->toHaveCount(0);
 });
 
-// v5.9.0's layout members. Each travels only off its default: Column flow, natural width, `md`.
+// v5's layout members. Each travels only off its default: Column flow, natural width, `md`.
 it('carries gridDirection as row only, fullWidth when on, and a size off md', function () {
     $props = ToggleButtons::make('priority')->options(toggleOptions())->columns(2)
         ->gridDirection('row')->fullWidth()->size(Size::Large)->toNode()['props'];

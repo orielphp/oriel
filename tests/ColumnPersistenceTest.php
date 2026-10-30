@@ -12,11 +12,6 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 
-/*
- * persistColumnsUsing(): the reader's column state kept by the host's closures, read on render and
- * written through the columns endpoint Page::route() registers.
- */
-
 final class CpStore
 {
     /** @var array<string, mixed>|null */

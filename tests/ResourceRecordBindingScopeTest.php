@@ -19,8 +19,8 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
- * A record opens through the same scope its list is drawn from (audit L7): a row the list leaves
- * out is not reachable by guessing its id on the view, edit, update or delete routes.
+ * A record opens through the same scope its list is drawn from: a row the list leaves out
+ * is not reachable by guessing its id on the view, edit, update or delete routes.
  */
 class RbProject extends Model
 {

@@ -13,12 +13,11 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
 
 /**
- * The database notification writer. A notification is not a node and never appears inside an
- * Envelope, so the protocol schema cannot validate it and the wire contract is held by these
- * payload tests.
+ * A notification is not a node and never appears inside an Envelope, so the protocol schema
+ * cannot validate it and the wire contract is held by these payload tests.
  *
- * The round trip runs against a real `notifications` table on in-memory sqlite, because the claim
- * is that the array survives Laravel's own channel and its `data` cast unchanged.
+ * The round trip runs against a real `notifications` table on in-memory sqlite, because the
+ * claim is that the array survives Laravel's own channel and its `data` cast unchanged.
  */
 class NotifiableRecipient extends Model
 {

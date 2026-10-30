@@ -140,8 +140,8 @@ it('fails loudly when the scorecard disagrees with the domain sections', functio
     (new ParityParser)->parse($markdown);
 })->throws(ParityParseException::class, 'must agree');
 
-// The `rejected` status keeps "not built yet" apart from "decided against". The counts are what
-// the roadmap is elected from, so the split has to be countable, not prose.
+// The `rejected` status keeps "not built yet" apart from "decided against". The split has to be
+// countable, not prose.
 
 it('parses a rejected row and counts it separately from missing', function (): void {
     $markdown = <<<'MD'
@@ -240,8 +240,8 @@ it('parses a settled row and counts it as neither full nor partial', function ()
 });
 
 it('names the whole extended vocabulary when it fails on an unknown status', function (): void {
-    // The guard's message is the thing that makes the vocabulary conscious: a
-    // session that meant to add a status learns the legal set from the failure.
+    // The guard's message is the thing that makes the vocabulary conscious: whoever means to add a
+    // status learns the legal set from the failure.
     $markdown = <<<'MD'
         # Title
 
@@ -256,10 +256,10 @@ it('names the whole extended vocabulary when it fails on an unknown status', fun
         ->toThrow(ParityParseException::class, 'the vocabulary is [full, partial, missing, rejected, settled, oriel-only]');
 });
 
-// The achievability vocabulary needs the same split: a roadmap row whose real answer is "decided
-// against" must not borrow `partial` or `no`, which read as a gap waiting for bandwidth. The
-// roadmap is elected from these tables, so a decision has to be countable there too, exactly as
-// `rejected` is countable in the inventory.
+// The achievability vocabulary needs the same split: a roadmap row whose real answer is
+// "decided against" must not borrow `partial` or `no`, which read as a gap waiting for
+// bandwidth. A decision has to be countable there too, exactly as `rejected` is countable
+// in the inventory.
 
 it('parses a rejected achievability in both roadmap tables', function (): void {
     $markdown = <<<'MD'

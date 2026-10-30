@@ -18,12 +18,7 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
-/**
- * The select breadth wire contract (multiple, searchable, optionsUrl, searchDebounce, the combobox
- * chrome), the relationship preload and its model context, the edit-value guarantee
- * (selectedOptions), the server-side search behind the resource options route, and the filter-side
- * combobox, on a real in-memory sqlite model per the TableResolutionTest pattern.
- */
+/** A real in-memory sqlite model, as in TableResolutionTest. */
 class SelectBreadthRegion extends Model
 {
     protected $table = 'select_breadth_regions';
@@ -278,8 +273,8 @@ describe('the edit-value guarantee (selectedOptions)', function () {
 });
 
 /**
- * preload(). Both modes are pinned for a searchable relationship select, reading the serialized
- * options, so a change to this gate is loud.
+ * Both modes are pinned for a searchable relationship select, reading the serialized options,
+ * so a change to this gate is loud.
  */
 describe('preload()', function () {
     it('does not embed the options of a searchable relationship select, and says so on the wire', function () {
@@ -586,7 +581,6 @@ describe('the resource async plumbing', function () {
             ->assertOk()
             ->assertExactJson([['value' => 2, 'label' => 'Grace']]);
 
-        // Unknown fields and non-async fields 404.
         $this->get('/select-breadth-users/options/nope')->assertNotFound();
         $this->get('/select-breadth-users/options/name')->assertNotFound();
     });

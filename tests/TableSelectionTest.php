@@ -12,10 +12,6 @@ use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
-/**
- * Selection as its own capability, the per-record selectability predicate, and the two selection
- * flags.
- */
 class SelectableUser extends Model
 {
     protected $table = 'selectable_users';
@@ -75,8 +71,6 @@ function selectableRecordsTable(): Table
             TextColumn::make('role'),
         ]);
 }
-
-// Selection without a bulk action.
 
 it('emits selectable when nothing else makes the checkbox column inferable', function () {
     $props = selectableRecordsTable()->selectable()->toNode()['props'];
@@ -141,8 +135,6 @@ it('refuses the redundant selection flag on a bulk action', function () {
         ->toThrow(InvalidArgumentException::class, 'already carries the selection');
 });
 
-// The two selection flags.
-
 it('emits selectCurrentPageOnly only when the table declines the cross-page offer', function () {
     expect(selectableRecordsTable()->selectable()->selectCurrentPageOnly()->toNode()['props'])
         ->toHaveKey('selectCurrentPageOnly');
@@ -184,8 +176,6 @@ it('refuses deselection on an action with no selection to clear', function () {
     expect(fn () => Action::make('Archive')->action('/archive')->deselectRecordsAfterCompletion()->toNode())
         ->toThrow(InvalidArgumentException::class, 'carries a selection');
 });
-
-// The reserved row key, and the widened row whitelist.
 
 it('marks only the rows the predicate refuses, and stays silent on the rest', function () {
     $rows = selectableRecordsTable()

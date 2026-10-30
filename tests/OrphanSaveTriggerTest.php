@@ -18,10 +18,10 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Envelope;
 
 /*
- * The actions residue, member 4 (the 0b review's F2): a savesForm() action with no form around it
- * at all drew a live button that did nothing, since the renderer finds no form to save and the
- * form's own coherence check never sees an action outside it. Refused by name wherever the page
- * serializes one, as one drawn in a modal already is.
+ * A savesForm() action with no form around it would draw a live button that does nothing, since
+ * the renderer finds no form to save and the form's own coherence check never sees an action
+ * outside it. Refused by name wherever the page serializes one, as one drawn in a modal already
+ * is.
  */
 
 function ostSave(): Action
@@ -47,8 +47,8 @@ class OstRegionPage extends Page
     }
 }
 
-// Review round one, S-F3: a region drawn inside a form saves that form, as the renderer draws it
-// in place, so its trigger is not an orphan.
+// A region drawn inside a form saves that form, as the renderer draws it in place, so its
+// trigger is not an orphan.
 class OstRegionInFormPage extends Page
 {
     protected function content(): array
@@ -74,16 +74,16 @@ it('refuses a savesForm() action with no form around it, by name', function (Clo
     'in a group' => [fn () => Section::make('Access')->schema([ActionGroup::make([ostSave()])])],
     'in a table\'s header' => [fn () => Table::make('t')->records([])->columns([TextColumn::make('name')])->headerActions([ostSave()])],
     'as the root itself' => [fn () => ostSave()],
-    // Review round one, S-F2: a value's own action sits beside the walk.
+    // A value's own action sits beside the walk.
     'as a column\'s action' => [fn () => Table::make('t')->records([])->columns([TextColumn::make('name')->action(ostSave())])],
     'as an entry\'s action' => [fn () => Infolist::make()->record(['name' => 'Ada'])->schema([TextEntry::make('name')->action(ostSave())])],
     'as a stat\'s action' => [fn () => Section::make('Totals')->schema([Stat::make('Open', 1)->action(ostSave())])],
-    // R2-4: an item schema is a template, not a child.
+    // An item schema is a template, not a child.
     'in a repeatable entry\'s item schema' => [fn () => Infolist::make()->record(['items' => [['name' => 'Ada']]])->schema([RepeatableEntry::make('items')->schema([TextEntry::make('name')->action(ostSave())])])],
 ]);
 
-// S-F4 and R2-4: a trigger a form draws through a table, a value's own action or an item template
-// is that form's trigger, though none is a child.
+// A trigger a form draws through a table, a value's own action or an item template is that
+// form's trigger, though none is a child.
 it('counts a trigger drawn through a table, a cell action or an item template as its form\'s', function (Closure $trigger): void {
     $envelope = Envelope::make(ostForm([TextInput::make('name'), $trigger()]))->toArray();
 

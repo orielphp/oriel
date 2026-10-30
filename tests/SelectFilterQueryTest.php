@@ -15,8 +15,8 @@ use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
 /**
  * `SelectFilter::query()` is the author's own application in place of the equality, the whereIn
- * and the relationship's whereHas, and the filter setters that used to take only a scalar take a
- * Closure resolved when the filter serializes or applies.
+ * and the relationship's whereHas, and the filter setters take a Closure resolved when the
+ * filter serializes or applies.
  */
 class FilteredTicket extends Model
 {
@@ -72,10 +72,6 @@ function ticketFilterWire(Table $table): array
 
     return $table->toNode()['props']['filters'][0];
 }
-
-// ---------------------------------------------------------------------------
-// SelectFilter::query()
-// ---------------------------------------------------------------------------
 
 it('applies the author\'s query in place of the equality, handing it v5\'s data shape', function (): void {
     $seen = [];
@@ -159,10 +155,6 @@ it('is refused on a records() closure source, which never builds the builder it 
     expect(fn () => $table->toNode())
         ->toThrow(LogicException::class, 'its filter "priority" passes query()');
 });
-
-// ---------------------------------------------------------------------------
-// The closure sweep over filter setters
-// ---------------------------------------------------------------------------
 
 it('resolves a Closure for multiple() and searchable() when the filter serializes and applies', function (): void {
     $options = ['high' => 'High', 'low' => 'Low'];

@@ -18,13 +18,12 @@ use Oriel\Oriel\Schema\Components\Table;
  *
  * Oriel's write is a permute of the values the claimed rows already hold, so it touches the
  * sequence column in three places (the held-value read, the null-normalising maximum, and the
- * update), and on a pivot all three address a different table from the one the base query selects
- * from. v5's write is an assign-1..N, so it has one place to fork.
+ * update), and on a pivot all three address a different table from the one the base query
+ * selects from. v5's write is an assign-1..N, so it has one place to fork.
  *
- * v5's own branch at v5.8.4 (`168ecae`), `tables/src/Concerns/CanReorderRecords.php:29-46`, gates
- * on `$relationship instanceof BelongsToMany && in_array($orderColumn,
+ * v5 gates on `$relationship instanceof BelongsToMany && in_array($orderColumn,
  * $relationship->getPivotColumns())` and forks the key column exactly as this does: the pivot
- * class key under duplicates, `getRelatedPivotKeyName()` otherwise (`:33-35`).
+ * class key under duplicates, `getRelatedPivotKeyName()` otherwise.
  */
 class RpProject extends Model
 {

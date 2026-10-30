@@ -7,9 +7,9 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Enums\Width;
 
-// ADR-0148: buttonGroup() draws the group's actions inline as one segmented run, as v5's
-// ActionGroup::toEmbeddedHtml() does, so it carries no trigger and no menu, and refuses what would
-// reach either.
+// buttonGroup() draws the group's actions inline as one segmented run, as v5's
+// ActionGroup::toEmbeddedHtml() does, so it carries no trigger and no menu, and refuses what
+// would reach either.
 
 function abgGroup(): ActionGroup
 {

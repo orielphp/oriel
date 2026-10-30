@@ -42,12 +42,11 @@ function pollableTable(): Table
 }
 
 /**
- * The table's live half. The capability is a mount of the same shared concern rather than a
- * table-shaped poll: no new prop key, no new guard, no new renderer mechanism.
+ * The capability is a mount of the same shared concern rather than a table-shaped poll: no new
+ * prop key, no new guard, no new renderer mechanism.
  *
- * v5's is `Table::poll('10s')` (`tables/src/Table/Concerns/CanPollRecords.php:11` at v5.8.4).
- * Oriel keeps `pollingInterval()`, the spelling two other nodes already carry, rather than adding
- * a second name.
+ * v5's is `Table::poll('10s')`. Oriel keeps `pollingInterval()`, the spelling two other nodes
+ * already carry, rather than adding a second name.
  */
 it('polls a table through the same concern the widgets carry', function () {
     app()->instance('request', Request::create('/rows'));
@@ -59,8 +58,8 @@ it('polls a table through the same concern the widgets carry', function () {
 });
 
 it('suppresses a table poll while the reader is reordering, as v5 does', function () {
-    // v5 gates the same way at index.blade.php:899. A poll landing mid-drag
-    // would replace the rows under the reader's hand.
+    // v5 gates the same way. A poll landing mid-drag would replace the rows under the reader's
+    // hand.
     app()->instance('request', Request::create('/rows', 'GET', ['reordering' => '1']));
 
     $table = pollableTable()

@@ -13,11 +13,9 @@ use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * Columns-layout mode.
- *
- * The refusals get the most coverage here on purpose. A container's whole design is that certain
- * combinations cannot be expressed, and an unguarded refusal is indistinguishable from a feature
- * that silently does nothing, which is v5's behaviour in two places.
+ * The refusals get the most coverage here on purpose. A container's whole design is that
+ * certain combinations cannot be expressed, and an unguarded refusal is indistinguishable from
+ * a feature that silently does nothing, which is v5's behaviour in two places.
  */
 function inboxRows(): array
 {
@@ -31,8 +29,6 @@ function layoutTable(array $columns): Table
 {
     return Table::make('inbox')->columns($columns)->records(inboxRows());
 }
-
-// ---------------------------------------------------------------- wire shape
 
 it('emits a container as a typed node with children, and flags the table', function () {
     $props = layoutTable([
@@ -129,8 +125,6 @@ it('implies collapsible from collapsed, as v5 does', function () {
     expect($collapsible)->toHaveKey('collapsible', true)->not->toHaveKey('collapsed');
 });
 
-// ------------------------------------------------------------------ nesting
-
 it('nests containers arbitrarily and keeps document order through the tree', function () {
     $table = layoutTable([
         Split::make([
@@ -174,8 +168,6 @@ it('refuses a child that is neither a column nor a container', function () {
     expect(fn () => Stack::make(['not a column']))
         ->toThrow(InvalidArgumentException::class, 'A stack container takes columns and other containers; got string');
 });
-
-// ----------------------------------------------------------------- refusals
 
 it('refuses a summarizer anywhere in a layout table', function () {
     expect(fn () => layoutTable([
@@ -251,8 +243,6 @@ it('leaves every refusal alone in an ordinary headed table', function () {
         ->and($props['columns'][1])->toHaveKey('toggleable', true)
         ->and($props['columns'][1])->toHaveKey('fixed', true);
 });
-
-// -------------------------------------------------- children are the unit
 
 it('resolves a dot-path key inside a container', function () {
     $props = Table::make('inbox')

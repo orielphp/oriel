@@ -24,10 +24,11 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Utilities\Get;
 
 /*
- * The options route answers only for a select the page would draw: a select or any ancestor that
- * is hidden or disabled without the reader's state serves nothing (M5). A visibility closure that
- * reads form state ($get) is the reader's own UI logic and is not consulted, since the route has
- * no state to ask it with; its twin below is the positive control that it still answers.
+ * The options route answers only for a select the page would draw: a select or any ancestor
+ * that is hidden or disabled without the reader's state serves nothing. A visibility
+ * closure that reads form state ($get) is the reader's own UI logic and is not consulted,
+ * since the route has no state to ask it with; its twin below is the positive control that
+ * it still answers.
  */
 class OvTeam extends Model
 {

@@ -8,9 +8,9 @@ use Phiki\Grammar\Grammar;
 use Phiki\Theme\Theme;
 
 /**
- * CodeEntry. The highlighting happens on the server, where v5 does it and through the same
- * library, so these tests read the markup that reaches the wire. They pin its shape and
- * properties, never phiki's exact token output; the fixture holds the literal bytes.
+ * The highlighting happens on the server, where v5 does it and through the same library, so
+ * these tests read the markup that reaches the wire. They pin its shape and properties, never
+ * phiki's exact token output; the fixture holds the literal bytes.
  */
 function codeCell(CodeEntry $entry, mixed $state = 'echo 1;'): mixed
 {

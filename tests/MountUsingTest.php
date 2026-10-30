@@ -15,8 +15,9 @@ use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 
 /*
- * ADR-0114: a nested action's mountUsing() runs on a mount pass sent before its modal opens, the
- * one place on the scope path a parent's getValidatedData() is offered. A failure declines the open.
+ * A nested action's mountUsing() runs on a mount pass sent before its modal opens, the one
+ * place on the scope path a parent's getValidatedData() is offered. A failure declines the
+ * open.
  */
 
 final class MuProjectModel extends Model {}
@@ -229,7 +230,7 @@ it('keys each parent by its place in the chain, nearest first, as the request pa
     ]);
 
     expect(array_keys($scope['props']['mountErrors']))->toBe(['_oriel_parents.1.name', '_oriel_parents'])
-        // Review round one: $parentAction is the nearest parent, not the root.
+        // $parentAction is the nearest parent, not the root.
         ->and(MuSpy::$mounted)->toBe(['milestone']);
 
     $scope = muScope($this, '/mu-deep', [
@@ -286,7 +287,7 @@ it('mounts an action that reads no parent with none, and a live one still answer
 it('refuses mountUsing() where no mount pass can run it, by name', function (Closure $build, string $message): void {
     expect(fn () => $build()->toNode())->toThrow(LogicException::class, $message);
 })->with([
-    // ADR-0114 amendment: a confirmation or content modal mounts too; only an action with no modal cannot.
+    // A confirmation or content modal mounts too; only an action with no modal cannot.
     'no modal' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (): null => null), 'opens no modal'],
     'beside prefill()' => [fn () => Action::make('A')->key('a')->action('/a')->prefill(['x' => 'y'])->mountUsing(fn (): null => null)->schema([TextInput::make('x')]), 'one replaces the other'],
     'asking for $schema' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($schema): null => null)->schema([TextInput::make('x')]), 'does not own the fill'],
@@ -301,7 +302,7 @@ it('refuses mountUsing() where no mount pass can run it, by name', function (Clo
     'asking for an intersection type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Form&Countable $w): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'a Model under another name' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (?Model $subject): null => null)->schema([TextInput::make('x')]), 'goes by the name $record'],
     'an abstract class the container cannot build' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Component $other, ?Countable $thing): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
-    // Round four: a concrete model the container could build, so only the name check refuses it.
+    // A concrete model the container could build, so only the name check refuses it.
     'a concrete Model under another name' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (?MuProjectModel $project): null => null)->schema([TextInput::make('x')]), 'goes by the name $record'],
     'a record that cannot be null outside a row' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Model $record): null => null)->schema([TextInput::make('x')]), 'outside a table row there may be none'],
     'a variadic' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (...$rest): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
@@ -317,8 +318,8 @@ it('takes what a mount can supply, by name or by type, the positive control for 
     expect($action->toNode()['props']['opensAfterMount'])->toBeTrue();
 });
 
-// Review round three, R3: what the evaluator already resolves stays legal: a default, a nullable
-// builtin, a class the container builds.
+// What the evaluator already resolves stays legal: a default, a nullable builtin, a class the
+// container builds.
 it('takes a default, a nullable value and a service the container builds', function (): void {
     $action = Action::make('A')->key('a')->action('/a')
         ->mountUsing(fn (Request $request, ?string $note, $flag = null): null => null)

@@ -11,10 +11,9 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 
 /*
- * ADR-0112 D5 carried to the count levers: a contradiction between plain counts can never be
- * right and is refused at build, while a count a closure decides is followed. Validation is where
- * a closure's count holds, so it has to be compiled there: a closure count used to derive no rule
- * at all, and the reader's limit was a client affordance only.
+ * A contradiction between plain counts can never be right and is refused at build, while a
+ * count a closure decides is followed. Validation is where a closure's count holds, so it has
+ * to be compiled there, or the reader's limit is a client affordance only.
  */
 
 function countedRepeater(): Repeater

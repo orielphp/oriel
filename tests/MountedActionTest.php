@@ -11,8 +11,8 @@ use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /*
- * ADR-0113's request path: a nested action's handler reads a parent's state through the parent it
- * names itself, so the posted chain supplies state and never a schema.
+ * A nested action's handler reads a parent's state through the parent it names itself, so the
+ * posted chain supplies state and never a schema.
  */
 
 function invoiceAction(): Action

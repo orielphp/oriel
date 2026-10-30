@@ -114,8 +114,6 @@ it('omits prefill when explicitly false', function () {
     expect((array) $node['props']['modal'])->not->toHaveKey('prefill');
 });
 
-// The literal mode, on the same key.
-
 it('carries literal prefill data on the same wire key the url modes use', function () {
     $node = Action::make('Edit')
         ->action('/users/{key}')

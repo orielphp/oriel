@@ -26,9 +26,8 @@ use Oriel\Oriel\Schema\Enums\PaginationMode;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
-// Deferring a table or a container without a region. The load-bearing assertions are the
-// request-level ones: a full response carries no rows and runs none of the table's own query, and
-// a partial fills exactly the keys the renderer named in the loaded set.
+// The load-bearing assertions are request-level: a full response carries no rows and runs none
+// of the table's own query, and a partial fills exactly the keys the renderer named.
 
 class DeferLoadingOrder extends Model
 {
@@ -86,8 +85,7 @@ function deferLoadingPage(array|Closure $content, array $regions = []): Page
 }
 
 /**
- * A partial reload of the page carrying a loaded set. The keys are sent the way
- * the renderer sends them, URI-encoded and joined by commas.
+ * Keys are sent the way the renderer sends them, URI-encoded and joined by commas.
  *
  * @param  list<string>  $only
  * @param  list<string>  $loaded
@@ -109,8 +107,8 @@ function deferLoadingPartial(array $only, array $loaded, array $query = [], stri
 }
 
 /**
- * Invokes the page against the request, binding it as the container request as
- * well, because a table reads request() rather than the page's own copy.
+ * Binds the request as the container request too, because a table reads request() rather than
+ * the page's own copy.
  *
  * @return array<string, mixed>
  */
@@ -137,10 +135,6 @@ function deferLoadingQueries(Closure $run): array
     return $sql;
 }
 
-// ---------------------------------------------------------------------------
-// The table: withheld on a full response, filled on a partial that names it.
-// ---------------------------------------------------------------------------
-
 it('draws a withheld table\'s regions on the full response, as its toolbar is', function (): void {
     $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable()->toolbarEnd([Text::make('Exported nightly')])]);
 
@@ -158,8 +152,8 @@ it('withholds a deferred table on a full response and runs none of its query', f
         $body = deferLoadingInvoke($page, inertiaRequest('/', ['sort' => '-reference', 'search' => 'ORD']));
     });
 
-    // The fingerprint first, because it is the mutation seam: with the withhold branch removed,
-    // this is what goes red.
+    // The fingerprint first: it is the mutation seam. With the withhold branch removed, this goes
+    // red.
     expect(implode("\n", $sql))->not->toContain('defer_loading_orders');
 
     $props = $body['props']['envelope']['schema']['children'][0]['props'];
@@ -183,8 +177,7 @@ it('fills a deferred table on a partial whose loaded set names it', function ():
 
     $props = $body['props']['envelope']['schema']['children'][0]['props'];
 
-    // The positive control for the fingerprint above: the same from-clause the
-    // full response never ran is here.
+    // Positive control: the from-clause the full response never ran is here.
     expect($props)->not->toHaveKeys(['withheld'])
         ->and(array_column($props['rows'], 'reference'))->toBe(['ORD-2', 'ORD-1'])
         ->and($props['pagination']['total'])->toBe(2)
@@ -203,8 +196,8 @@ it('keeps a table withheld on a partial whose loaded set does not name it', func
 });
 
 it('treats a partial naming another component as a full response', function (): void {
-    // Inertia's own partial test compares the component header to the rendered
-    // one, and the page copies it rather than reading the header's presence.
+    // Inertia's own partial test compares the component header to the rendered one; the page
+    // copies it rather than reading the header's presence.
     $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable()]);
 
     $request = deferLoadingPartial(['envelope'], ['orders'], component: 'SomeOtherPage');
@@ -222,8 +215,8 @@ it('decodes each key of the loaded set, so a key may carry a comma', function ()
 });
 
 it('withholds nothing when the envelope is built without a request', function (): void {
-    // The parity tests and every fixture build the envelope directly. With no
-    // request there is nothing to decide, so the table serializes as before.
+    // The parity tests and every fixture build the envelope directly. With no request there is
+    // nothing to decide, so the table serializes as before.
     $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable()]);
 
     $props = $page->envelope()->toArray()['schema']['children'][0]['props'];
@@ -283,10 +276,6 @@ it('defers a table inside an eager region and fills it on that region\'s partial
         // Scoped: the region partial never built the envelope.
         ->and($partial)->not->toHaveKey('envelope');
 });
-
-// ---------------------------------------------------------------------------
-// The containers: withheld content, kept chrome.
-// ---------------------------------------------------------------------------
 
 it('withholds a deferred section\'s children and keeps its header and slots', function (): void {
     $page = deferLoadingPage(fn (): array => [
@@ -354,9 +343,7 @@ it('fills a container nested in a filled container only once the renderer names 
         ->and($outer['children'][0]['props']['withheld'])->toBe('visible');
 });
 
-// ---------------------------------------------------------------------------
-// Refusals: each would accept deferLoading() and do nothing, or worse.
-// ---------------------------------------------------------------------------
+// Each refusal guards a deferLoading() that would be accepted and do nothing, or worse.
 
 it('refuses a deferred container with no key, and no heading to key it from', function (): void {
     $page = deferLoadingPage(fn (): array => [Section::make()->schema([Text::make('x')])->deferLoading()]);
@@ -364,9 +351,9 @@ it('refuses a deferred container with no key, and no heading to key it from', fu
     expect(fn () => $page->envelope())->toThrow(LogicException::class, 'A deferred Section has no key.');
 });
 
-// A form inside a withheld container first serializes on the follow-up. A layout deferring in that
-// form is legal, and it waits for a follow-up of its own; the refusal for items and steps lives in
-// PageDeferredFormTest.
+// A form inside a withheld container first serializes on the follow-up. A layout deferring in
+// that form is legal and waits for a follow-up of its own; the refusal for items and steps
+// lives in PageDeferredFormTest.
 it('withholds a deferred container inside a form that sits inside a withheld container, then fills it on its own follow-up', function (): void {
     $page = fn (): Page => deferLoadingPage(fn (): array => [
         Section::make('Outer')->key('outer')->deferLoading()->schema([
@@ -425,8 +412,8 @@ it('refuses two deferred nodes sharing one key', function (): void {
 });
 
 it('accepts two containers sharing a key when only one of them defers', function (): void {
-    // The positive control for the refusal above: uniqueness is asked of the
-    // deferred nodes, because only they are addressed by key.
+    // Positive control: uniqueness is asked of the deferred nodes, because only they are addressed
+    // by key.
     $page = deferLoadingPage(fn (): array => [
         Section::make('A')->key('stats')->schema([Text::make('a')])->deferLoading(),
         Section::make('B')->key('stats')->schema([Text::make('b')]),

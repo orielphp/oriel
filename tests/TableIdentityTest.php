@@ -14,11 +14,9 @@ use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * Table identity and query string namespacing.
- *
  * A real model on in-memory sqlite, because the claim under test is that two tables resolving
- * against one request produce two independent result sets. A crafted array source never consults
- * the request at all, so it could not prove the thing that matters.
+ * against one request produce two independent result sets. A crafted array source never
+ * consults the request at all, so it could not prove the thing that matters.
  */
 class IdentityTask extends Model
 {
@@ -80,8 +78,8 @@ function appliedStatus(array $props): mixed
     return $props['filters'][0]['value'] ?? null;
 }
 
-// The additivity proof. A table that never asks for an identity reads the bare spatie keys. This
-// is the control for every test below.
+// Additivity: a table that never asks for an identity reads the bare spatie keys. This is the
+// control for every test below.
 
 it('reads bare parameters when no identity is declared', function () {
     $props = identityProps(
@@ -97,8 +95,8 @@ it('reads bare parameters when no identity is declared', function () {
 });
 
 it('ignores the namespaced parameters of another table when it has no identity', function () {
-    // The other half of additivity: a bare table must not START reading a
-    // namespace just because one exists on the URL.
+    // The other half of additivity: a bare table must not START reading a namespace just because
+    // one exists on the URL.
     $props = identityProps(
         identityTable(null),
         Request::create('/tasks?tasks[sort]=-title&tasks[per_page]=3'),
@@ -108,16 +106,14 @@ it('ignores the namespaced parameters of another table when it has no identity',
         ->and($props['pagination']['perPage'])->toBe(2);
 });
 
-// The namespaced reads, one per parameter family.
-
 it('emits the identity on the wire once declared', function () {
     expect(identityProps(identityTable('tasks'))['queryStringIdentifier'])->toBe('tasks');
 });
 
 it('reads every parameter family from under its own namespace', function () {
-    // sort, per_page, search, filter. The page family narrows the result set,
-    // so it gets its own test below rather than being asserted against a set
-    // these filters have already shrunk to one page.
+    // sort, per_page, search, filter. The page family narrows the result set, so it gets its own
+    // test below rather than being asserted against a set these filters have already shrunk to
+    // one page.
     $props = identityProps(
         identityTable('tasks'),
         Request::create('/p?tasks[sort]=-title&tasks[per_page]=3&tasks[search]=a&tasks[filter][status][value]=open'),
@@ -140,9 +136,9 @@ it('reads the page family from under its own namespace', function () {
 });
 
 it('ignores bare parameters once an identity is declared', function () {
-    // A namespaced table reads ONLY its own namespace. Were it to fall back to
-    // the bare keys, the parent table's sort would silently drive the nested
-    // one, which is the exact collision the identity exists to prevent.
+    // A namespaced table reads ONLY its own namespace. Were it to fall back to the bare keys, the
+    // parent table's sort would silently drive the nested one, which is the exact collision the
+    // identity exists to prevent.
     $props = identityProps(
         identityTable('tasks'),
         Request::create('/p?sort=-title&per_page=3&search=a&filter[status][value]=open'),
@@ -154,8 +150,6 @@ it('ignores bare parameters once an identity is declared', function () {
         ->and(appliedStatus($props))->toBeNull();
 });
 
-// THE INDEPENDENCE PROOF: two tables, one request, two results.
-
 it('resolves two tables independently from one request', function () {
     $request = Request::create('/p?sort=-title&tasks[sort]=title&tasks[filter][status][value]=done');
 
@@ -166,7 +160,7 @@ it('resolves two tables independently from one request', function () {
         ->and(appliedStatus($parent))->toBeNull()
         ->and($nested['sort'])->toBe(['column' => 'title', 'direction' => 'asc'])
         ->and(appliedStatus($nested))->toBe(['value' => 'done'])
-        // ...and the row sets actually differ, not merely the resolved state.
+        // The row sets actually differ, not merely the resolved state.
         ->and(array_column($parent['rows'], 'title'))->toBe(['Echo', 'Delta'])
         ->and(array_column($nested['rows'], 'title'))->toBe(['Bravo', 'Delta']);
 });
@@ -199,12 +193,9 @@ it('ignores a foreign namespace in the ride-along', function () {
     expect(identityTable('tasks')->matchingKeys($request))->toBe(['1', '2', '3', '4', '5']);
 });
 
-// Malformed and refused input.
-
 it('reads a malformed namespace as no state rather than throwing', function () {
-    // `?tasks=oops` puts a string where the reader expects an array. It is a
-    // client-supplied value, so it is dropped exactly as an unwhitelisted sort
-    // is, not raised.
+    // `?tasks=oops` puts a string where the reader expects an array. It is a client-supplied value,
+    // so it is dropped exactly as an unwhitelisted sort is, not raised.
     $props = identityProps(identityTable('tasks'), Request::create('/p?tasks=oops'));
 
     expect($props)->not->toHaveKey('sort')
@@ -235,9 +226,9 @@ it('keeps the whitelist under a namespace', function () {
         ->and(appliedStatus($props))->toBeNull();
 });
 
-// The collision guard. A Page assembles content() into one Envelope and Envelope::toArray() walks
-// the whole tree, so the server can see a page as a unit. Two identity-less tables in one envelope
-// silently share every query string key, so paging one pages the other.
+// The collision guard. A Page assembles content() into one Envelope and Envelope::toArray()
+// walks the whole tree, so the server can see a page as a unit. Two identity-less tables in one
+// envelope silently share every query string key, so paging one pages the other.
 
 function collidingTable(string $id, ?string $identifier = null): Table
 {
@@ -257,8 +248,8 @@ it('refuses two identity-less tables in one envelope, naming both', function () 
 });
 
 it('finds a colliding table at any depth, and names every one of them', function () {
-    // The walk must reach through containers and named slots alike, since a
-    // relation table's natural home is a Section or a Tab.
+    // The walk must reach through containers and named slots alike, since a relation table's
+    // natural home is a Section or a Tab.
     $envelope = Envelope::make(Stack::make()->schema([
         collidingTable('projects'),
         Section::make('Tasks')->schema([collidingTable('tasks')]),
@@ -290,9 +281,9 @@ it('allows two identified tables', function () {
 });
 
 it('ignores a table the envelope never serializes', function () {
-    // Visibility runs BEFORE the guard by construction (it walks the produced
-    // nodes, not the builders), so a hidden second table cannot collide with
-    // the rendered one: it is not on the wire to collide.
+    // Visibility runs BEFORE the guard by construction (it walks the produced nodes, not the
+    // builders), so a hidden second table cannot collide with the rendered one: it is not on the
+    // wire to collide.
     $envelope = Envelope::make(Stack::make()->schema([
         collidingTable('projects'),
         collidingTable('tasks')->hidden(),
@@ -302,9 +293,9 @@ it('ignores a table the envelope never serializes', function () {
 });
 
 it('leaves a table serialized outside an envelope entirely alone', function () {
-    // The positive control for the guard's honest limit: the check is
-    // envelope-level, so a bare toNode() (or two of them, in two separate
-    // Inertia props) is unaffected. Stated rather than claimed as coverage.
+    // Positive control for the guard's honest limit: the check is envelope-level, so a bare
+    // toNode() (or two of them, in two separate Inertia props) is unaffected. Stated rather than
+    // claimed as coverage.
     expect(collidingTable('projects')->toNode()['props']['id'])->toBe('projects')
         ->and(collidingTable('tasks')->toNode()['props']['id'])->toBe('tasks');
 });

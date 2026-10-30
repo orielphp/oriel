@@ -55,8 +55,6 @@ it('assigns a stable id across repeated serialization', function () {
     expect($notification->toArray()['id'])->toBe($notification->toArray()['id']);
 });
 
-// ---- The field breadth ----
-
 it('rides the persistent sentinel in the duration field', function () {
     // persistent() is duration('persistent') in v5, so one field answers how long a toast lives
     // and the two setters cannot disagree.
@@ -89,8 +87,6 @@ it('emits an icon and its colour only when set', function () {
 it('takes a predictable id as the make() argument, as v5 does', function () {
     expect(Notification::make('greeting')->title('Hi')->toArray()['id'])->toBe('greeting');
 });
-
-// ---- Actions on a notification ----
 
 it('embeds a real action node and defaults it to the link treatment', function () {
     // The node is the one a row action serializes, so confirmation and colour arrive for free; the

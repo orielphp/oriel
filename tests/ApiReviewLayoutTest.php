@@ -14,14 +14,6 @@ use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
-/**
- * The layout half of the 2026-10-19 API review, round 1: Flex::alignment(), UnorderedList::columns(1),
- * the closure widening of Text, Badge, Heading and Tab, the refusal of a headingless collapsible
- * section, the heading-derived key of a deferred section and the one column Tab and Step defaults.
- */
-
-// --- Flex::alignment() ------------------------------------------------------
-
 it('names a flex alignment the way v5 does, and keeps align() as its deprecated alias', function (): void {
     expect(Flex::make([Text::make('x')])->alignment('end')->toNode()['props'])->toBe(['align' => 'end'])
         ->and(Flex::make([Text::make('x')])->alignment(Alignment::Center)->toNode()['props'])->toBe(['align' => 'center'])
@@ -44,8 +36,6 @@ it('refuses justify, which is a text treatment, by name and by enum', function (
         ->and(Flex::make([Text::make('x')])->alignment('between')->toNode()['props'])->toBe(['align' => 'between']);
 });
 
-// --- UnorderedList::columns() ----------------------------------------------
-
 it('lets columns(1) reach the wire, since the renderer draws two from sm when the prop is absent', function (): void {
     $props = static fn (UnorderedList $list): array => $list->toNode()['props'] ?? [];
 
@@ -64,8 +54,6 @@ it('omits the two column from sm default it is the same as, however it is spelle
         ->and(UnorderedList::make([Text::make('x')])->columns(['sm' => 2])->toNode())->not->toHaveKey('props')
         ->and(UnorderedList::make([Text::make('x')])->columns(1)->columns(['sm' => 2])->toNode())->not->toHaveKey('props');
 });
-
-// --- Closures: Text and Badge color, Heading level, Tab icon -----------------
 
 it('resolves a Text or Badge color closure once, omitting the primary default', function (): void {
     expect(Text::make('x')->color(fn (): string => 'danger')->toNode()['props']['color'])->toBe('danger')
@@ -94,8 +82,6 @@ it('reads the page record a Text color closure asks for as no record, as every l
         ->toBe('gray');
 });
 
-// --- A collapsible section needs a heading ----------------------------------
-
 it('refuses a collapsible section with no heading, whichever setter asked for the collapse', function (Closure $section): void {
     expect(fn (): array => $section()->schema([Text::make('x')])->toNode())
         ->toThrow(InvalidArgumentException::class, 'A collapsible section needs a heading');
@@ -116,8 +102,6 @@ it('accepts the same collapse once the section has a heading, in either declarat
         ->and($props(Section::make('Billing')->collapsed()))->toBe(['heading' => 'Billing', 'collapsible' => true, 'collapsed' => true])
         ->and(Section::make()->collapsible(fn (): bool => false)->schema([Text::make('x')])->toNode())->not->toHaveKey('props');
 });
-
-// --- A deferred section keys itself from its heading ------------------------
 
 it('keys a deferred section from its heading, so the key reaches the wire the renderer reads', function (): void {
     $node = Section::make('Recent Activity')->deferLoading()->schema([Text::make('x')])->toNode();
@@ -144,8 +128,6 @@ it('derives nothing for a section that does not defer, or has no literal heading
         ->and(Section::make()->deferLoading()->toNode())->not->toHaveKey('key')
         ->and(Section::make('!!!')->deferLoading()->toNode())->not->toHaveKey('key');
 });
-
-// --- Tab and Step are one column, or the container's -------------------------
 
 it('lays a tab out in one column unless the tab or its Tabs says otherwise', function (): void {
     $columns = static fn (Tabs $tabs): array => array_map(

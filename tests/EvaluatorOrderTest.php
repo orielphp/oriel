@@ -17,11 +17,11 @@ use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 
 /*
- * ADR-0017 amendment: the evaluator's order is v5's (EvaluatesClosures.php:43-103). A held value
- * answers a class-typed parameter only as v5's typed injections do: by its own class, the record
- * also as a Model, a query or a collection by its base. An interface or a parent class the record
- * also satisfies is asked of the container, as in v5, so `Authenticatable $user` is the signed-in
- * user rather than a row that happens to be one.
+ * The evaluator's order is v5's. A held value answers a class-typed parameter only as v5's
+ * typed injections do: by its own class, the record also as a Model, a query or a collection by
+ * its base. An interface or a parent class the record also satisfies is asked of the container,
+ * as in v5, so `Authenticatable $user` is the signed-in user rather than a row that happens to
+ * be one.
  */
 
 final class EvoUser extends AuthUser
@@ -50,7 +50,6 @@ final class EvoLabeller implements EvoLabelled {}
 /** @extends Builder<EvoChild> */
 final class EvoBuilder extends Builder {}
 
-/** Evaluates one closure as a field's default, the field drawn against the record. */
 function evoDefault(?Model $record, Closure $default): mixed
 {
     return Form::make()->action('/evo')->record($record)->schema([TextInput::make('x')->default($default)])->toNode()['children'][0]['props']['default'] ?? null;

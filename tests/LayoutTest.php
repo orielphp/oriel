@@ -13,9 +13,6 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 
-// The bounded layout vocabulary, its canonical wire minimisation, and the construction guards that
-// are the boundedness.
-
 it('omits the grid columns prop at the Filament default of 2', function () {
     expect(Grid::make()->toNode())->toBe(['type' => 'grid'])
         ->and(Grid::make(2)->toNode())->toBe(['type' => 'grid'])

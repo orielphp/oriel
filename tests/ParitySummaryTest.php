@@ -5,11 +5,10 @@ declare(strict_types=1);
 use Oriel\Oriel\Dev\ParityParser;
 
 /**
- * Guards docs/parity-summary.md against the rows it summarises. The summary is a view over
- * docs/filament-parity.md, so every number on it is derived rather than typed, and this test is
- * what keeps the derivation honest: a domain added to the inventory and not to the summary fails,
- * a domain summarised that no longer exists fails, and any count that disagrees with the parsed
- * rows fails with both numbers named.
+ * Guards docs/parity-summary.md against the rows it summarises. Every number on it is derived
+ * rather than typed: a domain added to the inventory and not to the summary fails, a domain
+ * summarised that no longer exists fails, and any count that disagrees with the parsed rows
+ * fails with both numbers named.
  *
  * A hand-written overview rots unless it is re-derived, so the prose stays editorial and the
  * arithmetic is machine-checked.
@@ -30,7 +29,7 @@ const SUMMARY_COUNT_LINE = '/^_(\d+) rows: (\d+) full, (\d+) partial, (\d+) miss
  * An empty tally keyed by `ParityParser::ROW_STATUSES` in its order, with the row total first.
  *
  * Derived rather than written out, because the status vocabulary is extensible by design and a
- * literal list makes a new status silently uncounted wherever it was spelled.
+ * literal list makes a new status silently uncounted.
  *
  * @return array<string, int>
  */

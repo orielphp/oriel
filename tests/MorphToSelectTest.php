@@ -148,9 +148,8 @@ it('refuses a nameless relationship and a model class that does not exist', func
     expect(fn () => Type::make('')->resolvedAlias())->toThrow(InvalidArgumentException::class, 'does not exist');
 });
 
-// v5 swaps only the type half and leaves the key select alone
-// (`forms/src/Components/MorphToSelect.php:85-99` at v5.8.4), so the assertions that matter are
-// the swap, the untouched sibling, and the one call the toggle branch does not inherit.
+// v5 swaps only the type half and leaves the key select alone, so the assertions that matter
+// are the swap, the untouched sibling, and the one call the toggle branch does not inherit.
 it('draws the type half as toggle buttons when asked, and leaves the key half a select', function () {
     $children = morphForm(morphField()->typeSelectToggleButtons())['children'][0]['children'];
     $asSelect = morphForm(morphField())['children'][0]['children'];

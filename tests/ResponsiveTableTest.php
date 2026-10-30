@@ -8,11 +8,10 @@ use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
-// The responsive table layout (ADR-0126): a column or a layout container the reader's screen takes
-// off, a table that stacks below sm, and a grid of record cards. The first is a different question
-// from hidden(), the author's condition, and from the column manager's toggle, the reader's own
-// choice: the screen is the reader's, the server never sees it, and so none of it may gate what
-// the server answers.
+// A column or a layout container the reader's screen takes off, a table that stacks below sm,
+// and a grid of record cards. The first is a different question from hidden(), the author's
+// condition, and from the column manager's toggle, the reader's own choice: the screen is the
+// reader's, the server never sees it, and so none of it may gate what the server answers.
 
 function responsiveTable(TextColumn ...$columns): Table
 {

@@ -19,13 +19,7 @@ use Oriel\Oriel\Search\SearchRegistry;
 use Oriel\Oriel\Tests\Fixtures\SearchResources\DiscoveredGadgetResource;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-/**
- * Global search, the discovery registry, and the scoping boundary.
- *
- * Verified against Filament v5.7.5's
- * `packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php` and
- * `packages/panels/src/GlobalSearch/Providers/DefaultGlobalSearchProvider.php`.
- */
+/** Mirrors v5's resource global search and its default provider. */
 class GsTeam extends Model
 {
     protected $table = 'gs_teams';
@@ -58,7 +52,6 @@ class GsGadget extends Model
     public $timestamps = false;
 }
 
-/** A resource with details, an edit page, and a relationship attribute. */
 class GsWidgetResource extends Resource
 {
     protected static ?string $model = GsWidget::class;
@@ -123,7 +116,6 @@ class GsGadgetResource extends Resource
     }
 }
 
-/** Declares no searchable attributes, so it never participates. */
 class GsSilentResource extends GsGadgetResource
 {
     public static function getGloballySearchableAttributes(): array
@@ -133,9 +125,8 @@ class GsSilentResource extends GsGadgetResource
 }
 
 /**
- * The scoped twin used by the boundary test. Named rather than anonymous, and
- * pinned to the parent's slug, so it resolves through the routes the parent
- * already registered instead of needing its own.
+ * The scoped twin used by the boundary test. Named rather than anonymous, and pinned to the
+ * parent's slug, so it resolves through the routes the parent already registered.
  */
 class GsScopedWidgetResource extends GsWidgetResource
 {
@@ -220,8 +211,6 @@ afterEach(function () {
     Schema::dropIfExists('gs_teams');
 });
 
-// --- The registry -------------------------------------------------------
-
 it('reads an explicit list, which short circuits discovery', function () {
     expect(SearchRegistry::resources())->toBe([GsWidgetResource::class, GsGadgetResource::class]);
 });
@@ -283,8 +272,6 @@ it('returns nothing rather than throwing when the configured path does not exist
 
     expect(SearchRegistry::resources())->toBe([]);
 });
-
-// --- The per-resource surface -------------------------------------------
 
 it('matches on a plain attribute and on a dot relationship path', function () {
     expect(array_column(GsWidgetResource::getGlobalSearchResults('Nova'), 'title'))
@@ -351,8 +338,6 @@ it('enforces the limit server side, and the request cannot raise it', function (
     expect($response->json('groups.0.results'))->toHaveCount(2);
 });
 
-// --- The scoping boundary -----------------------------------------------
-
 it('applies getGlobalSearchEloquentQuery, and the same record appears without the scope', function () {
     // The positive control FIRST, so the exclusion below is a scope doing work
     // rather than a term that never matched: unscoped, "Nova" returns both the
@@ -370,8 +355,6 @@ it('drops a record it cannot route to rather than emitting a blank url', functio
     expect(array_column(GsUnroutableGadgetResource::getGlobalSearchResults('Gadget'), 'title'))
         ->toBe(['Other Gadget']);
 });
-
-// --- The endpoint -------------------------------------------------------
 
 it('groups results per resource under the plural model label', function () {
     $response = $this->getJson(route(OrielSearch::ROUTE_NAME, ['search' => 'Nova']));

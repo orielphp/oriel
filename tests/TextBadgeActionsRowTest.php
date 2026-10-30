@@ -10,14 +10,6 @@ use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
-/**
- * The 2026-10-20 API review, round 2: Text::badge() (D19), which serializes as the existing
- * `Badge > Text` node, and Actions::make() (D26), the `flex` node with its children's growth
- * defaulted off.
- */
-
-// --- Text::badge() -----------------------------------------------------------
-
 it('serializes a badged text as the Badge > Text node Badge::make() already emits', function (): void {
     expect(Text::make('Active')->badge()->toNode())
         ->toBe(Badge::make('Active')->toNode())
@@ -129,8 +121,6 @@ it('refuses a badge closure that asks for a record no schema holds, as every set
         ->toThrow(TypeError::class, 'Argument #1 ($record) must be of type object, null given')
         ->and(Text::make('x')->badge(fn (): bool => true)->toNode()['type'])->toBe('badge');
 });
-
-// --- Actions::make() ---------------------------------------------------------
 
 it('serializes an actions row as a flex node whose children do not grow', function (): void {
     $node = Actions::make([Action::make('Save')->action('/save'), Action::make('Cancel')->url('/back')])->toNode();

@@ -42,7 +42,6 @@ afterEach(function () {
     Schema::dropIfExists('resolution_users');
 });
 
-/** The query-path table under test: searchable name, a role filter. */
 function resolutionQueryTable(): Table
 {
     return Table::make('users')

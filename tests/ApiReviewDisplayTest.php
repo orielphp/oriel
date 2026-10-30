@@ -20,11 +20,6 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Entries\ImageEntry;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
-/**
- * The display half of the 2026-10-19 API review, round 1: the image size trio and its disk, the
- * label closure on columns and entries, copyMessage() implying copyable(), dataset options on a
- * chart, markdown() on text, and an entry reading the record of the Form it sits in.
- */
 class ArdMember extends Model
 {
     protected $table = 'ard_members';
@@ -61,13 +56,10 @@ beforeEach(function (): void {
     });
 });
 
-/** One entry's serialized props, read from an infolist holding $record. */
 function ardEntryProps(TextEntry|ImageEntry $entry, mixed $record): array
 {
     return Infolist::make()->schema([$entry])->record($record)->toNode()['children'][0]['props'];
 }
-
-// --- Image size: imageSize(), imageWidth(), imageHeight() --------------------
 
 it('draws both axes from imageSize(), and keeps size() as the same call', function (): void {
     expect(ImageColumn::make('a')->imageSize(24)->toArray()['size'])->toBe('24px')
@@ -117,8 +109,6 @@ it('refuses a size closure that asks for the record, which a column has none of'
         ->toThrow(InvalidArgumentException::class, 'Unable to resolve closure parameter $record');
 });
 
-// --- Image limit() needs stacked() ------------------------------------------
-
 it('refuses limit() on an image that is not stacked, which v5 draws and a single image cannot', function (): void {
     expect(fn (): ImageColumn => ImageColumn::make('a')->limit(2))
         ->toThrow(InvalidArgumentException::class, 'sets limit() without stacked()')
@@ -131,8 +121,6 @@ it('takes limit() once stacked() came first, and refuses the other order', funct
         ->and(fn (): ImageColumn => ImageColumn::make('a')->limit(2)->stacked())
         ->toThrow(InvalidArgumentException::class, 'without stacked()');
 });
-
-// --- Image disk, visibility and default image --------------------------------
 
 it('builds a stored path\'s URL from the declared disk, and leaves a URL and a bare value alone', function (): void {
     Storage::fake('public');
@@ -225,8 +213,6 @@ it('hands the source and the record to a disk, visibility and default closure', 
         ->and($column->serializeCell('a/gone.png', ['disk' => 'public'])['value'])->toBe('/img/a/gone.png.png');
 });
 
-// --- Column and entry labels as closures --------------------------------------
-
 it('resolves a column or entry label closure when it serializes', function (): void {
     expect(TextColumn::make('name')->label(fn (): string => 'Full name')->toArray()['label'])->toBe('Full name')
         ->and(ardEntryProps(TextEntry::make('name')->label(fn (): string => 'Full name'), ['name' => 'Ada'])['label'])->toBe('Full name')
@@ -252,8 +238,6 @@ it('refuses a column label closure that asks for the record, which a label has n
     expect(fn (): array => TextColumn::make('name')->label(fn ($record): string => 'x')->toArray())
         ->toThrow(InvalidArgumentException::class, 'Unable to resolve closure parameter $record');
 });
-
-// --- copyMessage() implies copyable() ------------------------------------------
 
 it('makes a column or entry copyable when it is given a copy message, as Text is', function (): void {
     expect(TextColumn::make('ref')->copyMessage('Copied')->toArray())->toMatchArray(['copyable' => true, 'copyMessage' => 'Copied'])
@@ -282,8 +266,6 @@ it('refuses the copy a message implies where the column is also a link', functio
         ->toThrow(InvalidArgumentException::class);
 });
 
-// --- Chart dataset options -------------------------------------------------------
-
 it('carries a series\' Chart.js options on its dataset, and nothing when it has none', function (): void {
     $props = Chart::make('Revenue')
         ->labels(['Q1', 'Q2'])
@@ -299,8 +281,6 @@ it('carries a series\' Chart.js options on its dataset, and nothing when it has 
             'options' => ['type' => 'line', 'yAxisID' => 'y1', 'fill' => true],
         ]);
 });
-
-// --- markdown() on text ------------------------------------------------------------
 
 it('renders markdown as sanitized html in the one markup cell, on an entry and a column alike', function (): void {
     $source = "**bold** and [docs](https://example.test/docs)\n\n- one\n- two";
@@ -359,8 +339,6 @@ it('refuses markdown beside a truncation or a badge, as html does, and merge tag
         ->toThrow(InvalidArgumentException::class, 'need html()')
         ->and(TextColumn::make('body')->markdown()->toArray())->toBeArray();
 });
-
-// --- An entry in a Form reads the form's record --------------------------------------
 
 it('reads an entry\'s value from the record of the Form it sits in, nested in containers too', function (): void {
     $member = ArdMember::query()->create(['name' => 'Ada']);

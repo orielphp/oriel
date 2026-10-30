@@ -14,11 +14,11 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * After a bulk action the server computes which of the submitted keys survive, and the survivors
- * ride a table-scoped prop.
+ * After a bulk action the server computes which of the submitted keys survive, and the
+ * survivors ride a table-scoped prop.
  *
- * Filament v5 does none of this, verified at v5.7.3: nothing prunes a held selection, so a deleted
- * record's key stays selected indefinitely. Parity is the floor.
+ * Filament v5 does none of this: nothing prunes a held selection, so a deleted record's key
+ * stays selected indefinitely. Parity is the floor.
  */
 class ReconcilableUser extends Model
 {

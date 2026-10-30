@@ -12,10 +12,9 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Envelope;
 
 /**
- * Application-owned fields: the hatch's field half. A field carries a name, joins the validation
- * walk, and enters the set a save may write, each a walk gated on `instanceof Field`, so the base
- * sits in the Field branch of the hierarchy while carrying the CustomComponent branch's guards.
- * That is CustomField.
+ * A field carries a name, joins the validation walk, and enters the set a save may write, each
+ * a walk gated on `instanceof Field`, so the base sits in the Field branch of the hierarchy
+ * while carrying the CustomComponent branch's guards. That is CustomField.
  */
 final class AuthoredRating extends CustomField
 {
@@ -40,7 +39,7 @@ final class AuthoredRating extends CustomField
 }
 
 /**
- * The object-valued leaf: one name, a structured value. The trial consumer's address is this shape, not an item
+ * The object-valued leaf: one name, a structured value. An address is this shape, not an item
  * collection.
  */
 final class AuthoredAddress extends CustomField
