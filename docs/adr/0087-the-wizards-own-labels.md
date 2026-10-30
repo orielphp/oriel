@@ -46,7 +46,7 @@ It is pinned now, and it was verified before anything rested on it. Mutating `Or
 
 ## D4. The verdict this record reverses, and why the reversal did not happen
 
-The measurements above make a coherent case for refusing both setters: the word already reaches the button by two spellings, and `Wizard.php:194-197` said so in the very class the change edits, a sentence ADR-0083 did not have in view because it cited the renderer's comment instead.
+The measurements above make a coherent case for refusing both setters: the word already reaches the button by two spellings, and `src/Schema/Components/Wizard.php:194-197@461fd2d4a1` said so in the very class the change edits, a sentence ADR-0083 did not have in view because it cited the renderer's comment instead.
 
 **Put to the maintainer with that case stated, and the election was to ship.** The ground is the one that decided the Slider at ADR-0085: the 1.0 bar is feature completeness against v5 rather than a defensible subset. A v5 author can configure a wizard's own submit; an Oriel author could only configure the thing around it. The docblock that said otherwise is rewritten rather than left to rot, which is the failure mode this project has now recorded six times.
 
