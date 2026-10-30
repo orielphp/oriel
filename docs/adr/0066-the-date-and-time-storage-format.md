@@ -29,7 +29,7 @@ Each was hardcoded inside `fillDefault()`, `default()` accepted any string unche
 
 ### Defect 1: the query builder could not read what its own picker wrote
 
-`DateConstraint::absolute()` builds a real `DateTimePicker` as the control for its `date` setting (`DateConstraint.php:110-111`). `RuleTree::dateTime()` accepts only `Carbon::canBeCreatedFromFormat($value, 'Y-m-d H:i:s')` — a **space** (`RuleTree.php:414-421`). The picker emitted a `T`.
+`DateConstraint::absolute()` builds a real `DateTimePicker` as the control for its `date` setting (`src/Schema/QueryBuilder/DateConstraint.php:110-111@b91cf50759`). `RuleTree::dateTime()` accepts only `Carbon::canBeCreatedFromFormat($value, 'Y-m-d H:i:s')` — a **space** (`src/Schema/QueryBuilder/RuleTree.php:414-421@b91cf50759`). The picker emitted a `T`.
 
 Proven through the real boundary rather than inferred: the setting serializes as a `date-time-picker` node, and `RuleTree::fromState()` throws `InvalidRuleTree` on `2026-06-01T10:00:00` while accepting `2026-06-01 10:00:00`. So `DateConstraint::time()`'s `isAfter` and `isBefore` were broken end to end, refusing every value a reader could enter, with ADR-0054's whole-tree 422.
 

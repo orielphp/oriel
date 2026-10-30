@@ -89,9 +89,9 @@ A read-only adversarial pass attacked fourteen premises: 8 held, 6 were partly w
 - **One follow-up per node would rebuild the page N times.** `navigate()` is a sync visit, so N deferred tables would fire N envelope visits that interrupt each other on the client while the server rebuilds all N tables N times. The follow-ups are coalesced into one async reload per scope.
 - **Request state is returned WITH the rows.** `serializeQuery()` returns both together (`src/Schema/Components/Table.php:223-225`, returned at `:1737`, and the groups-only return at `:1606`), so withholding means splitting the method.
 - **Some chrome still queries.** A withheld table still runs these, as v5's does:
-  - a relationship filter's options (`SelectFilter.php:437`, memoised at `:400`);
+  - a relationship filter's options (`src/Schema/Filters/SelectFilter.php:437@051411c946`, memoised at `src/Schema/Filters/SelectFilter.php:400@051411c946`);
   - an applied lazy filter's selected labels (`:287`);
-  - the query builder's picker options (`RelationshipConstraint.php:239`);
+  - the query builder's picker options (`src/Schema/QueryBuilder/RelationshipConstraint.php:239@051411c946`);
   - a preloaded Select inside an action's inline schema (`src/Schema/Components/Fields/Select.php:659@051411c946`).
 - **`searchedAndFilteredQuery()` is skipped outright**, because it runs the author's own search and filter closures (`src/Schema/Components/Table.php:1016-1018@051411c946`).
 - **The region guard's stated job is anti-drift, not uniqueness** (ADR-0039 R2, `docs/adr/0039-per-region-partial-reloads.md:64`; `src/Page.php:469-473`). And it misses a real collision; see "Found and filed" item 1.
