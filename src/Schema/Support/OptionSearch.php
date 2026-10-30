@@ -13,15 +13,12 @@ use InvalidArgumentException;
  * a `?search=` against an Eloquent query it resolved itself: the form Select's relationship search
  * and the relation manager's picker.
  *
- * One dialect. v5 keeps two: its form Select passes a declared column into SQL that reads a dot as
- * table qualification and never joins, while its picker qualifies the string first, so
- * `author.name` is broken SQL on one and doubly broken on the other. Oriel resolves a dot as its
- * table search does: a leading segment naming a real relation traverses through `whereRelation`,
- * one naming a JSON-cast attribute compiles to the arrow form, and anything else is refused naming
- * both.
+ * One dialect: a dot resolves as the table search does. A leading segment naming a real relation
+ * traverses through `whereRelation`, one naming a JSON-cast attribute compiles to the arrow form,
+ * and anything else is refused naming both.
  *
  * The group is one nested `where(...)`, so an OR across columns cannot leak past the caller's
- * sibling constraints. The term is escaped through `LikeTerm`, which v5 does on neither surface.
+ * sibling constraints. The term is escaped through `LikeTerm`.
  */
 final class OptionSearch
 {

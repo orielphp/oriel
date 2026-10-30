@@ -76,25 +76,25 @@ abstract class Column
     public protected(set) bool $searchable = false;
 
     /**
-     * Whether a searchable() column rides the table's global search term, v5's isGlobal.
-     * searchable() with no arguments is global.
+     * Whether a searchable() column rides the table's global search term. searchable() with no
+     * arguments is global.
      */
     private bool $globallySearchable = true;
 
-    /** Whether a searchable() column also renders its own search input, v5's isIndividual. */
+    /** Whether a searchable() column also renders its own search input. */
     private bool $individuallySearchable = false;
 
     /**
-     * The column's own search targets, v5's searchColumns: attribute names, dot paths or closures,
-     * OR'd together. Null means the column's own key. Never reaches the wire.
+     * The column's own search targets: attribute names, dot paths or closures, OR'd together. Null
+     * means the column's own key. Never reaches the wire.
      *
      * @var list<string|Closure>|null
      */
     private ?array $searchTargets = null;
 
     /**
-     * Replaces this column's default search clause, v5's `query:` parameter: a request-time
-     * closure receiving `query` and `search`, never serialized.
+     * Replaces this column's default search clause: a request-time closure receiving `query` and
+     * `search`, never serialized.
      */
     private ?Closure $searchQuery = null;
 
@@ -105,9 +105,9 @@ abstract class Column
     public protected(set) ?Closure $sortUsing = null;
 
     /**
-     * The attributes ordering by this column orders by, in the author's written order, v5's
-     * sortColumns. Null means the column's own key. Read by the table's query half, which applies
-     * them in REVERSE as v5 does; never on the wire.
+     * The attributes ordering by this column orders by, in the author's written order. Null means the
+     * column's own key. Read by the table's query half, which applies them in REVERSE as v5 does;
+     * never on the wire.
      *
      * @var list<string>|null
      */
@@ -191,13 +191,13 @@ abstract class Column
      * Marks the column a permitted sort target: the header affordance and the sort whitelist
      * entry.
      *
-     * A Closure is the condition, as in v5: it is evaluated with no record, once per read, so it
-     * may ask for the request or the signed-in user but not for `$record`.
+     * A Closure is the condition: it is evaluated with no record, once per read, so it may ask for
+     * the request or the signed-in user but not for `$record`.
      *
-     * An array names the attributes to order by instead of the column's own key, as in v5, and is
-     * applied in REVERSE, as in v5: `sortable(['last_name', 'first_name'])` orders by `first_name`
-     * and then `last_name`, so the last entry is the primary. Each entry is an attribute or dot
-     * path on the table's model, as a `searchable()` target is.
+     * An array names the attributes to order by instead of the column's own key and is applied in
+     * REVERSE, as v5 does: `sortable(['last_name', 'first_name'])` orders by `first_name` and then
+     * `last_name`, so the last entry is the primary. Each entry is an attribute or dot path on the
+     * table's model, as a `searchable()` target is.
      *
      * `sortUsing:` states what ordering by this column means. The closure receives the resolved
      * `direction` and returns a SortExpression, and applies wherever the column is ordered by
@@ -208,9 +208,8 @@ abstract class Column
      *             ->{$direction === 'desc' ? 'descending' : 'ascending'}()
      *             ->nullsLast())
      *
-     * A deliberate divergence: v5 names this `query:` and hands the closure the Eloquent builder
-     * to mutate. Oriel passes no builder and requires an expression back, because a closure
-     * holding the builder is raw SQL with extra steps, and the bounded vocabulary is the point.
+     * `sortUsing:` passes no builder and requires an expression back, because a closure holding the
+     * builder is raw SQL with extra steps, and the bounded vocabulary is the point.
      *
      * @param  bool|array<array-key, string>|Closure  $condition
      */
@@ -282,8 +281,8 @@ abstract class Column
     }
 
     /**
-     * Marks the column part of the table's search: the affordance and the search whitelist entry,
-     * with v5's signature and defaults (`CanBeSearchable::searchable()`).
+     * Marks the column part of the table's search: the affordance and the search whitelist entry, with
+     * v5's signature and defaults.
      *
      * A bool `$condition` toggles search, global by default. An array or string sets the column's
      * own search targets instead of its key (attribute names, dot paths or closures, OR'd); a bare
@@ -321,15 +320,15 @@ abstract class Column
         return $this;
     }
 
-    /** v5's isGloballySearchable(), the wire's `searchable` key. */
+    /** The wire's `searchable` key. */
     public function isGloballySearchable(): bool
     {
         return $this->searchable && $this->globallySearchable;
     }
 
     /**
-     * v5's isIndividuallySearchable(), the wire's `individuallySearchable` key, which the
-     * `column_search[key]` whitelist entry must match.
+     * The wire's `individuallySearchable` key, which the `column_search[key]` whitelist entry must
+     * match.
      */
     public function isIndividuallySearchable(): bool
     {
@@ -410,8 +409,8 @@ abstract class Column
     }
 
     /**
-     * Lets the reader hide or show the column from the column manager, as in v5: the second
-     * argument sets whether it starts hidden. Omitted from the wire when false.
+     * Lets the reader hide or show the column from the column manager, as in v5: the second argument
+     * sets whether it starts hidden. Omitted from the wire when false.
      */
     public function toggleable(bool|Closure $condition = true, bool|Closure $isToggledHiddenByDefault = false): static
     {
@@ -442,10 +441,9 @@ abstract class Column
     }
 
     /**
-     * Whether the column fills the free space beside its siblings inside a layout Split, v5's
-     * Column-level CanGrow. Growing is the default, as v5's canGrow(bool $default = true), so only
-     * grow(false) reaches the wire. Outside a Split the flag is inert, as columnSpan() is inside a
-     * Flex.
+     * Whether the column fills the free space beside its siblings inside a layout Split. Growing is
+     * the default, as in v5, so only grow(false) reaches the wire. Outside a Split the flag is inert,
+     * as columnSpan() is inside a Flex.
      */
     public function grow(bool|Closure $condition = true): static
     {
@@ -455,14 +453,12 @@ abstract class Column
     }
 
     /**
-     * The author's condition on whether this column exists at all, v5's `hidden()`. A different
-     * question from `toggleable()`, the reader's column manager: one is a preference the reader
-     * may change back, the other is the author saying this table has no such column on this
-     * request.
+     * The author's condition on whether this column exists at all. A different question from
+     * `toggleable()`, the reader's column manager: one is a preference the reader may change back,
+     * the other is the author saying this table has no such column on this request.
      *
      * Resolved once per request with no record, since a column is declared once for the whole
-     * table; a per-record condition is a different capability, and v5 does not offer it here
-     * either.
+     * table; a per-record condition is a different capability.
      */
     public function hidden(bool|Closure $condition = true): static
     {
@@ -471,7 +467,6 @@ abstract class Column
         return $this;
     }
 
-    /** The inverse of hidden(), as v5 pairs them. */
     public function visible(bool|Closure $condition = true): static
     {
         $this->visible = $condition;
@@ -480,8 +475,8 @@ abstract class Column
     }
 
     /**
-     * v5's `BelongsToGroup`: the group heading this column, written by the group as it hands its
-     * members to the table. A table refuses a column carrying a group it was not declared inside.
+     * The group heading this column, written by the group as it hands its members to the table. A
+     * table refuses a column carrying a group it was not declared inside.
      */
     public function group(?ColumnGroup $group): static
     {
@@ -501,8 +496,7 @@ abstract class Column
     }
 
     /**
-     * v5's resolution order: hidden() wins outright, and visible() is consulted only when it did
-     * not (`CanBeHidden::isHidden()`).
+     * hidden() wins outright, and visible() is consulted only when it did not, as in v5.
      */
     public function isHidden(): bool
     {
@@ -514,10 +508,10 @@ abstract class Column
     }
 
     /**
-     * A CSS width, passed verbatim into the header cell's inline `style` as v5 does. It rides the
-     * `<th>` rather than every body cell, since a table column's width is decided once by its
-     * header. The key, semantic and omit-when-unset shape match `HasTableColumnHeading::width()`
-     * on a repeater's table presentation; the two stay separate because they share no base.
+     * A CSS width, passed verbatim into the header cell's inline `style`, as v5 does. It rides the
+     * `<th>` rather than every body cell, since a table column's width is decided once by its header.
+     * The key, semantic and omit-when-unset shape match `HasTableColumnHeading::width()` on a
+     * repeater's table presentation; the two stay separate because they share no base.
      */
     public function width(string|Closure|null $width): static
     {
@@ -527,9 +521,9 @@ abstract class Column
     }
 
     /**
-     * Lets the heading wrap. v5's headings are `whitespace-nowrap` by default and this is the
-     * opt-out (`CanWrapHeader`), so the flag rides the wire only when set. Separate from `wrap()`,
-     * the cell's own opt-out, as in v5.
+     * Lets the heading wrap. v5's headings are `whitespace-nowrap` by default and this is the opt-out,
+     * so the flag rides the wire only when set. Separate from `wrap()`, the cell's own opt-out, as in
+     * v5.
      */
     public function wrapHeader(bool|Closure $condition = true): static
     {
@@ -539,9 +533,8 @@ abstract class Column
     }
 
     /**
-     * A hover tooltip on the column heading, v5's `headerTooltip()`, beside the cell `tooltip()`:
-     * one explains the value, the other the column. A heading has no record, so a Closure here
-     * resolves once at serialization.
+     * A hover tooltip on the column heading, beside the cell `tooltip()`: one explains the value, the
+     * other the column. A heading has no record, so a Closure here resolves once at serialization.
      */
     public function headerTooltip(string|Closure|null $tooltip): static
     {
@@ -551,11 +544,10 @@ abstract class Column
     }
 
     /**
-     * Stops the cell being clickable, v5's `disabledClick()`: it removes both the column's own
-     * url() or action() wrapper and the table's recordUrl() row anchor, as v5's row template folds
-     * the record url into the same guard. That is why it disqualifies the column in
-     * isRecordLinkEligible() rather than being a renderer-only flag: the eligible set is decided
-     * on the server, where the declared shape is known.
+     * Stops the cell being clickable: it removes both the column's own url() or action() wrapper and
+     * the table's recordUrl() row anchor, as v5's row template does. That is why it disqualifies the
+     * column in isRecordLinkEligible() rather than being a renderer-only flag: the eligible set is
+     * decided on the server, where the declared shape is known.
      */
     public function disabledClick(bool|Closure $condition = true): static
     {
@@ -565,10 +557,10 @@ abstract class Column
     }
 
     /**
-     * How the cell's content sits on the cross axis, v5's `verticalAlignment()` (start, center,
-     * end), as a `VerticalAlignment` case or its string. The vocabulary is `FlexVocabulary`'s,
-     * which folds the writing-direction aliases. Center is what a table cell already draws, so it
-     * is omitted from the wire, as `alignment()` omits `start`.
+     * How the cell's content sits on the cross axis (start, center, end), as a `VerticalAlignment`
+     * case or its string. The vocabulary is `FlexVocabulary`'s, which folds the writing-direction
+     * aliases. Center is what a table cell already draws, so it is omitted from the wire, as
+     * `alignment()` omits `start`.
      */
     public function verticalAlignment(VerticalAlignment|string|Closure $alignment): static
     {
@@ -595,9 +587,8 @@ abstract class Column
     }
 
     /**
-     * v5's `extraHeaderAttributes()`, on the column's heading cell. The RAW bag of ADR-0085: names
-     * and values reach the cell verbatim. A table of layout columns draws no heading, so it
-     * refuses the bag.
+     * On the column's heading cell. A raw bag: names and values reach the cell verbatim. A table of
+     * layout columns draws no heading, so it refuses the bag.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -607,9 +598,8 @@ abstract class Column
     }
 
     /**
-     * v5's `extraCellAttributes()`, on the column's body cell. RAW like the header bag. A closure
-     * resolves once when the table serializes and cannot read a record, where v5 evaluates it per
-     * row.
+     * On the column's body cell. Raw like the header bag. A closure resolves once when the table
+     * serializes and cannot read a record.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -631,8 +621,8 @@ abstract class Column
     }
 
     /**
-     * v5's `isClickDisabled()`, evaluated because the flag may be a Closure and both the eligible
-     * set and the wire key need the answer.
+     * Evaluated, because the flag may be a Closure and both the eligible set and the wire key need
+     * the answer.
      */
     public function isClickDisabled(): bool
     {

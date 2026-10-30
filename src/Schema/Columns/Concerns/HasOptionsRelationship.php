@@ -15,8 +15,8 @@ use Oriel\Oriel\Schema\Support\LikeTerm;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
- * v5's SelectColumn relationship source: options are the records of a BelongsTo on the table's
- * model, keyed by the owner key, so the value the cell writes is the row's own foreign key.
+ * The relationship option source: options are the records of a BelongsTo on the table's model,
+ * keyed by the owner key, so the value the cell writes is the row's own foreign key.
  *
  * It reuses the form Select's query pieces rather than its lifecycle: the related query read
  * without the parent's constraint, modifyQueryUsing applied as a grouped global scope (so an
@@ -46,10 +46,10 @@ trait HasOptionsRelationship
     private ?string $optionsModelClass = null;
 
     /**
-     * v5's `optionsRelationship()`. The relation must be a BelongsTo whose foreign key is this
-     * column, since that key is the value a cell holds and writes. modifyQueryUsing receives
-     * `query` and `search` (null outside a search), never the row: the related set is table-wide.
-     * Like v5, it turns rememberOptions() on, so the related query runs once per request.
+     * The relation must be a BelongsTo whose foreign key is this column, since that key is the value a
+     * cell holds and writes. modifyQueryUsing receives `query` and `search` (null outside a search),
+     * never the row: the related set is table-wide. It turns rememberOptions() on, as v5 does, so the
+     * related query runs once per request.
      */
     public function optionsRelationship(string|Closure $name, string|Closure|null $titleAttribute = null, ?Closure $modifyQueryUsing = null): static
     {
@@ -69,8 +69,8 @@ trait HasOptionsRelationship
     }
 
     /**
-     * Embeds a searchable relationship's options, v5's name and default (false). A searchable
-     * relationship column that does not preload is served by its optionsUrl() route.
+     * Embeds a searchable relationship's options (v5's default is false). A searchable relationship
+     * column that does not preload is served by its optionsUrl() route.
      */
     public function preloadOptions(bool|Closure $condition = true): static
     {
@@ -80,8 +80,8 @@ trait HasOptionsRelationship
     }
 
     /**
-     * Compares `lower(column)` with the lowered term in the relationship search, v5's name. Unset,
-     * it follows v5's default: forced on PostgreSQL, whose LIKE is case sensitive, off elsewhere.
+     * Compares `lower(column)` with the lowered term in the relationship search. Unset, it follows v5's
+     * default, forced on PostgreSQL, whose LIKE is case sensitive, and off elsewhere.
      */
     public function forceOptionsSearchCaseInsensitive(bool|Closure|null $condition = true): static
     {
@@ -247,7 +247,7 @@ trait HasOptionsRelationship
 
     /**
      * The held value's label: the row's loaded relation when it names that key, else the scoped
-     * query, v5's order.
+     * query, as in v5.
      */
     private function heldRelatedLabel(mixed $value, mixed $record): ?string
     {

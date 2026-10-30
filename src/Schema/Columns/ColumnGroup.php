@@ -13,13 +13,13 @@ use Oriel\Oriel\Schema\Concerns\HasExtraAttributes;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
- * v5's `ColumnGroup`: a heading spanning a run of columns, drawn in a header row above theirs. Not a
- * column and not a layout container: the table still serializes its members as ordinary leaf
- * columns, and the group travels beside them in the table's `columnGroups` prop, naming its members
- * by key. Which members are drawn, and so how wide the heading is, is the renderer's one derivation
- * of what is on screen, and the group's own hiddenFrom()/visibleFrom() is one more input to it.
+ * A heading spanning a run of columns, drawn in a header row above theirs. Not a column and not a
+ * layout container: the table still serializes its members as ordinary leaf columns, and the group
+ * travels beside them in the table's `columnGroups` prop, naming its members by key. Which members
+ * are drawn, and so how wide the heading is, is the renderer's one derivation of what is on
+ * screen, and the group's own hiddenFrom()/visibleFrom() is one more input to it.
  *
- * Its label is plain text: v5 also takes an Htmlable, which would be an unbelted markup channel.
+ * Its label is plain text: an Htmlable would be an unbelted markup channel.
  */
 final class ColumnGroup
 {
@@ -180,7 +180,7 @@ final class ColumnGroup
         return $this->alignment(Alignment::End);
     }
 
-    /** v5's `CanWrapHeader`: the heading is nowrap by default and this is the opt-out. */
+    /** The heading is nowrap by default and this is the opt-out. */
     public function wrapHeader(bool|Closure $condition = true): self
     {
         $this->wrapsHeader = $condition;
@@ -189,8 +189,7 @@ final class ColumnGroup
     }
 
     /**
-     * v5's `extraHeaderAttributes()`, on the group's header cell. The RAW bag of ADR-0085: names
-     * and values reach the cell verbatim.
+     * On the group's header cell. A raw bag: names and values reach the cell verbatim.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */

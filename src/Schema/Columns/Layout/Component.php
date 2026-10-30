@@ -14,17 +14,15 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 /**
  * The shared base for a table layout container.
  *
- * A container is neither a Column nor a schema Component, as v5 puts `Columns\Layout\Component`
- * under `ViewComponent`: it has no single attribute, so sortable(), searchable(), toggleable() and
- * a row anchor mean nothing, and those methods do not exist here, so the combination cannot be
- * written.
+ * A container is neither a Column nor a schema Component: it has no single attribute, so
+ * sortable(), searchable(), toggleable() and a row anchor mean nothing, and those methods do not
+ * exist here, so the combination cannot be written.
  *
  * Children are the unit. Every table lookup (sort and search whitelists, the row-shape boundary,
- * anchor eligibility) reads the flattened child list columns() produces, as v5's
- * `Component::getColumns()` recurses. Nesting is unbounded, as in v5.
+ * anchor eligibility) reads the flattened child list columns() produces. Nesting is unbounded.
  *
  * Declaring any container puts the table into columns-layout mode, a second rendering mode rather
- * than an additive shape: no header row, no column manager, no reordering, as in v5.
+ * than an additive shape: no header row, no column manager, no reordering.
  */
 abstract class Component
 {
@@ -81,10 +79,9 @@ abstract class Component
     }
 
     /**
-     * Lets the reader collapse this container's content, v5's `Layout\Component::collapsible()`. A
-     * table supports one collapsible container, v5's own limit (a single
-     * `$collapsibleColumnsLayout` slot); Oriel refuses a second where v5 silently overwrites the
-     * first.
+     * Lets the reader collapse this container's content. A table supports one collapsible container,
+     * matching v5's single `$collapsibleColumnsLayout` slot; a second is refused where v5 silently
+     * overwrites the first.
      */
     public function collapsible(bool|Closure $condition = true): static
     {
@@ -94,8 +91,8 @@ abstract class Component
     }
 
     /**
-     * Starts the container collapsed, implying collapsible() as v5's does: collapsed with no way
-     * to open is simply absent.
+     * Starts the container collapsed, implying collapsible(), as in v5: collapsed with no way to open
+     * is simply absent.
      */
     public function collapsed(bool|Closure $condition = true): static
     {
@@ -106,9 +103,8 @@ abstract class Component
     }
 
     /**
-     * Whether this container fills the free space beside its siblings inside a Split. Growing is
-     * the default, as v5's `canGrow(bool $default = true)`, so only grow(false) reaches the wire.
-     * Inert outside a Split.
+     * Whether this container fills the free space beside its siblings inside a Split. Growing is the
+     * default, as in v5, so only grow(false) reaches the wire. Inert outside a Split.
      */
     public function grow(bool|Closure $condition = true): static
     {
@@ -129,9 +125,8 @@ abstract class Component
     }
 
     /**
-     * The flattened columns beneath this container, in document order, as v5's
-     * `Component::getColumns()` recurses. This is what a table reads wherever it needs a real
-     * column.
+     * The flattened columns beneath this container, in document order. This is what a table reads
+     * wherever it needs a real column.
      *
      * @return list<Column>
      */

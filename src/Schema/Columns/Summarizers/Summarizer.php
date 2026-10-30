@@ -26,8 +26,8 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
  *
  * A summarizer declares its aggregate expressions through aggregates(); the table merges every
  * expression across every column into one selectRaw per summary row and hands each summarizer its
- * slice back through reduce(). A using() summarizer declares none and runs its own round-trip.
- * Unlike in v5, a summarizer may declare several expressions, so Range's min and max ride along.
+ * slice back through reduce(). A using() summarizer declares none and runs its own round-trip. A
+ * summarizer may declare several expressions, so Range's min and max ride along.
  */
 class Summarizer
 {
@@ -64,8 +64,8 @@ class Summarizer
     }
 
     /**
-     * The subclass hook for its own defaults. Sum and Average call numeric() here, as v5's do;
-     * Count and Range do not.
+     * The subclass hook for its own defaults. Sum and Average call numeric() here, as in v5; Count and
+     * Range do not.
      */
     protected function setUp(): void {}
 
@@ -91,7 +91,7 @@ class Summarizer
      * A custom aggregate. The closure signature differs by data source, since the two share
      * nothing to hand a closure:
      *
-     *     query()   mode: fn (Builder $query): mixed      (v5's signature)
+     *     query()   mode: fn (Builder $query): mixed
      *     records() mode: fn (Collection $records): mixed (the filtered rows)
      *
      * A using() summarizer is not combinable, so it runs its own round-trip.
@@ -109,9 +109,9 @@ class Summarizer
     }
 
     /**
-     * Formats the value through Number::format, as v5's numeric() does. Every argument may be a
-     * Closure, resolved when the summary is formatted; a summary has no record, so a closure asking
-     * for one is refused by the evaluator.
+     * Formats the value through Number::format, as in v5. Every argument may be a Closure, resolved
+     * when the summary is formatted; a summary has no record, so a closure asking for one is refused by
+     * the evaluator.
      */
     public function numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null): static
     {
@@ -125,9 +125,9 @@ class Summarizer
 
     /**
      * Formats the value as currency through Number::currency. divideBy converts a minor-unit
-     * column (cents) before formatting, as v5's does. The parameters follow v5's order (currency,
-     * divideBy, locale, decimalPlaces), identical on the column and the summarizer, so a
-     * positional decimal count must be named: `money('USD', 0, decimalPlaces: 2)`.
+     * column (cents) before formatting, as in v5. The parameters follow v5's order (currency, divideBy,
+     * locale, decimalPlaces), identical on the column and the summarizer, so a positional decimal
+     * count must be named: `money('USD', 0, decimalPlaces: 2)`.
      */
     public function money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null): static
     {

@@ -21,7 +21,7 @@ use InvalidArgumentException;
  * Inferred rather than declared, unlike `jsonPath()`: that one must be a contract because
  * `Model::getCastType()` returns a class string for every `Castable`, so no cast list recognises
  * `AsArrayObject`. `Model::isRelation()` has no such hole, so a declaration here would cost a
- * keystroke for a check that cannot be wrong; v5 infers too.
+ * keystroke for a check that cannot be wrong.
  *
  * Precedence mirrors v5's walk: a real attribute wins over a relation of the same name, so a JSON
  * column called `owner` stays a JSON column. The walk stops at the first segment that is not a
@@ -29,8 +29,8 @@ use InvalidArgumentException;
  * JSON path compose (`author.meta.title` orders by `meta->title` on the authors table).
  *
  * To-one for ordering, any relation for searching: an order needs one value per row, so a to-many
- * hop has no non-guessing answer (v5 refuses it too), while a search asks whether any related row
- * matches, which is exactly an EXISTS.
+ * hop has no non-guessing answer, while a search asks whether any related row matches, which is
+ * exactly an EXISTS.
  */
 final readonly class RelationPath
 {
@@ -143,15 +143,13 @@ final readonly class RelationPath
      * A correlated scalar subquery yielding this path's value per base row, handed straight to
      * `orderBy()`.
      *
-     * v5's shape (`RelationshipOrderer`): the final related table is the subquery's FROM, every
-     * intermediate hop is joined inside it, and only the first hop correlates to the base table.
-     * One extra ORDER BY term per sorted path and no outer join, so the row set cannot change
-     * shape.
+     * The final related table is the subquery's FROM, every intermediate hop is joined inside it, and
+     * only the first hop correlates to the base table. One extra ORDER BY term per sorted path and no
+     * outer join, so the row set cannot change shape.
      *
      * Passed as a builder rather than a string, which is what makes it safe on a surface taking a
      * request parameter: `orderBy()` routes a builder through `createSub()`, lifting its bindings
      * into the query's `order` bucket, so a morph constraint's class string travels as a binding.
-     * v5's reorder expression interpolates values through `Connection::escape()`.
      *
      * @param  Builder<covariant Model>  $query  the table's own query, for its base table
      */
@@ -243,10 +241,9 @@ final readonly class RelationPath
      * value.
      *
      * `HasOneThrough` is accepted only as the last hop: joining one mid-chain needs its
-     * `throughParent`, which Laravel exposes through no accessor, and v5 reaches it with
-     * `invade()`. `BelongsToThrough` belongs to `staudenmeir/belongs-to-through`, which v5 imports
-     * but declares in neither `require` nor `require-dev`, so that branch is unreachable in a
-     * vanilla Filament install.
+     * `throughParent`, which Laravel exposes through no accessor. `BelongsToThrough` comes from
+     * `staudenmeir/belongs-to-through`, which is no dependency of this package, so it is not
+     * accepted.
      *
      * @param  Relation<covariant Model, covariant Model, *>  $relation
      */

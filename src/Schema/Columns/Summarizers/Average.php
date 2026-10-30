@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns\Summarizers;
 
 /**
- * The mean of a column across the summarized record set, numeric-formatted by default as v5's
- * Average is.
+ * The mean of a column across the summarized record set, numeric-formatted by default, as in v5.
  */
 final class Average extends Summarizer
 {

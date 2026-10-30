@@ -11,14 +11,13 @@ use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 
 /**
- * An inline text input in a table cell, v5's TextInputColumn.
+ * An inline text input in a table cell.
  *
- * Commit semantics follow v5: it binds the input with Alpine's `x-model.lazy`, so state updates on
- * the native change event only and a commit fires on blur or Enter, never per keystroke. v5 has no
- * debounce on this path, so neither does Oriel. Escape reverting an uncommitted edit is a renderer
- * addition, since a cell has no other way out.
+ * A commit fires on the native change event only, on blur or Enter, never per keystroke, and has
+ * no debounce, as v5's does. Escape reverting an uncommitted edit is a renderer addition, since a
+ * cell has no other way out.
  *
- * type() is a bounded vocabulary rather than v5's pass-through string: Oriel keeps the closed set
+ * type() is a bounded vocabulary rather than a pass-through string: Oriel keeps the closed set
  * it has styled and axe-tested, as Alignment and columnSpan are bounded.
  */
 final class TextInputColumn extends Column implements Editable

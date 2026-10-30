@@ -8,9 +8,9 @@ use InvalidArgumentException;
 
 /**
  * The bounded Flex alignment vocabulary, bounded like GridVocabulary: the renderer maps each value
- * through a literal Tailwind class table. v5 shares one Alignment enum across text and flex, so
- * Oriel accepts the four cases that map onto a main-axis distribution, folds v5's two
- * writing-direction aliases onto them, and rejects the one case that is purely a text treatment.
+ * through a literal Tailwind class table. Oriel accepts the four cases that map onto a main-axis
+ * distribution, folds the two writing-direction aliases onto them, and rejects the one case that
+ * is purely a text treatment.
  */
 final class FlexVocabulary
 {
@@ -21,16 +21,15 @@ final class FlexVocabulary
     public const array VERTICAL_ALIGNMENTS = ['start', 'center', 'end'];
 
     /**
-     * The vertical rhythm tiers a table layout Stack accepts, v5's fi-gap-sm, md and lg. Bounded
-     * because the renderer resolves each tier through a literal class table; v5 passes a fourth
-     * value through as a class nothing defines.
+     * The vertical rhythm tiers a table layout Stack accepts. Bounded because the renderer resolves
+     * each tier through a literal class table; a fourth value would be a class nothing defines.
      */
     public const array SPACES = [1, 2, 3];
 
     /**
-     * v5's Alignment::Left and Alignment::Right, folded onto the logical cases so both authorings
-     * serialize identically. Tailwind's justify-start and justify-end are logical properties, so
-     * left-to-right renders the same and right-to-left gets the correct side.
+     * The `left` and `right` aliases, folded onto the logical cases so both authorings serialize
+     * identically. Tailwind's justify-start and justify-end are logical properties, so left-to-right
+     * renders the same and right-to-left gets the correct side.
      */
     private const array ALIASES = ['left' => 'start', 'right' => 'end'];
 

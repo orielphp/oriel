@@ -13,9 +13,9 @@ use InvalidArgumentException;
  * xl and 2xl. The renderer maps values through literal Tailwind class tables, so a value outside
  * this vocabulary has no class; the construction guard is what bounds the contract.
  *
- * A bare value carries v5's semantics, applying from lg upward. Normalisation produces one wire
- * shape per meaning: null entries drop, a "default" entry equal to the prop's implicit base drops,
- * and an object left with only "lg" collapses to the bare value.
+ * A bare value applies from lg upward. Normalisation produces one wire shape per meaning: null
+ * entries drop, a "default" entry equal to the prop's implicit base drops, and an object left with
+ * only "lg" collapses to the bare value.
  *
  * Only `columns` and `columnSpan` have an implicit base (1, so a bare span leaves a span of 1
  * below lg). `columnOrder` and `columnStart` have none, since CSS already defaults them; the

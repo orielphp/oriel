@@ -9,12 +9,12 @@ use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 
 /**
- * An inline boolean checkbox in a table cell, v5's `CheckboxColumn`.
+ * An inline boolean checkbox in a table cell.
  *
- * The capability is ToggleColumn's: both v5 classes extend `Column`, implement `Editable`, and run
- * the same `setUp()` of `disabledClick()` and `rules(['boolean'])`. The difference is the drawn
- * control, which matters to assistive technology: a `role="checkbox"` has a `mixed` state and
- * treats Enter as a no-op, while a `role="switch"` is boolean-only and toggles on Enter.
+ * The capability is ToggleColumn's, with the same `setUp()` of `disabledClick()` and
+ * `rules(['boolean'])`. The difference is the drawn control, which matters to assistive
+ * technology: a `role="checkbox"` has a `mixed` state and treats Enter as a no-op, while a
+ * `role="switch"` is boolean-only and toggles on Enter.
  *
  * Neither Oriel primitive is a native input, so neither joins an enclosing form until
  * `IsEditable::name()` passes a name.

@@ -553,7 +553,6 @@ final class Countries
         return array_keys(self::NAMES);
     }
 
-    /** Whether a code is an assigned ISO 3166-1 alpha-2 code. */
     public static function has(string $code): bool
     {
         return array_key_exists(strtoupper($code), self::NAMES);

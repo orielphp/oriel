@@ -8,10 +8,9 @@ use Illuminate\Support\Arr;
 use Oriel\Oriel\Schema\Columns\Summarizers\Summarizer;
 
 /**
- * A column's footer summaries, under v5's concern name and signature: summarize() takes one
- * summarizer or an array, and several stack in the column's footer cell. They live on the column
- * but the table computes them, because only the table holds the filtered query they must derive
- * from.
+ * A column's footer summaries: summarize() takes one summarizer or an array, and several stack in
+ * the column's footer cell. They live on the column but the table computes them, because only the
+ * table holds the filtered query they must derive from.
  */
 trait CanBeSummarized
 {

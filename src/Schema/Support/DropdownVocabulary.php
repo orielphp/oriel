@@ -10,13 +10,12 @@ use InvalidArgumentException;
  * The bounded dropdown placement vocabulary, bounded like FlexVocabulary and GridVocabulary: the
  * renderer resolves each half through a literal prop the vendored panel accepts.
  *
- * v5 carries one Floating UI placement string (`bottom-end`, `top`, `left-start`) because its
- * Alpine anchor plugin takes one; the vendored dropdown takes a `side` and an `align`. The token
- * is split on the server, so an unknown value is a construction-time error quoting the author's
- * spelling rather than a silent no-op in the browser.
+ * A placement is one token (`bottom-end`, `top`, `left-start`), split on the server into the
+ * `side` and `align` the vendored dropdown takes, so an unknown value is a construction-time
+ * error quoting the author's spelling rather than a silent no-op in the browser.
  *
- * The sets match: v5 admits the four sides, each optionally suffixed `-start` or `-end`, and a
- * bare side centres, which reka calls `center`.
+ * The token admits the four sides, each optionally suffixed `-start` or `-end`, and a bare side
+ * centres, which reka calls `center`.
  */
 final class DropdownVocabulary
 {
@@ -27,8 +26,8 @@ final class DropdownVocabulary
     public const array ALIGNMENTS = ['start', 'center', 'end'];
 
     /**
-     * Splits a v5 placement token into the side and alignment the vendored panel takes. A bare
-     * side centres, v5's meaning and reka's default.
+     * Splits a placement token into the side and alignment the vendored panel takes. A bare side
+     * centres, as in v5, which is reka's default.
      *
      * @return array{0: string, 1: string}
      */

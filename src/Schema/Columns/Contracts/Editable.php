@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns\Contracts;
 
 /**
- * A column whose cell can be edited in place, v5's `Editable` marker on ToggleColumn,
- * SelectColumn, TextInputColumn and CheckboxColumn. It lets Table::validateEdit ask a resolved
- * column whether it is writable and what rules govern it, without type-switching over column
- * classes. IsEditable supplies every method.
+ * A column whose cell can be edited in place: ToggleColumn, SelectColumn, TextInputColumn and
+ * CheckboxColumn. It lets Table::validateEdit ask a resolved column whether it is writable and
+ * what rules govern it, without type-switching over column classes. IsEditable supplies every
+ * method.
  */
 interface Editable
 {
@@ -18,7 +18,7 @@ interface Editable
      */
     public function isEditable(): bool;
 
-    /** Whether the author disabled writes to the whole column; the server refuses them as v5 does. */
+    /** Whether the author disabled writes to the whole column; the server refuses them, as in v5. */
     public function isDisabled(): bool;
 
     /** Whether writes to this row's cell are refused, per row when the condition reads the record. */

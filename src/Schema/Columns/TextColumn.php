@@ -19,7 +19,7 @@ final class TextColumn extends Column
 {
     use HasTextDisplay;
 
-    /** The make argument is the data key, as in v5, where it names the column's attribute. */
+    /** The make argument is the data key, as in v5. */
     public static function make(string $key): self
     {
         $column = new self($key);

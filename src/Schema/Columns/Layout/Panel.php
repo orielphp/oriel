@@ -7,9 +7,9 @@ namespace Oriel\Oriel\Schema\Columns\Layout;
 use Oriel\Oriel\Schema\Columns\Column;
 
 /**
- * A bordered, padded box around its children, v5's `Columns\Layout\Panel::make($schema)`. It
- * carries no configuration in v5 or here. It separates a row's secondary content from its primary
- * content, and pairs with collapsible() from the base for the disclosure v5's docs show.
+ * A bordered, padded box around its children. It carries no configuration. It separates a row's
+ * secondary content from its primary content, and pairs with collapsible() from the base for the
+ * disclosure.
  */
 final class Panel extends Component
 {

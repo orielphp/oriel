@@ -6,9 +6,8 @@ namespace Oriel\Oriel\Schema\Columns\Summarizers;
 
 /**
  * The lowest and highest value in a column, rendered as one "low - high" string. Range declares
- * two aggregate expressions, so it folds into the single combined select where v5 cannot: v5's
- * getSelectStatements() returns one statement per summarizer, so its Range always runs a second
- * query.
+ * two aggregate expressions, so it folds into the single combined select and never needs a
+ * second query.
  */
 final class Range extends Summarizer
 {
