@@ -44,7 +44,7 @@ The other half of the asymmetry is why the application has no choice about which
 
 ### What was already discharged, and one claim that was not
 
-`useOrielField()` is exported public API (`../oriel-vue3/src/index.ts:77`) and documented for an application (`docs/09-extending.md`). Both verified.
+`useOrielField()` is exported public API (`../oriel-vue3/src/index.ts:76`) and documented for an application (`docs/09-extending.md`). Both verified.
 
 The third claim did not survive. The election's record cited `../oriel-vue3/tests/item-depth-defaults.test.ts:122-163` for *"useOrielField is depth-tested"*. That test mounts `RatingField = defineComponent({ setup: () => () => h("div") })` — a stub that never calls the composable. What it actually proves is that the registry's `fieldDefault` resolver is consulted at depth, which is real, is falsifier items 1 and 2, and is a different claim. The only behavioural test of `useOrielField` used a hand-rolled fake context, not a real `OrielForm`, and not at depth. That gap is closed here rather than recorded.
 
@@ -77,7 +77,7 @@ An explicit `contributesRules()` opt-in was refused: a second opt-in for somethi
 The question as filed was binary — leaf-first, or open `ownsSubtreeState` to applications. Measuring it found three shapes rather than two:
 
 1. **Scalar leaf.** One name, one scalar.
-2. **Object-valued leaf.** One name, a structured value. Already shipped and contract-complete: `KeyValue` is `default(array|Closure)` under one name, ADR-0027 settled array and object state up front, and errors arrive under both the parent key and its dotted children, aggregated by `errorsFor`/`errorKeysFor` (`../oriel-vue3/src/components/OrielForm.vue:1121-1149`). It is a leaf in `seedComponents()`.
+2. **Object-valued leaf.** One name, a structured value. Already shipped and contract-complete: `KeyValue` is `default(array|Closure)` under one name, ADR-0027 settled array and object state up front, and errors arrive under both the parent key and its dotted children, aggregated by `errorsFor`/`errorKeysFor` (`../oriel-vue3/src/components/OrielForm.vue:1120-1148`). It is a leaf in `seedComponents()`.
 3. **Item collection.** A variable-length indexed list. This is what `OwnsSubtreeState` means, and only `Repeater` and `Builder` are it.
 
 **The consumer's address is shape 2, and the consumer's own server says so louder than its client does.** Its address field keys its rules as `['array', new <its address rule>(...)]` on **one** name, and that rule receives the whole array and checks parts inside one rule (seven part length caps, five required parts). Seven bracketed inputs in the DOM, one field on the wire and one rule key on the server.
