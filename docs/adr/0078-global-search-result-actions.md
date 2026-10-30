@@ -119,7 +119,7 @@ One endpoint serves both callers rather than two routes serving one capability, 
 
 ## Amendment 2026-09-10 (the tenth election's verdict 1): a second size vocabulary, `Schema\Enums\Size`
 
-This record typed three action props on `Schema\Enums\TextSize` (`GlobalSearchResultAction.php:83,91,93`) and filed the shortfall as "a fifth size step for the shared size vocabulary", reading Oriel's four-case `TextSize` against v5's five-case `Size` and proposing to add `xl` to the former. **The filing was falsified at the tenth election and the item was elected in a different shape.**
+This record typed three action props on `Schema\Enums\TextSize` (`src/Search/GlobalSearchResultAction.php:83,91,93@159fccda8f`) and filed the shortfall as "a fifth size step for the shared size vocabulary", reading Oriel's four-case `TextSize` against v5's five-case `Size` and proposing to add `xl` to the former. **The filing was falsified at the tenth election and the item was elected in a different shape.**
 
 Re-read at v5.8.1 (`2a8d99a`) from a fresh clone, and re-confirmed as current stable by tag listing at the start of this session rather than assumed: **v5 has THREE size vocabularies, and Oriel's `TextSize` is at exact parity with the one it is named after.**
 
