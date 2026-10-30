@@ -135,7 +135,7 @@ So the filed change did not exist: adding `xl` to `TextSize` would DIVERGE from 
 
 ### What shipped
 
-`Schema\Enums\Size`, five cases, and all three props on `GlobalSearchResultAction` type on it. `TextSize` is untouched and is left with exactly one consumer, `Schema/Concerns/Display/StylesDisplayText.php:34`, the display concern it is named for.
+`Schema\Enums\Size`, five cases, and all three props on `GlobalSearchResultAction` type on it. `TextSize` is untouched and is left with exactly one consumer, `src/Schema/Concerns/Display/StylesDisplayText.php:34@bb665c2e34`, the display concern it is named for.
 
 **`iconSize` moves too, and the sub-question the verdict left open was put at the checkpoint rather than defaulted.** The verdict says `size` and `badgeSize` reach parity and "`iconSize` still wants `IconSize`", without saying which vocabulary it sits on meanwhile. Elected: all three onto `Size`. Leaving `iconSize` on `TextSize` would have kept an action prop typed on the display vocabulary, which is the divergence the verdict itself named as the row's real problem, and would have left it two steps short rather than one. So `iconSize` is explicitly SHORT rather than parity, and porting `IconSize` is FILED rather than absorbed, because a third vocabulary wants its own decision about which surfaces carry it.
 
