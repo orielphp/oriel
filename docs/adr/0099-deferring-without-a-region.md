@@ -13,7 +13,7 @@ The loop's second design session in the ADR-0077 shape: options derived and pric
 - **Region**: ADR-0039's named slice of a page, declared in `Page::regions()` outside `content()`, sent as its own prop `regions.<name>`, and deferrable since ADR-0070.
 - **Partial reload**: an Inertia request asking for named props only (`only: [...]`). The server knows it is one when `X-Inertia-Partial-Component` equals the rendered component (`vendor/inertiajs/inertia-laravel/src/PropsResolver.php:146`).
 - **Full response**: any response that is not a partial reload. That covers the first page load, an in-app arrival from another page, and the redirect after a same-page action.
-- **State visit**: the request a table makes when the reader sorts, pages, searches or filters (`useOrielTableState`, `../oriel-vue3/src/composables/orielTableState.ts:332-338,408-412`).
+- **State visit**: the request a table makes when the reader sorts, pages, searches or filters (`useOrielTableState`, `../oriel-vue3/src/composables/orielTableState.ts:332-338,387-393`).
 - **Withheld**: a deferred node's expensive part left out of a full response, to be fetched by a follow-up.
 - **Loaded set**: the keys of the deferred nodes the renderer has loaded or wants, sent on a follow-up so the stateless server knows what to fill.
 
@@ -183,7 +183,7 @@ Four rounds, where the round plan opened with two. The D2 verdict opened the oth
    - **Why it passes.** `Envelope::guardTableIdentities()` is envelope-level by its own admission (`src/Schema/Envelope.php:224-226`) and never reads the region names it already holds.
    - **Fix shape.** Refuse a `content()` table whose identifier equals a declared region name, since `Envelope` has `$this->regions`. XS-S.
 2. **`Page::envelope()`'s docblock names a second consumer that has no call site.** It says the select-all-matching rebuild calls it (`src/Page.php:148-150`), but `rg -- '->envelope\(\)'` over `src` and the playground's `app` returns only `src/Page.php:137@051411c946`. XS docs.
-3. **`--warning` measures 1.90:1 against the light page background**, read by a canvas probe in the live playground. The icon color variant maps `warning` to `text-warning` (`../oriel-vue3/src/lib/colorVariant.ts:43`, consumed by `OrielIcon.vue:28` and `layout/OrielContainerIcon.vue:38`), and WCAG 1.4.11 asks 3:1 of a meaningful graphic. No record of it was found: `contrast` has 7 hits in ADR-0010 and 3 in `08-theming.md`, none about `warning`. Filed unsized.
+3. **`--warning` measures 1.90:1 against the light page background**, read by a canvas probe in the live playground. The icon color variant maps `warning` to `text-warning` (`../oriel-vue3/src/lib/colorVariant.ts:38`, consumed by `OrielIcon.vue:28` and `layout/OrielContainerIcon.vue:38`), and WCAG 1.4.11 asks 3:1 of a meaningful graphic. No record of it was found: `contrast` has 7 hits in ADR-0010 and 3 in `08-theming.md`, none about `warning`. Filed unsized.
 
 ## R1. The rider: the selected row's fill, shipped at XS
 
@@ -319,7 +319,7 @@ The review also probed and saw hold: no query on the withheld path under filters
 
 - **Found and filed 1, the blank per-page select: CLOSED.** The filing was half right. v5 derives an unset default (ten when offered, else the first option), so a guard on the resolved default would have refused v5-legal configurations. Built as the derivation plus a build-time refusal of an explicit default the options do not offer (ADR-0100 D2).
 - **Found and filed 2, a poll reverting the address bar: CONFIRMED by execution and FIXED.** A held tick of the feed region's poll, released after a sort of the projects table, took `?sort=budget` off the address bar. The poll now reloads with `preserveUrl`, delta 5's third rule. A same-region sibling, older rows landing after a sort in the polled region itself, is filed in ADR-0100.
-- **The form-bound price rests on a false premise.** This record priced deferral inside a form at L to XL on the reading that `OrielForm` seeds its state once, so a late field could never post. `OrielForm` already registers every field that appears after setup through `form.defaults(seeds)` (`../oriel-vue3/src/components/OrielForm.vue:929-969`, ADR-0048), so the client half of the form-state record this record named as a prerequisite already exists. The row stays DECIDE; its server half is unpriced.
+- **The form-bound price rests on a false premise.** This record priced deferral inside a form at L to XL on the reading that `OrielForm` seeds its state once, so a late field could never post. `OrielForm` already registers every field that appears after setup through `form.defaults(seeds)` (`../oriel-vue3/src/components/OrielForm.vue:1361-1403`, ADR-0048), so the client half of the form-state record this record named as a prerequisite already exists. The row stays DECIDE; its server half is unpriced.
 
 ## Amended by ADR-0145 (2026-10-19)
 
