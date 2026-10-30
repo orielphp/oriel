@@ -7,17 +7,17 @@ namespace Oriel\Oriel\Schema\Concerns;
 use Closure;
 
 /**
- * Text and icons on the leading and trailing edges of a value, v5's `HasAffixes`. v5 uses it on
- * `TextInput`, `TagsInput`, `Select`, `DateTimePicker` (so `DatePicker` and `TimePicker`),
- * `ColorPicker` and `TextEntry`, form fields and an infolist entry alike, so it lives under
- * `Schema/Concerns/` rather than with the fields.
+ * Text and icons on the leading and trailing edges of a value. Used on `TextInput`, `TagsInput`,
+ * `Select`, `DateTimePicker` (so `DatePicker` and `TimePicker`), `ColorPicker` and `TextEntry`,
+ * form fields and an infolist entry alike, so it lives under `Schema/Concerns/` rather than with
+ * the fields.
  *
- * Not an affix: v5's `prefixAction()` and `suffixAction()` put a real `<button>` in the slot, an
+ * Not an affix: `prefixAction()` and `suffixAction()` put a real `<button>` in the slot, an
  * Action with its own dispatch, authorization and modal, which Oriel models as an Action node.
  * They are refused here.
  *
- * Refused: `inlinePrefix()` and `inlineSuffix()`, which choose between two of v5's CSS
- * compositions. Oriel draws one, so the setter would be a flag with one live state.
+ * Refused: `inlinePrefix()` and `inlineSuffix()`, which choose between two CSS compositions.
+ * Oriel draws one, so the setter would be a flag with one live state.
  */
 trait HasAffixes
 {
@@ -52,7 +52,7 @@ trait HasAffixes
     /**
      * An icon on the leading edge, named from the curated registry. It is decorative and carries
      * `aria-hidden`: the control is already named by its label, and an announced affix icon would
-     * add a second name. v5's affix icons are decorative too.
+     * add a second name, as in v5.
      */
     public function prefixIcon(string|Closure|null $icon): static
     {
@@ -70,8 +70,8 @@ trait HasAffixes
     }
 
     /**
-     * The leading icon's colour. `gray` is what v5 resolves an unset affix icon colour to, so it
-     * is the omitted default.
+     * The leading icon's colour. `gray` is what an unset affix icon colour resolves to in v5, so it is
+     * the omitted default.
      */
     public function prefixIconColor(string|Closure|null $color): static
     {

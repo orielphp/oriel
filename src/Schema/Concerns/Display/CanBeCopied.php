@@ -7,8 +7,7 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 use Closure;
 
 /**
- * Click to copy the displayed value to the clipboard, v5's `CanBeCopied`, shared by text and the
- * colour swatch.
+ * Click to copy the displayed value to the clipboard, shared by text and the colour swatch.
  *
  * The rule that a copyable element is interactive, and so may neither carry url() or action() nor
  * sit inside a row anchor, lives once in HasDisplayInteraction; a type opts in by answering
@@ -17,10 +16,8 @@ use Closure;
  * navigator.clipboard requires a secure context, so on plain http the copy cannot succeed, which
  * neither Pest layer can see; the renderer reports the failure rather than silently doing nothing.
  *
- * A divergence: v5's TextColumn and TextEntry hang a bare `x-on:click` off a span with no tabindex
- * or keydown handler, so the copy is unreachable by keyboard, while v5's own
- * `Schemas\Components\Text` gives its copyable span role="button", tabindex="0" and Enter and
- * Space handlers. Oriel ships that accessible shape everywhere.
+ * The copy target is keyboard reachable: role="button", tabindex="0" and Enter and Space handlers,
+ * where a bare click handler on a span would be unreachable without a pointer.
  */
 trait CanBeCopied
 {
@@ -28,10 +25,7 @@ trait CanBeCopied
 
     protected string|Closure|null $copyMessage = null;
 
-    /**
-     * Copies the displayed value to the clipboard on click, v5's copyable(). Omitted from the wire
-     * when false.
-     */
+    /** Omitted from the wire when false. */
     public function copyable(bool|Closure $condition = true): static
     {
         $this->copyable = $condition;
@@ -57,8 +51,6 @@ trait CanBeCopied
     }
 
     /**
-     * The static copy configuration on the wire.
-     *
      * @return array<string, mixed>
      */
     protected function copyDisplayProps(): array

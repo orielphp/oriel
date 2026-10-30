@@ -14,41 +14,39 @@ use Oriel\Oriel\Schema\Enums\IconSize;
 use Oriel\Oriel\Schema\Enums\TextSize;
 
 /**
- * The type tuners on a stateless text node, completing v5's `Text`.
+ * The type tuners on a stateless text node.
  *
  * Not `Display\StylesDisplayText` plus `Display\HasTextIcon`: those are record-shaped, with
  * per-record closures and table cell decorations, and a stateless Text has no record or cell. What
  * transfers is the vocabulary: the same enums, wire keys and renderer classes.
  *
- * `iconColor()` is not here because v5's `Text` has none: it uses `HasIcon`, `HasIconPosition` and
- * `HasIconSize`, not `HasIconColor`.
+ * `iconColor()` is not here because v5's `Text` has none.
  */
 trait StylesStatelessText
 {
     /**
      * A color name from the shared vocabulary, mapped in text context to a foreground utility
      * (gray to muted, danger to destructive, and so on). "primary" is the default and leaves the
-     * colour inherited, so it is omitted, as on Badge and Action. v5 precedent:
-     * TextEntry->color().
+     * colour inherited, so it is omitted, as on Badge and Action.
      */
     public function color(string|Closure $color): static
     {
         return $this->propUnlessResolved('color', $color, 'primary');
     }
 
-    /** The font weight, v5's `weight()`. Accepts the enum or its wire string. */
+    /** Accepts the enum or its wire string. */
     public function weight(FontWeight|string $weight): static
     {
         return $this->prop('weight', self::enumValue(FontWeight::class, $weight, 'font weight'));
     }
 
-    /** The type size, v5's `size()`. `md` is the base size and is omitted. */
+    /** `md` is the base size and is omitted. */
     public function size(TextSize|string $size): static
     {
         return $this->propUnless('size', self::enumValue(TextSize::class, $size, 'text size'), TextSize::Medium->value);
     }
 
-    /** The type family, v5's `fontFamily()`. `sans` is inherited and omitted. */
+    /** `sans` is inherited and omitted. */
     public function fontFamily(FontFamily|string $family): static
     {
         return $this->propUnless('fontFamily', self::enumValue(FontFamily::class, $family, 'font family'), FontFamily::Sans->value);
@@ -78,7 +76,6 @@ trait StylesStatelessText
         return $this->prop('tooltip', $tooltip);
     }
 
-    /** Offers the text for copying to the clipboard. */
     public function copyable(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('copyable', $condition, false);

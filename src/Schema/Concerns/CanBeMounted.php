@@ -21,13 +21,12 @@ use ReflectionType;
 use ReflectionUnionType;
 
 /**
- * v5's mount seam, for a nested action (ADR-0114). `mountUsing()` runs on the page when the action
- * is clicked, before its modal opens, and a validation failure there declines the open: the parent
- * shows the errors and the modal never appears.
+ * The mount seam for a nested action. `mountUsing()` runs on the page when the action is clicked,
+ * before its modal opens, and a validation failure there declines the open: the parent shows the
+ * errors and the modal never appears.
  *
- * v5 runs a mount for every action and makes `fillForm()` one. A root action's mount is its fill,
- * which here is `prefill()`, so this runs only on a nested action's mount pass, and it does not own
- * the fill.
+ * A root action's mount is its fill, which here is `prefill()`, so this runs only on a nested
+ * action's mount pass and does not own the fill.
  */
 trait CanBeMounted
 {

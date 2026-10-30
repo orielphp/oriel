@@ -9,9 +9,9 @@ use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\SealedArguments;
 
 /**
- * v5's arguments (`packages/actions/src/Concerns/HasArguments.php:15-60`), for an action the page
- * builds per instance (ADR-0117). Its closures read them as `$arguments` from the declaration, and
- * its handler through the request, sealed on the wire to the request the action makes.
+ * Arguments for an action the page builds per instance. Its closures read them as `$arguments`
+ * from the declaration, and its handler through the request, sealed on the wire to the request
+ * the action makes.
  */
 trait HasArguments
 {
@@ -66,10 +66,9 @@ trait HasArguments
     }
 
     /**
-     * What v5 injects into an action's handler as `$arguments`: the arguments this action's request
-     * carries, opened against the request this action makes, so the handler builds the action as
-     * the page builds it, as it names a parent through MountedAction. Empty when the request
-     * carries none.
+     * What the handler receives as `$arguments`: the arguments this action's request carries, opened
+     * against the request this action makes, so the handler builds the action as the page builds it,
+     * as it names a parent through MountedAction. Empty when the request carries none.
      *
      * @return array<string, mixed>
      *

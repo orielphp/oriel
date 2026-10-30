@@ -7,9 +7,10 @@ namespace Oriel\Oriel\Schema\Concerns;
 use Closure;
 
 /**
- * v5's `inlineLabel()`, on a container, a field or an entry. Nothing is written to the container's
- * own node: Component resolves the setting down the tree at serialization, the nearest declaration
- * winning, and only a leaf that draws a label carries the result as `inlineLabel: true`.
+ * The inline label setting, on a container, a field or an entry. Nothing is written to the
+ * container's own node: Component resolves the setting down the tree at serialization, the nearest
+ * declaration winning, and only a leaf that draws a label carries the result as
+ * `inlineLabel: true`.
  */
 trait HasInlineLabel
 {

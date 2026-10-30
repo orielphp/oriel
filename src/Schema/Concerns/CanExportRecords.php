@@ -38,12 +38,12 @@ use Oriel\Oriel\Schema\Support\GroupedScope;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
- * v5's CanExportRecords, shared by ExportAction and ExportBulkAction: the modal that picks the
- * columns and names them, and the start of the queued export its submit makes.
+ * Shared by ExportAction and ExportBulkAction: the modal that picks the columns and names them,
+ * and the start of the queued export its submit makes.
  *
  * The submit posts to a route that calls {@see self::startExport()}: a resource's or a relation
- * manager's own export route, or an application's route calling Table::export(). The export runs as
- * v5's does, a job batch on the application's queue: a prepare job splits the query's keys into
+ * manager's own export route, or an application's route calling Table::export(). The export runs
+ * as v5's does, a job batch on the application's queue: a prepare job splits the query's keys into
  * chunk jobs, each writing one CSV file, then the completion job notifies the reader with a signed
  * download link per format, after the XLSX job when XLSX is one.
  */
@@ -156,7 +156,7 @@ trait CanExportRecords
 
     /**
      * The delimiter this action's files are written and read with, in place of the exporter's
-     * `getCsvDelimiter()`. v5 keeps the value and never reads it; here it reaches the file.
+     * `getCsvDelimiter()`.
      */
     public function csvDelimiter(string|Closure|null $delimiter): static
     {
@@ -232,7 +232,7 @@ trait CanExportRecords
 
     /**
      * Starts the export the modal's submit asked for: validates the column map and options against
-     * the modal's own fields, creates the Export, dispatches the batch and flashes v5's started
+     * the modal's own fields, creates the Export, dispatches the batch and flashes the started
      * notification. A selection's keys, when given, replace the query's rows.
      *
      * @param  Builder<covariant Model>|null  $query  null exports every record of the exporter's model
@@ -376,8 +376,8 @@ trait CanExportRecords
     }
 
     /**
-     * v5's label, disabled while its column is unticked and required while ticked, which needs the
-     * page's round trip. A modal no page wires draws the label plain; the submit validates it the
+     * The label field, disabled while its column is unticked and required while ticked, which needs
+     * the page's round trip. A modal no page wires draws the label plain; the submit validates it the
      * same way either way.
      */
     private function exportLabelField(ExportColumn $column, bool $reactive): TextInput
@@ -402,8 +402,8 @@ trait CanExportRecords
     }
 
     /**
-     * v5's label, heading, submit label and width, each only where the author set nothing, read at
-     * serialization so the order of the author's calls does not matter.
+     * The label, heading, submit label and width defaults, each only where the author set nothing,
+     * read at serialization so the order of the author's calls does not matter.
      *
      * @param  array<string, mixed>  $props
      * @return array<string, mixed>
@@ -505,9 +505,9 @@ trait CanExportRecords
     }
 
     /**
-     * v5's modal: a checkbox and a label per column, the label required while its column is ticked,
-     * then the exporter's option fields. v5 also draws select-all and deselect-all links, which are
-     * server closures on nested actions; Oriel's actions post to routes, so they are not drawn.
+     * A checkbox and a label per column, the label required while its column is ticked, then the
+     * exporter's option fields. Select-all and deselect-all links are not drawn: they would be server
+     * closures on nested actions, and Oriel's actions post to routes.
      */
     private function composeExportSchema(bool $reactive = true): static
     {

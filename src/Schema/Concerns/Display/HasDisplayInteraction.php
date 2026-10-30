@@ -12,7 +12,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 /**
  * A display value that is clickable: a link, or an Action trigger. Anchor precedence is not here:
  * the rule that a cell url displaces the table's row anchor stops a cell anchor nesting inside a
- * row anchor, which HTML forbids and v5 emits anyway. That is a table concern and stays on Column
+ * row anchor, which HTML forbids. That is a table concern and stays on Column
  * (isRecordLinkEligible); an infolist has no row anchor, so an entry's url() is unconditional.
  */
 trait HasDisplayInteraction
@@ -24,9 +24,8 @@ trait HasDisplayInteraction
     protected ?Action $action = null;
 
     /**
-     * A link on the rendered value, v5's url(). A static string is component-wide; a Closure is
-     * per record and rides the resolved value. The url may carry {key} where a record key exists
-     * to substitute.
+     * A link on the rendered value. A static string is component-wide; a Closure is per record and
+     * rides the resolved value. The url may carry {key} where a record key exists to substitute.
      */
     public function url(string|Closure|null $url, bool|Closure $shouldOpenInNewTab = false): static
     {
@@ -83,13 +82,11 @@ trait HasDisplayInteraction
         return PlaceholderScope::Row;
     }
 
-    /** Whether the component declares its own link. */
     public function hasCellUrl(): bool
     {
         return $this->url !== null;
     }
 
-    /** Whether the component declares its own action. */
     public function hasCellAction(): bool
     {
         return $this->action !== null;
@@ -106,9 +103,8 @@ trait HasDisplayInteraction
     }
 
     /**
-     * One thing happens on click. v5 permits both url() and action() and silently drops the
-     * action, because its wrapper-tag match checks the url first; Oriel refuses the pair at
-     * construction.
+     * One thing happens on click, so the pair url() and action() is refused at construction rather
+     * than one silently winning.
      *
      * Copyability is the same rule: a copyable element is a click target, so pairing it with url()
      * or action() nests two controls. The refusal fires in either declaration order, because every

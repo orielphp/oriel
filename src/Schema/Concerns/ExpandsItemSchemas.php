@@ -16,8 +16,8 @@ use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
  * own fillDefault(), the same nesting refusal and the same setterless chrome bag.
  *
  * Only the prefix varies: a repeater item's fields sit at `items.0.title`, a builder block's one
- * segment deeper at `content.0.data.text`, because v5 nests a block's fields under `data` beside
- * the `type` discriminator.
+ * segment deeper at `content.0.data.text`, because a block's fields nest under `data` beside the
+ * `type` discriminator.
  */
 trait ExpandsItemSchemas
 {
@@ -160,7 +160,7 @@ trait ExpandsItemSchemas
     /**
      * Contradictory bounds are author misuse and fail at serialization rather than render a
      * control the reader cannot satisfy. A bound a closure decides is followed instead, and
-     * validation holds it (ADR-0112 D5).
+     * validation holds it.
      *
      * Only min against max is shared. The Repeater's other two checks concern `defaultItems()`,
      * which a Builder lacks: a Builder starts with no blocks, since no answer says which type a

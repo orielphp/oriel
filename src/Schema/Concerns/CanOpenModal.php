@@ -12,9 +12,8 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Enums\Width;
 
 /**
- * The modal an action opens. v5 keeps this surface in one `CanOpenModal` concern and Oriel follows
- * that topology. Every key is emitted only when set, so an action declaring none of it serializes
- * without a modal.
+ * The modal an action opens. Every key is emitted only when set, so an action declaring none of it
+ * serializes without a modal.
  */
 trait CanOpenModal
 {
@@ -23,10 +22,7 @@ trait CanOpenModal
 
     private bool|Closure $isModalSlideOver = false;
 
-    /**
-     * Null inherits the default, which is true in v5 and here; only an explicit false reaches the
-     * wire.
-     */
+    /** Null inherits the default (true, as in v5); only an explicit false reaches the wire. */
     private bool|Closure|null $closeModalByClickingAway = null;
 
     private bool|Closure|null $closeModalByEscaping = null;
@@ -89,10 +85,10 @@ trait CanOpenModal
     }
 
     /**
-     * Renders the modal as an edge-anchored panel rather than a centred dialog, v5's name. The
-     * renderer swaps the vendored `dialog` for the vendored `sheet`, which wraps the same reka
-     * `DialogRoot`, so the focus trap, the dismissal guard and the close transition are shared.
-     * v5's `slideOverPosition()` is not ported: the sheet defaults to the end edge.
+     * Renders the modal as an edge-anchored panel rather than a centred dialog. The renderer swaps
+     * the vendored `dialog` for the vendored `sheet`, which wraps the same reka `DialogRoot`, so the
+     * focus trap, the dismissal guard and the close transition are shared. There is no position
+     * choice: the sheet sits on the end edge.
      */
     public function slideOver(bool|Closure $condition = true): static
     {
@@ -102,8 +98,8 @@ trait CanOpenModal
     }
 
     /**
-     * Pins the modal's heading while its body scrolls, v5's `stickyModalHeader()`. Worth having on
-     * a long form, where the heading says what the fields belong to.
+     * Pins the modal's heading while its body scrolls. Worth having on a long form, where the heading
+     * says what the fields belong to.
      */
     public function stickyModalHeader(bool|Closure $condition = true): static
     {
@@ -120,11 +116,10 @@ trait CanOpenModal
     }
 
     /**
-     * Takes away the corner close button, v5's `modalCloseButton(false)`. This removes an
-     * accessibility affordance and ships anyway, as `closeModalByEscaping()` does: v5 offers it
-     * for a forced decision, and the cost sits with the author who asks. Escape and the backdrop
-     * still dismiss unless those are opted out too; an author who takes all three away has built a
-     * dialog with no way out.
+     * Takes away the corner close button. This removes an accessibility affordance and ships anyway,
+     * as `closeModalByEscaping()` does: it serves a forced decision, and the cost sits with the author
+     * who asks. Escape and the backdrop still dismiss unless those are opted out too; an author who
+     * takes all three away has built a dialog with no way out.
      */
     public function modalCloseButton(bool|Closure $condition = true): static
     {
@@ -134,9 +129,9 @@ trait CanOpenModal
     }
 
     /**
-     * Stops the modal moving focus to its first field on open, v5's `modalAutofocus(false)`.
-     * Shipped on the close button's reasoning, and costlier to a keyboard reader: focus stays
-     * where it was, though the dialog still traps it, so a tab reaches it.
+     * Stops the modal moving focus to its first field on open. Shipped on the close button's
+     * reasoning, and costlier to a keyboard reader: focus stays where it was, though the dialog still
+     * traps it, so a tab reaches it.
      */
     public function modalAutofocus(bool|Closure $condition = true): static
     {
@@ -146,9 +141,9 @@ trait CanOpenModal
     }
 
     /**
-     * Keeps the modal's machinery and draws no modal, v5's `modalHidden()`: a confirmation an
-     * author wants to skip under a condition without writing two actions. The endpoint, chrome and
-     * schema stay declared, and the click fires straight through.
+     * Keeps the modal's machinery and draws no modal: a confirmation an author wants to skip under a
+     * condition without writing two actions. The endpoint, chrome and schema stay declared, and the
+     * click fires straight through.
      */
     public function modalHidden(bool|Closure $condition = true): static
     {
@@ -158,12 +153,11 @@ trait CanOpenModal
     }
 
     /**
-     * Leaves the page behind the modal usable, v5's `modalClickThrough()`. v5's setter is a plain
-     * `bool|Closure|null`, and its render is `aria-modal="false"` with no scroll lock, no focus
-     * restore, no focus trap and no overlay element.
+     * Leaves the page behind the modal usable. The render is `aria-modal="false"` with no scroll lock,
+     * no focus restore, no focus trap and no overlay element.
      *
-     * Closing by clicking away is disabled with it, as in v5: a backdrop that dismisses is what
-     * the reader is being given a page to click instead.
+     * Closing by clicking away is disabled with it, as in v5: a backdrop that dismisses is what the
+     * reader is being given a page to click instead.
      */
     public function modalClickThrough(bool|Closure $condition = true): static
     {
@@ -173,9 +167,8 @@ trait CanOpenModal
     }
 
     /**
-     * Author-supplied attributes on the modal's own card, v5's `extraModalWindowAttributes()`.
-     * Raw: names and values reach the DOM as written. A separate bag from the overlay's, because
-     * they are separate elements.
+     * Author-supplied attributes on the modal's own card. Raw: names and values reach the DOM as
+     * written. A separate bag from the overlay's, because they are separate elements.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -185,10 +178,9 @@ trait CanOpenModal
     }
 
     /**
-     * Author-supplied attributes on the backdrop behind the modal, v5's
-     * `extraModalOverlayAttributes()`. `modalClickThrough()` removes the backdrop entirely, so a
-     * bag declared beside it lands on nothing. v5 has the same hole (its overlay bag sits inside
-     * the branch that flag skips), so this is parity.
+     * Author-supplied attributes on the backdrop behind the modal. `modalClickThrough()` removes the
+     * backdrop entirely, so a bag declared beside it lands on nothing. v5 does the same: its overlay
+     * bag sits inside the branch that flag skips.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -198,11 +190,9 @@ trait CanOpenModal
     }
 
     /**
-     * Takes away the modal's submit or cancel control, v5's `modalSubmitAction(false)` and
-     * `modalCancelAction(false)`. Only the false half: v5 also accepts an Action, or a closure
-     * mutating the built one, which cannot cross the wire and would duplicate
-     * `extraModalFooterActions()`. The flag has a use: a modal whose body is a report has nothing
-     * to submit.
+     * Takes away the modal's submit or cancel control. Only the false half: an Action, or a closure
+     * mutating the built one, cannot cross the wire and would duplicate `extraModalFooterActions()`.
+     * The flag has a use: a modal whose body is a report has nothing to submit.
      */
     public function modalSubmitAction(bool $condition): static
     {
@@ -239,8 +229,8 @@ trait CanOpenModal
     }
 
     /**
-     * Opts out of dismiss-on-Escape, v5's paired flag. A dialog with no keyboard exit is an
-     * accessibility cost the author takes deliberately.
+     * Opts out of dismiss-on-Escape. A dialog with no keyboard exit is an accessibility cost the
+     * author takes deliberately.
      */
     public function closeModalByEscaping(bool|Closure $condition = true): static
     {
@@ -250,12 +240,11 @@ trait CanOpenModal
     }
 
     /**
-     * Arbitrary schema in the modal body, above the form. v5 takes a Blade view here; Oriel takes
-     * a list of ordinary shipped nodes, so viewing a record in a modal is an Infolist and needs no
-     * escape hatch.
+     * Arbitrary schema in the modal body, above the form. It takes a list of ordinary shipped nodes,
+     * so viewing a record in a modal is an Infolist and needs no escape hatch.
      *
-     * Content and a form coexist, as in v5 (content, then the schema, then the content footer).
-     * Content alone is legal, which is how a read-only modal is written.
+     * Content and a form coexist, as in v5 (content, then the schema, then the content footer). Content
+     * alone is legal, which is how a read-only modal is written.
      *
      * @param  array<Component>  $components
      */
@@ -267,7 +256,7 @@ trait CanOpenModal
     }
 
     /**
-     * The same mechanism below the form, v5's `modalContentFooter()`.
+     * The same mechanism below the form.
      *
      * @param  array<Component>  $components
      */
@@ -279,12 +268,12 @@ trait CanOpenModal
     }
 
     /**
-     * Extra buttons in the modal's footer beside submit and cancel, ordered as v5 orders them:
-     * submit, extras, cancel.
+     * Extra buttons in the modal's footer beside submit and cancel, ordered submit, extras, cancel, as
+     * in v5.
      *
-     * Only a plain Action is accepted. v5 also allows an ActionGroup; a dropdown inside a dialog
-     * is a second portalled overlay with its own focus model, so it is refused. A bulk action is
-     * refused because a footer button is not the selection's dispatch site.
+     * Only a plain Action is accepted. An ActionGroup is refused: a dropdown inside a dialog is a
+     * second portalled overlay with its own focus model. A bulk action is refused because a footer
+     * button is not the selection's dispatch site.
      *
      * @param  array<Component>  $actions
      */
@@ -302,10 +291,10 @@ trait CanOpenModal
     }
 
     /**
-     * v5's second submit (`CanOpenModal.php:760-766`): a footer button submitting this modal's form
-     * with its own arguments merged over this action's, which the handler reads to tell the two
-     * apart, as v5's create-another does. Its `keepOpen()` keeps the modal open for the next entry
-     * after its own submit, since here the handler cannot hold a modal open.
+     * A second submit: a footer button submitting this modal's form with its own arguments merged
+     * over this action's, which the handler reads to tell the two apart. Its `keepOpen()` keeps the
+     * modal open for the next entry after its own submit, since here the handler cannot hold a modal
+     * open.
      *
      * @param  array<string, mixed>|null  $arguments
      */
@@ -327,10 +316,7 @@ trait CanOpenModal
         return $this->extraModalFooterActions;
     }
 
-    /**
-     * Whether this action opens a modal. Content alone is enough, which makes a read-only modal
-     * legal.
-     */
+    /** Content alone is enough to open one, which makes a read-only modal legal. */
     public function opensModal(): bool
     {
         return $this->opensFormModal() || $this->requiresConfirmation || $this->modalContent !== [];

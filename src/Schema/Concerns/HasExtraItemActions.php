@@ -11,8 +11,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
- * v5's extraItemActions() (`packages/forms/src/Components/Concerns/HasExtraItemActions.php`):
- * actions drawn in every item, told the item they were clicked in. The actions are declared once
+ * Actions drawn in every item, told the item they were clicked in. The actions are declared once
  * and ride the field's `item-actions` slot, where the renderer draws them in each item and posts
  * the field's rows with the click, since an item added in the browser has no identity the server
  * could seal. The handler reads its item through MountedItem.
@@ -40,8 +39,8 @@ trait HasExtraItemActions
     }
 
     /**
-     * The item actions this field draws, checked as an item action must be: v5 runs each in a
-     * Livewire component holding the whole form, where here it is a post from the item's header.
+     * The item actions this field draws, checked as an item action must be, since each is a post from
+     * the item's header.
      *
      * @return list<Action>
      */

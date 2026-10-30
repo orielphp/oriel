@@ -84,8 +84,7 @@ trait WalksSerializedNodes
             if (is_array($child)) {
                 // A serialized node is a string-keyed map by construction, which is_array() cannot
                 // express (it narrows to array<mixed, mixed>), so the return type needs the
-                // annotation above. PHPStan in CI caught this at level 9 while a local run of the
-                // same version and lock reported clean.
+                // annotation above.
                 $children[] = $child;
             }
         }

@@ -13,9 +13,8 @@ use Oriel\Oriel\Schema\Enums\IconSize;
  * truthy state renders the true icon in the true colour and a falsy one the false icon in the
  * false colour, v5's defaults, and a null state draws nothing. icon() switches to by-state mode,
  * and a color() that resolves wins over the boolean colours, as in v5. Every cell carries a
- * `label`, the accessible text for what the icon means. formatStateUsing() runs first, so the
- * icon, colour and boolean all resolve from the formatted state (Oriel only, v5's IconColumn has no
- * formatting).
+ * `label`, the accessible text for what the icon means. formatStateUsing() runs first, so the icon,
+ * colour and boolean all resolve from the formatted state.
  */
 trait HasIconDisplay
 {
@@ -37,8 +36,8 @@ trait HasIconDisplay
 
     /**
      * Boolean mode is the default. A literal true also re-enables it after icon() was set, and
-     * `false` leaves a column with no icon() drawing nothing, as in v5. A Closure is asked per
-     * cell with `state`, `record` and the column, and never clears an icon() that was set.
+     * `false` leaves a column with no icon() drawing nothing, as in v5. A Closure is asked per cell
+     * with `state`, `record` and the column, and never clears an icon() that was set.
      */
     public function boolean(bool|Closure $condition = true): static
     {
@@ -63,8 +62,8 @@ trait HasIconDisplay
     }
 
     /**
-     * The icon colour. A colour that resolves wins over trueColor and falseColor in boolean mode
-     * too, as in v5.
+     * The icon colour. A colour that resolves wins over trueColor and falseColor in boolean mode too,
+     * as in v5.
      */
     public function color(string|Closure|null $color): static
     {
@@ -74,10 +73,9 @@ trait HasIconDisplay
     }
 
     /**
-     * The icon's drawn size, on v5's six-case `IconSize` vocabulary. A string is accepted and held
-     * to the same six cases; anything else is refused by name rather than silently drawing the
-     * default. v5 passes an unrecognised string through as a raw CSS size, which this renderer
-     * cannot honour.
+     * The icon's drawn size, on the six-case `IconSize` vocabulary. A string is accepted and held to
+     * the same six cases; anything else is refused by name rather than silently drawing the default,
+     * since the renderer cannot honour a raw CSS size.
      */
     public function size(IconSize|string|Closure|null $size): static
     {
@@ -139,8 +137,6 @@ trait HasIconDisplay
     }
 
     /**
-     * The static icon configuration on the wire.
-     *
      * @return array<string, mixed>
      */
     protected function iconDisplayProps(): array

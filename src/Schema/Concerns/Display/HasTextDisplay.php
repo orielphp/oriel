@@ -7,9 +7,7 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 /**
  * The whole text-display surface, composed once and used by both TextColumn and TextEntry.
  * TextColumnEntryParityTest asserts the two emit the same keys for the same configuration, so a
- * new tuner cannot land on one alone. v5 duplicates this surface across its Tables and Infolists
- * packages (two near-identical CanFormatState traits, plus one for summarizers); sharing it goes
- * past v5.
+ * new tuner cannot land on one alone.
  */
 trait HasTextDisplay
 {

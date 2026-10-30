@@ -15,17 +15,17 @@ use ReflectionFunction;
 use ReflectionNamedType;
 
 /**
- * Serialization-time closure evaluation, in v5's order (ADR-0017 amendment). A non-Closure passes
- * through. A Closure is resolved parameter by parameter: an exact name match in $named; then a
- * value in $named by type as v5's typed injections hand one over, which is its own class, or the
- * record, a query or a collection by its base type (so `User $user` and `Model $m` receive the
- * value keyed `record`); then the evaluating component for a type it satisfies; then the container
- * for a class-hinted parameter, which never builds a model it has no binding for; then the declared
- * default, then null if allowed, else an exception naming the parameter.
+ * Serialization-time closure evaluation, in v5's order. A non-Closure passes through. A Closure is
+ * resolved parameter by parameter: an exact name match in $named; then a value in $named by type,
+ * which is its own class, or the record, a query or a collection by its base type (so `User $user`
+ * and `Model $m` receive the value keyed `record`); then the evaluating component for a type it
+ * satisfies; then the container for a class-hinted parameter, which never builds a model it has
+ * no binding for; then the declared default, then null if allowed, else an exception naming the
+ * parameter.
  */
 trait EvaluatesClosures
 {
-    /** The base types v5 hands a held value to beside its own class (actions/src/Action.php:592-601). */
+    /** The base types a held value is also handed to, beside its own class. */
     private const array BASE_TYPED_INJECTIONS = [Model::class, Builder::class, EloquentCollection::class, Collection::class];
 
     /**
@@ -77,14 +77,13 @@ trait EvaluatesClosures
                     continue;
                 }
 
-                // v5's self step: the evaluating component answers a type it satisfies.
                 if ($this instanceof $className) {
                     $arguments[] = $this;
 
                     continue;
                 }
 
-                // A record the bag does not hold is no record: v5 never builds a fresh model.
+                // A record the bag does not hold is no record: a fresh model is never built.
                 if ((class_exists($className) || interface_exists($className) || app()->bound($className)) && (! is_a($className, Model::class, true) || app()->bound($className))) {
                     $arguments[] = app()->make($className);
 
@@ -114,9 +113,9 @@ trait EvaluatesClosures
      * Evaluates a query-shaping closure and returns the Builder to carry on with.
      *
      * Null is legal and common: a Builder is mutable, so `fn ($query) { $query->where(...); }`
-     * returns nothing, and v5 supports that with `?? $query`. A non-null return of the wrong type
-     * is author error and is refused here, naming the closure; v5 assigns the bad value and dies
-     * later somewhere confusing.
+     * returns nothing, and `?? $query` follows. A non-null return of the wrong type is author error
+     * and is refused here, naming the closure, rather than assigned and failing later somewhere
+     * confusing.
      *
      * @param  array<string, mixed>  $named
      * @param  Builder<covariant Model>  $fallback

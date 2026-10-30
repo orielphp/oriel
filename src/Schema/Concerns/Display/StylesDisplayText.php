@@ -50,7 +50,7 @@ trait StylesDisplayText
         return $this;
     }
 
-    /** Sets the font weight, v5's weight(). Accepts the enum or its string value. */
+    /** Accepts the enum or its string value. */
     public function weight(FontWeight|string|null $weight): static
     {
         if (is_string($weight)) {
@@ -66,10 +66,7 @@ trait StylesDisplayText
         return $this;
     }
 
-    /**
-     * Sets the type size, v5's size(). Accepts the enum or its string value, and v5's `base` alias
-     * for the medium case.
-     */
+    /** Accepts the enum or its string value, and `base` as an alias for the medium case, as in v5. */
     public function size(TextSize|string|null $size): static
     {
         if ($size === 'base') {

@@ -14,8 +14,7 @@ use Oriel\Oriel\Schema\Enums\Alignment;
  * exist, the add control's label and alignment, whether an item draws a header, and whether its
  * heading truncates.
  *
- * Shared, though v5 declares each member twice (on `Repeater` and `Builder`, with no common
- * trait), because Oriel ships both fields and would otherwise fork them.
+ * Shared because Oriel ships both fields and would otherwise fork them.
  *
  * Where the names diverge, v5's win: `truncateItemLabel()` on a Repeater and
  * `truncateBlockLabel()` on a Builder, `itemHeaders()` against `blockHeaders()`. Each class
@@ -43,7 +42,7 @@ trait HasItemChrome
         return $this;
     }
 
-    /** v5's up and down buttons, drawn beside the grip. */
+    /** Up and down buttons, drawn beside the grip. */
     public function reorderableWithButtons(bool|Closure $condition = true): static
     {
         $this->reorderableWithButtons = $condition;
@@ -171,17 +170,16 @@ trait HasItemChrome
         return $props;
     }
 
-    /** The label on the add-item button, v5's name, translated by default. */
+    /** The label on the add-item button, translated by default. */
     public function addActionLabel(string|Closure $label): static
     {
         return $this->prop('addActionLabel', $label);
     }
 
     /**
-     * Where the add control sits, v5's `addActionAlignment()`. Bounded to the three members that
-     * mean something for one button, where v5 accepts its whole seven-case `Alignment`: `justify`
-     * and `between` distribute several items and are refused rather than emitted as a prop the
-     * renderer would ignore. `left` and `right` normalise to `start` and `end`, as v5 treats them.
+     * Where the add control sits. Bounded to the three members that mean something for one button:
+     * `justify` and `between` distribute several items and are refused rather than emitted as a prop
+     * the renderer would ignore. `left` and `right` normalise to `start` and `end`, as in v5.
      */
     public function addActionAlignment(Alignment|string|Closure $alignment): static
     {
@@ -228,13 +226,12 @@ trait HasItemChrome
     }
 
     /**
-     * Whether each item draws its header row (v5's `itemHeaders()` on a Repeater, `blockHeaders()`
-     * on a Builder). True by default, as in v5.
+     * Whether each item draws its header row (`itemHeaders()` on a Repeater, `blockHeaders()` on a
+     * Builder). True by default, as in v5.
      *
-     * v5 removes the whole header and relocates nothing, so every item control goes with it, and
-     * it ships no guard: `itemHeaders(false)` beside `reorderable()` leaves an undrawable handle.
-     * Oriel refuses a declared control there (guardItemHeaders()); the default reorder and removal
-     * go quietly, as in v5.
+     * Dropping the header removes every item control with it and relocates nothing, so
+     * `itemHeaders(false)` beside `reorderable()` would leave an undrawable handle. Oriel refuses a
+     * declared control there (guardItemHeaders()); the default reorder and removal go quietly.
      */
     protected function showItemHeaders(bool|Closure $condition): static
     {
@@ -242,7 +239,7 @@ trait HasItemChrome
     }
 
     /**
-     * Whether an item's heading truncates to one line (v5's `truncateItemLabel()` and
+     * Whether an item's heading truncates to one line (`truncateItemLabel()` and
      * `truncateBlockLabel()`). True by default, as in v5, so only `false` changes anything.
      */
     protected function truncateLabel(bool|Closure $condition): static

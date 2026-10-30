@@ -26,7 +26,6 @@ trait Configurable
         ComponentConfiguration::flush();
     }
 
-    /** Applies every closure registered for this instance's class hierarchy, ancestors first. */
     protected function configure(): void
     {
         $hierarchy = [...array_reverse(class_parents(static::class) ?: []), static::class];
