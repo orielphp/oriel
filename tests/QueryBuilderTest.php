@@ -149,10 +149,6 @@ function qbFilterTable(array $filters): Table
         ->filters($filters);
 }
 
-// --------------------------------------------------------------------------
-// The boundary. Every refusal, each beside its positive control.
-// --------------------------------------------------------------------------
-
 describe('the compilation boundary refuses a tree whole', function (): void {
     it('refuses a constraint the author never declared, and applies the corrected tree', function (): void {
         $crafted = [['type' => 'password_hash', 'operator' => 'contains', 'settings' => ['text' => 'a']]];
@@ -289,15 +285,10 @@ describe('the compilation boundary refuses a tree whole', function (): void {
         expect(qbNames([['type' => 'name', 'operator' => 'equals', 'settings' => ['text' => 'Echo_1']]]))
             ->toBe(['Echo_1']);
 
-        // The positive control.
         expect(qbNames([['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => 'api']]]))
             ->toBe(['Apollo api', 'Cygnus api']);
     });
 });
-
-// --------------------------------------------------------------------------
-// The compiled SQL, asserted whole.
-// --------------------------------------------------------------------------
 
 describe('compilation', function (): void {
     it('compiles a nested OR group to the SQL its precedence requires', function (): void {
@@ -380,10 +371,6 @@ describe('compilation', function (): void {
     });
 });
 
-// --------------------------------------------------------------------------
-// Two authoring surfaces, one boundary.
-// --------------------------------------------------------------------------
-
 describe('the two authoring surfaces', function (): void {
     it('compiles identically through the filter and through a hand-composed rule builder', function (): void {
         $url = '/t?filter[q][rules][0][type]=name'
@@ -422,10 +409,6 @@ describe('the two authoring surfaces', function (): void {
         expect((new InvalidRuleTree('x'))->getStatusCode())->toBe(422);
     });
 });
-
-// --------------------------------------------------------------------------
-// The filter's wire surface and its state round trip.
-// --------------------------------------------------------------------------
 
 describe('the wire surface', function (): void {
     it('serializes the constraint vocabulary with its operators and their settings', function (): void {
@@ -498,10 +481,6 @@ describe('the wire surface', function (): void {
     });
 });
 
-// --------------------------------------------------------------------------
-// Construction-time author errors.
-// --------------------------------------------------------------------------
-
 describe('author errors fail at construction', function (): void {
     it('refuses an attribute with an empty segment, and takes a relationship path', function (): void {
         expect(fn (): TextConstraint => TextConstraint::make('author')->attribute('author.'))
@@ -548,11 +527,9 @@ describe('author errors fail at construction', function (): void {
     });
 });
 
-// --------------------------------------------------------------------------
-// DateConstraint's relative mode and time(), split into isAfter/isAfterRelative/isAfterOffset and
-// their isBefore twins so no operator's settings list is conditional on another setting (the
-// boundary's "exactly" requirement, RuleTree::parseSettings()'s docblock).
-// --------------------------------------------------------------------------
+// DateConstraint's relative mode and time() are split into isAfter/isAfterRelative/
+// isAfterOffset and their isBefore twins so no operator's settings list is conditional on
+// another setting (the boundary's "exactly" requirement).
 
 /**
  * @return array<string, Constraint>
@@ -650,10 +627,6 @@ describe('the relative-date and offset operators', function (): void {
     });
 });
 
-// --------------------------------------------------------------------------
-// The relationship family, and the trust extension.
-// --------------------------------------------------------------------------
-
 /**
  * @return array<string, Constraint>
  */
@@ -727,10 +700,9 @@ describe('the relationship family compiles v5 shapes', function (): void {
     });
 
     it('keeps a relationship rule inside an or-group, nested rather than escaping into the AND-list', function (): void {
-        // The interplay pin. `has()` inside a nested closure works because
-        // Eloquent hands that closure a MODEL builder, not a query one
-        // (Eloquent\Builder::where(), Laravel 13.24), so the exists subquery
-        // lands inside the group's parentheses rather than beside them.
+        // The interplay pin. `has()` inside a nested closure works because Eloquent hands that
+        // closure a MODEL builder, not a query one, so the exists subquery lands inside the
+        // group's parentheses rather than beside them.
         $tree = [
             ['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '1', 'aggregate' => 'any']],
             ['type' => 'or', 'groups' => [

@@ -483,18 +483,16 @@ beforeEach(function () {
     RmLabel::insert([['id' => 1, 'name' => 'Urgent'], ['id' => 2, 'name' => 'Later']]);
 });
 
-// THE SECURITY PIN. Everything else in this file is convenience; this is the
-// reason the class exists rather than a documented pattern.
+// The security pin. Everything else in this file is convenience; this is why the class
+// exists rather than a documented pattern.
 
 it('refuses a child belonging to a different parent', function () {
     $apollo = RmProject::find(1);
 
-    // Task 10 is Apollo's and resolves...
     expect(TasksRelationManager::resolveRecord($apollo, 10)->title)->toBe('Ours');
 
-    // ...task 20 is Zephyr's and is a 404 from Apollo, indistinguishable from a
-    // key that does not exist at all. Telling those apart would confirm another
-    // parent's record exists.
+    // Task 20 is Zephyr's and is a 404 from Apollo, indistinguishable from a key that does not
+    // exist at all. Telling those apart would confirm another parent's record exists.
     expect(fn () => TasksRelationManager::resolveRecord($apollo, 20))
         ->toThrow(ModelNotFoundException::class)
         ->and(fn () => TasksRelationManager::resolveRecord($apollo, 9999))
@@ -517,8 +515,6 @@ it('creates through the relation so a payload cannot reparent the child', functi
 
     expect($task->project_id)->toBe(1);
 });
-
-// Relationship type support.
 
 it('accepts a HasMany relationship', function () {
     expect(TasksRelationManager::getRelationship(RmProject::find(1)))->toBeInstanceOf(HasMany::class);
@@ -577,8 +573,6 @@ it('reads its own namespace, not the parent table bare keys', function () {
     // Ascending by the nested namespace, NOT descending by the parent's bare sort.
     expect(array_column($rows, 'title'))->toBe(['Alpha', 'Beta', 'Ours']);
 });
-
-// Route registration and naming.
 
 it('registers parent-scoped routes with derived names', function () {
     TasksRelationManager::routes(RmProjectResource::class);
@@ -785,8 +779,8 @@ it('resolves the picker route rather than letting the child wildcard swallow it'
 
     expect($resolve('/rm-projects/1/tags/attachable'))->toBe('rm-projects.tags.attachable')
         ->and($resolve('/rm-projects/1/tasks/associatable'))->toBe('rm-projects.tasks.associatable')
-        // The positive control: a real child key still reaches show, so the fix
-        // is an ordering change rather than the wildcard being broken.
+        // The positive control: a real child key still reaches show, so the wildcard is not
+        // broken.
         ->and($resolve('/rm-projects/1/tags/100'))->toBe('rm-projects.tags.show');
 });
 
@@ -870,18 +864,15 @@ it('paths child routes under an overridden prefix while naming them by the slug'
     expect($uris)->toContain('oriel-projects/{record}/tasks');
 });
 
-// ---------------------------------------------------------------------------
-// Attach/detach, the pivot surface, duplicates, and the associate family. Real models on real
-// sqlite for the same reason the security pin uses them: a pivot row either exists or it does not.
-// ---------------------------------------------------------------------------
+// Attach/detach, the pivot surface, duplicates, and the associate family. Real models on
+// real sqlite for the same reason the security pin uses them: a pivot row either exists or
+// it does not.
 
 /** @param  array<int, array<string, mixed>>  $rows */
 function rmPivotRows(): array
 {
     return DB::table('rm_project_tag')->orderBy('id')->get()->map(fn ($row): array => (array) $row)->all();
 }
-
-// The write path.
 
 it('attaches a record with its pivot data', function () {
     $relation = TagsRelationManager::getRelationship(RmProject::find(1));
@@ -948,8 +939,6 @@ it('cannot detach across the parent boundary', function () {
         ->and(rmPivotRows())->toHaveCount(1);
 });
 
-// The pivot surface.
-
 it('displays a pivot attribute through the pivot dot path', function () {
     app()->instance('request', new Request);
 
@@ -986,7 +975,7 @@ it('merges the pivot attributes flat into the prefill and splits them back out o
 
     $record = TagsRelationManager::resolveRecord(RmProject::find(1), 100);
 
-    // FILL: flat, exactly as v5's EditAction merges it.
+    // Fill: flat, as v5's EditAction merges it.
     expect(TagsRelationManager::getEditablePivotColumns($relation))->toBe(['role']);
 
     // SAVE: the pivot half lands on the pivot row, not on the tag.
@@ -999,8 +988,6 @@ it('merges the pivot attributes flat into the prefill and splits them back out o
     expect(rmPivotRows()[0]['role'])->toBe('owner')
         ->and(RmTag::find(100)->name)->toBe('Alpha');
 });
-
-// The picker.
 
 it('excludes already-attached records from the picker', function () {
     $project = RmProject::find(1);
@@ -1030,8 +1017,6 @@ it('answers the picker in the ADR-0031 pairs encoding', function () {
     expect(TagsRelationManager::attachableOptions(RmProject::find(1), 'Alpha'))
         ->toBe([['value' => 100, 'label' => 'Alpha']]);
 });
-
-// The two picker levers, ports re-shaped onto the manager.
 
 describe('the picker levers (ADR-0061 V4)', function () {
     it('searches the DECLARED columns rather than the record title attribute', function () {
@@ -1133,11 +1118,10 @@ describe('the picker levers (ADR-0061 V4)', function () {
     });
 });
 
-// The picker scope, on both of its paths. modifyPickerQuery() must shape the write as well as the
-// options route, or a manager that narrowed its picker still accepts anything the client posts. v5
-// re-applies its own scope in the action handler before resolving the record
-// (AttachAction.php:94-105). Each refusal below ships beside the positive control that proves the
-// path can still write at all.
+// The picker scope, on both of its paths. modifyPickerQuery() must shape the write as well as
+// the options route, or a manager that narrowed its picker still accepts anything the client
+// posts. v5 re-applies its own scope in the action handler before resolving the record. Each
+// refusal below ships beside the positive control that proves the path can still write at all.
 
 it('narrows the picker options by modifyPickerQuery', function () {
     expect(array_column(ScopedTagsRelationManager::attachableOptions(RmProject::find(1), ''), 'label'))
@@ -1206,8 +1190,6 @@ it('refuses a picker with no record title attribute declared', function () {
     expect(fn () => CommentsRelationManager::getRecordTitleAttribute())
         ->toThrow(RuntimeException::class, 'must declare $recordTitleAttribute');
 });
-
-// Duplicates.
 
 it('keys rows by the pivot row under the duplicates regime', function () {
     app()->instance('request', new Request);
@@ -1294,8 +1276,6 @@ it('keeps an attached record in the picker when duplicates are allowed', functio
         ->toBe(['Alpha', 'Beta', 'Gamma']);
 });
 
-// MorphToMany.
-
 it('attaches a morph pivot row carrying its morph type', function () {
     $relation = LabelsRelationManager::getRelationship(RmProject::find(1));
 
@@ -1333,8 +1313,6 @@ it('displays a morph pivot attribute through the same dot path', function () {
 
     expect($rows[0]['pivot.role'])->toBe('flag');
 });
-
-// The associate family.
 
 it('associates a record by setting its foreign key', function () {
     RmTask::insert([['id' => 30, 'project_id' => null, 'title' => 'Orphan']]);
@@ -1455,10 +1433,10 @@ it('offers a multiple picker on one field name, as v5 does', function () {
 });
 
 /**
- * This class holds 29 of the package's 32 static-context package-translation calls, every one in a
- * `public static` method. `chrome()` is static and the class uses the trait, so these assert the
- * cluster routes through the loud-miss guard. Without this a later edit could return a site to
- * `trans()` and nothing would notice, because a resolved key and a bypassed one render
+ * The relation manager's static-context package-translation calls, every one in a `public
+ * static` method. `chrome()` is static and the class uses the trait, so these assert the
+ * cluster routes through the loud-miss guard. Without this a later edit could return a site
+ * to `trans()` and nothing would notice, because a resolved key and a bypassed one render
  * identically.
  */
 it('routes the relation manager chrome cluster through the loud-miss guard', function () {
