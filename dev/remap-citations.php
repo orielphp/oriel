@@ -17,7 +17,6 @@ namespace Oriel\Oriel\Dev\RemapCitations;
 
 const ROOTS = 'src|tests|dev|bin|config|resources|database|docs|fixtures|protocol|\.github';
 
-/** The citation pattern for files named from a repository root, or under a prefix when given. */
 function citationPattern(string $prefix = ''): string
 {
     $path = $prefix === '' ? '(?:'.ROOTS.')/[\w./-]*\w\.[A-Za-z]+' : '[\w./-]*\w\.[A-Za-z]+';

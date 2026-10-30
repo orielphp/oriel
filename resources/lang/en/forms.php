@@ -15,17 +15,14 @@ return [
     'select_no_options' => 'No options',
     'create_option_label' => 'Create',
     'create_option_heading' => 'Create',
-    // v5's own string for the second submit, at
-    // packages/forms/resources/lang/en/components.php.
+    // Word for word from v5.
     'create_another_option_label' => 'Create & create another',
-    // The edit modal's label, heading and submit word, following v5's own
-    // filament-forms::components.select.actions.edit_option keys: the affordance and
-    // the heading say "Edit" and the submit says "Save", which is the one place this
-    // pair differs from the create modal, where all three are the same word.
+    // The affordance and heading say "Edit" and the submit says "Save", as in v5, unlike the create
+    // modal where all three are the same word.
     'edit_option_label' => 'Edit',
     'edit_option_heading' => 'Edit',
     'edit_option_submit' => 'Save',
-    // v5's own strings for the modal table select's action and its submit.
+    // Word for word from v5.
     'modal_table_select_label' => 'Select',
     'modal_table_select_submit' => 'Select',
     'tag_suggestions' => 'Suggestions',
@@ -37,23 +34,18 @@ return [
     'key_value_reorder' => 'Reorder row',
     'key_value_duplicate' => 'Keys must be unique.',
 
-    // Only two keys rather than four. v5's own filament-forms::components.checkbox_list block
-    // declares nothing but these two action labels, because its search chrome falls back to the
-    // select's keys: getSearchPrompt() and getNoSearchResultsMessage() resolve
-    // `components.select.search_prompt` and `components.select.no_search_results_message`
-    // (`packages/forms/src/Components/Concerns/CanBeSearchable.php:89,94`). The searchable
-    // checkbox list therefore reuses `select_search_prompt` and `select_no_results` here, exactly
-    // as v5 reuses its own.
+    // Only two keys: the searchable checkbox list reuses `select_search_prompt` and
+    // `select_no_results`, as v5 reuses its select's search strings for it.
     'checkbox_list_select_all' => 'Select all',
     'checkbox_list_deselect_all' => 'Deselect all',
 
-    // Past v5, which names every handle of a range slider with the field's one label. Joined to
-    // that label, so a handle reads "Price, 1 of 2".
+    // Joined to the field's label so a handle reads "Price, 1 of 2" (v5 names every handle with the
+    // one label).
     'slider_handle' => ':position of :count',
 
     'builder_add' => 'Add block',
-    // Past v5, which names every between-slot with one shared string and
-    // leaves DOM order to disambiguate N identical controls.
+    // Names each between-slot by position; one shared string would leave DOM order to disambiguate N
+    // identical controls.
     'builder_add_between' => 'Add a block after block :position',
     'builder_add_first' => 'No blocks yet.',
     'builder_item_position' => 'Block :position',

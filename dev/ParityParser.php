@@ -29,8 +29,8 @@ final class ParityParser
      * rejected row states its reason inline, and its achievability may still be `yes`: the
      * notification bell is something Oriel could build and has chosen not to.
      *
-     * `settled` is built as far as Oriel intends, every remaining v5 member refused on a stated
-     * ground. `full` would be false, since a v5 member is absent; `rejected` would read as not
+     * `settled` is built as far as Oriel intends, every remaining Filament member refused on a stated
+     * ground. `full` would be false, since a Filament member is absent; `rejected` would read as not
      * built; `partial` would keep the row counting toward the 1.0 gap forever.
      *
      * The line between `settled` and `rejected` is what shipped: nothing built is `rejected`,

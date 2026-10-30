@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 return [
-    // The chart's long description. These strings ride the translations bag, the rule every node's
-    // chrome follows: the wire carries the active locale's copy, resolved server-side.
+    // These strings ride the translations bag, as every node's chrome does: the wire carries the
+    // active locale's copy, resolved server-side.
     'chart_data_table' => 'View as data table',
     'chart_label' => 'Label',
     'chart_point' => 'Point',

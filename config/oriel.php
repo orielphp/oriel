@@ -8,19 +8,17 @@ return [
     ],
 
     /*
-     * Global search. Resources are discovered from `path` and `namespace`, which is the posture
-     * Filament's own panel takes; a resource participates once it declares
-     * getGloballySearchableAttributes(), so discovery finds candidates rather than conscripting
-     * them.
+     * Global search. Resources are discovered from `path` and `namespace`; a resource participates
+     * once it declares getGloballySearchableAttributes(), so discovery finds candidates rather than
+     * conscripting them.
      *
-     * `resources` is the escape hatch, and it mirrors v5 having both discoverResources() and
-     * resources([...]). Listing anything here short circuits discovery, so the searchable set
-     * becomes exactly what the list says and is visible in this file. Every entry is validated at
-     * read time: a class that is not an Oriel Resource is refused with a message naming it.
+     * `resources` is the escape hatch. Listing anything here short circuits discovery, so the
+     * searchable set is exactly the list. Every entry is validated at read time: a class that is not
+     * an Oriel Resource is refused with a message naming it.
      *
      * The endpoint itself is not registered here. The application registers it with
-     * OrielSearch::routes() from its own routes file, inside whatever middleware group should
-     * guard it.
+     * OrielSearch::routes() from its own routes file, inside whatever middleware group should guard
+     * it.
      */
     'search' => [
         'path' => app_path('Resources'),
@@ -39,8 +37,7 @@ return [
      * expires with the file it names.
      */
     'uploads' => [
-        // Null falls back to filesystems.default. Name a disk here (or in the
-        // host's published copy of this file) to park temporaries elsewhere.
+        // Null falls back to filesystems.default.
         'disk' => null,
         'directory' => 'oriel-tmp',
         'ttl' => 60,
@@ -54,13 +51,11 @@ return [
      */
     'exports' => [
         'disk' => null,
-        // Days an export and its files are kept before `model:prune --model=` deletes them. Null keeps every export, as Filament does.
+        // Days an export and its files are kept before `model:prune --model=` deletes them. Null keeps every export.
         'retention_days' => null,
     ],
 
-    /*
-     * The largest CSV an import accepts, in kilobytes. Filament's is Livewire's upload default.
-     */
+    /* The largest CSV an import accepts, in kilobytes. */
     'imports' => [
         'max_file_size' => 12288,
     ],

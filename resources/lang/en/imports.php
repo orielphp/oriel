@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// v5's `filament-actions::import` strings, word for word, plus the mapper's own few.
+// Word for word from v5, plus the mapper's own few.
 return [
     'label' => 'Import :label',
     'modal' => [

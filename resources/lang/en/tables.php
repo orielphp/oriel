@@ -14,8 +14,7 @@ return [
     'actions' => 'Actions',
     'boolean_true' => 'Yes',
     'boolean_false' => 'No',
-    // The trashed filter's four strings, word for word from v5's own
-    // `filament-tables::table.filters.trashed` block at v5.8.1, because a reader porting a screen
+    // The trashed filter's four strings, word for word from v5, because a reader porting a screen
     // should not have to notice a rewording.
     'trashed_label' => 'Deleted records',
     'trashed_with' => 'With deleted records',
@@ -75,12 +74,9 @@ return [
     'bulk_actions' => 'Bulk actions',
     'select_all_matching' => 'Select all :total',
     'all_selected' => 'All :total selected',
-    // maxSelectableRecords(), and the one place this member exceeds v5 deliberately. At the cap a
-    // v5 reader gets a bare disabled checkbox: there is no lang key for it anywhere in the
-    // Filament packages, no title attribute anywhere in its table view, and no tooltip, so the
-    // control simply stops working and says nothing (v5.7.6). A control that stops working with no
-    // explanation is the quietly-missing-control shape this project refuses, so the disabled
-    // checkbox carries this as its accessible name instead.
+    // maxSelectableRecords(): at the cap the checkbox would stop working and say nothing, so the
+    // disabled checkbox carries this as its accessible name. A control that stops working with no
+    // explanation is the quietly-missing-control shape this project refuses.
     'selection_cap_reached' => 'Selection limit reached, :max maximum',
     // The editable-cell chrome. edit_cell is the accessible name of an editable control,
     // interpolated client side with the column :label and the row's :record identity, because a
@@ -113,8 +109,7 @@ return [
     'summary' => 'Summary',
     'summary_page' => 'This page',
     'summary_total' => 'Total',
-    // A per-group summary row's heading, v5's own wording, with the group's finished title (its
-    // label prefix included) as :group.
+    // A per-group summary row's heading; :group is the group's finished title, label prefix included.
     'summary_group' => ':group summary',
     // Columns-layout mode. The sort control is the whole sort affordance in this mode, because the
     // header that normally carries it does not exist: v5 renders exactly this pair of selects in
@@ -141,10 +136,9 @@ return [
     // unusable. One string for both directions: the button carries aria-expanded,
     // which is what states which way it goes.
     'group_collapse' => 'Toggle :title',
-    // Appended to a header whose run carries over from the previous page. v5 re-emits the header
-    // with nothing marking it, so a continued group reads exactly like a new one.
+    // Appended to a header whose run carries over from the previous page, so a continued group does
+    // not read like a new one.
     'group_continued' => ':title (continued)',
-    // The per-group selection checkbox.
     'group_select' => 'Select all in :title',
     // The per-row disclosure for a collapsible layout container. One string
     // rather than an expand/collapse pair: the control is a real button
