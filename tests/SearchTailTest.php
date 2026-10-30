@@ -11,10 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
-/**
- * The table search. Verified against Filament v5.7.5's `Columns/Concerns/CanBeSearchable`,
- * `Concerns/CanSearchRecords`, and `Table/Concerns/CanSearchRecords`.
- */
+/** The table search, as in v5. */
 class SwOwner extends Model
 {
     protected $table = 'sw_owners';
@@ -94,7 +91,7 @@ function swNames(Table $table, array $parameters = []): array
     return array_column($table->toNode()['props']['rows'] ?? [], 'name');
 }
 
-// --- The v5 signature and its defaults ---------------------------------
+// The v5 signature and its defaults.
 
 it('defaults searchable() to global only, matching v5', function () {
     $column = TextColumn::make('name')->searchable();
@@ -125,8 +122,6 @@ it('refuses query() or isIndividual on a column declared not searchable', functi
     expect(fn () => TextColumn::make('name')->searchable(false, query: fn (Builder $query): Builder => $query))
         ->toThrow(InvalidArgumentException::class, 'could never run');
 });
-
-// --- Individual (per-column) search -------------------------------------
 
 it('narrows the query to one column\'s own individual search', function () {
     // Staged across two crossing rows. Narrowing is only observable when the term lives in one
@@ -234,8 +229,6 @@ it('whitelists column_search: drops an undeclared key and a column that is not i
         ->toBe(['Ada Lovelace', 'Grace Hopper', 'Adamant Ltd']);
 });
 
-// --- Term splitting -------------------------------------------------------
-
 it('splits a multi-word term into its own AND group per word, ORing across targets', function () {
     $columns = [
         TextColumn::make('name')->searchable(),
@@ -254,8 +247,6 @@ it('splits a multi-word term into its own AND group per word, ORing across targe
     expect(swNames($literal, ['search' => 'lovelace example']))->toBe([]);
 });
 
-// --- Column-level array targets -------------------------------------------
-
 it('ORs a column across its own declared array of search targets', function () {
     $table = swTable()->columns([
         TextColumn::make('name')->searchable(['first_name', 'last_name']),
@@ -266,8 +257,6 @@ it('ORs a column across its own declared array of search targets', function () {
     expect(swNames($table, ['search' => 'Adam']))->toBe(['Adamant Ltd']);
     expect(swNames($table, ['search' => 'Hopper']))->toBe(['Grace Hopper']);
 });
-
-// --- Table-level extra targets --------------------------------------------
 
 it('resolves a relationship-path extra target through whereRelation', function () {
     $table = swTable()
@@ -340,8 +329,6 @@ it('refuses an empty string in Table::searchable()\'s extra target array', funct
     expect(fn () => swTable()->columns([TextColumn::make('name')])->searchable(['']))
         ->toThrow(InvalidArgumentException::class, 'empty string');
 });
-
-// --- Loud in-memory refusals (the supportsInMemory guard) ---------------
 
 it('refuses a closure extra target in memory', function () {
     $table = Table::make('widgets')
@@ -417,8 +404,6 @@ it('lets a plain string extra target and an individual column search resolve in 
     expect($table->matchingKeys(Request::create('/widgets', 'GET', ['column_search' => ['name' => 'Ada']])))
         ->toBe(['1']);
 });
-
-// --- A LIKE metacharacter in the reader's own term -----------------------
 
 /**
  * Every assertion here is at the results surface rather than the SQL string, because the three

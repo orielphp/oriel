@@ -20,13 +20,9 @@ use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
-// The field tuner breadth, on the shared-concern seam.
-
-// ---------------------------------------------------------------------------
 // The shared placement, enforced reflectively rather than by a hand-kept list, as in
-// tests/TextColumnEntryParityTest.php. A tuner added to one consumer and not the others fails here
+// TextColumnEntryParityTest. A tuner added to one consumer and not the others fails here
 // without anyone extending a fixture.
-// ---------------------------------------------------------------------------
 
 /** Every class v5 gives the capability to, so the two sets are compared rather than asserted separately. */
 $affixConsumers = [TextInput::class, TagsInput::class, Select::class, DatePicker::class, DateTimePicker::class, TimePicker::class, ColorPicker::class, TextEntry::class];
@@ -92,9 +88,7 @@ it('declares no getter v5 declares and never reads', function () {
     }
 });
 
-// ---------------------------------------------------------------------------
 // Canonical minimisation: every tuner omits itself at v5's own default.
-// ---------------------------------------------------------------------------
 
 it('omits every tuner at its verified v5 default', function () {
     expect(TextInput::make('a')->toNode()['props'])->toBe(['name' => 'a'])
@@ -124,10 +118,6 @@ it('drops the remove aria when rows cannot be removed', function () {
         ->and(KeyValue::make('a')->toNode()['props']['translations'])->toHaveKey('remove');
 });
 
-// ---------------------------------------------------------------------------
-// Construction guards.
-// ---------------------------------------------------------------------------
-
 it('refuses a search box or a select-all over a list with no options', function () {
     expect(fn () => CheckboxList::make('interests')->searchable()->toNode())
         ->toThrow(InvalidArgumentException::class, 'no options() to search')
@@ -151,10 +141,9 @@ it('refuses an input type or inputmode the renderer has never drawn', function (
         ->toThrow(InvalidArgumentException::class, 'a number or "any"');
 });
 
-// ---------------------------------------------------------------------------
-// No tuner may make a form reactive. A closure here resolves at serialization, and none is handed
-// form state, so adding a prefix icon can never make a static form advertise a reactive endpoint.
-// ---------------------------------------------------------------------------
+// No tuner may make a form reactive. A closure here resolves at serialization, and none is
+// handed form state, so adding a prefix icon can never make a static form advertise a
+// reactive endpoint.
 
 it('never marks a form reactive through a tuner closure', function () {
     $form = Form::make('/save')->schema([
@@ -186,10 +175,6 @@ it('resolves every tuner closure at serialization', function () {
 
     expect($node['props'])->toBe(['name' => 'budget', 'maxLength' => 20, 'prefix' => '$', 'prefixIcon' => 'hash']);
 });
-
-// ---------------------------------------------------------------------------
-// The shared toggle concern really is one implementation, not two copies.
-// ---------------------------------------------------------------------------
 
 it('serializes the same toggle appearance vocabulary on the field and the column', function () {
     $field = Toggle::make('done')->onIcon('check')->offIcon('circle-x')->onColor('success')->offColor('danger')->toNode()['props'];
@@ -277,8 +262,6 @@ describe('the input-sugar four', function () {
     });
 });
 
-// ---- the calendar tuners ----
-
 it('puts every calendar tuner on the wire, from both fields that carry the trait', function (string $class) {
     $props = $class::make('when')
         ->closeOnDateSelection()
@@ -296,9 +279,9 @@ it('puts every calendar tuner on the wire, from both fields that carry the trait
 })->with([DatePicker::class, DateTimePicker::class]);
 
 it('leaves TimePicker without them, because v5 draws it no calendar to tune', function () {
-    // v5's TimePicker overrides hasDate() to false and gates the calendar grid on it
-    // (DateTimePicker.php:245), so these setters would be a v5 control that does nothing. Oriel's
-    // TimePicker does not use the trait.
+    // v5's TimePicker overrides hasDate() to false and gates the calendar grid on it, so these
+    // setters would be a v5 control that does nothing. Oriel's TimePicker does not use the
+    // trait.
     expect(method_exists(TimePicker::class, 'firstDayOfWeek'))->toBeFalse()
         ->and(method_exists(TimePicker::class, 'disabledDates'))->toBeFalse()
         // Positive control: its own tuners are there, so this measures the trait boundary rather
@@ -330,8 +313,8 @@ it('spells v5\'s two week sugars as v5 spells them, and resets to the default', 
 });
 
 it('refuses a day outside the week rather than silently nulling it the way v5 does', function () {
-    // v5 coerces an out-of-range day to null (DateTimePicker.php:378-387), so
-    // firstDayOfWeek(9) there is a no-op the author never hears about.
+    // v5 coerces an out-of-range day to null, so firstDayOfWeek(9) there is a no-op the author
+    // never hears about.
     expect(fn () => DatePicker::make('when')->firstDayOfWeek(9))
         ->toThrow(InvalidArgumentException::class, '1 (Monday) through 7 (Sunday)');
 
@@ -351,8 +334,6 @@ it('resolves a closure tuner, like every other authoring value', function () {
     expect($props['disabledDates'])->toBe(['2026-03-05'])
         ->and($props['locale'])->toBe('fr-FR');
 });
-
-// ---- the TagsInput breadth ----
 
 it('puts every new tags member on the wire', function () {
     $props = TagsInput::make('skills')
@@ -384,9 +365,8 @@ it('minimises the two members that have a default, and keeps the rest absent', f
 });
 
 it('emits color whenever it is set, because no value of it means "what Oriel draws when absent"', function () {
-    // Oriel's chips default to `secondary` and v5's to `primary`
-    // (forms/src/Components/TagsInput.php:229), so minimising either name away would make it inert
-    // for an author who writes it.
+    // Oriel's chips default to `secondary` and v5's to `primary`, so minimising either name
+    // away would make it inert for an author who writes it.
     expect(TagsInput::make('skills')->color('primary')->toNode()['props']['color'])->toBe('primary')
         ->and(TagsInput::make('skills')->color('secondary')->toNode()['props']['color'])->toBe('secondary');
 });

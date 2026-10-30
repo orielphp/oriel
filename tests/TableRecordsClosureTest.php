@@ -30,9 +30,8 @@ use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
  * v5's `records(Closure)`. The table owns the reader's state and validates it against what it
- * declares; the closure receives it through v5's eight injections and applies it
- * (`tables/src/Concerns/HasRecords.php:102-111`, v5.8.4). Where v5 goes quiet on a capability the
- * closure cannot serve, Oriel refuses at build time.
+ * declares; the closure receives it through v5's eight injections and applies it. Where v5
+ * goes quiet on a capability the closure cannot serve, Oriel refuses at build time.
  */
 class RclShelfItem extends Model
 {
@@ -128,10 +127,6 @@ function rclTitles(array $props): array
     return array_column($props['rows'], 'title');
 }
 
-// ---------------------------------------------------------------------------
-// The eight arguments: the reader's state, validated by the table.
-// ---------------------------------------------------------------------------
-
 it('hands the closure all eight of v5\'s arguments, taken from the reader\'s state', function () {
     $seen = null;
 
@@ -226,10 +221,6 @@ it('lets a base filter declare no query closure on a closure table, as v5\'s cus
     expect(fn () => Table::make('x')->query(RclShelfItem::query())->columns([TextColumn::make('title')])->filters([Filter::make('featured')]))
         ->toThrow(InvalidArgumentException::class, 'requires a query() closure');
 });
-
-// ---------------------------------------------------------------------------
-// What the closure returns decides the pager.
-// ---------------------------------------------------------------------------
 
 it('draws the numbered pager from a LengthAwarePaginator', function () {
     $props = rclProps(rclTable(rclApi()));
@@ -376,9 +367,8 @@ it('refuses extreme links beside a closure pager with no last page', function ()
     expect(fn () => rclProps(rclTable($simple)->extremePaginationLinks()))->toThrow(LogicException::class, 'extremePaginationLinks()');
 });
 
-// v5 draws a pager only for a paginator (`tables/resources/views/index.blade.php:153`): a pager
-// block over plain rows would paint "Showing 1 to 5 of 12" above twelve rows, beside a page-size
-// select that did nothing.
+// v5 draws a pager only for a paginator: a pager block over plain rows would paint "Showing 1
+// to 5 of 12" above twelve rows, beside a page-size select that did nothing.
 it('shows every row of a plain array or collection with no pager, as v5 does', function () {
     foreach ([fn (): array => rclBooks(), fn (): Collection => collect(rclBooks())] as $source) {
         $props = rclProps(rclTable($source));
@@ -443,9 +433,7 @@ it('refuses a closure beside query(), in either order', function () {
         ->toThrow(InvalidArgumentException::class, 'either query() or records()');
 });
 
-// ---------------------------------------------------------------------------
 // The loud refusals: what v5 lets go quiet on a closure table.
-// ---------------------------------------------------------------------------
 
 it('refuses each capability the closure cannot serve, at build time and before the closure runs', function (Closure $configure, string $message) {
     $calls = 0;
@@ -511,9 +499,7 @@ it('lets the reader keep searching and sorting a relation path the closure owns'
     expect($seen)->toBe('author.name');
 });
 
-// ---------------------------------------------------------------------------
 // Deferral: the closure runs when the records are asked for, not before.
-// ---------------------------------------------------------------------------
 
 function rclDeferPage(Table $table): Page
 {
@@ -571,10 +557,6 @@ it('still refuses deferLoading() on a records() array, whose rows exist before t
 
     expect(fn () => rclProps($table))->toThrow(InvalidArgumentException::class, 'deferLoading()');
 });
-
-// ---------------------------------------------------------------------------
-// Selection, navigation and the other app-called resolvers.
-// ---------------------------------------------------------------------------
 
 function rclSelectable(?Closure $resolver = null): Table
 {

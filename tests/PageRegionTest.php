@@ -30,9 +30,9 @@ class RegionTask extends Model
     public $timestamps = false;
 }
 
-// Regions and their partial reloads. The load-bearing assertions are the two that cost money if
-// they are wrong: that a page declaring no region serializes with no regions prop (the additivity
-// proof), and that a region-scoped partial resolves only the requested region (the saving).
+// The load-bearing assertions are the two that cost money if they are wrong: that a page
+// declaring no region serializes with no regions prop (the additivity proof), and that a
+// region-scoped partial resolves only the requested region (the saving).
 
 /**
  * A records()-backed table carrying its own query string identity, which is what a region requires
@@ -94,10 +94,6 @@ function regionCounters(): object
     };
 }
 
-// ---------------------------------------------------------------------------
-// The additivity proof: opt-in means a page without regions is untouched.
-// ---------------------------------------------------------------------------
-
 it('emits no regions prop at all when a page declares none', function (): void {
     $page = new class extends Page
     {
@@ -138,10 +134,6 @@ it('serializes a region-less page identically whether or not the regions machine
     ]);
 });
 
-// ---------------------------------------------------------------------------
-// The saving: a region partial resolves only the region it asked for.
-// ---------------------------------------------------------------------------
-
 it('emits every declared region on a full visit', function (): void {
     $counters = regionCounters();
 
@@ -168,9 +160,8 @@ it('resolves ONLY the requested region on a scoped partial, running no other clo
         ->and($body['props'])->not->toHaveKey('envelope')
         ->and($body['props'])->not->toHaveKey('title');
 
-    // THIS is the cost saving, and it is the assertion that proves it rather
-    // than assuming it: content() never ran, so the parent's components were
-    // never built, and the sibling region's closure never ran either.
+    // This is the cost saving: content() never ran, so the parent's components were never
+    // built, and the sibling region's closure never ran either.
     expect($counters->content)->toBe(0)
         ->and($counters->comments)->toBe(0)
         ->and($counters->tasks)->toBe(1);
@@ -256,9 +247,7 @@ it('resolves a region against its own namespaced query string state', function (
         ->and($props['rows'][0]['title'])->toBe('Write the ADR');
 });
 
-// ---------------------------------------------------------------------------
-// Guards. Every one of these is silent without the check.
-// ---------------------------------------------------------------------------
+// Every guard below is silent without the check.
 
 it('refuses a region placeholder the page does not declare', function (): void {
     $page = new class extends Page
@@ -505,10 +494,6 @@ it('still allows two tables with distinct identities', function (): void {
     expect($envelope->toArray()['protocol'])->toBe(1);
 });
 
-// ---------------------------------------------------------------------------
-// The refresh effect.
-// ---------------------------------------------------------------------------
-
 it('builds a refresh effect naming its region', function (): void {
     $effect = Effect::refresh('tasks')->toArray();
 
@@ -521,10 +506,6 @@ it('refuses a refresh effect naming a malformed region', function (): void {
     expect(fn () => Effect::refresh('Tasks Region'))
         ->toThrow(InvalidArgumentException::class, 'must be kebab-case');
 });
-
-// ---------------------------------------------------------------------------
-// Reactive forms inside a region
-// ---------------------------------------------------------------------------
 
 /**
  * A page whose only form lives in a region, and whose form is reactive.
@@ -558,10 +539,9 @@ class ReactiveRegionPage extends Page
 }
 
 it('wires a region\'s forms for reactivity, exactly as it wires the page\'s own', function (): void {
-    // The observed property: resolving the region's form's first `$get()` must not throw, or the
-    // region does not render at all. So this asserts that the region resolves and that the
-    // condition actually decided something, never merely that some reactive-looking prop is
-    // present.
+    // Resolving the region's form's first `$get()` must not throw, or the region does not
+    // render at all. So this asserts that the region resolves and that the condition actually
+    // decided something, never merely that some reactive-looking prop is present.
     //
     // Region content must go through `prepareReactiveForms()` as `content()` does, whether the
     // region is deferred or not, and this eager region is what shows it.

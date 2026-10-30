@@ -154,8 +154,8 @@ it('reports both edges by omitting the neighbour rather than wrapping', function
     expect($first)->not->toBeNull()
         ->and($first['previous'])->toBeNull()
         ->and($first['position'])->toBe(1)
-        // The consumer WRAPS here (previous from the first goes to the last).
-        // Oriel does not, and this is the assertion that says so.
+        // Unlike the consumer, which WRAPS (previous from the first goes to the last), Oriel
+        // does not, and this is the assertion that says so.
         ->and($first['next'])->toBe(navKeyOf('Beta'));
 
     expect($last)->not->toBeNull()

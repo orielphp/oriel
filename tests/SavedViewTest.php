@@ -73,10 +73,6 @@ function viewTable(): Table
         ->groups([Group::make('team')]);
 }
 
-// ---------------------------------------------------------------------------
-// The wire, and every table that never asked for this
-// ---------------------------------------------------------------------------
-
 it('emits nothing for a table that declares no saved views', function (): void {
     // The suppression half. Its positive control is the very next test.
     expect(viewProps(viewTable()))->not->toHaveKey('savedViews');
@@ -127,10 +123,6 @@ it('carries a non-default verb when the author states one', function (): void {
         ->and($props['savedViews']['delete'])->toBe(['url' => '/views/{key}', 'method' => 'post']);
 });
 
-// ---------------------------------------------------------------------------
-// Construction guards
-// ---------------------------------------------------------------------------
-
 it('refuses two views sharing a key', function (): void {
     viewTable()->savedViews([
         SavedView::make('same', 'One'),
@@ -177,10 +169,6 @@ it('serializes once the author states who may write', function (): void {
     expect($props['savedViews']['save'])->toBe(['url' => '/views']);
 });
 
-// ---------------------------------------------------------------------------
-// The column payload
-// ---------------------------------------------------------------------------
-
 it('carries column state only when a view opts in', function (): void {
     $props = viewProps(viewTable()->savedViews([
         SavedView::make('plain', 'Plain')->parameters(['sort' => 'name']),
@@ -201,10 +189,6 @@ it('treats an empty column declaration as "reset to declared" rather than absenc
 
     expect($props['savedViews']['items'][0]['columns'])->toBe([]);
 });
-
-// ---------------------------------------------------------------------------
-// The apply mechanism: ?view=<key>, expanded server side
-// ---------------------------------------------------------------------------
 
 it('expands an applied view into table state', function (): void {
     $props = viewProps(
@@ -315,10 +299,6 @@ it('gives a records() table the picker but never claims an active view', functio
         ->and($props['savedViews'])->not->toHaveKey('unresolved');
 });
 
-// ---------------------------------------------------------------------------
-// The drift contract
-// ---------------------------------------------------------------------------
-
 it('surfaces a stored sort naming a column that is no longer sortable', function (): void {
     $props = viewProps(
         viewTable()->savedViews([
@@ -428,10 +408,6 @@ it('surfaces a stored group naming an undeclared group', function (): void {
     expect($props['savedViews']['unresolved'])->toBe(['group']);
 });
 
-// ---------------------------------------------------------------------------
-// The boundary: validateSavedView and validateSavedViewDeletion
-// ---------------------------------------------------------------------------
-
 it('captures the resolved state through the resolvers, in the logical spelling', function (): void {
     $table = viewTable()
         ->saveViewUsing('/views')
@@ -533,10 +509,6 @@ it('hands back the view being deleted, and gives the closure that view', functio
         ->and($seen)->toBe($view)
         ->and($view->isShared())->toBeTrue();
 });
-
-// ---------------------------------------------------------------------------
-// A saved view's column order and the column groups
-// ---------------------------------------------------------------------------
 
 function groupedViewTable(bool $reorderable = true): Table
 {
