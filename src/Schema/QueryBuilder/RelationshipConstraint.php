@@ -16,23 +16,21 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
- * A relation rather than a column, and v5's questions about one: how many related rows there are,
+ * A relation rather than a column, and questions about one: how many related rows there are,
  * whether there are any, and whether a particular record is among them.
  *
- * The name is the relationship path, dots included. v5 stores an `attribute` of
- * `"{$name}.{$titleAttribute}"` and strips the last segment back off, and has a defect there:
- * `IsRelatedToOperator` does not override `applyToBaseQuery()`, so a dotted attribute gets wrapped
- * in `whereHas($relationship, ...)` while the operator's `apply()` opens a second `whereHas`
- * inside it, a RelationNotFoundException in any schema that is not self-referential. Here the name
- * is the path, `attribute()` is refused, and every operator reads the same string.
+ * The name is the relationship path, dots included. Wrapping a dotted attribute in
+ * `whereHas($relationship, ...)` while the operator's own `apply()` opens a second `whereHas`
+ * inside it would raise a RelationNotFoundException in any schema that is not self-referential,
+ * so `attribute()` is refused and every operator reads the same string.
  *
  * The path is authored and never rides the wire. A submitted related key does ride it, and is a
  * claim accepted only if it exists in this constraint's own scoped query
- * (SettingKind::RelatedKey), which v5 does not check at all.
+ * (SettingKind::RelatedKey).
  */
 final class RelationshipConstraint extends Constraint
 {
-    /** v5's default (`IsRelatedToOperator::$optionsLimit = 50`). */
+    /** The default, as in v5. */
     public const int DEFAULT_OPTIONS_LIMIT = 50;
 
     private bool $multiple = false;
@@ -73,8 +71,7 @@ final class RelationshipConstraint extends Constraint
 
     /**
      * A relationship constraint filters on a relation, so there is no column to name. Refused by
-     * name, because v5's shape invites the call and produces a double-wrapped query there (see the
-     * class docblock).
+     * name, because the call would produce a double-wrapped query (see the class docblock).
      */
     public function attribute(string $column): static
     {
@@ -82,8 +79,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * A to-many relation, v5's `multiple()`. It makes the count operators meaningful, so v5 gates
-     * all three on it, and a to-one relation offers only "is empty" and the record picker.
+     * A to-many relation. It makes the count operators meaningful, so all three are gated on it, as in
+     * v5, and a to-one relation offers only "is empty" and the record picker.
      */
     public function multiple(bool $condition = true): static
     {
@@ -98,9 +95,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * Offers "is empty" and "is not empty", v5's `emptyable()`. Its default is v5's:
-     * `evaluate($canBeEmpty) ?? $this->isMultiple()`, so a to-many relation is emptyable unless
-     * the author says otherwise.
+     * Offers "is empty" and "is not empty". Defaults to the relation's cardinality, as in v5, so a
+     * to-many relation is emptyable unless the author says otherwise.
      */
     public function emptyable(bool $condition = true): static
     {
@@ -115,10 +111,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * Offers the record picker, v5's `selectable()`, naming the column its options read labels
-     * from. v5 takes an operator instance here
-     * (`selectable(IsRelatedToOperator::make()->titleAttribute('title'))`); Oriel's operators have
-     * no author-facing class, so one call adds the operator and tells it what to read.
+     * Offers the record picker, naming the column its options read labels from. One call adds the
+     * operator and tells it what to read.
      */
     public function selectable(string $titleAttribute): static
     {
@@ -137,10 +131,10 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * How many records the picker offers, v5's `optionsLimit()` (default 50). A display bound, not
-     * the boundary's: a key past it that is genuinely in scope is still accepted, since otherwise
-     * what a request may name would depend on how many rows serialized. That is why the key check
-     * is a query rather than a membership test against these options.
+     * How many records the picker offers (v5's default is 50). A display bound, not the boundary's: a
+     * key past it that is genuinely in scope is still accepted, since otherwise what a request may name
+     * would depend on how many rows serialized. That is why the key check is a query rather than a
+     * membership test against these options.
      */
     public function optionsLimit(int $limit): static
     {
@@ -154,10 +148,9 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * The picker fetches as the reader types, v5's `IsRelatedToOperator::searchable()`, so records
-     * past optionsLimit() are reachable. Searched through the shared OptionSearch compiler on the
-     * title attribute, inside modifyOptionsQueryUsing(). Without preload() nothing is listed until
-     * the reader types, as in v5.
+     * The picker fetches as the reader types, so records past optionsLimit() are reachable. Searched
+     * through the shared OptionSearch compiler on the title attribute, inside
+     * modifyOptionsQueryUsing(). Without preload() nothing is listed until the reader types, as in v5.
      */
     public function searchable(bool $condition = true): static
     {
@@ -166,7 +159,7 @@ final class RelationshipConstraint extends Constraint
         return $this;
     }
 
-    /** Embeds the first optionsLimit() records in a searchable picker, v5's `preload()`. */
+    /** Embeds the first optionsLimit() records in a searchable picker. */
     public function preload(bool $condition = true): static
     {
         $this->preload = $condition;
@@ -216,9 +209,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * Narrows the records the picker offers and the set a submitted key may name, v5's
-     * `modifyRelationshipQueryUsing`. One closure for both: a scope that shaped only the options
-     * would be a suggestion the boundary ignored.
+     * Narrows the records the picker offers and the set a submitted key may name. One closure for
+     * both: a scope that shaped only the options would be a suggestion the boundary ignored.
      *
      * @param  Closure(Builder<covariant Model>): Builder<covariant Model>  $callback
      */
@@ -236,8 +228,8 @@ final class RelationshipConstraint extends Constraint
 
     /**
      * Walks the authored path one segment at a time and refuses the first that is not a relation,
-     * naming what it got and on which model. v5 walks the same path but swallows a bad segment,
-     * returning null and failing later as a null dereference or an empty picker.
+     * naming what it got and on which model, rather than swallowing a bad segment and failing later
+     * as a null dereference or an empty picker.
      */
     public function bindModel(Model $model): void
     {
@@ -368,8 +360,9 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * v5's four, plus the opt-in picker, each behind v5's gate. `isFilled` cannot be among them: a
-     * relation is empty, not null, which is what `isEmpty` is for.
+     * The three count operators and "is empty", plus the opt-in picker, each behind its own gate, as in
+     * v5. `isFilled` cannot be among them: a relation is empty, not null, which is what `isEmpty` is
+     * for.
      */
     protected function defaultOperators(): array
     {
@@ -406,8 +399,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * `has($path, <comparison>, $count)`, v5's shape for all three count operators, compiling to a
-     * correlated `exists` subquery with its own count predicate.
+     * `has($path, <comparison>, $count)` for all three count operators, compiling to a correlated
+     * `exists` subquery with its own count predicate.
      */
     private function count(string $name, string $labelKey, string $direct, string $inverted): Operator
     {
@@ -443,10 +436,10 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * `whereHas($path, fn ($related) => $related->whereKey($value))`, v5's compilation, the
-     * inverse being `whereDoesntHave`, which reads "is not related to" rather than "is related to
-     * something else". The keys reaching `whereKey()` were resolved against the scoped query by
-     * the boundary, so this is the one operator whose settings a database round trip validated.
+     * `whereHas($path, fn ($related) => $related->whereKey($value))`, the inverse being
+     * `whereDoesntHave`, which reads "is not related to" rather than "is related to something else".
+     * The keys reaching `whereKey()` were resolved against the scoped query by the boundary, so this
+     * is the one operator whose settings a database round trip validated.
      */
     private function isRelatedTo(): Operator
     {
@@ -521,8 +514,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * The label comes from the last path segment, the relation the reader is asking about; v5's
-     * derivation from the whole name would read "Owner.team".
+     * The label comes from the last path segment, the relation the reader is asking about; deriving
+     * it from the whole name would read "Owner.team".
      */
     public function resolvedLabel(): string
     {

@@ -14,15 +14,14 @@ use LogicException;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 
 /**
- * One filterable attribute a query builder offers, and the operators it can be compared with, v5's
- * `Filament\QueryBuilder\Constraints\Constraint`.
+ * One filterable attribute a query builder offers, and the operators it can be compared with.
  *
  * A constraint is the authored half of the boundary: its `attribute()` is the only place a column
  * name comes from. A rule on the wire names a constraint and the constraint names the column, so
  * no client input reaches a column position, as in v5.
  *
- * A dotted attribute reads a column across a relationship, as in v5: `attribute('author.name')`
- * or `relationship('author', 'name')` wraps the comparison in `whereHas('author', ...)`, the
+ * A dotted attribute reads a column across a relationship, as in v5: `attribute('author.name')` or
+ * `relationship('author', 'name')` wraps the comparison in `whereHas('author', ...)`, the
  * operator (inverse included) applying inside it. NumberConstraint reads a dotted attribute as an
  * aggregate instead, and RelationshipConstraint filters on a relation by name.
  */
@@ -65,8 +64,8 @@ abstract class Constraint
 
     /**
      * Whether this family's name is a relationship path rather than a plain label. Only the
-     * relationship family says yes, so `RelationshipConstraint::make('owner.team')` nests as v5's
-     * does. Nothing in the rule tree reads a dot: a rule's `type` is an equality-compared key.
+     * relationship family says yes, so `RelationshipConstraint::make('owner.team')` nests. Nothing
+     * in the rule tree reads a dot: a rule's `type` is an equality-compared key.
      */
     protected function namesAPath(): bool
     {
@@ -79,8 +78,8 @@ abstract class Constraint
     }
 
     /**
-     * The column this constraint filters on when it differs from the name, v5's `attribute()`. A
-     * dotted value names a column across a relationship path, the last segment being the column.
+     * The column this constraint filters on when it differs from the name. A dotted value names a
+     * column across a relationship path, the last segment being the column.
      */
     public function attribute(string $column): static
     {
@@ -94,8 +93,8 @@ abstract class Constraint
     }
 
     /**
-     * Reads `$titleAttribute` on the `$name` relation, v5's `relationship()`: the comparison runs
-     * inside `whereHas($name, ...)`, after `$modifyQueryUsing` narrows the related query.
+     * Reads `$titleAttribute` on the `$name` relation: the comparison runs inside
+     * `whereHas($name, ...)`, after `$modifyQueryUsing` narrows the related query.
      *
      * @param  Closure(Builder<covariant Model>): mixed|null  $modifyQueryUsing
      */
@@ -107,7 +106,7 @@ abstract class Constraint
         return $this;
     }
 
-    /** Whether the attribute reads across a relationship, v5's `queriesRelationships()`. */
+    /** Whether the attribute reads across a relationship. */
     public function queriesRelationship(): bool
     {
         return str_contains($this->attribute, '.');
@@ -119,7 +118,7 @@ abstract class Constraint
         return Str::beforeLast($this->attribute, '.');
     }
 
-    /** The column on the related model, v5's `getAttributeForQuery()`. */
+    /** The column on the related model. */
     public function relatedColumn(): string
     {
         return Str::afterLast($this->attribute, '.');
@@ -154,9 +153,8 @@ abstract class Constraint
     }
 
     /**
-     * An icon from the curated registry, shown beside the constraint in the picker. No default: v5
-     * defaults each family to a Heroicon, while Oriel's registry is opt-in; an author who
-     * registers icons can name one.
+     * An icon from the curated registry, shown beside the constraint in the picker. No default: the
+     * icon registry is opt-in, and an author who registers icons can name one.
      */
     public function icon(?string $icon): static
     {
@@ -166,8 +164,8 @@ abstract class Constraint
     }
 
     /**
-     * Offers the shared `isFilled` operator, v5's `nullable()`. On a non-nullable column it is not
-     * offered, so a rule naming it is refused like an undeclared operator.
+     * Offers the shared `isFilled` operator. On a non-nullable column it is not offered, so a rule
+     * naming it is refused like an undeclared operator.
      */
     public function nullable(bool $condition = true): static
     {
@@ -177,10 +175,9 @@ abstract class Constraint
     }
 
     /**
-     * Restricts the operator list to the named operators, in the given order. A divergence: v5
-     * takes operator instances or class-strings; Oriel's operators have no author-facing class
-     * name, so names keep one vocabulary across PHP, the wire and the URL. An unknown name throws
-     * rather than quietly yielding fewer operators.
+     * Restricts the operator list to the named operators, in the given order. Oriel's operators have
+     * no author-facing class name, so names keep one vocabulary across PHP, the wire and the URL. An
+     * unknown name throws rather than quietly yielding fewer operators.
      *
      * @param  list<string>  $names
      */
@@ -272,7 +269,7 @@ abstract class Constraint
     }
 
     /**
-     * The family's own operators, in v5's registration order. buildOperators() appends `isFilled`,
+     * The family's own operators, in registration order, as in v5. buildOperators() appends `isFilled`,
      * which must not appear here.
      *
      * @return list<Operator>
@@ -283,8 +280,8 @@ abstract class Constraint
      * The option values this constraint declares, against which the boundary checks an Option
      * setting. Empty on every family but Select.
      *
-     * Not v5's `getOptions()`, because `options()` is SelectConstraint's setter (v5's name), and a
-     * getter of the same name cannot coexist with it.
+     * Not named `getOptions()`: `options()` is SelectConstraint's setter, and a getter of the same
+     * name cannot coexist with it.
      *
      * @return list<mixed>
      */
@@ -362,9 +359,8 @@ abstract class Constraint
             return $this->label;
         }
 
-        // v5's derivation: kebab, separators to spaces, first letter up. Not Str::headline(),
-        // which the filters use: "created_at" reads "Created at" in a v5 query builder and
-        // "Created At" through headline.
+        // Kebab, separators to spaces, first letter up, as in v5. Not Str::headline(), which the filters
+        // use: "created_at" reads "Created at" here and "Created At" through headline.
         return Str::of($this->name)->kebab()->replace(['-', '_'], ' ')->ucfirst()->value();
     }
 
@@ -404,10 +400,10 @@ abstract class Constraint
 
     /**
      * Applies one validated rule to the query. The column is qualified against the query's table
-     * so a rule stays unambiguous under a join, as v5's `Operator::applyToBaseQuery()` does with
-     * `qualifyColumn()`. A relationship attribute applies inside `whereHas()`, qualified against
-     * the related table, the inverse included, as v5 does: "author name does not contain ada"
-     * matches a record with an author whose name lacks it, never one with no author.
+     * so a rule stays unambiguous under a join, as v5 does. A relationship attribute applies inside
+     * `whereHas()`, qualified against the related table, the inverse included, as in v5: "author name
+     * does not contain ada" matches a record with an author whose name lacks it, never one with no
+     * author.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, mixed>  $settings

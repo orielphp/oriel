@@ -5,23 +5,22 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\QueryBuilder;
 
 /**
- * How a relationship-qualified number rule reads the related rows: v5's four aggregates, plus a
- * name for the mode v5 leaves blank.
+ * How a relationship-qualified number rule reads the related rows: four aggregates, plus a name
+ * for the mode a blank selection reads as.
  *
- * v5's aggregate select has neither `required()` nor `default()`, so blank is reachable and is the
- * starting state. Blank is not "no filter": it keeps the rule wrapped in `whereHas($relationship,
+ * A blank aggregate is not "no filter": it keeps the rule wrapped in `whereHas($relationship,
  * ...)` around a plain `where`, asking whether at least one related row satisfies it, while a
- * chosen aggregate routes to a correlated subquery instead. The control switching between those
- * two questions is an unlabelled empty option.
+ * chosen aggregate routes to a correlated subquery instead. Leaving the choice blank therefore
+ * switches between those two questions with an unlabelled empty option.
  *
- * A deliberate divergence: Oriel names that mode `Any` and requires the setting. A rule whose
- * meaning flips between "any task costs at least 500" and "the tasks cost at least 500 in total"
- * should say which. And the boundary accepts exactly the settings an operator declares, so an
- * optional setting would make "exactly" conditional on a value.
+ * Oriel names that mode `Any` and requires the setting. A rule whose meaning flips between "any
+ * task costs at least 500" and "the tasks cost at least 500 in total" should say which. And the
+ * boundary accepts exactly the settings an operator declares, so an optional setting would make
+ * "exactly" conditional on a value.
  */
 enum Aggregate: string
 {
-    /** v5's blank: at least one related row satisfies the comparison. */
+    /** At least one related row satisfies the comparison. */
     case Any = 'any';
 
     case Sum = 'sum';
@@ -53,8 +52,7 @@ enum Aggregate: string
     }
 
     /**
-     * The picker's vocabulary in v5's registration order, `Any` first as the reading v5 makes the
-     * default.
+     * The picker's vocabulary in v5's order, `Any` first as the default reading.
      *
      * @return list<self>
      */

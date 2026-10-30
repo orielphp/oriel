@@ -7,9 +7,8 @@ namespace Oriel\Oriel\Schema\QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
- * v5's `DateConstraint\DateUnit`: the eight units the offset operators pick from, in v5's
- * declaration order. v5 filters `DateUnit::cases()` inline rather than through an options method,
- * so there is no `vocabulary()` here.
+ * The eight units the offset operators pick from, in v5's declaration order. There is no
+ * `vocabulary()`: DateConstraint filters the cases inline.
  */
 enum DateUnit: string
 {
@@ -23,8 +22,8 @@ enum DateUnit: string
     case Year = 'year';
 
     /**
-     * v5's `isTimeUnit()`: second, minute and hour, the units a date-only column cannot express
-     * and a constraint without time() does not offer.
+     * Second, minute and hour: the units a date-only column cannot express and a constraint without
+     * time() does not offer.
      */
     public function isTimeUnit(): bool
     {
@@ -40,10 +39,10 @@ enum DateUnit: string
     }
 
     /**
-     * v5's `resolveCustomRelativeDate()` arm for this unit: `$tense` picks `add` or `sub`, and the
-     * five non-time units end in `toDateString()` where the three time units end in
-     * `toDateTimeString()`. `$tense` is a plain string because the boundary (`RuleTree::coerce()`,
-     * SettingKind::Tense) has already checked it is "past" or "future".
+     * The date expression for this unit: `$tense` picks `add` or `sub`, and the five non-time units
+     * end in `toDateString()` where the three time units end in `toDateTimeString()`. `$tense` is a
+     * plain string because the boundary (`RuleTree::coerce()`, SettingKind::Tense) has already
+     * checked it is "past" or "future".
      */
     public function resolve(string $tense, int $value): string
     {

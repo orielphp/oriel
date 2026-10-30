@@ -12,14 +12,12 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /**
- * A date column and v5's comparisons in v5's registration order (is after, is before, is date, is
- * month, is year), with v5's relative-date mode and `time()`.
+ * A date column and its comparisons in v5's order (is after, is before, is date, is month, is
+ * year), with a relative-date mode and `time()`.
  *
- * v5 spells the relative mode as one Select('mode') inside `IsAfterOperator` and
- * `IsBeforeOperator` whose value hides sibling settings: `date` while relative, `preset` unless
- * relative, and the fused tense, value and unit group unless the preset is `custom`. That cannot
- * fit here: the boundary accepts exactly an operator's declared settings, so a settings list that
- * changes with another setting's value would make "exactly" conditional.
+ * The relative mode cannot be one Select('mode') whose value hides sibling settings: the boundary
+ * accepts exactly an operator's declared settings, so a settings list that changes with another
+ * setting's value would make "exactly" conditional.
  *
  * So the mode is split into operators, three per direction, each with a fixed settings list.
  * `isAfter` and `isBefore` are the absolute mode, one `date` setting. `isAfterRelative` and
@@ -27,7 +25,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
  * `isAfterOffset` and `isBeforeOffset` are the relative mode with `custom`, the tense, value and
  * unit group always visible; `value` reuses SettingKind::Count (see offset()).
  *
- * `isDate`, `isMonth` and `isYear` have no relative reading in v5 and ignore `time()`; `isDate`
+ * `isDate`, `isMonth` and `isYear` have no relative reading and ignore `time()`; `isDate`
  * compiles to `whereDate` either way.
  */
 final class DateConstraint extends Constraint
@@ -35,10 +33,10 @@ final class DateConstraint extends Constraint
     private bool $hasTime = false;
 
     /**
-     * v5's `time()`: the absolute setting's control becomes a datetime picker, `isAfter` and
-     * `isBefore` compile to `where` instead of `whereDate`, and the relative presets and units
-     * gain their time-only members. A plain bool rather than v5's `bool|Closure`, as `nullable()`
-     * and `NumberConstraint::integer()` are.
+     * The absolute setting's control becomes a datetime picker, `isAfter` and `isBefore` compile to
+     * `where` instead of `whereDate`, and the relative presets and units gain their time-only
+     * members. A plain bool rather than `bool|Closure`, as `nullable()` and
+     * `NumberConstraint::integer()` are.
      */
     public function time(bool $condition = true): static
     {
@@ -68,7 +66,7 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's absolute mode: one `date` setting, a datetime picker once `time()` is on, compiling to
+     * The absolute mode: one `date` setting, a datetime picker once `time()` is on, compiling to
      * `where` instead of `whereDate`. An instance method because the setting's kind and the
      * comparison depend on hasTime(), which may be called after construction, as for
      * `NumberConstraint::compare()`.
@@ -102,10 +100,10 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's relative mode with a named preset: one `preset` setting over
-     * `DatePreset::vocabulary()`. The comparison is `where` only when hasTime() and the preset's
-     * own isTimeBased() both hold, as in v5: `past_month` on a datetime column still compares by
-     * calendar day, because the past month names a day, not a moment.
+     * The relative mode with a named preset: one `preset` setting over `DatePreset::vocabulary()`.
+     * The comparison is `where` only when hasTime() and the preset's own isTimeBased() both hold, as in
+     * v5: `past_month` on a datetime column still compares by calendar day, because the past month
+     * names a day, not a moment.
      */
     private function relative(string $name, string $labelKey, string $inverseLabelKey, string $direct, string $inverted): Operator
     {
@@ -135,12 +133,11 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's relative mode with `custom`, the tense, value and unit group, as its own operator with
+     * The relative mode with `custom`, the tense, value and unit group, as its own operator with
      * all three settings always visible (see the class docblock).
      *
-     * `value` reuses SettingKind::Count rather than a fourth numeric kind: v5 declares the same
-     * bound, `numeric()->minValue(1)`, and never enforces it at compile time, which Count exists
-     * to close.
+     * `value` reuses SettingKind::Count rather than a fourth numeric kind: a whole number of at
+     * least one.
      *
      * The comparison is `where` only when hasTime() and the chosen unit's isTimeUnit() both hold,
      * the unit-based twin of relative()'s preset check.
@@ -177,8 +174,8 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's equality comparison, unaffected by `time()` unlike `isAfter` and `isBefore`. Static
-     * because nothing here depends on hasTime().
+     * Equality comparison, unaffected by `time()` unlike `isAfter` and `isBefore`. Static because
+     * nothing here depends on hasTime().
      */
     private static function onIsDate(): Operator
     {
@@ -233,9 +230,6 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * The month names in the active locale, as v5 does with
-     * `now()->setMonth($month)->getTranslatedMonthName()`.
-     *
      * @return array<int, string>
      */
     private static function monthOptions(): array
@@ -258,7 +252,7 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's inline filter: every unit unless it is a time unit and the constraint carries no time.
+     * Every unit unless it is a time unit and the constraint carries no time.
      *
      * @return array<string, string>
      */

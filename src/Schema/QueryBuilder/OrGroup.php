@@ -12,10 +12,6 @@ use Illuminate\Database\Eloquent\Model;
  *
  * A group is a tree, which is the whole recursion: `RuleTree` holds a list of Rule and OrGroup,
  * and an OrGroup holds a list of RuleTree. Depth is how many OrGroups deep a node sits.
- *
- * v5 spells this with three levels because its RuleBuilder rides its Builder field: an `or` block
- * holding a `groups` repeater whose items each hold a nested `rules` rule builder. Oriel's rule
- * tree is its own node type, so the repeater level has nothing to carry and is dropped.
  */
 final readonly class OrGroup
 {

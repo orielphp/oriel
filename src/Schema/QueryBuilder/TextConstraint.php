@@ -9,15 +9,13 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Support\LikeTerm;
 
 /**
- * A text column and v5's four comparisons in its order: contains, starts with, ends with, equals.
+ * A text column and v5's four comparisons, in v5's order: contains, starts with, ends with, equals.
  *
- * v5's `equals` compiles to `like $text` with no wildcards rather than `=`, reproduced: on MySQL's
- * default collation the two agree, and `=` would make the operator case-sensitive where v5's is
- * not.
+ * `equals` compiles to `like $text` with no wildcards rather than `=`, as v5 does: on MySQL's
+ * default collation the two agree, and `=` would make the operator case-sensitive.
  *
- * The LIKE wildcards in a submitted value are escaped through `LikeTerm`, which v5 does not do: a
- * value of `%` reaches v5's `where(..., 'like', "%%%")` and matches every row, turning a substring
- * search into match-anything.
+ * The LIKE wildcards in a submitted value are escaped through `LikeTerm`: a value of `%` would
+ * otherwise match every row, turning a substring search into match-anything.
  */
 final class TextConstraint extends Constraint
 {

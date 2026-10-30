@@ -7,13 +7,11 @@ namespace Oriel\Oriel\Schema\QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
- * v5's relative-date vocabulary: one case per named entry `IsAfterOperator::getPresetOptions()`
- * registers except `custom`, which ships as the separate `isAfterOffset` and `isBeforeOffset`
- * operators (see DateConstraint).
+ * The relative-date vocabulary: one case per named preset except `custom`, which ships as the
+ * separate `isAfterOffset` and `isBeforeOffset` operators (see DateConstraint).
  *
  * Twenty-nine cases: twenty-three offered unconditionally and six only when the constraint has
- * time (`past_hour`, `past_minute`, `this_hour`, `this_minute`, `next_minute`, `next_hour`). v5
- * never gates a preset the other way.
+ * time (`past_hour`, `past_minute`, `this_hour`, `this_minute`, `next_minute`, `next_hour`).
  */
 enum DatePreset: string
 {
@@ -47,7 +45,7 @@ enum DatePreset: string
     case Next5Years = 'next_5_years';
     case NextDecade = 'next_decade';
 
-    /** The six presets v5 offers only with time: a constraint without time() never offers these. */
+    /** The six presets offered only with time: a constraint without time() never offers these. */
     public function isTimeOnly(): bool
     {
         return match ($this) {
@@ -57,9 +55,8 @@ enum DatePreset: string
     }
 
     /**
-     * v5's `isTimeBasedFilter()`: the presets that switch the comparison from `whereDate` to a
-     * plain `where` on a timestamp. That set is exactly the six time-only presets, so this
-     * delegates to isTimeOnly().
+     * The presets that switch the comparison from `whereDate` to a plain `where` on a timestamp.
+     * That set is exactly the six time-only presets, so this delegates to isTimeOnly().
      */
     public function isTimeBased(): bool
     {
@@ -67,8 +64,8 @@ enum DatePreset: string
     }
 
     /**
-     * v5's `resolveRelativeDate()` arm for this key, including which entries end in
-     * `toDateTimeString()` rather than `toDateString()`: exactly the six isTimeBased() presets.
+     * The date expression for this key, including which entries end in `toDateTimeString()` rather
+     * than `toDateString()`: exactly the six isTimeBased() presets.
      */
     public function resolve(): string
     {
@@ -111,9 +108,9 @@ enum DatePreset: string
     }
 
     /**
-     * The picker's vocabulary in v5's registration order, the time-only presets interleaved rather
-     * than appended: two between `past_week` and `this_decade`, four between `today` and
-     * `next_week`. Filtered to the twenty-three date-only presets when the constraint has no time.
+     * The picker's vocabulary in v5's registration order, the time-only presets interleaved rather than
+     * appended: two between `past_week` and `this_decade`, four between `today` and `next_week`.
+     * Filtered to the twenty-three date-only presets when the constraint has no time.
      *
      * @return list<self>
      */

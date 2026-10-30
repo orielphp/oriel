@@ -9,12 +9,12 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Filters\Indicator;
 
 /**
- * A filter's active chips, v5's `Filters\Concerns\HasIndicators`: `indicator()` renames the chip's
- * prefix or replaces the chip outright, and `indicateUsing()` replaces the type's default with the
- * author's closure, evaluated with v5's `data` and `state` over the applied, field-keyed state.
+ * A filter's active chips: `indicator()` renames the chip's prefix or replaces the chip outright,
+ * and `indicateUsing()` replaces the type's default with the author's closure, evaluated with
+ * `data` and `state` over the applied, field-keyed state.
  *
  * The closure may return one indicator, a list or a map: a string key sets that indicator's
- * `removeField()`, and a bare string becomes `Indicator::make()`, both v5's rules.
+ * `removeField()`, and a bare string becomes `Indicator::make()`.
  *
  * One divergence: a `removeField()` naming no field of the filter is refused. v5 silently clears
  * the whole filter instead, so a typo removes more than the chip said it would.
@@ -86,7 +86,7 @@ trait HasIndicators
     }
 
     /**
-     * v5's state for the closures: the applied value in its field-keyed form.
+     * The state handed to the closures: the applied value in its field-keyed form.
      *
      * @return array<string, mixed>
      */
@@ -121,7 +121,7 @@ trait HasIndicators
     }
 
     /**
-     * "{indicator}: {value}", v5's default chip text, unless `indicator()` was handed a whole
+     * "{indicator}: {value}", the default chip text, as in v5, unless `indicator()` was handed a whole
      * Indicator, which is then the chip as it stands.
      *
      * @param  array<string, mixed>  $state
