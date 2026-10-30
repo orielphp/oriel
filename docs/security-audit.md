@@ -22,7 +22,7 @@ Three rules governed what counts as a finding.
 
 **The refresh of 2026-09-30 kept the same three rules and added two.** Each of the nine new rows was derived by a read only slice from the code and not from the ADR that shipped the surface, and every drift between the two is listed in the row. Each belt in the new table was then mutated by hand against committed work, and the falsifier named beside it turned red (a belt no test reached got a test first). The request sweep is by grep over the source, grouped by method, with one disposition per group.
 
-One scout claim was retracted under rule 2. The report that the rich-editor edit-reload path is "untested by the sanitizer suite" is false. It examined only core's unit tests and missed the playground browser layer, where `../oriel-playground/tests/Browser/OrielRichEditorTest.php:311` asserts exactly that surface with a `window.__xss` sentinel and a positive control. The correction is recorded here because the audit's credibility rests on it.
+One scout claim was retracted under rule 2. The report that the rich-editor edit-reload path is "untested by the sanitizer suite" is false. It examined only core's unit tests and missed the playground browser layer, where `../oriel-playground/tests/Browser/OrielRichEditorTest.php:295` asserts exactly that surface with a `window.__xss` sentinel and a positive control. The correction is recorded here because the audit's credibility rests on it.
 
 ## The threat model
 
