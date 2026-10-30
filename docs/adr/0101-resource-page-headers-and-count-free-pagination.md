@@ -97,7 +97,7 @@ The client half exists, re-verified: `OrielForm` registers late fields through `
 
 | Obligation | Where | Today | Size |
 | --- | --- | --- | --- |
-| Lift the refusal and register form-nested containers | `src/Schema/Components/Form.php:285`, `src/Page.php:303`, the `$insideForm` skip at `src/Page.php:313-316` | Refused, and skipped even if it were not | S |
+| Lift the refusal and register form-nested containers | `src/Schema/Components/Form.php:285`, `src/Page.php:301`, the `$insideForm` skip at `src/Page.php:311-314` | Refused, and skipped even if it were not | S |
 | Pre-arrival submit | `form.submit()` at `../oriel-vue3/src/components/OrielForm.vue:1016` sends no `X-Oriel-Loaded` | A submit before the section arrives posts none of its fields while the rules walk still demands them, so a `required` one fails on a field the reader never saw | S |
 | Serialize the fields in form context on the follow-up | `content()` rebuilds the whole form per request | Works unchanged (probe) | XS |
 | Validation, savable set, unique names, reactive seed | `src/Schema/Components/Form/Concerns/CanBeValidated.php:344@3ec1a46c74`, `src/Schema/Components/Form/Concerns/CanSaveWithoutNavigating.php:244-289@3ec1a46c74`, `src/Schema/Components/Form.php:345@3ec1a46c74` | All ungated on withholding, so they already see a withheld container's fields (probe; the negative "no withheld gate" checked against the positive control `src/Schema/Concerns/CanDeferLoading.php:74@3ec1a46c74`) | XS |
