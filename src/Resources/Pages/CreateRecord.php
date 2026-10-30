@@ -21,9 +21,9 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * "Create" submit label, which a submitLabel() call in form() overrides). store() resolves the
  * app's $storeRequest through the container, which runs authorization and validation as
  * controller-method injection does, so a failure takes Laravel's ordinary redirect back with the
- * error bag. The v5-named hooks on the Resource run around the validated data; success flashes
- * v5's "Created" notification and redirects to the new record's edit page. Override
- * getRedirectUrl() on a subclassed page to change that.
+ * error bag. The Resource's hooks run around the validated data; success flashes the "Created"
+ * notification and redirects to the new record's edit page. Override getRedirectUrl() on a
+ * subclassed page to change that.
  */
 class CreateRecord extends Page
 {
@@ -67,7 +67,7 @@ class CreateRecord extends Page
         $data = $formRequest->validated();
 
         // A container bound to a relation is saved after the record, through the relation, and its
-        // state is not the record's own, as v5's create page does it. The declaration the page
+        // state is not the record's own, as in v5. The declaration the page
         // rendered decides.
         $form = $resource::authorForm(Form::make($resource::routeUrl('store'))->operation(Operation::Create))->model($resource::getModel());
 

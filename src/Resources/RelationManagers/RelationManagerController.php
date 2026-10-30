@@ -57,8 +57,7 @@ final class RelationManagerController
         /** @var array<string, mixed> $data */
         $data = $formRequest->validated();
 
-        // A container bound to a relation is saved after the child, through the child's relation,
-        // as v5's CreateAction saves its form's.
+        // A container bound to a relation is saved after the child, through the child's relation.
         $form = $manager::relationshipForm(Operation::Create, $parent)->model($manager::getRelationship($parent)->getRelated()::class);
 
         // A forged repeater claim is refused before any hook runs; the transaction rolls back a later refusal.
@@ -69,7 +68,7 @@ final class RelationManagerController
                 $creating = $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data));
                 $relation = $manager::getRelationship($parent);
 
-                // The pivot half first, as v5's CreateAction splits it: a pivot column name reaching the
+                // The pivot half first, as in v5: a pivot column name reaching the
                 // related model's create() would be an unknown attribute, a SQL error on an unguarded
                 // model and a silent drop on a guarded one.
                 $columns = $relation instanceof BelongsToMany ? $manager::getEditablePivotColumns($relation) : [];
@@ -104,7 +103,6 @@ final class RelationManagerController
         return $manager::getTable($parent)->export(is_string($action) ? $action : '', $request);
     }
 
-    /** An import action's submit, into the parent's own child table. */
     public function import(Request $request): SymfonyResponse
     {
         [$manager, $resource, $action] = $this->importContext($request);
@@ -120,7 +118,6 @@ final class RelationManagerController
         return $manager::getTable($this->writableParent($manager, $resource, $request))->receiveImportUpload($action, $request);
     }
 
-    /** An import action's example file. */
     public function importExample(Request $request): StreamedResponse
     {
         [$manager, $resource, $action] = $this->importContext($request);
@@ -155,7 +152,7 @@ final class RelationManagerController
 
         $data = [...$record->attributesToArray(), ...$manager::relationshipForm(Operation::Edit, $parent)->model($record::class)->relationshipState($record)];
 
-        // The pivot's own attributes merged flat, v5's shape and what an edit form's field names
+        // The pivot's own attributes merged flat, which is what an edit form's field names
         // must be for the update route to split them back out.
         $relation = $manager::getRelationship($parent);
 
@@ -201,7 +198,7 @@ final class RelationManagerController
             $record = $manager::withOwner($parent, static function () use ($manager, $parent, $form, $validated, $record): Model {
                 $data = $manager::mutateFormDataBeforeSave($form->withoutRelationships($validated));
 
-                // The pivot half first, as v5's EditAction splits it: a pivot column name reaching
+                // The pivot half first, as in v5: a pivot column name reaching
                 // Model::update() would be an unknown attribute on the related model.
                 $relation = $manager::getRelationship($parent);
 
@@ -226,8 +223,7 @@ final class RelationManagerController
     /**
      * The attach write. `recordId` is core's own envelope field, validated here beside the bulk
      * envelope's `mode`; the author's pivot fields are validated by the optional $attachRequest,
-     * and only declared pivot columns reach the write, as v5's `Arr::only($data,
-     * getPivotColumns())`.
+     * and only declared pivot columns reach the write.
      */
     public function attach(Request $request): SymfonyResponse
     {
@@ -640,9 +636,9 @@ final class RelationManagerController
     }
 
     /**
-     * The picker's submitted keys. One field name serves the single and the multiple picker, as in
-     * v5 (`$data['recordId']`, the write branching on `is_array`). Non-scalars are dropped here
-     * and unknown keys by the write, so neither reaches Eloquent.
+     * The picker's submitted keys. One field name serves the single and the multiple picker, as in v5
+     * (`$data['recordId']`, the write branching on `is_array`). Non-scalars are dropped here and
+     * unknown keys by the write, so neither reaches Eloquent.
      *
      * @return list<int|string>
      */
@@ -678,9 +674,9 @@ final class RelationManagerController
 
     /**
      * The parent a write acts under. A read only manager refuses first, once the parent resolves.
-     * v5 reaches a relation manager only from the owner's edit page, so the owner's `update` is
-     * asked next, as an owner edit asks it: a nested owner's parent `update` first, then the
-     * owner's, each through its resource's own hook.
+     * The owner's `update` is asked next, as an owner edit asks it, since a manager is reached from
+     * the owner's edit page: a nested owner's parent `update` first, then the owner's, each through
+     * its resource's own hook.
      *
      * @param  class-string<RelationManager>  $manager
      * @param  class-string<resource>  $resource

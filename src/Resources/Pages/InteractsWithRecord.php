@@ -14,8 +14,7 @@ use WeakMap;
 /**
  * The record a view or edit page acts on, resolved from the raw {record} route parameter through
  * the resource's resolveRecord() (findOrFail, so a missing record 404s like implicit binding).
- * getRecord() is v5's `InteractsWithRecord::getRecord()`, which is how a header widget reaches the
- * record.
+ * getRecord() is how a header widget reaches the record.
  */
 trait InteractsWithRecord
 {
@@ -39,8 +38,7 @@ trait InteractsWithRecord
 
     /**
      * What the page calls its record: the resource's record title when it declares one, else the
-     * model label the page titles have always carried. v5 falls back to the title-cased label
-     * here; Oriel's lowercase one is ADR-0029's shipped wording and is left as it is.
+     * lowercase model label.
      */
     public function getRecordTitle(): string
     {

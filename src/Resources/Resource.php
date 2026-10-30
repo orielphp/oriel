@@ -46,11 +46,10 @@ use WeakMap;
 
 /**
  * List, Create, View and Edit from one class. A Resource is PHP composition over the Form and
- * Table builders and emits only existing nodes. The static API mirrors v5's Resource anatomy
- * ($model, form(), table(), getPages(), getUrl(), the label and slug derivations, the mutation
- * hooks), reshaped for the substrate: routing is plain Laravel registered by routes() from the
- * app's routes file, and validation is owned by app-supplied FormRequest classes, which v5 does
- * not have, so $storeRequest and $updateRequest are Oriel's names.
+ * Table builders and emits only existing nodes. The static API is $model, form(), table(),
+ * getPages(), getUrl(), the label and slug derivations and the mutation hooks. Routing is plain
+ * Laravel registered by routes() from the app's routes file, and validation is owned by
+ * app-supplied FormRequest classes ($storeRequest and $updateRequest).
  */
 abstract class Resource
 {
@@ -66,7 +65,6 @@ abstract class Resource
 
     protected static ?string $pluralModelLabel = null;
 
-    /** The attribute that names a record, as v5's `Resource::$recordTitleAttribute`. */
     protected static ?string $recordTitleAttribute = null;
 
     /** @var class-string<FormRequest>|null */
@@ -76,23 +74,22 @@ abstract class Resource
     protected static ?string $updateRequest = null;
 
     /**
-     * The resource this one is nested under, v5's `$parentResource`. A nested resource's pages
-     * live under its parent's URL, `/{parent}/{project}/{slug}`, and every read and write is
-     * scoped to that parent record.
+     * The resource this one is nested under. A nested resource's pages live under its parent's URL,
+     * `/{parent}/{project}/{slug}`, and every read and write is scoped to that parent record.
      *
      * @var class-string<self>|null
      */
     protected static ?string $parentResource = null;
 
     /**
-     * The relationship on the PARENT model that holds this resource's records, v5's
-     * `relationship()`. Defaults to the plural camel case of the model's basename.
+     * The relationship on the PARENT model that holds this resource's records. Defaults to the
+     * plural camel case of the model's basename.
      */
     protected static ?string $parentRelationship = null;
 
     /**
-     * The BelongsTo or MorphTo on THIS model that points at the parent, v5's `inverseRelationship()`.
-     * Defaults to the camel case of the parent model's basename. It names the route parameter too.
+     * The BelongsTo or MorphTo on THIS model that points at the parent. Defaults to the camel case
+     * of the parent model's basename. It names the route parameter too.
      */
     protected static ?string $inverseRelationship = null;
 
@@ -113,8 +110,7 @@ abstract class Resource
 
     /**
      * The one authored form, serving Create and Edit: the page hands in a Form with its action,
-     * method and submit label applied, v5's form(Schema $schema): Schema shape. Optional, as in
-     * v5, for an index-only resource.
+     * method and submit label applied. Optional, as in v5, for an index-only resource.
      */
     public static function form(Form $form): Form
     {
@@ -122,15 +118,13 @@ abstract class Resource
     }
 
     /**
-     * The list table, receiving Table::make(static::getSlug()), v5's table(Table $table): Table
-     * shape.
+     * The list table, receiving Table::make(static::getSlug()).
      */
     abstract public static function table(Table $table): Table;
 
     /**
-     * The infolist the view page shows. Optional with a no-op default, as v5's
-     * Resource::infolist() is, so a view page registered without overriding this renders an empty
-     * container rather than throwing.
+     * Optional with a no-op default, as v5's Resource::infolist() is, so a view page registered without
+     * overriding this renders an empty container rather than throwing.
      */
     public static function infolist(Infolist $infolist): Infolist
     {
@@ -149,8 +143,8 @@ abstract class Resource
     }
 
     /**
-     * Whether the resource declares the named page, v5's name. The list page gates its
-     * create-action default on this.
+     * Whether the resource declares the named page. The list page gates its create-action default on
+     * this.
      */
     public static function hasPage(string $page): bool
     {
@@ -189,9 +183,6 @@ abstract class Resource
         });
     }
 
-    /**
-     * Whether this resource is nested under a parent resource, v5's `$parentResource`.
-     */
     public static function isNested(): bool
     {
         return static::$parentResource !== null;
@@ -205,21 +196,19 @@ abstract class Resource
         return static::$parentResource ?? throw new LogicException(sprintf('%s is not nested: it declares no $parentResource.', static::class));
     }
 
-    /** The relationship on the parent model holding this resource's records. */
     public static function getParentRelationshipName(): string
     {
         return static::$parentRelationship ?? Str::camel(Str::plural(class_basename(static::getModel())));
     }
 
-    /** The BelongsTo or MorphTo on this model pointing at the parent. */
     public static function getInverseRelationshipName(): string
     {
         return static::$inverseRelationship ?? Str::camel(class_basename(static::getParentResource()::getModel()));
     }
 
     /**
-     * The route parameter naming the parent record, v5's rule: the inverse relationship's name,
-     * singular, snake case. `record` stays the child's own key.
+     * The route parameter naming the parent record: the inverse relationship's name, singular, snake
+     * case. `record` stays the child's own key.
      */
     public static function getParentRouteParameterName(): string
     {
@@ -315,8 +304,8 @@ abstract class Resource
     /**
      * The boundary every nested route passes first: the parent resolves (404 when the route's
      * parent does not exist or is outside the parent resource's scope), then the reader must be
-     * able to view or update it (403, in getParentRecord()), as v5's nested pages ask
-     * `canView() || canEdit()`. A resource that is not nested passes untouched.
+     * able to view or update it (403, in getParentRecord()). A resource that is not nested passes
+     * untouched.
      */
     public static function enterParentBoundary(): void
     {
@@ -328,9 +317,9 @@ abstract class Resource
     }
 
     /**
-     * What a reader needs on a record to reach its nested resources: `view` or `update`, v5's
-     * `canView() || canEdit()`. With no policy, or none declaring either method, nothing refuses.
-     * Override on the parent resource to answer differently, or to opt out with an empty body.
+     * What a reader needs on a record to reach its nested resources: `view` or `update`. With no
+     * policy, or none declaring either method, nothing refuses. Override on the parent resource to
+     * answer differently, or to opt out with an empty body.
      */
     public static function authorizeAsParent(Model $parent): void
     {
@@ -440,7 +429,7 @@ abstract class Resource
     /**
      * A named route of this resource, relative like every URL the wire carries. A nested resource's
      * routes all take the parent parameter: it comes from `$parameters`, else from `$parent`, else
-     * from the request's own parent, the way v5 guesses a missing parent parameter.
+     * from the request's own parent, as v5 does.
      *
      * @param  array<string, mixed>  $parameters
      */
@@ -471,7 +460,7 @@ abstract class Resource
     }
 
     /**
-     * v5's DeleteAction pointed at this resource's destroy route, for the list table's rows. Each
+     * The delete preset pointed at this resource's destroy route, for the list table's rows. Each
      * of the three is hidden on a row whose write the route would refuse, asked through
      * canWrite() in the slot the preset leaves free.
      */
@@ -484,7 +473,7 @@ abstract class Resource
             ->visible(static fn (?Model $record): bool => $record === null || static::canWrite('delete', $record));
     }
 
-    /** v5's RestoreAction pointed at this resource's restore route, for the list table's rows. */
+    /** Pointed at this resource's restore route, for the list table's rows. */
     public static function restoreAction(): RestoreAction
     {
         return RestoreAction::make()
@@ -492,7 +481,7 @@ abstract class Resource
             ->hidden(static fn (?Model $record): bool => $record !== null && ! static::canWrite('restore', $record));
     }
 
-    /** v5's ForceDeleteAction pointed at this resource's forceDelete route, for the list table's rows. */
+    /** Pointed at this resource's forceDelete route, for the list table's rows. */
     public static function forceDeleteAction(): ForceDeleteAction
     {
         return ForceDeleteAction::make()
@@ -525,8 +514,8 @@ abstract class Resource
     }
 
     /**
-     * The kebab-cased plural of the class basename minus "Resource", v5's derivation:
-     * ProjectResource is "projects". It names the routes and the default path prefix.
+     * The kebab-cased plural of the class basename minus "Resource", as in v5: ProjectResource is
+     * "projects". It names the routes and the default path prefix.
      */
     public static function getSlug(): string
     {
@@ -537,7 +526,7 @@ abstract class Resource
             ->toString();
     }
 
-    /** The lowercased headline of the model basename, v5's derivation: Project is "project". */
+    /** The lowercased headline of the model basename, as in v5: Project is "project". */
     public static function getModelLabel(): string
     {
         return static::$modelLabel ?? Str::of(class_basename(static::getModel()))
@@ -559,8 +548,8 @@ abstract class Resource
     /**
      * What a record is called wherever the resource names one: the Edit and View page titles and
      * the global search result. The attribute's value, or the model label when there is no
-     * attribute, no record, or nothing readable in it. v5 returns an empty string as it finds it;
-     * a blank title is a worse page title than the label, so it falls back here.
+     * attribute, no record, or nothing readable in it: a blank title is a worse page title than the
+     * label.
      */
     public static function getRecordTitle(?Model $record): string
     {
@@ -604,9 +593,9 @@ abstract class Resource
     }
 
     /**
-     * The generic shipped pages. Override to point a page name at a subclass, or to omit a page,
-     * v5's "simple resource" shape: a resource that edits in modals keeps only 'index', and
-     * routes() registers neither the omitted pages nor their mutation routes. 'index' is required.
+     * The generic shipped pages. Override to point a page name at a subclass, or to omit a page: a
+     * resource that edits in modals keeps only 'index', and routes() registers neither the omitted
+     * pages nor their mutation routes. 'index' is required.
      *
      * @return array{index?: class-string<ListRecords>, create?: class-string<CreateRecord>, view?: class-string<ViewRecord>, edit?: class-string<EditRecord>}
      */
@@ -622,8 +611,8 @@ abstract class Resource
 
     /**
      * The path the resource's routes sit under by default: its slug, or for a nested resource its
-     * parent's registered prefix, the parent record's parameter and its own slug, v5's
-     * `/{parent-slug}/{course}/{child-slug}`.
+     * parent's registered prefix, the parent record's parameter and its own slug
+     * (`/{parent-slug}/{course}/{child-slug}`).
      */
     public static function getRoutePrefix(): string
     {
@@ -710,11 +699,10 @@ abstract class Resource
     /**
      * Registers the resource's named routes through the Route facade. Call it from a routes file
      * inside whatever middleware group should own these screens: registration must run when
-     * route:cache does, which a provider boot does not. Route names are
-     * "{slug}.{index,create,store,edit,update,destroy}" and the path prefix defaults to the slug.
-     * Every route carries the resource class as a "resource" default, which lets the generic page
-     * classes serve any resource and serializes into the route cache. "record" and "resource" are
-     * reserved parameter names.
+     * route:cache does, which a provider boot does not. Route names are "{slug}.{name}", for example
+     * "projects.edit", and the path prefix defaults to the slug. Every route carries the resource
+     * class as a "resource" default, which lets the generic page classes serve any resource and
+     * serializes into the route cache. "record" and "resource" are reserved parameter names.
      *
      * Every mutation route is bound whether or not an action points at it, since a declared action
      * lives on a table or page the resource cannot see. `except` names the ones an application
@@ -831,8 +819,7 @@ abstract class Resource
     }
 
     /**
-     * A page URL by name, relative like every URL the wire carries. v5's name; its
-     * null-means-index default is spelled 'index' since there is no panel indirection.
+     * A page URL by name, relative like every URL the wire carries.
      *
      * @param  array<string, mixed>  $parameters
      */
@@ -856,14 +843,13 @@ abstract class Resource
     /**
      * The query a {record} route parameter resolves against: the list table's own query, scopes
      * and all, read as a lookup by key (`isResolvingRecord` true), so a row the list leaves out is
-     * not one a reader can open, update or delete by guessing its id. v5 gets the same result by
-     * sharing `getEloquentQuery()` between its list and its binding; Oriel's table carries its own
-     * query, so binding uses it as a membership test: the model's own query, limited to the keys the table's query selects, so nothing the table selects, joins or groups reaches the record that is bound. A table fed by `records()` has no query and binds through
-     * the model. Filters, search and sort are the reader's browsing and are not part of it. This
-     * is v5's `getRecordRouteBindingEloquentQuery()` under a shorter name.
+     * not one a reader can open, update or delete by guessing its id. The table carries its own
+     * query, so binding uses it as a membership test: the model's own query, limited to the keys
+     * the table's query selects, so nothing the table selects, joins or groups reaches the record
+     * that is bound. A table fed by `records()` has no query and binds through the model. Filters,
+     * search and sort are the reader's browsing and are not part of it.
      *
-     * Soft deletes are the motivating override and are opt-in, as in v5, which generates exactly
-     * this override for `make:resource --soft-deletes`:
+     * Soft deletes are the motivating override and are opt-in, as in v5:
      *
      *     protected static function recordRouteBindingWithoutScopes(): array
      *     {
@@ -874,8 +860,7 @@ abstract class Resource
      * automatic would widen what every resource exposes by URL the day its model gained the trait.
      *
      * The override point is a scope list rather than a query, for the reason on
-     * `RelationManager::recordRouteBindingWithoutScopes()`: one shape across both classes. v5's
-     * generated override is a scope removal and nothing else, so no used expressiveness is lost.
+     * `RelationManager::recordRouteBindingWithoutScopes()`: one shape across both classes.
      *
      * @return Builder<covariant Model>
      */
@@ -1000,9 +985,7 @@ abstract class Resource
     }
 
     /**
-     * The v5-named hooks. v5 puts these on its generated per-resource page classes; Oriel has one
-     * class, so they live here as overridable statics around the default store and update
-     * handlers.
+     * The mutation hooks, overridable statics around the default store and update handlers.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>

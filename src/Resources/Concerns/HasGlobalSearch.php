@@ -15,11 +15,10 @@ use Oriel\Oriel\Search\GlobalSearchResult;
 use Oriel\Oriel\Search\GlobalSearchResultAction;
 
 /**
- * The per-Resource global search surface, under Filament v5's names from
- * `Resources/Resource/Concerns/HasGlobalSearch.php`. A resource participates when
+ * The per-Resource global search surface. A resource participates when
  * `getGloballySearchableAttributes()` returns something. That defaults to the resource's record
- * title attribute, as v5's does, so a resource with neither declares nothing and stays out;
- * `$isGloballySearchable` is the explicit off switch, as in v5.
+ * title attribute, as in v5, so a resource with neither declares nothing and stays out;
+ * `$isGloballySearchable` is the explicit off switch.
  *
  * @phpstan-require-extends \Oriel\Oriel\Resources\Resource
  */
@@ -32,8 +31,8 @@ trait HasGlobalSearch
     protected static ?int $globalSearchSort = null;
 
     /**
-     * Whether the search folds case, v5's name. Null follows v5's default: on for PostgreSQL, whose
-     * LIKE is case sensitive, off elsewhere.
+     * Whether the search folds case. Null follows v5's default, folding on PostgreSQL, whose LIKE is
+     * case sensitive, and not elsewhere.
      */
     protected static ?bool $isGlobalSearchForcedCaseInsensitive = null;
 
@@ -43,9 +42,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * The attributes `?search=` runs against. Dot notation crosses one
-     * relationship, matching v5 (`author.name`), and is resolved through the
-     * same whereHas form.
+     * The attributes `?search=` runs against. Dot notation crosses one relationship (`author.name`, as
+     * in v5) and is resolved through the same whereHas form.
      *
      * @return list<string>
      */
@@ -57,8 +55,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * v5's gate under its own name, `viewAny` included (v5's `canAccess()`). With no policy, or no
-     * `viewAny` method, it asks nothing beyond a refusing `Gate::before()`, as the write routes do.
+     * Asks the `viewAny` policy ability. With no policy, or no `viewAny` method, it asks nothing
+     * beyond a refusing `Gate::before()`, as the write routes do.
      */
     public static function canGloballySearch(): bool
     {
@@ -69,10 +67,9 @@ trait HasGlobalSearch
     }
 
     /**
-     * The query global search runs: the model's own, limited to the keys the resource's list table
-     * selects, as v5 shares getEloquentQuery() between its list and its search, so a record the
-     * list scopes out does not appear here to 404 on open. Override to widen or narrow it; the
-     * search endpoint reaches across every registered resource at once.
+     * The model's own query, limited to the keys the resource's list table selects, as in v5, so a
+     * record the list scopes out does not appear here to 404 on open. Override to widen or narrow it;
+     * the search endpoint reaches across every registered resource at once.
      *
      * @return Builder<covariant Model>
      */
@@ -82,8 +79,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * v5's late hook, run after the term constraints are applied and before the
-     * limit. Ported for the eager-loading case its docs are written around.
+     * A late hook, run after the term constraints are applied and before the limit, for eager
+     * loading.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -117,9 +114,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * v5 walks view then edit, gating each on a policy; Oriel walks the pages the resource declares,
-     * view over edit, and returns null when it declares neither. A
-     * null URL drops the result, as v5 drops an unroutable record.
+     * Walks the pages the resource declares, view over edit, and returns null when it declares
+     * neither. A null URL drops the result, as in v5.
      */
     public static function getGlobalSearchResultUrl(Model $record): ?string
     {
@@ -133,9 +129,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * The actions drawn beside one result, under v5's name and signature. Declaring any turns the
-     * popup's result rows into a grid a reader can walk; a resource declaring none serializes
-     * without the key.
+     * The actions drawn beside one result. Declaring any turns the popup's result rows into a grid a
+     * reader can walk; a resource declaring none serializes without the key.
      *
      * @return list<GlobalSearchResultAction>
      */
@@ -158,8 +153,8 @@ trait HasGlobalSearch
      * This resource's contribution to one search.
      *
      * The limit is applied server side, where a client cannot raise it, and before the
-     * unroutable-record filter, as v5 orders it: a resource whose records mostly have no URL
-     * returns fewer than its limit.
+     * unroutable-record filter, as in v5: a resource whose records mostly have no URL returns fewer
+     * than its limit.
      *
      * @return list<GlobalSearchResult>
      */
@@ -195,8 +190,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * One AND-ed group per word, every searchable attribute OR-ed within it: v5's shape and the
-     * table search's, so the splitting reuses the table's rule.
+     * One AND-ed group per word, every searchable attribute OR-ed within it: the table search's
+     * shape, so the splitting reuses the table's rule.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -242,9 +237,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * v5 splits global search terms too (`shouldSplitGlobalSearchTerms()`, default true). Reused
-     * from the table's search so a table and the palette cannot disagree about what two words
-     * mean. v5 also supports a quoted phrase here; Oriel does not.
+     * Reused from the table's search so a table and the palette cannot disagree about what two
+     * words mean. A quoted phrase is not supported.
      *
      * @return list<string>
      */
