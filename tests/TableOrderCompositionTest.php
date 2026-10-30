@@ -125,8 +125,8 @@ it('emits exactly the ORDER BY the table states, with no base clause left behind
 });
 
 it('breaks ties with a declared secondary sort', function () {
-    // "Unread first, newest within" is the case that was unsayable: a single
-    // column/direction pair could state the grouping or the recency, never both.
+    // "Unread first, newest within" needs two clauses: a single column/direction pair could
+    // state the grouping or the recency, never both.
     $keys = orderedKeys(
         Table::make('rows')
             ->query(OrderedRow::query())
@@ -158,9 +158,9 @@ it('keeps a declared secondary as the tiebreaker under a clicked sort', function
 
 it('admits the table\'s own key as a declared tiebreaker, in the direction it states', function () {
     // The key tiebreaker follows the primary's direction, as v5's does, so a descending primary
-    // breaks its ties by the key descending. A consumer whose list breaks ties by the key ascending
-    // under any primary (the trial consumer's table abstraction) states it as a declared member:
-    // the key is no unseen order, it is the row's identity, which the table already orders by.
+    // breaks its ties by the key descending. A consumer whose list breaks ties by the key
+    // ascending under any primary states it as a declared member: the key is no unseen order,
+    // it is the row's identity, which the table already orders by.
     $table = fn (array $order): Table => Table::make('rows')
         ->query(OrderedRow::query())
         ->columns([TextColumn::make('grouping')->sortable()])
@@ -230,11 +230,9 @@ it('rejects an empty pair list and a direction passed beside one', function () {
         ->toThrow(InvalidArgumentException::class, 'carries its own direction');
 });
 
-// ---------------------------------------------------------------------------
-// THE EXPRESSION VOCABULARY. Ordering by something a column name cannot say, stated as a bounded
-// object rather than as SQL. An expression order composes through the same seam, so every pin
-// above is also a pin on this.
-// ---------------------------------------------------------------------------
+// The expression vocabulary: ordering by something a column name cannot say, stated as a
+// bounded object rather than as SQL. An expression order composes through the same seam, so
+// every pin above is also a pin on this.
 
 /** @return array<string, Grammar> Every driver grammar Laravel ships, reached without connecting to anything. */
 function orderGrammars(): array
@@ -272,9 +270,9 @@ function emittedOrderBy(Table $table, Request $request = new Request): string
 }
 
 it('orders the null rows first, which no column and direction pair could say', function () {
-    // The founding consumer. "Unread first, newest throughout": read_at IS NULL leads, and
-    // created_at desc reaches every row rather than only the tied ones, which a tiebreaker behind
-    // a total primary could not do.
+    // "Unread first, newest throughout": read_at IS NULL leads, and created_at desc reaches
+    // every row rather than only the tied ones, which a tiebreaker behind a total primary could
+    // not do.
     $keys = orderedKeys(
         Table::make('rows')
             ->query(OrderedRow::query())
@@ -471,12 +469,10 @@ it('compiles a dot-path column inside an expression to the arrow form', function
         ->and($clauses[1]['column'])->toBe('data->title');
 });
 
-// ---- THE PER-COLUMN OVERRIDE ----
-
 it('lets a column define what ordering by it means, on a click and on a default alike', function () {
-    // sortUsing() is the column's own definition, so it applies wherever the
-    // column is ordered BY NAME. This is v5's behaviour (its default-sort string
-    // path routes through the column's applySort too), verified at v5.6.7.
+    // sortUsing() is the column's own definition, so it applies wherever the column is ordered
+    // BY NAME, as in v5 (its default-sort string path routes through the column's applySort
+    // too).
     $table = fn (): Table => Table::make('rows')
         ->query(OrderedRow::query())
         ->columns([
@@ -561,8 +557,6 @@ it('reports an expression default primary on the wire as a plain column and dire
     expect($props['sort'])->toBe(['column' => 'read_at', 'direction' => 'desc']);
 });
 
-// ---- RENDER EQUALS RESOLUTION ----
-
 it('applies no ordering at all in the resolution query, expression or otherwise', function () {
     // Ordering is not omitted from resolution by convention, it is absent from the code path:
     // filteredQuery() reaches the builder through searchedAndFilteredQuery(), which applies search
@@ -575,9 +569,9 @@ it('applies no ordering at all in the resolution query, expression or otherwise'
 
     expect($table->filteredQuery(new Request)?->toSql())->not->toContain('order by');
 
-    // THE POSITIVE CONTROL the suppression doctrine asks for: the same table's
-    // RENDER does order by the expression, so the absence above is a property of
-    // the resolution path rather than of a feature that quietly stopped working.
+    // Positive control: the same table's RENDER does order by the expression, so the absence
+    // above is a property of the resolution path rather than of a feature that quietly stopped
+    // working.
     expect(emittedOrderBy($table))->toContain('case when "read_at" is null');
 });
 
@@ -600,8 +594,6 @@ it('resolves the same key set whether or not an expression order is declared', f
     expect($keys)->toBe(['1', '2', '3'])
         ->and($ordered->matchingKeys(new Request))->toBe($keys);
 });
-
-// ---- REFUSALS: everything outside the vocabulary ----
 
 it('refuses a direction passed beside an expression, which carries its own', function () {
     expect(fn (): Table => Table::make('rows')->defaultSort(SortExpression::column('name'), 'desc'))
@@ -674,8 +666,6 @@ it('still refuses an undeclared PRIMARY column, and admits an undeclared fallbac
     ))->toBe([3, 1, 2]);
 });
 
-// ---- NULLNESS: the founding consumer's own member ----
-
 it('ranks by null-ness alone, so the secondary reaches EVERY row', function () {
     // nullness() emits the null rank and no value clause, so created_at desc orders the null group
     // and the valued group rather than only the group that ties.
@@ -691,9 +681,8 @@ it('ranks by null-ness alone, so the secondary reaches EVERY row', function () {
 });
 
 it('separates null-ness ordering from null PLACEMENT, which is the reason both exist', function () {
-    // The distinction the demo found. Both declarations put the null rows first;
-    // they differ in what happens to the rows that HAVE a value, and that is the
-    // whole of the difference between a limitation and a feature.
+    // Both declarations put the null rows first; they differ in what happens to the rows that
+    // HAVE a value.
     $rows = fn (SortExpression $expression): string => emittedOrderBy(
         Table::make('rows')
             ->query(OrderedRow::query())
@@ -759,11 +748,9 @@ it('does not defer a nullness order to the column own sortUsing', function () {
     expect($keys)->toBe([1, 3, 2]);
 });
 
-// ---------------------------------------------------------------------------
-// THE KEY TIEBREAKER. Every order above is total, because the model's primary key is appended
-// behind it. The pins below are the ones that can tell a tiebreaker from a sort: a tying order,
-// whose rows have no guaranteed sequence at all without one.
-// ---------------------------------------------------------------------------
+// The key tiebreaker. Every order above is total, because the model's primary key is
+// appended behind it. The pins below are the ones that can tell a tiebreaker from a sort: a
+// tying order, whose rows have no guaranteed sequence at all without one.
 
 it('breaks a tying sort with the primary key, so the order is total', function () {
     // ids 1 and 3 are both "Ada", so `name asc` alone leaves their sequence to the

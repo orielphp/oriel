@@ -16,57 +16,58 @@ use Oriel\Oriel\Schema\QueryBuilder\Constraint;
 use PHPUnit\Framework\ExpectationFailedException;
 
 /**
- * Runs the ```php examples in the user docs (docs/, excluding adr/) against the real builders, so
- * a docs change that drifts from the API fails the green bar. The executable counterpart to
+ * Runs the ```php examples in the user docs (docs/, excluding adr/) against the real builders,
+ * so a docs change that drifts from the API fails the green bar. The executable counterpart to
  * DocsGuardTest, which only checks that named classes resolve.
  *
  * A non-parity snippet is both constructed AND serialized the way the renderer would receive it
  * (builtOutput(), the same helper the parity path uses), because most refusals fire at
  * toArray()/jsonSerialize()/resolveProps() time rather than at construction. A serialization
- * refusal caused by missing context the standalone snippet cannot supply (no record, no model, no
- * reactive page) is named in docSnippetSkips() with its reason; anything else that throws is an
- * unlisted failure, and the suite reports it as a docs (or core) defect from now on.
+ * refusal caused by missing context the standalone snippet cannot supply (no record, no model,
+ * no reactive page) is named in docSnippetSkips() with its reason; anything else that throws is
+ * an unlisted failure, and the suite reports it as a docs (or core) defect.
  *
- * App-integration fragments (controllers, form requests, route registrations) cannot run alone, so
- * they are skipped and left to DocsGuardTest. A `route(...)` call is neutralised to a literal
- * path, so the suite exercises the builder, not Laravel's router. A block opts into fixture parity
- * with an `<!-- oriel:parity <path> -->` marker on the line before its fence, and is then asserted
- * equal to that fixture.
+ * App-integration fragments (controllers, form requests, route registrations) cannot run alone,
+ * so they are skipped and left to DocsGuardTest. A `route(...)` call is neutralised to a
+ * literal path, so the suite exercises the builder, not Laravel's router. A block opts into
+ * fixture parity with an `<!-- oriel:parity <path> -->` marker on the line before its fence,
+ * and is then asserted equal to that fixture.
  */
 
 /**
  * Every non-parity, non-documented-throws snippet whose captured build throws when serialized,
  * keyed by a hash of its OWN trimmed code (snippetIdentity()) rather than its line number: an
- * unrelated edit elsewhere on the page shifts line numbers constantly, and keying on the snippet's
- * own text means a doc edit that changes the snippet itself earns a new key, so the old reason is
- * caught as an orphan (see the ledger-honesty test below) instead of silently misapplied to
- * different code. The trailing comment names the page:line at the time this was written, for a
- * human reading the ledger; it plays no role in the check.
+ * unrelated edit elsewhere on the page shifts line numbers constantly, and keying on the
+ * snippet's own text means a doc edit that changes the snippet itself earns a new key, so the
+ * old reason is caught as an orphan (see the ledger-honesty test below) instead of silently
+ * misapplied to different code.
  *
- * The value is a reason-class KEY, not free prose: docSnippetSkipExpectations() maps each one to
- * the exact exception class and a message fragment, so a listed snippet must still throw the
+ * The value is a reason-class KEY, not free prose: docSnippetSkipExpectations() maps each one
+ * to the exact exception class and a message fragment, so a listed snippet must still throw the
  * refusal its class names, not merely throw something. Reason classes in use here, each one a
- * standalone fragment missing context that lives elsewhere on the same page (a form's model(), an
- * Infolist's record(), a resource's own schema, a Page's reactive wiring):
- * - missing-context:model-not-found — the snippet names an illustrative class
+ * standalone fragment missing context that lives elsewhere on the same page (a form's model(),
+ * an Infolist's record(), a resource's own schema, a Page's reactive wiring):
+ * - missing-context:model-not-found: the snippet names an illustrative class
  *   (`App\Models\Project`) that is never defined in a standalone run.
- * - missing-context:model-relationship — a relationship field/select shown without the
+ * - missing-context:model-relationship: a relationship field/select shown without the
  *   `Form::model()` call that lives on the surrounding form.
- * - missing-context:optionsUrl — a searchable relationship select shown without `optionsUrl()`,
+ * - missing-context:optionsUrl: a searchable relationship select shown without `optionsUrl()`,
  *   `preload()`, or a resource-owned schema.
- * - missing-context:reactive-form — a `$get`/`$set`/`live()` closure shown outside a `Page` or
+ * - missing-context:reactive-form: a `$get`/`$set`/`live()` closure shown outside a `Page` or
  *   `Form::reactive()`.
- * - missing-context:table-no-columns / :table-no-datasource — a table fragment demonstrating one
- *   option, with the columns or the query/records() the rest of the page already showed omitted.
- * - missing-context:page — a nested action reading `$parentAction`/`$mountedActions` (directly, or
- *   through `mountUsing()`), populated only by its page's re-evaluation.
- * - missing-context:constraint-unbound — a QueryBuilder relationship constraint shown standalone,
- *   bound to a model only once the QueryBuilder is attached to a table with a real model.
- * - missing-context:table-configuration — a modal table select shown with a
+ * - missing-context:table-no-columns / :table-no-datasource: a table fragment demonstrating one
+ *   option, with the columns or the query/records() the rest of the page already showed
+ *   omitted.
+ * - missing-context:page: a nested action reading `$parentAction`/`$mountedActions` (directly,
+ *   or through `mountUsing()`), populated only by its page's re-evaluation.
+ * - missing-context:constraint-unbound: a QueryBuilder relationship constraint shown
+ *   standalone, bound to a model only once the QueryBuilder is attached to a table with a real
+ *   model.
+ * - missing-context:table-configuration: a modal table select shown with a
  *   `tableConfiguration()` class the standalone run does not define.
  *
- * missing-context:record (a standalone Infolist entry) is NOT a reason class here: every case of
- * it is rescued instead by rescueMissingRecordFailure() below, because `Infolist::make()->
+ * missing-context:record (a standalone Infolist entry) is NOT a reason class here: every case
+ * of it is rescued instead by rescueMissingRecordFailure() below, because `Infolist::make()->
  * record([])` is a real, honest, context-free container, not a fabricated domain object.
  *
  * @return array<string, string>
@@ -74,30 +75,30 @@ use PHPUnit\Framework\ExpectationFailedException;
 function docSnippetSkips(): array
 {
     return [
-        'tables/columns/editable.mdx#13970c0eb7' => 'missing-context:model-relationship', // tables/columns/editable.mdx:336
-        'tables/columns/editable.mdx#929a8e28b2' => 'missing-context:model-relationship', // tables/columns/editable.mdx:353
-        'tables/columns/editable.mdx#9300be1381' => 'missing-context:model-relationship', // tables/columns/editable.mdx:381
-        'forms/modal-table-select.mdx#6270eb6cfc' => 'missing-context:table-configuration', // forms/modal-table-select.mdx:8
-        'forms/modal-table-select.mdx#4dd8df6d8a' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:78
-        'forms/modal-table-select.mdx#9a29108a2e' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:96
-        'forms/modal-table-select.mdx#30a2129930' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:125
-        'forms/modal-table-select.mdx#9088be86c4' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:139
-        'forms/modal-table-select.mdx#daa8dfa23f' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:156
-        'forms/modal-table-select.mdx#9747b71a9e' => 'missing-context:model-relationship', // forms/modal-table-select.mdx:176
-        'advanced/reactivity.mdx#8ad1c0c59a' => 'missing-context:reactive-form', // advanced/reactivity.mdx:72
-        'advanced/reactivity.mdx#d8c7af71be' => 'missing-context:reactive-form', // advanced/reactivity.mdx:157
-        'advanced/reactivity.mdx#5a17e19e10' => 'missing-context:reactive-form', // advanced/reactivity.mdx:233
-        'forms/select.mdx#8da638ac7e' => 'missing-context:model-relationship', // forms/select.mdx:241
-        'forms/select.mdx#07c1398135' => 'missing-context:model-not-found', // forms/select.mdx:252
-        'forms/select.mdx#5e70febe9f' => 'missing-context:model-relationship', // forms/select.mdx:266
-        'forms/select.mdx#3488bf7008' => 'missing-context:optionsUrl', // forms/select.mdx:279
-        'forms/select.mdx#9fe4de76fb' => 'missing-context:model-relationship', // forms/select.mdx:294
-        'forms/select.mdx#4bb2e0acd5' => 'missing-context:optionsUrl', // forms/select.mdx:309
-        'forms/select.mdx#4dbf2d7dc3' => 'missing-context:optionsUrl', // forms/select.mdx:319
-        'forms/select.mdx#52c3b7dc6b' => 'missing-context:model-relationship', // forms/select.mdx:336
-        'forms/select.mdx#a3fa80da2e' => 'missing-context:model-relationship', // forms/select.mdx:455
-        'forms/select.mdx#b396884a5a' => 'missing-context:model-relationship', // forms/select.mdx:506
-        'forms/select.mdx#20031a13d1' => 'missing-context:model-relationship', // forms/select.mdx:523
+        'tables/columns/editable.mdx#13970c0eb7' => 'missing-context:model-relationship',
+        'tables/columns/editable.mdx#929a8e28b2' => 'missing-context:model-relationship',
+        'tables/columns/editable.mdx#9300be1381' => 'missing-context:model-relationship',
+        'forms/modal-table-select.mdx#6270eb6cfc' => 'missing-context:table-configuration',
+        'forms/modal-table-select.mdx#4dd8df6d8a' => 'missing-context:model-relationship',
+        'forms/modal-table-select.mdx#9a29108a2e' => 'missing-context:model-relationship',
+        'forms/modal-table-select.mdx#30a2129930' => 'missing-context:model-relationship',
+        'forms/modal-table-select.mdx#9088be86c4' => 'missing-context:model-relationship',
+        'forms/modal-table-select.mdx#daa8dfa23f' => 'missing-context:model-relationship',
+        'forms/modal-table-select.mdx#9747b71a9e' => 'missing-context:model-relationship',
+        'advanced/reactivity.mdx#8ad1c0c59a' => 'missing-context:reactive-form',
+        'advanced/reactivity.mdx#d8c7af71be' => 'missing-context:reactive-form',
+        'advanced/reactivity.mdx#5a17e19e10' => 'missing-context:reactive-form',
+        'forms/select.mdx#8da638ac7e' => 'missing-context:model-relationship',
+        'forms/select.mdx#07c1398135' => 'missing-context:model-not-found',
+        'forms/select.mdx#5e70febe9f' => 'missing-context:model-relationship',
+        'forms/select.mdx#3488bf7008' => 'missing-context:optionsUrl',
+        'forms/select.mdx#9fe4de76fb' => 'missing-context:model-relationship',
+        'forms/select.mdx#4bb2e0acd5' => 'missing-context:optionsUrl',
+        'forms/select.mdx#4dbf2d7dc3' => 'missing-context:optionsUrl',
+        'forms/select.mdx#52c3b7dc6b' => 'missing-context:model-relationship',
+        'forms/select.mdx#a3fa80da2e' => 'missing-context:model-relationship',
+        'forms/select.mdx#b396884a5a' => 'missing-context:model-relationship',
+        'forms/select.mdx#20031a13d1' => 'missing-context:model-relationship',
     ];
 }
 
@@ -131,32 +132,32 @@ function docSnippetSkipExpectations(): array
 /**
  * Every non-parity, non-documented-throws snippet that declares an Oriel builder (`::make(` is
  * present in its code) yet whose statements capture nothing at all to serialize, keyed the same
- * way as docSnippetSkips(). A snippet with no `::make(` at all (a config array, a rules array, a
- * bare closure) needs no entry: there is no builder call it could have missed capturing.
+ * way as docSnippetSkips(). A snippet with no `::make(` at all (a config array, a rules array,
+ * a bare closure) needs no entry: there is no builder call it could have missed capturing.
  *
  * Reason classes:
- * - no-component:config-object — the builder has no toArray()/toNode()/jsonSerialize() of its own
- *   (DeferredRegion, Table\Group, MorphToSelect\Type, Imports\ImportColumn); a parent reads its
- *   getters directly and assembles the wire fragment itself, so there is nothing here to serialize
- *   independently, at any capture depth.
- * - no-component:test-assertions — the snippet builds a schema only to hand its serialized node to
- *   SchemaAssertions, so what it assigns is an array rather than a builder.
- * - no-component:deferred-registration — the snippet only registers a closure
- *   (Table::configureUsing()) for Oriel to invoke later against instances that do not exist yet;
- *   nothing is built by running the snippet itself.
+ * - no-component:config-object: the builder has no toArray()/toNode()/jsonSerialize() of its
+ *   own (DeferredRegion, Table\Group, MorphToSelect\Type, Imports\ImportColumn); a parent reads
+ *   its getters directly and assembles the wire fragment itself, so there is nothing here to
+ *   serialize independently, at any capture depth.
+ * - no-component:test-assertions: the snippet builds a schema only to hand its serialized node
+ *   to SchemaAssertions, so what it assigns is an array rather than a builder.
+ * - no-component:deferred-registration: the snippet only registers a closure
+ *   (Table::configureUsing()) for Oriel to invoke later against instances that do not exist
+ *   yet; nothing is built by running the snippet itself.
  *
  * @return array<string, string>
  */
 function docSnippetNoComponentReasons(): array
 {
     return [
-        'advanced/deferred-regions.mdx#d24d3125a7' => 'no-component:config-object', // advanced/deferred-regions.mdx:67 (DeferredRegion)
-        'advanced/deferred-regions.mdx#134fbe11d6' => 'no-component:config-object', // advanced/deferred-regions.mdx:117 (DeferredRegion)
-        'advanced/testing.mdx#03795a8dee' => 'no-component:test-assertions', // advanced/testing.mdx:8 (toNode)
-        'advanced/testing.mdx#c18dfa2ca7' => 'no-component:test-assertions', // advanced/testing.mdx:44 (toNode)
-        'advanced/testing.mdx#703c0a040b' => 'no-component:test-assertions', // advanced/testing.mdx:69 (toNode)
-        'advanced/testing.mdx#4198973e63' => 'no-component:test-assertions', // advanced/testing.mdx:91 (toNode)
-        'advanced/testing.mdx#9663641931' => 'no-component:test-assertions', // advanced/testing.mdx:116 (toNode)
+        'advanced/deferred-regions.mdx#d24d3125a7' => 'no-component:config-object',
+        'advanced/deferred-regions.mdx#134fbe11d6' => 'no-component:config-object',
+        'advanced/testing.mdx#03795a8dee' => 'no-component:test-assertions',
+        'advanced/testing.mdx#c18dfa2ca7' => 'no-component:test-assertions',
+        'advanced/testing.mdx#703c0a040b' => 'no-component:test-assertions',
+        'advanced/testing.mdx#4198973e63' => 'no-component:test-assertions',
+        'advanced/testing.mdx#9663641931' => 'no-component:test-assertions',
     ];
 }
 
@@ -500,11 +501,11 @@ function captureSnippetFile(string $code): string
 /**
  * A serializable builder this file knows how to turn into a wire array. Component and Envelope
  * (builtOutput()'s pair, from tests/Pest.php) are one family; a Column, a table-layout Column
- * (Layout\Split, Layout\Stack, Layout\Grid, Layout\Panel — a same-named but unrelated `Component`
- * class in the `Columns\Layout` namespace), a ColumnGroup, a BaseFilter (Filter, SelectFilter, TernaryFilter,
- * QueryBuilder), a QueryBuilder Constraint, a Notification and a saved configuration (SavedView,
- * via BaseSavedConfiguration) are siblings the docs also build standalone, each with its own
- * toArray() and none extending the base Component.
+ * (Layout\Split, Layout\Stack, Layout\Grid, Layout\Panel, a same-named but unrelated
+ * `Component` class in the `Columns\Layout` namespace), a ColumnGroup, a BaseFilter (Filter,
+ * SelectFilter, TernaryFilter, QueryBuilder), a QueryBuilder Constraint, a Notification and a
+ * saved configuration (SavedView, via BaseSavedConfiguration) are siblings the docs also build
+ * standalone, each with its own toArray() and none extending the base Component.
  */
 function isCapturableBuilder(mixed $value): bool
 {
