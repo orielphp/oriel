@@ -41,7 +41,7 @@ The boundary needed **zero** changes. `validateReorder()`, `everyKeyIsInScope()`
 
 `poll()` is S and the map's "much cheaper than the cell implies" is right about it: `CanPoll` is a shared concern with two consumers, the renderer's `useOrielPoll(region, interval)` names no node type, and mounting it on a Table is `use CanPoll;` beside twenty-five sibling concerns plus `pollProps()` in `resolveProps()`.
 
-**`Envelope::guardPollPlacement()` needed no code at all**, and that is the finding worth keeping: it keys on the PROP rather than on the node type (`Envelope.php:200-207` over `nodesCarrying($node, 'pollingInterval')`), so a polling table outside a region is refused with a usable message that nobody wrote for it. The client half matches rather than duplicates: `orielPoll.ts:262-270` ignores a region-less interval and says so in development.
+**`Envelope::guardPollPlacement()` needed no code at all**, and that is the finding worth keeping: it keys on the PROP rather than on the node type (`src/Schema/Envelope.php:200-207@1cf92b791e` over `nodesCarrying($node, 'pollingInterval')`), so a polling table outside a region is refused with a usable message that nobody wrote for it. The client half matches rather than duplicates: `orielPoll.ts:262-270` ignores a region-less interval and says so in development.
 
 **The suppression while reordering is v5's own rule**, at `tables/resources/views/index.blade.php:899` — `(! $isReordering) && ($pollingInterval = ...)`. It lives in `Table::resolveProps()` rather than in `CanPoll`, which must stay node-agnostic for its two widgets. A poll landing mid-drag would replace the rows under the reader's hand.
 

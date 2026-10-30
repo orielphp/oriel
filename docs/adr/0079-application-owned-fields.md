@@ -56,7 +56,7 @@ The third claim did not survive. The election's record cited `../oriel-vue3/test
 
 A subclass declares `nodeType()` and nothing else. `make(string $name)` is inherited and already refuses an empty name. `type()` is `final` on this branch for the reason it is final on the other: a subclass that could override it could opt out of the invariant.
 
-The trait's `prop()` override covers more than it appears to. `propUnless()` and `propUnlessResolved()` both route through `prop()` (`Component.php:653-673`), so a field inheriting the Closure-aware setters gets the wire-value guard without declaring anything.
+The trait's `prop()` override covers more than it appears to. `propUnless()` and `propUnlessResolved()` both route through `prop()` (`src/Schema/Component.php:653-673@7b1f341eb7`), so a field inheriting the Closure-aware setters gets the wire-value guard without declaring anything.
 
 Two alternatives were put and refused. Guarding `Field` itself would be BREAKING for all 26 core fields, each of which declares `type()` and legitimately owns a bare name, and buys nothing an app-only base does not. Documenting "extend `Field`" ships the hole.
 
