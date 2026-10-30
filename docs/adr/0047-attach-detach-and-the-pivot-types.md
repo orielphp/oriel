@@ -30,7 +30,7 @@ Every v5 claim below was re-verified against **v5.7.4** (tagged 2026-07-29), whi
 
 ### The finding that reshaped D3 before the checkpoint answered it
 
-Eloquent puts pivot handling on the RELATION, not on the builder. `BelongsToMany::get()` adds `shouldSelect()` and then calls the protected `hydratePivotRelation()`; `paginate()` does the same (`Relations/BelongsToMany.php:924, 994`). Oriel's `Table::query()` takes an `Illuminate\Database\Eloquent\Builder` (`Table/Concerns/HasQuery.php:33`) and ADR-0037's `getTable()` handed it `getRelationship($parent)->getQuery()`.
+Eloquent puts pivot handling on the RELATION, not on the builder. `BelongsToMany::get()` adds `shouldSelect()` and then calls the protected `hydratePivotRelation()`; `paginate()` does the same (`Relations/BelongsToMany.php:924, 994`). Oriel's `Table::query()` takes an `Illuminate\Database\Eloquent\Builder` (`src/Schema/Components/Table/Concerns/HasQuery.php:33@e969459e15`) and ADR-0037's `getTable()` handed it `getRelationship($parent)->getQuery()`.
 
 So before this record, a `pivot.role` column on an Oriel table would have resolved to `null`, silently, for a reason nothing in the output would explain. Whatever attach and detach looked like, that had to be closed first.
 

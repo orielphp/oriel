@@ -262,7 +262,7 @@ Two members of the ninth election land in this record because both are internal 
 
 **`Columns\Layout\Component` is excluded for a harder reason: by ADR-0034 L2 it is its own hierarchy extending nothing, so it cannot reach `propUnlessResolved()` at all.** A citation correction goes with it: the election cited "Component.php:664" for this, which is the base src/Schema/Component.php:664, src/Schema/Columns/Layout/Component.php is only 233 lines. The exclusion holds more firmly than the citation suggested.
 
-**A second citation correction:** the election cited Table/Group.php:158 for the raw bool getter. It is at :156.
+**A second citation correction:** the election cited Table/Group.php:158 for the raw bool getter. It is at src/Schema/Components/Table/Group.php:156@620a24e777.
 
 **Behaviour preserving and measured as such.** The suite was unchanged at 2997 before the new tests, and the fixture tree hashed identically either side. The two `collapsed()` bodies wrote their props in opposite orders and that could have moved a fixture byte, it did not, because every fixture carrying both already writes collapsible first and none exercises `collapsed()` on a compound field.
 
