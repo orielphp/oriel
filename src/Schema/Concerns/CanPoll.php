@@ -8,15 +8,12 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * A refresh cadence for a node whose value goes stale on its own, shared by Stat and Chart. v5
- * puts this on the Widget because a Livewire widget is its own component; Oriel's equivalent unit
- * is the region, but the cadence rides the node, as in v5, and the client resolves it against the
- * region the node sits in.
+ * A refresh cadence for a node whose value goes stale on its own, shared by Stat and Chart. The
+ * cadence rides the node, as in v5, and the client resolves it against the region the node sits in.
  *
- * Two deliberate divergences. Off by default: v5's `$pollingInterval` is `'5s'`, so every widget
- * polls unless told not to, a cost the author did not ask for. A floor: v5 accepts `'10ms'`, which
- * turns the page into a load generator against its own application; anything under a second is
- * refused.
+ * Off by default, so no widget polls unless told to, a cost the author did not ask for. A floor:
+ * anything under a second is refused, since a tiny interval turns the page into a load generator
+ * against its own application.
  *
  * The PHP surface takes v5's duration string (`'10s'`, `'750ms'`); the wire carries integer
  * milliseconds, so the renderer never parses a duration dialect.
@@ -34,8 +31,8 @@ trait CanPoll
     protected string|Closure|null $pollingInterval = null;
 
     /**
-     * How often this node's region reloads, in v5's duration dialect: `'10s'`, `'750ms'`. Null,
-     * the default, disables polling.
+     * How often this node's region reloads, in v5's duration dialect: `'10s'`, `'750ms'`. Null, the
+     * default, disables polling.
      */
     public function pollingInterval(string|Closure|null $interval): static
     {

@@ -10,8 +10,7 @@ use InvalidArgumentException;
 
 /**
  * The label a display component shows for its value, derived from the attribute name when never
- * set. One derivation shared by a Column and an Entry; v5 has two here (Tables and Schemas each
- * define HasLabel).
+ * set. One derivation shared by a Column and an Entry.
  */
 trait HasDisplayLabel
 {
@@ -30,9 +29,9 @@ trait HasDisplayLabel
     }
 
     /**
-     * v5's column transform: sentence case, keeping the first segment of a two-segment dot key, so
-     * an unlabelled component reads as a Filament user expects. Always present on the wire. A
-     * closure that resolves to null falls back to that derivation.
+     * Sentence case, keeping the first segment of a two-segment dot key, so an unlabelled component
+     * reads as a Filament user expects. Always present on the wire. A closure that resolves to null
+     * falls back to that derivation.
      */
     public function getLabel(): string
     {
@@ -51,8 +50,8 @@ trait HasDisplayLabel
     }
 
     /**
-     * The attribute this component reads. A Column stores it as `key` and an Entry as `name` (v5's
-     * HasName), so the derivation reaches it through this.
+     * The attribute this component reads. A Column stores it as `key` and an Entry as `name`, so the
+     * derivation reaches it through this.
      */
     abstract protected function stateKey(): string;
 }

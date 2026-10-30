@@ -21,14 +21,13 @@ use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 
 /**
- * v5's container `relationship()`: the container's fields are one record's, reached through a
+ * A container's `relationship()`: the container's fields are one record's, reached through a
  * HasOne, a MorphOne or a BelongsTo of the form's record.
  *
- * v5 renames the container's state path to the relation, so its fields nest under it. Oriel does
- * the same to the field names (`team` and `name` become `team.name`), which is also the path a
- * relative `$get()` inside resolves against. Nothing else rides the wire: Inertia's form data
- * nests a dotted field name, so the fields post as one nested object, the shape Laravel validates
- * (its validator escapes a flat dotted key).
+ * Every field inside is renamed under the relation (`team` and `name` become `team.name`), which
+ * is also the path a relative `$get()` inside resolves against. Nothing else rides the wire:
+ * Inertia's form data nests a dotted field name, so the fields post as one nested object, the
+ * shape Laravel validates (its validator escapes a flat dotted key).
  *
  * Oriel owns no submit, so the application's controller calls the form's `saveRelationships()`
  * with the parent it resolved and the state it validated; a resource page calls it for you. No key
@@ -86,7 +85,7 @@ trait EntanglesStateWithSingularRelationship
     }
 
     /**
-     * A Section's footer, aside and afterHeader are its child schemas in v5 too, under the same
+     * A Section's footer, aside and afterHeader are its child schemas too, as in v5, under the same
      * state path.
      *
      * @param  array<Component>  $components
@@ -117,8 +116,8 @@ trait EntanglesStateWithSingularRelationship
     }
 
     /**
-     * Fills from `$record->attributesToArray()`, as v5 does, so a field reads the attribute its
-     * name names, casts and appends included.
+     * Fills from `$record->attributesToArray()`, as v5 does, so a field reads the attribute its name
+     * names, casts and appends included.
      */
     public function fillFromRelationship(?Model $record): static
     {
@@ -161,13 +160,13 @@ trait EntanglesStateWithSingularRelationship
     }
 
     /**
-     * v5's save, with one departure: a condition that turns false deletes the record a HasOne or
-     * MorphOne holds, as v5 does, since that record is the parent's own, but only dissociates a
-     * BelongsTo's, whose record other parents may point at.
+     * A condition that turns false deletes the record a HasOne or MorphOne holds, as in v5, since that
+     * record is the parent's own, but only dissociates a BelongsTo's, whose record other parents may
+     * point at.
      *
      * A null state is a container the submit did not carry (hidden, and a hidden field is never
-     * posted): nothing is read or written, v5's hidden skip. The hooks of every container sharing
-     * the relation run in turn, as v5's do; this container's alone when none is named.
+     * posted): nothing is read or written, as in v5. The hooks of every container sharing the relation
+     * run in turn; this container's alone when none is named.
      *
      * @param  array<string, mixed>|null  $state
      * @param  list<CanEntangleWithSingularRelationships>  $sharing
@@ -183,7 +182,7 @@ trait EntanglesStateWithSingularRelationship
             return $record;
         }
 
-        // v5's container record is the parent, and its `$get` reads the form.
+        // The container's record is the parent, as in v5, and its `$get` reads the form.
         if (! (bool) $this->evaluate($this->relationshipCondition, [...$this->evaluationBag(), 'record' => $parent, 'state' => $state])) {
             if ($record === null) {
                 return null;
@@ -213,8 +212,7 @@ trait EntanglesStateWithSingularRelationship
 
         $class = $this->evaluate($this->relatedModel) ?? ($relation instanceof MorphTo ? null : $relation->getRelated()::class);
 
-        // v5 can only update a MorphTo it was not told how to create
-        // (`forms/docs/01-overview.md`).
+        // A MorphTo it was not told how to create can only be updated, as in v5.
         if (! is_string($class)) {
             return null;
         }
@@ -227,9 +225,9 @@ trait EntanglesStateWithSingularRelationship
         $record = new $class;
         $record->fill($state);
 
-        // v5's inverted write for BelongsTo: the related record is saved first, so the parent's
+        // Inverted write for BelongsTo, as in v5: the related record is saved first, so the parent's
         // foreign key has something to point at, then the parent is saved again carrying it. The
-        // caller already saved the parent, which is why v5's docs ask for a nullable foreign key.
+        // caller already saved the parent, so the foreign key must be nullable.
         if ($relation instanceof BelongsTo) {
             $record->save();
             $relation->associate($record);
@@ -313,7 +311,7 @@ trait EntanglesStateWithSingularRelationship
     }
 
     /**
-     * v5 writes each container's own child state, which holds only the fields it draws, so a
+     * Each container writes its own child state, as in v5, which holds only the fields it draws, so a
      * validated key no field draws is never written to the record, however loose the application's
      * rules.
      *
@@ -339,8 +337,8 @@ trait EntanglesStateWithSingularRelationship
     }
 
     /**
-     * v5 gives the child schema the related record's model, so a relationship select inside names
-     * a relation of the related model. A MorphTo naming no class cannot say which model that is,
+     * The child schema takes the related record's model, as in v5, so a relationship select inside
+     * names a relation of the related model. A MorphTo naming no class cannot say which model that is,
      * so its selects keep the form's.
      *
      * @param  class-string<Model>  $parent
@@ -378,7 +376,7 @@ trait EntanglesStateWithSingularRelationship
 
         $relation = $parent->{$name}();
 
-        // v5's closed union, refused by name rather than as the TypeError v5 reaches. A many
+        // A closed union, refused by name rather than as a TypeError. A many
         // relation belongs to a Repeater.
         if (! $relation instanceof HasOne && ! $relation instanceof MorphOne && ! $relation instanceof BelongsTo) {
             throw new LogicException(sprintf(

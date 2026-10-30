@@ -7,9 +7,9 @@ namespace Oriel\Oriel\Schema\Concerns;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * The grid of a Tab or a Step, v5's: one column unless the child names its own with columns() or
- * the Tabs or Wizard holding it names one for every child. The child's own declaration wins even
- * when it is the default, so `columns(1)` stays one column inside a container that says two.
+ * The grid of a Tab or a Step: one column unless the child names its own with columns() or the
+ * Tabs or Wizard holding it names one for every child. The child's own declaration wins even when
+ * it is the default, so `columns(1)` stays one column inside a container that says two.
  */
 trait InheritsColumns
 {

@@ -10,8 +10,7 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * Grid item order, carried by the Component base so any component may declare where it sits in its
- * container's visual order. v5 keeps columnOrder() in its own CanOrderColumns trait rather than
- * beside columnSpan().
+ * container's visual order.
  *
  * Unlike a span or a start, an order means something in a flex container too, because CSS `order`
  * applies to any flex or grid item, so the renderer emits order classes in both. A bare value

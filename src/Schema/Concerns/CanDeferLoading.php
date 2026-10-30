@@ -9,7 +9,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 
 /**
- * v5's `deferLoading()`, on a table and on the display containers that hold a child schema
+ * `deferLoading()` on a table and on the display containers that hold a child schema
  * (`Schema::deferLoading()`). The setter only declares the wish: whether this request withholds is
  * `Page`'s decision, since it depends on the kind of request and on which keys the renderer says
  * it has loaded.
@@ -80,10 +80,7 @@ trait CanDeferLoading
         return $this->isWithheld;
     }
 
-    /**
-     * A container waits for the viewport, as v5's schema deferral does. A table overrides this
-     * with `Load`.
-     */
+    /** A container waits for the viewport, as in v5; a table overrides this with `Load`. */
     protected function deferredLoadingTrigger(): DeferTrigger
     {
         return DeferTrigger::Visible;

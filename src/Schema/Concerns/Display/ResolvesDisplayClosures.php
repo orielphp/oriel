@@ -13,7 +13,6 @@ use Closure;
  */
 trait ResolvesDisplayClosures
 {
-    /** Evaluates a per record closure with the standard injection set. */
     protected function evaluateForRecord(Closure $callback, mixed $value, mixed $record): mixed
     {
         return $this->evaluate($callback, $this->displayInjections($value, $record));

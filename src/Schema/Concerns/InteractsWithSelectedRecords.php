@@ -7,11 +7,11 @@ namespace Oriel\Oriel\Schema\Concerns;
 use InvalidArgumentException;
 
 /**
- * A plain action that carries the table's selection. v5 puts `accessSelectedRecords()` on the base
- * `Action`, and `BulkAction::setUp()` calls it; Oriel keeps that split. A `bulk-action` node is a
- * distinct type that hides until a selection exists; an `action` that opts in here stays an
- * ordinary always-visible button that posts the selection envelope when one exists. A prop on
- * `action`, so one node type never means two behaviours.
+ * A plain action that carries the table's selection. v5 does the same: `accessSelectedRecords()`
+ * sits on the base `Action` and `BulkAction::setUp()` calls it. A `bulk-action` node is a distinct
+ * type that hides until a selection exists; an `action` that opts in here stays an ordinary
+ * always-visible button that posts the selection envelope when one exists. A prop on `action`, so
+ * one node type never means two behaviours.
  */
 trait InteractsWithSelectedRecords
 {

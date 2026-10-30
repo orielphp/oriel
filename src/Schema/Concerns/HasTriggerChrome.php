@@ -10,9 +10,9 @@ use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Enums\Size;
 
 /**
- * How an action's button or a group's trigger is drawn: v5's `HasIcon`, `HasIconPosition`,
- * `HasSize` and `HasTooltip` on an action and an action group. The icon is decorative beside the
- * label; an icon button keeps the label as its accessible name.
+ * How an action's button or a group's trigger is drawn: icon, icon position, size and tooltip, on
+ * an action and an action group. The icon is decorative beside the label; an icon button keeps
+ * the label as its accessible name.
  *
  * `size()` is emitted whenever set, `md` included, because the default is the host's: a row
  * action is drawn small, as v5's row actions default to `Size::Small`.

@@ -13,26 +13,23 @@ use Throwable;
 /**
  * Renders a value as an image, shared by ImageColumn and ImageEntry.
  *
- * Alt text is required, a deliberate divergence from v5, which never emits alt: it defaults to the
- * label so it is never empty, and alt() overrides it per record. A single image's cell is `{
- * value, alt }`, value being the source.
+ * Alt text is required: it defaults to the label so it is never empty, and alt() overrides it per
+ * record. A single image's cell is `{ value, alt }`, value being the source.
  *
  * A stacked value is a list of sources, so the cell becomes `{ images: [{ value, alt }, ...],
  * overflow?: n }`. The overflow is counted server side, where limit() applies, so the renderer is
  * never handed sources it must decline to draw.
  *
- * Three divergences from v5. overlap() and ring() are inert in v5 unless stacked() is set; Oriel
- * refuses the pairing, and limit() with it, since a single image has no list to cut. v5 accepts any ring but styles only 1, 2 and 4, so ring(3) silently draws
- * the default; Oriel accepts only what it draws. v5 defaults ring to nothing, leaving overlapping
- * photographs with no separating edge; Oriel defaults it to 2 when stacked, which v5's own CSS
- * provides for but never turns on.
+ * overlap() and ring() are refused without stacked(), and limit() with them, since a single image
+ * has no list to cut. ring() accepts only the widths the renderer draws, and defaults to 2 when
+ * stacked so overlapping photographs have a separating edge.
  */
 trait HasImageDisplay
 {
-    /** The overlaps the renderer has a literal class for, v5's -space-x-1 to 8. */
+    /** The overlaps the renderer has a literal class for. */
     private const OVERLAPS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-    /** The ring widths the renderer has a literal class for, the ones v5's CSS defines. */
+    /** The ring widths the renderer has a literal class for. */
     private const RINGS = [0, 1, 2, 4];
 
     protected bool|Closure $circular = false;
@@ -62,8 +59,8 @@ trait HasImageDisplay
     protected bool|Closure $limitedRemainingText = false;
 
     /**
-     * v5's `extraImgAttributes()`, on each <img> the cell or entry draws. The RAW bag of ADR-0085,
-     * so the names reach the image verbatim, `src` and `alt` included.
+     * On each <img> the cell or entry draws. A raw bag, so the names reach the image verbatim, `src`
+     * and `alt` included.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -81,9 +78,9 @@ trait HasImageDisplay
     }
 
     /**
-     * The image's drawn size as a CSS length, v5's shape (`int | string | Closure`, an int
-     * becoming `"{n}px"`), setting width and height together as v5's `imageSize()` does. Unset, it
-     * draws `2.5rem`, or `2rem` when stacked, v5's defaults.
+     * The image's drawn size as a CSS length (`int | string | Closure`, an int becoming `"{n}px"`),
+     * setting width and height together, as in v5. Unset, it draws `2.5rem`, or `2rem` when stacked, as
+     * in v5.
      *
      * A closure resolves once, at serialization, and a null resolution leaves the size unset. The
      * tokens `sm` and `lg` are refused by name with their exact replacements (`sm` is
@@ -154,8 +151,7 @@ trait HasImageDisplay
     }
 
     /**
-     * Renders a list value as an overlapping stack, v5's stacked(). Meaningful only for a list of
-     * sources.
+     * Renders a list value as an overlapping stack. Meaningful only for a list of sources.
      */
     public function stacked(bool|Closure $condition = true): static
     {
@@ -213,9 +209,9 @@ trait HasImageDisplay
     }
 
     /**
-     * Draws at most this many images, v5's limit() and its default of 3. The remainder is counted
-     * server side and rides the cell. A limit only means something on a stacked list, so it is
-     * refused without stacked().
+     * Draws at most this many images (v5's default is 3). The remainder is counted server side and
+     * rides the cell. A limit only means something on a stacked list, so it is refused without
+     * stacked().
      */
     public function limit(int $limit = 3): static
     {
@@ -244,9 +240,9 @@ trait HasImageDisplay
     }
 
     /**
-     * The disk a stored path is read from, v5's `disk()`. A path is resolved through a disk only
-     * once disk() or visibility() is declared, so a bare value stays the URL it always was; a URL
-     * or `data:` source is never resolved. A closure sees the source and the record.
+     * The disk a stored path is read from. A path is resolved through a disk only once disk() or
+     * visibility() is declared, so a bare value stays the URL it always was; a URL or `data:` source
+     * is never resolved. A closure sees the source and the record.
      */
     public function disk(string|Closure|null $disk): static
     {
@@ -257,8 +253,8 @@ trait HasImageDisplay
 
     /**
      * `public` or `private`, as on FileUpload: a private file gets a signed temporary URL where
-     * the disk can sign one. Unset, a disk named `public` is public and any other is private, v5's
-     * rule. Declaring it resolves paths through the default disk when disk() names none.
+     * the disk can sign one. Unset, a disk named `public` is public and any other is private, as in v5.
+     * Declaring it resolves paths through the default disk when disk() names none.
      */
     public function visibility(string|Closure|null $visibility): static
     {
@@ -272,8 +268,8 @@ trait HasImageDisplay
     }
 
     /**
-     * What draws when the value is blank, or names a file the disk does not hold, v5's
-     * `defaultImageUrl()`. A closure sees the source and the record.
+     * What draws when the value is blank, or names a file the disk does not hold. A closure sees the
+     * source and the record.
      */
     public function defaultImageUrl(string|Closure|null $url): static
     {
@@ -283,8 +279,8 @@ trait HasImageDisplay
     }
 
     /**
-     * Whether a stored path is checked to exist before its URL is built, v5's default. Turn it off
-     * on a remote disk to save a request per image; a missing file then draws as a broken image
+     * Whether a stored path is checked to exist before its URL is built; on by default, as in v5. Turn
+     * it off on a remote disk to save a request per image; a missing file then draws as a broken image
      * rather than the default.
      */
     public function checkFileExistence(bool|Closure $condition = true): static
@@ -302,8 +298,6 @@ trait HasImageDisplay
     }
 
     /**
-     * The static image configuration on the wire.
-     *
      * @return array<string, mixed>
      */
     protected function imageDisplayProps(): array
@@ -426,7 +420,7 @@ trait HasImageDisplay
         // A source the disk does not hold and no default stands in for draws nothing.
         $cell = ['images' => array_values(array_filter($images, static fn (array $image): bool => $image['value'] !== null))];
 
-        // The count crosses only when limitedRemainingText() asked for it, v5's own gate, so the
+        // The count crosses only when limitedRemainingText() asked for it, as in v5, so the
         // wire describes what is drawn and the renderer paints a "+N" whenever it receives one.
         if ($overflow > 0 && (bool) $this->evaluate($this->limitedRemainingText)) {
             $cell['overflow'] = $overflow;
@@ -466,8 +460,8 @@ trait HasImageDisplay
     }
 
     /**
-     * v5's getImageUrl(): null when the file is missing, a signed URL for a private one where the
-     * disk can sign, and the plain URL otherwise.
+     * Null when the file is missing, a signed URL for a private one where the disk can sign, and the
+     * plain URL otherwise.
      *
      * @param  array<string, mixed>  $injections
      */
@@ -503,7 +497,6 @@ trait HasImageDisplay
         return $default === '' ? null : $default;
     }
 
-    /** Whether the component renders its value as a stack. */
     protected function isStacked(): bool
     {
         return (bool) $this->evaluate($this->stacked);
@@ -511,9 +504,8 @@ trait HasImageDisplay
 
     /**
      * overlap(), ring() and limit() describe how a list of images is laid out, so none means
-     * anything without stacked(). v5 accepts and ignores overlap() and ring() (and draws limit()
-     * unstacked, which Oriel's single image cell does not); Oriel refuses all three. The guard
-     * fires in either declaration order because every setter that can create the pair calls it.
+     * anything without stacked(), and all three are refused. The guard fires in either declaration
+     * order because every setter that can create the pair calls it.
      */
     private function guardStackingConfiguration(): void
     {

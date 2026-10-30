@@ -9,10 +9,9 @@ use InvalidArgumentException;
 use ReflectionFunction;
 
 /**
- * v5's state() and default() (support/src/Concerns/HasCellState.php on a column,
- * schemas/src/Components/Concerns/HasState.php on an entry): the state a column's cell or an
- * entry draws, set outright in place of the record's attribute, and the state a blank one gives
- * way to. Every formatter, decoration and closure downstream then sees that state, as in v5.
+ * The state a column's cell or an entry draws, set outright in place of the record's attribute,
+ * and the state a blank one gives way to. Every formatter, decoration and closure downstream then
+ * sees that state, as in v5.
  */
 trait HasCellState
 {
@@ -37,7 +36,7 @@ trait HasCellState
         return $this->state($callback);
     }
 
-    /** The state drawn when the resolved one is blank (null, an empty string or an empty list), as v5's blank(). */
+    /** The state drawn when the resolved one is blank (null, an empty string or an empty list). */
     public function default(mixed $state): static
     {
         $this->defaultState = $state;
@@ -62,7 +61,7 @@ trait HasCellState
         return $this->evaluate($this->defaultState, $injections);
     }
 
-    /** v5 would recurse here: its `$state` injection is getState(), which evaluates this closure. */
+    /** A `$state` or `$rawState` parameter would recurse: it is the state this closure computes. */
     private function guardStateClosure(Closure $state): void
     {
         foreach (new ReflectionFunction($state)->getParameters() as $parameter) {

@@ -16,13 +16,11 @@ use Illuminate\Database\Eloquent\Model;
  */
 trait ResolvesDisplayState
 {
-    /** Whether a key addresses a path rather than a flat attribute. */
     protected function isPath(string $key): bool
     {
         return str_contains($key, '.');
     }
 
-    /** The value for one key of one Eloquent record. */
     protected function resolveRecordState(Model $model, string $key): mixed
     {
         return $this->isPath($key)

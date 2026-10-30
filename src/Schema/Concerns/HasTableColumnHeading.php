@@ -11,8 +11,8 @@ use Oriel\Oriel\Schema\Enums\Alignment;
 /**
  * One column heading of a table-rendered repeatable, shared by
  * `Schema\Components\Repeater\TableColumn` and `Schema\Entries\RepeatableEntry\TableColumn`. Two
- * classes because v5 ships one per surface and they already diverge (the forms one carries
- * verticalAlignment()); one trait so the shared vocabulary is written once.
+ * classes because the two surfaces already diverge (the forms one carries verticalAlignment());
+ * one trait so the shared vocabulary is written once.
  *
  * What differs stays with each class: the subject noun in the missing-label message, and the extra
  * keys the forms twin emits between `alignment` and `width`, handed in so wire key order is
@@ -60,8 +60,8 @@ trait HasTableColumnHeading
     }
 
     /**
-     * Lets the heading wrap. v5's headings are `whitespace-nowrap` by default and this is the
-     * opt-out, so the flag rides the wire only when set.
+     * Lets the heading wrap. v5's headings are `whitespace-nowrap` by default and this is the opt-out,
+     * so the flag rides the wire only when set.
      */
     public function wrapHeader(bool|Closure $condition = true): self
     {

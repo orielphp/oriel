@@ -56,7 +56,6 @@ trait HasTextIcon
         return $this;
     }
 
-    /** Colours the icon independently of the text's own color(). */
     public function iconColor(string|Closure|null $color): static
     {
         $this->iconColor = $color;
@@ -65,8 +64,6 @@ trait HasTextIcon
     }
 
     /**
-     * The static icon keys in canonical form.
-     *
      * @return array<string, mixed>
      */
     protected function textIconProps(): array

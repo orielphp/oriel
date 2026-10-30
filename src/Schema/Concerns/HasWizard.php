@@ -9,12 +9,11 @@ use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 
 /**
- * A multi-step action modal, v5's `Actions\Concerns\HasWizard`, whose `steps()` sets a wizard flag
- * and calls `schema($steps)`. Here the steps become a single `Wizard` node and that becomes the
- * schema, so `steps()` inherits every form-modal guard (it needs `action()`, refuses `url()` and
+ * A multi-step action modal. The steps become a single `Wizard` node and that becomes the schema,
+ * so `steps()` inherits every form-modal guard (it needs `action()`, refuses `url()` and
  * `requiresConfirmation()`, accepts `prefill()` and `keepOpen()`).
  *
- * v5's `startOnStep()` and `skippableSteps()` are not duplicated onto the action: configure a
+ * `startOnStep()` and `skippableSteps()` are not duplicated onto the action: configure a
  * `Wizard::make($steps)` and pass it to `schema()` instead.
  */
 trait HasWizard
@@ -56,8 +55,7 @@ trait HasWizard
     }
 
     /**
-     * v5 silently drops extra footer actions beside a wizard (`getModalFooterActions()` returns
-     * `[]` when `isWizard()`), a call that does nothing; Oriel refuses instead. Checked at
+     * Extra footer actions beside a wizard would do nothing, so they are refused. Checked at
      * serialization so declaration order is free.
      */
     private function assertWizardOwnsItsFooter(): void

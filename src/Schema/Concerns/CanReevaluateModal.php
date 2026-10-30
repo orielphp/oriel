@@ -20,20 +20,17 @@ use Oriel\Oriel\Schema\Support\ReactiveContext;
 /**
  * An action modal as a reactive scope.
  *
- * v5 binds a modal's schema to the page's Livewire component under `mountedActions.{n}.data`,
- * which is why `live()`, `$set` and `afterStateUpdated()` work in a modal there. Here the page
- * owns the re-evaluation endpoint and hands it to the action (`reactive()`); the renderer posts
- * the modal's state to it, naming the action by its key, and the page answers with the action
- * alone.
+ * The page owns the re-evaluation endpoint and hands it to the action (`reactive()`); the renderer
+ * posts the modal's state to it, naming the action by its key, and the page answers with the
+ * action alone.
  *
  * The schema runs through the one reactive engine a page form uses: the action lends its fields to
  * a Form that runs the pass and is never serialized, so the seed, the fill, the written paths and
  * the changed-field hook behave the same.
  *
  * A modal's closures see what a page form's see: the modal's own state through `$get`, its own
- * fields through `$set`, and `$operation`, which is null in a modal. That is a divergence: v5 sets
- * it to the mounted action names joined by dots, and Oriel's operation vocabulary is the three
- * page operations only.
+ * fields through `$set`, and `$operation`, which is null in a modal because Oriel's operation
+ * vocabulary is the three page operations only.
  *
  * `$record` is the action's record, else the record of the form it sits in. A table serializes a
  * row action once for every row, so a row action whose modal reads the record sends no fields:
@@ -79,8 +76,8 @@ trait CanReevaluateModal
     }
 
     /**
-     * This modal's chain for a re-evaluation, root first, itself last, set by the Page from its
-     * own walk and the posted state (ADR-0113).
+     * This modal's chain for a re-evaluation, root first, itself last, set by the Page from its own
+     * walk and the posted state.
      *
      * @internal
      *
@@ -122,7 +119,7 @@ trait CanReevaluateModal
      */
     public function needsReactiveEvaluation(): bool
     {
-        // A confirmation or a content modal has nothing to re-evaluate but its mount (ADR-0114).
+        // A confirmation or a content modal has nothing to re-evaluate but its mount.
         if (! $this->hasForm) {
             return $this->mountUsing !== null;
         }
@@ -133,7 +130,7 @@ trait CanReevaluateModal
     /** Whether the modal re-evaluates for a reason other than its row: its mount or its form. */
     private function reevaluatesOtherwise(): bool
     {
-        // Its mount runs on the modal form's re-evaluation (ADR-0114).
+        // Its mount runs on the modal form's re-evaluation.
         if ($this->mountUsing !== null) {
             return true;
         }
@@ -161,20 +158,20 @@ trait CanReevaluateModal
         }
 
         // It, or something above it, was drawn with the row and asks its visibility of it, so every
-        // round trip names that row to ask it again (review round one, F1).
+        // round trip names that row to ask it again.
         if ($this->asksRow()) {
             return true;
         }
 
         // Its table sits under something asked its visibility of the outer row, which a round trip
-        // must name to ask it again; one that never round trips names nothing (F2).
+        // must name to ask it again; one that never round trips names nothing.
         if ($this->asksOuterRow() && $this->reevaluatesOtherwise()) {
             return true;
         }
 
-        // An opener holding its own record lends it in place of the row, as v5's
-        // prepareModalAction() does. A formless one that mounts is answered alone on its mount
-        // pass, with nothing lent, so what it draws reads the row it fetches there.
+        // An opener holding its own record lends it in place of the row. A formless one that mounts is
+        // answered alone on its mount pass, with nothing lent, so what it draws reads the row it
+        // fetches there.
         return $this->openerRecord === null && ($this->mountReadsRecord() || $this->modalDrawsRecord());
     }
 
@@ -235,7 +232,7 @@ trait CanReevaluateModal
     /**
      * Until the page resolves the row's record, nothing a modal naming its row draws is drawn: a
      * form's fields and content arrive on its round trip, a formless mounter's on its mount pass,
-     * and a confirmation draws none (ADR-0116 review).
+     * and a confirmation draws none.
      */
     protected function withholdsChildren(): bool
     {
@@ -309,8 +306,8 @@ trait CanReevaluateModal
     }
 
     /**
-     * The key a nested action names this action by when it reads it as a parent (ADR-0113),
-     * refusing an action without one.
+     * The key a nested action names this action by when it reads it as a parent, refusing an action
+     * without one.
      */
     public function requireParentScopeKey(): string
     {
@@ -322,8 +319,8 @@ trait CanReevaluateModal
     }
 
     /**
-     * This modal's fields lent to a Form that is never serialized, so a nested action can read
-     * this action's posted state against its own schema (ADR-0113).
+     * This modal's fields lent to a Form that is never serialized, so a nested action can read this
+     * action's posted state against its own schema.
      */
     public function modalSchemaForm(): Form
     {
@@ -395,8 +392,8 @@ trait CanReevaluateModal
         }
 
         // A modal reading its parents re-evaluates as it opens, so a value drawn from them is
-        // right at first paint (ADR-0113 D5); one that mounts opens only on its mount pass's
-        // answer (ADR-0114).
+        // right at first paint; one that mounts opens only on its mount pass's
+        // answer.
         return [
             ...($written === [] ? [] : ['reactiveWrites' => $written]),
             ...($readsParent ? ['readsParent' => true] : []),
@@ -406,7 +403,7 @@ trait CanReevaluateModal
 
     /**
      * The slots draw beside the form and are never re-evaluated, so nothing in them has parents.
-     * Static, so a withheld modal refuses it as the page loads too (R4-1).
+     * Static, so a withheld modal refuses it as the page loads too.
      */
     private function refuseParentReadersInSlots(): void
     {

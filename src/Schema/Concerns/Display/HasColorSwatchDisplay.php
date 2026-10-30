@@ -10,12 +10,11 @@ use Closure;
  * Renders a value as a colour swatch, shared by ColorColumn and ColorEntry. The cell is always `{
  * value, label }`: the raw colour the renderer paints and the swatch's accessible name.
  *
- * Two divergences from v5, both corrections. v5's swatch is a bare coloured div with no accessible
- * name at all, so it cannot pass axe. Oriel always emits one, defaulting to the colour value,
- * overridable per record through alt(); the method name follows ImageColumn and the wire key
- * `label` follows IconColumn's screen-reader text. And the renderer draws a border ring
- * unconditionally, since v5's ringless swatch renders white invisibly on a light table and
- * near-black invisibly in dark.
+ * The swatch always carries an accessible name, defaulting to the colour value and overridable per
+ * record through alt(): a bare coloured div has none and cannot pass axe. The method name follows
+ * ImageColumn and the wire key `label` follows IconColumn's screen-reader text. The renderer draws
+ * a border ring unconditionally, since a ringless swatch is invisible when white on a light table
+ * and when near-black in dark.
  *
  * Copying comes from the shared CanBeCopied; the rule that a copyable element is interactive lives
  * in HasDisplayInteraction.

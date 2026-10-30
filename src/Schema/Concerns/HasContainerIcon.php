@@ -14,10 +14,10 @@ use Closure;
  * so all of that would be inert here, and it needs an `iconSize()` that `HasTextIcon` lacks.
  *
  * The icon is decorative: a container's accessible name comes from its heading, so the renderer
- * gives the icon `aria-hidden`, as v5's `generate_icon_html()` does for every icon it emits.
+ * gives the icon `aria-hidden`, as v5 does for every icon it emits.
  *
  * `iconColor()` is independent of any `color()` the component carries, as in v5. No size default
- * lives here: v5 sizes a section's, a callout's and an empty state's icons differently, so the
+ * lives here: a section's, a callout's and an empty state's icons are sized differently, so the
  * default is the consuming component's and the wire carries a size only when set.
  */
 trait HasContainerIcon
