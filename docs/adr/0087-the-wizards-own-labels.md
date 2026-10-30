@@ -30,7 +30,7 @@ So v5's wizard never inherits a word it could shadow. The enclosing context inje
 
 The rule the brief set was that no control ships for a word alone. Measured, v5's wizard renders no cancel of its own either: `$cancelAction` is `null` (`Wizard.php:35`) and the footer echoes it under `x-show="isFirstStep()"` (`:523-526`). Its two fillers are the same two sites as the submit.
 
-**Oriel's side had a trap in it, and the obvious reading is the wrong one.** `modalCancelActionLabel()` (`src/Schema/Concerns/CanOpenModal.php:84-87`) looks like the seam and is not. It reaches `OrielConfirmDialog` alone (`OrielAction.vue:183` → `OrielConfirmDialog.vue:48`), which is the confirm path and never hosts a wizard. A form modal (the one context a wizard lives in) draws an icon-only dismiss in its corner (`OrielModal.vue:469`) and no worded cancel anywhere.
+**Oriel's side had a trap in it, and the obvious reading is the wrong one.** `modalCancelActionLabel()` (`src/Schema/Concerns/CanOpenModal.php:85-88`) looks like the seam and is not. It reaches `OrielConfirmDialog` alone (`OrielAction.vue:183` → `OrielConfirmDialog.vue:48`), which is the confirm path and never hosts a wizard. A form modal (the one context a wizard lives in) draws an icon-only dismiss in its corner (`OrielModal.vue:469`) and no worded cancel anywhere.
 
 So scoping the setter "to modal context" would have scoped it to nothing. A setter with nothing to label is the inert control `Wizard::resolveFooterAction()` already refuses by name a few lines below it. The control ships with the word: a first-step dismiss in the wizard's own footer, in modal context, which is v5's placement.
 

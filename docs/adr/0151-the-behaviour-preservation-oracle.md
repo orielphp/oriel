@@ -44,7 +44,7 @@ The DocsGuard citation case fails on any rooted citation (`src/`, `tests/`, `dev
 
 ### D4. Three citation forms
 
-- **Rooted**: `src/Page.php:803` names this repository at HEAD and is remapped and guarded.
+- **Rooted**: `src/Page.php:804` names this repository at HEAD and is remapped and guarded.
 - **Labelled**: a citation of another repository says which: `../oriel-vue3/`, `../oriel-playground/`, `packages/<package>/` or `filament/` for Filament, `pest-plugin-browser/`, `inertia-laravel/`. It is neither remapped nor guarded here. Of the 63 stale citations, 46 were this: other repositories' paths written as if rooted here.
 - **Pinned**: `src/Schema/Components/Fields/Concerns/CanBeCollapsed.php:24@e82456dc` reads the file at that commit. It never moves, and the guard checks it in bounds there. The other 17 stale citations named core files since deleted or shortened, and are pinned to the commit their line was last written at.
 
