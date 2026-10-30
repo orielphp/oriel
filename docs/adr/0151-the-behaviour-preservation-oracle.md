@@ -16,7 +16,7 @@ The 2026-09-25 trim had token-level checkers for this. They lived in a scratchpa
 A commit (or a range) that claims to change comments only passes all of these:
 
 - `php8.5 dev/code-unchanged.php <range>` exits 0.
-- Core `pest -p` and `pest --ci` are green with the same test and assertion counts as before, and `tests/ProtocolReservedNamesTest.php` is among them, since it scans raw `src` text, comments included.
+- Core `pest -p` and `pest --ci` are green with the same test and assertion counts as before, and `tests/ProtocolReservedNamesTest.php` is among them, since it scans raw `src` text, comments included. The counts are read from the `Tests:` line of each run; `pest -p --no-progress` prints none, so the parallel count comes from a run without that flag.
 - PHPStan (level 9, zero baseline) and `pint --test` are green in core and the playground.
 - Renderer `vitest`, `vue-tsc` and `eslint` are green, as are the playground's feature suite, `vue-tsc`, `eslint` and `prettier --check`.
 - The wire fixtures are byte-identical: `git diff <base> HEAD --stat -- fixtures protocol` is empty.

@@ -27,7 +27,7 @@ Comment lines by kind: delimiter or blank docblock line, typed tag (code to PHPS
 
 Totals: core 25,882, renderer 13,163, playground 12,532. The vendored renderer tree holds 37 more comment lines and stays byte-identical.
 
-The audit-trail subset (comment lines naming `ADR-0NNN`, `v5`, `election`, `amendment`, a date or an em dash): core 2,167 (src 1,722), renderer 683, playground 251. It is almost all `v5`: 2,076 core lines, 1,658 of them prose in src. `ADR-0NNN` is 85 core, 59 renderer and 57 playground comment lines. `election` has no hit in any comment. Refuted on the way: "1,801 v5 references in core src prose" is the raw count over code and strings too (1,772 occurrences sit in comments); "ADR references: core 69, playground 189" are line counts that include test names and UI strings (the comment lines are 85 and 57; 134 of the playground's are `it()` names).
+The audit-trail subset (comment lines naming `ADR-0NNN`, `v5`, `election`, `amendment`, a date or an em dash): core 2,167 (src 1,722), renderer 683, playground 251. It is almost all `v5`: 2,076 core lines, 1,658 of them prose in src. `ADR-0NNN` is 85 core, 59 renderer and 57 playground comment lines. `election` has no hit in any comment. Refuted on the way: "1,801 v5 references in core src prose" is the raw count over code and strings too (1,772 occurrences sit in comments); "ADR references: core 69, playground 189" are line counts that include test names and UI strings (the comment lines are 85 and 57; 129 of the playground's are `it()` names).
 
 ## The ranked list
 
@@ -51,12 +51,12 @@ The rule for every slice is the one the 2026-09-25 trim used: a comment stays on
 | # | Item | Sites | Size | Risk | Public surface |
 | --- | --- | --- | --- | --- | --- |
 | M1 | `array_find`, `array_any`, `array_all` for pure first-match, any and all loops | 50: the 7 claimed (all confirmed), 4 more finds, 2 find-then-transform (one `array_find_key`), 33 any, 4 all | M | low | none |
-| M2 | `final readonly class` for the three import events and `TestableExport` | 4 (12 promoted properties, none written after construction); a sweep of 157 final classes found no fifth | XS | very low | none |
-| M3 | `new X()->method()` without the wrapping parentheses | 6 | XS | nil | none |
+| M2 | `final readonly class` for the three import events, `TestableExport` and `src/Uploads/Rules/SignedUpload.php` | 5 (13 promoted properties, none written after construction); the survey's sweep missed `SignedUpload`, whose one promoted property is already `private readonly` | XS | very low | none |
+| M3 | `new X()->method()` without the wrapping parentheses | 12 by a token scan, by form: 3 `(new X(args))->` on one line, 3 paren-less `(new X)->` on one line, 4 whose chain continues on the next line (3 of them paren-less), and 2 with a dynamic class (`(new $class)->`, `(new (expr))->`) | XS | nil | none |
 | M4 | `clone ($this, [...])` at `src/Schema/Components/Fields/Select.php:1120` | 1 clean; `HasRecordNavigation.php:127` is a marginal second (nested bindings) | XS | low | none |
 | M5 | `value()`, `Arr::only` and `Arr::except`, first-class callables for pass-through lambdas | 3 + 3 + 3 | XS | low | none |
 | M6 | `array_first` and `array_last` for `$list[0] ?? null` on list-typed values | about 11, each to be checked for list type and a null default | S | low | none |
-| M7 | `#[\Override]` on overriding methods | about 100 to 200 (upper bound by name) | L | low | none, but a sweep of attributes; see question 6 |
+| M7 | `#[\Override]` on overriding methods | 461 by reflection (388 override a parent, 37 implement an interface, 36 an abstract trait method); a re-count classing each method by the first of parent, interface and trait gives 462 (390, 37, 35) | L, a session of its own | low | none, but a sweep of attributes; see question 6 |
 
 The claim "one `clone with` site" is partly refuted: `RichContentRenderer.php` already uses the form three times. `ComponentHatchTest`'s class scan now reads `final readonly class` (fixed 2026-10-29), though no component can be readonly while `Component` is not.
 
@@ -66,7 +66,7 @@ Core, every helper private and in its own class (no trait move, no new public or
 
 | # | Method | Length now | Cut | Moved | Size | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
-| R1 | `Page::actionScope` | 135 (19 lines at depth 5 or more, the worst in src) | first-match lookup and an early return; `lendPinnedRecords`, `visibleAlongChain`, `inheritRecord` | about 55, and 110 lines lose a level | S | recommend; the order lend, row record, lend along, visibility, inherit must hold |
+| R1 | `Page::actionScope` | 135 (27 lines at depth 5 or more, the most of any method in src) | first-match lookup and an early return; `lendPinnedRecords`, `visibleAlongChain`, `inheritRecord` | about 55, and 110 lines lose a level | S | recommend; the order lend, row record, lend along, visibility, inherit must hold |
 | R2 | `Page::prepareReactiveForms` | 130 | `reactivePayloadScopes`, `reactiveFormsIn`, `keyedReactiveActions` | about 60 | S | recommend; the routed-endpoint check stays in the parent |
 | R3 | `Form::relationshipFields` | 38 | a recursive private method returning its list instead of a closure capturing `&$walk, &$found` | XS | XS | recommend (also removes by-reference capture) |
 | R4 | `ImportCsv::handle` | 55 | `importRow()`; the transaction returns its counts instead of capturing them by reference | S | S | recommend |
@@ -114,14 +114,15 @@ The trim goes first because it shrinks every file the later phases read, then mo
 1. **Session 1**: T1, core src and the small core areas, directory by directory, one commit per batch with its `code-unchanged` line, `remap-citations` over the batch, and the D1 checks once at the end. Before it, the bare citations that name files in the batch are rooted or pinned (question 5).
 2. **Session 2**: T2 and T3, core tests and renderer src, the renderer batches checked by the dist md5 as well.
 3. **Session 3**: T4, T5 and T6, the closing sweep across all three repositories, and the CI comment commits.
-4. **Session 4**: phase 2, M1 to M6 (and M7 if elected), one commit per item.
+4. **Session 4**: phase 2, M1 to M6, one commit per item.
 5. **Session 5**: phase 3 core, R1 to R7 and whatever R8 to R10 the maintainer elects.
-6. **Session 6**: phase 3 renderer, V1 to V5, then V6 and V7 as the session allows.
+6. **Session 6**: M7, `#[\Override]` at its 461 sites, as its own commit (re-sized from phase 2, see the corrections below).
+7. **Session 7**: phase 3 renderer, V1 to V5, then V6 and V7 as the session allows.
 
 ## Open questions
 
 1. Do `v5` references stay where they name the behaviour the code mirrors? Recommendation: yes. A reference stays when it is the reason (a reader would otherwise "fix" a deliberate v5 behaviour) and goes when it is a citation or a version stamp.
-2. Are test names in scope? Recommendation: no. `it()` names are output, and 134 playground names carry an ADR number; they change when the test changes.
+2. Are test names in scope? Recommendation: no. `it()` names are output, and 129 playground names carry an ADR number; they change when the test changes.
 3. Is the playground's framework-default config and routes commentary in scope (913 lines)? Recommendation: no. It matches the Laravel skeleton, which keeps upgrades a diff against upstream.
 4. CI workflow comments: one hand-reviewed commit per repository at the end of the trim? Recommendation: yes; YAML is outside the tool.
 5. Bare citations (555 bare file names, 689 bare `:line` continuations): root or pin the ones naming core files before the trim moves their lines? Recommendation: yes, per batch, for the files the batch touches.
@@ -140,10 +141,21 @@ The maintainer elected all ten recommendations as written. What that settles for
 3. The playground's framework-default config and routes comments are outside the trim.
 4. CI workflow comments are trimmed in one hand-reviewed commit per repository, at the end of T6.
 5. Each trim batch first roots or pins the bare citations that name the files it touches.
-6. M7, `#[\Override]`, is elected as its own commit after M1 to M6.
+6. M7, `#[\Override]`, is elected as its own commit after M1 to M6. Measured at 461 sites, it is re-sized to a session of its own after session 5 (see the corrections below).
 7. R8 is elected in part: `prepareForSerialization`, `filtersProps` with `filterWire`, `recordActionsProps` and `toolbarActionsProps`. The other R8 helpers, R9 (`serializeQuery`) and R10 (`evaluate`) stay refused for now.
 8. `ResolvesSelection` declares the three `Table` methods it calls as abstract private methods, in session 5 with the core refactors.
 9. Rector is not installed; M1 and M7 are done by hand under ADR-0151.
 10. The shared reverting-sortable composable is elected as its own slice after V7.
 
 Session 1 is T1, as the order above sets it.
+
+## Corrections (2026-10-30)
+
+An audit of this record against source, before the trim started, refuted six of its numbers. Each is corrected in place above; this list says what changed and how it was measured.
+
+- **Depth.** The metric is brace nesting: a code line counts when five or more `{` are open before its first token (the class body is depth 1 and a method body depth 2, so depth 5 is three levels of nesting inside a method; comments and blank lines do not count). By it, src has 583 such lines, 117 of them in `Page.php`, and `Page::actionScope` has 27, the most of any method (`Table::resolveProps` is next with 23). The survey's "19 lines" and its totals reproduce by no method; the other candidate, a line indented 20 spaces or more, gives 780 lines and 99 in `Page.php`, but it counts array and chain continuations as nesting and ranks `actionScope` fifth, so it is not used.
+- **Test names.** 129 playground `it()` names carry an ADR number, not 134.
+- **M2** is five classes: `src/Uploads/Rules/SignedUpload.php` is the fifth.
+- **M3** is 12 sites by a token scan, not 6, listed by form in the table.
+- **M7** is 461 sites by reflection, not 100 to 200, so it is larger than L and moves from session 4 to a session of its own after session 5.
+- **Foreign commit tokens.** The DocsGuard commit test keys 75 tokens of other repositories (26 renderer, 15 playground, 2 playground pull request heads, 17 Filament, 1 Filament panels, 13 bundle fingerprints, 1 unverified); of the 41 stale sibling tokens the replacing commit names, 40 were replaced (39 by subject and author date, one by a pull request head) and one, a deleted branch head, is listed as unverified.
