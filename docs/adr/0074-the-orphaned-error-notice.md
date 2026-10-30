@@ -43,7 +43,7 @@ The label it would invent names the one thing the situation guarantees is off sc
 
 **D5: The chrome is one node-owned translatable string, emitted unconditionally.**
 
-`oriel::forms.orphan_errors`, resolved through `chrome()` in `Form::resolveProps()` exactly as `Wizard.php:206` does. This is the record's ONLY wire movement, and it is unconditional for a reason rather than by convention: the form cannot know at serialization time whether the response it is about to send will carry an unplaceable key. Eight fixtures carrying a form node gained the member; the renderer keeps the English copy as a tolerance fallback (ADR-0014).
+`oriel::forms.orphan_errors`, resolved through `chrome()` in `Form::resolveProps()` exactly as `src/Schema/Components/Wizard.php:206@4232591cd4` does. This is the record's ONLY wire movement, and it is unconditional for a reason rather than by convention: the form cannot know at serialization time whether the response it is about to send will carry an unplaceable key. Eight fixtures carrying a form node gained the member; the renderer keeps the English copy as a tolerance fallback (ADR-0014).
 
 **D6: `role="alert"`, placed beside the submit.**
 
