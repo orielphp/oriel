@@ -124,9 +124,9 @@ it('emits non-default action props', function () {
     ]);
 });
 
-// hiddenLabel() is a shared HasLabel setter, but an action's button is drawn from its label and
-// Action has no icon() to fall back on, so suppressing the label would leave an invisible control.
-// Refused rather than silently accepted; the field-side behaviour is in FieldsTest.php.
+// hiddenLabel() is a shared HasLabel setter. An action refuses it and names icon() with
+// iconButton() instead, the icon-only form that keeps the label as the accessible name; the
+// field-side behaviour is in FieldsTest.php.
 it('rejects hiddenLabel on an action, since it would render an invisible button', function () {
     Action::make('Save')->hiddenLabel();
 })->throws(InvalidArgumentException::class, 'icon');
