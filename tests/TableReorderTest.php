@@ -352,8 +352,8 @@ it('reorders correctly under an active SEARCH, exactly as under a filter', funct
 });
 
 // reorderRecordsTriggerAction() takes v5's name and v5's closure arguments, but returns a
-// `ReorderTrigger` carrier rather than v5's `Action`, because the toggle is chrome rather
-// than an action node and Oriel's Action has no icon surface.
+// `ReorderTrigger` carrier rather than v5's `Action`, because the toggle is chrome carrying
+// `aria-pressed`, which an action node would lose.
 
 it('draws v5s own icon pair per state, which Oriel did not swap at all before', function () {
     // Nothing is emitted, because the renderer owns the default pair. The pin is that an untouched

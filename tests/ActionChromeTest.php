@@ -122,7 +122,8 @@ it('ships the replicate preset as a label, a key and a verb, leaving the copy to
         // carries none, which is canonical form rather than an omission.
         ->and($props)->not->toHaveKey('method')
         ->and($props['action'])->toBe('/projects/{key}/replicate')
-        // No icon: Action has no icon surface to give one.
+        // No icon: the preset sets none. v5's sets only tableIcon() and groupedIcon(),
+        // which Oriel does not carry.
         ->and($props)->not->toHaveKey('icon')
         // No confirmation by default, matching v5, which opens no dialog for a
         // copy the way it does for a delete.

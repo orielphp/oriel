@@ -103,7 +103,7 @@ trait RendersHtmlState
         return $this;
     }
 
-    /** Whether this value renders as rich content, v5's name: html() or markdown(). */
+    /** Whether this value renders as rich content: html() or markdown(). */
     public function isHtml(): bool
     {
         return (bool) $this->evaluate($this->isHtml) || $this->isMarkdown();

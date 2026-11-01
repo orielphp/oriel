@@ -48,7 +48,7 @@ final class MarkdownEditor extends TextField
         return 'markdown-editor';
     }
 
-    /** v5's name and default. A CSS length, since the surface is not a bare textarea. */
+    /** A CSS length, since the surface is not a bare textarea. */
     public function minHeight(string|Closure $height): static
     {
         return $this->propUnlessResolved('minHeight', $height, '11.25rem');
