@@ -194,7 +194,7 @@ NO FIXTURE MOVED, and that was predicted rather than discovered: a rule contribu
 
 The playground demonstrates the point by SUBTRACTION, which is the shape to expect as the schema learns to declare more. `app/Http/Requests/ContactFormRequest.php` used to carry an `'email'` key restating `required` and `max:120` to reach the format rule, under a comment reading "An address FORMAT is Laravel's rule, not a declaration a text input can carry" (oriel-playground `9633088`). The whole key is gone, `app/Pages/OrielFormPage.php` now says `->email()` where it said `->inputType('email')`, and the request's own comment records what moved and why (`ContactFormRequest.php:19-23`).
 
-The mutation check: dropping the paired rule from `TextInput::email()` turns the playground's malformed-address submission green on the session-error path (`../oriel-playground/tests/Feature/OrielFormTest.php:300-306`), and it ALSO reddens the pre-existing precognitive test at `../oriel-playground/tests/Feature/OrielFormTest.php:179-193`, which independently confirms the composed rule reaches the live Precognition path and not only the session-error path.
+The mutation check: dropping the paired rule from `TextInput::email()` turns the playground's malformed-address submission green on the session-error path (`../oriel-playground/tests/Feature/OrielFormTest.php:292-299`), and it ALSO reddens the pre-existing precognitive test at `../oriel-playground/tests/Feature/OrielFormTest.php:176-190`, which independently confirms the composed rule reaches the live Precognition path and not only the session-error path.
 
 ## References
 

@@ -149,6 +149,8 @@ The maintainer elected all ten recommendations as written. What that settles for
 
 Session 1 is T1, as the order above sets it.
 
+Extended 2026-10-30: the maintainer elected the playground's starter-kit comments in app, resources/js and database into T5's scope (playground c98062a); point 3 still keeps the framework-default config and routes commentary out.
+
 ## Corrections (2026-10-30)
 
 An audit of this record against source, before the trim started, refuted six of its numbers. Each is corrected in place above; this list says what changed and how it was measured.
