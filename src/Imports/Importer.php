@@ -182,7 +182,7 @@ abstract class Importer
 
         $query = $model::query();
 
-        GroupedScope::run($query, static fn (Builder $scope): Builder => static::modifyQuery($scope));
+        GroupedScope::run($query, static::modifyQuery(...));
 
         return $query->whereKey($this->data[$header])->first();
     }

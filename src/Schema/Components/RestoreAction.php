@@ -27,6 +27,6 @@ class RestoreAction extends Action
             ->color('gray')
             ->requiresConfirmation()
             // Only a trashed record, asked per row and against a record page's own.
-            ->visible(static fn (mixed $record): bool => SoftDeleteState::isTrashed($record));
+            ->visible(SoftDeleteState::isTrashed(...));
     }
 }
