@@ -690,7 +690,7 @@ abstract class Resource
             throw new LogicException(sprintf('%s is nested under %s and names the parent relationship "%s", which %s does not define.', static::class, static::getParentResource(), $relationship, $parentModel));
         }
 
-        $held = (new $parentModel)->{$relationship}();
+        $held = new $parentModel()->{$relationship}();
 
         if (! $held instanceof HasOneOrMany || $held->getForeignKeyName() !== self::inverseRelation()->getForeignKeyName()) {
             throw new LogicException(sprintf('%s creates through %s::%s(), which must be a HasMany or MorphMany whose foreign key is the inverse relationship\'s "%s", so a record cannot be created under another parent.', static::class, $parentModel, $relationship, self::inverseRelation()->getForeignKeyName()));

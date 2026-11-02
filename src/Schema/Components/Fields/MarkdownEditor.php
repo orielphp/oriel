@@ -88,7 +88,7 @@ final class MarkdownEditor extends TextField
         $markdown = $request->input('markdown');
 
         return is_string($markdown)
-            ? (new MarkdownRenderer)->render($markdown)
+            ? new MarkdownRenderer()->render($markdown)
             : '';
     }
 

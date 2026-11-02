@@ -58,7 +58,7 @@ final class PolicyCheck
         $user = auth()->user();
         $gate = Gate::forUser($user);
 
-        $result = (new ReflectionMethod($gate, 'callBeforeCallbacks'))->invoke($gate, $user, $ability, [$subject]);
+        $result = new ReflectionMethod($gate, 'callBeforeCallbacks')->invoke($gate, $user, $ability, [$subject]);
 
         match (true) {
             $result === false => throw new AuthorizationException,

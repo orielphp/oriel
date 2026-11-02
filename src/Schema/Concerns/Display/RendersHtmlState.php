@@ -135,13 +135,13 @@ trait RendersHtmlState
         };
 
         if ($this->isMarkdown()) {
-            $markup = (new MarkdownRenderer)->render($markup);
+            $markup = new MarkdownRenderer()->render($markup);
         }
 
         $injections = $this->displayInjections($value, $record);
         $callback = $this->getFileAttachmentUrlUsing;
 
-        $rendered = (new RichContentRenderer)
+        $rendered = new RichContentRenderer()
             // Lazy: a map that reads relations costs nothing on a row whose content has no tag.
             ->mergeTags($this->mergeTags === null ? [] : fn (): array => $this->mergeTagValues($injections))
             ->getFileAttachmentUrlUsing($callback === null ? null : fn (string $file): mixed => $this->evaluate($callback, [...$injections, 'file' => $file]))

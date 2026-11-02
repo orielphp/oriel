@@ -91,7 +91,7 @@ final readonly class MarkdownRenderer
      */
     private function allowList(): HtmlSanitizerConfig
     {
-        return (new HtmlSanitizerConfig)
+        return new HtmlSanitizerConfig()
             ->allowSafeElements()
             ->allowLinkSchemes(['http', 'https', 'mailto'])
             ->allowRelativeLinks()

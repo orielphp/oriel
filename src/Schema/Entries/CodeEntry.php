@@ -169,7 +169,7 @@ final class CodeEntry extends Entry
         $grammar = $this->resolveGrammar();
 
         try {
-            return (string) (new Phiki)->codeToHtml($code, $grammar, [
+            return (string) new Phiki()->codeToHtml($code, $grammar, [
                 'light' => $this->resolveTheme($this->lightTheme, Theme::GithubLight, 'lightTheme'),
                 'dark' => $this->resolveTheme($this->darkTheme, Theme::GithubDarkHighContrast, 'darkTheme'),
             ]);
