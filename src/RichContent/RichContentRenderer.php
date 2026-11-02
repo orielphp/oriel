@@ -401,7 +401,7 @@ final readonly class RichContentRenderer
      */
     private function allowList(): HtmlSanitizerConfig
     {
-        return (new HtmlSanitizerConfig)
+        return new HtmlSanitizerConfig()
             ->withMaxInputLength(self::MAX_INPUT_LENGTH)
             ->allowSafeElements()
             // Symfony's safe set allows both; the toolbar writes neither, and a browser prefers

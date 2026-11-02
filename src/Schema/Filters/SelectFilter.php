@@ -352,7 +352,7 @@ final class SelectFilter extends BaseFilter
             return [];
         }
 
-        return [$this->prefixedIndicator($state, $this->isMultiple() ? (new Collection($labels))->join(', ', ' & ') : $labels[0])];
+        return [$this->prefixedIndicator($state, $this->isMultiple() ? new Collection($labels)->join(', ', ' & ') : $labels[0])];
     }
 
     /**

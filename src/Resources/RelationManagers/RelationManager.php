@@ -303,7 +303,7 @@ abstract class RelationManager
 
         // A field that saves through its own relation is saved only when form() declares it too.
         $related = is_string($resource) && is_subclass_of($resource, Resource::class)
-            ? (new ($resource::getModel()))->{$manager::getRelationshipName()}()->getRelated()::class
+            ? new ($resource::getModel())()->{$manager::getRelationshipName()}()->getRelated()::class
             : null;
 
         foreach ($related === null ? [] : $fields as $field) {

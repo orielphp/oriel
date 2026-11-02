@@ -20,7 +20,7 @@ final class PurposeEncrypter
         $derive = static fn (string $key): string => substr(hash_hmac('sha256', $purpose, $key, true), 0, strlen($key));
         $cipher = config('app.cipher');
 
-        return (new Encrypter($derive($application->getKey()), is_string($cipher) ? $cipher : 'aes-256-cbc'))
+        return new Encrypter($derive($application->getKey()), is_string($cipher) ? $cipher : 'aes-256-cbc')
             ->previousKeys(array_map($derive, $application->getPreviousKeys()));
     }
 }

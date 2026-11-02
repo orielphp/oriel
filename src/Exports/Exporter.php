@@ -141,7 +141,7 @@ abstract class Exporter
     public function getJobMiddleware(): array
     {
         return [
-            (new WithoutOverlapping("export{$this->export->id}"))->expireAfter(600),
+            new WithoutOverlapping("export{$this->export->id}")->expireAfter(600),
         ];
     }
 

@@ -518,7 +518,7 @@ final class RichEditor extends TextField
     {
         $callback = $this->getFileAttachmentUrlUsing;
 
-        return (new RichContentRenderer)
+        return new RichContentRenderer()
             ->getFileAttachmentUrlUsing($callback === null ? null : fn (string $file): mixed => $this->evaluate($callback, ['file' => $file]))
             ->resolveFileAttachmentUrls($html);
     }
