@@ -1106,8 +1106,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         [$callback, $owner] = $resolved;
         $owner = is_string($owner) ? $owner : 'A per-state callback';
 
-        $copy = clone $this;
-        $copy->modifiedWhenResolvedUsing = null;
+        $copy = clone ($this, ['modifiedWhenResolvedUsing' => null]);
 
         $result = $copy->evaluate($callback, ['select' => $copy]);
         $modified = $result instanceof self ? $result : $copy;
