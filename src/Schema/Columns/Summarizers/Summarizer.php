@@ -182,7 +182,7 @@ class Summarizer
      */
     public function reduce(array $values): mixed
     {
-        return $values[0] ?? null;
+        return array_first($values);
     }
 
     /**
