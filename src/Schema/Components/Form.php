@@ -730,13 +730,10 @@ final class Form extends Component
     /** The select a create-option request names, among those the page draws enabled; null 404s. */
     public function findCreateOptionSelect(string $name): ?Select
     {
-        foreach ($this->answerableSelectsIn($this->componentChildren()) as $select) {
-            if ($select->getName() === $name && $select->createsOptionsThroughRoute()) {
-                return $select;
-            }
-        }
-
-        return null;
+        return array_find(
+            $this->answerableSelectsIn($this->componentChildren()),
+            static fn (Select $select): bool => $select->getName() === $name && $select->createsOptionsThroughRoute(),
+        );
     }
 
     /** Null makes the route 404. */
@@ -1248,24 +1245,18 @@ final class Form extends Component
             return null;
         }
 
-        foreach ($owner->reactiveComponents() as $descendant) {
-            if ($descendant instanceof Field && $descendant->propValue('name') === $item['rest']) {
-                return $descendant;
-            }
-        }
-
-        return null;
+        return array_find(
+            $owner->reactiveComponents(),
+            static fn (Component $descendant): bool => $descendant instanceof Field && $descendant->propValue('name') === $item['rest'],
+        );
     }
 
     private function fieldNamed(string $name): ?Field
     {
-        foreach ($this->reactiveComponents() as $component) {
-            if ($component instanceof Field && $component->propValue('name') === $name) {
-                return $component;
-            }
-        }
-
-        return null;
+        return array_find(
+            $this->reactiveComponents(),
+            static fn (Component $component): bool => $component instanceof Field && $component->propValue('name') === $name,
+        );
     }
 
     protected function type(): string

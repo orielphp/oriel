@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Concerns\Display\ResolvesDisplayState;
 use Oriel\Oriel\Schema\Support\RelationPath;
 
@@ -149,12 +150,6 @@ trait ResolvesRecordPaths
     /** Per column, so a declared path and an inferred one can coexist. */
     private function columnDeclaresJsonPath(string $key): bool
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column->jsonPath && in_array($key, $column->jsonPathTargets(), true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->flatColumns, static fn (Column $column): bool => $column->jsonPath && in_array($key, $column->jsonPathTargets(), true));
     }
 }

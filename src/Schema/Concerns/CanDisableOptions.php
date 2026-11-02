@@ -35,24 +35,12 @@ trait CanDisableOptions
 
     public function hasDisabledOptions(): bool
     {
-        foreach ($this->isOptionDisabled as $condition) {
-            if ($condition !== false && $condition !== null) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->isOptionDisabled, static fn (bool|Closure|null $condition): bool => $condition !== false && $condition !== null);
     }
 
     public function hasDynamicDisabledOptions(): bool
     {
-        foreach ($this->isOptionDisabled as $condition) {
-            if ($condition instanceof Closure) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->isOptionDisabled, static fn (bool|Closure|null $condition): bool => $condition instanceof Closure);
     }
 
     /**
@@ -60,13 +48,10 @@ trait CanDisableOptions
      */
     public function isOptionDisabled(mixed $value, mixed $label, array $injections = []): bool
     {
-        foreach ($this->isOptionDisabled as $condition) {
-            if ((bool) $this->evaluate($condition, ['value' => $value, 'label' => $label, ...$injections])) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $this->isOptionDisabled,
+            fn (bool|Closure|null $condition): bool => (bool) $this->evaluate($condition, ['value' => $value, 'label' => $label, ...$injections]),
+        );
     }
 
     /**

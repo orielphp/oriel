@@ -78,13 +78,7 @@ trait InteractsWithToolbarButtons
 
     public function hasToolbarButton(string $button): bool
     {
-        foreach ($this->resolveToolbarButtons() as $group) {
-            if (in_array($button, $group, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->resolveToolbarButtons(), static fn (array $group): bool => in_array($button, $group, true));
     }
 
     /**

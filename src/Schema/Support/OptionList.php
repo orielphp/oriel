@@ -77,13 +77,10 @@ final class OptionList
             return false;
         }
 
-        foreach ($options as $option) {
-            if (! is_array($option) || ! array_key_exists('value', $option) || ! array_key_exists('label', $option)) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all(
+            $options,
+            static fn (mixed $option): bool => is_array($option) && array_key_exists('value', $option) && array_key_exists('label', $option),
+        );
     }
 
     /**
@@ -99,12 +96,6 @@ final class OptionList
             return false;
         }
 
-        foreach ($options as $option) {
-            if (! is_scalar($option)) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($options, static fn (mixed $option): bool => is_scalar($option));
     }
 }

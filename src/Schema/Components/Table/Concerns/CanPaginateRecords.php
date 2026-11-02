@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
@@ -237,13 +238,7 @@ trait CanPaginateRecords
             }
         }
 
-        foreach ($this->groups as $group) {
-            if ($this->isPath($group->getColumn())) {
-                return $group->getColumn();
-            }
-        }
-
-        return null;
+        return array_find($this->groups, fn (Group $group): bool => $this->isPath($group->getColumn()))?->getColumn();
     }
 
     // The page and page-size clamps live on Table, beside serializeQuery(): they are part of the

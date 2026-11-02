@@ -700,13 +700,7 @@ final class Countries
         $unique = array_unique(array_values(self::DIAL_CODES));
         usort($unique, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
 
-        foreach ($unique as $dialCode) {
-            if (str_starts_with($e164, $dialCode)) {
-                return $dialCode;
-            }
-        }
-
-        return null;
+        return array_find($unique, static fn (string $dialCode): bool => str_starts_with($e164, $dialCode));
     }
 
     /**

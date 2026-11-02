@@ -48,13 +48,7 @@ trait HasSummaries
 
     private function hasSummarizedColumn(): bool
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column->hasSummarizers()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->flatColumns, static fn (Column $column): bool => $column->hasSummarizers());
     }
 
     /**

@@ -747,13 +747,10 @@ final class SelectColumn extends Column implements Editable
             return $label === null ? null : ['value' => $value, 'label' => $label];
         }
 
-        foreach ($this->optionPairs($record) as $pair) {
-            if (is_scalar($pair['value']) && is_scalar($value) && (string) $pair['value'] === (string) $value) {
-                return $pair;
-            }
-        }
-
-        return null;
+        return array_find(
+            $this->optionPairs($record),
+            static fn (array $pair): bool => is_scalar($pair['value']) && is_scalar($value) && (string) $pair['value'] === (string) $value,
+        );
     }
 
     /**
