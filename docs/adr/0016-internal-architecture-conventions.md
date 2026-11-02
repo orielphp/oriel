@@ -260,7 +260,7 @@ Two members of the ninth election land in this record because both are internal 
 
 **`Table\Group` is excluded on v5's own factoring rather than on the cost of reconciling it**, which corrects the verdict's clause that its non Closure signature would be "reconciled (three lines)". v5's `Tables\Grouping\Group` does not use the shared trait either, it declares its own `protected bool $isCollapsible` with a plain bool setter and a getter that never evaluates. Oriel's Group mirrors that one for one already, so widening it to accept a Closure would have moved past v5 for no consumer.
 
-**`Columns\Layout\Component` is excluded for a harder reason: by ADR-0034 L2 it is its own hierarchy extending nothing, so it cannot reach `propUnlessResolved()` at all.** A citation correction goes with it: the election cited "src/Schema/Component.php:664@620a24e777" for this, which is the base src/Schema/Component.php:665, src/Schema/Columns/Layout/Component.php is only 233 lines. The exclusion holds more firmly than the citation suggested.
+**`Columns\Layout\Component` is excluded for a harder reason: by ADR-0034 L2 it is its own hierarchy extending nothing, so it cannot reach `propUnlessResolved()` at all.** A citation correction goes with it: the election cited "src/Schema/Component.php:664@620a24e777" for this, which is the base src/Schema/Component.php:660, src/Schema/Columns/Layout/Component.php is only 233 lines. The exclusion holds more firmly than the citation suggested.
 
 **A second citation correction:** the election cited Table/Group.php:158 for the raw bool getter. It is at src/Schema/Components/Table/Group.php:156@620a24e777.
 

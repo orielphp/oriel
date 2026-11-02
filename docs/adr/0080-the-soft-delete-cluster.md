@@ -42,7 +42,7 @@ Two alternatives were weighed. A single `_trashed` boolean with the renderer hid
 
 ### D1a: The identity is the existing `key()`, not a new `name()`
 
-The maintainer first elected a new `name()` on `Action`, matching v5, which names every action. Then `Component::key(string)` was found to exist already (`src/Schema/Component.php:178-186`), validated non-empty "per the protocol schema", and already serialized to `node['key']` (`:725`). The choice was re-put rather than executed silently, and narrowed: the presets stamp the existing key, so there is no new public API, no new wire field and no protocol change. `key` gains a second job beyond Vue list reconciliation, which its docblock now says.
+The maintainer first elected a new `name()` on `Action`, matching v5, which names every action. Then `Component::key(string)` was found to exist already (`src/Schema/Component.php:179-187`), validated non-empty "per the protocol schema", and already serialized to `node['key']` (`:725`). The choice was re-put rather than executed silently, and narrowed: the presets stamp the existing key, so there is no new public API, no new wire field and no protocol change. `key` gains a second job beyond Vue list reconciliation, which its docblock now says.
 
 Two guards ship with it, both at `pushRecordActions()`, the single insertion path: an action that varies by record must carry a key, and two row actions cannot share one within a table. A key stays optional everywhere else.
 
