@@ -474,7 +474,7 @@ class ImportColumn
     {
         $values = array_map(static fn (BackedEnum $case): int|string => $case->value, $enum::cases());
 
-        if (! is_int($values[0] ?? null)) {
+        if (! is_int(array_first($values))) {
             return [Rule::enum($enum)];
         }
 

@@ -258,7 +258,7 @@ trait HasQuery
             }
         }
 
-        $primary = $this->defaultSortExpressions[0] ?? null;
+        $primary = array_first($this->defaultSortExpressions);
 
         if (count($this->defaultSortExpressions) > 1 || ($primary !== null && ! $primary->isPlainColumnReference())) {
             return 'declares a defaultSort() beyond one plain column: the closure receives one sort column and one direction, so a tiebreaker or an expression would never reach it';

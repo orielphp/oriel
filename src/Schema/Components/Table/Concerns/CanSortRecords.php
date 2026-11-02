@@ -227,7 +227,7 @@ trait CanSortRecords
      */
     private function defaultSortState(): ?array
     {
-        $primary = $this->defaultSortExpressions[0] ?? null;
+        $primary = array_first($this->defaultSortExpressions);
 
         return $primary === null
             ? null
@@ -263,7 +263,7 @@ trait CanSortRecords
             $primaryKey = $requested['column'];
             $order = $this->columnSortExpressions($primaryKey, $requested['direction']);
         } else {
-            $primary = $this->defaultSortExpressions[0] ?? null;
+            $primary = array_first($this->defaultSortExpressions);
 
             if ($primary === null) {
                 return [];
