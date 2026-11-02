@@ -14,7 +14,7 @@ All 52 built on 2026-10-19 (ADR-0145 records the build, its deviations and the m
 2. SchemaAssertions accept a Component, Envelope or Page (adv#3): every page test repeats `envelope()->toArray()['schema']`. XS. src/Testing/SchemaAssertions.php:83
 3. Add `assertSchemaComponentStateSet()`, a Closure form, and v5's `assertEquals` (adv#4): Set uses assertSame while NotSet uses assertNotEquals, so both can fail at once. S. src/Testing/SchemaAssertions.php:136, :171; v5/schemas/src/Testing/TestsSchemas.php:191, :206
 4. `OrielImports::tableRoutes()` / `OrielExports::tableRoutes()` returning a group like PageRoutes (adv#7): three hand registered import routes can carry different middleware. S. docs/advanced/imports.mdx:250; src/Routing/PageRoutes.php:19
-5. Validate a custom `nodeType()` in `instantiate()` (adv#8): the docblock promises unconstructable invalid states but it throws only at serialization. XS. src/Schema/CustomComponent.php:13, src/Schema/Component.php:260
+5. Validate a custom `nodeType()` in `instantiate()` (adv#8): the docblock promises unconstructable invalid states but it throws only at serialization. XS. src/Schema/CustomComponent.php:13, src/Schema/Component.php:261
 6. Relation manager `routes(except:)` accepts `store` and `update`, and asks for each request only when bound (res#2): attach only managers name dummy requests. S. src/Resources/RelationManagers/RelationManager.php:78, :1005; pg/app/Resources/RelationManagers/CollaboratorsRelationManager.php:16
 7. A `{key}` route helper plus `Resource::deleteAction()/restoreAction()/forceDeleteAction()` and the missing `RelationManager::deleteAction()` (res#3, an#7, tfa#8): docs teach a `__KEY__` str_replace or a hard coded path. S. src/Resources/Resource.php:408; docs/resources/authorization-and-tenancy.mdx:140; src/Resources/RelationManagers/RelationManager.php:1199
 8. Default a resource table's source to `getModel()::query()` when table() sets none (res#6): the model is declared twice in every resource. S. src/Resources/Resource.php:152@a8324782; src/Schema/Components/Table.php:1513
@@ -40,7 +40,7 @@ All 52 built on 2026-10-19 (ADR-0145 records the build, its deviations and the m
 28. Grouping: strings in `groups()`, a direction in `defaultGroup()`, the pair check at serialization (tc#5): v5 shape; strings hit an engine Error today. S. src/Schema/Components/Table/Concerns/CanGroupRecords.php:46, :72, :266
 29. ImageColumn `disk()`, `visibility()`, `defaultImageUrl()` (tc#7): FileUpload already speaks them. S. src/Schema/Concerns/Display/HasImageDisplay.php; v5/tables/src/Columns/ImageColumn.php:63
 30. A `VerticalAlignment` enum (tc#9): the only v5 support enum Oriel lacks. XS. src/Schema/Enums/; src/Schema/Columns/Column.php:474@a8324782
-31. `completeEdit()` returns the `{cell}` body (tc#12): each controller rebuilds the wire contract. XS. src/Schema/Components/Table/Concerns/HasEditableColumns.php:160; docs/tables/columns/editable.mdx:421
+31. `completeEdit()` returns the `{cell}` body (tc#12): each controller rebuilds the wire contract. XS. src/Schema/Components/Table/Concerns/HasEditableColumns.php:142; docs/tables/columns/editable.mdx:421
 32. `searchDebounce()` accepts v5's duration string (tc#15): pollingInterval() on the same table does. XS. src/Schema/Components/Table/Concerns/CanSearchRecords.php:48; v5/tables/src/Table/Concerns/CanSearchRecords.php:70
 33. `money()` takes a per row currency Closure (tc#16): v5 does; the workaround loses money()'s null handling. S. src/Schema/Concerns/Display/FormatsNumericState.php:40; v5/tables/src/Columns/Concerns/CanFormatState.php:221
 34. `Table::selectedQuery(Request)` (tfa#2): ADR-0050:49 waited for a second consumer; pg NotificationReadController and Table::export() are two. S. pg/app/Http/Controllers/NotificationReadController.php:33; src/Schema/Components/Table.php:872
@@ -108,8 +108,8 @@ Recommend A.
 
 **D6. Default flips** (ld#4, ff#9, ld#18, tc#4). BREAKING output only.
 * Tab and Step lay out one column and inherit a new `Tabs::columns()`/`Wizard::columns()` (v5). Breaks two column tabs; add `->columns(2)` per container. src/Schema/Components/Tabs/Tab.php:133; v5/schemas/src/Components/Tabs/Tab.php:71; ADR-0032:23 misread v5.
-* `Country::make()` searchable by default; ADR-0076:75's ground is fixed (src/Schema/Component.php:1128). Restore with `searchable(false)`.
-* Derived page title strips the `Page` suffix (src/Page.php:1397). Pin with `$title`.
+* `Country::make()` searchable by default; ADR-0076:75's ground is fixed (src/Schema/Component.php:1111). Restore with `searchable(false)`.
+* Derived page title strips the `Page` suffix (src/Page.php:1387). Pin with `$title`.
 * IconColumn boolean draws nothing for null instead of a red "No" (src/Schema/Concerns/Display/HasIconDisplay.php:138; v5 IconColumn.php:182).
 A. Flip all four. B. Flip the last three, keep two column tabs. C. None.
 Recommend A (v5 is the tiebreaker; the null case is an accessibility fix).
@@ -126,7 +126,7 @@ Recommend A. Amends ADR-0073, ADR-0066:86, ADR-0042:62, ADR-0076:55. Evidence: s
 A. Presets switch to `hidden()/visible()` reading `$record` (asked per row since ADR-0118, lent the page record in a header); `*ForRecord` become deprecated aliases. v5 shape.
 B. Keep `*ForRecord`, ask them against the page record on record pages. Smaller, keeps two pairs.
 C. Keep the refusal.
-Recommend A. Amends ADR-0080 D1, ADR-0123 I12. Evidence: src/Schema/Components/DeleteAction.php:29; src/Resources/Pages/InteractsWithHeader.php:121@729714a8; src/Schema/Component.php:474; v5/actions/src/DeleteAction.php:43.
+Recommend A. Amends ADR-0080 D1, ADR-0123 I12. Evidence: src/Schema/Components/DeleteAction.php:29@1cf91e6f; src/Resources/Pages/InteractsWithHeader.php:121@729714a8; src/Schema/Component.php:469; v5/actions/src/DeleteAction.php:43.
 **Elected 2026-10-19: A. Built 2026-10-19, see ADR-0145.**
 
 ### Round 2
@@ -149,7 +149,7 @@ Recommend A. Amends ADR-0080 D1a. src/Schema/Components/Table/Concerns/HasRecord
 
 **D12. validateSave() returns validated values** (fs#5). Today raw input for every writable field, rule or not.
 A. BREAKING: intersect with `validated()`; a field without a rule stops being written. B. Additive `validatedSave()`. C. Keep.
-Recommend A (an unvalidated field is force filled today). src/Schema/Components/Form/Concerns/CanSaveWithoutNavigating.php:131.
+Recommend A (an unvalidated field is force filled today). src/Schema/Components/Form/Concerns/CanSaveWithoutNavigating.php:132.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D13. Composing request refuses its own attributes()/messages()** (fs#6). BREAKING; migration renames to `ownAttributes()/ownMessages()`.
@@ -225,7 +225,7 @@ Recommend A.
 **D33. Action icon, iconPosition, iconButton, tooltip, size** (an#3, L). A. Build, ActionGroup trigger included; an icon button keeps its label as the name. B. Defer. Recommend A. src/Schema/Components/Action.php:308.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
-**D34. Repeater and Builder item action customisers** (fs#12, M). A. `deleteAction()/cloneAction()/addAction()` in selectAction()'s bounded shape. B. Keep refused. Recommend A. Amends ADR-0062 D4. src/Schema/Components/Fields/ModalTableSelect.php:150.
+**D34. Repeater and Builder item action customisers** (fs#12, M). A. `deleteAction()/cloneAction()/addAction()` in selectAction()'s bounded shape. B. Keep refused. Recommend A. Amends ADR-0062 D4. src/Schema/Components/Fields/ModalTableSelect.php:151.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
 **D35. Repeater inside a Builder block** (fs#14, L). A. One nesting level. B. Keep refused. Recommend B until a consumer asks (cost recorded at ADR-0043:92).
@@ -246,7 +246,7 @@ Recommend A.
 **D40. disableOptionWhen() on the four option fields** (ff#19, M). A. One concern, disabled values subtracted from the in: whitelist (ADR-0091:40, ADR-0061:210). B. Defer. Recommend A.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
-**D41. Rescue whenVisible() regions** (adv#5, M). A. A Rescuable OptionalProp subclass plus renderer error and retry. B. Keep the documented split. Recommend A. src/Page.php:1240; vendor/inertiajs/inertia-laravel/src/OptionalProp.php:5; ADR-0070:108.
+**D41. Rescue whenVisible() regions** (adv#5, M). A. A Rescuable OptionalProp subclass plus renderer error and retry. B. Keep the documented split. Recommend A. src/Page.php:1230; vendor/inertiajs/inertia-laravel/src/OptionalProp.php:5; ADR-0070:108.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
 **D42. Per row disabled() on editable columns** (tc#0, M). A. A record asking closure resolves per cell and in validateEdit(). B. Keep column wide. Recommend A (IsEditable's v5 claim is false). src/Schema/Columns/Concerns/IsEditable.php:92; v5/tables/src/Concerns/HasColumns.php:59.
