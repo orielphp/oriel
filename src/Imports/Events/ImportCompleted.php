@@ -7,7 +7,7 @@ namespace Oriel\Oriel\Imports\Events;
 use Illuminate\Foundation\Events\Dispatchable;
 use Oriel\Oriel\Imports\Models\Import;
 
-final class ImportCompleted
+final readonly class ImportCompleted
 {
     use Dispatchable;
 
@@ -16,9 +16,9 @@ final class ImportCompleted
      * @param  array<string, mixed>  $options
      */
     public function __construct(
-        private readonly Import $import,
-        private readonly array $columnMap,
-        private readonly array $options,
+        private Import $import,
+        private array $columnMap,
+        private array $options,
     ) {}
 
     public function getImport(): Import

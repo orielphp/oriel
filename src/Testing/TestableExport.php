@@ -10,10 +10,10 @@ use Oriel\Oriel\Exports\Exporter;
 use Oriel\Oriel\Exports\Models\Export;
 
 /** One record through the exporter, formatted as a file row. */
-final class TestableExport
+final readonly class TestableExport
 {
     public function __construct(
-        private readonly Exporter $exporter,
+        private Exporter $exporter,
     ) {}
 
     /**

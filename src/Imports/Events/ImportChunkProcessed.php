@@ -7,7 +7,7 @@ namespace Oriel\Oriel\Imports\Events;
 use Illuminate\Foundation\Events\Dispatchable;
 use Oriel\Oriel\Imports\Models\Import;
 
-final class ImportChunkProcessed
+final readonly class ImportChunkProcessed
 {
     use Dispatchable;
 
@@ -16,11 +16,11 @@ final class ImportChunkProcessed
      * @param  array<string, mixed>  $options
      */
     public function __construct(
-        private readonly Import $import,
-        private readonly array $columnMap,
-        private readonly array $options,
-        private readonly int $processedRows,
-        private readonly int $successfulRows,
+        private Import $import,
+        private array $columnMap,
+        private array $options,
+        private int $processedRows,
+        private int $successfulRows,
     ) {}
 
     public function getImport(): Import
