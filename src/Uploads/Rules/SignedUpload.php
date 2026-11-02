@@ -23,13 +23,13 @@ use Oriel\Oriel\Uploads\Upload;
  * a string, so every file rule fails, and dropping the rule to "fix" that leaves the field
  * accepting any string.
  */
-final class SignedUpload implements ValidationRule
+final readonly class SignedUpload implements ValidationRule
 {
     /**
      * @param  string|null  $binding  what the endpoint bound the token to, when not the field's own
      *                                name (an import action binds its own key)
      */
-    public function __construct(private readonly ?string $binding = null) {}
+    public function __construct(private ?string $binding = null) {}
 
     /**
      * @param  Closure(string, string|null=): PotentiallyTranslatedString  $fail
