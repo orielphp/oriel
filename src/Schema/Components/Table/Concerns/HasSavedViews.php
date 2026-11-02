@@ -465,13 +465,7 @@ trait HasSavedViews
      */
     private function requestCarriesTableState(array $state): bool
     {
-        foreach (self::STATE_PARAMETERS as $family) {
-            if ($family !== 'view' && array_key_exists($family, $state)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::STATE_PARAMETERS, static fn (string $family): bool => $family !== 'view' && array_key_exists($family, $state));
     }
 
     /**

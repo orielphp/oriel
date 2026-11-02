@@ -195,13 +195,7 @@ trait CanSearchRecords
             return true;
         }
 
-        foreach ($this->flatColumns as $column) {
-            if ($column->isGloballySearchable()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->flatColumns, static fn (Column $column): bool => $column->isGloballySearchable());
     }
 
     /**
@@ -263,13 +257,7 @@ trait CanSearchRecords
 
     private function findIndividuallySearchableColumn(string $key): ?Column
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column->key === $key && $column->isIndividuallySearchable()) {
-                return $column;
-            }
-        }
-
-        return null;
+        return array_find($this->flatColumns, static fn (Column $column): bool => $column->key === $key && $column->isIndividuallySearchable());
     }
 
     /**
@@ -538,13 +526,7 @@ trait CanSearchRecords
             return true;
         }
 
-        foreach ($this->splitSearchWords($term) as $word) {
-            if (! $this->recordMatchesGlobalSearchWord($record, $word)) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($this->splitSearchWords($term), fn (string $word): bool => $this->recordMatchesGlobalSearchWord($record, $word));
     }
 
     /**

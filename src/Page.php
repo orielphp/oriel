@@ -1178,25 +1178,18 @@ abstract class Page
      */
     private static function afterNearestTable(array $ancestors): array
     {
-        foreach (array_reverse($ancestors, preserve_keys: true) as $index => $ancestor) {
-            if ($ancestor instanceof Table) {
-                return array_slice($ancestors, $index + 1);
-            }
-        }
+        $index = array_find_key(
+            array_reverse($ancestors, preserve_keys: true),
+            static fn (Component $ancestor): bool => $ancestor instanceof Table,
+        );
 
-        return $ancestors;
+        return $index === null ? $ancestors : array_slice($ancestors, $index + 1);
     }
 
     /** @param  list<Component>  $ancestors */
     private static function holdsAction(array $ancestors): bool
     {
-        foreach ($ancestors as $ancestor) {
-            if ($ancestor instanceof Action) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Action);
     }
 
     /**
@@ -1212,13 +1205,10 @@ abstract class Page
             return null;
         }
 
-        foreach (array_reverse($ancestors) as $ancestor) {
-            if ($ancestor instanceof Table) {
-                return $ancestor->findRecord($key, $this->requestInstance);
-            }
-        }
-
-        return null;
+        return array_find(
+            array_reverse($ancestors),
+            static fn (Component $ancestor): bool => $ancestor instanceof Table,
+        )?->findRecord($key, $this->requestInstance);
     }
 
     /**
@@ -1629,13 +1619,10 @@ abstract class Page
             ...$global,
         ];
 
-        foreach ($middleware as $entry) {
-            if (is_string($entry) && is_a(Str::before($entry, ':'), HandlePrecognitiveRequests::class, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $middleware,
+            static fn (mixed $entry): bool => is_string($entry) && is_a(Str::before($entry, ':'), HandlePrecognitiveRequests::class, true),
+        );
     }
 
     /**

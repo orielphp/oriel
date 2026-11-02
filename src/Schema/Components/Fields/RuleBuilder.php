@@ -200,13 +200,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
      */
     public function needsModel(): bool
     {
-        foreach ($this->constraints as $constraint) {
-            if ($constraint->needsModel()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->constraints, static fn (Constraint $constraint): bool => $constraint->needsModel());
     }
 
     /**

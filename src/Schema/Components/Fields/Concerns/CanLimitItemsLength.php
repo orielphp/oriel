@@ -65,13 +65,7 @@ trait CanLimitItemsLength
     /** Whether a closure decides either bound, so a build-time contradiction is not yet one. */
     protected function countIsDecidedLater(string ...$props): bool
     {
-        foreach ($props as $prop) {
-            if ($this->propValue($prop) instanceof Closure) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($props, fn (string $prop): bool => $this->propValue($prop) instanceof Closure);
     }
 
     private function itemCount(string $prop): ?int

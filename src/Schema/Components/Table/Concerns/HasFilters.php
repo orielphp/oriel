@@ -301,13 +301,7 @@ trait HasFilters
     /** Gates the filter combobox chrome. */
     private function hasSearchableFilter(): bool
     {
-        foreach ($this->filters as $filter) {
-            if ($filter instanceof SelectFilter && $filter->isSearchable()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->filters, static fn (BaseFilter $filter): bool => $filter instanceof SelectFilter && $filter->isSearchable());
     }
 
     /**

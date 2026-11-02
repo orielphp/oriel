@@ -388,13 +388,7 @@ abstract class BaseFilter
      */
     private static function isClaimedByOwner(string $field, array $structured): bool
     {
-        foreach (array_keys($structured) as $owner) {
-            if ($owner !== $field && str_starts_with($field, $owner.'.')) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(array_keys($structured), static fn (int|string $owner): bool => $owner !== $field && str_starts_with($field, $owner.'.'));
     }
 
     /**

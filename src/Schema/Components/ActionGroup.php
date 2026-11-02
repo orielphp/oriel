@@ -460,13 +460,7 @@ final class ActionGroup extends Component
 
     private function hasVisibleAction(): bool
     {
-        foreach ($this->actions as $action) {
-            if ($action->isVisible()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->actions, static fn (Action|ActionGroup $action): bool => $action->isVisible());
     }
 
     /**
@@ -506,13 +500,7 @@ final class ActionGroup extends Component
     /** Whether any entry, at any depth, binds a key. */
     public function carriesKeyBindings(): bool
     {
-        foreach ($this->actions as $action) {
-            if ($action->carriesKeyBindings()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->actions, static fn (Action|ActionGroup $action): bool => $action->carriesKeyBindings());
     }
 
     /**
@@ -535,13 +523,7 @@ final class ActionGroup extends Component
             return true;
         }
 
-        foreach ($this->actions as $action) {
-            if ($action->hasRecordVisibility()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->actions, static fn (Action|ActionGroup $action): bool => $action->hasRecordVisibility());
     }
 
     /** @internal */
@@ -561,13 +543,7 @@ final class ActionGroup extends Component
             return false;
         }
 
-        foreach ($this->actions as $action) {
-            if ($action->isVisible() && $action->isVisibleForRecord($record)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->actions, static fn (Action|ActionGroup $action): bool => $action->isVisible() && $action->isVisibleForRecord($record));
     }
 
     /**

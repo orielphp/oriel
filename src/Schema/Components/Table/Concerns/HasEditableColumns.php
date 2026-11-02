@@ -27,13 +27,7 @@ trait HasEditableColumns
     /** Gates the editable-cell chrome. */
     private function hasEditableColumn(): bool
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column instanceof Editable && $column->isEditable()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->flatColumns, static fn (Column $column): bool => $column instanceof Editable && $column->isEditable());
     }
 
     /**
@@ -42,37 +36,25 @@ trait HasEditableColumns
      */
     private function hasPerRecordOptionsColumn(): bool
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column instanceof SelectColumn && $column->isEditable() && ($column->hasOptionsPerRecord() || $column->hasOptionsRelationship())) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $this->flatColumns,
+            static fn (Column $column): bool => $column instanceof SelectColumn && $column->isEditable() && ($column->hasOptionsPerRecord() || $column->hasOptionsRelationship()),
+        );
     }
 
     /** Gates the no-matches string, distinct from a row that offers nothing. */
     private function hasSearchableOptionsColumn(): bool
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column instanceof SelectColumn && $column->isEditable() && $column->hasSearchableOptions()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $this->flatColumns,
+            static fn (Column $column): bool => $column instanceof SelectColumn && $column->isEditable() && $column->hasSearchableOptions(),
+        );
     }
 
     /** Resolving by the table's own list is what makes the name safe to use. */
     public function findColumn(string $name): ?Column
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column->key === $name) {
-                return $column;
-            }
-        }
-
-        return null;
+        return array_find($this->flatColumns, static fn (Column $column): bool => $column->key === $name);
     }
 
     /** A read-only column and an undeclared one are deliberately indistinguishable. */

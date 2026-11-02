@@ -29,6 +29,7 @@ use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use ReflectionFunction;
 use ReflectionNamedType;
+use ReflectionParameter;
 use TypeError;
 
 /**
@@ -422,13 +423,7 @@ abstract class Component
      */
     public function visibilityReadsState(): bool
     {
-        foreach ([$this->visibleCondition, $this->hiddenCondition] as $condition) {
-            if ($condition instanceof Closure && self::readsState($condition)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any([$this->visibleCondition, $this->hiddenCondition], static fn (bool|Closure $condition): bool => $condition instanceof Closure && self::readsState($condition));
     }
 
     /**
@@ -670,13 +665,10 @@ abstract class Component
      */
     public function needsReactivity(): bool
     {
-        foreach ([$this->visibleCondition, $this->hiddenCondition, ...array_values($this->props)] as $value) {
-            if ($value instanceof Closure && self::readsState($value)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            [$this->visibleCondition, $this->hiddenCondition, ...array_values($this->props)],
+            static fn (mixed $value): bool => $value instanceof Closure && self::readsState($value),
+        );
     }
 
     /**
@@ -704,13 +696,10 @@ abstract class Component
     /** @param  array<mixed>  $values */
     protected static function holdsRecordReader(array $values): bool
     {
-        foreach ($values as $value) {
-            if (($value instanceof Closure && self::asksForRecord($value)) || (is_array($value) && self::holdsRecordReader($value))) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $values,
+            static fn (mixed $value): bool => ($value instanceof Closure && self::asksForRecord($value)) || (is_array($value) && self::holdsRecordReader($value)),
+        );
     }
 
     protected static function asksForRecord(Closure $closure): bool
@@ -761,13 +750,10 @@ abstract class Component
     /** @param  array<mixed>  $values */
     private static function holdsParentReader(array $values): bool
     {
-        foreach ($values as $value) {
-            if (($value instanceof Closure && self::asksForParent($value)) || (is_array($value) && self::holdsParentReader($value))) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $values,
+            static fn (mixed $value): bool => ($value instanceof Closure && self::asksForParent($value)) || (is_array($value) && self::holdsParentReader($value)),
+        );
     }
 
     protected static function asksForParent(Closure $closure): bool
@@ -881,13 +867,10 @@ abstract class Component
 
     private static function asksForState(Closure $closure): bool
     {
-        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
-            if (in_array($parameter->getName(), ['state', 'rawState'], true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            new ReflectionFunction($closure)->getParameters(),
+            static fn (ReflectionParameter $parameter): bool => in_array($parameter->getName(), ['state', 'rawState'], true),
+        );
     }
 
     /**

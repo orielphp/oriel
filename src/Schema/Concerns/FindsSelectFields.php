@@ -135,12 +135,6 @@ trait FindsSelectFields
      */
     private function asyncSelectNamed(array $selects, string $name): ?Select
     {
-        foreach ($selects as $select) {
-            if ($select->propValue('name') === $name && $select->hasAsyncSearch()) {
-                return $select;
-            }
-        }
-
-        return null;
+        return array_find($selects, static fn (Select $select): bool => $select->propValue('name') === $name && $select->hasAsyncSearch());
     }
 }

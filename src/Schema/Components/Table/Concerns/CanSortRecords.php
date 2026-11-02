@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Support\OrderExpression;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
@@ -473,12 +474,6 @@ trait CanSortRecords
 
     private function isSortableColumn(string $key): bool
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column->key === $key && $column->sortable) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->flatColumns, static fn (Column $column): bool => $column->key === $key && $column->sortable);
     }
 }

@@ -261,24 +261,12 @@ trait HasColumns
     /** Gates the columns-layout sort control, as in v5. */
     private function hasSortableColumn(): bool
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column->sortable) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->flatColumns, static fn (Column $column): bool => $column->sortable);
     }
 
     private function hasCollapsibleContainer(): bool
     {
-        foreach ($this->layoutContainers() as $container) {
-            if ($container->isCollapsible()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->layoutContainers(), static fn (LayoutComponent $container): bool => $container->isCollapsible());
     }
 
     /** Every container in the declared tree, nested ones included. */
@@ -313,37 +301,19 @@ trait HasColumns
     /** Read off the serialized column, so a new copyable column type needs no change here. */
     private function hasCopyableColumn(): bool
     {
-        foreach ($this->flatColumns as $column) {
-            if (($column->toArray()['copyable'] ?? false) === true) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->flatColumns, static fn (Column $column): bool => ($column->toArray()['copyable'] ?? false) === true);
     }
 
     private function hasColumn(string $key): bool
     {
-        foreach ($this->flatColumns as $column) {
-            if ($column->key === $key) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->flatColumns, static fn (Column $column): bool => $column->key === $key);
     }
 
     /** Gates the manager chrome independently of reordering. */
     private function hasToggleableColumn(): bool
     {
         // This request's set: a table whose only toggleable column is hidden today has no manager.
-        foreach ($this->flatColumns as $column) {
-            if ($column->isToggleable) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->flatColumns, static fn (Column $column): bool => $column->isToggleable);
     }
 
     private function hasColumnManager(): bool
