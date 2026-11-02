@@ -373,7 +373,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
             return;
         }
 
-        $rows = array_values(array_filter($value, static fn (mixed $row): bool => is_array($row)));
+        $rows = array_values(array_filter($value, is_array(...)));
 
         /** @var list<array<string, mixed>> $rows */
         $this->itemState = $rows;

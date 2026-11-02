@@ -835,7 +835,7 @@ class Action extends Component
      */
     public static function asked(bool|Closure $flag): bool
     {
-        return $flag instanceof Closure ? $flag() : $flag;
+        return value($flag);
     }
 
     /**
@@ -846,7 +846,7 @@ class Action extends Component
      */
     public function asksOuterRow(): bool
     {
-        return $this->asksOuterRow instanceof Closure ? ($this->asksOuterRow)() : $this->asksOuterRow;
+        return value($this->asksOuterRow);
     }
 
     /** What this action's modal lends what it draws: its own record, else its opener's. */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Illuminate\Support\Arr;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\StylesStatelessText;
 
@@ -73,7 +74,7 @@ final class Text extends Component
             return $props;
         }
 
-        $label = array_intersect_key($props, array_flip(self::LABEL_PROPS));
+        $label = Arr::only($props, self::LABEL_PROPS);
         $text = self::instantiate();
 
         foreach ($label as $name => $value) {

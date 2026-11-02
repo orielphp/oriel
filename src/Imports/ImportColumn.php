@@ -324,7 +324,7 @@ class ImportColumn
         $state = $separator !== null && $separator !== ''
             ? array_values(array_filter(
                 array_map($this->castStateItem(...), explode($separator, is_scalar($state) ? (string) $state : '')),
-                static fn (mixed $item): bool => filled($item),
+                filled(...),
             ))
             : $this->castStateItem($state);
 

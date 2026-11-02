@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -127,7 +128,7 @@ trait CanSaveWithoutNavigating
             throw new AuthorizationException(__('oriel::forms.save_not_allowed'));
         }
 
-        $body = array_diff_key($request->all(), array_flip(self::RESERVED_KEYS));
+        $body = Arr::except($request->all(), self::RESERVED_KEYS);
         $state = self::scopedState($body, $this->declaredFieldNames(), $this->savableFieldNames());
 
         $state = $this->withoutUnwritablePaths($request, $state);

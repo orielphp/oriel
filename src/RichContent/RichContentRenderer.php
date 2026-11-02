@@ -208,7 +208,7 @@ final readonly class RichContentRenderer
             return;
         }
 
-        $map = $this->mergeTags instanceof Closure ? ($this->mergeTags)() : $this->mergeTags;
+        $map = value($this->mergeTags);
 
         if (! is_array($map)) {
             throw new InvalidArgumentException(sprintf('A merge tag map must resolve to an array, not %s.', get_debug_type($map)));
@@ -321,7 +321,7 @@ final readonly class RichContentRenderer
     /** @return array<array-key, mixed> */
     private function textColorPalette(): array
     {
-        $colors = $this->textColors instanceof Closure ? ($this->textColors)() : $this->textColors;
+        $colors = value($this->textColors);
 
         return is_array($colors) ? $colors : TextColor::getDefaults();
     }
@@ -339,7 +339,7 @@ final readonly class RichContentRenderer
         }
 
         try {
-            $value = $map[$id] instanceof Closure ? $map[$id]() : $map[$id];
+            $value = value($map[$id]);
         } catch (Throwable $exception) {
             report($exception);
 

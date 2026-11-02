@@ -45,7 +45,7 @@ final class TrashedFilter
             ->falseLabel(self::chrome('tables.trashed_only'))
             ->placeholder(self::chrome('tables.trashed_without'))
             ->queries(
-                true: static fn (Builder $query): Builder => self::unscoped($query),
+                true: self::unscoped(...),
                 false: static fn (Builder $query): Builder => self::unscoped($query)->whereNotNull(self::deletedAtColumn($query)),
                 blank: static fn (Builder $query): Builder => self::unscoped($query)->whereNull(self::deletedAtColumn($query)),
             )

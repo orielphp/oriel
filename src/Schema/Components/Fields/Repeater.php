@@ -234,7 +234,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
             return;
         }
 
-        $rows = array_values(array_filter($value, static fn (mixed $row): bool => is_array($row)));
+        $rows = array_values(array_filter($value, is_array(...)));
 
         /** @var list<array<string, mixed>> $rows */
         $this->itemState = $rows;

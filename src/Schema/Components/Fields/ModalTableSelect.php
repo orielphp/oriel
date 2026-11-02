@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -584,7 +585,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         $default = $this->defaultSelectAction()->modalContent([Text::make('')])->toNode()['props'] ?? [];
         $default = is_array($default) ? $default : [];
         $undrawn = array_keys(array_filter(
-            array_diff_key($props, ['label' => true, 'modal' => true]),
+            Arr::except($props, ['label', 'modal']),
             static fn (mixed $value, string $key): bool => ($default[$key] ?? null) !== $value,
             ARRAY_FILTER_USE_BOTH,
         ));

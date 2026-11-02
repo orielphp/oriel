@@ -24,6 +24,6 @@ class ForceDeleteAction extends Action
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
-            ->visible(static fn (mixed $record): bool => SoftDeleteState::isTrashed($record));
+            ->visible(SoftDeleteState::isTrashed(...));
     }
 }

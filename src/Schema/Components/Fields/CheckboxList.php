@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
@@ -137,7 +138,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
     protected function resolveProps(): array
     {
         // minItems()/maxItems() are validation only, as in v5: the renderer draws no limit.
-        $props = array_diff_key(parent::resolveProps(), ['minItems' => true, 'maxItems' => true]);
+        $props = Arr::except(parent::resolveProps(), ['minItems', 'maxItems']);
 
         if ($this->relationshipName !== null) {
             if (array_key_exists('options', $props)) {
