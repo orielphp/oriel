@@ -1149,23 +1149,7 @@ class Action extends Component
             $chrome['cancelLabel'] ??= $this->chrome('actions.confirm_cancel');
         }
 
-        if ($this->prefill !== null) {
-            $prefill = $this->evaluate($this->prefill);
-
-            if ($this->prefillIsData && $prefill !== null && ! is_array($prefill)) {
-                throw new InvalidArgumentException(sprintf('The fillForm() closure of the action "%s" resolved to %s. fillForm() takes the data itself; to fetch it from a url, use prefill().', $this->reactiveScopeLabel(), get_debug_type($prefill)));
-            }
-
-            if ($prefill === true) {
-                $chrome['prefill'] = true;
-            } elseif (is_string($prefill) && $prefill !== '') {
-                $chrome['prefill'] = $prefill;
-            } elseif (is_array($prefill) && $prefill !== []) {
-                // The literal mode: one wire key holds all three readings, the client
-                // discriminates by type
-                $chrome['prefill'] = $prefill;
-            }
-        }
+        $chrome = [...$chrome, ...$this->prefillChrome()];
 
         // A second submit keeps its parent's modal open with `keepsModalOpen`; it has none of its
         // own.
@@ -1257,6 +1241,33 @@ class Action extends Component
         }
 
         return $props;
+    }
+
+    /**
+     * The modal's `prefill` key: true, a url, or the literal data (one wire key holds all three
+     * readings, the client discriminates by type). Nothing for a null, an empty string or an
+     * empty array.
+     *
+     * @return array{prefill?: true|non-empty-string|non-empty-array<array-key, mixed>}
+     */
+    private function prefillChrome(): array
+    {
+        if ($this->prefill === null) {
+            return [];
+        }
+
+        $prefill = $this->evaluate($this->prefill);
+
+        if ($this->prefillIsData && $prefill !== null && ! is_array($prefill)) {
+            throw new InvalidArgumentException(sprintf('The fillForm() closure of the action "%s" resolved to %s. fillForm() takes the data itself; to fetch it from a url, use prefill().', $this->reactiveScopeLabel(), get_debug_type($prefill)));
+        }
+
+        return match (true) {
+            $prefill === true,
+            is_string($prefill) && $prefill !== '',
+            is_array($prefill) && $prefill !== [] => ['prefill' => $prefill],
+            default => [],
+        };
     }
 
     protected function type(): string
