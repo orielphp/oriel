@@ -51,7 +51,7 @@ Which raises the thing a session may not decide. **The ninth election corrected 
 
 **Refused today, with the shape the checkpoint needs**: does the row split? Does Oriel accept a THIRD notion of "hidden" beside the server drop and the manager's Set, which neither can see? And does a saved view (ADR-0069) record a breakpoint-hidden column or not? Member 1 re-derives at **S-M**, up from the map's XS, on the anchor repair measured above; member 2 (`contentGrid()`) at **S**; member 3 at **L**. The map's M-L is the average of two things that should not be averaged.
 
-One citation correction the row owes regardless: `Table.php:252` does not exist. The `columnsLayout` flag is `src/Schema/Components/Table.php:263`, and `OrielTable.vue` is at `src/components/OrielTable.vue`, not under `components/table/`; the `visibleColumns` computed lives in `../oriel-vue3/src/composables/orielColumnManager.ts:376` and the colspan derivation at `OrielTable.vue:972-974`.
+One citation correction the row owes regardless: `Table.php:252` does not exist. The `columnsLayout` flag is `src/Schema/Components/Table.php:264@9d87031c`, and `OrielTable.vue` is at `src/components/OrielTable.vue`, not under `components/table/`; the `visibleColumns` computed lives in `../oriel-vue3/src/composables/orielColumnManager.ts:376` and the colspan derivation at `OrielTable.vue:972-974`.
 
 ### 3. Slider — REFUSED TODAY, because the divergence is the maintainer's to elect
 

@@ -87,14 +87,14 @@ A read-only adversarial pass attacked fourteen premises: 8 held, 6 were partly w
   - Six same-page full visits keep state and remount nothing: `composables/orielAction.ts:129,153,184`, `OrielForm.vue:1003`, and `table/OrielTableSavedViews.vue:98,130`. Under a withhold-on-full rule, a table patched in place would sit on its loader forever.
   - The trigger has to be a watch on the withheld marker, and it was confirmed at `core:3058-3069` and `vue3:579`.
 - **One follow-up per node would rebuild the page N times.** `navigate()` is a sync visit, so N deferred tables would fire N envelope visits that interrupt each other on the client while the server rebuilds all N tables N times. The follow-ups are coalesced into one async reload per scope.
-- **Request state is returned WITH the rows.** `serializeQuery()` returns both together (`src/Schema/Components/Table.php:223-225`, returned at `:1737`, and the groups-only return at `:1606`), so withholding means splitting the method.
+- **Request state is returned WITH the rows.** `serializeQuery()` returns both together (`src/Schema/Components/Table.php:223-225@051411c9`, returned at `:1737`, and the groups-only return at `:1606`), so withholding means splitting the method.
 - **Some chrome still queries.** A withheld table still runs these, as v5's does:
   - a relationship filter's options (`src/Schema/Filters/SelectFilter.php:437@051411c946`, memoised at `src/Schema/Filters/SelectFilter.php:400@051411c946`);
   - an applied lazy filter's selected labels (`:287`);
   - the query builder's picker options (`src/Schema/QueryBuilder/RelationshipConstraint.php:239@051411c946`);
   - a preloaded Select inside an action's inline schema (`src/Schema/Components/Fields/Select.php:659@051411c946`).
 - **`searchedAndFilteredQuery()` is skipped outright**, because it runs the author's own search and filter closures (`src/Schema/Components/Table.php:1016-1018@051411c946`).
-- **The region guard's stated job is anti-drift, not uniqueness** (ADR-0039 R2, `docs/adr/0039-per-region-partial-reloads.md:64`; `src/Page.php:471-475`). And it misses a real collision; see "Found and filed" item 1.
+- **The region guard's stated job is anti-drift, not uniqueness** (ADR-0039 R2, `docs/adr/0039-per-region-partial-reloads.md:64`; `src/Page.php:469-473@051411c9`). And it misses a real collision; see "Found and filed" item 1.
 - **`<Deferred>` tests only presence** (`vue3:862-872`). The fetch is `loadDeferredProps()`, driven by `page.deferredProps`, which only a server `DeferProp` creates.
 - **Absent pagination already has a meaning.** It means `paginated(false)` today, because the block is emitted only when non-null (`src/Schema/Components/Table.php:533-534@051411c946`), and the selection total falls back to `rows?.length` (`../oriel-vue3/src/composables/orielSelection.ts:130`). A withheld table would read "All 0 selected", so the total is gated while withheld.
 - **`records()` tables gain nothing.** Their data is the author's own code in `content()` (`src/Schema/Components/Table/Concerns/HasQuery.php:52-58@051411c946`), so deferring one withholds no work. It is refused.
