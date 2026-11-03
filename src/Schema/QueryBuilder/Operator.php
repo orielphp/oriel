@@ -60,13 +60,7 @@ final readonly class Operator
 
     public function setting(string $name): ?Setting
     {
-        foreach ($this->settings as $setting) {
-            if ($setting->name === $name) {
-                return $setting;
-            }
-        }
-
-        return null;
+        return array_find($this->settings, static fn (Setting $setting): bool => $setting->name === $name);
     }
 
     /**

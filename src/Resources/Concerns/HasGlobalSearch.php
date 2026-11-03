@@ -119,13 +119,9 @@ trait HasGlobalSearch
      */
     public static function getGlobalSearchResultUrl(Model $record): ?string
     {
-        foreach (['view', 'edit'] as $page) {
-            if (static::hasPage($page)) {
-                return static::getUrl($page, ['record' => $record->getKey()]);
-            }
-        }
+        $page = array_find(['view', 'edit'], static fn (string $page): bool => static::hasPage($page));
 
-        return null;
+        return $page === null ? null : static::getUrl($page, ['record' => $record->getKey()]);
     }
 
     /**
