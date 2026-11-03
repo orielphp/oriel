@@ -198,6 +198,233 @@ final class Table extends Component implements DefersLoading
      */
     protected function resolveProps(): array
     {
+        $this->prepareForSerialization();
+
+        $state = match (true) {
+            $this->records !== null => $this->serializeRecords(),
+            $this->isWithheld() => $this->serializeWithheldQuery(request()),
+            $this->dataSource !== null => $this->serializeDataSource(request()),
+            default => $this->serializeQuery(request()),
+        };
+
+        $props = [
+            'id' => $this->id,
+            // Inside a row's modal, the table names that row as well as its own.
+            ...($this->outerRowFetchers() === [] ? [] : ['record' => PlaceholderScope::KEY_PLACEHOLDER]),
+            // The declared tree, containers included, as the author wrote it. A hidden()/visible()
+            // column leaves the tree too, so no header, manager entry or search input is offered
+            // for it; a container keeps its place and drops its hidden children. A group's members
+            // are leaves in their own right, so the group flattens here and travels beside them.
+            'columns' => array_values(array_map(
+                static fn (Column|LayoutComponent $column): array => $column->toArray(),
+                array_filter(
+                    array_merge(...array_map(
+                        static fn (Column|LayoutComponent|ColumnGroup $column): array => $column instanceof ColumnGroup ? $column->getColumns() : [$column],
+                        $this->columns,
+                    )),
+                    static fn (Column|LayoutComponent $column): bool => ! $column instanceof Column || ! $column->isHidden(),
+                ),
+            )),
+        ];
+
+        $columnGroups = $this->columnGroupsProp();
+
+        if ($columnGroups !== []) {
+            $props['columnGroups'] = $columnGroups;
+        }
+
+        // Its presence tells the client to namespace its query-string writes.
+        $queryStringIdentifier = $this->getQueryStringIdentifier();
+
+        if ($queryStringIdentifier !== null) {
+            $props['queryStringIdentifier'] = $queryStringIdentifier;
+        }
+
+        // Emitted here so the wire follows v5's DOM order.
+        $props = [...$props, ...$this->headerProps()];
+
+        // A second rendering mode, told once at table level, as v5's hasColumnsLayout switches
+        // branches.
+        if ($this->hasColumnsLayout()) {
+            $props['columnsLayout'] = true;
+        }
+
+        if ($this->isStackedOnMobile()) {
+            $props['stackedOnMobile'] = true;
+        }
+
+        $contentGrid = $this->resolvedContentGrid();
+
+        if ($contentGrid !== null) {
+            $props['contentGrid'] = $contentGrid;
+        }
+
+        if ($this->hasReorderableColumns()) {
+            $props['reorderableColumns'] = true;
+        }
+
+        if ($this->persistsColumns() && ! $this->hasColumnManager()) {
+            throw new InvalidArgumentException(sprintf('The table "%s" calls persistColumnsUsing() and has no column manager: no column is toggleable() and reorderableColumns() is off, so the reader has no column state to keep.', $this->id));
+        }
+
+        // A toggleable column or reorderableColumns() draws a manager, as the renderer decides.
+        if ($this->hasColumnManager()) {
+            $columnManager = $this->columnManagerProps();
+
+            if ($columnManager !== []) {
+                $props['columnManager'] = $columnManager;
+            }
+        }
+
+        if ($this->hasSearchableColumn()) {
+            $search = ['enabled' => true];
+
+            if ($state['search'] !== null) {
+                $search['value'] = $state['search'];
+            }
+
+            // On the search object: meaningless without it.
+            $search += $this->searchTimingProps();
+
+            $props['search'] = $search;
+        }
+
+        // Independent of the global search: a column searchable only individually still needs its
+        // applied term on the wire.
+        if ($state['columnSearches'] !== []) {
+            $props['columnSearches'] = $state['columnSearches'];
+        }
+
+        $props = [...$props, ...$this->filtersProps($state['filters'])];
+
+        $props = [...$props, ...$this->recordActionsProps()];
+
+        // Plain actions, bulk actions and groups in document order; the renderer adds the
+        // selection column when it finds a bulk action.
+        $props = [...$props, ...$this->toolbarActionsProps()];
+
+        // `selectable` travels only when no bulk action already implies the checkbox column.
+        $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps(), ...$this->filterLayoutProps()];
+
+        if ($this->filters !== []) {
+            $props = [...$props, ...$this->filterChromeOverrides()['props']];
+        }
+
+        // Only when both a sequence column and a url are declared (assertReorderIsComplete()
+        // refuses half).
+        $props = [...$props, ...$this->reorderProps($this->tableState(request()))];
+
+        // The raw request slice travels beside the expanded state: overridden and drifted families
+        // are both differences between the two.
+        $props = [...$props, ...$this->savedViewProps(
+            $this->tableState(request()),
+            $this->rawTableState(request()),
+        )];
+
+        // Present only after a handler called reconcileSelection(), even when empty: presence is
+        // the instruction to replace.
+        $props = [...$props, ...$this->reconciledSelectionProps()];
+
+        // Table level, evaluated once, not part of the row's `_key`/`_url`.
+        if ((bool) $this->evaluate($this->openRecordUrlInNewTab)) {
+            $props['recordUrlOpensInNewTab'] = true;
+        }
+
+        $props = [...$props, ...$this->recordLinkAttributeProps(), ...$this->chromeAttributeProps()];
+
+        // Table level; the per-record question is recordClasses().
+        if ($this->isStriped()) {
+            $props['striped'] = true;
+        }
+
+        if ($state['rows'] !== []) {
+            $props['rows'] = $state['rows'];
+        }
+
+        // Keyed by column, so hiding or reordering a column moves its summary client side.
+        if ($state['summaries'] !== []) {
+            $props['summaries'] = $state['summaries'];
+        }
+
+        if ($state['sort'] !== null) {
+            $props['sort'] = $state['sort'];
+        }
+
+        // `groupOptions` (the selector's choices), `group` (the active grouping, shaped like
+        // `sort`, with the collapse flags) and `groups` (this page's runs), each omitted when
+        // empty.
+        $groupOptions = $this->groupOptions();
+
+        if ($groupOptions !== []) {
+            $props['groupOptions'] = $groupOptions;
+
+            if ($this->hidesGroupingDirection()) {
+                $props['groupDirectionHidden'] = true;
+            }
+        }
+
+        if ($state['group'] !== null) {
+            $props['group'] = $state['group'];
+
+            // Only while a group is active: the client then draws summary rows and nothing else.
+            if ($this->isGroupsOnly()) {
+                $props['groupsOnly'] = true;
+            }
+        }
+
+        if ($state['groups'] !== []) {
+            $props['groups'] = $state['groups'];
+        }
+
+        // `paginated(false)` omits the block.
+        if ($state['pagination'] !== null) {
+            $props['pagination'] = $state['pagination'];
+        }
+
+        // The heading is always present, the author's or the localized default.
+        $emptyStateHeading = $this->evaluate($this->emptyStateHeading);
+        $props['emptyStateHeading'] = $emptyStateHeading ?? $this->chrome('tables.empty_heading');
+
+        $emptyStateDescription = $this->evaluate($this->emptyStateDescription);
+
+        if ($emptyStateDescription !== null) {
+            $props['emptyStateDescription'] = $emptyStateDescription;
+        }
+
+        // A registry icon name, and ordinary Action nodes as the header serializes them.
+        $emptyStateIcon = $this->evaluate($this->emptyStateIcon);
+
+        if (is_string($emptyStateIcon) && $emptyStateIcon !== '') {
+            $props['emptyStateIcon'] = $emptyStateIcon;
+        }
+
+        if ($this->emptyStateActions !== []) {
+            $props['emptyStateActions'] = array_map(
+                static fn (Action $action): array => $action->toNode(),
+                $this->emptyStateActions,
+            );
+        }
+
+        $props['translations'] = $this->translations();
+
+        // Reloads the table's region, so Envelope's poll placement guard already refuses a polling
+        // table outside one. Suppressed while reordering, as in v5, so a poll cannot replace rows
+        // mid-drag; and withheld until the deferred records arrive.
+        if (! $this->isWithheld() && ! $this->isReordering($this->tableState(request()))) {
+            $props = [...$props, ...$this->pollProps()];
+        }
+
+        return $props;
+    }
+
+    /**
+     * Every guard and preparation the serialization depends on, in the order the first throw is
+     * observed: the structural guards, the source-specific refusals, the relationship and async
+     * select wiring, the sort, selection, reorder and saved-view checks, the export and import
+     * preparation, and the two records() refusals.
+     */
+    private function prepareForSerialization(): void
+    {
         if ($this->columns === []) {
             throw new InvalidArgumentException('A table requires at least one column.');
         }
@@ -315,310 +542,124 @@ final class Table extends Component implements DefersLoading
                 $this->id,
             ));
         }
+    }
 
-        $state = match (true) {
-            $this->records !== null => $this->serializeRecords(),
-            $this->isWithheld() => $this->serializeWithheldQuery(request()),
-            $this->dataSource !== null => $this->serializeDataSource(request()),
-            default => $this->serializeQuery(request()),
-        };
-
-        $props = [
-            'id' => $this->id,
-            // Inside a row's modal, the table names that row as well as its own.
-            ...($this->outerRowFetchers() === [] ? [] : ['record' => PlaceholderScope::KEY_PLACEHOLDER]),
-            // The declared tree, containers included, as the author wrote it. A hidden()/visible()
-            // column leaves the tree too, so no header, manager entry or search input is offered
-            // for it; a container keeps its place and drops its hidden children. A group's members
-            // are leaves in their own right, so the group flattens here and travels beside them.
-            'columns' => array_values(array_map(
-                static fn (Column|LayoutComponent $column): array => $column->toArray(),
-                array_filter(
-                    array_merge(...array_map(
-                        static fn (Column|LayoutComponent|ColumnGroup $column): array => $column instanceof ColumnGroup ? $column->getColumns() : [$column],
-                        $this->columns,
-                    )),
-                    static fn (Column|LayoutComponent $column): bool => ! $column instanceof Column || ! $column->isHidden(),
-                ),
-            )),
-        ];
-
-        $columnGroups = $this->columnGroupsProp();
-
-        if ($columnGroups !== []) {
-            $props['columnGroups'] = $columnGroups;
+    /**
+     * The `filters` list, each filter's wire form with its applied value and chips, and the
+     * `liveFilters` opt-out. Nothing without filters.
+     *
+     * @param  array<string, mixed>  $appliedFilters
+     * @return array<string, mixed>
+     */
+    private function filtersProps(array $appliedFilters): array
+    {
+        if ($this->filters === []) {
+            return [];
         }
 
-        // Its presence tells the client to namespace its query-string writes.
-        $queryStringIdentifier = $this->getQueryStringIdentifier();
+        // The query path already did this in resolveFilters(); a records() table fails loudly
+        // here.
+        $this->prepareFilters();
 
-        if ($queryStringIdentifier !== null) {
-            $props['queryStringIdentifier'] = $queryStringIdentifier;
-        }
+        $props = ['filters' => array_map(static fn (BaseFilter $filter): array => self::filterWire($filter, $appliedFilters), $this->filters)];
 
-        // Emitted here so the wire follows v5's DOM order.
-        $props = [...$props, ...$this->headerProps()];
-
-        // A second rendering mode, told once at table level, as v5's hasColumnsLayout switches
-        // branches.
-        if ($this->hasColumnsLayout()) {
-            $props['columnsLayout'] = true;
-        }
-
-        if ($this->isStackedOnMobile()) {
-            $props['stackedOnMobile'] = true;
-        }
-
-        $contentGrid = $this->resolvedContentGrid();
-
-        if ($contentGrid !== null) {
-            $props['contentGrid'] = $contentGrid;
-        }
-
-        if ($this->hasReorderableColumns()) {
-            $props['reorderableColumns'] = true;
-        }
-
-        if ($this->persistsColumns() && ! $this->hasColumnManager()) {
-            throw new InvalidArgumentException(sprintf('The table "%s" calls persistColumnsUsing() and has no column manager: no column is toggleable() and reorderableColumns() is off, so the reader has no column state to keep.', $this->id));
-        }
-
-        // A toggleable column or reorderableColumns() draws a manager, as the renderer decides.
-        if ($this->hasColumnManager()) {
-            $columnManager = $this->columnManagerProps();
-
-            if ($columnManager !== []) {
-                $props['columnManager'] = $columnManager;
-            }
-        }
-
-        if ($this->hasSearchableColumn()) {
-            $search = ['enabled' => true];
-
-            if ($state['search'] !== null) {
-                $search['value'] = $state['search'];
-            }
-
-            // On the search object: meaningless without it.
-            $search += $this->searchTimingProps();
-
-            $props['search'] = $search;
-        }
-
-        // Independent of the global search: a column searchable only individually still needs its
-        // applied term on the wire.
-        if ($state['columnSearches'] !== []) {
-            $props['columnSearches'] = $state['columnSearches'];
-        }
-
-        if ($this->filters !== []) {
-            // The query path already did this in resolveFilters(); a records() table fails loudly
-            // here.
-            $this->prepareFilters();
-
-            $props['filters'] = array_map(
-                function (BaseFilter $filter) use ($state): array {
-                    $wire = $filter->toArray();
-                    $indicators = [];
-
-                    // Field-keyed for every filter type, so the client writes
-                    // `filter[name][field]=value` without per-type knowledge.
-                    if (array_key_exists($filter->name(), $state['filters'])) {
-                        $applied = $state['filters'][$filter->name()];
-                        $value = $filter->wireValue($applied);
-
-                        if ($value !== []) {
-                            $wire['value'] = $value;
-                        }
-
-                        // A lazy filter's options did not ride the node, so the applied value's
-                        // pair travels. Resolved here: toArray() runs before the applied value is
-                        // known.
-                        if ($filter instanceof SelectFilter && ($pairs = $filter->selectedOptions($applied)) !== []) {
-                            $wire['selectedOptions'] = $pairs;
-                        }
-
-                        // The server writes every chip from the applied value, so a chip never
-                        // describes a state the rows are not in. Emitted even under
-                        // hiddenFilterIndicators(): the trigger's badge counts them.
-                        $indicators = $filter->indicators($applied);
-                    } elseif ($filter->appliesWhenAbsent()) {
-                        // A filter that applies while absent (a closure default range) is asked
-                        // for chips too, as v5 asks every filter.
-                        $indicators = $filter->indicators(null);
-                    }
-
-                    if ($indicators !== []) {
-                        $wire['indicators'] = array_map(static fn (Indicator $indicator): array => $indicator->toArray(), $indicators);
-                    }
-
-                    return $wire;
-                },
-                $this->filters,
-            );
-
-            // Deferred application is the default, so the opt-out travels.
-            if (! $this->isDeferredFilters()) {
-                $props['liveFilters'] = true;
-            }
-        }
-
-        if ($this->recordActions !== []) {
-            $visibleRecordActions = array_values(array_filter(
-                $this->recordActions,
-                static fn (Action|ActionGroup $action): bool => $action->isVisible(),
-            ));
-
-            if ($visibleRecordActions !== []) {
-                $props['recordActions'] = array_map(
-                    static fn (Action|ActionGroup $action): array => $action->toNode(),
-                    $visibleRecordActions,
-                );
-
-                // Minimised against the mode's own default, as v5's default is mode-derived.
-                $position = $this->getRecordActionsPosition();
-
-                if ($position !== $this->defaultRecordActionsPosition()) {
-                    $props['recordActionsPosition'] = $position->value;
-                }
-
-                // Minimised against a default derived from the position.
-                $alignment = $this->getRecordActionsAlignment();
-
-                if ($alignment !== $this->defaultRecordActionsAlignment()) {
-                    $props['recordActionsAlignment'] = $alignment->value;
-                }
-            }
-        }
-
-        // Plain actions, bulk actions and groups in document order; the renderer adds the
-        // selection column when it finds a bulk action.
-        if ($this->toolbarActions !== []) {
-            $visibleToolbarActions = array_values(array_filter(
-                $this->toolbarActions,
-                static fn (Action|ActionGroup $action): bool => $action->isVisible(),
-            ));
-
-            if ($visibleToolbarActions !== []) {
-                $props['toolbarActions'] = array_map(
-                    static fn (Action|ActionGroup $action): array => $action->toNode(),
-                    $visibleToolbarActions,
-                );
-            }
-        }
-
-        // `selectable` travels only when no bulk action already implies the checkbox column.
-        $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps(), ...$this->filterLayoutProps()];
-
-        if ($this->filters !== []) {
-            $props = [...$props, ...$this->filterChromeOverrides()['props']];
-        }
-
-        // Only when both a sequence column and a url are declared (assertReorderIsComplete()
-        // refuses half).
-        $props = [...$props, ...$this->reorderProps($this->tableState(request()))];
-
-        // The raw request slice travels beside the expanded state: overridden and drifted families
-        // are both differences between the two.
-        $props = [...$props, ...$this->savedViewProps(
-            $this->tableState(request()),
-            $this->rawTableState(request()),
-        )];
-
-        // Present only after a handler called reconcileSelection(), even when empty: presence is
-        // the instruction to replace.
-        $props = [...$props, ...$this->reconciledSelectionProps()];
-
-        // Table level, evaluated once, not part of the row's `_key`/`_url`.
-        if ((bool) $this->evaluate($this->openRecordUrlInNewTab)) {
-            $props['recordUrlOpensInNewTab'] = true;
-        }
-
-        $props = [...$props, ...$this->recordLinkAttributeProps(), ...$this->chromeAttributeProps()];
-
-        // Table level; the per-record question is recordClasses().
-        if ($this->isStriped()) {
-            $props['striped'] = true;
-        }
-
-        if ($state['rows'] !== []) {
-            $props['rows'] = $state['rows'];
-        }
-
-        // Keyed by column, so hiding or reordering a column moves its summary client side.
-        if ($state['summaries'] !== []) {
-            $props['summaries'] = $state['summaries'];
-        }
-
-        if ($state['sort'] !== null) {
-            $props['sort'] = $state['sort'];
-        }
-
-        // `groupOptions` (the selector's choices), `group` (the active grouping, shaped like
-        // `sort`, with the collapse flags) and `groups` (this page's runs), each omitted when
-        // empty.
-        $groupOptions = $this->groupOptions();
-
-        if ($groupOptions !== []) {
-            $props['groupOptions'] = $groupOptions;
-
-            if ($this->hidesGroupingDirection()) {
-                $props['groupDirectionHidden'] = true;
-            }
-        }
-
-        if ($state['group'] !== null) {
-            $props['group'] = $state['group'];
-
-            // Only while a group is active: the client then draws summary rows and nothing else.
-            if ($this->isGroupsOnly()) {
-                $props['groupsOnly'] = true;
-            }
-        }
-
-        if ($state['groups'] !== []) {
-            $props['groups'] = $state['groups'];
-        }
-
-        // `paginated(false)` omits the block.
-        if ($state['pagination'] !== null) {
-            $props['pagination'] = $state['pagination'];
-        }
-
-        // The heading is always present, the author's or the localized default.
-        $emptyStateHeading = $this->evaluate($this->emptyStateHeading);
-        $props['emptyStateHeading'] = $emptyStateHeading ?? $this->chrome('tables.empty_heading');
-
-        $emptyStateDescription = $this->evaluate($this->emptyStateDescription);
-
-        if ($emptyStateDescription !== null) {
-            $props['emptyStateDescription'] = $emptyStateDescription;
-        }
-
-        // A registry icon name, and ordinary Action nodes as the header serializes them.
-        $emptyStateIcon = $this->evaluate($this->emptyStateIcon);
-
-        if (is_string($emptyStateIcon) && $emptyStateIcon !== '') {
-            $props['emptyStateIcon'] = $emptyStateIcon;
-        }
-
-        if ($this->emptyStateActions !== []) {
-            $props['emptyStateActions'] = array_map(
-                static fn (Action $action): array => $action->toNode(),
-                $this->emptyStateActions,
-            );
-        }
-
-        $props['translations'] = $this->translations();
-
-        // Reloads the table's region, so Envelope's poll placement guard already refuses a polling
-        // table outside one. Suppressed while reordering, as in v5, so a poll cannot replace rows
-        // mid-drag; and withheld until the deferred records arrive.
-        if (! $this->isWithheld() && ! $this->isReordering($this->tableState(request()))) {
-            $props = [...$props, ...$this->pollProps()];
+        // Deferred application is the default, so the opt-out travels.
+        if (! $this->isDeferredFilters()) {
+            $props['liveFilters'] = true;
         }
 
         return $props;
+    }
+
+    /**
+     * @param  array<string, mixed>  $appliedFilters
+     * @return array<string, mixed>
+     */
+    private static function filterWire(BaseFilter $filter, array $appliedFilters): array
+    {
+        $wire = $filter->toArray();
+        $indicators = [];
+
+        // Field-keyed for every filter type, so the client writes
+        // `filter[name][field]=value` without per-type knowledge.
+        if (array_key_exists($filter->name(), $appliedFilters)) {
+            $applied = $appliedFilters[$filter->name()];
+            $value = $filter->wireValue($applied);
+
+            if ($value !== []) {
+                $wire['value'] = $value;
+            }
+
+            // A lazy filter's options did not ride the node, so the applied value's
+            // pair travels. Resolved here: toArray() runs before the applied value is
+            // known.
+            if ($filter instanceof SelectFilter && ($pairs = $filter->selectedOptions($applied)) !== []) {
+                $wire['selectedOptions'] = $pairs;
+            }
+
+            // The server writes every chip from the applied value, so a chip never
+            // describes a state the rows are not in. Emitted even under
+            // hiddenFilterIndicators(): the trigger's badge counts them.
+            $indicators = $filter->indicators($applied);
+        } elseif ($filter->appliesWhenAbsent()) {
+            // A filter that applies while absent (a closure default range) is asked
+            // for chips too, as v5 asks every filter.
+            $indicators = $filter->indicators(null);
+        }
+
+        if ($indicators !== []) {
+            $wire['indicators'] = array_map(static fn (Indicator $indicator): array => $indicator->toArray(), $indicators);
+        }
+
+        return $wire;
+    }
+
+    /** @return array<string, mixed> */
+    private function recordActionsProps(): array
+    {
+        $visibleRecordActions = array_values(array_filter(
+            $this->recordActions,
+            static fn (Action|ActionGroup $action): bool => $action->isVisible(),
+        ));
+
+        if ($visibleRecordActions === []) {
+            return [];
+        }
+
+        $props = ['recordActions' => array_map(
+            static fn (Action|ActionGroup $action): array => $action->toNode(),
+            $visibleRecordActions,
+        )];
+
+        // Minimised against the mode's own default, as v5's default is mode-derived.
+        $position = $this->getRecordActionsPosition();
+
+        if ($position !== $this->defaultRecordActionsPosition()) {
+            $props['recordActionsPosition'] = $position->value;
+        }
+
+        // Minimised against a default derived from the position.
+        $alignment = $this->getRecordActionsAlignment();
+
+        if ($alignment !== $this->defaultRecordActionsAlignment()) {
+            $props['recordActionsAlignment'] = $alignment->value;
+        }
+
+        return $props;
+    }
+
+    /** @return array<string, mixed> */
+    private function toolbarActionsProps(): array
+    {
+        $visibleToolbarActions = array_values(array_filter(
+            $this->toolbarActions,
+            static fn (Action|ActionGroup $action): bool => $action->isVisible(),
+        ));
+
+        return $visibleToolbarActions === [] ? [] : ['toolbarActions' => array_map(
+            static fn (Action|ActionGroup $action): array => $action->toNode(),
+            $visibleToolbarActions,
+        )];
     }
 
     /**
