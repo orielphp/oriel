@@ -64,14 +64,15 @@ it('reads renames and deletions from the diff', function (): void {
 });
 
 it('rewrites the citations that name a changed file and leaves the rest alone', function (): void {
-    $text = "See `src/A.php:5`, `src/A.php:11-21`, `src/Old.php:7`, `src/Other.php:5`,\n"
+    $text = "See `src/A.php:5`, `src/A.php:11-21`, `src/Old.php:7`, `src/A.php:2`, `src/Other.php:5`,\n"
         ."`packages/tables/src/A.php:5`, `../oriel-vue3/src/A.php:5` and the pinned `src/A.php:5@abcdef12`.\n";
 
-    [$rewritten, $refused, $count] = remapText($text, changedFiles(REMAP_DIFF));
+    [$rewritten, $refused, $changed, $processed] = remapText($text, changedFiles(REMAP_DIFF));
 
     expect($refused)->toBe([])
-        ->and($count)->toBe(3)
-        ->and($rewritten)->toBe("See `src/A.php:3`, `src/A.php:10-20`, `src/New.php:4`, `src/Other.php:5`,\n"
+        ->and($changed)->toBe(3)
+        ->and($processed)->toBe(4)
+        ->and($rewritten)->toBe("See `src/A.php:3`, `src/A.php:10-20`, `src/New.php:4`, `src/A.php:2`, `src/Other.php:5`,\n"
             ."`packages/tables/src/A.php:5`, `../oriel-vue3/src/A.php:5` and the pinned `src/A.php:5@abcdef12`.\n");
 });
 
@@ -111,12 +112,12 @@ it('rewrites the docs of a repository after a commit and refuses atomically', fu
     };
 
     $git('init -q');
-    $commit(['src/A.php' => "<?php\n// a\n// b\nreturn 1;\n", 'docs/a.md' => "`src/A.php:4`\n", 'CLAUDE.md' => "`src/A.php:4-4`\n"]);
+    $commit(['src/A.php' => "<?php\n// a\n// b\nreturn 1;\n", 'docs/a.md' => "`src/A.php:4`\n`src/A.php:1`\n", 'CLAUDE.md' => "`src/A.php:4-4`\n"]);
     $commit(['src/A.php' => "<?php\nreturn 1;\n"]);
 
     try {
-        expect($run('HEAD'))->toBe([0, 'remapped 2 citations in 2 files'])
-            ->and(file_get_contents("{$repo}/docs/a.md"))->toBe("`src/A.php:2`\n")
+        expect($run('HEAD'))->toBe([0, 'remapped 2 citations in 2 files (3 processed)'])
+            ->and(file_get_contents("{$repo}/docs/a.md"))->toBe("`src/A.php:2`\n`src/A.php:1`\n")
             ->and(file_get_contents("{$repo}/CLAUDE.md"))->toBe("`src/A.php:2-2`\n");
 
         $commit(['docs/a.md' => "`src/A.php:2`\n`src/A.php:1`\n"]);
