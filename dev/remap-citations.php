@@ -82,17 +82,20 @@ function mapLine(array $hunks, int $line): ?int
 }
 
 /**
+ * The rewritten text, the refusals, the citations whose line changed and every citation naming a
+ * changed file.
+ *
  * @param  array<string, array{path: ?string, hunks: list<array{int, int, int, int}>}>  $files
- * @return array{string, list<string>, int}
+ * @return array{string, list<string>, int, int}
  */
 function remapText(string $text, array $files, string $prefix = ''): array
 {
     $refused = [];
-    $count = 0;
+    $changed = $processed = 0;
     $lines = explode("\n", $text);
 
     foreach ($lines as $number => $line) {
-        $lines[$number] = (string) preg_replace_callback(citationPattern($prefix), function (array $match) use ($files, $prefix, $number, &$refused, &$count): string {
+        $lines[$number] = (string) preg_replace_callback(citationPattern($prefix), function (array $match) use ($files, $prefix, $number, &$refused, &$changed, &$processed): string {
             [$citation, $path, $spec] = $match;
             $file = $files[$path] ?? null;
 
@@ -120,13 +123,15 @@ function remapText(string $text, array $files, string $prefix = ''): array
                 return $citation;
             }
 
-            $count++;
+            $processed++;
+            $remapped = $prefix.$file['path'].':'.$mapped;
+            $changed += $remapped === $citation ? 0 : 1;
 
-            return $prefix.$file['path'].':'.$mapped;
+            return $remapped;
         }, $line);
     }
 
-    return [implode("\n", $lines), $refused, $count];
+    return [implode("\n", $lines), $refused, $changed, $processed];
 }
 
 /** @param  list<string>  $arguments */
@@ -156,7 +161,7 @@ function main(array $arguments): int
     $range = str_contains($target, '..') ? $target : "{$target}^..{$target}";
     $files = changedFiles((string) shell_exec('git -C '.escapeshellarg($repo).' diff -U0 -M --no-color '.escapeshellarg($range)));
     $refused = $written = [];
-    $count = 0;
+    $changed = $processed = 0;
 
     foreach (array_filter(explode("\n", (string) shell_exec('git -C '.escapeshellarg($docs).' ls-files docs CLAUDE.md'))) as $doc) {
         if (preg_match('/\.(md|mdx)$/', $doc) !== 1) {
@@ -164,15 +169,17 @@ function main(array $arguments): int
         }
 
         $text = (string) file_get_contents("{$docs}/{$doc}");
-        [$rewritten, $docRefused, $docCount] = remapText($text, $files, $prefix);
+        [$rewritten, $docRefused, $docChanged, $docProcessed] = remapText($text, $files, $prefix);
 
         foreach ($docRefused as $refusal) {
             $refused[] = "{$doc} {$refusal}";
         }
 
+        $processed += $docProcessed;
+
         if ($rewritten !== $text) {
             $written[$doc] = $rewritten;
-            $count += $docCount;
+            $changed += $docChanged;
         }
     }
 
@@ -186,7 +193,7 @@ function main(array $arguments): int
         file_put_contents("{$docs}/{$doc}", $rewritten);
     }
 
-    fwrite(STDOUT, "remapped {$count} ".($count === 1 ? 'citation' : 'citations').' in '.count($written).' '.(count($written) === 1 ? 'file' : 'files')."\n");
+    fwrite(STDOUT, "remapped {$changed} ".($changed === 1 ? 'citation' : 'citations').' in '.count($written).' '.(count($written) === 1 ? 'file' : 'files')." ({$processed} processed)\n");
 
     return 0;
 }
