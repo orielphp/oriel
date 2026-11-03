@@ -108,8 +108,8 @@ Recommend A.
 
 **D6. Default flips** (ld#4, ff#9, ld#18, tc#4). BREAKING output only.
 * Tab and Step lay out one column and inherit a new `Tabs::columns()`/`Wizard::columns()` (v5). Breaks two column tabs; add `->columns(2)` per container. src/Schema/Components/Tabs/Tab.php:133; v5/schemas/src/Components/Tabs/Tab.php:71; ADR-0032:23 misread v5.
-* `Country::make()` searchable by default; ADR-0076:75's ground is fixed (src/Schema/Component.php:1111). Restore with `searchable(false)`.
-* Derived page title strips the `Page` suffix (src/Page.php:1387). Pin with `$title`.
+* `Country::make()` searchable by default; ADR-0076:75's ground is fixed (src/Schema/Component.php:1117). Restore with `searchable(false)`.
+* Derived page title strips the `Page` suffix (src/Page.php:1868). Pin with `$title`.
 * IconColumn boolean draws nothing for null instead of a red "No" (src/Schema/Concerns/Display/HasIconDisplay.php:138; v5 IconColumn.php:182).
 A. Flip all four. B. Flip the last three, keep two column tabs. C. None.
 Recommend A (v5 is the tiebreaker; the null case is an accessibility fix).
@@ -246,7 +246,7 @@ Recommend A.
 **D40. disableOptionWhen() on the four option fields** (ff#19, M). A. One concern, disabled values subtracted from the in: whitelist (ADR-0091:40, ADR-0061:210). B. Defer. Recommend A.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
-**D41. Rescue whenVisible() regions** (adv#5, M). A. A Rescuable OptionalProp subclass plus renderer error and retry. B. Keep the documented split. Recommend A. src/Page.php:1230; vendor/inertiajs/inertia-laravel/src/OptionalProp.php:5; ADR-0070:108.
+**D41. Rescue whenVisible() regions** (adv#5, M). A. A Rescuable OptionalProp subclass plus renderer error and retry. B. Keep the documented split. Recommend A. src/Page.php:1705; vendor/inertiajs/inertia-laravel/src/OptionalProp.php:5; ADR-0070:108.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
 **D42. Per row disabled() on editable columns** (tc#0, M). A. A record asking closure resolves per cell and in validateEdit(). B. Keep column wide. Recommend A (IsEditable's v5 claim is false). src/Schema/Columns/Concerns/IsEditable.php:92; v5/tables/src/Concerns/HasColumns.php:59.
