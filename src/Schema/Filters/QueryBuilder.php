@@ -255,30 +255,46 @@ final class QueryBuilder extends BaseFilter
      */
     private static function summarise(array $node, array $constraints, string $and, string $or, int $depth): string
     {
-        if (($node['type'] ?? null) === 'or') {
-            $groups = [];
+        return ($node['type'] ?? null) === 'or'
+            ? self::summariseOr($node, $constraints, $and, $or, $depth)
+            : self::summariseRule($node, $constraints);
+    }
 
-            foreach (is_array($node['groups'] ?? null) ? $node['groups'] : [] as $group) {
-                $parts = [];
+    /**
+     * @param  array<array-key, mixed>  $node
+     * @param  array<array-key, mixed>  $constraints
+     */
+    private static function summariseOr(array $node, array $constraints, string $and, string $or, int $depth): string
+    {
+        $groups = [];
 
-                foreach (is_array($group) && is_array($group['rules'] ?? null) ? $group['rules'] : [] as $rule) {
-                    $part = is_array($rule) ? self::summarise($rule, $constraints, $and, $or, $depth + 1) : '';
+        foreach (is_array($node['groups'] ?? null) ? $node['groups'] : [] as $group) {
+            $parts = [];
 
-                    if ($part !== '') {
-                        $parts[] = $part;
-                    }
-                }
+            foreach (is_array($group) && is_array($group['rules'] ?? null) ? $group['rules'] : [] as $rule) {
+                $part = is_array($rule) ? self::summarise($rule, $constraints, $and, $or, $depth + 1) : '';
 
-                if ($parts !== []) {
-                    $groups[] = count($parts) > 1 ? '('.implode(" {$and} ", $parts).')' : $parts[0];
+                if ($part !== '') {
+                    $parts[] = $part;
                 }
             }
 
-            $summary = implode(" {$or} ", $groups);
-
-            return $depth > 1 && count($groups) > 1 ? "({$summary})" : $summary;
+            if ($parts !== []) {
+                $groups[] = count($parts) > 1 ? '('.implode(" {$and} ", $parts).')' : $parts[0];
+            }
         }
 
+        $summary = implode(" {$or} ", $groups);
+
+        return $depth > 1 && count($groups) > 1 ? "({$summary})" : $summary;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $node
+     * @param  array<array-key, mixed>  $constraints
+     */
+    private static function summariseRule(array $node, array $constraints): string
+    {
         $name = $node['operator'] ?? '';
         $inverse = is_string($name) && str_ends_with($name, '.inverse');
         $base = is_string($name) ? ($inverse ? substr($name, 0, -8) : $name) : '';
