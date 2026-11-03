@@ -77,27 +77,14 @@ class ImportCsv implements ShouldQueue
         auth()->setUser($user);
 
         try {
-            $processed = 0;
-            $successful = 0;
             $rows = unserialize(base64_decode($this->rows, true) ?: '', ['allowed_classes' => false]);
 
-            DB::transaction(function () use (&$processed, &$successful, $rows): void {
+            [$processed, $successful] = DB::transaction(function () use ($rows): array {
+                $processed = 0;
+                $successful = 0;
+
                 foreach (is_array($rows) ? $rows : [] as $row) {
-                    $row = self::utf8(is_array($row) ? $row : []);
-
-                    try {
-                        ($this->importer)($row);
-                        $successful++;
-                    } catch (RowImportFailedException $exception) {
-                        $this->logFailedRow($row, $exception->getMessage());
-                    } catch (ValidationException $exception) {
-                        $this->logFailedRow($row, collect($exception->errors())->flatten()->implode(' '));
-                    } catch (Throwable $exception) {
-                        report($exception);
-
-                        $this->logFailedRow($row);
-                    }
-
+                    $successful += $this->importRow($row) ? 1 : 0;
                     $processed++;
                 }
 
@@ -108,6 +95,8 @@ class ImportCsv implements ShouldQueue
                 $query()->whereColumn('successful_rows', '>', 'total_rows')->update(['successful_rows' => new Expression('total_rows')]);
 
                 $this->import->failedRows()->createMany($this->failedRows);
+
+                return [$processed, $successful];
             });
 
             $this->import->refresh();
@@ -116,6 +105,28 @@ class ImportCsv implements ShouldQueue
         } finally {
             auth()->forgetGuards();
         }
+    }
+
+    /** Whether the row imported; a failed row is logged with its reason. */
+    private function importRow(mixed $row): bool
+    {
+        $row = self::utf8(is_array($row) ? $row : []);
+
+        try {
+            ($this->importer)($row);
+
+            return true;
+        } catch (RowImportFailedException $exception) {
+            $this->logFailedRow($row, $exception->getMessage());
+        } catch (ValidationException $exception) {
+            $this->logFailedRow($row, collect($exception->errors())->flatten()->implode(' '));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            $this->logFailedRow($row);
+        }
+
+        return false;
     }
 
     public function retryUntil(): ?CarbonInterface
