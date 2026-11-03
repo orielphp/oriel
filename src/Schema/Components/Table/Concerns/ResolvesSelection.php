@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Table;
 
 /**
  * Resolves a selection envelope (`{mode: 'explicit', records}` or `{mode: 'all', deselected}`)
@@ -16,6 +21,8 @@ use LogicException;
  * real, not that they match the filters or had a checkbox; selectedKeys() holds both modes to the
  * same gates. Reads through `$request->input()`, so a bulk POST and a prefill GET both work; table
  * state is read from the query string separately, and no key collides.
+ *
+ * @phpstan-import-type ResolvedDataSource from Table
  */
 trait ResolvesSelection
 {
@@ -313,4 +320,25 @@ trait ResolvesSelection
 
         return $surviving;
     }
+
+    /** @return Builder<covariant Model>|null */
+    abstract private function searchedAndFilteredQuery(Request $request, bool $isResolvingRecord = false): ?Builder;
+
+    /** @return list<string> */
+    abstract private function matchingRecordKeys(Request $request): array;
+
+    /** @return ResolvedDataSource */
+    abstract private function resolveDataSource(Request $request): array;
+
+    /**
+     * @param  LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>  $result
+     * @return array<array-key, array<string, mixed>|Model>
+     */
+    abstract private function dataSourceItems(LengthAwarePaginator|Paginator|CursorPaginator|Collection $result): array;
+
+    /**
+     * @param  array<array-key, array<string, mixed>|Model>  $items
+     * @return array<string, array<string, mixed>|Model>
+     */
+    abstract private function keyedDataSourceRows(array $items): array;
 }
