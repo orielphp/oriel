@@ -405,39 +405,46 @@ final class Form extends Component
      */
     private function relationshipFields(bool $offeredOnly = false): array
     {
+        return self::relationshipFieldsWithin([...$this->componentChildren(), ...$this->slotComponents()], false, $offeredOnly);
+    }
+
+    /**
+     * @param  array<Component>  $components
+     * @return list<CanSaveThroughRelationship&Field>
+     */
+    private static function relationshipFieldsWithin(array $components, bool $contained, bool $offeredOnly): array
+    {
         $found = [];
-        $walk = function (array $components, bool $contained) use (&$walk, &$found, $offeredOnly): void {
-            foreach ($components as $component) {
-                if ($component instanceof Form || ($offeredOnly && ! $component->isVisible())) {
-                    continue;
-                }
 
-                if ($component instanceof CanSaveThroughRelationship && $component instanceof Field) {
-                    if (! $component->savesThroughRelationship() || ($offeredOnly && ($component->isDisabled() || ! $component->isDehydrated()))) {
-                        continue;
-                    }
-
-                    if ($contained) {
-                        throw new LogicException(sprintf('The %s "%s" sits in a relation container and saves through its own relationship("%s"), which the container cannot write. Name it for a BelongsTo foreign key, or move it out of the container.', Str::of(class_basename($component))->headline()->lower(), $component->getName(), (string) $component->getRelationshipName()));
-                    }
-
-                    if (str_contains($component->getName(), '.')) {
-                        throw new LogicException(sprintf('The %s "%s" has a dotted name and saves through its relationship("%s"), so its value would land in an attribute the relation never reads. Name it without dots.', Str::of(class_basename($component))->headline()->lower(), $component->getName(), (string) $component->getRelationshipName()));
-                    }
-
-                    $found[] = $component;
-
-                    continue;
-                }
-
-                $walk(
-                    [...$component->componentChildren(), ...$component->slotComponents()],
-                    $contained || ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null),
-                );
+        foreach ($components as $component) {
+            if ($component instanceof Form || ($offeredOnly && ! $component->isVisible())) {
+                continue;
             }
-        };
 
-        $walk([...$this->componentChildren(), ...$this->slotComponents()], false);
+            if ($component instanceof CanSaveThroughRelationship && $component instanceof Field) {
+                if (! $component->savesThroughRelationship() || ($offeredOnly && ($component->isDisabled() || ! $component->isDehydrated()))) {
+                    continue;
+                }
+
+                if ($contained) {
+                    throw new LogicException(sprintf('The %s "%s" sits in a relation container and saves through its own relationship("%s"), which the container cannot write. Name it for a BelongsTo foreign key, or move it out of the container.', Str::of(class_basename($component))->headline()->lower(), $component->getName(), (string) $component->getRelationshipName()));
+                }
+
+                if (str_contains($component->getName(), '.')) {
+                    throw new LogicException(sprintf('The %s "%s" has a dotted name and saves through its relationship("%s"), so its value would land in an attribute the relation never reads. Name it without dots.', Str::of(class_basename($component))->headline()->lower(), $component->getName(), (string) $component->getRelationshipName()));
+                }
+
+                $found[] = $component;
+
+                continue;
+            }
+
+            $found = [...$found, ...self::relationshipFieldsWithin(
+                [...$component->componentChildren(), ...$component->slotComponents()],
+                $contained || ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null),
+                $offeredOnly,
+            )];
+        }
 
         return $found;
     }
