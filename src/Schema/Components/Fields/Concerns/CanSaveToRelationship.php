@@ -258,37 +258,14 @@ trait CanSaveToRelationship
         $scoped = $this->scopedQuery($relation, $parent);
 
         DB::connection($relation->getRelated()->getConnectionName())->transaction(function () use ($relation, $scoped, $rows, $keyName, $orderColumn, $deletable, $addable, $field): void {
-            /** @var array<string, Model> $existing */
-            $existing = [];
+            $existing = self::existingByKey($scoped->get(), $keyName);
+            $claimed = self::claimedKeys($rows);
 
-            foreach ($scoped->get() as $record) {
-                $recordKey = $record->getAttribute($keyName);
-
-                if (! is_scalar($recordKey)) {
-                    continue;
-                }
-
-                $existing[(string) $recordKey] = $record;
-            }
-
-            $claimed = [];
-
-            foreach ($rows as $row) {
-                $key = $row[self::RECORD_KEY] ?? null;
-
-                if ($key !== null && is_scalar($key)) {
-                    $claimed[(string) $key] = true;
-                }
-
-                // Anything the save cannot match to a record it holds would be created, so under
-                // addable(false) it is refused before any write, a record deleted since
-                // validation included.
-                if (! $addable && ! (is_scalar($key) && isset($existing[(string) $key]))) {
-                    throw new InvalidArgumentException(sprintf(
-                        'saveRelationship() was handed a row matching no record for Repeater::make(\'%s\'), which is addable(false), so saving it would create one. Pass the rows validateRelationship() returned.',
-                        $field,
-                    ));
-                }
+            // Anything the save cannot match to a record it holds would be created, so under
+            // addable(false) it is refused before any write, a record deleted since validation
+            // included.
+            if (! $addable) {
+                self::refuseUnmatchedRows($rows, $existing, $field);
             }
 
             // Under deletable(false) a record created since validation is kept, not deleted.
@@ -325,6 +302,64 @@ trait CanSaveToRelationship
                 $relation->create($row);
             }
         });
+    }
+
+    /**
+     * @param  iterable<Model>  $records
+     * @return array<string, Model>
+     */
+    private static function existingByKey(iterable $records, string $keyName): array
+    {
+        $existing = [];
+
+        foreach ($records as $record) {
+            $recordKey = $record->getAttribute($keyName);
+
+            if (! is_scalar($recordKey)) {
+                continue;
+            }
+
+            $existing[(string) $recordKey] = $record;
+        }
+
+        return $existing;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, true>
+     */
+    private static function claimedKeys(array $rows): array
+    {
+        $claimed = [];
+
+        foreach ($rows as $row) {
+            $key = $row[self::RECORD_KEY] ?? null;
+
+            if ($key !== null && is_scalar($key)) {
+                $claimed[(string) $key] = true;
+            }
+        }
+
+        return $claimed;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array<string, Model>  $existing
+     */
+    private static function refuseUnmatchedRows(array $rows, array $existing, string $field): void
+    {
+        foreach ($rows as $row) {
+            $key = $row[self::RECORD_KEY] ?? null;
+
+            if (! (is_scalar($key) && isset($existing[(string) $key]))) {
+                throw new InvalidArgumentException(sprintf(
+                    'saveRelationship() was handed a row matching no record for Repeater::make(\'%s\'), which is addable(false), so saving it would create one. Pass the rows validateRelationship() returned.',
+                    $field,
+                ));
+            }
+        }
     }
 
     /**
