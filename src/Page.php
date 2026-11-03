@@ -361,51 +361,12 @@ abstract class Page
 
         $url = self::pageUrl($request).'/'.self::REACTIVE_SEGMENT;
 
-        $payload = $request->input(self::REACTIVE_KEY);
-        $state = null;
-        $scope = null;
-        $formScope = null;
-
-        if (is_array($payload)) {
-            $rawState = $payload['state'] ?? [];
-            $updated = $payload['updated'] ?? null;
-            $action = $payload[self::REACTIVE_ACTION_KEY] ?? null;
-            $form = $payload[self::REACTIVE_FORM_KEY] ?? null;
-
-            $state = FormState::make(
-                is_array($rawState) ? $rawState : [],
-                is_string($updated) ? $updated : null,
-            );
-
-            // A modal's state belongs to that modal alone: handed to a page form, it would answer
-            // that form's `$get` with fields the form does not have.
-            $scope = is_string($action) && $action !== '' ? $action : null;
-
-            // The same holds between page forms: one form's state handed to another rebuilds it
-            // against the wrong entries, losing the fields its reader revealed. A payload naming
-            // no form reaches none.
-            $formScope = $scope === null && is_string($form) && $form !== '' ? $form : null;
-        }
+        [$state, $scope, $formScope] = self::reactivePayloadScopes($request);
 
         $verified = false;
         $forms = [];
-        $reactiveForms = [];
 
-        foreach ($content as $component) {
-            foreach ($component->subtreeComponents() as $descendant) {
-                if (! $descendant instanceof Form) {
-                    continue;
-                }
-
-                $this->refuseReactiveModalsInside($descendant);
-
-                if ($descendant->needsReactiveEvaluation()) {
-                    $reactiveForms[] = $descendant;
-                }
-            }
-        }
-
-        foreach ($reactiveForms as $descendant) {
+        foreach ($this->reactiveFormsIn($content) as $descendant) {
             // Verified ONCE, and only when a form actually needs the
             // endpoint, so a page with no reactive field pays nothing.
             if (! $verified) {
@@ -435,6 +396,91 @@ abstract class Page
             }
         }
 
+        $actions = $this->keyedReactiveActions($content);
+
+        if ($actions !== [] && ! $verified) {
+            self::assertReactiveEndpointIsRouted($url);
+        }
+
+        foreach ($actions as $key => $action) {
+            $action->reactive($url);
+
+            if ($state !== null && $scope === $key) {
+                $action->state($state);
+            }
+        }
+    }
+
+    /**
+     * The posted state and the scope it answers: the modal action it names, else the page form
+     * it names. All null when the request carries no re-evaluation.
+     *
+     * @return array{?FormState, ?string, ?string}
+     */
+    private static function reactivePayloadScopes(Request $request): array
+    {
+        $payload = $request->input(self::REACTIVE_KEY);
+
+        if (! is_array($payload)) {
+            return [null, null, null];
+        }
+
+        $rawState = $payload['state'] ?? [];
+        $updated = $payload['updated'] ?? null;
+        $action = $payload[self::REACTIVE_ACTION_KEY] ?? null;
+        $form = $payload[self::REACTIVE_FORM_KEY] ?? null;
+
+        // A modal's state belongs to that modal alone: handed to a page form, it would answer
+        // that form's `$get` with fields the form does not have.
+        $scope = is_string($action) && $action !== '' ? $action : null;
+
+        // The same holds between page forms: one form's state handed to another rebuilds it
+        // against the wrong entries, losing the fields its reader revealed. A payload naming
+        // no form reaches none.
+        return [
+            FormState::make(is_array($rawState) ? $rawState : [], is_string($updated) ? $updated : null),
+            $scope,
+            $scope === null && is_string($form) && $form !== '' ? $form : null,
+        ];
+    }
+
+    /**
+     * The content's forms with something to re-evaluate, in document order. Every form is
+     * refused on the way if it holds a modal that re-evaluates.
+     *
+     * @param  array<Component>  $content
+     * @return list<Form>
+     */
+    private function reactiveFormsIn(array $content): array
+    {
+        $reactiveForms = [];
+
+        foreach ($content as $component) {
+            foreach ($component->subtreeComponents() as $descendant) {
+                if (! $descendant instanceof Form) {
+                    continue;
+                }
+
+                $this->refuseReactiveModalsInside($descendant);
+
+                if ($descendant->needsReactiveEvaluation()) {
+                    $reactiveForms[] = $descendant;
+                }
+            }
+        }
+
+        return $reactiveForms;
+    }
+
+    /**
+     * The content's actions whose modals re-evaluate, by key, refused when a key repeats, a root
+     * action declares mountUsing() or a parent a nested modal reads has no key.
+     *
+     * @param  array<Component>  $content
+     * @return array<string, Action>
+     */
+    private function keyedReactiveActions(array $content): array
+    {
         $actions = [];
 
         foreach ($this->reactiveModalActions($content) as [$action, $ancestors]) {
@@ -466,17 +512,7 @@ abstract class Page
             $actions[$key] = $action;
         }
 
-        if ($actions !== [] && ! $verified) {
-            self::assertReactiveEndpointIsRouted($url);
-        }
-
-        foreach ($actions as $key => $action) {
-            $action->reactive($url);
-
-            if ($state !== null && $scope === $key) {
-                $action->state($state);
-            }
-        }
+        return $actions;
     }
 
     /**
