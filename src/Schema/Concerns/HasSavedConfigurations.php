@@ -89,24 +89,12 @@ trait HasSavedConfigurations
 
     private function findSavedConfiguration(string $key): ?BaseSavedConfiguration
     {
-        foreach ($this->savedConfigurations as $configuration) {
-            if ($configuration->key() === $key) {
-                return $configuration;
-            }
-        }
-
-        return null;
+        return array_find($this->savedConfigurations, static fn ($configuration): bool => $configuration->key() === $key);
     }
 
     private function defaultSavedConfiguration(): ?BaseSavedConfiguration
     {
-        foreach ($this->savedConfigurations as $configuration) {
-            if ($configuration->isDefault()) {
-                return $configuration;
-            }
-        }
-
-        return null;
+        return array_find($this->savedConfigurations, static fn ($configuration): bool => $configuration->isDefault());
     }
 
     /**

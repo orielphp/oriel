@@ -615,12 +615,6 @@ trait CanSearchRecords
             }
         }
 
-        foreach ($this->extraSearchTargets as $target) {
-            if ($this->recordMatchesAnyTarget($record, [$target], $word, false)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->extraSearchTargets, fn ($target): bool => $this->recordMatchesAnyTarget($record, [$target], $word, false));
     }
 }
