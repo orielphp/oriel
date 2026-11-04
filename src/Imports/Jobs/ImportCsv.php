@@ -107,7 +107,7 @@ class ImportCsv implements ShouldQueue
         }
     }
 
-    /** Whether the row imported; a failed row is logged with its reason. */
+    /** Whether the row imported; a failed row is logged with its reason, or with a null reason (and reported) for any other Throwable. */
     private function importRow(mixed $row): bool
     {
         $row = self::utf8(is_array($row) ? $row : []);

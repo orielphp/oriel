@@ -473,8 +473,8 @@ abstract class Page
     }
 
     /**
-     * The content's actions whose modals re-evaluate, by key, refused when a key repeats, a root
-     * action declares mountUsing() or a parent a nested modal reads has no key.
+     * The content's actions whose modals re-evaluate, by key, refused when an action has no key, a
+     * key repeats, a root action declares mountUsing() or a parent a nested modal reads has no key.
      *
      * @param  array<Component>  $content
      * @return array<string, Action>
@@ -867,6 +867,7 @@ abstract class Page
 
         [$action, $ancestors] = $found;
 
+        // Records before any visibility read, as v5 orders it (lendPinnedRecords).
         self::lendPinnedRecords($ancestors);
 
         if (self::readsBeyondOuterRow($ancestors)) {
