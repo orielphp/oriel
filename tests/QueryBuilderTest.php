@@ -1012,6 +1012,22 @@ describe('the query builder writes its own chips (ADR-0097)', function (): void 
         ]);
     });
 
+    it('parenthesises a nested OR block of several groups below the top level', function (): void {
+        expect(qbIndicators([
+            ['type' => 'or', 'groups' => [
+                ['rules' => [['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => 'api']]]],
+                ['rules' => [
+                    ['type' => 'or', 'groups' => [
+                        ['rules' => [['type' => 'status', 'operator' => 'is', 'settings' => ['value' => 'active']]]],
+                        ['rules' => [['type' => 'status', 'operator' => 'is', 'settings' => ['value' => 'planned']]]],
+                    ]],
+                ]],
+            ]],
+        ]))->toBe([
+            ['label' => 'Name contains api Or (Status is Active Or Status is Planned)', 'removeField' => '0'],
+        ]);
+    });
+
     it('draws no chip on a table whose query builder holds no rules', function (): void {
         app()->instance('request', Request::create('/t'));
 
