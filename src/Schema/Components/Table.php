@@ -419,7 +419,8 @@ final class Table extends Component implements DefersLoading
 
     /**
      * Every guard and preparation the serialization depends on, in the order the first throw is
-     * observed: the structural guards, the source-specific refusals, the relationship and async
+     * observed: the structural guards, the two columns-layout refusals (reorderable columns,
+     * groups), the source-specific refusals, the relationship and async
      * select wiring, the sort, selection, reorder and saved-view checks, the export and import
      * preparation, and the two records() refusals.
      */

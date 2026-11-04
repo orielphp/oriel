@@ -1245,8 +1245,8 @@ class Action extends Component
 
     /**
      * The modal's `prefill` key: true, a url, or the literal data (one wire key holds all three
-     * readings, the client discriminates by type). Nothing for a null, an empty string or an
-     * empty array.
+     * readings, the client discriminates by type). Nothing for a null, false, any other scalar, an
+     * empty string or an empty array; a fillForm() closure resolving to a non-array is refused.
      *
      * @return array{prefill?: true|non-empty-string|non-empty-array<array-key, mixed>}
      */
