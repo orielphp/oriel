@@ -307,6 +307,25 @@ trait HasRecordActions
     }
 
     /**
+     * The top-level state keys the row actions prefilling from $path for the row $key draw, as
+     * one union, or null when no row action prefills from it.
+     *
+     * @return list<string>|null
+     */
+    public function prefillStateKeys(string $path, string $key): ?array
+    {
+        $keys = null;
+
+        foreach (self::flattenRecordActions($this->recordActions) as $action) {
+            if ($action instanceof Action && $action->prefillsFrom($path, $key)) {
+                $keys = [...$keys ?? [], ...$action->drawnStateKeys()];
+            }
+        }
+
+        return $keys === null ? null : array_values(array_unique($keys));
+    }
+
+    /**
      * @param  array<Component>  $actions
      * @return list<Action|ActionGroup>
      */

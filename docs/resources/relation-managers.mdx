@@ -356,6 +356,21 @@ class TasksRelationManager extends RelationManager
 
 `createAction()` and `editAction()` open a modal of the manager's `form()`, named by `$modelLabel` ("New task", "Edit task"). The edit modal is prefilled from the row. The create modal has a second submit, Create & create another, that keeps it open for the next row; `createAction(another: false)` leaves it out. Both throw a `LogicException` when `form()` declares no fields. `deleteAction()` confirms with "Delete task" and deletes one row, and `deleteBulkAction()` confirms with "Delete selected tasks" and deletes the selection, resolved against this relation.
 
+The GET the edit modal prefills from answers with only the fields that modal draws, as v5's form state holds only its form's fields. To find the modal, the route builds `getDeclaredTable($parent)` and looks for the row action whose `prefill()` fetches it. The default is `getTable($parent)`, which carries no actions, so a manager that adds its actions in a method such as `editableTable()` returns that table from `getDeclaredTable()`, and its page draws `getDeclaredTable()` too, so the read and the page cannot drift apart.
+
+```php app/Resources/RelationManagers/TasksRelationManager.php
+use App\Models\Project;
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Schema\Components\Table;
+
+    public static function getDeclaredTable(Model $parent): Table
+    {
+        return $parent instanceof Project ? static::editableTable($parent) : static::getTable($parent);
+    }
+```
+
+The cut keeps each drawn field's top-level key, so a field named `meta.note` keeps all of `meta`. A hidden field is kept, because whether it shows can turn on state the read does not have. Fields of an action drawn inside the modal post elsewhere and are left out. Two row actions prefilling from the same route answer with both their fields. When no row action prefills from the route, it answers as it did before, with every attribute the model does not hide.
+
 For an action of another shape, point it at a route with `getUrl()`, which leaves the child as the `{key}` placeholder that a row action fills per row. The action names are `store`, `show`, `update`, `destroy`, `bulkDestroy`, the soft-delete and attach families, `export` and `import`. [Row actions](/tables/actions/row), [bulk actions](/tables/actions/bulk) and [actions](/actions/overview) explain the pieces.
 
 An export action posts to `getUrl('export')`, passing the action's key as the second argument when the table has more than one, and exports this parent's rows. An import action posts to `getUrl('import')`. Exports and imports have their own pages. A nested resource's managers have no import route.
@@ -588,6 +603,7 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `abstract public function table(Table $table): Table` Declares the table, already scoped to the relationship.
 - `public function form(Form $form): Form` Declares the create and edit modal fields. Optional.
 - `public static function getTable(Model $parent, bool $readOnly = false): Table` Builds the scoped, identified table for an owner.
+- `public static function getDeclaredTable(Model $parent): Table` The table the manager's page draws, actions included. The prefill read looks here for the edit modal. Defaults to `getTable($parent)`.
 - `public static function getQueryStringIdentifier(): string` The table's query string identity and a region's name. Defaults to `getSlug()`.
 - `public static function getSlug(): string` The URL segment the manager's routes sit under.
 - `protected static bool $allowsDuplicates = false` Lets the same related record be attached more than once.

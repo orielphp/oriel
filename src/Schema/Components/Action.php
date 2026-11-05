@@ -24,6 +24,7 @@ use Oriel\Oriel\Schema\Concerns\HasParentActions;
 use Oriel\Oriel\Schema\Concerns\HasTriggerChrome;
 use Oriel\Oriel\Schema\Concerns\HasWizard;
 use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
+use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
@@ -566,6 +567,68 @@ class Action extends Component
         }
 
         return $names;
+    }
+
+    /**
+     * Whether this form modal prefills by fetching $path for the row $key: under prefill() it
+     * fetches its own action url, under prefill('...') the url named, `{key}` substituted. A
+     * closure is not resolved, since it may read a record the caller does not lend.
+     */
+    public function prefillsFrom(string $path, string $key): bool
+    {
+        $url = $this->prefill === true ? $this->propValue('action') : $this->prefill;
+
+        if (! is_string($url)) {
+            return false;
+        }
+
+        $fetched = parse_url(str_replace('{key}', $key, $url), PHP_URL_PATH);
+
+        return is_string($fetched) && trim(rawurldecode($fetched), '/') === trim($path, '/');
+    }
+
+    /**
+     * The top-level state keys this modal's form draws: a field's first name segment, and a
+     * relation container's fields by their full names. A nested action, table or form posts
+     * elsewhere and is not walked. Visibility is not judged, since it can turn on state.
+     *
+     * @return list<string>
+     */
+    public function drawnStateKeys(): array
+    {
+        return array_values(array_unique(self::stateKeysIn([...$this->componentChildren(), ...$this->slotComponents()])));
+    }
+
+    /**
+     * @param  list<Component>  $components
+     * @return list<string>
+     */
+    private static function stateKeysIn(array $components): array
+    {
+        $keys = [];
+
+        foreach ($components as $component) {
+            $names = match (true) {
+                $component instanceof self, $component instanceof ActionGroup, $component instanceof Table, $component instanceof Form => [],
+                $component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null => $component->fieldNames(),
+                $component instanceof Field => [$component->propValue('name')],
+                default => null,
+            };
+
+            if ($names === null) {
+                $keys = [...$keys, ...self::stateKeysIn([...$component->componentChildren(), ...$component->slotComponents()])];
+
+                continue;
+            }
+
+            foreach ($names as $name) {
+                if (is_string($name) && $name !== '') {
+                    $keys[] = explode('.', $name, 2)[0];
+                }
+            }
+        }
+
+        return $keys;
     }
 
     /**

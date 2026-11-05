@@ -138,7 +138,8 @@ final class RelationManagerController
 
     /**
      * The prefill read: the child's attributes as JSON so an edit modal can seed itself from the
-     * row, resolved through the parent like every other handler here.
+     * row, resolved through the parent like every other handler here. Cut to the keys the modal
+     * prefilling from it draws, found on the declared table; with none found, every attribute.
      *
      * @return array<string, mixed>
      */
@@ -169,7 +170,9 @@ final class RelationManagerController
             }
         }
 
-        return $data;
+        $keys = $manager::getDeclaredTable($parent)->prefillStateKeys($request->decodedPath(), $this->childKey($request));
+
+        return $keys === null ? $data : Arr::only($data, $keys);
     }
 
     public function update(Request $request): SymfonyResponse
