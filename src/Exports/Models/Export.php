@@ -33,6 +33,7 @@ class Export extends Model
 {
     use Prunable;
 
+    #[\Override]
     protected $guarded = [];
 
     /** @var array<string, string> */

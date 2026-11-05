@@ -24,6 +24,7 @@ final class CheckboxColumn extends Column implements Editable
     use HasExtraInputAttributes;
     use IsEditable;
 
+    #[\Override]
     public string $type {
         get => 'checkbox';
     }

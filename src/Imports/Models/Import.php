@@ -28,6 +28,7 @@ use Oriel\Oriel\Imports\Importer;
  */
 class Import extends Model
 {
+    #[\Override]
     protected $guarded = [];
 
     /** @var array<string, string> */

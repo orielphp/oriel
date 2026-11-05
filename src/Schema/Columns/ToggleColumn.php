@@ -19,6 +19,7 @@ final class ToggleColumn extends Column implements Editable
     use HasToggleAppearance;
     use IsEditable;
 
+    #[\Override]
     public string $type {
         get => 'toggle';
     }

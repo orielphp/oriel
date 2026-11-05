@@ -21,6 +21,7 @@ class FailedImportRow extends Model
 {
     use Prunable;
 
+    #[\Override]
     protected $guarded = [];
 
     #[\Override]

@@ -15,6 +15,7 @@ final class ColorColumn extends Column
 {
     use HasColorSwatchDisplay;
 
+    #[\Override]
     public string $type {
         get => 'color';
     }

@@ -17,6 +17,7 @@ final class ImageColumn extends Column
 {
     use HasImageDisplay;
 
+    #[\Override]
     public string $type {
         get => 'image';
     }
