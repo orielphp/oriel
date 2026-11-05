@@ -1,7 +1,7 @@
 # ADR-0152: The readability pass
 
 Date: 2026-10-29
-Status: CLOSED 2026-11-05. All ten recommendations were elected as written on 2026-10-29, and the nine built items are done: the comment trim (T1 to T6), M1 to M7 in core, R1 to R8 and question 8, and V1 to V7 in the renderer, with session 9's corrections and the red-first tests for the three real survivors (renderer `4bdcb1d`, `45e398c` and `560ec4f`) and the V5 test tail (`0f04a24`). Election item 10, the shared reverting-sortable composable, was elected as its own slice after V7 and is not built; it carries forward to ADR-0153. The standing guards it leaves are the DocsGuard tests, `ProtocolReservedNamesTest`, `NoGlobalUseTest` and PHPStan's `checkMissingOverrideMethodAttribute` toggle in `phpstan.neon.dist`. A DECIDE record under the checkpoint protocol (ADR-0016 amendment of 2026-07-17), accepted 2026-10-29. Every number below was measured on 2026-10-29 at core `0aa18cb8`, renderer `ab7facd` and playground `2d19572` by four read-only surveys, and every claim the brief carried was checked at source (refutations are marked).
+Status: CLOSED 2026-11-05. All ten recommendations were elected as written on 2026-10-29, and the nine built items are done: the comment trim (T1 to T6), M1 to M7 in core, R1 to R8 and question 8, and V1 to V7 in the renderer, with session 9's corrections and the red-first tests for the three real survivors (renderer `4bdcb1d`, `45e398c` and `560ec4f`) and the V5 test tail (`0f04a24`). Election item 10, the shared reverting-sortable composable, was elected as its own slice after V7 and was built under ADR-0153 (renderer `d6e539b`, `db3a243`, `d4c1430` and `825b69d`), which closes it. The standing guards it leaves are the DocsGuard tests, `ProtocolReservedNamesTest`, `NoGlobalUseTest` and PHPStan's `checkMissingOverrideMethodAttribute` toggle in `phpstan.neon.dist`. A DECIDE record under the checkpoint protocol (ADR-0016 amendment of 2026-07-17), accepted 2026-10-29. Every number below was measured on 2026-10-29 at core `0aa18cb8`, renderer `ab7facd` and playground `2d19572` by four read-only surveys, and every claim the brief carried was checked at source (refutations are marked).
 
 ## Context
 
@@ -145,7 +145,7 @@ The maintainer elected all ten recommendations as written. What that settles for
 7. R8 is elected in part: `prepareForSerialization`, `filtersProps` with `filterWire`, `recordActionsProps` and `toolbarActionsProps`. The other R8 helpers, R9 (`serializeQuery`) and R10 (`evaluate`) stay refused for now.
 8. `ResolvesSelection` declares the five (corrected 2026-11-03) `Table` methods it calls as abstract private methods, in session 5 with the core refactors.
 9. Rector is not installed; M1 and M7 are done by hand under ADR-0151.
-10. The shared reverting-sortable composable is elected as its own slice after V7.
+10. The shared reverting-sortable composable is elected as its own slice after V7. Built and closed 2026-11-05 by ADR-0153.
 
 Session 1 is T1, as the order above sets it.
 

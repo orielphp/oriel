@@ -91,9 +91,10 @@ it('cites only commits the current history holds, or a listed commit of another 
             '0362538', '0f04a24', '17b93f8', '1e4c3c3', '2e366c6', '45e398c', '4683806', '472b7e4',
             '47723c4', '49383bb', '4bdcb1d', '4d4decb', '4f7b3f3', '560ec4f', '5b14984', '5c5e647',
             '60b163e', '63db248', '645f6ed', '674f08f', '675f81f', '6781749', '6e2307d', '783c613',
-            '7ba2b6c', '7fe5333', '80cee58', '82b5e0d', '94d5f1a', '950a9fa', '9ea6d02', '9f134e0',
-            'a56aa2c', 'ab7facd', 'ae2c5ad', 'b37ed73', 'bc2c6c2', 'c16c67c', 'c34a1d1', 'd249de9',
-            'd33877f', 'dcc8952', 'e3219c2', 'edeeaa1', 'f533131', 'f58e88b', 'f9ec9a7',
+            '7ba2b6c', '7fe5333', '80cee58', '825b69d', '82b5e0d', '94d5f1a', '950a9fa', '9ea6d02',
+            '9f134e0', 'a56aa2c', 'ab7facd', 'ae2c5ad', 'b37ed73', 'bc2c6c2', 'c16c67c', 'c34a1d1',
+            'd249de9', 'd33877f', 'd4c1430', 'd6e539b', 'db3a243', 'dcc8952', 'e3219c2', 'edeeaa1',
+            'f533131', 'f58e88b', 'f9ec9a7',
         ],
         'oriel-playground' => [
             '1611ee1', '257dda5', '2d19572', '61f8857', '621cbeb', '63fec41', '89a1cba', '8bd7eac',
@@ -113,9 +114,10 @@ it('cites only commits the current history holds, or a listed commit of another 
             '7e75d8d',
         ],
         'bundle fingerprint' => [
-            '04a1ae2b', '3a1c3f12445b', '41d8841d5158', '5ba8f9fd', '5e7fe0faff7632b3', '5fd95d06fb5d333e',
-            '93824350048da6a1', 'b8756f97', 'bdfc372ccf0af544', 'c665c6df3248', 'c99536370a25',
-            'dc2eb02cf909', 'efb83a31',
+            '04a1ae2b', '3a1c3f12445b', '41d8841d5158', '5ba8f9fd', '5e7fe0faff7632b3',
+            '5fd95d06fb5d333e', '8440e595', '93824350048da6a1', '9c9e6224', 'b8756f97',
+            'bdfc372ccf0af544', 'c665c6df3248', 'c99536370a25', 'dc2eb02cf909', 'efb83a31',
+            'f0dd3518', 'f4913870',
         ],
         'unverified' => [
             'b223f14',
