@@ -23,7 +23,7 @@ The session started from 111 unpushed commits (50 core, 22 renderer, 39 playgrou
 
 ## The opener: deferral inside a form (map item 8)
 
-**The question, as put.** Should a form gain the late-field seam? The renderer half already exists (`../oriel-vue3/src/components/OrielForm.vue:1360-1402` registers a field that appears after setup through `form.defaults()`), and ADR-0101 priced the server half at M: S to lift the refusal and the `$insideForm` skip (`src/Page.php:316`), S for a submit sent before the section arrives (`form.submit()` at `OrielForm.vue:1016` posts none of its fields while the rules walk still demands them), XS for the rest.
+**The question, as put.** Should a form gain the late-field seam? The renderer half already exists (`../oriel-vue3/src/components/OrielForm.vue:987-1029` registers a field that appears after setup through `form.defaults()`), and ADR-0101 priced the server half at M: S to lift the refusal and the `$insideForm` skip (`src/Page.php:316`), S for a submit sent before the section arrives (`form.submit()` at `OrielForm.vue:1016` posts none of its fields while the rules walk still demands them), XS for the rest.
 
 **A conflict between the brief and the record, resolved for the record.** The brief said building the M "completes the Deferred-schema-loading partial row". The record says it does not: ADR-0101's rider 2 prices layout containers in a page form only, and Wizard-step, Repeater-item and Builder-block deferral sit outside it, since none of those types carries `CanDeferLoading`. The question was put with that stated.
 

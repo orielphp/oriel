@@ -24,7 +24,7 @@ The session opened with 128 unpushed commits (60 core, 25 renderer, 43 playgroun
 
 ## Member 1: layouts deferring inside a page form (BUILT)
 
-**The ground, re-derived.** The pricing's line numbers had moved and its substance had not. The form's refusal was `Component::refuseDeferredContainers()` (`src/Schema/Component.php:744`), called from `Form::resolveProps()` (`src/Schema/Components/Form.php:315`) and from the page pass (`src/Page.php:473@438e341b`); the skip was `$insideForm` (`src/Page.php:464-486@438e341b`); the submit was `form.submit()` at `../oriel-vue3/src/components/OrielForm.vue:1835`; the late-field registration was the deep watch at `OrielForm.vue:1017-1060`. ADR-0101 cited `:313-316`, `:1016` and `:927-967`.
+**The ground, re-derived.** The pricing's line numbers had moved and its substance had not. The form's refusal was `Component::refuseDeferredContainers()` (`src/Schema/Component.php:744`), called from `Form::resolveProps()` (`src/Schema/Components/Form.php:315`) and from the page pass (`src/Page.php:473@438e341b`); the skip was `$insideForm` (`src/Page.php:464-486@438e341b`); the submit was `form.submit()` at `../oriel-vue3/src/components/OrielForm.vue:1313`; the late-field registration was the deep watch at `OrielForm.vue:1017-1060`. ADR-0101 cited `:313-316`, `:1016` and `:927-967`.
 
 **What shipped.** A Section, Fieldset, Grid, Flex or Tabs tab may `deferLoading()` inside a page form. The page pass registers it like any other deferred node, withholds it on a full response and fills it when the loaded set names it; the wire is ADR-0099's `withheld` prop, unchanged. Deferral inside a repeater item, a builder block or a wizard step stays refused (D5).
 
