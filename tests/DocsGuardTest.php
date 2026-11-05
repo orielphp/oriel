@@ -87,11 +87,11 @@ it('cites only commits the current history holds, or a listed commit of another 
     $git = fn (string $args): string => (string) shell_exec('git -C '.escapeshellarg($root).' '.$args);
     $foreign = [
         'oriel-vue3' => [
-            '0362538', '17b93f8', '1e4c3c3', '2e366c6', '4683806', '49383bb', '4d4decb', '4f7b3f3',
-            '5c5e647', '60b163e', '645f6ed', '674f08f', '675f81f', '6781749', '6e2307d', '783c613',
-            '7ba2b6c', '7fe5333', '94d5f1a', '9ea6d02', '9f134e0', 'a56aa2c', 'ab7facd', 'ae2c5ad',
-            'b37ed73', 'bc2c6c2', 'c16c67c', 'c34a1d1', 'd249de9', 'd33877f', 'dcc8952', 'e3219c2',
-            'f533131', 'f58e88b', 'f9ec9a7',
+            '0362538', '0f04a24', '17b93f8', '1e4c3c3', '2e366c6', '45e398c', '4683806', '49383bb',
+            '4bdcb1d', '4d4decb', '4f7b3f3', '560ec4f', '5c5e647', '60b163e', '645f6ed', '674f08f',
+            '675f81f', '6781749', '6e2307d', '783c613', '7ba2b6c', '7fe5333', '94d5f1a', '9ea6d02',
+            '9f134e0', 'a56aa2c', 'ab7facd', 'ae2c5ad', 'b37ed73', 'bc2c6c2', 'c16c67c', 'c34a1d1',
+            'd249de9', 'd33877f', 'dcc8952', 'e3219c2', 'f533131', 'f58e88b', 'f9ec9a7',
         ],
         'oriel-playground' => [
             '1611ee1', '257dda5', '2d19572', '61f8857', '621cbeb', '63fec41', '89a1cba', '8bd7eac',
