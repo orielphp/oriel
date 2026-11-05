@@ -9,6 +9,7 @@ namespace Oriel\Oriel\Schema\Columns\Summarizers;
  */
 final class Sum extends Summarizer
 {
+    #[\Override]
     protected function setUp(): void
     {
         $this->numeric();
@@ -17,6 +18,7 @@ final class Sum extends Summarizer
     /**
      * @return list<string>
      */
+    #[\Override]
     protected function aggregateExpressions(): array
     {
         return ['sum(%s)'];
@@ -25,6 +27,7 @@ final class Sum extends Summarizer
     /**
      * @param  list<mixed>  $values
      */
+    #[\Override]
     protected function reduceRecords(array $values): mixed
     {
         return array_sum($this->numbersIn($values));

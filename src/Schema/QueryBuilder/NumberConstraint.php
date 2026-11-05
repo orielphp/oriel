@@ -51,6 +51,7 @@ final class NumberConstraint extends Constraint
      * Accepts v5's dotted `relation.column`, which the base refuses for every other family. One
      * relation segment only; see the class docblock.
      */
+    #[\Override]
     public function attribute(string $column): static
     {
         if ($column === '') {
@@ -80,6 +81,7 @@ final class NumberConstraint extends Constraint
      * Refuses an unknown relation and an unsupported relation type while the page is built, naming
      * both, rather than at query time on a reader's click.
      */
+    #[\Override]
     public function bindModel(Model $model): void
     {
         if (! $this->aggregatesRelationship()) {
@@ -116,6 +118,7 @@ final class NumberConstraint extends Constraint
      * related table and can only be qualified inside the sub-query the operator opens. A plain one
      * receives the column qualified against the table it filters.
      */
+    #[\Override]
     public function applyOperator(Builder $query, Operator $operator, array $settings, bool $inverse): Builder
     {
         return $this->aggregatesRelationship()
@@ -135,6 +138,7 @@ final class NumberConstraint extends Constraint
         return $this->modifyRelatedQuery($related);
     }
 
+    #[\Override]
     protected function defaultOperators(): array
     {
         return [

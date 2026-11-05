@@ -26,6 +26,7 @@ final class RepeaterItem extends Component
         return $this->prop('recordKey', is_bool($key) ? (int) $key : $key);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'repeater-item';

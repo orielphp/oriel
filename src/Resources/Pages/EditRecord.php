@@ -37,6 +37,7 @@ class EditRecord extends Page
     /**
      * @return array<Component>
      */
+    #[\Override]
     protected function content(): array
     {
         $resource = $this->resource($this->request());
@@ -182,6 +183,7 @@ class EditRecord extends Page
         return redirect()->to($resource::getUrl('index'));
     }
 
+    #[\Override]
     public function getTitle(): string
     {
         return static::$title ?? $this->chrome('resources.edit_title', [

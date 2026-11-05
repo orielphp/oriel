@@ -69,6 +69,7 @@ final class RecordNavigation extends Component
         return $this;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'record-navigation';
@@ -79,6 +80,7 @@ final class RecordNavigation extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $this->assertComplete();

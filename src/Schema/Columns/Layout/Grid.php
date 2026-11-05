@@ -46,11 +46,13 @@ final class Grid extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function containerProps(): array
     {
         return ['columns' => $this->columns];
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'grid';

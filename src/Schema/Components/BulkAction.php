@@ -12,6 +12,7 @@ use Oriel\Oriel\Schema\Component;
 class BulkAction extends Action
 {
     /** Rejected rather than left to render a link that silently ignores the selection. */
+    #[\Override]
     public function url(string|Closure $url): static
     {
         throw new InvalidArgumentException('A bulk action operates on a selection and cannot navigate with url(); post the selected keys through action().');
@@ -23,6 +24,7 @@ class BulkAction extends Action
      *
      * @param  array<Component>  $components
      */
+    #[\Override]
     public function schema(array $components): static
     {
         $this->assertNoReservedFieldName($components);
@@ -35,6 +37,7 @@ class BulkAction extends Action
      *
      * @param  array<Component>  $components
      */
+    #[\Override]
     public function modalContent(array $components): static
     {
         $this->assertNoReservedFieldName($components);
@@ -43,6 +46,7 @@ class BulkAction extends Action
     }
 
     /** Refused: a bulk action IS the selection's dispatch site, so the flag would be redundant. */
+    #[\Override]
     public function accessSelectedRecords(bool $condition = true): static
     {
         throw new InvalidArgumentException('A bulk action already carries the selection, so accessSelectedRecords() is redundant on it; the flag exists to give a PLAIN action the same payload.');
@@ -71,6 +75,7 @@ class BulkAction extends Action
         }
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'bulk-action';

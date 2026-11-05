@@ -39,6 +39,7 @@ final class MarkdownFaker extends ContentFaker
         parent::__construct($faker);
     }
 
+    #[\Override]
     public static function make(Generator $faker, ?MarkdownEditor $field = null): static
     {
         return app(self::class, ['faker' => $faker, 'field' => $field]);
@@ -56,16 +57,19 @@ final class MarkdownFaker extends ContentFaker
         return $this->field;
     }
 
+    #[\Override]
     protected function addArticleIntroduction(): void
     {
         $this->paragraphs();
     }
 
+    #[\Override]
     protected function addArticleHeading(int $level): void
     {
         $this->heading($level);
     }
 
+    #[\Override]
     protected function addArticleParagraphs(int $count, bool $links, bool $bold, bool $italic): void
     {
         $this->paragraphs($count, $links, $bold, $italic);

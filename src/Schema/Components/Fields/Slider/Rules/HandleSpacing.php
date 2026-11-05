@@ -23,6 +23,7 @@ final readonly class HandleSpacing implements ValidationRule
     /**
      * @param  Closure(string, string|null=): PotentiallyTranslatedString  $fail
      */
+    #[\Override]
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         // The shape rules (`array`, `size:`) and the per-handle `numeric` cover everything else.

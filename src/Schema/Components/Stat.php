@@ -44,6 +44,7 @@ final class Stat extends Component
     protected string|Closure|null $chartColor = null;
 
     /** Both required, as in v5: a tile with no value is not a tile. */
+    #[\Override]
     public static function make(?string $label = null, string|int|float|Closure|null $value = null): static
     {
         if ($label === null) {
@@ -164,6 +165,7 @@ final class Stat extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $this->badge = (bool) $this->evaluate($this->badge);
@@ -233,11 +235,13 @@ final class Stat extends Component
         return is_string($this->statLabel) ? $this->statLabel : 'stat';
     }
 
+    #[\Override]
     protected function selfInjectionName(): string
     {
         return 'stat';
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'stat';

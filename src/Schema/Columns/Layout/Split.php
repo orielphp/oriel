@@ -43,11 +43,13 @@ final class Split extends Component
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function containerProps(): array
     {
         return $this->from === null ? [] : ['from' => $this->from];
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'split';

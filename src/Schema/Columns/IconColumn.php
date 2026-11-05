@@ -32,6 +32,7 @@ final class IconColumn extends Column
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     public function toArray(): array
     {
         return parent::toArray() + $this->iconDisplayProps();

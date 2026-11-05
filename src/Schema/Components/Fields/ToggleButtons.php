@@ -41,6 +41,7 @@ final class ToggleButtons extends Field
      * Fill: both shapes are accepted, since multiple() may be a closure here; the renderer
      * reconciles.
      */
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_array($value) ? array_is_list($value) : (is_string($value) || is_int($value) || is_float($value))) {
@@ -164,6 +165,7 @@ final class ToggleButtons extends Field
             ->icons([1 => 'check', 0 => 'circle-x']);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'toggle-buttons';
@@ -172,6 +174,7 @@ final class ToggleButtons extends Field
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = $this->withNormalizedOptions(parent::resolveProps());
@@ -206,6 +209,7 @@ final class ToggleButtons extends Field
     }
 
     /** Applied per chosen value once the state is a list. */
+    #[\Override]
     protected function validatesOptionsPerItem(): bool
     {
         return $this->propValue('multiple') === true;

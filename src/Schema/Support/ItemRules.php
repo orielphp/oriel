@@ -31,6 +31,7 @@ final readonly class ItemRules implements CompilableRules
      */
     public function __construct(private Closure $rules) {}
 
+    #[\Override]
     public function compile($attribute, $value, $data = null, $context = null): object
     {
         $relative = ($this->rules)($value, $attribute);

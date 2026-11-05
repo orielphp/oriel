@@ -25,6 +25,7 @@ final class UpdatedOption extends OptionResult
 {
     public const string FLASH_KEY = 'oriel::updated-options';
 
+    #[\Override]
     protected static function flashKey(): string
     {
         return self::FLASH_KEY;

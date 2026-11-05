@@ -34,6 +34,7 @@ final class ToggleColumn extends Column implements Editable
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     public function toArray(): array
     {
         return [...parent::toArray(), ...$this->editableWire(), ...$this->toggleAppearanceProps()];
@@ -44,6 +45,7 @@ final class ToggleColumn extends Column implements Editable
      * without re-deriving truthiness. A per-record decoration from the base (a closure tooltip)
      * merges on top.
      */
+    #[\Override]
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
         return ['value' => (bool) $value] + $this->cellDecoration($value, $record) + $this->disabledCell($record);

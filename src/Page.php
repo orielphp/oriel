@@ -1766,6 +1766,7 @@ abstract class Page
                 // subclass is, and a failure is contained as the load trigger's is.
                 default => new class($resolve) extends OptionalProp implements Rescuable
                 {
+                    #[\Override]
                     public function shouldRescue(): bool
                     {
                         return true;

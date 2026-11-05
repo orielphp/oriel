@@ -45,6 +45,7 @@ final class Section extends Component implements CanEntangleWithSingularRelation
 
     private Alignment|string|Closure|null $footerActionsAlignment = null;
 
+    #[\Override]
     public static function make(?string $heading = null): static
     {
         $section = self::instantiate();
@@ -211,6 +212,7 @@ final class Section extends Component implements CanEntangleWithSingularRelation
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -225,11 +227,13 @@ final class Section extends Component implements CanEntangleWithSingularRelation
         return $props;
     }
 
+    #[\Override]
     protected function columnsWireDefault(): int
     {
         return 1;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'section';

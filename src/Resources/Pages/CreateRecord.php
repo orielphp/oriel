@@ -33,6 +33,7 @@ class CreateRecord extends Page
     /**
      * @return array<Component>
      */
+    #[\Override]
     protected function content(): array
     {
         $resource = $this->resource($this->request());
@@ -91,6 +92,7 @@ class CreateRecord extends Page
         return redirect()->to($this->getRedirectUrl($resource, $record));
     }
 
+    #[\Override]
     public function getTitle(): string
     {
         return static::$title ?? $this->chrome('resources.create_title', [

@@ -23,6 +23,7 @@ final class Actions extends Flex
     /**
      * @param  array<Component>  $schema
      */
+    #[\Override]
     public static function make(array $schema = []): static
     {
         if ($schema === []) {
@@ -47,6 +48,7 @@ final class Actions extends Flex
      * The default is set by a closure over this row rather than by a value, so a fullWidth() that
      * resolves differently next time, or is called after the children are set, still decides.
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         foreach ($this->componentChildren() as $child) {

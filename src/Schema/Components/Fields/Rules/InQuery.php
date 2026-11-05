@@ -32,6 +32,7 @@ final readonly class InQuery implements ValidationRule
     /**
      * @param  Closure(string, string|null=): PotentiallyTranslatedString  $fail
      */
+    #[\Override]
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if ($value === null || $value === '' || ($this->many && $value === [])) {

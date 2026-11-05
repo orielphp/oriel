@@ -31,6 +31,7 @@ final class TextColumn extends Column
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     public function toArray(): array
     {
         return parent::toArray() + $this->textDisplayProps();

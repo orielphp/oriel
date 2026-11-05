@@ -31,6 +31,7 @@ final class CreatedOption extends OptionResult
 {
     public const string FLASH_KEY = 'oriel::created-options';
 
+    #[\Override]
     protected static function flashKey(): string
     {
         return self::FLASH_KEY;

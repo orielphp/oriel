@@ -29,6 +29,7 @@ final class Textarea extends TextField
         return $this->propUnlessResolved('autosize', $condition, false);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'textarea';

@@ -25,6 +25,7 @@ final class Panel extends Component
         return $panel;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'panel';

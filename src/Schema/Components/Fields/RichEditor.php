@@ -94,6 +94,7 @@ final class RichEditor extends TextField
         'tableToggleHeaderRow', 'tableToggleHeaderCell', 'tableDelete',
     ];
 
+    #[\Override]
     protected function type(): string
     {
         return 'rich-editor';
@@ -376,6 +377,7 @@ final class RichEditor extends TextField
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = $this->withoutAttachmentPropsWhenOff(parent::resolveProps());
@@ -529,6 +531,7 @@ final class RichEditor extends TextField
      *
      * @return list<list<string>>
      */
+    #[\Override]
     protected function defaultToolbarButtons(): array
     {
         return [
@@ -568,21 +571,25 @@ final class RichEditor extends TextField
     /**
      * @return list<string>
      */
+    #[\Override]
     protected function toolbarVocabulary(): array
     {
         return self::BUTTONS;
     }
 
+    #[\Override]
     protected function toolbarTranslationKey(string $button): string
     {
         return 'forms.rich_'.$button;
     }
 
+    #[\Override]
     protected function toolbarNoun(): string
     {
         return 'rich editor';
     }
 
+    #[\Override]
     protected function attachmentMessageKey(string $suffix): string
     {
         return 'oriel::forms.rich_'.$suffix;
@@ -676,6 +683,7 @@ final class RichEditor extends TextField
         return new InvalidArgumentException(sprintf('RichEditor::%s() is not carried on rich editor "%s": %s', $method, $this->stateKey(), $ground));
     }
 
+    #[\Override]
     protected function drawsInlineLabel(): bool
     {
         return false;

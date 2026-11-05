@@ -23,6 +23,7 @@ final class UnorderedList extends Component
     /**
      * @param  array<Component>  $components
      */
+    #[\Override]
     public static function make(array $components = []): static
     {
         $list = self::instantiate();
@@ -68,11 +69,13 @@ final class UnorderedList extends Component
     }
 
     /** Required by the trait; columns() above does not read it. */
+    #[\Override]
     protected function columnsWireDefault(): int
     {
         return 1;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'unordered-list';

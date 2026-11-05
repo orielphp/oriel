@@ -16,6 +16,7 @@ class RestoreAction extends Action
     /** The key a row names when it hides this action, as in v5. */
     public const string KEY = 'restore';
 
+    #[\Override]
     protected static function instantiate(): static
     {
         $action = parent::instantiate();

@@ -66,6 +66,7 @@ abstract class Entry extends Component
      * The name comes first, as in v5 (`TextEntry::make('email')`), naming the attribute to read off
      * the record.
      */
+    #[\Override]
     public static function make(?string $name = null): static
     {
         if ($name === null || $name === '') {
@@ -128,23 +129,27 @@ abstract class Entry extends Component
         return $this;
     }
 
+    #[\Override]
     protected function drawsInlineLabel(): bool
     {
         return true;
     }
 
     /** An entry names its attribute `name`, as in v5. */
+    #[\Override]
     protected function stateKey(): string
     {
         return $this->name;
     }
 
+    #[\Override]
     protected function selfInjectionName(): string
     {
         return 'entry';
     }
 
     /** @return array<string, mixed> */
+    #[\Override]
     protected function closureState(): array
     {
         if (! $this->hasReadableRecord()) {
@@ -176,6 +181,7 @@ abstract class Entry extends Component
         return $this->cellState($record, fn (): mixed => $this->resolveDisplayState($record, $this->name));
     }
 
+    #[\Override]
     protected function stateOwnerName(): string
     {
         return $this->name;
@@ -187,6 +193,7 @@ abstract class Entry extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function evaluationBag(): array
     {
         $bag = parent::evaluationBag();
@@ -223,6 +230,7 @@ abstract class Entry extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();

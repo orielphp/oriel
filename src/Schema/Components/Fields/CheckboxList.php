@@ -45,6 +45,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         return $this->propUnlessResolved('default', $default, []);
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_array($value) && array_is_list($value)) {
@@ -118,6 +119,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
     /**
      * @return list<mixed>
      */
+    #[\Override]
     public function getValidationRules(): array
     {
         $rules = parent::getValidationRules();
@@ -125,6 +127,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         return $this->relationshipName === null ? $rules : [...$rules, $this->relationshipRule(fn (): Builder => $this->relatedQuery())];
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'checkbox-list';
@@ -135,6 +138,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         // minItems()/maxItems() are validation only, as in v5: the renderer draws no limit.
@@ -203,6 +207,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
     }
 
     /** The whitelist applies to each chosen value (`{name}.*`), since the state is a list. */
+    #[\Override]
     protected function validatesOptionsPerItem(): bool
     {
         return true;
@@ -213,6 +218,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
      *
      * @return list<mixed>|null
      */
+    #[\Override]
     protected function optionValuesForValidation(): ?array
     {
         $this->refuseDisabledOptionsOnOpenSet($this->relationshipName !== null);
@@ -220,6 +226,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         return $this->relationshipName === null ? $this->closedOptionValuesForValidation() : null;
     }
 
+    #[\Override]
     protected function holdsManyRecords(): bool
     {
         return true;

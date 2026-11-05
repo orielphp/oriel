@@ -14,6 +14,7 @@ final class Count extends Summarizer
     /**
      * @return list<string>
      */
+    #[\Override]
     protected function aggregateExpressions(): array
     {
         return ['count(%s)'];
@@ -22,6 +23,7 @@ final class Count extends Summarizer
     /**
      * @param  list<mixed>  $values
      */
+    #[\Override]
     protected function reduceRecords(array $values): mixed
     {
         return count(array_filter($values, static fn (mixed $value): bool => $value !== null));

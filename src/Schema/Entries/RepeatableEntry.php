@@ -57,6 +57,7 @@ final class RepeatableEntry extends Entry
      */
     private ?bool $contained = null;
 
+    #[\Override]
     protected function type(): string
     {
         return 'repeatable-entry';
@@ -80,6 +81,7 @@ final class RepeatableEntry extends Entry
      *
      * @param  array<Component>  $components
      */
+    #[\Override]
     public function schema(array $components): static
     {
         $this->itemSchema = array_values($components);
@@ -172,6 +174,7 @@ final class RepeatableEntry extends Entry
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $stacks = array_map(

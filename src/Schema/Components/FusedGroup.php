@@ -57,6 +57,7 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
     ];
 
     /** @param  array<Component>  $schema */
+    #[\Override]
     public static function make(array $schema = []): static
     {
         $group = self::instantiate();
@@ -67,6 +68,7 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
     }
 
     /** @param  array<Component>  $components */
+    #[\Override]
     public function schema(array $components): static
     {
         foreach ($components as $component) {
@@ -103,22 +105,26 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
         ]);
     }
 
+    #[\Override]
     protected function columnsWireDefault(): int
     {
         return 1;
     }
 
+    #[\Override]
     protected function drawsInlineLabel(): bool
     {
         return true;
     }
 
     /** The members are frameless, so a label setting has nothing to reach in them. */
+    #[\Override]
     protected function cascadesInlineLabel(): bool
     {
         return false;
     }
 
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -148,6 +154,7 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
         return $props;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'fused-group';

@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** The failed rows file: the refused rows as uploaded, with an error column. */
 class CsvDownloader implements Downloader
 {
+    #[\Override]
     public function __invoke(Import $import): StreamedResponse
     {
         $csv = Writer::from(new SplTempFileObject);

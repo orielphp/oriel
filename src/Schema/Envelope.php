@@ -45,6 +45,7 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     /**
      * @return array{protocol: int, schema: array<string, mixed>}
      */
+    #[\Override]
     public function toArray(): array
     {
         Action::refuseSaveTriggersOutsideForms([$this->schema]);
@@ -320,6 +321,7 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     /**
      * @return array{protocol: int, schema: array<string, mixed>}
      */
+    #[\Override]
     public function jsonSerialize(): array
     {
         return $this->toArray();

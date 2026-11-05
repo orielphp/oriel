@@ -26,6 +26,7 @@ final class Block extends Component
     use HasLabel;
 
     /** A nameless block has no discriminator, so it fails fast. */
+    #[\Override]
     public static function make(?string $name = null): static
     {
         if ($name === null || $name === '') {
@@ -99,6 +100,7 @@ final class Block extends Component
     }
 
     /** An unlabelled block is titled from its name, kebab to title, as in v5. */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -111,11 +113,13 @@ final class Block extends Component
     }
 
     /** One column by default, like a repeater item. */
+    #[\Override]
     protected function columnsWireDefault(): int
     {
         return 1;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'builder-item';

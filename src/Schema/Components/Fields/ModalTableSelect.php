@@ -213,6 +213,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         return $this->prop('default', $default);
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value) || is_int($value) || (is_array($value) && array_is_list($value))) {
@@ -247,6 +248,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /**
      * @return list<mixed>
      */
+    #[\Override]
     public function getValidationRules(): array
     {
         return [...parent::getValidationRules(), $this->relationshipRule(fn (): Builder => $this->baseQuery())];
@@ -257,6 +259,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
      *
      * @return list<string>
      */
+    #[\Override]
     protected function derivedShapeRules(): array
     {
         if (! $this->isMultiple()) {
@@ -274,6 +277,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         return $rules;
     }
 
+    #[\Override]
     protected function holdsManyRecords(): bool
     {
         return $this->isMultiple();
@@ -372,6 +376,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
      *
      * @return list<Component>
      */
+    #[\Override]
     protected function slotComponents(): array
     {
         if ($this->isBuildable()) {
@@ -381,6 +386,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         return parent::slotComponents();
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'select';
@@ -389,6 +395,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         if ($this->tableConfiguration === null) {
@@ -624,6 +631,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     }
 
     /** Non-null: every caller interpolates it into a message. */
+    #[\Override]
     protected function fieldName(): string
     {
         return parent::fieldName() ?? '';

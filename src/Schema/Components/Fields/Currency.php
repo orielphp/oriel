@@ -70,6 +70,7 @@ final class Currency extends Field
         return $this->propUnlessResolved('default', is_string($default) || $default instanceof Closure ? $default : self::normalizeAmount($default), '');
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value) || is_int($value) || is_float($value)) {
@@ -88,6 +89,7 @@ final class Currency extends Field
      *
      * @return list<mixed>
      */
+    #[\Override]
     protected function derivedFormatRules(): array
     {
         $bag = $this->evaluationBag();
@@ -105,6 +107,7 @@ final class Currency extends Field
         return $rules;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'currency';

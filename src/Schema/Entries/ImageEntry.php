@@ -14,6 +14,7 @@ final class ImageEntry extends Entry
 {
     use HasImageDisplay;
 
+    #[\Override]
     protected function type(): string
     {
         return 'image-entry';
@@ -22,6 +23,7 @@ final class ImageEntry extends Entry
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function entryDisplayProps(): array
     {
         return $this->imageDisplayProps();

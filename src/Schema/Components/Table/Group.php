@@ -147,6 +147,7 @@ final class Group
         return (bool) $this->evaluate($this->collapsible);
     }
 
+    #[\Override]
     protected function stateKey(): string
     {
         return $this->getColumn();

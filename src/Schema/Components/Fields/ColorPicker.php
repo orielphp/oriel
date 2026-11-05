@@ -25,6 +25,7 @@ final class ColorPicker extends Field
         return $this->propUnlessResolved('default', $default, '');
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value)) {
@@ -82,6 +83,7 @@ final class ColorPicker extends Field
      *
      * @return list<mixed>
      */
+    #[\Override]
     protected function derivedFormatRules(): array
     {
         $channel = '(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)';
@@ -96,6 +98,7 @@ final class ColorPicker extends Field
         };
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'color-picker';
@@ -104,6 +107,7 @@ final class ColorPicker extends Field
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $this->resolvedFormat();

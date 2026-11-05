@@ -216,6 +216,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
         }
     }
 
+    #[\Override]
     public function filterStateName(): string
     {
         $name = $this->propValue('name');
@@ -230,6 +231,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
      *
      * @throws InvalidRuleTree
      */
+    #[\Override]
     public function parseFilterState(mixed $raw): ?RuleTree
     {
         $tree = RuleTree::fromState($raw, $this->constraints, $this->resolvedMaxRules(), $this->resolvedMaxNestingDepth());
@@ -240,6 +242,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
     /**
      * @return list<array<string, mixed>>
      */
+    #[\Override]
     public function filterStateWire(mixed $parsed): array
     {
         return $parsed instanceof RuleTree ? $parsed->toWire() : [];
@@ -248,6 +251,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         if ($this->constraints === []) {
@@ -299,11 +303,13 @@ final class RuleBuilder extends Field implements ParsesFilterState
         return $props;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'rule-builder';
     }
 
+    #[\Override]
     protected function drawsInlineLabel(): bool
     {
         return false;

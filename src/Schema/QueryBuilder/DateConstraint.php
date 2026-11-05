@@ -45,11 +45,13 @@ final class DateConstraint extends Constraint
         return $this;
     }
 
+    #[\Override]
     public function hasTime(): bool
     {
         return $this->hasTime;
     }
 
+    #[\Override]
     protected function defaultOperators(): array
     {
         return [

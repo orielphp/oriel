@@ -31,6 +31,7 @@ class ListRecords extends Page
     /**
      * @return array<Component>
      */
+    #[\Override]
     protected function content(): array
     {
         $resource = $this->resource($this->request());
@@ -101,6 +102,7 @@ class ListRecords extends Page
         ];
     }
 
+    #[\Override]
     public function getTitle(): string
     {
         return static::$title ?? Str::headline($this->resource($this->request())::getPluralModelLabel());

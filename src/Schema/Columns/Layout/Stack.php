@@ -77,6 +77,7 @@ final class Stack extends Component
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function containerProps(): array
     {
         $props = [];
@@ -92,6 +93,7 @@ final class Stack extends Component
         return $props;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'stack';

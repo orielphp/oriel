@@ -47,6 +47,7 @@ final class Radio extends Field
         ]);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'radio';
@@ -55,6 +56,7 @@ final class Radio extends Field
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         return $this->withNormalizedOptions(parent::resolveProps());

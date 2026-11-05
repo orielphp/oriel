@@ -27,11 +27,13 @@ final class DatePicker extends Field
     use HasPlaceholder;
     use HasTriggerAttributes;
 
+    #[\Override]
     public function storageFormat(): string
     {
         return 'Y-m-d';
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'date-picker';
@@ -40,6 +42,7 @@ final class DatePicker extends Field
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = $this->withIsoDates(parent::resolveProps());
@@ -54,6 +57,7 @@ final class DatePicker extends Field
     }
 
     /** @return list<mixed> */
+    #[\Override]
     protected function derivedFormatRules(): array
     {
         return [$this->storageFormatRule(), ...$this->dateBoundRules()];

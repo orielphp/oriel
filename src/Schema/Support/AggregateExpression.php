@@ -57,6 +57,7 @@ final readonly class AggregateExpression implements Expression
         return new self($alias === null ? $sql : $sql.' as '.$grammar->wrap(self::identifier($alias)));
     }
 
+    #[\Override]
     public function getValue(Grammar $grammar): string
     {
         return $this->sql;

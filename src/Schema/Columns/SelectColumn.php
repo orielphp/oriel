@@ -577,6 +577,7 @@ final class SelectColumn extends Column implements Editable
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     public function toArray(): array
     {
         $column = [...parent::toArray(), ...$this->editableWire()];
@@ -688,6 +689,7 @@ final class SelectColumn extends Column implements Editable
      * The pair is omitted when the value is empty or resolves to nothing, and the renderer then
      * shows the raw value.
      */
+    #[\Override]
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
         $cell = ['value' => $value] + $this->cellDecoration($value, $record) + $this->disabledCell($record);

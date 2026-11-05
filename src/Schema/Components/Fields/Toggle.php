@@ -10,6 +10,7 @@ final class Toggle extends BooleanField
 {
     use HasToggleAppearance;
 
+    #[\Override]
     protected function type(): string
     {
         return 'toggle';
@@ -18,6 +19,7 @@ final class Toggle extends BooleanField
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         return parent::resolveProps() + $this->toggleAppearanceProps();

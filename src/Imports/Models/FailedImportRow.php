@@ -23,6 +23,7 @@ class FailedImportRow extends Model
 
     protected $guarded = [];
 
+    #[\Override]
     protected function casts(): array
     {
         return ['data' => 'array'];

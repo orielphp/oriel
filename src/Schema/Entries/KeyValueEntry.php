@@ -17,6 +17,7 @@ final class KeyValueEntry extends Entry
 
     protected ?string $valueLabel = null;
 
+    #[\Override]
     protected function type(): string
     {
         return 'key-value-entry';
@@ -41,6 +42,7 @@ final class KeyValueEntry extends Entry
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function entryDisplayProps(): array
     {
         $props = [];
@@ -60,6 +62,7 @@ final class KeyValueEntry extends Entry
      * The ordered pair list. A non-array state, null included, serializes as an empty list rather
      * than varying the shape.
      */
+    #[\Override]
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
         $formatted = $this->format($value, $record);

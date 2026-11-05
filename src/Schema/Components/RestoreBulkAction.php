@@ -13,6 +13,7 @@ class RestoreBulkAction extends BulkAction
     /** @see RestoreAction::KEY */
     public const string KEY = 'restoreBulk';
 
+    #[\Override]
     protected static function instantiate(): static
     {
         $action = parent::instantiate();

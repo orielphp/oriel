@@ -35,6 +35,7 @@ final class Step extends Component implements DefersLoading
      * Required, as in v5; nullable only for the base signature. It names the step and derives its
      * key.
      */
+    #[\Override]
     public static function make(?string $label = null): static
     {
         if ($label === null || $label === '') {
@@ -89,11 +90,13 @@ final class Step extends Component implements DefersLoading
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         return $this->withInheritedColumns(parent::resolveProps());
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'step';

@@ -108,11 +108,13 @@ final class TextInput extends TextField
      * A number input's posted string is validated as a number: the renderer already posts one,
      * since Vue's v-model casts a `number` input.
      */
+    #[\Override]
     public function castsStateToNumber(): bool
     {
         return $this->evaluate($this->propValue('inputType'), $this->evaluationBag()) === 'number';
     }
 
+    #[\Override]
     public function castsStateToInteger(): bool
     {
         return $this->evaluate($this->isInteger) === true;
@@ -168,6 +170,7 @@ final class TextInput extends TextField
         return $this->prop('step', $step);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'text-input';
@@ -176,6 +179,7 @@ final class TextInput extends TextField
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         return parent::resolveProps() + $this->affixProps();

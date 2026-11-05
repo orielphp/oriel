@@ -115,6 +115,7 @@ class Action extends Component
     /** Set by that action as it serializes, so a second submit drawn anywhere else is refused. */
     private bool $claimedBySubmitParent = false;
 
+    #[\Override]
     public static function make(?string $label = null): static
     {
         // static:: so a subclass's instantiate() override (a preset) is used.
@@ -166,6 +167,7 @@ class Action extends Component
      *
      * @param  array<Component>  $components
      */
+    #[\Override]
     public function schema(array $components): static
     {
         if ($this->isWizard) {
@@ -257,6 +259,7 @@ class Action extends Component
         return $this->propUnlessResolved('disabled', $condition, false);
     }
 
+    #[\Override]
     protected function cutsDisabledCascade(): bool
     {
         return true;
@@ -350,6 +353,7 @@ class Action extends Component
     }
 
     /** @return array<string, mixed> */
+    #[\Override]
     protected function resolvableProps(): array
     {
         $props = parent::resolvableProps();
@@ -634,6 +638,7 @@ class Action extends Component
     }
 
     /** @return array<string, mixed> */
+    #[\Override]
     protected function evaluationBag(): array
     {
         $bag = parent::evaluationBag();
@@ -1088,6 +1093,7 @@ class Action extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -1270,6 +1276,7 @@ class Action extends Component
         };
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'action';

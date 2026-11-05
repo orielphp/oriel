@@ -172,16 +172,19 @@ abstract class Column
         }
     }
 
+    #[\Override]
     protected function stateKey(): string
     {
         return $this->key;
     }
 
+    #[\Override]
     protected function selfInjectionName(): string
     {
         return 'column';
     }
 
+    #[\Override]
     protected function stateOwnerName(): string
     {
         return $this->key;

@@ -138,6 +138,7 @@ final class Select extends Field implements CanSaveThroughRelationship
      * A scalar fills a single select, a list a multiple(); a mismatch is caught at serialization,
      * since multiple() may still be a closure here.
      */
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         $this->defaultFilled = true;
@@ -598,6 +599,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this->relatedOptionPairs($query->limit($this->resolvedOptionsLimit()));
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'select';
@@ -606,6 +608,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $modified = $this->modifiedForState();
@@ -703,6 +706,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /** Non-null: every caller interpolates it into a message. */
+    #[\Override]
     protected function fieldName(): string
     {
         $name = $this->propValue('name');
@@ -1018,6 +1022,7 @@ final class Select extends Field implements CanSaveThroughRelationship
      *
      * @return list<mixed>|null
      */
+    #[\Override]
     protected function optionValuesForValidation(): ?array
     {
         if ($this->holdsOpenOptionSet()) {
@@ -1035,6 +1040,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /** Applied per chosen value (`{name}.*`), since the state is a list. */
+    #[\Override]
     protected function validatesOptionsPerItem(): bool
     {
         return $this->holdsManyRecords();
@@ -1045,6 +1051,7 @@ final class Select extends Field implements CanSaveThroughRelationship
      *
      * @return list<mixed>
      */
+    #[\Override]
     protected function derivedShapeRules(): array
     {
         return $this->holdsManyRecords() ? $this->itemCountRules() : parent::derivedShapeRules();
@@ -1055,6 +1062,7 @@ final class Select extends Field implements CanSaveThroughRelationship
      *
      * @return list<mixed>
      */
+    #[\Override]
     public function getValidationRules(): array
     {
         $modified = $this->modifiedForState();
@@ -1118,6 +1126,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $modified;
     }
 
+    #[\Override]
     protected function holdsManyRecords(): bool
     {
         return $this->evaluate($this->propValue('multiple'), $this->evaluationBag()) === true;

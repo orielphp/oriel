@@ -25,6 +25,7 @@ final class Text extends Component
 
     private bool|Closure $badge = false;
 
+    #[\Override]
     public static function make(?string $content = null): static
     {
         $text = self::instantiate();
@@ -55,6 +56,7 @@ final class Text extends Component
         return $this;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return $this->isBadge() ? 'badge' : 'text';
@@ -64,6 +66,7 @@ final class Text extends Component
      * A badge's label is a child text node, so the children are rebuilt from the resolved props
      * each time this serializes, and a flag that resolves differently next time leaves none behind.
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();

@@ -34,6 +34,7 @@ final readonly class SignedUpload implements ValidationRule
     /**
      * @param  Closure(string, string|null=): PotentiallyTranslatedString  $fail
      */
+    #[\Override]
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         // An empty field is not an invalid one: whether an upload may be empty is `required`'s

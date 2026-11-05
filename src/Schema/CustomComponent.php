@@ -32,6 +32,7 @@ abstract class CustomComponent extends Component
      * Final so the guard cannot be bypassed, which is why the subclass contract is nodeType()
      * rather than type(): a subclass that could override it could opt out of the invariant.
      */
+    #[\Override]
     final protected function type(): string
     {
         return self::guardType($this->nodeType());

@@ -30,6 +30,7 @@ final class Slider extends Field
     private PipsMode|Closure|null $pipsMode = null;
 
     /** Required, as in v5: a slider can never be empty. */
+    #[\Override]
     protected function configure(): void
     {
         $this->required();
@@ -59,6 +60,7 @@ final class Slider extends Field
      * here before reading the rules, so accepting any shape would let a posted scalar earn scalar
      * rules on a range slider.
      */
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (! $this->isMultiple()) {
@@ -244,6 +246,7 @@ final class Slider extends Field
         return $this->getMaxValue() - $this->padding()[1];
     }
 
+    #[\Override]
     public function castsStateToNumber(): bool
     {
         return true;
@@ -261,6 +264,7 @@ final class Slider extends Field
      *
      * @return list<mixed>
      */
+    #[\Override]
     protected function derivedShapeRules(): array
     {
         if (! $this->isMultiple()) {
@@ -280,6 +284,7 @@ final class Slider extends Field
     }
 
     /** @return list<mixed> */
+    #[\Override]
     public function getNestedRecursiveValidationRules(): array
     {
         $rules = parent::getNestedRecursiveValidationRules();
@@ -287,6 +292,7 @@ final class Slider extends Field
         return $this->isMultiple() ? [...$this->valueRules(), ...$rules] : $rules;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'slider';
@@ -295,6 +301,7 @@ final class Slider extends Field
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();

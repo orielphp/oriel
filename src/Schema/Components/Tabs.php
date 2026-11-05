@@ -27,6 +27,7 @@ final class Tabs extends Component
     /** @var int|non-empty-array<string, int>|null */
     private int|array|null $tabColumns = null;
 
+    #[\Override]
     public static function make(?string $label = null): static
     {
         $tabs = self::instantiate();
@@ -154,6 +155,7 @@ final class Tabs extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -169,6 +171,7 @@ final class Tabs extends Component
         return $props;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'tabs';

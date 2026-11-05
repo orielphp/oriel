@@ -19,6 +19,7 @@ use Oriel\Oriel\Schema\Support\LikeTerm;
  */
 final class TextConstraint extends Constraint
 {
+    #[\Override]
     protected function defaultOperators(): array
     {
         return [
@@ -29,6 +30,7 @@ final class TextConstraint extends Constraint
         ];
     }
 
+    #[\Override]
     protected function isFilledOperator(): Operator
     {
         return SharedOperators::isFilled(emptyStringIsBlank: true);
