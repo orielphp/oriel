@@ -41,7 +41,7 @@ The reorder resolves each chip back to its stored tag by matching prefix + tag +
 
 ## D4. A defect this work found and did not cause
 
-`tests/tags-breadth.test.ts` deliberately does NOT install the shared console guard, and the comment saying so names why: **committing ONE tag logs about sixty identical Vue warnings**, reading "Avoid app logic that relies on enumerating keys on a component instance".
+`tests/tags-breadth.test.ts` deliberately does NOT install the shared console guard, and the comment saying so names why: **committing ONE tag logs about sixty identical Vue warnings**, reading "Avoid app logic that relies on enumerating keys on a component instance". **NO LONGER REPRODUCES, 2026-11-05: committing a tag logs zero Vue warnings at renderer `0f04a24` and `825b69d` (measured by the 51st audit), and with the shared console guard installed over the file at renderer `8e1c48a` its tag-commit tests pass, so the note and the skipped guard are gone. The 60 below were real on 2026-09-19; the commit that ended them was not identified.**
 
 It is shipped behaviour rather than this change's. Measured by copying the pre-ADR-0089 file over the working one and running the same probe with the guard installed: 60 warnings before, 62 after. It has been invisible because no existing test commits a tag while the guard is watching, which is the same shape as several defects this project has recorded: a guard that exists, and a path that never reaches it.
 
