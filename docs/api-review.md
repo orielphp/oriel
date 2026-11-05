@@ -16,10 +16,10 @@ All 52 built on 2026-10-19 (ADR-0145 records the build, its deviations and the m
 4. `OrielImports::tableRoutes()` / `OrielExports::tableRoutes()` returning a group like PageRoutes (adv#7): three hand registered import routes can carry different middleware. S. docs/advanced/imports.mdx:250; src/Routing/PageRoutes.php:19
 5. Validate a custom `nodeType()` in `instantiate()` (adv#8): the docblock promises unconstructable invalid states but it throws only at serialization. XS. src/Schema/CustomComponent.php:13, src/Schema/Component.php:261
 6. Relation manager `routes(except:)` accepts `store` and `update`, and asks for each request only when bound (res#2): attach only managers name dummy requests. S. src/Resources/RelationManagers/RelationManager.php:78, :1005; pg/app/Resources/RelationManagers/CollaboratorsRelationManager.php:16
-7. A `{key}` route helper plus `Resource::deleteAction()/restoreAction()/forceDeleteAction()` and the missing `RelationManager::deleteAction()` (res#3, an#7, tfa#8): docs teach a `__KEY__` str_replace or a hard coded path. S. src/Resources/Resource.php:408; docs/resources/authorization-and-tenancy.mdx:140; src/Resources/RelationManagers/RelationManager.php:1199
+7. A `{key}` route helper plus `Resource::deleteAction()/restoreAction()/forceDeleteAction()` and the missing `RelationManager::deleteAction()` (res#3, an#7, tfa#8): docs teach a `__KEY__` str_replace or a hard coded path. S. src/Resources/Resource.php:408; docs/resources/authorization-and-tenancy.mdx:140; src/Resources/RelationManagers/RelationManager.php:1209
 8. Default a resource table's source to `getModel()::query()` when table() sets none (res#6): the model is declared twice in every resource. S. src/Resources/Resource.php:152@a8324782; src/Schema/Components/Table.php:1561
 9. Make `Resource::form()` non abstract, like infolist() and v5 (res#7): index only resources return the form unchanged. XS. src/Resources/Resource.php:107; v5/filament/src/Resources/Resource.php:58
-10. Add `modifyRecordSelectOptionsQuery()` with `modifyPickerQuery()` as a deprecated alias (res#10, query half): v5's recordSelect vocabulary, which the sibling statics already use. XS. src/Resources/RelationManagers/RelationManager.php:904; v5/actions/src/AttachAction.php:145
+10. Add `modifyRecordSelectOptionsQuery()` with `modifyPickerQuery()` as a deprecated alias (res#10, query half): v5's recordSelect vocabulary, which the sibling statics already use. XS. src/Resources/RelationManagers/RelationManager.php:914; v5/actions/src/AttachAction.php:145
 11. Deprecate `RelationManager::$recordLabel` in favour of `$modelLabel` (res#11): two singular labels with different reach. XS. src/Resources/RelationManagers/RelationManager.php:116, :1430, :1444
 12. `$isGlobalSearchForcedCaseInsensitive` on Resource, folding on pgsql by default (res#12): global search is the one search that skips LikeTerm's rule. S. src/Resources/Concerns/HasGlobalSearch.php:206; src/Schema/Support/LikeTerm.php:112; v5/filament/src/Resources/Resource/Concerns/HasGlobalSearch.php:26
 13. `recordNavigation()` on record pages, and `RecordNavigation::record(Model|int|string)` (res#14): three inputs the page already knows. S. src/Schema/Components/RecordNavigation.php:38; docs/resources/viewing.mdx:138
@@ -49,9 +49,9 @@ All 52 built on 2026-10-19 (ADR-0145 records the build, its deviations and the m
 37. Renderer: no filter trigger for BeforeContent/AfterContent, recorded as a divergence (tfa#13): the button toggles nothing. XS. vue3/src/lib/filterFormClasses.ts:36, :78
 38. `recordActionsColumnLabel()` (tfa#14): v5 has it; the header is a fixed translation. XS. v5/tables/src/Table/Concerns/HasRecordActions.php:76
 39. `filtersApplyAction()` and siblings accept a plain string (tfa#15): the closure ignores `$default` in nearly every use. XS. src/Schema/Components/Table/Concerns/HasFilters.php:219
-40. Refuse an `action()`/`url()` closure that resolves to a non string (an#0): v5's handler habit runs on render and ships a dead button. XS. src/Schema/Components/Action.php:144, :1071
-41. A preset's own confirmation gives way to `schema()` (an#6): the default the author never wrote blocks a normal customisation. S. src/Schema/Components/DeleteAction.php:29; src/Schema/Components/Action.php:316
-42. `method()` validated and normalised at the call (get, post, put, patch, delete; get is handled at vue3/src/composables/orielAction.ts:138 and src/Schema/Components/Action.php:590), refused beside `url()` (an#9). XS. src/Schema/Components/Action.php:213
+40. Refuse an `action()`/`url()` closure that resolves to a non string (an#0): v5's handler habit runs on render and ships a dead button. XS. src/Schema/Components/Action.php:145, :1071
+41. A preset's own confirmation gives way to `schema()` (an#6): the default the author never wrote blocks a normal customisation. S. src/Schema/Components/DeleteAction.php:29; src/Schema/Components/Action.php:317
+42. `method()` validated and normalised at the call (get, post, put, patch, delete; get is handled at vue3/src/composables/orielAction.ts:138 and src/Schema/Components/Action.php:653), refused beside `url()` (an#9). XS. src/Schema/Components/Action.php:214
 43. `ActionGroup::actions()` (an#13): v5's setter name; Callout and Notification use it. XS. v5/actions/src/ActionGroup.php:140
 44. `Notification::status()` public and `send(): static`, also on Effect (an#14): v5 shape. XS. src/Notifications/Notification.php:221, :360; src/Effects/Effect.php:125
 45. `BulkProcessingReport::notification()` returns the unsent notification (an#15). XS. src/Actions/BulkProcessingReport.php:102
@@ -77,7 +77,7 @@ Round plan, 42 decisions in 3 rounds. Round 1 elected 2026-10-19, every decision
 A. Widen every non record setter now, resolved once at serialization; a row action closure asking `$record` stays refused. Uniform, matches docs/advanced/closures.mdx:6.
 B. Widen only labels and Action chrome. Smaller, leaves the inconsistency elsewhere.
 C. Keep the curated set. No work, docs keep overpromising.
-Recommend A. Evidence: src/Schema/Components/Action.php:218, :218; src/Schema/Concerns/Display/HasDisplayLabel.php:17 vs src/Schema/Columns/ColumnGroup.php:65; v5/actions/src/Concerns/CanBeDisabled.php:11.
+Recommend A. Evidence: src/Schema/Components/Action.php:219, :218; src/Schema/Concerns/Display/HasDisplayLabel.php:17 vs src/Schema/Columns/ColumnGroup.php:65; v5/actions/src/Concerns/CanBeDisabled.php:11.
 **Elected 2026-10-19: A. Built 2026-10-19, see ADR-0145.**
 
 **D2. Parameter names to v5** (fs#11 `$disabled`, ld#5 with tc#2 `$decimals`, tc#1 `$page/$all`). BREAKING for named argument callers only.
@@ -193,7 +193,7 @@ Recommend A.
 **D23. Child routes default to the parent's registered prefix** (res#13). A. BREAKING: read the parent's registered index route (registration order now matters). B. Additive: a declared `$routePrefix` on the parent that children read. C. Keep restating. Recommend B (one source of truth, no ordering trap). src/Resources/Resource.php:548; ADR-0139:47.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
-**D24. Owner bound relation manager API** (res#9). A. `static::for($parent)` instance delegating to today's statics. B. Keep `($resource, $parent)` everywhere. Recommend A. src/Resources/RelationManagers/RelationManager.php:547, :1502.
+**D24. Owner bound relation manager API** (res#9). A. `static::for($parent)` instance delegating to today's statics. B. Keep `($resource, $parent)` everywhere. Recommend A. src/Resources/RelationManagers/RelationManager.php:557, :1502.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D25. Relationship Repeater in Form::fillRelationships()/saveRelationships()** (fs#0, M). Today a resource page neither fills nor saves it and passes `tasks` as an attribute. A. Join both walks, save from validated rows, derive the `__key` rule. B. Refuse a relationship Repeater on resource pages. Recommend A. Amends ADR-0104. src/Schema/Components/Fields/Repeater.php:34; src/Schema/Components/Form.php:152, :264; src/Resources/Pages/EditRecord.php:87@5583d079.
@@ -222,7 +222,7 @@ Recommend A.
 **D32. Opt in header hooks for any Page** (ld#2, after D26). A. Generalise InteractsWithHeader as an opt in trait. B. Keep the recipe. Recommend A. Amends ADR-0100 D1. src/Resources/Pages/InteractsWithHeader.php:109@729714a8.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
-**D33. Action icon, iconPosition, iconButton, tooltip, size** (an#3, L). A. Build, ActionGroup trigger included; an icon button keeps its label as the name. B. Defer. Recommend A. src/Schema/Components/Action.php:311.
+**D33. Action icon, iconPosition, iconButton, tooltip, size** (an#3, L). A. Build, ActionGroup trigger included; an icon button keeps its label as the name. B. Defer. Recommend A. src/Schema/Components/Action.php:312.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
 **D34. Repeater and Builder item action customisers** (fs#12, M). A. `deleteAction()/cloneAction()/addAction()` in selectAction()'s bounded shape. B. Keep refused. Recommend A. Amends ADR-0062 D4. src/Schema/Components/Fields/ModalTableSelect.php:151.

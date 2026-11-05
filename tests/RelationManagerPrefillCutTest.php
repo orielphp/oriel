@@ -19,7 +19,7 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
- * The prefill read (security audit L8, ADR-0154) returns what the edit modal draws, as v5's form
+ * The prefill read (security audit L8, ADR-0123 D3) returns what the edit modal draws, as v5's form
  * state does, rather than every attribute the model does not hide. The modal is found on the
  * manager's declared table: the row action whose prefill fetches this read.
  */
