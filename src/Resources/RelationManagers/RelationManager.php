@@ -498,6 +498,16 @@ abstract class RelationManager
     }
 
     /**
+     * The table the manager's page draws, row actions included. The prefill read builds it to
+     * find the edit modal and return only what that modal draws (security audit L8), so a page
+     * that adds actions to getTable() returns that table from here and draws this.
+     */
+    public static function getDeclaredTable(Model $parent): Table
+    {
+        return static::getTable($parent);
+    }
+
+    /**
      * The one place the child table is built, so a page render and a bulk route resolving
      * select-all-matching cannot drift. The Table arrives scoped to the parent's own relation,
      * carrying its query string identity, and unable to see a sibling parent's rows, because the
