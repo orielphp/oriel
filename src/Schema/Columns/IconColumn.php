@@ -17,6 +17,7 @@ final class IconColumn extends Column
 {
     use HasIconDisplay;
 
+    #[\Override]
     public string $type {
         get => 'icon';
     }

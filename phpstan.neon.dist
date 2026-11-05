@@ -1,5 +1,6 @@
 parameters:
     level: 9
+    checkMissingOverrideMethodAttribute: true
     paths:
         - src
         - config

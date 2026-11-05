@@ -109,6 +109,7 @@ final class SelectColumn extends Column implements Editable
 
     private string|Closure|null $optionsSearchingMessage = null;
 
+    #[\Override]
     public string $type {
         get => 'select';
     }

@@ -32,6 +32,7 @@ final class TextInputColumn extends Column implements Editable
 
     private string|Closure|null $placeholder = null;
 
+    #[\Override]
     public string $type {
         get => 'text-input';
     }

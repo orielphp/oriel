@@ -18,8 +18,10 @@ use Illuminate\Console\Command;
  */
 final class PruneUploadsCommand extends Command
 {
+    #[\Override]
     protected $signature = 'oriel:prune-uploads';
 
+    #[\Override]
     protected $description = 'Delete unclaimed Oriel temporary uploads that have outlived their TTL';
 
     public function handle(): int
