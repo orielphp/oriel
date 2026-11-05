@@ -19,6 +19,7 @@ final class Custom extends CustomComponent
      * Nullable because PHP refuses a child that adds a required make() parameter; guardType()
      * refuses a missing one.
      */
+    #[\Override]
     public static function make(?string $type = null): static
     {
         $custom = self::instantiate();
@@ -29,11 +30,13 @@ final class Custom extends CustomComponent
     }
 
     /** Public, unlike Component::prop(): a holder has no typed setters, so this is its API. */
+    #[\Override]
     public function prop(string $name, mixed $value): static
     {
         return parent::prop($name, $value);
     }
 
+    #[\Override]
     protected function nodeType(): string
     {
         return $this->wireType;

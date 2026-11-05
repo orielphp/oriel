@@ -16,6 +16,7 @@ final class Stack extends Component
         return $this->prop('gap', $gap);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'stack';

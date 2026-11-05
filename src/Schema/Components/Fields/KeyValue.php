@@ -27,6 +27,7 @@ final class KeyValue extends Field implements ParsesFilterState
         return $this->propUnlessResolved('default', $default, []);
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_array($value)) {
@@ -97,6 +98,7 @@ final class KeyValue extends Field implements ParsesFilterState
      *
      * @return array<string, scalar>|null
      */
+    #[\Override]
     public function parseFilterState(mixed $raw): ?array
     {
         // An empty array is a list to PHP, so this also rejects the empty map.
@@ -122,11 +124,13 @@ final class KeyValue extends Field implements ParsesFilterState
      *
      * @return list<mixed>
      */
+    #[\Override]
     protected function derivedShapeRules(): array
     {
         return ['array'];
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'key-value';
@@ -138,6 +142,7 @@ final class KeyValue extends Field implements ParsesFilterState
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();

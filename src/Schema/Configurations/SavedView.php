@@ -137,6 +137,7 @@ final class SavedView extends BaseSavedConfiguration
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function payload(): array
     {
         $shortcut = $this->shortcut ? ['shortcut' => true] : [];

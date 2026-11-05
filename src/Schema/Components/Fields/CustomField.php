@@ -22,6 +22,7 @@ abstract class CustomField extends Field
     abstract protected function nodeType(): string;
 
     /** Fill: a structured value is kept whole, as a scalar is. */
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if ($value === []) {
@@ -40,6 +41,7 @@ abstract class CustomField extends Field
     }
 
     /** Final so a subclass cannot opt out of the namespace invariant. */
+    #[\Override]
     final protected function type(): string
     {
         return self::guardType($this->nodeType());

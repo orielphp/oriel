@@ -43,6 +43,7 @@ final class MarkdownEditor extends TextField
         'undo', 'redo',
     ];
 
+    #[\Override]
     protected function type(): string
     {
         return 'markdown-editor';
@@ -117,6 +118,7 @@ final class MarkdownEditor extends TextField
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = $this->withoutAttachmentPropsWhenOff(parent::resolveProps());
@@ -148,6 +150,7 @@ final class MarkdownEditor extends TextField
      *
      * @return list<list<string>>
      */
+    #[\Override]
     protected function defaultToolbarButtons(): array
     {
         return [
@@ -162,21 +165,25 @@ final class MarkdownEditor extends TextField
     /**
      * @return list<string>
      */
+    #[\Override]
     protected function toolbarVocabulary(): array
     {
         return self::BUTTONS;
     }
 
+    #[\Override]
     protected function toolbarTranslationKey(string $button): string
     {
         return 'forms.markdown_'.$button;
     }
 
+    #[\Override]
     protected function toolbarNoun(): string
     {
         return 'markdown editor';
     }
 
+    #[\Override]
     protected function attachmentMessageKey(string $suffix): string
     {
         return 'oriel::forms.markdown_'.$suffix;

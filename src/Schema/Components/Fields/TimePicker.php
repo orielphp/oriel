@@ -27,6 +27,7 @@ final class TimePicker extends Field
     use HasStorageFormat;
     use HasTimeTuners;
 
+    #[\Override]
     protected function type(): string
     {
         return 'time-picker';
@@ -35,6 +36,7 @@ final class TimePicker extends Field
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $this->guardStorageFormat();
@@ -51,6 +53,7 @@ final class TimePicker extends Field
     }
 
     /** @return list<mixed> */
+    #[\Override]
     protected function derivedFormatRules(): array
     {
         return [$this->storageFormatRule()];
@@ -62,11 +65,13 @@ final class TimePicker extends Field
      *
      * @return list<string>
      */
+    #[\Override]
     protected function storageFormats(): array
     {
         return ['H:i:s', 'H:i'];
     }
 
+    #[\Override]
     protected function derivedStorageFormat(): string
     {
         return $this->secondsAreShown() ? 'H:i:s' : 'H:i';

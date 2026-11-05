@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class BooleanConstraint extends Constraint
 {
+    #[\Override]
     protected function defaultOperators(): array
     {
         return [

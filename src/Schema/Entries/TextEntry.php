@@ -29,6 +29,7 @@ final class TextEntry extends Entry
 
     protected bool|Closure $expandableLimitedList = false;
 
+    #[\Override]
     protected function type(): string
     {
         return 'text-entry';
@@ -69,6 +70,7 @@ final class TextEntry extends Entry
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function entryDisplayProps(): array
     {
         $props = $this->textDisplayProps();
@@ -97,6 +99,7 @@ final class TextEntry extends Entry
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         return parent::resolveProps() + $this->affixProps();

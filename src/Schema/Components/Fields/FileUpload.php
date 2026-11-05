@@ -105,6 +105,7 @@ final class FileUpload extends Field
      * unchanged submit pass SignedUpload with no bytes sent. The descriptor rides beside it so the
      * filename renders with no fetch. Ignored without a disk().
      */
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         $disk = $this->resolvedDisk();
@@ -501,6 +502,7 @@ final class FileUpload extends Field
      *
      * @return list<mixed>
      */
+    #[\Override]
     protected function derivedShapeRules(): array
     {
         if (! $this->isMultiple()) {
@@ -534,12 +536,14 @@ final class FileUpload extends Field
     }
 
     /** @return list<mixed> */
+    #[\Override]
     protected function derivedFormatRules(): array
     {
         return $this->isMultiple() ? [] : [new SignedUpload($this->uploadBinding)];
     }
 
     /** @return list<mixed> */
+    #[\Override]
     public function getNestedRecursiveValidationRules(): array
     {
         $rules = parent::getNestedRecursiveValidationRules();
@@ -606,6 +610,7 @@ final class FileUpload extends Field
         return $this->prop('default', $this->isMultiple() ? $values : $values[0]);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'file-upload';
@@ -617,6 +622,7 @@ final class FileUpload extends Field
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();

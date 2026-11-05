@@ -16,6 +16,7 @@ class DeleteAction extends Action
     /** @see RestoreAction::KEY */
     public const string KEY = 'delete';
 
+    #[\Override]
     protected static function instantiate(): static
     {
         $action = parent::instantiate();

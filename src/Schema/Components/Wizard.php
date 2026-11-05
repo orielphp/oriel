@@ -37,6 +37,7 @@ final class Wizard extends Component
     /**
      * @param  array<Component>  $steps  v5's own make() signature, unlike Tabs, whose v5 make() takes the label.
      */
+    #[\Override]
     public static function make(array $steps = []): static
     {
         $wizard = self::instantiate();
@@ -207,6 +208,7 @@ final class Wizard extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -242,6 +244,7 @@ final class Wizard extends Component
         return $props;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'wizard';

@@ -13,6 +13,7 @@ class ForceDeleteBulkAction extends BulkAction
     /** @see RestoreAction::KEY */
     public const string KEY = 'forceDeleteBulk';
 
+    #[\Override]
     protected static function instantiate(): static
     {
         $action = parent::instantiate();

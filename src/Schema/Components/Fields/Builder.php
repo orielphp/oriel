@@ -361,12 +361,14 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         };
     }
 
+    #[\Override]
     protected function itemHeadersSetterName(): string
     {
         return 'blockHeaders(false)';
     }
 
     /** A row of an undeclared type is kept, so the reader's content survives to be named. */
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (! is_array($value) || ! array_is_list($value)) {
@@ -384,6 +386,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      *
      * @return list<Component>
      */
+    #[\Override]
     protected function itemTemplateComponents(): array
     {
         return array_values($this->blocks);
@@ -395,6 +398,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     public function subtreeSeed(): array
     {
         $name = $this->fieldName();
@@ -426,6 +430,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      * A $set on an item path lands in this row state; missing rows are created so a hook can fill
      * a row just added.
      */
+    #[\Override]
     protected function writeItemState(int $index, string $path, mixed $value): void
     {
         if ($index < 0 || $path === '') {
@@ -451,6 +456,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      *
      * @return list<array{type: string, data: array<string, mixed>}>|null
      */
+    #[\Override]
     public function parseFilterState(mixed $raw): ?array
     {
         if (! is_array($raw) || ! array_is_list($raw)) {
@@ -476,6 +482,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return $blocks === [] ? null : $blocks;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'builder';
@@ -488,6 +495,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         if ($this->blocks === []) {
@@ -582,6 +590,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      * One block bound to a submitted row for validation. The wildcard index yields every declared
      * block's template, because the attribute and message maps need every block's paths.
      */
+    #[\Override]
     public function itemSchemaFor(string $index, mixed $row): Component
     {
         if ($index === self::INDEX_WILDCARD) {
@@ -600,6 +609,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      *
      * @return list<mixed>
      */
+    #[\Override]
     protected function derivedShapeRules(): array
     {
         $limits = [];
@@ -635,6 +645,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      *
      * @return array<string, list<mixed>>
      */
+    #[\Override]
     public function itemRules(): array
     {
         return ['type' => ['required', Rule::in(array_keys($this->blocks))]];
@@ -690,6 +701,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         ];
     }
 
+    #[\Override]
     protected function drawsInlineLabel(): bool
     {
         return false;

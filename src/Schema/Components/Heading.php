@@ -9,6 +9,7 @@ use Oriel\Oriel\Schema\Component;
 
 final class Heading extends Component
 {
+    #[\Override]
     public static function make(?string $content = null): static
     {
         $heading = self::instantiate();
@@ -32,6 +33,7 @@ final class Heading extends Component
         return $this->propUnlessResolved('level', $level, null);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'heading';

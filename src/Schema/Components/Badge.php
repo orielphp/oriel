@@ -13,6 +13,7 @@ final class Badge extends Component
      * The label is shorthand for a text node in the default slot; there is no content prop on the
      * wire.
      */
+    #[\Override]
     public static function make(?string $label = null): static
     {
         $badge = self::instantiate();
@@ -34,6 +35,7 @@ final class Badge extends Component
         return $this->propUnlessResolved('color', $color, 'primary');
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'badge';

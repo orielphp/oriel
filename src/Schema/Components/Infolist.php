@@ -38,6 +38,7 @@ final class Infolist extends Component
      *
      * @param  array<Component>  $components
      */
+    #[\Override]
     public function schema(array $components): static
     {
         parent::schema($components);
@@ -76,6 +77,7 @@ final class Infolist extends Component
         return $this;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'infolist';

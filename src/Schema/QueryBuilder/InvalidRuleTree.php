@@ -18,6 +18,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  */
 final class InvalidRuleTree extends RuntimeException implements HttpExceptionInterface
 {
+    #[\Override]
     public function getStatusCode(): int
     {
         return 422;
@@ -26,6 +27,7 @@ final class InvalidRuleTree extends RuntimeException implements HttpExceptionInt
     /**
      * @return array<string, string>
      */
+    #[\Override]
     public function getHeaders(): array
     {
         return [];

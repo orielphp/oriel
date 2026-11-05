@@ -18,12 +18,14 @@ class ExportAction extends Action
 
     public const string KEY = 'export';
 
+    #[\Override]
     protected static function instantiate(): static
     {
         return parent::instantiate()->key(self::KEY)->color('gray');
     }
 
     /** @return array<string, mixed> */
+    #[\Override]
     protected function resolveProps(): array
     {
         $this->composeUnwiredExportSchema();

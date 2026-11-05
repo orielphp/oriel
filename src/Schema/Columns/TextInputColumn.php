@@ -72,6 +72,7 @@ final class TextInputColumn extends Column implements Editable
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     public function toArray(): array
     {
         $column = [...parent::toArray(), ...$this->editableWire()];
@@ -105,6 +106,7 @@ final class TextInputColumn extends Column implements Editable
      * The text-input cell: `{ value }`, the formatted value, so formatStateUsing on an editable
      * column still governs what the author sees in the field.
      */
+    #[\Override]
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
         return ['value' => $this->format($value, $record)] + $this->cellDecoration($value, $record) + $this->disabledCell($record);

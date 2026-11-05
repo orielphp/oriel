@@ -43,12 +43,14 @@ final readonly class ContentAttributeSanitizer implements AttributeSanitizerInte
     public const int MAX_GRID_TRACKS = 12;
 
     /** @return list<string> */
+    #[\Override]
     public function getSupportedElements(): array
     {
         return ['span', 'div', 'img'];
     }
 
     /** @return list<string> */
+    #[\Override]
     public function getSupportedAttributes(): array
     {
         return ['style', 'data-color', 'data-cols', 'data-from-breakpoint', 'data-col-span', 'data-type', 'width', 'height', 'alt'];
@@ -58,6 +60,7 @@ final readonly class ContentAttributeSanitizer implements AttributeSanitizerInte
      * The value to keep, or null to drop the attribute. An attribute on an element this class does
      * not name for it is dropped, so allowing one in the config can never widen where it lands.
      */
+    #[\Override]
     public function sanitizeAttribute(string $element, string $attribute, string $value, HtmlSanitizerConfig $config): ?string
     {
         return match ([$element, $attribute]) {

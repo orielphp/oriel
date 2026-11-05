@@ -20,6 +20,7 @@ final class Hidden extends Field
         return $this->propUnlessResolved('default', $default, '');
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value) || is_int($value) || is_float($value) || is_bool($value)) {
@@ -27,91 +28,109 @@ final class Hidden extends Field
         }
     }
 
+    #[\Override]
     protected function drawsInlineLabel(): bool
     {
         return false;
     }
 
+    #[\Override]
     public function label(string|Closure $label): static
     {
         throw new InvalidArgumentException('Hidden renders no control at all, so label() would never be drawn. Remove the call, or use a visible field if the value needs a label.');
     }
 
+    #[\Override]
     public function helperText(string|Closure $helperText): static
     {
         throw new InvalidArgumentException('Hidden renders no control at all, so helperText() would never be drawn. Remove the call, or use a visible field if the value needs guidance text.');
     }
 
+    #[\Override]
     public function hint(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function hintIcon(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function hintColor(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function hiddenLabel(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function inlineLabel(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function aboveLabel(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function belowLabel(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function beforeLabel(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function afterLabel(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function aboveContent(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function belowContent(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function beforeContent(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function afterContent(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function aboveErrorMessage(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
     }
 
+    #[\Override]
     public function belowErrorMessage(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);
@@ -128,6 +147,7 @@ final class Hidden extends Field
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -139,6 +159,7 @@ final class Hidden extends Field
         return $props;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'hidden';

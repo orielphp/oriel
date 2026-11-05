@@ -22,6 +22,7 @@ final class EmptyState extends Component
     use CanBeContained;
     use HasContainerIcon;
 
+    #[\Override]
     public static function make(?string $heading = null): static
     {
         if ($heading === null) {
@@ -56,6 +57,7 @@ final class EmptyState extends Component
         return $this->slot('footer', $components);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'empty-state';

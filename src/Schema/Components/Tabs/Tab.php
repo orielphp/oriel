@@ -31,6 +31,7 @@ final class Tab extends Component implements DefersLoading
     /** @var array<string, mixed> */
     private array $badge = [];
 
+    #[\Override]
     public static function make(?string $label = null): static
     {
         $tab = self::instantiate();
@@ -111,6 +112,7 @@ final class Tab extends Component implements DefersLoading
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = $this->withInheritedColumns(parent::resolveProps());
@@ -131,6 +133,7 @@ final class Tab extends Component implements DefersLoading
         return $props;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'tab';

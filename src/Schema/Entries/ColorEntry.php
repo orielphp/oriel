@@ -15,6 +15,7 @@ final class ColorEntry extends Entry
 {
     use HasColorSwatchDisplay;
 
+    #[\Override]
     protected function type(): string
     {
         return 'color-entry';
@@ -23,6 +24,7 @@ final class ColorEntry extends Entry
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function entryDisplayProps(): array
     {
         return $this->colorSwatchDisplayProps();

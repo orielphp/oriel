@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Enums\IconSize;
  */
 final class Icon extends Component
 {
+    #[\Override]
     public static function make(?string $icon = null): static
     {
         if ($icon === null) {
@@ -63,6 +64,7 @@ final class Icon extends Component
         return $this->prop('tooltip', $tooltip);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'icon';

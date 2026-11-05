@@ -26,6 +26,7 @@ class OrielServiceProvider extends PackageServiceProvider
      * `afterResolving` for every one resolved later, so the provider lands whichever `fake()` a
      * consumer already has.
      */
+    #[\Override]
     public function packageRegistered(): void
     {
         $this->registerComponentConfiguration();
@@ -83,6 +84,7 @@ class OrielServiceProvider extends PackageServiceProvider
         $this->app->booted(static fn (Application $app): mixed => $app->make(ComponentConfiguration::SCOPED));
     }
 
+    #[\Override]
     public function configurePackage(Package $package): void
     {
         $package
@@ -106,6 +108,7 @@ class OrielServiceProvider extends PackageServiceProvider
      * destroying a notification raised just before a sort. The cost is this closure on every table
      * state change: two session reads and a few translations, no queries.
      */
+    #[\Override]
     public function packageBooted(): void
     {
         if (! class_exists(Inertia::class)) {

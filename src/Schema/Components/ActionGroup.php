@@ -58,6 +58,7 @@ final class ActionGroup extends Component
     /**
      * @param  array<Action|ActionGroup>  $actions
      */
+    #[\Override]
     public static function make(array $actions = []): static
     {
         $group = self::instantiate();
@@ -80,6 +81,7 @@ final class ActionGroup extends Component
     /**
      * @param  array<Action|ActionGroup>  $components
      */
+    #[\Override]
     public function schema(array $components): static
     {
         $this->assertValidActions($components);
@@ -271,6 +273,7 @@ final class ActionGroup extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -447,12 +450,14 @@ final class ActionGroup extends Component
         }
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'action-group';
     }
 
     /** A group whose children are all hidden contributes nothing, so it omits its own node. */
+    #[\Override]
     public function isVisible(): bool
     {
         return parent::isVisible() && $this->hasVisibleAction();
@@ -466,6 +471,7 @@ final class ActionGroup extends Component
     /**
      * Every entry is asked per row with the group, since the group hides only when none is left.
      */
+    #[\Override]
     public function askedPerRow(): static
     {
         parent::askedPerRow();

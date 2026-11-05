@@ -81,6 +81,7 @@ final readonly class OrderExpression implements Expression
         ));
     }
 
+    #[\Override]
     public function getValue(Grammar $grammar): string
     {
         return $this->sql;

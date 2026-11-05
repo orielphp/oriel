@@ -87,6 +87,7 @@ final class Phone extends Field
      * may hold any shape, and refusing it would turn a 422 into a 500. A non-E.164 value renders
      * whole in the renderer.
      */
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value) && $value !== '') {
@@ -99,11 +100,13 @@ final class Phone extends Field
      *
      * @return list<mixed>
      */
+    #[\Override]
     protected function derivedFormatRules(): array
     {
         return ['regex:/^\+[0-9]+$/'];
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'phone';
@@ -114,6 +117,7 @@ final class Phone extends Field
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $codes = $this->countryCodes instanceof Closure

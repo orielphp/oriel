@@ -56,6 +56,7 @@ final class Chart extends Component
     /** @var array<string, mixed> */
     protected array $options = [];
 
+    #[\Override]
     public static function make(?string $heading = null): static
     {
         if ($heading === null) {
@@ -198,6 +199,7 @@ final class Chart extends Component
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -387,6 +389,7 @@ final class Chart extends Component
         return is_string($heading) ? $heading : '';
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'chart';

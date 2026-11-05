@@ -91,6 +91,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      *
      * @param  array<Component>  $components
      */
+    #[\Override]
     public function schema(array $components): static
     {
         if ($this->simpleField !== null) {
@@ -210,6 +211,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         return $this->truncateLabel($condition);
     }
 
+    #[\Override]
     protected function itemHeadersSetterName(): string
     {
         return 'itemHeaders(false)';
@@ -220,6 +222,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      * field's own fillDefault() at expansion, since only the field knows its conversion (a
      * FileUpload path becomes a token, a bool becomes an int).
      */
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (! is_array($value) || ! array_is_list($value)) {
@@ -274,6 +277,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      *
      * @return list<Component>
      */
+    #[\Override]
     protected function itemTemplateComponents(): array
     {
         return $this->simpleField instanceof Field ? [$this->simpleField] : $this->itemSchema;
@@ -285,6 +289,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     public function subtreeSeed(): array
     {
         $name = $this->fieldName();
@@ -314,6 +319,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      * A $set on an item path lands in this row state; missing rows are created so a hook can fill
      * a row just added.
      */
+    #[\Override]
     protected function writeItemState(int $index, string $path, mixed $value): void
     {
         if ($index < 0) {
@@ -362,6 +368,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      *
      * @return list<array<string, mixed>>|null
      */
+    #[\Override]
     public function parseFilterState(mixed $raw): ?array
     {
         if (! is_array($raw) || ! array_is_list($raw)) {
@@ -387,6 +394,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         return $rows === [] ? null : $rows;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'repeater';
@@ -399,6 +407,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         if ($this->itemSchema === [] && $this->simpleField === null) {
@@ -681,6 +690,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     }
 
     /** For validation; a simple row is the scalar itself. */
+    #[\Override]
     public function itemSchemaFor(string $index, mixed $row): Component
     {
         if ($this->simpleField instanceof Field) {
@@ -693,6 +703,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     /**
      * @return array<string, list<mixed>>
      */
+    #[\Override]
     public function itemRules(): array
     {
         if (! $this->hasRelationship()) {
@@ -727,6 +738,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         }
     }
 
+    #[\Override]
     protected function drawsInlineLabel(): bool
     {
         return false;

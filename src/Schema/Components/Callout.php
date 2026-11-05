@@ -30,6 +30,7 @@ final class Callout extends Component
 
     private bool $hasColor = false;
 
+    #[\Override]
     public static function make(?string $heading = null): static
     {
         $callout = self::instantiate();
@@ -148,6 +149,7 @@ final class Callout extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -179,6 +181,7 @@ final class Callout extends Component
         return $props;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'callout';

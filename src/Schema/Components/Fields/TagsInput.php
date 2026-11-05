@@ -30,6 +30,7 @@ final class TagsInput extends Field
         return $this->propUnlessResolved('default', $default, []);
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_array($value) && array_is_list($value)) {
@@ -100,11 +101,13 @@ final class TagsInput extends Field
      *
      * @return list<mixed>
      */
+    #[\Override]
     protected function derivedShapeRules(): array
     {
         return ['array'];
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'tags-input';
@@ -116,6 +119,7 @@ final class TagsInput extends Field
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();

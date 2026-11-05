@@ -23,6 +23,7 @@ abstract class TextField extends Field
         return $this->propUnlessResolved('default', $default instanceof Closure ? $default : (string) $default, '');
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value) || is_int($value) || is_float($value) || $value instanceof Stringable) {

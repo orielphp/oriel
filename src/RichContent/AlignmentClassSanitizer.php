@@ -78,6 +78,7 @@ final readonly class AlignmentClassSanitizer implements AttributeSanitizerInterf
      *
      * @return list<string>|null
      */
+    #[\Override]
     public function getSupportedElements(): ?array
     {
         return null;
@@ -89,6 +90,7 @@ final readonly class AlignmentClassSanitizer implements AttributeSanitizerInterf
      *
      * @return list<string>
      */
+    #[\Override]
     public function getSupportedAttributes(): array
     {
         return ['class'];
@@ -98,6 +100,7 @@ final readonly class AlignmentClassSanitizer implements AttributeSanitizerInterf
      * The surviving tokens, or null to drop the attribute. Matched exactly rather than by prefix,
      * which would admit `oriel-align-anything`.
      */
+    #[\Override]
     public function sanitizeAttribute(string $element, string $attribute, string $value, HtmlSanitizerConfig $config): ?string
     {
         $tokens = array_map(

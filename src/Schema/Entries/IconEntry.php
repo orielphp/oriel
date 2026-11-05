@@ -15,6 +15,7 @@ final class IconEntry extends Entry
 {
     use HasIconDisplay;
 
+    #[\Override]
     protected function type(): string
     {
         return 'icon-entry';
@@ -23,6 +24,7 @@ final class IconEntry extends Entry
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function entryDisplayProps(): array
     {
         return $this->iconDisplayProps();

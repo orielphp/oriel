@@ -117,6 +117,7 @@ final class TernaryFilter extends BaseFilter
     }
 
     /** v5's "{indicator}: {true or false label}". */
+    #[\Override]
     protected function defaultIndicators(mixed $applied, array $state): array
     {
         return match ($applied) {
@@ -126,6 +127,7 @@ final class TernaryFilter extends BaseFilter
         };
     }
 
+    #[\Override]
     protected function parseTypedState(array $raw): mixed
     {
         $value = $raw['value'] ?? null;
@@ -135,11 +137,13 @@ final class TernaryFilter extends BaseFilter
         return $value === '1' || $value === '0' ? $value : null;
     }
 
+    #[\Override]
     protected function typedWireValue(mixed $applied): array
     {
         return is_string($applied) && $applied !== '' ? ['value' => $applied] : [];
     }
 
+    #[\Override]
     public function defaultValue(): mixed
     {
         return match ($this->default) {
@@ -149,6 +153,7 @@ final class TernaryFilter extends BaseFilter
         };
     }
 
+    #[\Override]
     public function apply(Builder $query, mixed $value): Builder
     {
         if ($this->trueQuery !== null && $this->falseQuery !== null) {
@@ -201,16 +206,19 @@ final class TernaryFilter extends BaseFilter
         ], $query, sprintf('ternary filter "%s"', $this->name));
     }
 
+    #[\Override]
     public function appliesWhenAbsent(): bool
     {
         return $this->blankQuery !== null;
     }
 
+    #[\Override]
     public function supportsInMemory(): bool
     {
         return $this->trueQuery === null;
     }
 
+    #[\Override]
     public function matchesRecord(array $record, mixed $value): bool
     {
         if ($value !== '1' && $value !== '0') {
@@ -227,6 +235,7 @@ final class TernaryFilter extends BaseFilter
         return (bool) $cell === $truthy;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         // The labels are node-owned translatable defaults: the boolean keys are the icon column's,

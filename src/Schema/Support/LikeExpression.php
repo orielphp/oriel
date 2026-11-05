@@ -48,6 +48,7 @@ final readonly class LikeExpression implements Expression
         return new self($operand.' like ? escape '.$grammar->quoteString(LikeTerm::ESCAPE));
     }
 
+    #[\Override]
     public function getValue(Grammar $grammar): string
     {
         return $this->sql;

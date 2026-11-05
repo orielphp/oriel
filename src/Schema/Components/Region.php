@@ -42,6 +42,7 @@ final class Region extends Component
     }
 
     /** Nullable only for the base make() signature; a nameless region is refused. */
+    #[\Override]
     public static function make(?string $name = null): static
     {
         if ($name === null) {
@@ -92,6 +93,7 @@ final class Region extends Component
         return is_string($name) ? $name : '';
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'region';

@@ -9,6 +9,7 @@ namespace Oriel\Oriel\Schema\Columns\Summarizers;
  */
 final class Average extends Summarizer
 {
+    #[\Override]
     protected function setUp(): void
     {
         $this->numeric();
@@ -17,6 +18,7 @@ final class Average extends Summarizer
     /**
      * @return list<string>
      */
+    #[\Override]
     protected function aggregateExpressions(): array
     {
         return ['avg(%s)'];
@@ -28,6 +30,7 @@ final class Average extends Summarizer
      *
      * @param  list<mixed>  $values
      */
+    #[\Override]
     protected function reduceRecords(array $values): mixed
     {
         $numbers = $this->numbersIn($values);

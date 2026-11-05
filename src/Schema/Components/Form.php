@@ -65,6 +65,7 @@ final class Form extends Component
     /** @var array<string, mixed> */
     private array $heldFill = [];
 
+    #[\Override]
     public static function make(?string $action = null): static
     {
         $form = self::instantiate();
@@ -135,6 +136,7 @@ final class Form extends Component
     }
 
     /** Replays a fill() or model() called before it. */
+    #[\Override]
     public function schema(array $components): static
     {
         parent::schema($components);
@@ -879,6 +881,7 @@ final class Form extends Component
      *
      * @return list<Component>
      */
+    #[\Override]
     public function actionSearchChildren(): array
     {
         return [];
@@ -905,6 +908,7 @@ final class Form extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         if ($this->consumedByValidation) {
@@ -1266,6 +1270,7 @@ final class Form extends Component
         );
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'form';

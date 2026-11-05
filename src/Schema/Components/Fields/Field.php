@@ -42,6 +42,7 @@ abstract class Field extends Component
     private ?string $authoredName = null;
 
     /** A nameless field fails fast: the name is the state path. */
+    #[\Override]
     public static function make(?string $name = null): static
     {
         if ($name === null || $name === '') {
@@ -55,6 +56,7 @@ abstract class Field extends Component
         return $field;
     }
 
+    #[\Override]
     protected function drawsInlineLabel(): bool
     {
         return true;
@@ -110,6 +112,7 @@ abstract class Field extends Component
         return $this->evaluate($this->propValue('disabled'), $this->evaluationBag()) === true || $this->isDisabledByContainer();
     }
 
+    #[\Override]
     protected function declaredDisabled(): bool|Closure|null
     {
         $disabled = $this->propValue('disabled');
@@ -242,6 +245,7 @@ abstract class Field extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function closureState(): array
     {
         $name = $this->propValue('name');
@@ -258,6 +262,7 @@ abstract class Field extends Component
     }
 
     /** A hook is a reactive need even with no condition: it only runs on re-evaluation. */
+    #[\Override]
     public function needsReactivity(): bool
     {
         return $this->afterStateUpdated !== [] || parent::needsReactivity();
@@ -288,6 +293,7 @@ abstract class Field extends Component
      *
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -349,11 +355,13 @@ abstract class Field extends Component
         return is_string($name) && $name !== '' ? $name : null;
     }
 
+    #[\Override]
     protected function forgetDefault(): void
     {
         $this->forgetProp('default');
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_bool($value)) {

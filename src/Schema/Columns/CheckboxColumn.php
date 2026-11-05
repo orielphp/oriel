@@ -39,6 +39,7 @@ final class CheckboxColumn extends Column implements Editable
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     public function toArray(): array
     {
         return [...parent::toArray(), ...$this->editableWire()];
@@ -48,6 +49,7 @@ final class CheckboxColumn extends Column implements Editable
      * The toggle's cell shape: the renderer tells the two apart by column type, so swapping one
      * for the other changes no row data.
      */
+    #[\Override]
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
         return ['value' => (bool) $value] + $this->cellDecoration($value, $record) + $this->disabledCell($record);

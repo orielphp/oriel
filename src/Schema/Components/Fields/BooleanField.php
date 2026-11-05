@@ -19,6 +19,7 @@ abstract class BooleanField extends Field
         return $this->propUnlessResolved('default', $default, false);
     }
 
+    #[\Override]
     protected function fillDefault(mixed $value): void
     {
         if (is_bool($value)) {

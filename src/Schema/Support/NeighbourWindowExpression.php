@@ -74,6 +74,7 @@ final readonly class NeighbourWindowExpression implements Expression
         ];
     }
 
+    #[\Override]
     public function getValue(Grammar $grammar): string
     {
         return $this->sql;

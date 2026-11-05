@@ -10,6 +10,7 @@ final class Checkbox extends BooleanField
 {
     use HasExtraInputAttributes;
 
+    #[\Override]
     protected function type(): string
     {
         return 'checkbox';

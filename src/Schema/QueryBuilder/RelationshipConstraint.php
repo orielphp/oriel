@@ -64,6 +64,7 @@ final class RelationshipConstraint extends Constraint
      */
     private array $resolvedLabels = [];
 
+    #[\Override]
     protected function namesAPath(): bool
     {
         return true;
@@ -73,6 +74,7 @@ final class RelationshipConstraint extends Constraint
      * A relationship constraint filters on a relation, so there is no column to name. Refused by
      * name, because the call would produce a double-wrapped query (see the class docblock).
      */
+    #[\Override]
     public function attribute(string $column): static
     {
         throw new InvalidArgumentException(sprintf('The relationship constraint "%s" was given the attribute "%s", but a relationship constraint filters on a relation rather than a column. Name the relation in make(), using dots to nest.', $this->name(), $column));
@@ -222,6 +224,7 @@ final class RelationshipConstraint extends Constraint
         return $this;
     }
 
+    #[\Override]
     public function needsModel(): bool
     {
         return true;
@@ -232,6 +235,7 @@ final class RelationshipConstraint extends Constraint
      * naming what it got and on which model, rather than swallowing a bad segment and failing later
      * as a null dereference or an empty picker.
      */
+    #[\Override]
     public function bindModel(Model $model): void
     {
         $this->bindRelation($model);
@@ -306,6 +310,7 @@ final class RelationshipConstraint extends Constraint
      * @param  list<mixed>  $keys
      * @return list<mixed>|null
      */
+    #[\Override]
     public function resolveRelatedKeys(array $keys): ?array
     {
         if ($keys === []) {
@@ -355,6 +360,7 @@ final class RelationshipConstraint extends Constraint
      * dotted path themselves, and qualifying it would turn a relation name into a column name that
      * resolves to nothing.
      */
+    #[\Override]
     public function applyOperator(Builder $query, Operator $operator, array $settings, bool $inverse): Builder
     {
         return $operator->apply($query, $this->name(), $settings, $inverse);
@@ -365,6 +371,7 @@ final class RelationshipConstraint extends Constraint
      * as in v5. `isFilled` cannot be among them: a relation is empty, not null, which is what
      * `isEmpty` is for.
      */
+    #[\Override]
     protected function defaultOperators(): array
     {
         $operators = [];
@@ -394,6 +401,7 @@ final class RelationshipConstraint extends Constraint
      * A relation is empty rather than null, so the shared `isFilled` never belongs here, and
      * nullable() is refused outright.
      */
+    #[\Override]
     public function nullable(bool $condition = true): static
     {
         throw new InvalidArgumentException(sprintf('The relationship constraint "%s" cannot be nullable: a relation is empty rather than null, which is what emptyable() offers.', $this->name()));
@@ -518,6 +526,7 @@ final class RelationshipConstraint extends Constraint
      * The label comes from the last path segment, the relation the reader is asking about; deriving
      * it from the whole name would read "Owner.team".
      */
+    #[\Override]
     public function resolvedLabel(): string
     {
         if ($this->label !== null) {
@@ -532,6 +541,7 @@ final class RelationshipConstraint extends Constraint
      * about the data, and refusing would fail a page whose table happens to be empty. The client
      * tells the reader there is nothing to pick.
      */
+    #[\Override]
     public function toArray(): array
     {
         if ($this->relation === null) {

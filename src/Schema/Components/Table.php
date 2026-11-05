@@ -164,6 +164,7 @@ final class Table extends Component implements DefersLoading
     private string $id = '';
 
     /** Required; optional only for the base make() signature. */
+    #[\Override]
     public static function make(?string $id = null): static
     {
         if ($id === null || $id === '') {
@@ -177,11 +178,13 @@ final class Table extends Component implements DefersLoading
         return $table;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'table';
     }
 
+    #[\Override]
     public function deferredLoadingKey(): string
     {
         return $this->id;
@@ -196,6 +199,7 @@ final class Table extends Component implements DefersLoading
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $this->prepareForSerialization();
@@ -1201,6 +1205,7 @@ final class Table extends Component implements DefersLoading
      *
      * @return Builder<covariant Model>|null
      */
+    #[\Override]
     private function searchedAndFilteredQuery(Request $request, bool $isResolvingRecord = false): ?Builder
     {
         $query = $this->scopedQuery($isResolvingRecord);
@@ -1318,6 +1323,7 @@ final class Table extends Component implements DefersLoading
      *
      * @return list<string>
      */
+    #[\Override]
     private function matchingRecordKeys(Request $request): array
     {
         $records = $this->records ?? [];
@@ -1973,6 +1979,7 @@ final class Table extends Component implements DefersLoading
      *
      * @return ResolvedDataSource
      */
+    #[\Override]
     private function resolveDataSource(Request $request): array
     {
         // Once per request, keyed by the request (a table can outlive it), so a handler resolving
@@ -2098,6 +2105,7 @@ final class Table extends Component implements DefersLoading
      * @param  LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>  $result
      * @return array<array-key, array<string, mixed>|Model>
      */
+    #[\Override]
     private function dataSourceItems(LengthAwarePaginator|Paginator|CursorPaginator|Collection $result): array
     {
         $items = $result instanceof Collection ? $result->all() : $result->items();
@@ -2123,6 +2131,7 @@ final class Table extends Component implements DefersLoading
      * @param  array<array-key, array<string, mixed>|Model>  $items
      * @return array<string, array<string, mixed>|Model>
      */
+    #[\Override]
     private function keyedDataSourceRows(array $items): array
     {
         $rows = [];
@@ -2267,6 +2276,7 @@ final class Table extends Component implements DefersLoading
      *
      * @return list<Component>
      */
+    #[\Override]
     public function actionSearchChildren(): array
     {
         return [...$this->recordActions, ...$this->toolbarActions, ...$this->headerActions, ...$this->emptyStateActions, ...$this->slotComponents()];

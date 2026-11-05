@@ -41,6 +41,7 @@ class Export extends Model
     /** @var array<string, mixed> */
     private array $options = [];
 
+    #[\Override]
     protected function casts(): array
     {
         return [

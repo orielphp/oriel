@@ -24,6 +24,7 @@ final class Grid extends Component implements CanEntangleWithSingularRelationshi
     /**
      * @param  int|array<string, int|null>  $columns
      */
+    #[\Override]
     public static function make(int|array $columns = 2): static
     {
         $grid = self::instantiate();
@@ -33,11 +34,13 @@ final class Grid extends Component implements CanEntangleWithSingularRelationshi
         return $grid;
     }
 
+    #[\Override]
     protected function columnsWireDefault(): int
     {
         return 2;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'grid';

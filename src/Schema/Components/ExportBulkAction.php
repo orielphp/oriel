@@ -18,6 +18,7 @@ class ExportBulkAction extends BulkAction
     /** Its own key beside ExportAction's, since a page's reactive modals are named by key. */
     public const string KEY = 'export-selected';
 
+    #[\Override]
     protected static function instantiate(): static
     {
         return parent::instantiate()->key(self::KEY)->color('gray');
@@ -29,6 +30,7 @@ class ExportBulkAction extends BulkAction
     }
 
     /** @return array<string, mixed> */
+    #[\Override]
     protected function resolveProps(): array
     {
         $this->composeUnwiredExportSchema();

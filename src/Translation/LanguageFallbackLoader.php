@@ -19,6 +19,7 @@ final readonly class LanguageFallbackLoader implements Loader
     public function __construct(private Loader $loader) {}
 
     /** @return array<array-key, mixed> */
+    #[\Override]
     public function load($locale, $group, $namespace = null): array
     {
         $lines = $this->loader->load($locale, $group, $namespace);
@@ -32,17 +33,20 @@ final readonly class LanguageFallbackLoader implements Loader
         return $language === $locale ? $lines : $this->loader->load($language, $group, $namespace);
     }
 
+    #[\Override]
     public function addNamespace($namespace, $hint): void
     {
         $this->loader->addNamespace($namespace, $hint);
     }
 
+    #[\Override]
     public function addJsonPath($path): void
     {
         $this->loader->addJsonPath($path);
     }
 
     /** @return array<string, string> */
+    #[\Override]
     public function namespaces(): array
     {
         return $this->loader->namespaces();

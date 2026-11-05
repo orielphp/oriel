@@ -66,6 +66,7 @@ final class MorphToSelect extends Component
 
     private ?string $relationship = null;
 
+    #[\Override]
     public static function make(?string $relationship = null): static
     {
         if ($relationship === null || $relationship === '') {
@@ -172,11 +173,13 @@ final class MorphToSelect extends Component
         return $this->rebuild();
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'fieldset';
     }
 
+    #[\Override]
     protected function columnsWireDefault(): int
     {
         return 2;
@@ -185,6 +188,7 @@ final class MorphToSelect extends Component
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         if ($this->types === []) {

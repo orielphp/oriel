@@ -88,6 +88,7 @@ final readonly class RelationshipAggregation
         {
             public function __construct(private string $sql) {}
 
+            #[\Override]
             public function getValue(Grammar $grammar): string
             {
                 return $this->sql;

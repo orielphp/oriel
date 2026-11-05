@@ -32,6 +32,7 @@ final class DateTimePicker extends Field
     use HasTimeTuners;
     use HasTriggerAttributes;
 
+    #[\Override]
     protected function type(): string
     {
         return 'date-time-picker';
@@ -40,6 +41,7 @@ final class DateTimePicker extends Field
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function resolveProps(): array
     {
         $this->guardStorageFormat();
@@ -56,6 +58,7 @@ final class DateTimePicker extends Field
     }
 
     /** @return list<mixed> */
+    #[\Override]
     protected function derivedFormatRules(): array
     {
         return [$this->storageFormatRule(), ...$this->dateBoundRules(' 23:59:59')];
@@ -66,11 +69,13 @@ final class DateTimePicker extends Field
      *
      * @return list<string>
      */
+    #[\Override]
     protected function storageFormats(): array
     {
         return ['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d\TH:i:s', 'Y-m-d\TH:i'];
     }
 
+    #[\Override]
     protected function derivedStorageFormat(): string
     {
         return $this->secondsAreShown() ? 'Y-m-d H:i:s' : 'Y-m-d H:i';

@@ -331,6 +331,7 @@ final class SelectFilter extends BaseFilter
      * and a final " & " in the options' order, and no chip when no label names the applied value
      * (an async value this server cannot name).
      */
+    #[\Override]
     protected function defaultIndicators(mixed $applied, array $state): array
     {
         $values = array_map(static fn (mixed $member): string => is_scalar($member) ? (string) $member : '', is_array($applied) ? $applied : [$applied]);
@@ -560,6 +561,7 @@ final class SelectFilter extends BaseFilter
         return $this->optionsUrl === null;
     }
 
+    #[\Override]
     protected function parseTypedState(array $raw): mixed
     {
         // An async filter opts out of the membership whitelist: its declared options are
@@ -595,6 +597,7 @@ final class SelectFilter extends BaseFilter
         return $members === [] ? null : $members;
     }
 
+    #[\Override]
     protected function typedWireValue(mixed $applied): array
     {
         if (is_array($applied)) {
@@ -607,6 +610,7 @@ final class SelectFilter extends BaseFilter
         return is_string($applied) && $applied !== '' ? ['value' => $applied] : [];
     }
 
+    #[\Override]
     public function defaultValue(): mixed
     {
         // The async whitelist opt-out applies to a declared default as to a request value, asking
@@ -632,6 +636,7 @@ final class SelectFilter extends BaseFilter
             : null;
     }
 
+    #[\Override]
     public function apply(Builder $query, mixed $value): Builder
     {
         $values = is_array($value) ? $value : [$value];
@@ -679,11 +684,13 @@ final class SelectFilter extends BaseFilter
         });
     }
 
+    #[\Override]
     public function supportsInMemory(): bool
     {
         return $this->relationshipName === null && $this->optionsUrl === null && $this->queryCallback === null;
     }
 
+    #[\Override]
     public function matchesRecord(array $record, mixed $value): bool
     {
         $cell = $record[$this->column()] ?? null;
@@ -699,6 +706,7 @@ final class SelectFilter extends BaseFilter
         return (string) $cell === $value;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         // Here rather than in resolveRelationshipOptions(), which only a filter with a

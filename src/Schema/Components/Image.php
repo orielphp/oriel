@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Enums\Alignment;
  */
 final class Image extends Component
 {
+    #[\Override]
     public static function make(?string $url = null, ?string $alt = null): static
     {
         if ($url === null || $alt === null) {
@@ -74,6 +75,7 @@ final class Image extends Component
         return $this->prop('tooltip', $tooltip);
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'image';

@@ -14,6 +14,7 @@ class ReplicateAction extends Action
     /** @see RestoreAction::KEY */
     public const string KEY = 'replicate';
 
+    #[\Override]
     protected static function instantiate(): static
     {
         $action = parent::instantiate();

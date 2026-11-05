@@ -46,6 +46,7 @@ final class CodeEntry extends Entry
 
     private int|Closure $jsonFlags = JSON_PRETTY_PRINT;
 
+    #[\Override]
     protected function type(): string
     {
         return 'code-entry';
@@ -54,6 +55,7 @@ final class CodeEntry extends Entry
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function entryDisplayProps(): array
     {
         return $this->copyDisplayProps();
@@ -63,6 +65,7 @@ final class CodeEntry extends Entry
      * A copyable code block is a click target, so it may not also carry url() or action(): the
      * rule lives in HasDisplayInteraction and a type opts in here.
      */
+    #[\Override]
     protected function isCopyableDisplay(): bool
     {
         return (bool) $this->evaluate($this->copyable);
@@ -117,6 +120,7 @@ final class CodeEntry extends Entry
      *
      * @return array{code: string, html: string}|null
      */
+    #[\Override]
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
         $code = $this->stringifyState($value);

@@ -43,21 +43,25 @@ final class Filter extends BaseFilter
         return $this->queryCallback !== null;
     }
 
+    #[\Override]
     protected function supportsSchema(): bool
     {
         return true;
     }
 
+    #[\Override]
     protected function parseTypedState(array $raw): mixed
     {
         return ($raw['isActive'] ?? null) === '1' ? true : null;
     }
 
+    #[\Override]
     public function defaultValue(): mixed
     {
         return $this->default === true ? true : null;
     }
 
+    #[\Override]
     protected function typedWireValue(mixed $applied): array
     {
         return $applied === true ? ['isActive' => '1'] : [];
@@ -69,11 +73,13 @@ final class Filter extends BaseFilter
      * custom schema supplies no `isActive`, so the closure runs and guards its own blanks. That
      * makes "when from is blank, use a default range" writable.
      */
+    #[\Override]
     public function appliesWhenAbsent(): bool
     {
         return $this->hasSchema();
     }
 
+    #[\Override]
     public function apply(Builder $query, mixed $value): Builder
     {
         if ($this->queryCallback === null) {
@@ -104,12 +110,14 @@ final class Filter extends BaseFilter
         ], $query, sprintf('query() filter "%s"', $this->name));
     }
 
+    #[\Override]
     public function supportsInMemory(): bool
     {
         return false;
     }
 
     /** The typed state the query closure is handed too, v5's `['isActive' => true]`. */
+    #[\Override]
     protected function indicatorState(mixed $applied): array
     {
         return $this->hasSchema() ? parent::indicatorState($applied) : ['isActive' => $applied === true];
@@ -119,6 +127,7 @@ final class Filter extends BaseFilter
      * The label alone while active, and nothing for a filter carrying its own schema, which v5
      * leaves to `indicateUsing()`.
      */
+    #[\Override]
     protected function defaultIndicators(mixed $applied, array $state): array
     {
         if ($this->hasSchema() || $applied !== true) {
@@ -130,11 +139,13 @@ final class Filter extends BaseFilter
         return [$indicator instanceof Indicator ? $indicator : Indicator::make($indicator)];
     }
 
+    #[\Override]
     public function matchesRecord(array $record, mixed $value): bool
     {
         return true;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         $wire = [

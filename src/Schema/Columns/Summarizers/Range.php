@@ -14,6 +14,7 @@ final class Range extends Summarizer
     /**
      * @return list<string>
      */
+    #[\Override]
     protected function aggregateExpressions(): array
     {
         return ['min(%s)', 'max(%s)'];
@@ -22,6 +23,7 @@ final class Range extends Summarizer
     /**
      * @param  list<mixed>  $values  the min and the max, in that order
      */
+    #[\Override]
     public function reduce(array $values): mixed
     {
         return $this->join($values[0] ?? null, $values[1] ?? null);
@@ -30,6 +32,7 @@ final class Range extends Summarizer
     /**
      * @param  list<mixed>  $values
      */
+    #[\Override]
     protected function reduceRecords(array $values): mixed
     {
         $present = array_values(array_filter($values, static fn (mixed $value): bool => $value !== null));
@@ -61,6 +64,7 @@ final class Range extends Summarizer
      * join() formats the bounds, so this must not format again (it would read a number out of "10
      * - 20") nor re-apply the prefix and suffix.
      */
+    #[\Override]
     public function format(mixed $value): ?string
     {
         return is_string($value) ? $value : null;

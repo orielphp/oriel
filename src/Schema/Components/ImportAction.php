@@ -91,6 +91,7 @@ class ImportAction extends Action
     /** @var array<string, array{headers: list<string>, reader: Reader<array<mixed>>}|null> */
     private array $openedFiles = [];
 
+    #[\Override]
     protected static function instantiate(): static
     {
         return parent::instantiate()->key(self::KEY)->color('gray');
@@ -180,6 +181,7 @@ class ImportAction extends Action
         return $this->composeImportSchema();
     }
 
+    #[\Override]
     public function action(string|Closure $url): static
     {
         parent::action($url);
@@ -188,6 +190,7 @@ class ImportAction extends Action
     }
 
     /** @param  array<Component>  $components */
+    #[\Override]
     public function modalContent(array $components): static
     {
         $this->drawsExampleLink = false;
@@ -433,6 +436,7 @@ class ImportAction extends Action
     }
 
     /** @return array<string, mixed> */
+    #[\Override]
     protected function resolveProps(): array
     {
         $this->composeUnwiredImportSchema();

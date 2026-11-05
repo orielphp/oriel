@@ -63,6 +63,7 @@ final class SelectConstraint extends Constraint
         return $this->multiple;
     }
 
+    #[\Override]
     public function optionWhitelist(): array
     {
         return OptionList::values($this->options);
@@ -76,6 +77,7 @@ final class SelectConstraint extends Constraint
         return $this->options;
     }
 
+    #[\Override]
     protected function defaultOperators(): array
     {
         $multiple = $this->multiple;
@@ -116,6 +118,7 @@ final class SelectConstraint extends Constraint
      * A select constraint with no options is refused at serialization too, since multiple() and
      * operators() may come in either order, and an empty vocabulary renders an unusable rule.
      */
+    #[\Override]
     public function toArray(): array
     {
         if ($this->options === []) {

@@ -35,6 +35,7 @@ class Flex extends Component implements CanEntangleWithSingularRelationships, De
      *
      * @param  array<Component>  $schema
      */
+    #[\Override]
     public static function make(array $schema = []): static
     {
         if ($schema === []) {
@@ -132,6 +133,7 @@ class Flex extends Component implements CanEntangleWithSingularRelationships, De
         return $value instanceof Alignment ? $value->value : $value;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'flex';

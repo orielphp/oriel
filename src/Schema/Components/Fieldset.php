@@ -28,6 +28,7 @@ final class Fieldset extends Component implements CanEntangleWithSingularRelatio
     use HasInlineLabel;
     use HasLabel;
 
+    #[\Override]
     public static function make(?string $label = null): static
     {
         $fieldset = self::instantiate();
@@ -47,11 +48,13 @@ final class Fieldset extends Component implements CanEntangleWithSingularRelatio
         throw new InvalidArgumentException('hiddenLabel() has no renderer support on a fieldset: its label is the visible grouping affordance, and the renderer keeps drawing it regardless, so suppressing it server side would put the wire and the render out of step.');
     }
 
+    #[\Override]
     protected function columnsWireDefault(): int
     {
         return 2;
     }
 
+    #[\Override]
     protected function type(): string
     {
         return 'fieldset';

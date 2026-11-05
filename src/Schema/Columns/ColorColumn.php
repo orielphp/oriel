@@ -28,6 +28,7 @@ final class ColorColumn extends Column
     }
 
     /** A column's swatch belongs to its cell. */
+    #[\Override]
     protected function copyTargetNoun(): string
     {
         return 'cell';
@@ -36,6 +37,7 @@ final class ColorColumn extends Column
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     public function toArray(): array
     {
         return parent::toArray() + $this->colorSwatchDisplayProps();

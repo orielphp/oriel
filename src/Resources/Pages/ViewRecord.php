@@ -25,6 +25,7 @@ class ViewRecord extends Page
     /**
      * @return array<Component>
      */
+    #[\Override]
     protected function content(): array
     {
         $resource = $this->resource($this->request());
@@ -67,6 +68,7 @@ class ViewRecord extends Page
         ];
     }
 
+    #[\Override]
     public function getTitle(): string
     {
         return static::$title ?? $this->chrome('resources.view_title', [

@@ -34,6 +34,7 @@ final class QueryBuilder extends BaseFilter
     private ?Closure $constraintPickerWidthClosure = null;
 
     /** Defaults the name to `queryBuilder`, as in v5; the other filters have no default name. */
+    #[\Override]
     public static function make(?string $name = null): static
     {
         $filter = new self($name ?? 'queryBuilder');
@@ -44,6 +45,7 @@ final class QueryBuilder extends BaseFilter
     }
 
     /** Full width, as in v5: a rule tree in one cell of a row would be unusable. */
+    #[\Override]
     protected function defaultColumnSpan(): array
     {
         return ['default' => 'full'];
@@ -161,6 +163,7 @@ final class QueryBuilder extends BaseFilter
      *
      * @return list<RuleBuilder>
      */
+    #[\Override]
     public function ruleBuilders(): array
     {
         return [$this->ruleBuilder];
@@ -170,6 +173,7 @@ final class QueryBuilder extends BaseFilter
      * The tree is the filter's whole state, so a filter-level default() could describe nothing a
      * tree does not; v5 offers none either.
      */
+    #[\Override]
     public function defaultValue(): mixed
     {
         return null;
@@ -179,6 +183,7 @@ final class QueryBuilder extends BaseFilter
      * v5 labels this filter from its translation key rather than the name, so
      * `Str::headline('queryBuilder')` would read "Query Builder" where v5 reads "Query builder".
      */
+    #[\Override]
     protected function resolvedLabel(): string
     {
         return $this->resolvedLabelOr(fn (): string => $this->chrome('query-builder.label'));
@@ -189,6 +194,7 @@ final class QueryBuilder extends BaseFilter
      *
      * @throws InvalidRuleTree
      */
+    #[\Override]
     protected function parseTypedState(array $raw): ?RuleTree
     {
         $this->resolveClosureSettings();
@@ -199,6 +205,7 @@ final class QueryBuilder extends BaseFilter
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     protected function typedWireValue(mixed $applied): array
     {
         if (! $applied instanceof RuleTree) {
@@ -213,6 +220,7 @@ final class QueryBuilder extends BaseFilter
      * The summary reads the rule builder's own vocabulary, so a select setting names its option
      * label rather than its stored value.
      */
+    #[\Override]
     protected function defaultIndicators(mixed $applied, array $state): array
     {
         $this->resolveClosureSettings();
@@ -238,6 +246,7 @@ final class QueryBuilder extends BaseFilter
     }
 
     /** A query builder's chip removes one top-level rule, named by its index. */
+    #[\Override]
     protected function indicatorFieldNames(mixed $applied): array
     {
         $tree = $this->wireValue($applied)[self::RULES_FIELD] ?? [];
@@ -357,6 +366,7 @@ final class QueryBuilder extends BaseFilter
         return implode(', ', $members);
     }
 
+    #[\Override]
     public function apply(Builder $query, mixed $value): Builder
     {
         return $value instanceof RuleTree ? $value->apply($query) : $query;
@@ -366,11 +376,13 @@ final class QueryBuilder extends BaseFilter
      * A rule tree compiles to WHERE clauses, so it is Builder-bound: a records() table declaring
      * one fails loudly at resolution rather than silently over-matching.
      */
+    #[\Override]
     public function supportsInMemory(): bool
     {
         return false;
     }
 
+    #[\Override]
     public function matchesRecord(array $record, mixed $value): bool
     {
         return true;
@@ -379,6 +391,7 @@ final class QueryBuilder extends BaseFilter
     /**
      * @return array<string, mixed>
      */
+    #[\Override]
     public function toArray(): array
     {
         $this->resolveClosureSettings();
