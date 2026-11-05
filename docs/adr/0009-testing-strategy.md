@@ -159,6 +159,30 @@ Its first verification series found the sibling class. `OrielManagerPinsTest` fa
 
 Measured at playground `7622982`: three consecutive whole runs per mode at fourteen processes (light 154, 147 and 150 s, dark 157, 153 and 150 s) and one per mode at two (light 339 s, dark 340 s), every run 1162 tests, 1156 passed and 6 skipped, the verifier green over 561 scans, and 822 feature tests. The CI step stays parallel, and its next runs remain the measurement.
 
+## Amendment 2026-11-05 (ADR-0152 session 7): the in-process server and the bodyless 204
+
+The browser suite does not reach the app through a separate server. pest-plugin-browser serves it from inside the test process with amphp/http-server, the Laravel kernel running in a fiber of that process, so a request is served only while the test is awaiting a Playwright call. Two consequences follow, one a defect and one a way of reading a red.
+
+**The defect.** amphp/http-server 3.4.6, which pest-plugin-browser's `^3.4.6` allowed and the playground locked, answered a 204 with `transfer-encoding: chunked` and then wrote the terminating `0\r\n\r\n` as a separate segment. Chromium reads no body on a 204, so it could return the socket to its keep-alive pool before those five bytes arrived, send the next request on it, and read them as the start of that request's reply: `net::ERR_INVALID_HTTP_RESPONSE`, an XHR with status 0, and whatever the page was waiting for never arriving. The exposure was suite-wide, because every Precognition validation that passes answers `abort(204)` (Laravel's `Precognition.php` line 17) and the playground's `__oriel-axe` recorder answers 204 after every axe scan; it surfaced only where the next request followed a 204 on the same socket within a millisecond or so. Upstream fixed it in 3.4.7 (amphp/http-server#392, "Do not apply chunked encoding to 204/304 responses"), and the playground locks 3.4.8 since playground `61f8857`. The guard is the playground's `tests/Browser/BrowserServerBodylessResponseTest.php`: it pipelines a Precognition POST and a `GET /up` on one raw socket from the test fiber and asserts a 204 head with no `transfer-encoding` followed by a response starting `HTTP/1.1 200`, and it is red on 3.4.6. macOS never reproduced the flake in over 300 runs; a 2-CPU Linux container did, about 3% under two CPU hogs, and the playground's `dev/ci-repro/Dockerfile` now builds that container.
+
+**The log-reading rule.** When a browser test fails while the server has thrown, Pest prints the block that begins "The following exception was thrown by the HTTP server". That block is the server throwable's own stack. Its frames end in whatever test call happened to be awaiting when the server fiber ran, so the test file and line at its tail say where the request was served from, not where the test failed. A Precognition `abort(204)` there is normal and is not the failure. The failing call is the one Pest marks with ➜ and names in the "at file:line" line under the failure message. Two audits and one session read the tail of that stack as the failing call (click instead of fill) before session 6 corrected it.
+
+**Which reds it explains.** Every red browser run of the playground's `tests.yml` from 2026-10-18 to this amendment, read for `Precognition.php(17)` in the server block beside a wait that expired:
+
+| Run (attempt) | Date | Failing test | Explained |
+| --- | --- | --- | --- |
+| 39788280600 (1) | 2026-10-22 | `OrielExportTest`, accessibility with the completed notification up (both modes) | no: an unexcused axe finding, no server block |
+| 39788280600 (2) | 2026-10-22 | `OrielTaskAssignmentTest`, stored person label and typed people search | yes: `EditRecord::update` answered 204, then `assertVisible` on the "Grace Hopper" option expired |
+| 39955666190 (1) | 2026-10-23 | `OrielActionsTest`, sticky action row | no: a geometry assertion (-591 not greater than 0) |
+| 39968909188 (1) | 2026-10-23 | `OrielMarkdownEditorTest`, icon-only button names | no: the icon-only buttons read no names |
+| 41383090060 (1) | 2026-11-02 | `OrielSavedViewsTest`, view column layout | no: a header order assertion |
+| 41383090060 (2) | 2026-11-02 | `OrielLockedTypeSelectorTest`, create page type pick | yes: `CreateRecord::store` answered 204, then fill() timed out at 5000 ms |
+| 41593471912 (1) | 2026-11-03 | `OrielLockedTypeSelectorTest`, create page type pick | yes: as above |
+
+Three of the seven are this defect; the task assignment one is the same signature as an expired `assertVisible` wait rather than a Playwright "Timeout exceeded" message. The other four have no server block and stay unexplained by it.
+
+**Traces.** `--trace` does nothing under `--parallel`, because the parent process consumes it and the workers never see it. A manual run of `tests.yml` with the `trace` input set exports `ORIEL_BROWSER_TRACE`, which `tests/Pest.php` turns into `Playwright::setShouldTrace()` in every worker; recording starts before each test, so every test is recorded and the failures' traces are kept and uploaded. Off by default.
+
 ## Deferred to later records
 
 Shared continuous integration across the three repositories, including which layers run on which trigger and how the built renderer is verified outside the playground.
