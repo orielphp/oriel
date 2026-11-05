@@ -77,7 +77,7 @@ An explicit `contributesRules()` opt-in was refused: a second opt-in for somethi
 The question as filed was binary — leaf-first, or open `ownsSubtreeState` to applications. Measuring it found three shapes rather than two:
 
 1. **Scalar leaf.** One name, one scalar.
-2. **Object-valued leaf.** One name, a structured value. Already shipped and contract-complete: `KeyValue` is `default(array|Closure)` under one name, ADR-0027 settled array and object state up front, and errors arrive under both the parent key and its dotted children, aggregated by `errorsFor`/`errorKeysFor` (`../oriel-vue3/src/components/OrielForm.vue:1120-1148`). It is a leaf in `seedComponents()`.
+2. **Object-valued leaf.** One name, a structured value. Already shipped and contract-complete: `KeyValue` is `default(array|Closure)` under one name, ADR-0027 settled array and object state up front, and errors arrive under both the parent key and its dotted children, aggregated by `errorsFor`/`errorKeysFor` (`../oriel-vue3/src/components/OrielForm.vue:809-837`). It is a leaf in `seedComponents()`.
 3. **Item collection.** A variable-length indexed list. This is what `OwnsSubtreeState` means, and only `Repeater` and `Builder` are it.
 
 **The consumer's address is shape 2, and the consumer's own server says so louder than its client does.** Its address field keys its rules as `['array', new <its address rule>(...)]` on **one** name, and that rule receives the whole array and checks parts inside one rule (seven part length caps, five required parts). Seven bracketed inputs in the DOM, one field on the wire and one rule key on the server.
