@@ -76,22 +76,24 @@ it('cites no lettered cluster of the consumer audit, since its ledger has none',
 });
 
 /**
- * A commit cited in backticks in docs/ or CLAUDE.md must be one the current history holds, so a
- * history rewrite cannot strand a citation unnoticed. A token of another repository is listed under
- * that repository's label, and a sibling's are checked against its main wherever the sibling is
- * checked out beside this one (CI checks this repository out alone). All-digit tokens are CI run
- * ids. Needs the full history, so CI checks out with fetch-depth 0.
+ * A commit cited in backticks in docs/ or CLAUDE.md, alone or as a citation's `@sha` pin, must be
+ * one the current history holds, so a history rewrite cannot strand a citation unnoticed. A token
+ * of another repository is listed under that repository's label, and a sibling's are checked
+ * against its main wherever the sibling is checked out beside this one (CI checks this repository
+ * out alone). All-digit tokens are CI run ids. Needs the full history, so CI checks out with
+ * fetch-depth 0.
  */
 it('cites only commits the current history holds, or a listed commit of another repository', function (): void {
     $root = dirname(__DIR__);
     $git = fn (string $args): string => (string) shell_exec('git -C '.escapeshellarg($root).' '.$args);
     $foreign = [
         'oriel-vue3' => [
-            '0362538', '0f04a24', '17b93f8', '1e4c3c3', '2e366c6', '45e398c', '4683806', '49383bb',
-            '4bdcb1d', '4d4decb', '4f7b3f3', '560ec4f', '5c5e647', '60b163e', '645f6ed', '674f08f',
-            '675f81f', '6781749', '6e2307d', '783c613', '7ba2b6c', '7fe5333', '94d5f1a', '9ea6d02',
-            '9f134e0', 'a56aa2c', 'ab7facd', 'ae2c5ad', 'b37ed73', 'bc2c6c2', 'c16c67c', 'c34a1d1',
-            'd249de9', 'd33877f', 'dcc8952', 'e3219c2', 'f533131', 'f58e88b', 'f9ec9a7',
+            '0362538', '0f04a24', '17b93f8', '1e4c3c3', '2e366c6', '45e398c', '4683806', '472b7e4',
+            '47723c4', '49383bb', '4bdcb1d', '4d4decb', '4f7b3f3', '560ec4f', '5b14984', '5c5e647',
+            '60b163e', '63db248', '645f6ed', '674f08f', '675f81f', '6781749', '6e2307d', '783c613',
+            '7ba2b6c', '7fe5333', '80cee58', '82b5e0d', '94d5f1a', '950a9fa', '9ea6d02', '9f134e0',
+            'a56aa2c', 'ab7facd', 'ae2c5ad', 'b37ed73', 'bc2c6c2', 'c16c67c', 'c34a1d1', 'd249de9',
+            'd33877f', 'dcc8952', 'e3219c2', 'edeeaa1', 'f533131', 'f58e88b', 'f9ec9a7',
         ],
         'oriel-playground' => [
             '1611ee1', '257dda5', '2d19572', '61f8857', '621cbeb', '63fec41', '89a1cba', '8bd7eac',
@@ -161,7 +163,7 @@ it('cites only commits the current history holds, or a listed commit of another 
 
     foreach (array_filter(explode("\n", $git('ls-files docs CLAUDE.md'))) as $file) {
         foreach (file($root.'/'.$file) ?: [] as $number => $line) {
-            preg_match_all('/`([0-9a-f]{7,40})`/', $line, $tokens);
+            preg_match_all('/[`@]([0-9a-f]{7,40})`/', $line, $tokens);
 
             foreach ($tokens[1] as $token) {
                 if (! ctype_digit($token) && ! in_array($token, $foreign, true) && ! $resolves($token)) {
