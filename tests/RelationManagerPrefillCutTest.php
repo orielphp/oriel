@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -47,6 +49,21 @@ class PcTask extends Model
     public $timestamps = false;
 
     protected $casts = ['meta' => 'array'];
+
+    /** @return HasOne<PcProfile, $this> */
+    public function profile(): HasOne
+    {
+        return $this->hasOne(PcProfile::class, 'task_id');
+    }
+}
+
+class PcProfile extends Model
+{
+    protected $table = 'pc_profiles';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
 }
 
 class PcRequest extends FormRequest
@@ -125,6 +142,37 @@ class PcEditableTasksRelationManager extends PcTasksRelationManager
     }
 }
 
+class PcProfiledTasksRelationManager extends PcTasksRelationManager
+{
+    #[Override]
+    public function form(Form $form): Form
+    {
+        return $form->schema(static::pcProfiledSchema());
+    }
+
+    #[Override]
+    public static function getDeclaredTable(Model $parent): Table
+    {
+        return static::getTable($parent)->recordActions([
+            Action::make('Edit')
+                ->key('edit')
+                ->action(static::getUrl(PcProjectResource::class, 'update', $parent))
+                ->method('put')
+                ->prefill()
+                ->schema(static::pcProfiledSchema()),
+        ]);
+    }
+
+    /** @return list<Component> */
+    private static function pcProfiledSchema(): array
+    {
+        return [
+            TextInput::make('title'),
+            Section::make('P')->relationship('profile')->schema([TextInput::make('bio')]),
+        ];
+    }
+}
+
 beforeEach(function (): void {
     Schema::create('pc_projects', function (Blueprint $table): void {
         $table->id();
@@ -138,9 +186,15 @@ beforeEach(function (): void {
         $table->string('secret')->nullable();
         $table->json('meta')->nullable();
     });
+    Schema::create('pc_profiles', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('task_id');
+        $table->string('bio')->nullable();
+    });
 
     PcProject::insert([['id' => 1, 'name' => 'Apollo']]);
     PcTask::insert([['id' => 10, 'project_id' => 1, 'title' => 'Ship', 'kind' => 'bug', 'secret' => 's3cret', 'meta' => '{"note":"n","internal":"i"}']]);
+    PcProfile::insert([['id' => 20, 'task_id' => 10, 'bio' => 'hello']]);
 
     Route::get('/pc-projects/{record}/edit', fn (): string => '')->name('pc-projects.edit');
     PcEditableTasksRelationManager::$edit = null;
@@ -172,4 +226,11 @@ it('falls back when the edit action fetches no prefill', function (): void {
 
     expect(array_keys($this->getJson('/pc-projects/1/tasks/10')->assertOk()->json()))
         ->toEqualCanonicalizing(['id', 'project_id', 'title', 'kind', 'secret', 'meta']);
+});
+
+it('keeps a relation container\'s fields under their full names', function (): void {
+    PcProfiledTasksRelationManager::routes(PcProjectResource::class);
+
+    expect($this->getJson('/pc-projects/1/tasks/10')->assertOk()->json())
+        ->toBe(['title' => 'Ship', 'profile.bio' => 'hello']);
 });

@@ -369,7 +369,7 @@ use Oriel\Oriel\Schema\Components\Table;
     }
 ```
 
-The cut keeps each drawn field's top-level key, so a field named `meta.note` keeps all of `meta`. A hidden field is kept, because whether it shows can turn on state the read does not have. Fields of an action drawn inside the modal post elsewhere and are left out. Two row actions prefilling from the same route answer with both their fields. When no row action prefills from the route, it answers as it did before, with every attribute the model does not hide.
+The cut keeps each drawn field's top-level key, so a field named `meta.note` keeps all of `meta`. A relation container's fields keep their full names, such as `profile.bio`, since its state is read under them. A hidden field is kept, because whether it shows can turn on state the read does not have. Fields of an action drawn inside the modal post elsewhere and are left out. Two row actions prefilling from the same route answer with both their fields. When no row action prefills from the route, it answers as it did before, with every attribute the model does not hide.
 
 For an action of another shape, point it at a route with `getUrl()`, which leaves the child as the `{key}` placeholder that a row action fills per row. The action names are `store`, `show`, `update`, `destroy`, `bulkDestroy`, the soft-delete and attach families, `export` and `import`. [Row actions](/tables/actions/row), [bulk actions](/tables/actions/bulk) and [actions](/actions/overview) explain the pieces.
 
