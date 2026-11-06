@@ -588,9 +588,10 @@ class Action extends Component
     }
 
     /**
-     * The top-level state keys this modal's form draws: a field's first name segment, and a
-     * relation container's fields by their full names. A nested action, table or form posts
-     * elsewhere and is not walked. Visibility is not judged, since it can turn on state.
+     * The state keys this modal's form draws: a field's first name segment, and a relation
+     * container's fields by their full names, uncut, since its state is keyed flat (`profile.bio`).
+     * A nested action, table or form posts elsewhere and is not walked. Visibility is not judged,
+     * since it can turn on state.
      *
      * @return list<string>
      */
@@ -608,9 +609,14 @@ class Action extends Component
         $keys = [];
 
         foreach ($components as $component) {
+            if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
+                $keys = [...$keys, ...$component->fieldNames()];
+
+                continue;
+            }
+
             $names = match (true) {
                 $component instanceof self, $component instanceof ActionGroup, $component instanceof Table, $component instanceof Form => [],
-                $component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null => $component->fieldNames(),
                 $component instanceof Field => [$component->propValue('name')],
                 default => null,
             };
