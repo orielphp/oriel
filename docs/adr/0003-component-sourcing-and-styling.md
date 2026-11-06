@@ -6,7 +6,7 @@ Date: 2026-07-14
 
 ## Context
 
-The Vue renderer needs real UI components behind the wire protocol vocabulary. The first implementation hand-wrote small Tailwind components with a hardcoded gray palette. That approach drifts: every component reimplements conventions the shadcn ecosystem already settled (variant handling, class merging, accessibility details), the palette ignores dark mode, and nothing keeps the components aligned with the host application's design system. This record fixes how UI components enter `@orielphp/vue3` and what styling contract the package ships.
+The Vue renderer needs real UI components behind the wire protocol vocabulary. The first implementation hand-wrote small Tailwind components with a hardcoded gray palette. That approach drifts: every component reimplements conventions the shadcn ecosystem already settled (variant handling, class merging, accessibility details), the palette ignores dark mode, and nothing keeps the components aligned with the host application's design system. This record fixes how UI components enter `@orielphp/vue3` (published as `@orielphp/vue3` since 2026-11-06; written as `@oriel/vue3`, see ADR-0001:33) and what styling contract the package ships.
 
 ## Decision
 
