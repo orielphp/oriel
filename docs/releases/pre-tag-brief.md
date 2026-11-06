@@ -99,14 +99,17 @@ The options are the same for each row. Their consequence for `1.0.md` is below.
 **Row 1, extraAttributes.**
 - Build before 1.0 (L). The row becomes `full` in `docs/filament-parity.md:313` (the six refusals are grounded, so they leave the row whole), the extraAttributes sentence leaves `1.0.md:23`, and the "Schemas and layout" paragraph's line on the attribute bag no longer says "on the surfaces that carry it". The parity rowset hash changes.
 - Ship as a named partial. `1.0.md:23` keeps its sentence. Two stale records stay as they are unless corrected: ADR-0134 says the base setter exists only on an action and an action group (the parity row already adds the table), and `docs/adr/0085-the-author-attribute-bag.md:46` cites `RichEditor.php:65` for the mentions refusal, which now sits at `:622-624` on a "no consumer asked" ground rather than ADR-0085's "zero substrate".
+- Chosen 2026-11-06 by the maintainer: ship as a named partial (recorded, not settled).
 
 **Row 2, relation managers.**
 - Build before 1.0 (sum of six: one L, two M, three S). The row becomes `full`, or `settled` if the through relationships stay refused with their ground, and the relation manager clause leaves `1.0.md:23`. The "What 1.0 does not promise" paragraph loses its "relation manager ... members listed below are parked" phrase. Any subset leaves the row `partial` and the sentence shortened to what is left.
 - Ship as a named partial. `1.0.md:23` keeps its clause. Records that disagree with the source today: `RelationManager.php:406-409` says v5 is "read only in practice" for through relationships, while v5's `CreateAction` saves an unlinked through record; ADR-0137 sizes the page L and the attach picker M on premises that have since moved; `deferBadge()`, which v5.11.1 deprecates in favour of `lazyLoadedBadge()`, is still the name ADR-0032 (`docs/adr/0032-layout-completion.md:25`, `:139`), ADR-0041 (`docs/adr/0041-wizard-and-multi-step-actions.md:48`) and ADR-0033 (`docs/adr/0033-editable-columns-and-cell-links.md:36`) give it, as does the Tabs parity row (`docs/filament-parity.md:47`), not the relation manager row.
+- Chosen 2026-11-06 by the maintainer: ship as a named partial (recorded, not settled).
 
 **Row 3, nested resources.**
 - Build before 1.0 (two M). The row becomes `full`, the nested resources clause leaves `1.0.md:23`, and a nested child's `getUrl('index')` changes meaning.
 - Ship as a named partial. `1.0.md:23` keeps its clause. ADR-0139:41 files the substitution with the relation page, on the ground that only that page provides the relation; ADR-0142:14 already corrects this: v5's view and edit branches pass `relation` as a URL parameter.
+- Chosen 2026-11-06 by the maintainer: ship as a named partial (recorded, not settled).
 
 ### Open judgements the sizing surfaced
 
