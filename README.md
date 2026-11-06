@@ -26,7 +26,7 @@ $page = Envelope::make(
                 ])
                 ->schema([
                     Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
-                    Text::make('Renderer (@orielphp/vue3): 0.0.0')->key('renderer-version'),
+                    Text::make('Renderer (@orielphp/vue3): x.y.z')->key('renderer-version'),
                     Badge::make('Rendered by @orielphp/vue3'),
                 ]),
         ]),
