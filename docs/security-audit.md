@@ -462,7 +462,7 @@ No behaviour changed in the audit session itself, because nothing found required
 
 **STATE AS OF 2026-11-05 (after L8).** No finding of this audit is filed: L8, the last, is fixed by the prefill read's cut (core `8ded2e1a`). The next refresh should re-run the replay list and add the prefill read's cut to the route sweep.
 
-**STATE AS OF 2026-10-01 (after the policy default).** M6 is closed: the mutation handlers ask the model policy by default (ADR-0124), allowing when no policy or method exists, as v5 does. Nothing critical, high or medium is open except the filed L8 re-sizing; L16 is fixed by ADR-0123. The next refresh should re-run the replay list and add the 15 handlers to the route sweep as covered by `tests/MutationAuthorizationTest.php`.
+**STATE AS OF 2026-10-01 (after the policy default).** M6 is closed: the mutation handlers ask the model policy by default (ADR-0124), allowing when no policy or method exists, as v5 does. Nothing critical, high or medium is open except the filed L8 re-sizing (fixed 2026-11-05); L16 is fixed by ADR-0123. The next refresh should re-run the replay list and add the 15 handlers to the route sweep as covered by `tests/MutationAuthorizationTest.php`.
 
 **STATE AS OF 2026-09-30 (after the lows).** Of the twelve lows, eight are fixed (L7, L9, L10, L11, L13, L14, L15, L18), L17 is closed by documentation, L12 is refused with a ground, and L8 and L16 grew to M and are the two lows still filed. Nothing critical, high or medium is open except the M6 default posture. The next refresh should re-run the replay list and re-check I12 to I14.
 
