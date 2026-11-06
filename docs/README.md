@@ -128,6 +128,7 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 - [Security audit](security-audit.md) (the threat model, the per-surface findings, and the postures held by design, dated and correctable)
 - [Oriel 1.0 release notes](releases/1.0.md) (what 1.0 ships by domain, what it promises and what it does not)
 - [The 1.0 tag gate](releases/tag-gate.md) (the checklist the maintainer walks to push, verify and tag the release)
+- [Pre-tag brief](releases/pre-tag-brief.md) (the three partial rows sized, the tag gate's steps 3 to 10 as commands with what was verified, and what recreating the repositories would lose; it decides nothing)
 - [Architecture decision records](adr/README.md)
 
 The architecture decision records explain why Oriel is built the way it is. These pages explain how to use what those decisions produced, and each links the record behind it.
