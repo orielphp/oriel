@@ -97,9 +97,9 @@ it('cites only commits the current history holds, or a listed commit of another 
             'edeeaa1', 'f533131', 'f58e88b', 'f9ec9a7',
         ],
         'oriel-playground' => [
-            '0befc26', '1611ee1', '257dda5', '2d19572', '61f8857', '621cbeb', '63fec41', '89a1cba',
-            '8bd7eac', '9860831', 'a237c16', 'b50a1d4', 'd95e99f', 'de57bea', 'e785af8', 'f245109',
-            'fb0a018',
+            '0befc26', '1611ee1', '257dda5', '2d19572', '61f8857', '621cbeb', '63fec41', '6875b0a',
+            '89a1cba', '8bd7eac', '9860831', 'a237c16', 'b50a1d4', 'd95e99f', 'de57bea', 'e785af8',
+            'f245109', 'fb0a018',
         ],
         'oriel-playground pull request head' => [
             '12175e6', 'f972536',

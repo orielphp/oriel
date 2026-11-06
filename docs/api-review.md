@@ -51,7 +51,7 @@ All 52 built on 2026-10-19 (ADR-0145 records the build, its deviations and the m
 39. `filtersApplyAction()` and siblings accept a plain string (tfa#15): the closure ignores `$default` in nearly every use. XS. src/Schema/Components/Table/Concerns/HasFilters.php:219
 40. Refuse an `action()`/`url()` closure that resolves to a non string (an#0): v5's handler habit runs on render and ships a dead button. XS. src/Schema/Components/Action.php:145, :1071
 41. A preset's own confirmation gives way to `schema()` (an#6): the default the author never wrote blocks a normal customisation. S. src/Schema/Components/DeleteAction.php:29; src/Schema/Components/Action.php:317
-42. `method()` validated and normalised at the call (get, post, put, patch, delete; get is handled at vue3/src/composables/orielAction.ts:138 and src/Schema/Components/Action.php:653), refused beside `url()` (an#9). XS. src/Schema/Components/Action.php:214
+42. `method()` validated and normalised at the call (get, post, put, patch, delete; get is handled at vue3/src/composables/orielAction.ts:138 and src/Schema/Components/Action.php:660), refused beside `url()` (an#9). XS. src/Schema/Components/Action.php:214
 43. `ActionGroup::actions()` (an#13): v5's setter name; Callout and Notification use it. XS. v5/actions/src/ActionGroup.php:140
 44. `Notification::status()` public and `send(): static`, also on Effect (an#14): v5 shape. XS. src/Notifications/Notification.php:221, :360; src/Effects/Effect.php:125
 45. `BulkProcessingReport::notification()` returns the unsent notification (an#15). XS. src/Actions/BulkProcessingReport.php:102
