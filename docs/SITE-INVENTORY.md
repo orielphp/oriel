@@ -108,7 +108,7 @@ What Oriel is, how envelope/Inertia/renderer fit, the three packages, project st
 |---|---|---|
 | (opening) | keep | Core pitch: PHP describes UI, Vue renders; re-tone only. |
 | How it fits together | rewrite | Keep the 3-step flow (compose, envelope, renderer); drop the 'wire format is the contract' protocol aside, defer to appendix. |
-| The packages | rewrite | Keep oriel/oriel and @oriel/vue3 roles; drop the playground bullet and 'other renderers' speculation. |
+| The packages | rewrite | Keep oriel/oriel and @orielphp/vue3 roles; drop the playground bullet and 'other renderers' speculation. |
 | Project status | rewrite | Keep pre-1.0 stability warning in one line; drop protocol-versioning/reserved-names changelog talk and the stale roadmap list (tables, effects, TS types, pages are all built per other docs). |
 | How these docs relate to the ADRs | drop | ADR references are banned from the site. |
 
@@ -127,7 +127,7 @@ Requirements, installing both packages from local checkouts, the one CSS import,
 | Mounting the toaster | keep | Working code and the theme prop note; duplicated in Notifications so link there. |
 | Rendering your first schema | rewrite | Becomes a next-step link; drop the ADR 'Design rationale' footer. |
 
-Gotchas that must survive: Needs PHP 8.5+, Laravel 12/13, Inertia 3, Vue 3.5+, Tailwind 4. @import '@oriel/vue3/oriel.css' must come after @import 'tailwindcss'. Oriel expects the app to define shadcn base tokens, else use tokens.css. Packages are not on Packagist/npm yet: path repo + file: dependency, and the renderer checkout must be built (npm run build) first. Record keys above 2^53 require Inertia preserve_big_integers=true (UUID/ULID keys do not). Toaster must be mounted once in a persistent layout; useAppearance is the starter kit's helper, theme takes light/dark/system.
+Gotchas that must survive: Needs PHP 8.5+, Laravel 12/13, Inertia 3, Vue 3.5+, Tailwind 4. @import '@orielphp/vue3/oriel.css' must come after @import 'tailwindcss'. Oriel expects the app to define shadcn base tokens, else use tokens.css. Packages are not on Packagist/npm yet: path repo + file: dependency, and the renderer checkout must be built (npm run build) first. Record keys above 2^53 require Inertia preserve_big_integers=true (UUID/ULID keys do not). Toaster must be mounted once in a persistent layout; useAppearance is the starter kit's helper, theme takes light/dark/system.
 
 ### `03-rendering-schemas.md`
 
@@ -807,7 +807,7 @@ MarkdownEditor: EasyMDE install, toolbar, server-rendered sanitized preview, att
 | Rendering the generated content | keep | toString vs toRenderedHtml. |
 | Hostile mode | rewrite | Keep hostile() for tests; drop the 'divergence from Filament v5' sentence. |
 
-Gotchas that must survive: npm install easymde and import easymde/dist/easymde.min.css before @oriel/vue3/oriel.css. Value is a raw markdown string; nothing converts it. Unknown toolbar button name throws. Without previewUsing() there is no preview control. Only supported way to turn markdown into HTML is renderPreview(); it escapes raw HTML, blocks javascript:/data: links, and sanitizes. fileAttachmentsMaxSize is in kilobytes; both limits re-checked on server. Empty accepted-types list means any type accepted; to disable attachments declare no endpoint. Attachments upload immediately; abandoned drafts leave files behind, sweeping is the app's job. fileAttachments(false) disables even with an endpoint. validateFileAttachment($request) in the controller; return {url}.
+Gotchas that must survive: npm install easymde and import easymde/dist/easymde.min.css before @orielphp/vue3/oriel.css. Value is a raw markdown string; nothing converts it. Unknown toolbar button name throws. Without previewUsing() there is no preview control. Only supported way to turn markdown into HTML is renderPreview(); it escapes raw HTML, blocks javascript:/data: links, and sanitizes. fileAttachmentsMaxSize is in kilobytes; both limits re-checked on server. Empty accepted-types list means any type accepted; to disable attachments declare no endpoint. Attachments upload immediately; abandoned drafts leave files behind, sweeping is the app's job. fileAttachments(false) disables even with an endpoint. validateFileAttachment($request) in the controller; return {url}.
 
 ### `05-forms/22-rich-editor.md`
 
@@ -1108,7 +1108,7 @@ One CSS import, six-color palette, overriding added colors, danger contrast, unk
 | Handling an unknown color | keep | Real gotcha (typo silently default). |
 | Theming an app without shadcn tokens | rewrite | Keep tokens.css import and the not-yet-validated caveat as a one-line note. |
 
-Gotchas that must survive: Import oriel.css after Tailwind; app must define shadcn base tokens and its own dark mode. Palette: primary/gray/danger map to existing tokens; success/warning/info added by Oriel. Override added colors with unlayered :root and .dark tokens, no !important. Oriel ships no --destructive fallback; tune it yourself for contrast (stock red barely passes). Unknown color name is not validated in PHP; falls back to default and misspelling renders default silently. Without shadcn tokens import @oriel/vue3/tokens.css (not validated against a real non-shadcn app).
+Gotchas that must survive: Import oriel.css after Tailwind; app must define shadcn base tokens and its own dark mode. Palette: primary/gray/danger map to existing tokens; success/warning/info added by Oriel. Override added colors with unlayered :root and .dark tokens, no !important. Oriel ships no --destructive fallback; tune it yourself for contrast (stock red barely passes). Unknown color name is not validated in PHP; falls back to default and misspelling renders default silently. Without shadcn tokens import @orielphp/vue3/tokens.css (not validated against a real non-shadcn app).
 
 ### `09-extending.md`
 

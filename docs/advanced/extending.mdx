@@ -116,7 +116,7 @@ final class StatCard extends CustomComponent
 Create a registry that holds your component beside the core ones, then give it to the renderer. `createDefaultRegistry()` returns a registry that already knows every core type, and the map you pass adds yours on top.
 
 ```ts
-import { createDefaultRegistry } from '@oriel/vue3';
+import { createDefaultRegistry } from '@orielphp/vue3';
 import StatCard from './StatCard.vue';
 
 const registry = createDefaultRegistry({
@@ -136,8 +136,8 @@ If your pages go through `OrielPage`, the Inertia page component the renderer sh
 
 ```vue resources/js/pages/OrielPage.vue
 <script setup lang="ts">
-import type { OrielEnvelope, OrielNode } from '@oriel/vue3';
-import { createDefaultRegistry, OrielPage } from '@oriel/vue3';
+import type { OrielEnvelope, OrielNode } from '@orielphp/vue3';
+import { createDefaultRegistry, OrielPage } from '@orielphp/vue3';
 import StatCard from '@/components/StatCard.vue';
 
 defineProps<{
@@ -255,7 +255,7 @@ On the Vue side, call `useOrielField()` with a getter for the field name and a f
 
 ```vue resources/js/components/Rating.vue
 <script setup lang="ts">
-import { useOrielField } from '@oriel/vue3';
+import { useOrielField } from '@orielphp/vue3';
 
 const props = defineProps<{
     name?: string;
@@ -350,7 +350,7 @@ A custom field holds a scalar or a single object. A list the reader adds to and 
 
 ```ts
 import { inject } from 'vue';
-import { orielFormKey, type OrielFormContext } from '@oriel/vue3';
+import { orielFormKey, type OrielFormContext } from '@orielphp/vue3';
 
 const form = inject<OrielFormContext>(orielFormKey);
 ```
@@ -365,7 +365,7 @@ Whatever you add travels on the same wire as the core components. A node has a `
 
 ## Using the TypeScript types
 
-`@oriel/vue3` exports the pieces you build against:
+`@orielphp/vue3` exports the pieces you build against:
 
 - `OrielEnvelope` and `OrielNode` describe the wire payload and a single node.
 - `OrielRegistry` is the registry interface, with `createRegistry()` and `createDefaultRegistry()` to build one.

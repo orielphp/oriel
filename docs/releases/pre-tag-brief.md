@@ -359,7 +359,7 @@ Needs: step 6's scope owner logged in with two factor authentication, and step 8
 
 Checkable beforehand: the file list the publish would send.
 
-Checked by this session: `npm pack --dry-run --json` at the local head lists 411 entries, 1,078,166 bytes packed and 5,126,380 unpacked: 405 under `dist`, 2 under `styles`, and `LICENSE`, `NOTICES.md`, `README.md` and `package.json`. There is no `prepublishOnly` or `prepack` script, so the publish sends whatever `dist` holds; `md5 dist/index.js` at the local head begins `f0dd3518`. Without `publishConfig`, a scoped package publishes as restricted unless `--access public` is passed.
+Checked by this session: `npm pack --dry-run --json` at the local head, after the rename to `@orielphp/vue3`, lists 411 entries, 1,078,192 bytes packed and 5,126,431 unpacked (1,078,166 and 5,126,380 before the rename): 405 under `dist`, 2 under `styles`, and `LICENSE`, `NOTICES.md`, `README.md` and `package.json`. There is no `prepublishOnly` or `prepack` script, so the publish sends whatever `dist` holds; `md5 dist/index.js` at the local head begins `dcf7a37e` (it began `f0dd3518` before the rename changed two console messages). Without `publishConfig`, a scoped package publishes as restricted unless `--access public` is passed.
 
 ## Part 3. What recreating the repositories loses
 

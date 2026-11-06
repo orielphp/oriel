@@ -129,7 +129,7 @@ Notification::make()
 The renderer resolves icon names from a registry, so only registered names draw. An unknown name is ignored, and a toast with a status keeps its status icon. Register an icon the renderer does not ship once, where you mount the toaster.
 
 ```ts
-import { registerIcons } from '@oriel/vue3';
+import { registerIcons } from '@orielphp/vue3';
 import { Rocket } from '@lucide/vue';
 
 registerIcons({ rocket: Rocket });
@@ -200,7 +200,7 @@ Toasts render in `OrielToaster`, which you mount once in a layout that persists 
 
 ```vue
 <script setup lang="ts">
-import { OrielToaster } from '@oriel/vue3';
+import { OrielToaster } from '@orielphp/vue3';
 import { useAppearance } from '@/composables/useAppearance';
 
 const { resolvedAppearance } = useAppearance();
@@ -213,7 +213,7 @@ const { resolvedAppearance } = useAppearance();
 </template>
 ```
 
-`theme` accepts `light`, `dark` or `system`. The toaster's styles come with the `@oriel/vue3/oriel.css` import.
+`theme` accepts `light`, `dark` or `system`. The toaster's styles come with the `@orielphp/vue3/oriel.css` import.
 
 ## Placing the toasts
 

@@ -355,7 +355,7 @@ const shots = [
     {
         file: 'schemas/text-heading-badge/badge-colors',
         path: '/oriel-check',
-        target: (page) => ['Rendered by @oriel/vue3', 'Gray', 'Danger', 'Success', 'Warning', 'Info']
+        target: (page) => ['Rendered by @orielphp/vue3', 'Gray', 'Danger', 'Success', 'Warning', 'Info']
             .map((name) => section('Oriel link check')(page).locator('[data-slot="badge"]', { hasText: name })),
     },
     {
