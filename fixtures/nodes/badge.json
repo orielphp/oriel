@@ -4,7 +4,7 @@
         {
             "type": "text",
             "props": {
-                "content": "Rendered by @oriel/vue3"
+                "content": "Rendered by @orielphp/vue3"
             }
         }
     ]

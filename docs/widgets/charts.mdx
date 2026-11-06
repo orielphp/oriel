@@ -116,7 +116,7 @@ Chart::make('Revenue and margin')
 To add behaviour that is code, register a Chart.js plugin in the browser. Call `registerChartPlugins()` once, before the first chart renders. Your plugins register after Oriel's own, so one of yours can replace a built-in.
 
 ```ts
-import { registerChartPlugins } from '@oriel/vue3';
+import { registerChartPlugins } from '@orielphp/vue3';
 import annotationPlugin from 'chartjs-plugin-annotation';
 
 registerChartPlugins(annotationPlugin);

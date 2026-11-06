@@ -91,11 +91,11 @@ Block::make('quote')
     ->schema([Textarea::make('quote')->label('Quote')])
 ```
 
-Oriel ships a small set of icons. For any other name, register the icon on the client with `registerIcons()` from `@oriel/vue3`, once in your application's entry file:
+Oriel ships a small set of icons. For any other name, register the icon on the client with `registerIcons()` from `@orielphp/vue3`, once in your application's entry file:
 
 ```ts
 import { Heading, Quote, Text } from '@lucide/vue';
-import { registerIcons } from '@oriel/vue3';
+import { registerIcons } from '@orielphp/vue3';
 
 registerIcons({ heading: Heading, text: Text, quote: Quote });
 ```

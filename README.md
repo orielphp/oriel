@@ -2,7 +2,7 @@
 
 Oriel is a server driven user interface framework for Laravel. You describe a page's interface in PHP, and Oriel sends that description to the browser as data, where a Vue renderer turns it into a live interface. The layout, the fields, and the actions all live on the server, so you change what the user sees by changing your PHP.
 
-This package, `oriel/oriel`, owns the wire protocol and the schema builders. The Vue renderer that draws them ships separately as [`@oriel/vue3`](../oriel-vue3).
+This package, `oriel/oriel`, owns the wire protocol and the schema builders. The Vue renderer that draws them ships separately as [`@orielphp/vue3`](../oriel-vue3).
 
 ## Quick preview
 
@@ -26,8 +26,8 @@ $page = Envelope::make(
                 ])
                 ->schema([
                     Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
-                    Text::make('Renderer (@oriel/vue3): 0.0.0')->key('renderer-version'),
-                    Badge::make('Rendered by @oriel/vue3'),
+                    Text::make('Renderer (@orielphp/vue3): 0.0.0')->key('renderer-version'),
+                    Badge::make('Rendered by @orielphp/vue3'),
                 ]),
         ]),
 );

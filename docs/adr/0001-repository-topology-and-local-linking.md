@@ -30,7 +30,7 @@ Core owns the protocol, so the JSON wire protocol fixtures (see `fixtures/README
 
 ### npm scope
 
-The renderer publishes as `@oriel/vue3`. If the `oriel` npm organization cannot be claimed, the fallback is `@orielphp/vue3`.
+The renderer publishes as `@orielphp/vue3`. This record first named `@oriel` with `@orielphp` as the fallback if the `oriel` npm organization could not be claimed; it cannot (an npm user of that name holds it), and the maintainer elected the fallback on 2026-11-06.
 
 ## Consequences
 

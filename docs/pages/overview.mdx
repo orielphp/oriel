@@ -25,7 +25,7 @@ class LinkCheckPage extends Page
             Section::make('Oriel link check')
                 ->collapsible()
                 ->schema([
-                    Badge::make('Rendered by @oriel/vue3'),
+                    Badge::make('Rendered by @orielphp/vue3'),
                     Badge::make('Gray')->color('gray'),
                     Badge::make('Danger')->color('danger'),
                     Badge::make('Success')->color('success'),
@@ -153,7 +153,7 @@ Declare the prop in your wrapper page's `defineProps()` to read it. The names `e
 
 ## Wiring the client
 
-Every page renders the same Inertia component, `OrielPage`, which you wire once. Getting started covers [the one time setup](/introduction/getting-started): a thin wrapper page that imports `OrielPage` from `@oriel/vue3` and forwards `envelope`, `title` and `regions`, and a layout branch for it.
+Every page renders the same Inertia component, `OrielPage`, which you wire once. Getting started covers [the one time setup](/introduction/getting-started): a thin wrapper page that imports `OrielPage` from `@orielphp/vue3` and forwards `envelope`, `title` and `regions`, and a layout branch for it.
 
 Pages read the component name from the `oriel.inertia.page_component` config key, which defaults to `OrielPage`. Change it only if your wrapper page lives under another name.
 
@@ -285,7 +285,7 @@ class OrielCheckController
                     Section::make('Oriel link check')
                         ->schema([
                             Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
-                            Badge::make('Rendered by @oriel/vue3'),
+                            Badge::make('Rendered by @orielphp/vue3'),
                         ]),
                 ]),
         );
@@ -301,8 +301,8 @@ On the client, the Inertia page accepts the `envelope` prop and hands it to `Ori
 
 ```vue resources/js/pages/OrielCheck.vue
 <script setup lang="ts">
-import type { OrielEnvelope } from '@oriel/vue3';
-import { OrielRenderer } from '@oriel/vue3';
+import type { OrielEnvelope } from '@orielphp/vue3';
+import { OrielRenderer } from '@orielphp/vue3';
 
 defineProps<{
     envelope: OrielEnvelope;

@@ -278,7 +278,7 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 - The legacy widgets page said every chart shows its "View as data table" disclosure, open. The code keeps the table for screen readers only unless the chart calls `dataTable()`, and opens it only when Chart.js is missing.
 - The legacy closures page said `visible()` and `hidden()` on a record action run once for the whole table. A closure that names `$record` runs per row.
 - The legacy localization page said the first and last page pagination keys are reserved and unused. `Table::extremePaginationLinks()` sends both.
-- The legacy extending page told custom fields to call `validate()` on blur and listed four `useOrielField()` returns. Core adapters call `blurred()`, and the composable returns six values. It also named an `OrielField` type export that `@oriel/vue3` does not have.
+- The legacy extending page told custom fields to call `validate()` on blur and listed four `useOrielField()` returns. Core adapters call `blurred()`, and the composable returns six values. It also named an `OrielField` type export that `@orielphp/vue3` does not have.
 - The legacy theming page implied `tokens.css` can replace `oriel.css`. It holds tokens only; the state variants, toasts and editor styles are in `oriel.css`.
 - Extra attribute bags pass names and values through unfiltered, including `on*` handlers and `href`. Only malformed names, Vue reserved keys and record reading closures are refused. This is author controlled, but the extra attributes page warns against computed names and sink attributes.
 

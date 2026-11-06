@@ -74,7 +74,7 @@ DONE means finished and verified. OWED means work with a size. MAINTAINER'S mean
 | CHANGELOG | A 77 byte stub. The release workflow writes the file from the release notes, so the work is the 1.0 notes: a capability list by domain, current state only, derived from the `Whole` paragraphs of `docs/parity-summary.md` | OWED S |
 | Security statement | `docs/security-audit.md` baseline line: nothing critical, high or medium open, L8 filed at M, 13 information items, L19 fixed this session. Two stale lines about L16 were corrected | DONE |
 | Licences and notices | No NOTICE or third party file exists. Bundled shadcn-vue source needs its MIT notice (S). `styles/oriel.css` restates noUiSlider's CSS and needs its copyright line (S). `styles/tokens.css:2-3` imports `tw-animate-css` and `shadcn-vue/tailwind.css`, which the renderer does not declare, so the stylesheet fails to resolve in a host without them (S, a packaging defect). The peer packages need a table row each (XS). The playground has no LICENSE file and is not published | DONE 2026-10-03 (ADR-0136): `NOTICES.md` in the renderer and the playground, `shadcn-vue` and `tw-animate-css` declared as optional peers, a guard test in each. The playground has no README or LICENSE file, which is the maintainer's call (XS) |
-| Package metadata | `oriel/oriel` carried the description "This is my package oriel" and a homepage under the wrong organization. Both fixed. `@oriel/vue3` is `0.0.0` with no repository, homepage or keywords fields | OWED XS, and the version is MAINTAINER'S |
+| Package metadata | `oriel/oriel` carried the description "This is my package oriel" and a homepage under the wrong organization. Both fixed. `@orielphp/vue3` is `0.0.0` with no repository, homepage or keywords fields | OWED XS, and the version is MAINTAINER'S |
 | Branch ruleset | The recorded revisit trigger is a 1.0 release: provision the ruleset, a required status check and CODEOWNERS in all three repositories. It needs a paid plan or public repositories | MAINTAINER'S |
 | Tag and publish | Tag the release, claim the `@oriel` npm scope, submit `oriel/oriel` to Packagist | MAINTAINER'S |
 
@@ -176,7 +176,7 @@ The net recommendation is two builds (the cascade and the manager on a nested ch
 | CHANGELOG | The release workflow writes it from the notes | MAINTAINER'S at the tag |
 | Security statement | `docs/security-audit.md` re-measured, stricter than v5 list in one place (A4) | DONE |
 | Licences and notices | `NOTICES.md` in the renderer and the playground | DONE |
-| Package metadata | `oriel/oriel` fixed; `@oriel/vue3` carries `0.0.0` and no repository, homepage or keywords | OWED XS, the version is MAINTAINER'S |
+| Package metadata | `oriel/oriel` fixed; `@orielphp/vue3` carries `0.0.0` and no repository, homepage or keywords | OWED XS, the version is MAINTAINER'S |
 | Branch ruleset | Needs a paid plan or public repositories | MAINTAINER'S |
 | Tag, npm scope, Packagist | Not done | MAINTAINER'S |
 

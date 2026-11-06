@@ -23,7 +23,7 @@
                         "type": "text",
                         "key": "renderer-version",
                         "props": {
-                            "content": "Renderer (@oriel/vue3): 0.0.0"
+                            "content": "Renderer (@orielphp/vue3): 0.0.0"
                         }
                     },
                     {
@@ -32,7 +32,7 @@
                             {
                                 "type": "text",
                                 "props": {
-                                    "content": "Rendered by @oriel/vue3"
+                                    "content": "Rendered by @orielphp/vue3"
                                 }
                             }
                         ]

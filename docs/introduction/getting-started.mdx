@@ -19,7 +19,7 @@ If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/
 
 ## Installing the packages
 
-Oriel ships as two packages: `oriel/oriel` for PHP and `@oriel/vue3` for the browser. Neither is published to Packagist or npm yet, so you install both from local checkouts of their repositories.
+Oriel ships as two packages: `oriel/oriel` for PHP and `@orielphp/vue3` for the browser. Neither is published to Packagist or npm yet, so you install both from local checkouts of their repositories.
 
 <Steps>
 <Step title="Require the PHP package">
@@ -40,7 +40,7 @@ composer require oriel/oriel:@dev
 ```
 </Step>
 <Step title="Build and install the renderer">
-The renderer is consumed as built output. Build your checkout of `@oriel/vue3` first:
+The renderer is consumed as built output. Build your checkout of `@orielphp/vue3` first:
 
 ```bash
 npm run build --prefix ../oriel-vue3
@@ -51,7 +51,7 @@ Add it to your app's `package.json` as a `file:` dependency:
 ```json package.json
 {
     "dependencies": {
-        "@oriel/vue3": "file:../oriel-vue3"
+        "@orielphp/vue3": "file:../oriel-vue3"
     }
 }
 ```
@@ -68,7 +68,7 @@ Add one line to your main stylesheet, after Tailwind:
 ```css resources/css/app.css
 @import 'tailwindcss';
 
-@import '@oriel/vue3/oriel.css';
+@import '@orielphp/vue3/oriel.css';
 ```
 
 This registers the class names, variants and colors the components use. It expects your app to define the shadcn base tokens and its own `dark` variant. Markdown fields also need [EasyMDE's stylesheet](/forms/markdown-editor).
@@ -78,7 +78,7 @@ Notifications and modals render into two components you mount once, in a layout 
 
 ```vue resources/js/layouts/AppLayout.vue
 <script setup lang="ts">
-import { OrielModalHost, OrielToaster } from '@oriel/vue3';
+import { OrielModalHost, OrielToaster } from '@orielphp/vue3';
 import { useAppearance } from '@/composables/useAppearance';
 
 const { resolvedAppearance } = useAppearance();
@@ -99,8 +99,8 @@ Every Oriel page renders the same Inertia component. Create it once:
 
 ```vue resources/js/pages/OrielPage.vue
 <script setup lang="ts">
-import type { OrielEnvelope, OrielNode } from '@oriel/vue3';
-import { OrielPage } from '@oriel/vue3';
+import type { OrielEnvelope, OrielNode } from '@orielphp/vue3';
+import { OrielPage } from '@orielphp/vue3';
 
 defineProps<{
     envelope: OrielEnvelope;
@@ -148,8 +148,8 @@ class LinkCheckPage extends Page
                 ->collapsible()
                 ->schema([
                     Text::make('Core (oriel/oriel): dev-main')->color('gray'),
-                    Text::make('Renderer (@oriel/vue3): 1.0.0')->color('gray'),
-                    Badge::make('Rendered by @oriel/vue3'),
+                    Text::make('Renderer (@orielphp/vue3): 1.0.0')->color('gray'),
+                    Badge::make('Rendered by @orielphp/vue3'),
                     Badge::make('Gray')->color('gray'),
                     Badge::make('Danger')->color('danger'),
                     Badge::make('Success')->color('success'),

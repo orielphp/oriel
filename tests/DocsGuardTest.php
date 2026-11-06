@@ -122,8 +122,8 @@ it('cites only commits the current history holds, or a listed commit of another 
         'bundle fingerprint' => [
             '04a1ae2b', '3a1c3f12445b', '41d8841d5158', '5ba8f9fd', '5e7fe0faff7632b3',
             '5fd95d06fb5d333e', '8440e595', '93824350048da6a1', '9c9e6224', 'b8756f97',
-            'bdfc372ccf0af544', 'c665c6df3248', 'c99536370a25', 'dc2eb02cf909', 'efb83a31',
-            'f0dd3518', 'f4913870',
+            'bdfc372ccf0af544', 'c665c6df3248', 'c99536370a25', 'dc2eb02cf909', 'dcf7a37e',
+            'efb83a31', 'f0dd3518', 'f4913870',
         ],
         'unverified' => [
             'b223f14',
