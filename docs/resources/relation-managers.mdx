@@ -371,6 +371,8 @@ use Oriel\Oriel\Schema\Components\Table;
 
 The cut keeps each drawn field's top-level key, so a field named `meta.note` keeps all of `meta`. A relation container's fields keep their full names, such as `profile.bio`, since its state is read under them. A hidden field is kept, because whether it shows can turn on state the read does not have. Fields of an action drawn inside the modal post elsewhere and are left out. Two row actions prefilling from the same route answer with both their fields. When no row action prefills from the route, it answers as it did before, with every attribute the model does not hide.
 
+Three cases get no signal. A page that adds a prefilling action outside `getDeclaredTable()` keeps the old read, every attribute the model does not hide, because the route cannot see that action. A `prefill()` given a closure is not resolved, so its modal adds nothing to the union, and when it is the only one the read answers with every attribute. A prefilling modal that draws no field answers with nothing, an empty JSON array (`[]`).
+
 For an action of another shape, point it at a route with `getUrl()`, which leaves the child as the `{key}` placeholder that a row action fills per row. The action names are `store`, `show`, `update`, `destroy`, `bulkDestroy`, the soft-delete and attach families, `export` and `import`. [Row actions](/tables/actions/row), [bulk actions](/tables/actions/bulk) and [actions](/actions/overview) explain the pieces.
 
 An export action posts to `getUrl('export')`, passing the action's key as the second argument when the table has more than one, and exports this parent's rows. An import action posts to `getUrl('import')`. Exports and imports have their own pages. A nested resource's managers have no import route.

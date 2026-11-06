@@ -571,8 +571,9 @@ class Action extends Component
 
     /**
      * Whether this form modal prefills by fetching $path for the row $key: under prefill() it
-     * fetches its own action url, under prefill('...') the url named, `{key}` substituted. A
-     * closure is not resolved, since it may read a record the caller does not lend.
+     * fetches its own action url, under prefill('...') the url named, `{key}` substituted encoded,
+     * as the renderer fills it. A closure is not resolved, since it may read a record the caller
+     * does not lend.
      */
     public function prefillsFrom(string $path, string $key): bool
     {
@@ -582,7 +583,7 @@ class Action extends Component
             return false;
         }
 
-        $fetched = parse_url(str_replace('{key}', $key, $url), PHP_URL_PATH);
+        $fetched = parse_url(str_replace('{key}', rawurlencode($key), $url), PHP_URL_PATH);
 
         return is_string($fetched) && trim(rawurldecode($fetched), '/') === trim($path, '/');
     }

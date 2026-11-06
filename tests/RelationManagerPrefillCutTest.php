@@ -38,6 +38,27 @@ class PcProject extends Model
     {
         return $this->hasMany(PcTask::class, 'project_id');
     }
+
+    /** @return HasMany<PcTag, $this> */
+    public function tags(): HasMany
+    {
+        return $this->hasMany(PcTag::class, 'project_id');
+    }
+}
+
+class PcTag extends Model
+{
+    protected $table = 'pc_tags';
+
+    protected $primaryKey = 'code';
+
+    protected $keyType = 'string';
+
+    public $incrementing = false;
+
+    protected $guarded = [];
+
+    public $timestamps = false;
 }
 
 class PcTask extends Model
@@ -173,6 +194,33 @@ class PcProfiledTasksRelationManager extends PcTasksRelationManager
     }
 }
 
+class PcTagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static ?string $storeRequest = PcRequest::class;
+
+    protected static ?string $updateRequest = PcRequest::class;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('title')]);
+    }
+
+    #[Override]
+    public static function getDeclaredTable(Model $parent): Table
+    {
+        return static::getTable($parent)->recordActions([
+            Action::make('Edit')
+                ->key('edit')
+                ->action(static::getUrl(PcProjectResource::class, 'update', $parent))
+                ->method('put')
+                ->prefill()
+                ->schema([TextInput::make('title')]),
+        ]);
+    }
+}
+
 beforeEach(function (): void {
     Schema::create('pc_projects', function (Blueprint $table): void {
         $table->id();
@@ -186,6 +234,12 @@ beforeEach(function (): void {
         $table->string('secret')->nullable();
         $table->json('meta')->nullable();
     });
+    Schema::create('pc_tags', function (Blueprint $table): void {
+        $table->string('code')->primary();
+        $table->foreignId('project_id');
+        $table->string('title');
+        $table->string('secret')->nullable();
+    });
     Schema::create('pc_profiles', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('task_id');
@@ -194,6 +248,7 @@ beforeEach(function (): void {
 
     PcProject::insert([['id' => 1, 'name' => 'Apollo']]);
     PcTask::insert([['id' => 10, 'project_id' => 1, 'title' => 'Ship', 'kind' => 'bug', 'secret' => 's3cret', 'meta' => '{"note":"n","internal":"i"}']]);
+    PcTag::insert([['code' => 'a?b', 'project_id' => 1, 'title' => 'Odd', 'secret' => 's3cret']]);
     PcProfile::insert([['id' => 20, 'task_id' => 10, 'bio' => 'hello']]);
 
     Route::get('/pc-projects/{record}/edit', fn (): string => '')->name('pc-projects.edit');
@@ -233,4 +288,11 @@ it('keeps a relation container\'s fields under their full names', function (): v
 
     expect($this->getJson('/pc-projects/1/tasks/10')->assertOk()->json())
         ->toBe(['title' => 'Ship', 'profile.bio' => 'hello']);
+});
+
+it('cuts the read for a key the url must encode', function (): void {
+    PcTagsRelationManager::routes(PcProjectResource::class);
+
+    expect($this->getJson('/pc-projects/1/tags/'.rawurlencode('a?b'))->assertOk()->json())
+        ->toBe(['title' => 'Odd']);
 });
