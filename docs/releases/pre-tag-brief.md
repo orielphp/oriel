@@ -4,7 +4,7 @@ Written 2026-11-06 for the maintainer. It decides nothing. It sizes the three ro
 
 ## Part 1. The three partial rows
 
-`docs/releases/1.0.md:23` names three rows that 1.0 ships as `partial`: the `extraAttributes()` passthrough, relation managers and nested resources. Each is broken below into the sub items that sentence names. For each: what Filament v5 does, with a citation into the v5.11.1 source (`v5/<package>/src/...`, read from a fresh clone of tag `v5.11.1`); what Oriel has today, with a core citation; a size and its reason; and whether the wire protocol changes. Sizes: XS under half a day in one file, S about a day over a few files, M two to four days across core and the renderer or a new route family, L a week or more. Then two options per row, each with what it means for `1.0.md`. There is no recommendation.
+`docs/releases/1.0.md:23` names three rows that 1.0 ships as `partial`: the `extraAttributes()` passthrough, relation managers and nested resources. Each is broken below into the sub items that sentence names. For each: what Filament v5 does, with a citation into the v5.11.1 source, read from a fresh clone of tag `v5.11.1` (a citation written `v5/<package>/src/...` stands for that clone's `packages/<package>/src/...`, and `filament/docs/...` for its documentation); what Oriel has today, with a core citation; a size and its reason; and whether the wire protocol changes. Sizes: XS under half a day in one file, S about a day over a few files, M two to four days across core and the renderer or a new route family, L a week or more. Then two options per row, each with what it means for `1.0.md`. There is no recommendation.
 
 Summary:
 
@@ -102,7 +102,7 @@ The options are the same for each row. Their consequence for `1.0.md` is below.
 
 **Row 2, relation managers.**
 - Build before 1.0 (sum of six: one L, two M, three S). The row becomes `full`, or `settled` if the through relationships stay refused with their ground, and the relation manager clause leaves `1.0.md:23`. The "What 1.0 does not promise" paragraph loses its "relation manager ... members listed below are parked" phrase. Any subset leaves the row `partial` and the sentence shortened to what is left.
-- Ship as a named partial. `1.0.md:23` keeps its clause. Records that disagree with the source today: `RelationManager.php:406-409` says v5 is "read only in practice" for through relationships, while v5's `CreateAction` saves an unlinked through record; ADR-0137 sizes the page L and the attach picker M on premises that have since moved; the parity row's `deferBadge()` is deprecated in v5.11.1 in favour of `lazyLoadedBadge()`.
+- Ship as a named partial. `1.0.md:23` keeps its clause. Records that disagree with the source today: `RelationManager.php:406-409` says v5 is "read only in practice" for through relationships, while v5's `CreateAction` saves an unlinked through record; ADR-0137 sizes the page L and the attach picker M on premises that have since moved; `deferBadge()`, which v5.11.1 deprecates in favour of `lazyLoadedBadge()`, is still the name ADR-0032 (`docs/adr/0032-layout-completion.md:25`, `:139`), ADR-0041 (`docs/adr/0041-wizard-and-multi-step-actions.md:48`) and ADR-0033 (`docs/adr/0033-editable-columns-and-cell-links.md:36`) give it, as does the Tabs parity row (`docs/filament-parity.md:47`), not the relation manager row.
 
 **Row 3, nested resources.**
 - Build before 1.0 (two M). The row becomes `full`, the nested resources clause leaves `1.0.md:23`, and a nested child's `getUrl('index')` changes meaning.
@@ -157,10 +157,10 @@ Checked by this session:
 
 | Repository | PR | Bump | Files | State | Checks | Base |
 | --- | --- | --- | --- | --- | --- | --- |
-| renderer | `#16` | `node-forge` 1.4.0 to 1.4.2 | `package-lock.json` | open, `MERGEABLE`, `CLEAN` | `build` success (run 41383243603) | 32e2bd49, 18 commits behind `origin/main` |
-| playground | `#10` | the github-actions group: `actions/checkout` 7.0.0 to 7.0.1, `shivammathur/setup-php` 2.37.2 to 2.40.0, `actions/setup-node` 7.0.0 to 7.1.0 | `.github/workflows/lint.yml`, `.github/workflows/tests.yml` | open, `MERGEABLE`, `CLEAN` | `quality` success (run 41434533697), `ci` success (run 41434533701) | d26c99cf, 13 commits behind `origin/main` |
+| renderer | `#16` | `node-forge` 1.4.0 to 1.4.2 | `package-lock.json` | open, `MERGEABLE`, `CLEAN` | `build` success (run 41383243603) | `32e2bd4`, 18 commits behind `origin/main` |
+| playground | `#10` | the github-actions group: `actions/checkout` 7.0.0 to 7.0.1, `shivammathur/setup-php` 2.37.2 to 2.40.0, `actions/setup-node` 7.0.0 to 7.1.0 | `.github/workflows/lint.yml`, `.github/workflows/tests.yml` | open, `MERGEABLE`, `CLEAN` | `quality` success (run 41434533697), `ci` success (run 41434533701) | `d26c99c`, 13 commits behind `origin/main` |
 
-Core has no open pull request. Both green runs were made on the old bases, so neither run tested the bump against today's `main`. The three version checks answer `1.0.0`, `1.0.0` and `1.0.0` today. Moved since the gate file was written: its step 3 table names renderer `#10`, `#9`, `#4` and playground `#4`, `#3`, all of which are closed; the two open pull requests are the ones above.
+Core has no open pull request. Both green runs were made on the old bases, so neither run tested the bump against today's `main`. The three version checks answer `1.0.0`, `1.0.0` and `1.0.0` today. Moved since the gate file was written: its step 3 table names renderer `#10`, `#9`, `#4` and playground `#4`, `#3`, all of which are closed; the two open pull requests are the ones above, and the gate file's table now names them.
 
 ### Step 4. Branch rulesets
 
@@ -202,7 +202,7 @@ Needs: push access to core. A playground `tests` run that starts after this push
 
 Checkable beforehand: the line to replace.
 
-Checked by this session: `docs/releases/1.0.md:3` reads `Release date: to be set at tagging`. Origin CI at today's pushed heads is green: core `7be86aee` (`run-tests` 42042208043, `PHPStan` 42042208021, code style 42042207890), renderer 825b69d7 (`ci` 42042241664), playground 81ab7e77 (`tests` 42007376957, `linter` 42007376769). None of these runs covers the local commits not yet pushed.
+Checked by this session: `docs/releases/1.0.md:3` reads `Release date: to be set at tagging`. Origin CI at today's pushed heads is green: core `7be86aee` (`run-tests` 42042208043, `PHPStan` 42042208021, code style 42042207890), renderer `825b69d` (`ci` 42042241664), playground `81ab7e7` (`tests` 42007376957, `linter` 42007376769). None of these runs covers the local commits not yet pushed.
 
 ### Step 6. The renderer version and the npm scope
 
@@ -217,27 +217,27 @@ npm whoami
 ```
 
 ```bash
-npm org ls oriel
+npm org ls orielphp
 ```
 
 ```bash
-npm view @oriel/vue3 version
+npm view @orielphp/vue3 version
 ```
 
-Needs: an npm account that owns the `@oriel` scope, either as that user's own name or as an npm organisation named `oriel`, with two factor authentication for publishing.
+Needs: an npm account that owns the `@orielphp` scope, either as that user's own name or as an npm organisation named `orielphp`, with two factor authentication for publishing.
 
 Checkable beforehand: whether the package name and the scope are free.
 
 Checked by this session:
 
-- `npm view @oriel/vue3 version` answers E404, so no package of that name exists.
+- `npm view @oriel/vue3 version` answers E404, so no package of that name exists. The registry answers 404 for `@orielphp/vue3` as well.
 - `npm whoami` on this machine answers ENEEDAUTH: no npm account is logged in here.
 - The name `oriel` is held on npm. `GET https://registry.npmjs.org/-/org/oriel/package` answers 200 and lists three unscoped packages (`icomoon-fetcher`, `smooth-scroll-into-center`, `express-maskdata-middleware`), whose maintainer is an npm user named `oriel`; the packages were last modified in 2022 and 2024. The same endpoint answers 404 for an unused name. On npm, user names and organisation names share one namespace and a scope belongs to the user or organisation of that name, so `@oriel` is that user's scope. Unless that account is yours, `npm publish` of `@oriel/vue3` will be refused and `@oriel` cannot be created as an organisation.
 - A registry search for `scope:oriel` returns no packages.
-- `@orieljs` is a different, existing scope (recorded by the 2026-10-06 gate session).
-- `oriel-vue3/package.json` names `@oriel/vue3` version `1.0.0`, has no `publishConfig`, and its `files` list is `dist`, `styles`, `NOTICES.md`.
+- `@orieljs` is a different, existing scope: the same endpoint answers 200 for it and lists the packages of an unrelated framework (`@orieljs/framework`, `@orieljs/container` and others). `@orielphp` answers 404 "Scope not found".
+- `oriel-vue3/package.json` names `@orielphp/vue3` version `1.0.0` (renamed from `@oriel/vue3` on 2026-11-06), has no `publishConfig`, and its `files` list is `dist`, `styles`, `NOTICES.md`.
 
-Moved since the gate file was written: the gate's step 6 and the 2026-10-06 notes say the `@oriel` scope is free. The registry answer above contradicts that.
+Moved since the gate file was written: the gate's step 6 (`tag-gate.md:57` as written on 2026-10-06) offered "create the org on npmjs.com" as a way to own `@oriel`. It never said the scope was free, but the offer assumed the name could be created, and the registry answer above shows it cannot. The 2026-10-06 session notes that recorded the scope check are not in any of the three repositories, so this brief cannot cite them. The maintainer then elected `@orielphp/vue3` on 2026-11-06 (the fallback `docs/adr/0001-repository-topology-and-local-linking.md:33` had named), and the commands above and in step 10 carry that name.
 
 ### Step 7. Packagist for `oriel/oriel`
 
@@ -256,6 +256,10 @@ Checked by this session: `https://repo.packagist.org/p2/oriel/oriel.json` answer
 ### Step 8. Tags and the core release
 
 Commands, in each repository in the order core, renderer, playground, after the checks the gate file lists:
+
+```bash
+echo "$(git config --get user.email) namespaces=\"git\" $(git config --get user.signingkey)" >> ~/.ssh/allowed_signers
+```
 
 ```bash
 git config gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers
@@ -327,7 +331,7 @@ Needs: admin or write access on core for the workflow switch.
 
 Checked by this session: `gh workflow list --all --repo orielphp/oriel` shows `dependabot-auto-merge` as `disabled_manually`. Its file is still in `.github/workflows/`. The gate's instruction to disable it before step 2 is therefore already met; this step turns it back on.
 
-### Step 10. Publish `@oriel/vue3`
+### Step 10. Publish `@orielphp/vue3`
 
 Commands, in `oriel-vue3` at the tagged commit:
 
@@ -348,14 +352,14 @@ npm publish --access public
 ```
 
 ```bash
-npm view @oriel/vue3 version
+npm view @orielphp/vue3 version
 ```
 
 Needs: step 6's scope owner logged in with two factor authentication, and step 8's renderer tag.
 
 Checkable beforehand: the file list the publish would send.
 
-Checked by this session: `npm pack --dry-run --json` at the local head lists 411 entries, 1,078,166 bytes packed and 5,126,380 unpacked: 405 under `dist`, 2 under `styles`, and `LICENSE`, `NOTICES.md`, `README.md` and `package.json`. There is no `prepublishOnly` or `prepack` script, so the publish sends whatever `dist` holds; `md5 dist/index.js` at the local head is f0dd3518c59f9577c36bbd061c5582ae. Without `publishConfig`, a scoped package publishes as restricted unless `--access public` is passed.
+Checked by this session: `npm pack --dry-run --json` at the local head lists 411 entries, 1,078,166 bytes packed and 5,126,380 unpacked: 405 under `dist`, 2 under `styles`, and `LICENSE`, `NOTICES.md`, `README.md` and `package.json`. There is no `prepublishOnly` or `prepack` script, so the publish sends whatever `dist` holds; `md5 dist/index.js` at the local head begins `f0dd3518`. Without `publishConfig`, a scoped package publishes as restricted unless `--access public` is passed.
 
 ## Part 3. What recreating the repositories loses
 
@@ -387,9 +391,9 @@ Not read: the organisation's GitHub App installations (the Mintlify app that bui
 
 Every Actions run belongs to its repository and is deleted with it, so a run id cited in a document stops resolving.
 
-- DocsGuard's sha scan (`tests/DocsGuardTest.php:169`) reads 26 tokens that are all digits and skips them as run ids. Only 7 are run ids (11 digits, cited in `ADR-0077` ×2, `ADR-0083`, `ADR-0084`, `ADR-0141`, `ADR-0142`, `ADR-0125`). The other 19 are short commit hashes that happen to contain no letter (7 digits, 11 distinct, in 12 files), which the scan therefore never checks. Of those 11: 5 resolve on a current `main` (`0224311` core; `0362538`, `4683806`, `6781749` renderer; `9860831` playground); 5 resolve only to local commits from before the rewrite (`6914608` core; `0156868`, `7239267` renderer; `7622982`, `9633088` playground); `4240757` resolves in no local clone and is the head of the playground's `refs/pull/8` on GitHub, so a recreation removes the last copy of it.
-- Counting every 11 digit run id in the tracked Markdown, cited or not inside backticks: 29 distinct run ids, 60 occurrences, in 10 core files: `ADR-0125` 27, `docs/releases/tag-gate.md` 15, `ADR-0009` 10, `ADR-0077` 2, and one each in `ADR-0033`, `ADR-0083`, `ADR-0084`, `ADR-0141`, `ADR-0142` and `docs/SITE-PLAN.md`. The playground cites one, at `../oriel-playground/CLAUDE.md:23`. The renderer cites none. The five 11 digit numbers in `docs/forms/phone.mdx` and `ADR-0076` are phone numbers, not run ids, and are excluded.
-- Pull request citations (`PR #n`, `` `#n` ``, `pull/n`) in core Markdown: 14, in 5 files (`docs/adr/README.md` 6, `ADR-0125` 3, `ADR-0077` 2, `docs/security-audit.md` 2, `ADR-0033` 1). Their text stays; the pull requests they name would no longer exist.
+- DocsGuard's sha scan (`tests/DocsGuardTest.php:169`) skips every token that is all digits as a run id. At the commit that carries this sentence it reads 36 such tokens in `docs/` and `CLAUDE.md`; 11 of them are this brief's own list below, so 25 sit outside this brief. Only 7 are run ids (11 digits, cited in `ADR-0077` ×2, `ADR-0083`, `ADR-0084`, `ADR-0141`, `ADR-0142`, `ADR-0125`). The other 29 (18 outside this brief) are short commit hashes that happen to contain no letter (7 digits, 11 distinct, in 13 files, 12 outside this brief), which the scan therefore never checks. Of those 11: 5 resolve on a current `main` (`0224311` core; `0362538`, `4683806`, `6781749` renderer; `9860831` playground); 5 resolve only to local commits from before the rewrite (`6914608` core; `0156868`, `7239267` renderer; `7622982`, `9633088` playground); `4240757` resolves in no local clone and is the head of the playground's `refs/pull/8` on GitHub, so a recreation removes the last copy of it.
+- Counting every 11 digit run id in the tracked Markdown outside this brief, cited or not inside backticks, `docs/releases/tag-gate.md` included: 29 distinct run ids, 60 occurrences, in 10 core files: `ADR-0125` 27, `docs/releases/tag-gate.md` 15, `ADR-0009` 10, `ADR-0077` 2, and one each in `ADR-0033`, `ADR-0083`, `ADR-0084`, `ADR-0141`, `ADR-0142` and `docs/SITE-PLAN.md`. The playground cites one, at `../oriel-playground/CLAUDE.md:23`. The renderer cites none. The five 11 digit numbers in `docs/forms/phone.mdx` and `ADR-0076` are phone numbers, not run ids, and are excluded.
+- Pull request citations (`PR #n`, `` `#n` ``, `pull/n`) in the same scope as the run ids (tracked Markdown outside this brief, `docs/releases/tag-gate.md` included): 29 matches on 16 lines in 6 files (`docs/releases/tag-gate.md` 10, `ADR-0125` 8, `docs/adr/README.md` 6, `ADR-0077` 2, `docs/security-audit.md` 2, `ADR-0033` 1). Without the tag gate, which held 22 before this commit rewrote its step 3 table, the count is 19 matches on 12 lines in 5 files. Three of the 29 name `reka-ui` pull request 2923, an upstream repository a recreation does not touch. The rest stay as text; the pull requests they name would no longer exist.
 
 ### What a recreation keeps
 

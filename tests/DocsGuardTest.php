@@ -88,7 +88,7 @@ it('cites only commits the current history holds, or a listed commit of another 
     $git = fn (string $args): string => (string) shell_exec('git -C '.escapeshellarg($root).' '.$args);
     $foreign = [
         'oriel-vue3' => [
-            '0362538', '0f04a24', '17b93f8', '1e4c3c3', '2e366c6', '45e398c', '4683806', '472b7e4',
+            '0362538', '0f04a24', '17b93f8', '1e4c3c3', '2e366c6', '32e2bd4', '45e398c', '4683806', '472b7e4',
             '47723c4', '49383bb', '4bdcb1d', '4d4decb', '4f7b3f3', '560ec4f', '5b14984', '5c5e647',
             '60b163e', '63db248', '645f6ed', '674f08f', '675f81f', '6781749', '6e2307d', '783c613',
             '7ba2b6c', '7fe5333', '80cee58', '825b69d', '82b5e0d', '8e1c48a', '94d5f1a', '950a9fa',
@@ -98,8 +98,8 @@ it('cites only commits the current history holds, or a listed commit of another 
         ],
         'oriel-playground' => [
             '0befc26', '1611ee1', '257dda5', '2d19572', '61f8857', '621cbeb', '63fec41', '6875b0a',
-            '89a1cba', '8bd7eac', '9860831', 'a237c16', 'b50a1d4', 'd95e99f', 'de57bea', 'e785af8',
-            'f245109', 'fb0a018',
+            '81ab7e7', '89a1cba', '8bd7eac', '9860831', 'a237c16', 'b50a1d4', 'd26c99c', 'd95e99f',
+            'de57bea', 'e785af8', 'f245109', 'fb0a018',
         ],
         'oriel-playground pull request head' => [
             '12175e6', 'f972536',
