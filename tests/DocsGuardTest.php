@@ -166,7 +166,7 @@ it('cites only commits the current history holds, or a listed commit of another 
 
     foreach (array_filter(explode("\n", $git('ls-files docs CLAUDE.md'))) as $file) {
         foreach (file($root.'/'.$file) ?: [] as $number => $line) {
-            preg_match_all('/[`@]([0-9a-f]{7,40})(?![0-9a-f…])/u', $line, $tokens);
+            preg_match_all('/[`@]([0-9a-f]{7,40})(?![\w…])/u', $line, $tokens);
 
             foreach ($tokens[1] as $token) {
                 if (! ctype_digit($token) && ! in_array($token, $foreign, true) && ! $resolves($token)) {

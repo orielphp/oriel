@@ -194,6 +194,39 @@ class PcProfiledTasksRelationManager extends PcTasksRelationManager
     }
 }
 
+class PcNestedProfileTasksRelationManager extends PcTasksRelationManager
+{
+    #[Override]
+    public function form(Form $form): Form
+    {
+        return $form->schema(static::pcNestedSchema());
+    }
+
+    #[Override]
+    public static function getDeclaredTable(Model $parent): Table
+    {
+        return static::getTable($parent)->recordActions([
+            Action::make('Edit')
+                ->key('edit')
+                ->action(static::getUrl(PcProjectResource::class, 'update', $parent))
+                ->method('put')
+                ->prefill()
+                ->schema(static::pcNestedSchema()),
+        ]);
+    }
+
+    /** @return list<Component> */
+    private static function pcNestedSchema(): array
+    {
+        return [
+            TextInput::make('title'),
+            Section::make('Outer')->schema([
+                Section::make('P')->relationship('profile')->schema([TextInput::make('bio')]),
+            ]),
+        ];
+    }
+}
+
 class PcTagsRelationManager extends RelationManager
 {
     protected static string $relationship = 'tags';
@@ -285,6 +318,13 @@ it('falls back when the edit action fetches no prefill', function (): void {
 
 it('keeps a relation container\'s fields under their full names', function (): void {
     PcProfiledTasksRelationManager::routes(PcProjectResource::class);
+
+    expect($this->getJson('/pc-projects/1/tasks/10')->assertOk()->json())
+        ->toBe(['title' => 'Ship', 'profile.bio' => 'hello']);
+});
+
+it('keeps a relation container\'s fields when it sits inside a plain container', function (): void {
+    PcNestedProfileTasksRelationManager::routes(PcProjectResource::class);
 
     expect($this->getJson('/pc-projects/1/tasks/10')->assertOk()->json())
         ->toBe(['title' => 'Ship', 'profile.bio' => 'hello']);
