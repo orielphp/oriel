@@ -80,29 +80,34 @@ it('cites no lettered cluster of the consumer audit, since its ledger has none',
  * one the current history holds, so a history rewrite cannot strand a citation unnoticed. A token
  * of another repository is listed under that repository's label, and a sibling's are checked
  * against its main wherever the sibling is checked out beside this one (CI checks this repository
- * out alone). All-digit tokens are CI run ids. Needs the full history, so CI checks out with
- * fetch-depth 0.
+ * out alone). A commit a CI run or a measurement was made on before the privacy rewrite keeps its
+ * own hash under the rewrite label, beside its rewritten twin. An all-digit token of 7 characters
+ * is a short hash like any other; one of 8 or more is a CI run id. Needs the full history, so CI
+ * checks out with fetch-depth 0.
  */
 it('cites only commits the current history holds, or a listed commit of another repository', function (): void {
     $root = dirname(__DIR__);
     $git = fn (string $args): string => (string) shell_exec('git -C '.escapeshellarg($root).' '.$args);
     $foreign = [
         'oriel-vue3' => [
-            '0362538', '0f04a24', '17b93f8', '1e4c3c3', '2e366c6', '32e2bd4', '45e398c', '4683806', '472b7e4',
-            '47723c4', '49383bb', '4bdcb1d', '4d4decb', '4f7b3f3', '560ec4f', '5b14984', '5c5e647',
-            '60b163e', '63db248', '645f6ed', '674f08f', '675f81f', '6781749', '6e2307d', '783c613',
-            '7ba2b6c', '7fe5333', '80cee58', '825b69d', '82b5e0d', '8e1c48a', '94d5f1a', '950a9fa',
-            '9ea6d02', '9f134e0', 'a56aa2c', 'ab7facd', 'ae2c5ad', 'b37ed73', 'bc2c6c2', 'c16c67c',
-            'c34a1d1', 'd249de9', 'd33877f', 'd4c1430', 'd6e539b', 'db3a243', 'dcc8952', 'e3219c2',
-            'edeeaa1', 'f533131', 'f58e88b', 'f9ec9a7',
+            '0362538', '0f04a24', '14b5da2', '17b93f8', '1e4c3c3', '2e366c6', '32e2bd4', '45e398c',
+            '4683806', '472b7e4', '47723c4', '49383bb', '4bdcb1d', '4d4decb', '4f7b3f3', '560ec4f',
+            '5b14984', '5c5e647', '60b163e', '63db248', '645f6ed', '674f08f', '675f81f', '6781749',
+            '6e2307d', '783c613', '7ba2b6c', '7fe5333', '80cee58', '825b69d', '82b5e0d', '8e1c48a',
+            '94d5f1a', '950a9fa', '9ea6d02', '9f134e0', 'a56aa2c', 'ab7facd', 'ae2c5ad', 'b37ed73',
+            'b756b8d', 'bc2c6c2', 'c16c67c', 'c34a1d1', 'd249de9', 'd33877f', 'd4c1430', 'd6e539b',
+            'db3a243', 'dcc8952', 'e3219c2', 'edeeaa1', 'f533131', 'f58e88b', 'f9ec9a7',
         ],
         'oriel-playground' => [
             '0befc26', '1611ee1', '257dda5', '2d19572', '61f8857', '621cbeb', '63fec41', '6875b0a',
-            '81ab7e7', '89a1cba', '8bd7eac', '9860831', 'a237c16', 'b50a1d4', 'd26c99c', 'd95e99f',
-            'de57bea', 'e785af8', 'f245109', 'fb0a018',
+            '74adbb1', '81ab7e7', '89a1cba', '8bd7eac', '9860831', 'a237c16', 'b50a1d4', 'b6f6774',
+            'd26c99c', 'd95e99f', 'de57bea', 'e785af8', 'f245109', 'fb0a018',
         ],
         'oriel-playground pull request head' => [
-            '12175e6', 'f972536',
+            '12175e6', '4240757', 'f972536',
+        ],
+        'history before the rewrite' => [
+            '0156868', '6914608', '7239267', '7622982', '9633088',
         ],
         'filamentphp/filament' => [
             '0a93995', '168ecae', '168ecaeb46e4bf1d7afbd295c9b63136f7d0de37', '222ece3',
@@ -138,8 +143,12 @@ it('cites only commits the current history holds, or a listed commit of another 
         return false;
     };
 
+    $isHash = fn (string $token): bool => ! ctype_digit($token) || strlen($token) === 7;
+
     expect($resolves(substr($git('rev-parse HEAD'), 0, 7)))->toBeTrue()
-        ->and($resolves('3ea6dc1'))->toBeFalse();
+        ->and($resolves('3ea6dc1'))->toBeFalse()
+        ->and($isHash('4240757'))->toBeTrue()
+        ->and($isHash('40269518241'))->toBeFalse();
 
     $unresolved = [];
 
@@ -169,7 +178,7 @@ it('cites only commits the current history holds, or a listed commit of another 
             preg_match_all('/[`@]([0-9a-f]{7,40})(?![\w…])/u', $line, $tokens);
 
             foreach ($tokens[1] as $token) {
-                if (! ctype_digit($token) && ! in_array($token, $foreign, true) && ! $resolves($token)) {
+                if ($isHash($token) && ! in_array($token, $foreign, true) && ! $resolves($token)) {
                     $dangling[] = "{$file}:".($number + 1)." {$token}";
                 }
             }
