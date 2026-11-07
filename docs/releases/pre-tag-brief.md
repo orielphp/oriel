@@ -366,7 +366,7 @@ Checked by this session: `npm pack --dry-run --json` at the local head, after th
 
 ## Part 3. What recreating the repositories loses
 
-The orchestrator's record says publication means deleting and recreating the three GitHub repositories (or creating fresh ones), so that no pull request reference to the history from before the privacy rewrite survives. No document in any of the three repositories records that plan; it lives only in the session records. The facts below describe what a recreation would remove and what it would keep. They make no choice between recreating and keeping.
+The orchestrator's record says publication means deleting and recreating the three GitHub repositories (or creating fresh ones), so that no pull request reference to the history from before the privacy rewrite survives. No document in any of the three repositories records that plan; it lives only in the session records. The facts below describe what a recreation would remove and what it would keep. They make no choice between recreating and keeping. Update 2026-11-06: the maintainer recorded keeping the repositories and purging instead (tag-gate.md step 0b); read this Part as what recreating would have lost.
 
 ### What is on GitHub today that only GitHub holds
 
