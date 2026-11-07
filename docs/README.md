@@ -117,6 +117,7 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 ## About these docs
 
 - [Documentation tone guide](STYLE.md) (how pages on the documentation site are written)
+- [Working rules for agents](agents.md) (the standing rules, doctrine and checkpoint protocol shared by the three repositories, imported by each CLAUDE.md)
 - [Documentation site plan](SITE-PLAN.md) (the navigation tree, screenshot pipeline, guard and batches for the Mintlify site)
 - [Documentation site inventory](SITE-INVENTORY.md) (every legacy page and section with its keep, rewrite or drop verdict)
 - [API review checkpoint](api-review.md) (the 2026-10-19 review of the public PHP API against Filament v5: free wins, then decisions in rounds, awaiting the maintainer's election)
