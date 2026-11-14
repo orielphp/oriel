@@ -90,20 +90,20 @@ it('cites only commits the current history holds, or a listed commit of another 
     $git = fn (string $args): string => (string) shell_exec('git -C '.escapeshellarg($root).' '.$args);
     $foreign = [
         'oriel-vue3' => [
-            '0362538', '0f04a24', '14b5da2', '17b93f8', '1e4c3c3', '2e366c6', '32e2bd4', '45e398c',
-            '4683806', '472b7e4', '47723c4', '49383bb', '4bdcb1d', '4d4decb', '4f7b3f3', '560ec4f',
-            '5b14984', '5c5e647', '60b163e', '63db248', '645f6ed', '674f08f', '675f81f', '6781749',
-            '6e2307d', '783c613', '7ba2b6c', '7fe5333', '80cee58', '825b69d', '82b5e0d', '8e1c48a',
-            '94d5f1a', '950a9fa', '9ea6d02', '9f134e0', 'a54e6fd', 'a56aa2c', 'a9fc900', 'ab7facd',
-            'ae2c5ad', 'b37ed73', 'b756b8d', 'bc2c6c2', 'c16c67c', 'c34a1d1', 'ccdd9b3', 'd249de9',
-            'd33877f', 'd4c1430', 'd6e539b', 'db3a243', 'dcc8952', 'e3219c2', 'edeeaa1', 'f533131',
-            'f58e88b', 'f9ec9a7',
+            '0362538', '0f04a24', '14b5da2', '17b93f8', '1e4c3c3', '29617ae', '2e366c6', '32e2bd4',
+            '45e398c', '4683806', '472b7e4', '47723c4', '49383bb', '4bdcb1d', '4d4decb', '4f7b3f3',
+            '560ec4f', '5914fbd', '5b14984', '5c5e647', '60b163e', '63db248', '645f6ed', '674f08f',
+            '675f81f', '6781749', '6e2307d', '783c613', '7ba2b6c', '7fe5333', '80cee58', '825b69d',
+            '82b5e0d', '8e1c48a', '94d5f1a', '950a9fa', '9ea6d02', '9f134e0', 'a54e6fd', 'a56aa2c',
+            'a9fc900', 'ab7facd', 'ae2c5ad', 'b37ed73', 'b756b8d', 'bc2c6c2', 'c16c67c', 'c34a1d1',
+            'ccdd9b3', 'd249de9', 'd33877f', 'd4c1430', 'd6e539b', 'db3a243', 'dcc8952', 'e1741bb',
+            'e3219c2', 'edeeaa1', 'f280418', 'f533131', 'f58e88b', 'f63e0ff', 'f9ec9a7',
         ],
         'oriel-playground' => [
             '0befc26', '1611ee1', '257dda5', '2c94702', '2d19572', '61098c5', '61f8857', '621cbeb',
             '63fec41', '6875b0a', '74adbb1', '81ab7e7', '89a1cba', '8bd7eac', '90e071f', '9860831',
-            'a237c16', 'b50a1d4', 'b6f6774', 'b7d0583', 'd063b22', 'd26c99c', 'd95e99f', 'de57bea',
-            'e785af8', 'f245109', 'fb0a018',
+            'a237c16', 'b50a1d4', 'b6f6774', 'b7d0583', 'd063b22', 'd26c99c', 'd6fea87', 'd95e99f',
+            'de57bea', 'e785af8', 'f245109', 'fb0a018',
         ],
         'oriel-playground pull request head' => [
             '12175e6', '4240757', 'f972536',
