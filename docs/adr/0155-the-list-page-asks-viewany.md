@@ -1,7 +1,7 @@
 # ADR-0155: The resource list page asks `viewAny`
 
 Date: 2026-11-25
-Status: decided 2026-11-25, not built. Elected by the maintainer as ADR-0154's Q10 (b), against that record's recommendation, and built in ADR-0154's stage 1. The build sets the status to accepted and adds the release notes line drafted below. BREAKING.
+Status: accepted (2026-11-25). Elected by the maintainer as ADR-0154's Q10 (b), against that record's recommendation, and built in ADR-0154's stage 1 (the amendment at the end). BREAKING.
 
 ## Context
 
@@ -40,3 +40,7 @@ So after this record a reader `viewAny` refuses can still open a create, edit or
 - The sidebar item and the list page answer the same gate, so a listed resource opens and an unlisted one, refused by policy, does not.
 - One `viewAny` per list GET, the same cost search already pays per resource.
 - ADR-0124 (handlers ask the policy) and ADR-0146 D9 (search asks `viewAny`) are unchanged; this extends the same check to the list page's read.
+
+## Amendment (2026-11-25): built
+
+`ListRecords::__invoke()` asks `PolicyCheck::authorize('viewAny', …)` for the resource's model before it hands over to `Page::__invoke()`, so a refusal is a 403 before the table builds, after `resource()` has entered the parent boundary. It asks on every request to the list page's URI except the re-evaluation POST, which stays unasked until S2 is answered; a HEAD is asked as a GET is. The proof is `tests/ListPageViewAnyTest.php`: a refusing `viewAny` and a refusing `Gate::before()` answer 403 (both red before the change), beside an allowing policy, no policy and a policy without `viewAny`, which answer 200. The release notes carry the line drafted above, and the resources authorization page says the list asks `viewAny`.

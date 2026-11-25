@@ -125,7 +125,9 @@ Hiding is cosmetic. The route still checks the policy, so a hidden button never 
 
 ## Guarding pages and routes
 
-A resource has no policy check on its read routes. The list, view, edit and create pages, the reactive re-evaluation routes and the options route answer anyone who reaches them.
+The list page asks the model's policy for `viewAny` when it is opened, and answers 403 when the policy refuses. With no policy, or a policy that declares no `viewAny` method, the list stays open. That is the same check that keeps a resource out of the navigation and out of global search, so a reader who cannot see a resource there cannot open its list by URL either.
+
+The other read routes have no policy check of their own. The view, edit and create pages, the reactive re-evaluation routes and the options route answer anyone who reaches them.
 
 Guard them where you register the resource, with middleware on the route group. Call `routes()` from a routes file, not a service provider, so the registration survives `route:cache`.
 
