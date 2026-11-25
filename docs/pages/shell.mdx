@@ -28,7 +28,7 @@ const { appearance, updateAppearance } = useAppearance();
 </template>
 ```
 
-On a wide screen the sidebar collapses to a rail of icons, and on a phone it opens as a sheet from the header. Every string, colour and region can be changed, and you can replace the chrome entirely while keeping the data.
+On a wide screen the sidebar collapses to a rail of icons, and on a phone it opens as a sheet from the header, three quarters of the screen wide and at most 24rem. An item with no icon reserves the icon's space when the sidebar is expanded and in the phone sheet, so its label lines up with the other labels; in the collapsed rail it shows the first letter of its label in that space. Every string, colour and region can be changed, and you can replace the chrome entirely while keeping the data.
 
 ## Mounting the shell as your layout
 
@@ -224,7 +224,6 @@ It returns `groups` (in order, the ungrouped items first), `activeUrl` (the curr
 ## Limitations
 
 - Right to left is not supported. The sidebar is drawn on the left whatever the page's direction.
-- The phone sheet is three quarters of the screen wide, at most 24rem.
 - The sidebar widths are in rem, so they scale with an app whose root font size is not 16px.
 - While focus is in a field, your own window listener for Cmd or Ctrl plus B never hears the chord, and in a plain input the browser's own shortcut for it runs.
 - On a phone the sidebar trigger does not name the sheet it opens with `aria-controls`.
