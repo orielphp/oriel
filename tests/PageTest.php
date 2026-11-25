@@ -221,6 +221,6 @@ it('refuses every page-level reserved name the wire protocol page lists, so the 
     }
 
     // POSITIVE CONTROL: the list is not empty, and an unreserved name is accepted.
-    expect($listed[1])->toBe(['envelope', 'title', 'regions', 'actionScope', 'formScope'])
+    expect($listed[1])->toBe(['envelope', 'title', 'regions', 'actionScope', 'formScope', 'orielNavigation', 'orielBreadcrumbs'])
         ->and($refused)->toBe($listed[1]);
 });

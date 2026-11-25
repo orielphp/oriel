@@ -22,6 +22,7 @@ use Inertia\Response;
 use Inertia\Support\Header;
 use LogicException;
 use Oriel\Oriel\Actions\MountedAction;
+use Oriel\Oriel\Navigation\Concerns\HasNavigation;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -50,6 +51,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 abstract class Page
 {
+    use HasNavigation;
     use ResolvesChrome;
     use WalksSerializedNodes;
 
@@ -189,6 +191,15 @@ abstract class Page
     public const string FORM_SCOPE_PROP = 'formScope';
 
     /**
+     * The shared prop `OrielNavigation::share()` adds. Reserved so a page's `extraProps()`, which
+     * Inertia merges over shared props, cannot shadow it.
+     */
+    public const string NAVIGATION_PROP = 'orielNavigation';
+
+    /** The page prop carrying `getBreadcrumbs()`, a closure so a partial reload skips it. */
+    public const string BREADCRUMBS_PROP = 'orielBreadcrumbs';
+
+    /**
      * The header naming the deferred nodes the renderer has loaded or is asking for, keys
      * URI-encoded and comma-joined. Read on partial reloads only.
      */
@@ -275,6 +286,17 @@ abstract class Page
             ));
         }
 
+        foreach ([self::NAVIGATION_PROP => 'the shell\'s navigation', self::BREADCRUMBS_PROP => 'the page\'s getBreadcrumbs()'] as $shell => $carries) {
+            if (array_key_exists($shell, $extra)) {
+                throw new RuntimeException(sprintf(
+                    '%s::extraProps() declares the reserved "%s" prop, which carries %s. Rename the extra prop.',
+                    static::class,
+                    $shell,
+                    $carries,
+                ));
+            }
+        }
+
         if (array_key_exists(self::FORM_SCOPE_PROP, $extra)) {
             throw new RuntimeException(sprintf(
                 '%s::extraProps() declares the reserved "%s" prop, which carries a page form\'s re-evaluation. Rename the extra prop.',
@@ -291,6 +313,7 @@ abstract class Page
             // PropsResolver::resolveProps).
             'envelope' => fn (): array => $this->renderedEnvelope(),
             'title' => $this->getTitle(),
+            self::BREADCRUMBS_PROP => fn (): array => $this->breadcrumbsProp(),
             ...$this->regionProps(),
             // Optional, so an ordinary response never carries the key or runs the closure; only a
             // modal's partial reload names it.
@@ -1927,16 +1950,54 @@ abstract class Page
 
     public function getTitle(): string
     {
+        return static::$title ?? self::derivedTitle();
+    }
+
+    /** Falls back to the title, as v5's does, without its "Page" suffix (ADR-0145). */
+    #[\Override]
+    public static function getNavigationLabel(): string
+    {
+        return static::$navigationLabel ?? static::$title ?? self::derivedTitle();
+    }
+
+    private static function derivedTitle(): string
+    {
         $name = class_basename(static::class);
         $stem = Str::chopEnd($name, 'Page');
 
-        return static::$title ?? Str::headline($stem === '' ? $name : $stem);
+        return Str::headline($stem === '' ? $name : $stem);
+    }
+
+    /**
+     * The trail above this page, v5's shape: urls to labels, outermost first, the last entry the
+     * page itself. An entry under an integer key is drawn without a link. Empty by default; the
+     * four resource pages derive theirs.
+     *
+     * @return array<int|string, string>
+     */
+    public function getBreadcrumbs(): array
+    {
+        return [];
+    }
+
+    /**
+     * @return list<array{label: string, url?: string}>
+     */
+    private function breadcrumbsProp(): array
+    {
+        $trail = [];
+
+        foreach ($this->getBreadcrumbs() as $url => $label) {
+            $trail[] = is_string($url) ? ['label' => $label, 'url' => $url] : ['label' => $label];
+        }
+
+        return $trail;
     }
 
     /**
      * Extra props merged into the Inertia response beside `envelope` and
-     * `title`. Empty by default; override for a one-off prop such as a
-     * breadcrumb trail.
+     * `title`. Empty by default; override for a one-off prop. A breadcrumb
+     * trail is `getBreadcrumbs()`.
      *
      * @return array<string, mixed>
      */

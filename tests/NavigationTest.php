@@ -1,0 +1,544 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Routing\CompiledRouteCollection;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
+use Oriel\Oriel\Navigation\OrielNavigation;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Search\SearchRegistry;
+use Oriel\Oriel\Tests\Fixtures\SearchResources\DiscoveredGadgetResource;
+
+/*
+ * ADR-0154: the navigation list the shell draws, sent as one lazy shared prop. Resources come from
+ * the search registry's discovery, pages from the GET routes that bind them, each through a gate
+ * Oriel already asks.
+ */
+class NvProject extends Model
+{
+    protected $table = 'nv_projects';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return HasMany<NvTask, $this> */
+    public function nvTasks(): HasMany
+    {
+        return $this->hasMany(NvTask::class, 'project_id');
+    }
+}
+
+class NvTask extends Model
+{
+    protected $table = 'nv_tasks';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return BelongsTo<NvProject, $this> */
+    public function nvProject(): BelongsTo
+    {
+        return $this->belongsTo(NvProject::class, 'project_id');
+    }
+}
+
+class NvClient extends Model
+{
+    protected $table = 'nv_clients';
+}
+
+class NvAudit extends Model
+{
+    protected $table = 'nv_audits';
+}
+
+class NvPolicy
+{
+    /** @var list<class-string> */
+    public static array $refused = [];
+
+    public function viewAny(?object $user): bool
+    {
+        return ! in_array(static::class, static::$refused, true);
+    }
+}
+
+class NvProjectPolicy extends NvPolicy {}
+
+class NvClientPolicy extends NvPolicy {}
+
+final class NvCalls
+{
+    /** @var array<string, int> */
+    public static array $calls = [];
+
+    public static function count(string $name): void
+    {
+        self::$calls[$name] = (self::$calls[$name] ?? 0) + 1;
+    }
+}
+
+abstract class NvBaseResource extends Resource
+{
+    public static function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('id')]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class];
+    }
+}
+
+class NvProjectResource extends NvBaseResource
+{
+    protected static ?string $model = NvProject::class;
+
+    protected static ?string $navigationIcon = 'folder-kanban';
+
+    protected static ?string $navigationGroup = 'Work';
+
+    public static function getNavigationBadge(): ?string
+    {
+        NvCalls::count('projects.badge');
+
+        return '12';
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        NvCalls::count('projects.color');
+
+        return null;
+    }
+}
+
+class NvClientResource extends NvBaseResource
+{
+    protected static ?string $model = NvClient::class;
+
+    protected static ?string $navigationGroup = 'Work';
+
+    protected static ?int $navigationSort = 1;
+
+    public static function getNavigationBadge(): ?string
+    {
+        return '3';
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+}
+
+/** Reachable but not listed. */
+class NvAuditResource extends NvBaseResource
+{
+    protected static ?string $model = NvAudit::class;
+
+    protected static ?string $navigationLabel = 'Audit trail';
+
+    protected static bool $shouldRegisterNavigation = false;
+}
+
+class NvTaskResource extends NvBaseResource
+{
+    protected static ?string $model = NvTask::class;
+
+    protected static ?string $parentResource = NvProjectResource::class;
+}
+
+/** Never routed. */
+class NvUnroutedResource extends NvBaseResource
+{
+    protected static ?string $model = NvAudit::class;
+
+    protected static ?string $slug = 'nv-unrouted';
+}
+
+abstract class NvBasePage extends Page
+{
+    protected function content(): array
+    {
+        return [Text::make('page')];
+    }
+}
+
+class NvDashboardPage extends NvBasePage
+{
+    protected static ?string $navigationIcon = 'layout-dashboard';
+
+    protected static ?int $navigationSort = -2;
+
+    public function getBreadcrumbs(): array
+    {
+        NvCalls::count('dashboard.breadcrumbs');
+
+        return [];
+    }
+}
+
+class NvSettingsPage extends NvBasePage
+{
+    protected static ?string $navigationGroup = 'Admin';
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        NvCalls::count('settings.color');
+
+        return 'danger';
+    }
+}
+
+/** The same label as NvSettingsPage, in another group. */
+class NvAccountSettingsPage extends NvBasePage
+{
+    protected static ?string $navigationLabel = 'Nv Settings';
+
+    protected static ?string $navigationGroup = 'Accounts';
+}
+
+class NvReportsPage extends NvBasePage
+{
+    protected static ?string $navigationLabel = 'Reports';
+}
+
+class NvInboxPage extends NvBasePage
+{
+    protected static ?int $navigationSort = 0;
+}
+
+/** Declares no navigation static, so it is not listed (Q1). */
+class NvPlainPage extends NvBasePage {}
+
+class NvOwnedPage extends NvBasePage
+{
+    protected static ?string $navigationLabel = 'Owned';
+}
+
+class NvGuardedPage extends NvBasePage
+{
+    public static bool $open = true;
+
+    protected static ?string $navigationLabel = 'Guarded';
+
+    public static function canAccess(): bool
+    {
+        return static::$open;
+    }
+}
+
+class NvHiddenPage extends NvBasePage
+{
+    protected static ?string $navigationLabel = 'Hidden';
+
+    protected static bool $shouldRegisterNavigation = false;
+}
+
+class NvPostedPage extends NvBasePage
+{
+    protected static ?string $navigationLabel = 'Posted';
+}
+
+class NvNotAPage {}
+
+/** @return array<string, mixed> */
+function nvPayload(): array
+{
+    return OrielNavigation::share()['orielNavigation']();
+}
+
+/**
+ * Every item's label, group by group, the ungrouped group named ''.
+ *
+ * @return array<string, list<string>>
+ */
+function nvLabels(): array
+{
+    $labels = [];
+
+    foreach (nvPayload()['groups'] as $group) {
+        $labels[$group['label'] ?? ''] = array_column($group['items'], 'label');
+    }
+
+    return $labels;
+}
+
+beforeEach(function (): void {
+    Schema::create('nv_projects', function (Blueprint $table): void {
+        $table->id();
+    });
+    Schema::create('nv_tasks', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('project_id');
+    });
+
+    NvCalls::$calls = [];
+    NvPolicy::$refused = [];
+    NvGuardedPage::$open = true;
+    Gate::policy(NvProject::class, NvProjectPolicy::class);
+    Gate::policy(NvClient::class, NvClientPolicy::class);
+
+    NvProjectResource::routes();
+    NvClientResource::routes();
+    NvAuditResource::routes();
+    NvTaskResource::routes();
+
+    Page::route('nv-dashboard', NvDashboardPage::class);
+    Route::get('nv-settings', NvSettingsPage::class);
+    Route::get('nv-account-settings', NvAccountSettingsPage::class)->name('nv-account-settings');
+    Page::route('nv-reports', NvReportsPage::class);
+    Page::route('/nv-inbox/', NvInboxPage::class);
+    Page::route('nv-plain', NvPlainPage::class);
+    Page::route('nv-owned/{user}', NvOwnedPage::class);
+    Page::route('nv-guarded', NvGuardedPage::class);
+    Page::route('nv-hidden', NvHiddenPage::class);
+    Route::post('nv-posted', NvPostedPage::class);
+    Route::get('nv-closure', fn (): string => 'closure');
+    Route::getRoutes()->refreshNameLookups();
+
+    config()->set('oriel.search.resources', [NvProjectResource::class, NvClientResource::class, NvAuditResource::class, NvTaskResource::class]);
+    config()->set('oriel.navigation.pages', []);
+    SearchRegistry::flush();
+    OrielNavigation::flush();
+});
+
+afterEach(function (): void {
+    SearchRegistry::flush();
+    OrielNavigation::flush();
+    Schema::dropIfExists('nv_tasks');
+    Schema::dropIfExists('nv_projects');
+});
+
+it('sends the whole payload minimised, with relative urls', function (): void {
+    expect(nvPayload())->toBe(['groups' => [
+        ['items' => [
+            ['label' => 'Nv Dashboard', 'url' => '/nv-dashboard', 'icon' => 'layout-dashboard'],
+            ['label' => 'Guarded', 'url' => '/nv-guarded'],
+            ['label' => 'Reports', 'url' => '/nv-reports'],
+            ['label' => 'Nv Inbox', 'url' => '/nv-inbox'],
+        ]],
+        ['label' => 'Work', 'items' => [
+            ['label' => 'Nv Projects', 'url' => '/nv-projects', 'icon' => 'folder-kanban', 'badge' => ['value' => '12']],
+            ['label' => 'Nv Clients', 'url' => '/nv-clients', 'badge' => ['value' => '3', 'color' => 'warning']],
+        ]],
+        ['label' => 'Accounts', 'items' => [
+            ['label' => 'Nv Settings', 'url' => '/nv-account-settings'],
+        ]],
+        ['label' => 'Admin', 'items' => [
+            ['label' => 'Nv Settings', 'url' => '/nv-settings'],
+        ]],
+    ]]);
+});
+
+it('finds a page bound by Page::route() and one bound by Route::get()', function (): void {
+    $urls = array_merge(...array_map(fn (array $group): array => array_column($group['items'], 'url'), nvPayload()['groups']));
+
+    expect($urls)->toContain('/nv-dashboard')->toContain('/nv-settings');
+});
+
+it('leaves out parameterised, non GET, closure and resource page routes, and pages that declare no navigation static', function (): void {
+    $urls = array_merge(...array_map(fn (array $group): array => array_column($group['items'], 'url'), nvPayload()['groups']));
+
+    expect($urls)->not->toContain('/nv-owned/{user}')
+        ->not->toContain('/nv-posted')
+        ->not->toContain('/nv-closure')
+        ->not->toContain('/nv-plain')
+        // The positive control: an opted in page beside them is listed.
+        ->toContain('/nv-reports')
+        // The resource's list page is listed once, as the resource, never as a page.
+        ->and(array_count_values($urls)['/nv-projects'])->toBe(1);
+});
+
+it('hides a resource or page whose shouldRegisterNavigation() is false, beside one that is listed', function (): void {
+    $labels = array_merge(...array_values(nvLabels()));
+
+    expect($labels)->not->toContain('Audit trail')->not->toContain('Hidden')
+        ->toContain('Nv Clients')->toContain('Reports');
+});
+
+it('hides a resource whose viewAny the policy refuses, beside one it allows', function (): void {
+    NvPolicy::$refused = [NvClientPolicy::class];
+
+    expect(nvLabels()['Work'])->toBe(['Nv Projects']);
+});
+
+it('hides a page whose canAccess() refuses, beside one it allows', function (): void {
+    NvGuardedPage::$open = false;
+
+    expect(nvLabels()[''])->not->toContain('Guarded')->toContain('Reports');
+});
+
+it('leaves a nested resource out, since its list needs a parent record', function (): void {
+    $labels = array_merge(...array_values(nvLabels()));
+
+    expect($labels)->not->toContain('Nv Tasks')->toContain('Nv Projects');
+});
+
+it('skips a discovered resource with no registered routes, and lists it once routed', function (): void {
+    config()->set('oriel.search.resources', []);
+    config()->set('oriel.search.path', __DIR__.'/Fixtures/SearchResources');
+    config()->set('oriel.search.namespace', 'Oriel\\Oriel\\Tests\\Fixtures\\SearchResources');
+    SearchRegistry::flush();
+
+    expect(nvLabels())->not->toHaveKey('Gs Gadgets');
+
+    DiscoveredGadgetResource::routes();
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(nvLabels()[''])->toContain('Gs Gadgets');
+});
+
+it('throws for a resource the explicit search list names with no registered routes', function (): void {
+    config()->set('oriel.search.resources', [NvProjectResource::class, NvUnroutedResource::class]);
+    SearchRegistry::flush();
+
+    expect(fn () => nvPayload())->toThrow(InvalidArgumentException::class, 'NvUnroutedResource');
+    expect(fn () => nvPayload())->toThrow(InvalidArgumentException::class, 'routes()');
+});
+
+it('orders by sort, an unsorted item counting as -1, then by label', function (): void {
+    // Dashboard sorts at -2, before the unsorted Guarded and Reports (-1, then by label), which
+    // come before Inbox at 0.
+    expect(nvLabels()[''])->toBe(['Nv Dashboard', 'Guarded', 'Reports', 'Nv Inbox']);
+});
+
+it('orders groups by their first item, then by label, after the ungrouped items', function (): void {
+    // Every group's first item is unsorted (-1), so the item labels decide: "Nv Projects" before
+    // "Nv Settings", and the two settings groups tie on that label and fall to their own.
+    expect(array_keys(nvLabels()))->toBe(['', 'Work', 'Accounts', 'Admin']);
+});
+
+it('orders groups by their first item\'s sort before its label', function (): void {
+    config()->set('oriel.search.resources', [NvClientResource::class]);
+    config()->set('oriel.navigation.pages', [NvSettingsPage::class]);
+    SearchRegistry::flush();
+    OrielNavigation::flush();
+
+    // "Nv Clients" sorts at 1 and Admin's item is unsorted (-1), so Admin leads although "Nv
+    // Clients" reads first.
+    expect(array_keys(nvLabels()))->toBe(['Admin', 'Work']);
+});
+
+it('breaks a tie between two groups\' first items by the group label', function (): void {
+    config()->set('oriel.search.resources', [NvClientResource::class]);
+    config()->set('oriel.navigation.pages', [NvSettingsPage::class, NvAccountSettingsPage::class]);
+    SearchRegistry::flush();
+    OrielNavigation::flush();
+
+    expect(array_keys(nvLabels()))->toBe(['Accounts', 'Admin', 'Work']);
+});
+
+it('calls the badge colour only for an item with a badge, which it sends', function (): void {
+    nvPayload();
+
+    // The settings page has a colour but no badge, so its colour is never asked.
+    expect(NvCalls::$calls)->toBe(['projects.badge' => 1, 'projects.color' => 1]);
+});
+
+it('refuses a badge colour outside the six named ones', function (): void {
+    $resource = new class extends NvClientResource
+    {
+        public static function getNavigationBadgeColor(): ?string
+        {
+            return 'fuchsia';
+        }
+
+        public static function getSlug(): string
+        {
+            return 'nv-clients';
+        }
+    };
+
+    config()->set('oriel.search.resources', [$resource::class]);
+    SearchRegistry::flush();
+
+    expect(fn () => nvPayload())->toThrow(InvalidArgumentException::class, '"fuchsia"');
+});
+
+it('replaces the route scan with the explicit page list, which needs no navigation static', function (): void {
+    config()->set('oriel.navigation.pages', [NvPlainPage::class, NvSettingsPage::class]);
+    OrielNavigation::flush();
+
+    expect(nvLabels()[''])->toBe(['Nv Plain'])
+        ->and(nvLabels()['Admin'])->toBe(['Nv Settings']);
+});
+
+it('throws on an explicit page entry that is not a routed page', function (string $entry, string $message): void {
+    config()->set('oriel.navigation.pages', [$entry]);
+    OrielNavigation::flush();
+
+    expect(fn () => nvPayload())->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'not a page' => [NvNotAPage::class, 'NvNotAPage'],
+    'parameterised' => [NvOwnedPage::class, 'NvOwnedPage'],
+    'no such class' => ['App\\Nope\\Missing', 'App\\Nope\\Missing'],
+]);
+
+it('scans a compiled route collection as it scans a fresh one', function (): void {
+    $fresh = nvPayload();
+
+    foreach (Route::getRoutes() as $route) {
+        $route->prepareForSerialization();
+    }
+
+    app('router')->setCompiledRoutes(unserialize(serialize(Route::getRoutes()->compile())));
+    OrielNavigation::flush();
+
+    expect(Route::getRoutes())->toBeInstanceOf(CompiledRouteCollection::class)
+        ->and(nvPayload())->toBe($fresh);
+});
+
+it('resolves the prop once on a full visit and never on a partial reload that does not name it', function (): void {
+    Inertia::share(OrielNavigation::share());
+
+    $full = $this->get('/nv-dashboard', ['X-Inertia' => 'true'])->assertOk()->json('props');
+
+    expect($full)->toHaveKey('orielNavigation')
+        ->and($full)->toHaveKey('orielBreadcrumbs')
+        ->and(NvCalls::$calls['projects.badge'])->toBe(1)
+        ->and(NvCalls::$calls['dashboard.breadcrumbs'])->toBe(1);
+
+    NvCalls::$calls = [];
+
+    $partial = $this->get('/nv-dashboard', [
+        'X-Inertia' => 'true',
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => 'envelope',
+    ])->assertOk()->json('props');
+
+    expect($partial)->not->toHaveKey('orielNavigation')
+        ->and($partial)->not->toHaveKey('orielBreadcrumbs')
+        ->and($partial)->toHaveKey('envelope')
+        ->and(NvCalls::$calls)->toBe([]);
+});
+
+it('refuses the two shell props in extraProps()', function (string $prop): void {
+    $page = new class($prop) extends NvBasePage
+    {
+        public function __construct(private string $prop) {}
+
+        protected function extraProps(): array
+        {
+            return [$this->prop => []];
+        }
+    };
+
+    expect(fn () => invokePage($page, inertiaRequest()))->toThrow(RuntimeException::class, "reserved \"{$prop}\" prop");
+})->with(['orielNavigation', 'orielBreadcrumbs']);

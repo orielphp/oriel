@@ -20,11 +20,28 @@ return [
      * The endpoint itself is not registered here. The application registers it with
      * OrielSearch::routes() from its own routes file, inside whatever middleware group should guard
      * it.
+     *
+     * The same list feeds the navigation OrielNavigation::share() sends, every resource, searchable
+     * or not, with registered routes. A listed resource whose routes were never registered throws
+     * when the navigation is built.
      */
     'search' => [
         'path' => app_path('Resources'),
         'namespace' => 'App\\Resources',
         'resources' => [],
+    ],
+
+    /*
+     * Navigation. A page is found by scanning the route table for a GET route with no required
+     * parameter whose controller is the page, and is listed once it declares $navigationLabel,
+     * $navigationIcon, $navigationGroup or $navigationSort.
+     *
+     * `pages` is the escape hatch, as v5 has both discoverPages() and pages([...]). Listing anything
+     * here replaces the scan, so the listed pages are exactly the list, with or without a static.
+     * Every entry must be a Page bound by such a route, or the navigation throws naming it.
+     */
+    'navigation' => [
+        'pages' => [],
     ],
 
     /*

@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\Pages;
 
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader as InteractsWithPageHeader;
+use Oriel\Oriel\Resources\PolicyCheck;
+use Oriel\Oriel\Resources\Resource;
 
 /**
  * The page header of the four generic resource pages: any page's header hooks, plus `$heading`
- * and `$subheading` properties and the nested resource's parent beneath the heading.
+ * and `$subheading` properties, the nested resource's parent beneath the heading, and v5's
+ * breadcrumb trail.
  */
 trait InteractsWithHeader
 {
@@ -25,7 +29,7 @@ trait InteractsWithHeader
 
     /**
      * A nested resource's pages name their parent beneath the heading, the record title of the
-     * parent the route names, since Oriel draws no breadcrumb to say whose records these are.
+     * parent the route names, for a host whose own chrome draws no breadcrumb trail.
      */
     public function getSubheading(): ?string
     {
@@ -37,5 +41,69 @@ trait InteractsWithHeader
         $parent = $resource::getParentRecord();
 
         return $parent === null ? null : $resource::getParentResource()::getRecordTitle($parent);
+    }
+
+    /**
+     * v5's trail: the parent chain outermost first, the resource, the record on edit and view, then
+     * the page itself.
+     *
+     * @return array<int|string, string>
+     */
+    public function getBreadcrumbs(): array
+    {
+        $resource = $this->resource($this->request());
+        $record = $this instanceof EditRecord || $this instanceof ViewRecord ? $this->getRecord() : null;
+
+        return [
+            ...self::ancestorBreadcrumbs($resource),
+            $resource::routeUrl('index') => $resource::getTitleCasePluralModelLabel(),
+            // v5 leaves the page's own record out when the resource has no record title.
+            ...($record !== null && $resource::hasRecordTitle() ? self::recordBreadcrumb($resource, $record, $resource::getRecordTitle($record)) : []),
+            $this->chrome('resources.breadcrumb_'.match (true) {
+                $this instanceof ListRecords => 'list',
+                $this instanceof CreateRecord => 'create',
+                $this instanceof EditRecord => 'edit',
+                default => 'view',
+            }),
+        ];
+    }
+
+    /**
+     * @param  class-string<resource>  $resource
+     * @return array<int|string, string>
+     */
+    private static function ancestorBreadcrumbs(string $resource): array
+    {
+        $parent = $resource::isNested() ? $resource::getParentRecord() : null;
+
+        if ($parent === null) {
+            return [];
+        }
+
+        $parentResource = $resource::getParentResource();
+
+        return [
+            ...self::ancestorBreadcrumbs($parentResource),
+            $parentResource::routeUrl('index') => $parentResource::getTitleCasePluralModelLabel(),
+            ...self::recordBreadcrumb($parentResource, $parent, $parentResource::hasRecordTitle() ? $parentResource::getRecordTitle($parent) : $parentResource::getTitleCaseModelLabel()),
+        ];
+    }
+
+    /**
+     * Linked to the view page when the reader may view the record, else to the edit page when they
+     * may update it, else drawn without a link, as v5 does.
+     *
+     * @param  class-string<resource>  $resource
+     * @return array<int|string, string>
+     */
+    private static function recordBreadcrumb(string $resource, Model $record, string $title): array
+    {
+        $page = match (true) {
+            $resource::hasPage('view') && PolicyCheck::allows('view', $record) => 'view',
+            $resource::hasPage('edit') && PolicyCheck::allows('update', $record) => 'edit',
+            default => null,
+        };
+
+        return $page === null ? [$title] : [$resource::getUrl($page, ['record' => $record]) => $title];
     }
 }

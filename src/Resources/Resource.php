@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Http\CreateOptionController;
+use Oriel\Oriel\Navigation\Concerns\HasNavigation;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -55,6 +56,7 @@ use WeakMap;
 abstract class Resource
 {
     use Concerns\HasGlobalSearch;
+    use HasNavigation;
     use ResolvesChrome;
 
     /** @var class-string<Model>|null */
@@ -569,6 +571,30 @@ abstract class Resource
     public static function getPluralModelLabel(): string
     {
         return static::$pluralModelLabel ?? Str::plural(static::getModelLabel());
+    }
+
+    /** What v5 names the resource in its navigation and its breadcrumb: "Projects". */
+    public static function getTitleCasePluralModelLabel(): string
+    {
+        return self::titleCase(static::getPluralModelLabel());
+    }
+
+    /** What v5 names an ancestor's record crumb when the ancestor has no record title. */
+    public static function getTitleCaseModelLabel(): string
+    {
+        return self::titleCase(static::getModelLabel());
+    }
+
+    // Str::ucwords() is not in Laravel 12.0, the floor; this is its body.
+    private static function titleCase(string $label): string
+    {
+        return (string) preg_replace_callback('/(^|\s)(\p{Ll})/u', static fn (array $match): string => $match[1].mb_strtoupper($match[2]), $label);
+    }
+
+    #[\Override]
+    public static function getNavigationLabel(): string
+    {
+        return static::$navigationLabel ?? static::getTitleCasePluralModelLabel();
     }
 
     /**

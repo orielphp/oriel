@@ -62,4 +62,10 @@ return [
     'navigation_next' => 'Next record',
     'navigation_position' => ':position of :total',
     'navigation_stale' => 'This record is no longer in the list you came from.',
+
+    // v5's page crumbs, last in a resource page's breadcrumb trail.
+    'breadcrumb_list' => 'List',
+    'breadcrumb_create' => 'Create',
+    'breadcrumb_edit' => 'Edit',
+    'breadcrumb_view' => 'View',
 ];
