@@ -174,7 +174,8 @@
                 "group": "Pages",
                 "pages": [
                     "pages/overview",
-                    "pages/regions"
+                    "pages/regions",
+                    "pages/navigation"
                 ]
             },
             {

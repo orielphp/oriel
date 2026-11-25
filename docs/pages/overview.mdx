@@ -143,13 +143,13 @@ class UsersPage extends Page
     protected function extraProps(): array
     {
         return [
-            'breadcrumbs' => ['Home', 'Users'],
+            'teamName' => 'Platform',
         ];
     }
 }
 ```
 
-Declare the prop in your wrapper page's `defineProps()` to read it. The names `envelope`, `title`, `regions`, `actionScope` and `formScope` belong to the page. Returning one of them throws a `RuntimeException` naming the prop.
+Declare the prop in your wrapper page's `defineProps()` to read it. The names `envelope`, `title`, `regions`, `actionScope`, `formScope`, `orielNavigation` and `orielBreadcrumbs` belong to Oriel. Returning one of them throws a `RuntimeException` naming the prop. A breadcrumb trail is not an extra prop: return it from [`getBreadcrumbs()`](/pages/navigation#showing-breadcrumbs).
 
 ## Wiring the client
 
@@ -174,7 +174,7 @@ createInertiaApp({
 });
 ```
 
-A page draws no navigation, menus, panels or breadcrumbs. Those belong to your layout.
+A page draws no navigation, menus, panels or breadcrumbs. Those belong to your layout: Oriel's application shell, or your own. A page sends the data for both, its [navigation statics](/pages/navigation) and its breadcrumb trail.
 
 ## Composing a page header
 
@@ -329,6 +329,7 @@ Mount one Oriel app per page. Each app generates its own ids, so two on the same
 - `protected function content(): array` The page body as a flat list of components. Required.
 - `protected function regions(): array` Region name to a closure returning that region's components, or to a `DeferredRegion`. See [regions](/pages/regions).
 - `protected function extraProps(): array` Extra Inertia props, merged after the page's own.
+- `getBreadcrumbs(): array` The trail above the page, URLs to labels, the page itself last. Empty by default. See [navigation and breadcrumbs](/pages/navigation).
 - `protected function request(): Request` The request the page was invoked with.
 
 With the `InteractsWithHeader` trait:

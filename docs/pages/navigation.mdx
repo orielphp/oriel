@@ -1,0 +1,211 @@
+---
+title: "Navigation and breadcrumbs"
+description: "List resources and pages in the application shell's sidebar with Filament's navigation statics, order and group them, add badges, and derive a breadcrumb trail for every page."
+---
+
+Oriel's application shell, `OrielShell` in `@orielphp/vue3`, draws a sidebar of your resources and pages and a breadcrumb trail above each page. The server sends both as plain data: the navigation as one shared Inertia prop, the trail as a prop of each page. Nothing is drawn by PHP, so you can replace the shell with your own layout and keep the data.
+
+## Sharing the navigation
+
+Add the navigation to your Inertia middleware's shared props. It is a closure, so it runs once per full page visit and never on a partial reload, such as a table sort, that does not ask for it.
+
+```php app/Http/Middleware/HandleInertiaRequests.php
+use Illuminate\Http\Request;
+use Oriel\Oriel\Navigation\OrielNavigation;
+
+public function share(Request $request): array
+{
+    return [
+        ...parent::share($request),
+        ...OrielNavigation::share(),
+    ];
+}
+```
+
+The prop is named `orielNavigation`. A host that draws its own chrome reads it with `useOrielNavigation()` from `@orielphp/vue3`, which also gives the active item and the page's trail.
+
+## Listing a resource
+
+Every resource Oriel finds for global search is listed, searchable or not. That is the directory scan of `search.path` and `search.namespace` in `config/oriel.php`, or the explicit `search.resources` list when it is not empty. A resource is left out when:
+
+- its model's policy refuses `viewAny`, the same check its list page asks;
+- it is nested, since its list needs a parent record;
+- its routes were never registered with `routes()`, which throws instead when the explicit `search.resources` list names it;
+- `$shouldRegisterNavigation` is `false`.
+
+The item links to the resource's list page and is labelled with the plural model label in title case, so `ProjectResource` reads "Projects". Set the statics to change it:
+
+```php app/Resources/ProjectResource.php
+use App\Models\Project;
+use Oriel\Oriel\Resources\Resource;
+
+final class ProjectResource extends Resource
+{
+    protected static ?string $model = Project::class;
+
+    protected static ?string $navigationLabel = 'All projects';
+
+    protected static ?string $navigationIcon = 'folder-kanban';
+
+    protected static ?string $navigationGroup = 'Work';
+
+    protected static ?int $navigationSort = 1;
+}
+```
+
+`$navigationIcon` names an icon in the renderer's icon registry, so register any Lucide icon you name there. An item with no icon shows the first letter of its label when the sidebar is collapsed.
+
+## Listing a page
+
+A page is listed once it declares any of `$navigationLabel`, `$navigationIcon`, `$navigationGroup` or `$navigationSort`. Oriel finds it by scanning your routes for a `GET` route with no required parameter whose controller is the page, so a page bound with `Page::route()` and one bound with `Route::get()` are both found. The item links to that route's path.
+
+```php app/Pages/SettingsPage.php
+use Oriel\Oriel\Page;
+
+final class SettingsPage extends Page
+{
+    protected static ?string $navigationIcon = 'settings';
+
+    protected static ?string $navigationGroup = 'Admin';
+
+    protected function content(): array
+    {
+        return [];
+    }
+}
+```
+
+The label falls back to `$title`, then to the class name as a headline without its `Page` suffix, so `SettingsPage` reads "Settings". A page is left out when `canAccess()` refuses or `$shouldRegisterNavigation` is `false`, and so is a page whose only route has a required parameter. A route with a domain constraint is listed by its path alone.
+
+To choose the pages yourself, list them in `config/oriel.php`. A non empty list replaces the route scan, and a listed page needs no navigation static. Each entry must be a page bound by a `GET` route with no required parameter, or building the navigation throws an exception naming it.
+
+```php config/oriel.php
+return [
+    'navigation' => [
+        'pages' => [
+            App\Pages\DashboardPage::class,
+            App\Pages\SettingsPage::class,
+        ],
+    ],
+];
+```
+
+## Ordering and grouping
+
+Items are ordered by `$navigationSort`, lowest first, then by label. An item with no sort counts as `-1`, so it comes before every item sorted at `0` or above and after one sorted at `-2`.
+
+Items with no `$navigationGroup` come first, in one list with no heading. The groups follow, each ordered by its first item, then by its label. Groups cannot be collapsed.
+
+## Adding a badge
+
+Return a string from `getNavigationBadge()` to draw a badge on the item, and a colour from `getNavigationBadgeColor()` to tint it. The colour is one of `danger`, `gray`, `info`, `primary`, `success` and `warning`; any other throws. With no colour the badge is neutral.
+
+```php app/Resources/OrderResource.php
+use App\Models\Order;
+use Oriel\Oriel\Resources\Resource;
+
+final class OrderResource extends Resource
+{
+    protected static ?string $model = Order::class;
+
+    public static function getNavigationBadge(): ?string
+    {
+        return (string) Order::query()->whereNull('shipped_at')->count();
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+}
+```
+
+`getNavigationBadge()` runs on every full page visit, usually as one count query. Cache an expensive count yourself. The colour is only asked for when there is a badge. The item's accessible name includes the badge, so it reads "Orders, 4".
+
+## Hiding an item
+
+Set `$shouldRegisterNavigation` to `false` to keep a reachable resource or page out of the navigation, or override `shouldRegisterNavigation()` to decide per request.
+
+```php app/Pages/ProfilePage.php
+use Oriel\Oriel\Page;
+
+final class ProfilePage extends Page
+{
+    protected static bool $shouldRegisterNavigation = false;
+
+    protected function content(): array
+    {
+        return [];
+    }
+}
+```
+
+The navigation asks the same checks the pages ask, `viewAny` for a resource and `canAccess()` for a page. Your route middleware is not consulted, so an item can still lead to a page your middleware refuses.
+
+## Showing breadcrumbs
+
+Every page sends its trail as the `orielBreadcrumbs` prop, which the shell draws above the page. A resource page derives it:
+
+| Page | Trail |
+| --- | --- |
+| List | Projects, List |
+| Create | Projects, Create |
+| Edit | Projects, the record's title, Edit |
+| View | Projects, the record's title, View |
+
+The resource crumb links to the list. The record crumb appears only when the resource declares `$recordTitleAttribute`, and links to the view page when the resource has one and the policy allows `view`, else to the edit page when the policy allows `update`, else to nothing. A nested resource's trail starts with each parent's resource and record crumbs, outermost first. A parent with no record title is named by its model label.
+
+The words "List", "Create", "Edit" and "View" are translated under the `oriel::resources` keys `breadcrumb_list`, `breadcrumb_create`, `breadcrumb_edit` and `breadcrumb_view`.
+
+Any other page sends an empty trail. Override `getBreadcrumbs()` to give it one. Each key is a URL and each value a label, with the page itself last. An entry under a numeric key is drawn without a link.
+
+```php app/Pages/BillingPage.php
+use Oriel\Oriel\Page;
+
+final class BillingPage extends Page
+{
+    public function getBreadcrumbs(): array
+    {
+        return [
+            '/settings' => 'Settings',
+            'Billing',
+        ];
+    }
+
+    protected function content(): array
+    {
+        return [];
+    }
+}
+```
+
+## Reserved prop names
+
+`orielNavigation` and `orielBreadcrumbs` belong to Oriel. A page whose `extraProps()` returns either throws a `RuntimeException` naming it. A controller that renders its own Inertia response is not checked, so do not use either name there.
+
+## Method reference
+
+On `Resource` and `Page`:
+
+- `protected static ?string $navigationLabel` The item's label.
+- `getNavigationLabel(): string` The label: `$navigationLabel`, else the plural model label in title case for a resource, else `$title` or the class name as a headline for a page.
+- `protected static ?string $navigationIcon` An icon registry name. `getNavigationIcon(): ?string` returns it.
+- `protected static ?string $navigationGroup` The group's label. `getNavigationGroup(): ?string` returns it.
+- `protected static ?int $navigationSort` Lower first. `getNavigationSort(): ?int` returns it.
+- `protected static bool $shouldRegisterNavigation` `true` by default. `shouldRegisterNavigation(): bool` returns it.
+- `getNavigationBadge(): ?string` The badge's text. `null` by default, which draws none.
+- `getNavigationBadgeColor(): ?string` One of the six named colours, or `null` for a neutral badge.
+
+On `Page`:
+
+- `getBreadcrumbs(): array` The trail, URLs to labels, the page itself last. Empty by default, derived on resource pages.
+
+On `Resource`:
+
+- `getTitleCasePluralModelLabel(): string` The plural model label in title case, the default label and resource crumb.
+- `getTitleCaseModelLabel(): string` The model label in title case.
+
+On `OrielNavigation`:
+
+- `static share(): array` The shared prop, to spread into your middleware's `share()`.
+- `static flush(): void` Forgets the pages the route scan found, for tests that register routes at runtime.

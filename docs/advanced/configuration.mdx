@@ -98,9 +98,10 @@ The keys in `config/oriel.php`:
 | Key | Default | Purpose |
 | --- | --- | --- |
 | `inertia.page_component` | `'OrielPage'` | The Inertia component every [page](/pages/overview) renders. Change it only if your wrapper page lives under another name. |
-| `search.path` | `app_path('Resources')` | Directory scanned for resources that join [global search](/advanced/global-search). |
+| `search.path` | `app_path('Resources')` | Directory scanned for resources that join [global search](/advanced/global-search) and the [navigation](/pages/navigation). |
 | `search.namespace` | `'App\\Resources'` | Namespace of the classes found in `search.path`. |
-| `search.resources` | `[]` | An explicit list of resource classes. A non empty list replaces the directory scan entirely. |
+| `search.resources` | `[]` | An explicit list of resource classes. A non empty list replaces the directory scan entirely. The same resources feed the [navigation](/pages/navigation). |
+| `navigation.pages` | `[]` | An explicit list of page classes for the [navigation](/pages/navigation). A non empty list replaces the route scan entirely. |
 | `uploads.disk` | `null` | Disk that holds a [file upload](/forms/file-upload) until the form is submitted. `null` uses `filesystems.default`. |
 | `uploads.directory` | `'oriel-tmp'` | Directory on that disk that holds the temporary files. |
 | `uploads.ttl` | `60` | Minutes an unclaimed upload lives before `oriel:prune-uploads` deletes it. |

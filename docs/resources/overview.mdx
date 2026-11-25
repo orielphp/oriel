@@ -207,7 +207,7 @@ class ProjectResource extends Resource
 
 The edit and view pages use the title in the browser title and the heading, so they read `Edit Renderer audit` instead of `Edit project`. Global search uses the attribute as its default searchable attribute and the title as its default result title. Without a record title, the pages keep the lowercase model label.
 
-Override `getRecordTitle()` to compose a title from more than one column. Oriel draws no breadcrumbs. A table action whose modal heading should name the record can call `ProjectResource::getRecordTitle($record)` itself.
+Override `getRecordTitle()` to compose a title from more than one column. The edit and view pages' [breadcrumb trail](/pages/navigation#showing-breadcrumbs) names the record by its title too, and leaves the record out when the resource has none. A table action whose modal heading should name the record can call `ProjectResource::getRecordTitle($record)` itself.
 
 ## Choosing the pages
 

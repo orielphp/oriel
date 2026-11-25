@@ -271,7 +271,7 @@ class NotificationPage extends Page
 
 ## Showing an unread badge
 
-Oriel ships no notification bell. A bell lives in your application's shell, above the pages Oriel renders, so you build it in your own layout. Count unread rows on the same scoped query the table reads, so the badge never disagrees with the rows.
+Oriel ships no notification bell. Oriel's application shell has a `bell` slot in its header for one, and in your own layout you place it where you like. Count unread rows on the same scoped query the table reads, so the badge never disagrees with the rows.
 
 To show the count on one page, return it from the page's `extraProps()`.
 

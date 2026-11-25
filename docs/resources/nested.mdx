@@ -173,7 +173,7 @@ A create goes through the parent's relationship, so the foreign key is the route
 
 ## Naming the parent under the heading
 
-A nested resource's pages draw the parent's record title under the heading, since Oriel draws no breadcrumb. The title comes from the parent resource's `$recordTitleAttribute`, or its model label when it declares none.
+A nested resource's pages draw the parent's record title under the heading, so the page names whose records these are even in a layout that draws no breadcrumbs. The title comes from the parent resource's `$recordTitleAttribute`, or its model label when it declares none. The [breadcrumb trail](/pages/navigation#showing-breadcrumbs) names every parent too.
 
 To replace it, set `$subheading` on the page class.
 

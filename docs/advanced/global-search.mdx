@@ -74,7 +74,7 @@ Nested resources never appear in global search.
 
 ## Registering resources
 
-Oriel finds searchable resources by scanning the directory and namespace in the `search` block of `config/oriel.php`. A resource takes part once it declares searchable attributes, so the scan finds candidates rather than enrolling everything it sees. Abstract classes and unrelated files in the directory are skipped.
+Oriel finds searchable resources by scanning the directory and namespace in the `search` block of `config/oriel.php`. A resource takes part once it declares searchable attributes, so the scan finds candidates rather than enrolling everything it sees. Abstract classes and unrelated files in the directory are skipped. The same scan, or the same list, feeds the [navigation](/pages/navigation), which lists every resource it finds, searchable or not.
 
 ```php config/oriel.php
 return [
