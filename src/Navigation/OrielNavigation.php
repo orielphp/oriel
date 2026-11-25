@@ -30,7 +30,7 @@ final class OrielNavigation
     public const array BADGE_COLORS = ['danger', 'gray', 'info', 'primary', 'success', 'warning'];
 
     /** @var array<class-string<Page>, string>|null */
-    private static ?array $pages = null;
+    private static ?array $routed = null;
 
     /**
      * One lazy shared prop: resolved on a full visit, skipped by a partial reload that does not
@@ -45,11 +45,12 @@ final class OrielNavigation
 
     /**
      * Forgets the pages the route scan found, kept for the life of the process as the search
-     * registry keeps its resources, for tests and applications that change routes at runtime.
+     * registry keeps its resources, for tests and applications that change routes at runtime. Which
+     * of them opt in is asked on every payload, since a getter may answer per request.
      */
     public static function flush(): void
     {
-        self::$pages = null;
+        self::$routed = null;
     }
 
     /**
@@ -178,15 +179,11 @@ final class OrielNavigation
      */
     private static function pages(): array
     {
-        if (self::$pages !== null) {
-            return self::$pages;
-        }
-
-        $routed = self::routedPages();
+        $routed = self::$routed ??= self::routedPages();
         $explicit = config('oriel.navigation.pages');
 
         if (! is_array($explicit) || $explicit === []) {
-            return self::$pages = array_filter($routed, self::declaresNavigation(...), ARRAY_FILTER_USE_KEY);
+            return array_filter($routed, self::declaresNavigation(...), ARRAY_FILTER_USE_KEY);
         }
 
         $pages = [];
@@ -206,7 +203,7 @@ final class OrielNavigation
             ));
         }
 
-        return self::$pages = $pages;
+        return $pages;
     }
 
     /**
@@ -234,7 +231,8 @@ final class OrielNavigation
                 continue;
             }
 
-            $found[$class] = '/'.ltrim($route->uri(), '/');
+            // An optional parameter is left off, so the url opens the page without it.
+            $found[$class] = '/'.ltrim((string) preg_replace('#/?\{[^}]+\?\}#', '', $route->uri()), '/');
         }
 
         return $found;

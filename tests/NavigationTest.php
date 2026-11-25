@@ -256,7 +256,63 @@ class NvPostedPage extends NvBasePage
     protected static ?string $navigationLabel = 'Posted';
 }
 
+class NvPeriodPage extends NvBasePage
+{
+    protected static ?string $navigationLabel = 'Period';
+}
+
+class NvTwiceBoundPage extends NvBasePage
+{
+    protected static ?string $navigationLabel = 'Twice';
+}
+
+class NvOtherActionPage extends NvBasePage
+{
+    protected static ?string $navigationLabel = 'Other action';
+
+    public function other(): string
+    {
+        return 'other';
+    }
+}
+
+/** A resource page that declares a navigation static is still never listed as a page. */
+class NvListProjects extends ListRecords
+{
+    protected static ?string $navigationLabel = 'Custom list';
+}
+
+/** A resource's own custom page, bound with the resource default. */
+class NvProjectStatsPage extends NvBasePage
+{
+    protected static ?string $navigationLabel = 'Project stats';
+}
+
+/** Opts in through a getter whose answer changes between requests. */
+class NvToggledPage extends NvBasePage
+{
+    public static bool $listed = false;
+
+    public static function getNavigationIcon(): ?string
+    {
+        return static::$listed ? 'toggle-right' : null;
+    }
+}
+
 class NvNotAPage {}
+
+/** @return list<string> */
+function nvUrls(): array
+{
+    return array_merge(...array_map(fn (array $group): array => array_column($group['items'], 'url'), nvPayload()['groups']));
+}
+
+/** Routes registered inside a test, then the scan forgotten so it sees them. */
+function nvRescan(): void
+{
+    Route::getRoutes()->refreshNameLookups();
+    OrielNavigation::flush();
+}
 
 /** @return array<string, mixed> */
 function nvPayload(): array
@@ -364,6 +420,57 @@ it('leaves out parameterised, non GET, closure and resource page routes, and pag
         ->toContain('/nv-reports')
         // The resource's list page is listed once, as the resource, never as a page.
         ->and(array_count_values($urls)['/nv-projects'])->toBe(1);
+});
+
+it('lists a page whose route has only an optional parameter at its url without the placeholder', function (): void {
+    Route::get('nv-period/{period?}', NvPeriodPage::class);
+    nvRescan();
+
+    expect(nvUrls())->toContain('/nv-period')->not->toContain('/nv-period/{period?}');
+});
+
+it('never lists a resource page as a page, though it declares a navigation static', function (): void {
+    Route::get('nv-custom-list', NvListProjects::class);
+    nvRescan();
+
+    expect(nvUrls())->not->toContain('/nv-custom-list')->toContain('/nv-reports');
+});
+
+it('never lists a page a resource binds with its resource default', function (): void {
+    Route::get('nv-projects-stats', NvProjectStatsPage::class)->defaults('resource', NvProjectResource::class);
+    Route::get('nv-stats', NvProjectStatsPage::class);
+    nvRescan();
+
+    // The same page bound without the default is listed.
+    expect(nvUrls())->not->toContain('/nv-projects-stats')->toContain('/nv-stats');
+});
+
+it('binds a page only through a route to its __invoke', function (): void {
+    Route::get('nv-other', [NvOtherActionPage::class, 'other']);
+    Route::get('nv-other-page', NvOtherActionPage::class);
+    nvRescan();
+
+    expect(nvUrls())->not->toContain('/nv-other')->toContain('/nv-other-page');
+});
+
+it('lists a page bound by two GET routes at the first', function (): void {
+    Route::get('nv-twice-first', NvTwiceBoundPage::class);
+    Route::get('nv-twice-second', NvTwiceBoundPage::class);
+    nvRescan();
+
+    expect(nvUrls())->toContain('/nv-twice-first')->not->toContain('/nv-twice-second');
+});
+
+it('asks a page\'s navigation getters on every payload, not once per process', function (): void {
+    Page::route('nv-toggled', NvToggledPage::class);
+    nvRescan();
+    NvToggledPage::$listed = false;
+
+    expect(nvUrls())->not->toContain('/nv-toggled');
+
+    NvToggledPage::$listed = true;
+
+    expect(nvUrls())->toContain('/nv-toggled');
 });
 
 it('hides a resource or page whose shouldRegisterNavigation() is false, beside one that is listed', function (): void {
