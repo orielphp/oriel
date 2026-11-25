@@ -1257,19 +1257,6 @@ const shots = [
         target: (page) => ['Tasks', 'Open tasks', 'Collaborators'].map((label) => page.locator('[data-slot="stat"]').filter({ has: page.locator('[data-slot="stat-label"]', { hasText: new RegExp(`^${label}$`) }) })),
     },
     {
-        file: 'resources/viewing/record-navigation',
-        path: '/oriel-projects?sort=name',
-        anchor: firstTable,
-        target: (page) => page.locator('nav[data-record-nav="root"]'),
-        width: 480,
-        pinAfterSteps: true,
-        steps: async (page) => {
-            await page.getByTestId('project-row-link').first().click();
-            await page.locator('nav[data-record-nav="root"]').waitFor();
-            await page.waitForLoadState('networkidle');
-        },
-    },
-    {
         file: 'resources/relation-managers/tasks-table',
         path: '/oriel-projects/2',
         target: async (page) => [...await column(tableIn('Tasks'), 'Title')(page), ...await column(tableIn('Tasks'), 'Status')(page)],

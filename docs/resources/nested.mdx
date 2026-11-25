@@ -166,7 +166,7 @@ A write asks the parent's `update` ability before the child's own ability, then 
 
 ## Scoping reads and writes
 
-The nested table's query is scoped to the parent. The list, the record lookup, record navigation, bulk selection, saved views and an export all read it, so one scope covers them.
+The nested table's query is scoped to the parent. The list, the record lookup, bulk selection, saved views and an export all read it, so one scope covers them.
 
 The table must be fed by `query()`. A table fed by `records()` has no query to scope and throws.
 

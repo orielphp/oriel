@@ -178,7 +178,7 @@ Each of these would do nothing on a closure table, so the table throws as it is 
 - A `Filter` or a `SelectFilter` with `query()`, a `TernaryFilter` with `queries()` and a query builder filter, because each only runs against a builder. A plain `Filter` needs no `query()` here, since the closure reads its state from `$filters`. A relationship `SelectFilter` needs a model and is refused.
 - A `defaultSort()` naming more than one column, because the closure receives one column and one direction.
 
-Record to record navigation needs the whole ordered set, so `orderedKeys()` and `recordNeighbours()` throw on a closure table. An inline edit works as on any table: your handler fetches the row from the same source and passes it to `validateEdit()`.
+An inline edit works as on any table: your handler fetches the row from the same source and passes it to `validateEdit()`.
 
 ## Method reference
 

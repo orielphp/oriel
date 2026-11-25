@@ -716,11 +716,6 @@ it('answers no filtered query for a closure table, which has none', function () 
     expect(rclTable(rclApi())->filteredQuery(Request::create('/books')))->toBeNull();
 });
 
-it('refuses record navigation on a closure table, which never holds the whole ordered set', function () {
-    expect(fn () => rclTable(rclApi())->orderedKeys(Request::create('/books')))->toThrow(LogicException::class, 'records()')
-        ->and(fn () => rclTable(rclApi())->recordNeighbours(Request::create('/books'), 'b1'))->toThrow(LogicException::class, 'records()');
-});
-
 it('applies a saved view to the state the closure receives', function () {
     $seen = null;
 

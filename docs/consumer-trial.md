@@ -43,7 +43,7 @@ Each line: what the consumer needed, in generic terms; what Oriel lacked; what w
 | Saved, named, shareable list configurations, and named export layouts | nothing | built, ADR-0069 (saved views); the column order and hidden set ride on a view (ADR-0025 amendment) |
 | Regions that load later, lazily, or on a poll | pieces in three places, no single answer | built, ADR-0070 |
 | Responsive column collapse by priority, and a grid or list toggle | the `<td>` half | built, ADR-0126 (one responsive derivation); priority to breakpoint mapping stays a page decision |
-| Next and previous inside a filtered set | nothing | built, ADR-0075 |
+| Next and previous inside a filtered set | nothing | built, ADR-0075, withdrawn 2026-11-25, see ADR-0075's amendment |
 | A slider; relationship aggregate columns; extreme pagination links; file dimension and length limits | each absent | built, ADR-0105, ADR-0084, ADR-0071, ADR-0127 |
 | A header the page composes, and a custom data source | no doctrine | settled, ADR-0100 to ADR-0103 |
 

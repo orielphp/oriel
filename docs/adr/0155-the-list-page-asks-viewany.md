@@ -188,7 +188,7 @@ A nested resource's create and edit pages ask the child's ability only, as v5's 
 | A relation manager's redirect after a write (`RelationManager::getRedirectUrl()`, the owner's edit page) | every write asks the owner's `authorizeWrite('update')` first | a manager redirects nowhere; it is a component on the page | unchanged: the reader just passed the check the edit page asks |
 | Parent and resource index crumbs | none | the same crumbs | unchanged: the ancestor's `viewAny` is now asked on the child's route, so its index link opens |
 | Navigation item | `viewAny` (ADR-0154 D7) | `canAccess()` | unchanged |
-| Record navigation's neighbour links (`InteractsWithRecord::recordNavigation()`) | none: every neighbour links to the current page kind | none in v5's core | not built, put to the maintainer below |
+| Record navigation's neighbour links (`InteractsWithRecord::recordNavigation()`) | none: every neighbour links to the current page kind | none in v5's core | not built, put to the maintainer below; moot since the feature is withdrawn (ADR-0075's amendment) |
 | Notifications | no core notification links to a resource page | | nothing to change |
 
 `Resource::getRecordPageUrl(Model $record): ?string` is the one rule. Its edit arm asks `canWrite('update')`, which on a nested resource also asks the parent's `update`, so a record link skips the edit page of a nested record whose parent refuses `update` though the page would open: no link leads to a 403, and the divergence is recorded in the authorization parity row.
@@ -210,7 +210,7 @@ An application whose model policy declares `create`, `update` or `view` and refu
 ### Open, put to the maintainer
 
 - The redirect after create keeps ADR-0029 R3's edit page first, where v5 tries the view page first. Recorded as a divergence in the authorization parity row until answered. Closed by the fourth amendment: both redirects follow v5.
-- Record navigation links every neighbour to the current page kind without asking the neighbour's `view` or `update`. Asking it needs each neighbour's model and a choice between drawing a refused neighbour as an edge, which the wire already reads as the end of the set, and skipping to the next allowed record, which moves the position readout. Not built.
+- Record navigation links every neighbour to the current page kind without asking the neighbour's `view` or `update`. Asking it needs each neighbour's model and a choice between drawing a refused neighbour as an edge, which the wire already reads as the end of the set, and skipping to the next allowed record, which moves the position readout. Not built. Closed on 2026-11-25: record navigation is withdrawn (ADR-0075's amendment).
 - A nested resource's create and edit pages do not ask the parent's `update`, as v5's do not, though the writes do.
 
 ### Independent verification (2026-11-25)
@@ -229,7 +229,7 @@ The three open questions above stand.
 Gathered after ADR-0154's stage 3 so a maintainer finds them in one place; each also stands in the authorization parity row (`docs/filament-parity.md:409`). Nothing here is decided or changed.
 
 - A record link's edit arm asks `canWrite('update')`, which on a nested resource also asks the parent's `update`, so it skips an edit page that would open (recorded above).
-- Record navigation links each neighbour to the current page kind and asks nothing (open above); v5's core has no record navigation to compare.
+- Record navigation links each neighbour to the current page kind and asks nothing (open above); v5's core has no record navigation to compare. Gone with the feature on 2026-11-25 (ADR-0075's amendment).
 - A `viewAny` refusal answers with the status and message of the policy's denying response, since `PolicyCheck` throws through `Gate::inspect()->authorize()` and Laravel renders a status carrying `AuthorizationException` as that status, so a `denyAsNotFound()` is a 404. v5's resource pages call `abort_unless(static::getResource()::canAccess(), 403)` (`packages/panels/src/Resources/Pages/Concerns/CanAuthorizeResourceAccess.php:22-25` at 6ae6e466), a bare 403 whatever the policy says. Its create, edit and view abilities go through `authorize()` and keep the response's status, as Oriel's do. Not previously named as a difference; read from both sources, not run.
 - A refused outer ancestor answers 403 before an inner parent is looked up, where v5 resolves the whole chain first and answers a missing inner parent 404 (recorded above).
 

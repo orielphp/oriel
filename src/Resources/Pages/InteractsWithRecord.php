@@ -7,7 +7,6 @@ namespace Oriel\Oriel\Resources\Pages;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Resources\Resource;
-use Oriel\Oriel\Schema\Components\RecordNavigation;
 use RuntimeException;
 use WeakMap;
 
@@ -47,21 +46,6 @@ trait InteractsWithRecord
         return $resource::hasRecordTitle()
             ? $resource::getRecordTitle($this->getRecord())
             : $resource::getModelLabel();
-    }
-
-    /**
-     * Previous and next record in the list table's filtered, ordered set, each opening this page
-     * for its neighbour. Place it in content().
-     */
-    protected function recordNavigation(): RecordNavigation
-    {
-        $resource = $this->resource($this->request());
-        $page = $this instanceof EditRecord ? 'edit' : 'view';
-
-        return RecordNavigation::make()
-            ->table($resource::getTable())
-            ->record($this->getRecord())
-            ->url(static fn (string $key): string => $resource::getUrl($page, ['record' => $key]));
     }
 
     /**

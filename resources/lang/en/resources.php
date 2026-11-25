@@ -55,14 +55,6 @@ return [
     'bulk_dissociated' => 'Dissociated :count records',
     'bulk_dissociated_noun' => 'Dissociated :count :noun',
 
-    // The position string travels as a template and the renderer substitutes it, as every other
-    // interpolating chrome string on this wire does.
-    'navigation_label' => 'Record navigation',
-    'navigation_previous' => 'Previous record',
-    'navigation_next' => 'Next record',
-    'navigation_position' => ':position of :total',
-    'navigation_stale' => 'This record is no longer in the list you came from.',
-
     // v5's page crumbs, last in a resource page's breadcrumb trail.
     'breadcrumb_list' => 'List',
     'breadcrumb_create' => 'Create',

@@ -88,7 +88,6 @@ use Oriel\Oriel\Schema\Components\Icon as IconPrime;
 use Oriel\Oriel\Schema\Components\Image as ImagePrime;
 use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Infolist;
-use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
 use Oriel\Oriel\Schema\Components\ReplicateAction;
@@ -827,22 +826,6 @@ function fixtureBuilders(): array
                         ]),
                 ]);
         },
-        // Record-to-record navigation. Two fixtures, because the wire branches on the reader's
-        // position: a record with a neighbour either side carries both urls, and one at an edge
-        // omits that side's url, telling the renderer to draw the control disabled. A record that
-        // has left the set (labels plus a bare `stale` marker) is pinned in
-        // tests/RecordNavigationTest.php, because it exists only relative to a set.
-        //
-        // A records() table is request-blind and single-page, so both fixtures serialize
-        // deterministically with no schema.
-        'nodes/record-navigation.json' => fn (): Component => RecordNavigation::make()
-            ->table(navigableCrewTable())
-            ->record('2')
-            ->url('/crew/{key}'),
-        'nodes/record-navigation-edge.json' => fn (): Component => RecordNavigation::make()
-            ->table(navigableCrewTable())
-            ->record('1')
-            ->url('/crew/{key}'),
         // The relationship family, a relationship-qualified number constraint (so the
         // `aggregate` setting is describable, since `budget` is a plain column), and the
         // relative/offset date operators. The relationship constraint is not selectable(): a
@@ -2373,24 +2356,6 @@ function paletteTable(): Table
         ->records([
             ['_key' => '1', 'name' => 'Slate', 'hex' => '#0f172a', 'accent' => '#ffffff'],
             ['_key' => '2', 'name' => 'Amber', 'hex' => '#f59e0b', 'accent' => '#0a0a0a'],
-        ]);
-}
-
-/**
- * Shared by the two record-navigation fixtures: a records() crew table whose rows carry explicit
- * `_key`s, so the ordered set is the author's document order and every position is stated rather
- * than derived from array offsets.
- */
-function navigableCrewTable(): Table
-{
-    return Table::make('crew')
-        ->columns([
-            TextColumn::make('name')->label('Name'),
-        ])
-        ->records([
-            ['_key' => '1', 'name' => 'Ada'],
-            ['_key' => '2', 'name' => 'Grace'],
-            ['_key' => '3', 'name' => 'Katherine'],
         ]);
 }
 

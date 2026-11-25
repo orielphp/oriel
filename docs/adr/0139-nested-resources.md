@@ -6,7 +6,7 @@ Status: accepted. Builds single level nesting, the first member of the v5.9.0 in
 
 - **The parent boundary**: what every nested route does before it reads anything of the child: resolve the parent, then ask whether the reader may reach it.
 - **The inverse relationship**: the `BelongsTo` or `MorphTo` on the child that points at its parent. **The parent relationship** is the relationship on the parent that holds the children.
-- **The scoped table**: the child resource's `getTable()` with the parent's constraint appended, the one query the list, the record lookup, record navigation, bulk selection, saved views and export all read.
+- **The scoped table**: the child resource's `getTable()` with the parent's constraint appended, the one query the list, the record lookup, record navigation (withdrawn, see ADR-0075's amendment), bulk selection, saved views and export all read.
 
 ## Context
 

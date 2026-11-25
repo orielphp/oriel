@@ -43,7 +43,6 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasQueryStringIdentifier;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordClasses;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordKey;
-use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordNavigation;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSavedViews;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSelection;
@@ -124,7 +123,6 @@ final class Table extends Component implements DefersLoading
     use HasRecordActions;
     use HasRecordClasses;
     use HasRecordKey;
-    use HasRecordNavigation;
     use HasRecordUrl;
     use HasSavedViews;
     use HasSelection;
@@ -133,13 +131,6 @@ final class Table extends Component implements DefersLoading
     use ReconcilesSelection;
     use ResolvesRecordPaths;
     use ResolvesSelection;
-
-    /**
-     * A window over the set rather than the set, so never carried onto a record url.
-     *
-     * @var list<string>
-     */
-    private const array WINDOW_PARAMETERS = ['page', 'per_page'];
 
     /**
      * The names a serialized row carries for itself beside its columns' keys. A column keyed by
@@ -1241,23 +1232,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Filtered and ordered, not paginated: the set a neighbour is drawn from, shared by
-     * serializeQuery() and orderedKeys().
-     *
-     * @return Builder<covariant Model>|null
-     */
-    private function orderedFilteredQuery(Request $request): ?Builder
-    {
-        $query = $this->searchedAndFilteredQuery($request);
-
-        return $query === null
-            ? null
-            : $this->orderQuery($query, $this->tableState($request));
-    }
-
-    /**
-     * The reorder mode overrides the order while on, and grouping's clause leads, so navigation
-     * follows the order on screen.
+     * The reorder mode overrides the order while on, and grouping's clause leads.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, mixed>  $state
@@ -1601,64 +1576,10 @@ final class Table extends Component implements DefersLoading
             // Checked again on the resolved value: registration saw only a literal.
             PlaceholderScope::Row->assert($url);
 
-            $row['_url'] = $this->withTableStateOnUrl(
-                str_replace('{key}', self::encodeRowKey($rowKey), $url),
-            );
+            $row['_url'] = str_replace('{key}', self::encodeRowKey($rowKey), $url);
         }
 
         return $row;
-    }
-
-    /**
-     * Carries the table's resolved query string onto a record url when opted in, so the record
-     * page can re-derive a neighbour. The whitelist is the saved-view capture, so the two never
-     * disagree about what the table's state is. Resolved parameters, so a `?view=` visitor carries
-     * the expanded families and survives the view changing. `page` is excluded: a neighbour's set
-     * spans every page.
-     */
-    private function withTableStateOnUrl(string $url): string
-    {
-        return $this->carriesStateOnRecordUrl() ? $this->appendTableStateToUrl($url) : $url;
-    }
-
-    /**
-     * The same append, ungated, for navigation urls: the state must ride every step, or the second
-     * Next walks a different order.
-     *
-     * @internal
-     */
-    public function carryStateOnUrl(string $url): string
-    {
-        return $this->appendTableStateToUrl($url);
-    }
-
-    private function appendTableStateToUrl(string $url): string
-    {
-        // A records() source has no request state to carry.
-        if ($this->records !== null) {
-            return $url;
-        }
-
-        // The saved-view capture minus the window parameters: `per_page` describes a window, not
-        // the set.
-        $captured = array_diff_key(
-            $this->captureSavedViewParameters($this->tableState(request())),
-            array_flip(self::WINDOW_PARAMETERS),
-        );
-
-        if ($captured === []) {
-            return $url;
-        }
-
-        $identifier = $this->getQueryStringIdentifier();
-
-        $query = http_build_query(
-            $identifier === null
-                ? $captured
-                : [$identifier => $captured],
-        );
-
-        return $url.(str_contains($url, '?') ? '&' : '?').$query;
     }
 
     /**
@@ -1725,7 +1646,6 @@ final class Table extends Component implements DefersLoading
             ];
         }
 
-        // Shared with record navigation, so "next" means the order on screen.
         $query = $this->orderQuery($query, $state);
 
         // Cloned before paginating: paginate() mutates the instance, which would summarize only

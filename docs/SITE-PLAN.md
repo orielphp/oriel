@@ -131,7 +131,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `resources/overview` | Resource anatomy, routes, form requests | 16-resources | `/oriel-projects` | M | done |
 | `resources/listing` | The list page, header actions, widgets above the table | 16-resources | `/oriel-projects` | S | done |
 | `resources/creating-and-editing` | Create and edit pages, hooks, fill | 16-resources | `/oriel-projects/create`, `/oriel-projects/{record}/edit` | S | done |
-| `resources/viewing` | The view page, infolist, record navigation | 16-resources | `/oriel-projects/{record}` | S | done |
+| `resources/viewing` | The view page, infolist | 16-resources | `/oriel-projects/{record}` | S | done |
 | `resources/authorization-and-tenancy` | Policies, tenancy, scoping | 16-resources | none | S | done |
 | `resources/nested` | Nested resources | 16-resources | `/oriel-projects/{project}/work-items` | S | done |
 | `resources/relation-managers` | Relation managers: declaring, placing, owner record, read only | 18-relation-managers | `/oriel-projects/{record}/edit` | M | done |

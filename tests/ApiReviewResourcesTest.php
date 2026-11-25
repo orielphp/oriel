@@ -21,7 +21,6 @@ use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\Form;
-use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -89,7 +88,7 @@ class ArrProjectResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => ListRecords::class, 'view' => ArrViewProject::class, 'edit' => ArrEditProject::class];
+        return ['index' => ListRecords::class, 'view' => ViewRecord::class, 'edit' => EditRecord::class];
     }
 
     public static function table(Table $table): Table
@@ -125,22 +124,6 @@ class ArrAuthoredRecordsResource extends ArrRecordsResource
     public static function authorForm(Form $form): Form
     {
         throw new LogicException('authorForm() ran');
-    }
-}
-
-class ArrViewProject extends ViewRecord
-{
-    protected function content(): array
-    {
-        return [$this->recordNavigation()];
-    }
-}
-
-class ArrEditProject extends EditRecord
-{
-    protected function content(): array
-    {
-        return [$this->recordNavigation()];
     }
 }
 
@@ -346,36 +329,3 @@ it('folds case in global search when forced, and follows the driver otherwise', 
         ->and($sql(ArrDefaultSearchResource::class))->not->toContain('lower(')
         ->and(array_map(fn ($result): string => $result->title, ArrForcedSearchResource::getGlobalSearchResults('apo')))->toBe(['APOLLO']);
 });
-
-it('takes a model, an int or a string key for record navigation', function (): void {
-    ArrProject::create(['name' => 'Alpha']);
-    $beta = ArrProject::create(['name' => 'Beta']);
-    $position = static fn (Model|int|string $record): mixed => RecordNavigation::make()
-        ->table(Table::make('p')->query(ArrProject::query())->columns([TextColumn::make('name')])->defaultSort('name'))
-        ->record($record)
-        ->url('/p/{key}')
-        ->toNode()['props']['position'];
-
-    expect($position($beta))->toBe(2)
-        ->and($position($beta->id))->toBe(2)
-        ->and($position((string) $beta->id))->toBe(2)
-        ->and(fn () => RecordNavigation::make()->record(''))->toThrow(InvalidArgumentException::class, 'needs the current record\'s row key');
-});
-
-it('draws recordNavigation() on a record page, each neighbour opening the same page', function (string $page): void {
-    $alpha = ArrProject::create(['name' => 'Alpha']);
-    $beta = ArrProject::create(['name' => 'Beta']);
-    $gamma = ArrProject::create(['name' => 'Gamma']);
-    $suffix = $page === 'edit' ? '/edit' : '';
-
-    $node = $this->get("/arr-projects/{$beta->id}{$suffix}", ['X-Inertia' => 'true'])->assertOk()->json('props.envelope.schema.children.0');
-
-    expect($node['type'])->toBe('record-navigation')
-        ->and($node['props'])->toMatchArray([
-            'position' => 2,
-            'total' => 3,
-            // The list's default sort rides along, so the next step walks the same order.
-            'previousUrl' => "/arr-projects/{$alpha->id}{$suffix}?sort=name",
-            'nextUrl' => "/arr-projects/{$gamma->id}{$suffix}?sort=name",
-        ]);
-})->with(['view', 'edit']);

@@ -23,8 +23,6 @@ trait HasRecordUrl
 
     private bool|Closure|null $openRecordUrlInNewTab = null;
 
-    private bool|Closure $recordUrlCarriesState = false;
-
     public function recordUrl(string|Closure|null $url, bool|Closure|null $shouldOpenInNewTab = null): static
     {
         if (is_string($url)) {
@@ -101,21 +99,5 @@ trait HasRecordUrl
     public function defaultRecordUrl(string|Closure $url): static
     {
         return $this->recordUrlWasSet ? $this : $this->recordUrl($url);
-    }
-
-    /**
-     * Off by default. The query string rides the url in the open, so no opaque session handle is
-     * needed.
-     */
-    public function recordUrlCarriesState(bool|Closure $condition = true): static
-    {
-        $this->recordUrlCarriesState = $condition;
-
-        return $this;
-    }
-
-    private function carriesStateOnRecordUrl(): bool
-    {
-        return (bool) $this->evaluate($this->recordUrlCarriesState);
     }
 }

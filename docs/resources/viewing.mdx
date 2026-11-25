@@ -1,6 +1,6 @@
 ---
 title: "Viewing records"
-description: "Show a record read only on the resource view page: its infolist, header actions, stats, record navigation between neighbours, and the page class you can customize."
+description: "Show a record read only on the resource view page: its infolist, header actions, stats, and the page class you can customize."
 ---
 
 The view page shows one record without a form. You declare what it shows in the resource's `infolist()` method, and Oriel draws it under the record's title with an Edit action beside the heading.
@@ -131,89 +131,6 @@ class ViewProject extends ViewRecord
 
 `getRecord()` returns the record the page shows, which is how a widget reads it. Any component can sit in a band, so a chart or a table works as well as a stat. Widgets are described on their own page later.
 
-## Moving between records
-
-`RecordNavigation` draws Previous and Next links with the reader's position, such as "3 of 40". It resolves them from the list table's own filtered, sorted set, so a reader who opened a record from a filtered list moves through that list and not the whole table.
-
-On a view or edit page, `recordNavigation()` builds it from what the page already knows: the resource's list table, the page's record, and a url opening the same page for a neighbour. Place it in `content()`. This example moves the heading above it, so the navigation sits under the title.
-
-```php app/Resources/Pages/ViewProject.php
-namespace App\Resources\Pages;
-
-use Oriel\Oriel\Resources\Pages\ViewRecord;
-
-class ViewProject extends ViewRecord
-{
-    protected function content(): array
-    {
-        $base = parent::content();
-        $header = array_shift($base);
-
-        return [
-            $header,
-            $this->recordNavigation(),
-            ...$base,
-        ];
-    }
-}
-```
-
-Anywhere else, `RecordNavigation::make()` takes the three yourself: `table()`, `record()` with the current record or its key, and `url()`.
-
-<Frame>
-  <img className="block dark:hidden" src="/images/resources/viewing/record-navigation.png" alt="Record navigation showing a Previous record button, the reader's position, and a Next record button" />
-  <img className="hidden dark:block" src="/images/resources/viewing/record-navigation-dark.png" alt="Record navigation showing a Previous record button, the reader's position, and a Next record button" />
-</Frame>
-
-The `url()` literal may contain `{key}`, or you may pass a closure that receives the neighbour's key.
-
-### Carrying the list's state
-
-The view page can only find the reader's set if the list hands it over. Call `recordUrlCarriesState()` on the list table, and each row's link carries the table's own query string.
-
-```php
-use Oriel\Oriel\Schema\Columns\TextColumn;
-use Oriel\Oriel\Schema\Components\Table;
-
-Table::make('projects')
-    ->records([
-        ['_key' => '1', 'name' => 'Alpha'],
-    ])
-    ->columns([
-        TextColumn::make('name'),
-    ])
-    ->recordUrlCarriesState()
-```
-
-Nothing is stored. The url is the state, so a record link is shareable and does not expire. The neighbour links carry it forward on every step.
-
-What rides in the url is everything that decides which records are in the set and in what order: the sort, the grouping, the search, the per column searches and the filters. `page` and `per_page` do not ride, because a neighbour spans every page.
-
-### Keeping the position honest
-
-Neighbours are worked out from where the current record sits now, not from where the reader started.
-
-- A record inserted or deleted elsewhere moves the position readout. Next never skips a record or returns the one you left.
-- Sorting the list again gives the neighbours of the new order.
-- A record that has left the set, because it was filtered out or deleted, draws no neighbours and says it is no longer in the list the reader came from.
-
-The first record's Previous and the last record's Next are drawn disabled. Navigation does not wrap around.
-
-### Needing a total order
-
-Two rows that tie have no defined neighbour, and a database may return them in either order. `defaultKeySort` adds the model's key behind whatever order applies, and it is on unless you turn it off. If you turn it off, name the row key in `defaultSort()` yourself, or navigation refuses with an exception rather than guessing.
-
-### Resolving the set yourself
-
-The two methods behind the node are public, so you can ask the same questions without drawing anything.
-
-```php
-$keys = $table->orderedKeys($request);
-$where = $table->recordNeighbours($request, $currentKey);
-```
-
-`orderedKeys()` returns every matching key in order. `recordNeighbours()` returns the previous key, the next key, the position and the total, or `null` when the key is not in the set. A table fed by `records()` navigates in the order of its array and ignores the request.
-
 ## Showing relation managers read only
 
 Inside `content()`, `relationTable()` returns a relation manager's table for the page's record, drawn read only: it takes away reordering and adds no write actions of its own. The manager's write routes stay reachable from its edit page. See [relation managers](/resources/relation-managers) for declaring one.
@@ -293,20 +210,8 @@ The rest of the `Resource` reference is on [the resources overview](/resources/o
 - `getFooterWidgets(): array` Components in the band after the infolist.
 - `getFooterWidgetsColumns(): int|array` Columns of the footer band. Default 2.
 - `protected relationTable(string $manager): Table` A relation manager's table for the record, drawn read only.
-- `protected recordNavigation(): RecordNavigation` Previous and next record in the list table's set, each opening this page.
 - `content(): array` The page's components.
-
-### RecordNavigation
-
-- `RecordNavigation::make()` Creates the navigation node.
-- `table(Table $table)` The table whose filtered, ordered set the reader moves through.
-- `record(Model|int|string $key)` The current record, or its key.
-- `url(string|Closure $url)` Where a neighbour opens. A literal may contain `{key}`; a closure receives the key.
 
 ### Table
 
 - `recordUrl(string|Closure|null $url, bool|Closure|null $shouldOpenInNewTab = null)` Sets where a row links, overriding the default.
-- `recordUrlCarriesState(bool|Closure $condition = true)` Carries the table's query string on each row's link.
-- `defaultKeySort(bool|Closure $condition = true)` Appends the model key to the sort so the order is total. On by default.
-- `orderedKeys(Request $request): array` Every matching key in the resolved order.
-- `recordNeighbours(Request $request, string $key): ?array` The previous key, next key, position and total.

@@ -152,7 +152,7 @@ All 52 are built. One line each, with the deviations the reports name.
 10. `modifyRecordSelectOptionsQuery()`, whose default delegates to `modifyPickerQuery()` so an existing override is still honoured.
 11. `$recordLabel` is deprecated for `$modelLabel`. Deviation: `getRecordLabel()` carries `@deprecated`, but the property and `modifyPickerQuery()` are deprecated in prose only, because phpstan-deprecation-rules reports the bridge call and a suppression is not allowed.
 12. `$isGlobalSearchForcedCaseInsensitive`, folding case through `LikeTerm::foldsCaseInsensitively()` on the driver of the query being constrained, relation paths included.
-13. `recordNavigation()` on record pages and `RecordNavigation::record(Model|int|string)`.
+13. `recordNavigation()` on record pages and `RecordNavigation::record(Model|int|string)` (withdrawn, see ADR-0075's amendment).
 14. `Resource::requestForm()` is `prepareForm(authorForm(Form::make()))`.
 40. An `action()` or `url()` closure that resolves to a non string is refused. Migration: return the url string and move the work into the route it names.
 41. A preset's confirmation gives way to a non empty `schema()`; an author's own `requiresConfirmation()` still pairs with it as a refusal. Built by recording whether `instantiate()` turned confirmation on, so the six confirming presets (the bulk ones too) needed no edit.
