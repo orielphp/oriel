@@ -216,7 +216,7 @@ Details are optional. A resource that returns none shows the title alone. Detail
 
 ## Changing where a result links
 
-A result links to the resource's view page, falling back to its edit page. A record the resource cannot route to is dropped from the results rather than shown as a dead row. Override `getGlobalSearchResultUrl()` to send readers elsewhere. Returning `null` drops the result:
+A result links to the resource's view page when the policy allows `view` on the record, else to its edit page when it allows `update`, else the result is dropped. A record the resource cannot route to is dropped from the results rather than shown as a dead row. Override `getGlobalSearchResultUrl()` to send readers elsewhere. Returning `null` drops the result:
 
 ```php
 use Illuminate\Database\Eloquent\Model;

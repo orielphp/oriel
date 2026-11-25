@@ -140,6 +140,7 @@ Every page and route of a nested resource resolves the parent first, through the
 
 - A parent that does not exist, or that the parent resource scopes out, answers 404.
 - A parent the viewer cannot `view` or `update` according to the parent model's policy answers 403. With no policy, nothing refuses.
+- A parent resource whose model's policy refuses the viewer `viewAny` answers 403, as v5 asks every ancestor resource's access. It is asked once the parent is found, so a missing parent still answers 404, and `authorizeAsParent()` does not replace it.
 - A child that sits under another parent answers 404 on every route, the same as one that does not exist.
 
 Override `authorizeAsParent()` on the parent resource to answer differently, or leave its body empty to opt out.
@@ -181,7 +182,7 @@ To replace it, set `$subheading` on the page class.
 
 A resource nested under a nested resource takes one route parameter per level, such as `projects/{project}/tasks/{task}/subtasks`.
 
-Every ancestor is resolved through its own scoped lookup and must allow `view` or `update`. A wrong grandparent or parent answers 404, and a refused one 403, before the child is read. The writes ask the direct parent's `update`.
+Every ancestor is resolved through its own scoped lookup, must allow `view` or `update`, and its resource's model must allow `viewAny`. A wrong grandparent or parent answers 404, and a refused one 403, before the child is read. The writes ask the direct parent's `update`.
 
 `getUrl()` fills the ancestor parameters from the direct parent's own inverse relationships, so passing the direct parent is enough. A chain that repeats a route parameter name, or loops back on itself, throws when it registers.
 

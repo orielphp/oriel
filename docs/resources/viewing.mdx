@@ -47,7 +47,7 @@ The view page lives at the bare `/{record}` path and its route is named `{slug}.
 
 ## Linking to the view page from the list
 
-When a resource registers both a view page and an edit page, list rows link to the view page. If it registers only one, rows link to that one. Set `recordUrl()` on the table to send rows somewhere else. An explicit `recordUrl()` always wins.
+When a resource registers both a view page and an edit page, list rows link to the view page, or to the edit page for a record the policy refuses `view` on and allows `update`. If it registers only one, rows link to that one when the policy allows it. The view page asks the model's policy for `view` on the record, and answers 403 when it refuses. Set `recordUrl()` on the table to send rows somewhere else. An explicit `recordUrl()` always wins.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;

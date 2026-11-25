@@ -303,7 +303,9 @@ For more control, override `content()`. It returns the page's components in orde
 
 ## Redirecting after saving
 
-After a successful create, the Create page redirects to the new record's edit page. After a successful update, the Edit page redirects to the index. Override `getRedirectUrl()` on a page subclass to send the reader elsewhere.
+The Create page asks the model's policy for `create` and the Edit page for `update` on the record before they draw, through the same `authorizeMutation()` hook their saves ask, so a reader the policy refuses never sees the form. A nested resource's save also asks the parent's `update`, which the pages do not. See [authorization](/resources/authorization-and-tenancy).
+
+After a successful create, the Create page redirects to the new record's edit page, or when the policy refuses `update` on it, to its view page when it allows `view`, else to the index. After a successful update, the Edit page redirects to the index. Override `getRedirectUrl()` on a page subclass to send the reader elsewhere.
 
 ```php app/Resources/Pages/CreateProject.php
 namespace App\Resources\Pages;

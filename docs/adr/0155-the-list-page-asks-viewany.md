@@ -150,3 +150,65 @@ An independent pass registered a plain resource, a soft deleting resource with t
 
 - The pivot family was unpinned. The test registered only a `HasMany` manager, so exempting the attach, bulk detach, attach picker or detach route from the gate turned no test red. `tests/ListPageViewAnyTest.php` now registers a `BelongsToMany` manager on the resource (its CRUD writes left out, as `LvNotes` covers them), pins its ten routes (48 for the resource in all), and asks the four pivot routes under the refusing policy and the three controls; each of the four exemptions now turns one test red.
 - The record did not say how the relation manager routes stand to v5. A v5 relation manager is its own component, and its later requests (a row action, a bulk action, the attach picker) do not hydrate the owner page, so they never ask the owner resource's `canAccess()`. They ask only `canViewForRecord()` on boot, which is the related resource's `canAccess()` when one is set, else the related model's `viewAny` (`packages/panels/src/Resources/RelationManagers/Concerns/CanAuthorizeAccess.php:11-22`, `packages/panels/src/Resources/RelationManagers/RelationManager.php:319-337`, at 6ae6e466). The owner's `viewAny` on every manager route is the maintainer's election and goes past v5: a reader `viewAny` refuses cannot open the owner page in v5 either, so the difference reaches only a request made without the page. Recorded as a divergence here and in the authorization parity row.
+
+## Amendment (2026-11-25): the create, edit and view pages ask their own abilities
+
+The maintainer decided on 2026-11-25, after the second amendment's report: the create, edit and view pages ask their relevant permissions, as v5's do, so a CRUD resource behaves as v5's. The second amendment's "What each page asks" table and its nested paragraph are answered here. This widens the breaking change again.
+
+### What v5 does, re-read at source
+
+Read on 2026-11-25 at Filament's `5.x` branch, commit 6ae6e466, under `packages/panels/src/Resources/`.
+
+- Create: `mount()` calls `authorizeAccess()`, which is `static::getResource()::authorizeCreate()`, and `hydrate()` calls it again on every later request (`Pages/CreateRecord.php:71-83`, hydrate `:85-89`).
+- Edit: `mount($record)` resolves the record, then `authorizeAccess()`, which is `authorizeEdit($this->getRecord())`, the `update` ability on that record; `hydrate()` asks it again (`Pages/EditRecord.php:96-110`, hydrate `:112-116`).
+- View: the same with `authorizeView($this->getRecord())`, the `view` ability (`Pages/ViewRecord.php:73-87`, hydrate `:89-93`).
+- Each `authorize*()` is `get*AuthorizationResponse()->authorize()` (`Resource/Concerns/HasAuthorization.php:252-265`), which throws Laravel's `AuthorizationException`, so a refusal is a plain 403, or the status a denying `Response` carries. There is no redirect and nothing subtler. The create, edit and view responses also honour a legacy `canCreate()`, `canEdit()` or `canView()` override that can only deny (`:72-101`); Oriel's equivalent hook for create and update is `authorizeMutation()`.
+- A nested page resolves the whole parent chain, then asks every ancestor resource's `canAccess()`, that is each ancestor model's `viewAny`, on the first render (`Pages/Concerns/InteractsWithParentRecord.php:28-36`, `mountParentRecord()`) and on every later request (`:38-46`), in the loop at `:78-89`.
+
+### Built
+
+`Page::__invoke()` calls a protected `authorizeAccess()` (v5's name, empty on `Page` as on v5's `ListRecords`) once the request is in hand and before anything builds, so a page's GET, its HEAD and its re-evaluation POST each ask it once. `CreateRecord` asks `authorizeMutation('create')`, `EditRecord` resolves the record (404 first) and asks `authorizeMutation('update', $record)`, the hook the store and update routes ask, so an override there reaches the page as it reaches the save, and `ViewRecord` resolves the record and asks `PolicyCheck::authorize('view', $record)`. Each runs after the route middleware's `viewAny`, so the order recorded in the second amendment stands: `viewAny` first, then the record, then the page's ability. The write routes ask what they asked before. With no policy, or a policy without the method, a page stays open unless a `Gate::before()` callback refuses, as everywhere else.
+
+A nested resource's create and edit pages ask the child's ability only, as v5's do; the nested writes still ask the parent's `update` first (`authorizeWrite()`), so a reader refused the parent's `update` opens the form and is refused on saving, which is unchanged from before and matches v5's pages. This is put to the maintainer below.
+
+`Resource::getParentRecord()` asks `PolicyCheck::authorize('viewAny', …)` for the parent resource's model after that parent resolves, passes `assertWithinParent()` and `authorizeAsParent()`, once per request since the parent is held. The recursion resolves the outermost ancestor first, so every ancestor is asked, each after its own lookup, and a missing parent's 404 comes before its 403. It sits outside `authorizeAsParent()`, so an override there does not drop it, as an override cannot drop the route middleware's `viewAny`.
+
+### Every link and redirect core builds to these pages
+
+| Place | What it checked before | What v5 does | Now |
+| --- | --- | --- | --- |
+| List row link, the default record url (`ListRecords::content()`) | page registration only: view, else edit | the table's view, then edit, action that is not hidden for the row, each hidden on `canView()` or `canEdit()` (`Pages/ListRecords.php:178-215`) | `Resource::getRecordPageUrl()`: view when the reader may view the row, else edit when `canWrite('update')`, else no link. Fixed, red first |
+| Global search result url (`HasGlobalSearch::getGlobalSearchResultUrl()`) | page registration only | none for a nested resource, view if `canView()`, else edit if `canEdit()`, else the list opening its view or edit modal for a resource without that page, else null (`Resource/Concerns/HasGlobalSearch.php:87-125`); Oriel has no url that opens a row's modal, so that arm stays null | the same helper. Fixed, red first |
+| Record breadcrumb, own and ancestors (`InteractsWithHeader::recordBreadcrumb()`) | view if `PolicyCheck` view, else edit if `PolicyCheck` update | the same rule (`Pages/Page.php:273-278`) | the same helper, so the edit link asks the hook the edit page asks. Fixed for an `authorizeMutation()` override, red first |
+| Redirect after create (`CreateRecord::getRedirectUrl()`) | always the edit page | view if `canView()`, else edit if `canEdit()`, else the list (`Pages/CreateRecord.php:344-368`) | the edit page when `canWrite('update')` (ADR-0029 R3), else the helper, else the list. Fixed, red first; the order is put to the maintainer below |
+| Redirect after save (`EditRecord::getRedirectUrl()`) | the list | stays on the edit page when it still may, else view, else the list (`Pages/EditRecord.php:408-433`) | unchanged: the list asks `viewAny`, which the save already passed |
+| Redirects after destroy, restore and force delete | the list | the list | unchanged, for the same reason |
+| List's New action (`ListRecords::getHeaderActions()`) | `canWrite('create')` | `CreateAction` hidden on `canCreate()` | unchanged: stricter than or equal to what the create page asks |
+| View page's Edit action (`ViewRecord::getHeaderActions()`) | `canWrite('update', $record)` | `EditAction` hidden on `canEdit()` | unchanged, for the same reason |
+| A relation manager's redirect after a write (`RelationManager::getRedirectUrl()`, the owner's edit page) | every write asks the owner's `authorizeWrite('update')` first | a manager redirects nowhere; it is a component on the page | unchanged: the reader just passed the check the edit page asks |
+| Parent and resource index crumbs | none | the same crumbs | unchanged: the ancestor's `viewAny` is now asked on the child's route, so its index link opens |
+| Navigation item | `viewAny` (ADR-0154 D7) | `canAccess()` | unchanged |
+| Record navigation's neighbour links (`InteractsWithRecord::recordNavigation()`) | none: every neighbour links to the current page kind | none in v5's core | not built, put to the maintainer below |
+| Notifications | no core notification links to a resource page | | nothing to change |
+
+`Resource::getRecordPageUrl(Model $record): ?string` is the one rule. Its edit arm asks `canWrite('update')`, which on a nested resource also asks the parent's `update`, so a record link skips the edit page of a nested record whose parent refuses `update` though the page would open: no link leads to a 403, and the divergence is recorded in the authorization parity row.
+
+### Proof
+
+`tests/ResourcePageAbilityTest.php`, red on 43 of its cases before the change. For each page kind and each request kind (GET, HEAD, re-evaluation POST), with `viewAny` allowed: a refusing policy answers 403, and a `Gate::before()` that refuses only the page's ability with no policy answers 403; beside them an allowing policy, no policy and a policy without the method answer 200. A policy that allows one record and refuses another opens the first and refuses the second, on the GET and the re-evaluation. The policy logs each ask, and each page request asks `viewAny` once and its own ability once, the record abilities with the page's record. The write routes keep their abilities. A nested route answers a missing parent's 404, then 403 when the parent resource's `viewAny` refuses, then its own answer when it allows, on the list, its re-evaluation, the create, edit and view pages and the store; a nested create or edit page opens when the parent's `update` is refused while its write answers 403. A pin classifies every page route of a resource by the ability it asks, so a page route added later fails it until placed. The links: list rows, a global search result, the redirect after create and an ancestor's record crumb, each under view allowed, view refused with update allowed, and both refused, the crumb under an `authorizeMutation()` override.
+
+Mutations against the committed change, each reverted by reverse patch, each turned the file red: dropping the create, edit or view ask on the GET only, and on the re-evaluation only; asking `view` of the model class and `update` of another record; dropping the ancestor `viewAny`; and three link rules (view unchecked, edit asked of the policy alone, the create redirect unchecked).
+
+### Behaviour changes in the suite
+
+`tests/BreadcrumbsTest.php` read the view page as a reader `view` refuses to show the record crumb linking to edit, and to nothing when `update` is refused too. That reader now gets 403 on the view page, so the test reads the edit page, and the unlinked crumb is proven on an ancestor in the new test. No other core test relied on opening a page without its ability.
+
+### What breaks, widened
+
+An application whose model policy declares `create`, `update` or `view` and refuses it to a reader who opens that page today now answers that reader 403 on the page and its re-evaluation, and on a nested resource's routes when an ancestor's policy refuses `viewAny`. A list row, a search result or a breadcrumb that linked such a reader to the page now links to the page they may open, or to nothing, and the redirect after create goes to the view page or the list when the reader may not update the new record. Migration: grant `create`, `update` or `view`, or the ancestor's `viewAny`, where the page should stay open; a policy without the method already does. An application with no policy sees no change. The release notes line is widened to say so.
+
+### Open, put to the maintainer
+
+- The redirect after create keeps ADR-0029 R3's edit page first, where v5 tries the view page first. Recorded as a divergence in the authorization parity row until answered.
+- Record navigation links every neighbour to the current page kind without asking the neighbour's `view` or `update`. Asking it needs each neighbour's model and a choice between drawing a refused neighbour as an edge, which the wire already reads as the end of the set, and skipping to the next allowed record, which moves the position readout. Not built.
+- A nested resource's create and edit pages do not ask the parent's `update`, as v5's do not, though the writes do.

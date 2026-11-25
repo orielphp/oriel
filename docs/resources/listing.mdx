@@ -56,7 +56,7 @@ The table's id is the resource's slug, and its sort, search and page live in the
 
 ## Linking rows to records
 
-When you never call `recordUrl()`, each row links to the record's view page. A resource with no view page links to the edit page instead, and a resource with neither draws plain rows. Call `recordUrl()` yourself to point rows elsewhere, or pass `null` to remove the link.
+When you never call `recordUrl()`, each row links to the record's view page when the policy allows `view` on it, else to its edit page when the policy allows `update`, else to nothing. A resource with neither page draws plain rows. Call `recordUrl()` yourself to point rows elsewhere, or pass `null` to remove the link.
 
 ```php
 use App\Models\Project;

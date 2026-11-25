@@ -1,9 +1,9 @@
 ---
 title: "Authorization and tenancy"
-description: "How a resource asks the model's policy before it writes, what answers 404 and 403, which buttons hide when the policy refuses, and how to scope a resource to a tenant."
+description: "How a resource asks the model's policy before it opens a page or writes, what answers 404 and 403, which buttons hide when the policy refuses, and how to scope a resource to a tenant."
 ---
 
-A resource asks your model's policy before every write it handles, so a refused request writes nothing. Reads, your own buttons and tenant scoping are yours to declare with ordinary Laravel pieces: middleware, policies and global scopes.
+A resource asks your model's policy before every page it opens and every write it handles, so a refused request draws and writes nothing. Reads, your own buttons and tenant scoping are yours to declare with ordinary Laravel pieces: middleware, policies and global scopes.
 
 ```php app/Policies/ProjectPolicy.php
 namespace App\Policies;
@@ -121,13 +121,25 @@ class ProjectResource extends Resource
 
 A row action hides per record when its closure names `$record`. See [row actions](/tables/actions/row) for the per record rules. `PolicyCheck::allows()` asks a policy alone, without the parent check a nested resource adds or your `authorizeMutation()` override.
 
+Links follow the same checks. A list row, a global search result and a record breadcrumb link to the view page when the reader may view the record, else to the edit page when they may update it, else nowhere, and the create page's redirect goes to the edit page when the reader may update the new record, else to that link, else to the list. `getRecordPageUrl()` answers the same question for your own links.
+
 Hiding is cosmetic. The route still checks the policy, so a hidden button never makes a refused request safe or unsafe.
 
 ## Guarding pages and routes
 
-Every route of a resource asks the model's policy for `viewAny` first, and answers 403 when the policy refuses. That is every route `routes()` registers: the list page and its reactive re-evaluation, column state, options, export and import routes; the create, edit and view pages and their reactive re-evaluations; the store, update, destroy, restore and force delete routes; and every route a relation manager's `routes()` registers for the resource, where the resource's own `viewAny` comes before the manager's checks. A nested resource answers its parent's 404 or 403 first, then asks its own model's `viewAny`. With no policy, or a policy that declares no `viewAny` method, these routes stay open unless a `Gate::before()` callback refuses. That is the same check that keeps a resource out of the navigation and out of global search, so a reader who cannot see a resource there cannot open any of its pages by URL or write through any of its routes.
+Every route of a resource asks the model's policy for `viewAny` first, and answers 403 when the policy refuses. That is every route `routes()` registers: the list page and its reactive re-evaluation, column state, options, export and import routes; the create, edit and view pages and their reactive re-evaluations; the store, update, destroy, restore and force delete routes; and every route a relation manager's `routes()` registers for the resource, where the resource's own `viewAny` comes before the manager's checks. A nested resource answers its parent's 404 or 403 first, asking each ancestor resource's `viewAny` once that ancestor is found, then asks its own model's `viewAny`. With no policy, or a policy that declares no `viewAny` method, these routes stay open unless a `Gate::before()` callback refuses. That is the same check that keeps a resource out of the navigation and out of global search, so a reader who cannot see a resource there cannot open any of its pages by URL or write through any of its routes.
 
-After `viewAny`, each route asks its own checks. The write routes ask `create`, `update`, `delete`, `restore` or `forceDelete`, and a relation manager's routes ask the related model's policy as [relation managers](/resources/relation-managers) describes. The create, edit and view pages ask nothing more on their GET, so a reader `update` refuses can open the edit form and is refused only when saving.
+After `viewAny`, each route asks its own checks, as v5's pages do:
+
+| Page or route | Asks after `viewAny` |
+| --- | --- |
+| The list page and its re-evaluation | nothing more |
+| The create page and its re-evaluation | `create`, the same check as the `store` route |
+| The edit page and its re-evaluation | `update` on the record, the same check as the `update` route |
+| The view page and its re-evaluation | `view` on the record |
+| The write routes | `create`, `update`, `delete`, `restore` or `forceDelete` |
+
+The edit and view pages look the record up first, so a missing record answers 404 before `update` or `view` is asked. The create and edit pages ask through `authorizeMutation()`, so an override there reaches the page as it reaches the save. A nested resource's writes also ask the parent's `update`, and its create and edit pages do not, as in v5, so a reader refused the parent's `update` opens the form and is refused on saving. A relation manager's routes ask the related model's policy as [relation managers](/resources/relation-managers) describes. With no policy, or a policy without the method, each page stays open unless a `Gate::before()` callback refuses.
 
 A reader the policy refuses `viewAny` gets the 403 before the record is looked up, so a record key that does not exist answers 403 too, not 404.
 
@@ -238,6 +250,7 @@ A relation manager reads its rows through the parent's relationship, not the res
 
 - `authorizeMutation(string $ability, ?Model $record = null): void` Asks the policy before a write. Override to answer differently or opt out.
 - `canWrite(string $ability, ?Model $record = null): bool` Whether the write route for `$ability` would let the viewer through. The built-in actions hide on it.
+- `getRecordPageUrl(Model $record): ?string` The view page's URL when the reader may view the record, else the edit page's when they may update it, else `null`.
 - `PolicyCheck::authorize(string $ability, Model|string $subject): void` Throws `AuthorizationException` when the policy refuses.
 - `PolicyCheck::allows(string $ability, Model|string $subject): bool` Returns whether the policy allows the ability, with the same default as the write routes.
 
