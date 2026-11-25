@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Illuminate\Auth\GenericUser;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -23,6 +25,27 @@ class LvProject extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    /** @return HasMany<LvTask, $this> */
+    public function lvTasks(): HasMany
+    {
+        return $this->hasMany(LvTask::class, 'project_id');
+    }
+}
+
+class LvTask extends Model
+{
+    protected $table = 'lv_tasks';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return BelongsTo<LvProject, $this> */
+    public function lvProject(): BelongsTo
+    {
+        return $this->belongsTo(LvProject::class, 'project_id');
+    }
 }
 
 class LvPolicy
@@ -59,18 +82,33 @@ class LvProjectResource extends Resource
     }
 }
 
+class LvTaskResource extends LvProjectResource
+{
+    protected static ?string $model = LvTask::class;
+
+    protected static ?string $parentResource = LvProjectResource::class;
+}
+
 beforeEach(function (): void {
     Schema::create('lv_projects', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
     });
+    Schema::create('lv_tasks', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('project_id');
+        $table->string('name');
+    });
 
     LvProject::query()->create(['name' => 'Apollo']);
+    LvTask::query()->create(['project_id' => 1, 'name' => 'Write docs']);
     LvPolicy::$allows = true;
     LvProjectResource::routes();
+    LvTaskResource::routes();
 });
 
 afterEach(function (): void {
+    Schema::dropIfExists('lv_tasks');
     Schema::dropIfExists('lv_projects');
 });
 
@@ -100,4 +138,16 @@ it('lets a refusing Gate::before() stand where no policy answers, as v5 does', f
     Gate::before(fn (): bool => false);
 
     $this->get('/lv-projects', ['X-Inertia' => 'true'])->assertForbidden();
+});
+
+it('asks a nested list\'s viewAny after its parent boundary', function (): void {
+    Gate::policy(LvTask::class, LvPolicy::class);
+
+    $this->get('/lv-projects/1/lv-tasks', ['X-Inertia' => 'true'])->assertOk()->assertSee('Write docs');
+
+    LvPolicy::$allows = false;
+
+    // A missing parent answers 404 before the refused viewAny is asked.
+    $this->get('/lv-projects/9/lv-tasks', ['X-Inertia' => 'true'])->assertNotFound();
+    $this->get('/lv-projects/1/lv-tasks', ['X-Inertia' => 'true'])->assertForbidden();
 });

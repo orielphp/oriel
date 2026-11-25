@@ -51,6 +51,27 @@ class BcTask extends Model
     {
         return $this->belongsTo(BcProject::class, 'project_id');
     }
+
+    /** @return HasMany<BcNote, $this> */
+    public function bcNotes(): HasMany
+    {
+        return $this->hasMany(BcNote::class, 'task_id');
+    }
+}
+
+class BcNote extends Model
+{
+    protected $table = 'bc_notes';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return BelongsTo<BcTask, $this> */
+    public function bcTask(): BelongsTo
+    {
+        return $this->belongsTo(BcTask::class, 'task_id');
+    }
 }
 
 class BcPolicy
@@ -134,6 +155,16 @@ class BcUntitledTaskResource extends BcTaskResource
     protected static ?string $slug = 'bc-untitled-tasks';
 }
 
+/** Two levels deep: a note of a task of a project. */
+class BcNoteResource extends BcProjectResource
+{
+    protected static ?string $model = BcNote::class;
+
+    protected static ?string $parentResource = BcTaskResource::class;
+
+    protected static ?string $slug = 'bc-notes';
+}
+
 class BcPlainPage extends Page
 {
     protected function content(): array
@@ -158,9 +189,15 @@ beforeEach(function (): void {
         $table->foreignId('project_id');
         $table->string('name');
     });
+    Schema::create('bc_notes', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('task_id');
+        $table->string('name');
+    });
 
     BcProject::query()->create(['id' => 1, 'name' => 'Apollo']);
     BcTask::query()->create(['id' => 5, 'project_id' => 1, 'name' => 'Write docs']);
+    BcNote::query()->create(['id' => 7, 'task_id' => 5, 'name' => 'Cite the ADR']);
 
     BcPolicy::$refused = [];
     Gate::policy(BcProject::class, BcPolicy::class);
@@ -170,10 +207,12 @@ beforeEach(function (): void {
     BcUntitledProjectResource::routes();
     BcTaskResource::routes();
     BcUntitledTaskResource::routes();
+    BcNoteResource::routes();
     Page::route('bc-plain', BcPlainPage::class);
 });
 
 afterEach(function (): void {
+    Schema::dropIfExists('bc_notes');
     Schema::dropIfExists('bc_tasks');
     Schema::dropIfExists('bc_projects');
 });
@@ -230,6 +269,18 @@ it('starts a nested child\'s trail with its parent chain', function (): void {
         ['label' => 'Apollo', 'url' => '/bc-projects/1'],
         ['label' => 'Bc Tasks', 'url' => '/bc-projects/1/bc-tasks'],
         ['label' => 'Write docs', 'url' => '/bc-projects/1/bc-tasks/5'],
+        ['label' => 'Edit'],
+    ]);
+});
+
+it('starts a child two levels deep with its whole parent chain, outermost first', function (): void {
+    expect(bcTrail($this, '/bc-projects/1/bc-tasks/5/bc-notes/7/edit'))->toBe([
+        ['label' => 'Bc Projects', 'url' => '/bc-projects'],
+        ['label' => 'Apollo', 'url' => '/bc-projects/1'],
+        ['label' => 'Bc Tasks', 'url' => '/bc-projects/1/bc-tasks'],
+        ['label' => 'Write docs', 'url' => '/bc-projects/1/bc-tasks/5'],
+        ['label' => 'Bc Notes', 'url' => '/bc-projects/1/bc-tasks/5/bc-notes'],
+        ['label' => 'Cite the ADR', 'url' => '/bc-projects/1/bc-tasks/5/bc-notes/7'],
         ['label' => 'Edit'],
     ]);
 });
