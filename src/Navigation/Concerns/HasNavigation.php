@@ -48,8 +48,8 @@ trait HasNavigation
     }
 
     /**
-     * Run on every full page visit for a listed item, so cache an expensive count yourself. Null
-     * draws no badge.
+     * Run on every full page visit for a listed item, so cache an expensive count yourself. Null or
+     * blank sends no badge.
      */
     public static function getNavigationBadge(): ?string
     {

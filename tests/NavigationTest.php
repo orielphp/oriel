@@ -603,6 +603,36 @@ it('leaves out a blank badge tooltip, as v5 draws none for it', function (string
     expect($item['badge'])->toBe(['value' => '3', 'color' => 'warning']);
 })->with(['empty' => [''], 'whitespace' => ['  ']]);
 
+it('leaves out a blank badge but sends a zero, as v5 asks filled()', function (?string $value, ?array $badge): void {
+    $resource = new class extends NvProjectResource
+    {
+        public static ?string $value = null;
+
+        public static function getNavigationBadge(): ?string
+        {
+            return self::$value;
+        }
+
+        public static function getSlug(): string
+        {
+            return 'nv-projects';
+        }
+    };
+    $resource::$value = $value;
+
+    config()->set('oriel.search.resources', [$resource::class]);
+    SearchRegistry::flush();
+
+    $item = collect(collect(nvPayload()['groups'])->firstWhere('label', 'Work')['items'])->firstWhere('label', 'Nv Projects');
+
+    expect($item['badge'] ?? null)->toBe($badge);
+})->with([
+    'empty' => ['', null],
+    'whitespace' => ['  ', null],
+    'null' => [null, null],
+    'zero' => ['0', ['value' => '0']],
+]);
+
 it('refuses a badge colour outside the six named ones', function (): void {
     $resource = new class extends NvClientResource
     {

@@ -110,7 +110,7 @@ final class OrielNavigation
 
         $badge = $class::getNavigationBadge();
 
-        if ($badge === null) {
+        if (blank($badge)) {
             return $item;
         }
 

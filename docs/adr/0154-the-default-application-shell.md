@@ -206,7 +206,7 @@ One v5 named concern, `HasNavigation`, used by `Resource` and `Page`. Names and 
 
 ### Badges
 
-A badge is sent only for an item whose class overrides `getNavigationBadge()` to return a non null string, and the shell draws it only when that string is filled (a blank one is sent as is and drawn as no badge; stage 2 amendment). Its tooltip, v5's `$navigationBadgeTooltip` and `getNavigationBadgeTooltip()`, is read only when there is a badge and rides the badge object as `tooltip`, a plain string, absent when unset or blank, as v5's badge draws no tooltip for a blank one (S4, answered 2026-11-25). With no colour it is neutral, where v5's is primary (Q3 (a), a divergence, as the elected mock draws it). Cost: each such method runs once per full page visit, inside the lazy prop, typically one count query each; never on a partial reload that does not name `orielNavigation`. A visit between pages is a full visit, so the cost is per page view, as v5's is per request. The docs say so, and that caching an expensive count is the author's job. The colour is read only when a badge is present.
+A badge is sent only for an item whose class overrides `getNavigationBadge()` to return a filled string, as v5's badge asks `filled()`: a null or blank one, empty or whitespace, is left out of the payload, while `"0"` is sent (core badge amendment). Its tooltip, v5's `$navigationBadgeTooltip` and `getNavigationBadgeTooltip()`, is read only when there is a badge and rides the badge object as `tooltip`, a plain string, absent when unset or blank, as v5's badge draws no tooltip for a blank one (S4, answered 2026-11-25). With no colour it is neutral, where v5's is primary (Q3 (a), a divergence, as the elected mock draws it). Cost: each such method runs once per full page visit, inside the lazy prop, typically one count query each; never on a partial reload that does not name `orielNavigation`. A visit between pages is a full visit, so the cost is per page view, as v5's is per request. The docs say so, and that caching an expensive count is the author's job. The colour is read only when a badge is present.
 
 ### Breadcrumbs
 
@@ -503,3 +503,7 @@ Open for the maintainer, not decided here:
 - The axe exception for partially obscured nodes now also excuses every sidebar item scrolled out of view, on almost every scan. Options: keep it, or narrow its node matcher with a falsifier. Recommended: narrow it, in its own session.
 
 Stage 4, the audit, is not run.
+
+## Amendment (2026-11-25): a blank badge leaves the payload
+
+Stage 2 left a blank badge value on the wire and dropped it only in the shell, so a host drawing its own chrome through `useOrielNavigation()` received `{value: ""}`. Core now leaves out a blank value, empty or whitespace, as it does a null one, through Laravel's `blank()`; `"0"` is not blank and is still sent. The stage 2 line that core sends the blank value no longer holds. Badges and the navigation page say so.
