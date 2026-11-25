@@ -114,14 +114,12 @@ trait HasGlobalSearch
     }
 
     /**
-     * Walks the pages the resource declares, view over edit, and returns null when it declares
-     * neither. A null URL drops the result, as in v5.
+     * The view page when the reader may view the record, else the edit page when they may update
+     * it, else null. A null URL drops the result, as in v5.
      */
     public static function getGlobalSearchResultUrl(Model $record): ?string
     {
-        $page = array_find(['view', 'edit'], static fn (string $page): bool => static::hasPage($page));
-
-        return $page === null ? null : static::getUrl($page, ['record' => $record->getKey()]);
+        return static::getRecordPageUrl($record);
     }
 
     /**

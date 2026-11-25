@@ -292,6 +292,9 @@ abstract class Resource
             // page or a route the application builds from getTable() alike.
             $parentResource::authorizeAsParent($parent);
 
+            // Each ancestor's own gate too, as v5 asks every ancestor resource's canAccess().
+            PolicyCheck::authorize('viewAny', $parentResource::getModel());
+
             $held[static::class] = $parent;
             self::$parentRecords[$request] = $held;
         }
@@ -880,6 +883,20 @@ abstract class Resource
     }
 
     /**
+     * Where a link to one record goes, as v5 picks it: the view page when the reader may view the
+     * record, else the edit page when they may update it, else nowhere. Each page asks the same
+     * check when it opens, so a link never leads to a 403.
+     */
+    public static function getRecordPageUrl(Model $record): ?string
+    {
+        return match (true) {
+            static::hasPage('view') && PolicyCheck::allows('view', $record) => static::getUrl('view', ['record' => $record]),
+            static::hasPage('edit') && static::canWrite('update', $record) => static::getUrl('edit', ['record' => $record]),
+            default => null,
+        };
+    }
+
+    /**
      * The query a {record} route parameter resolves against: the list table's own query, scopes
      * and all, read as a lookup by key (`isResolvingRecord` true), so a row the list leaves out is
      * not one a reader can open, update or delete by guessing its id. The table carries its own
@@ -961,7 +978,7 @@ abstract class Resource
 
     /**
      * The policy check the five write handlers (store, update, destroy, restore, forceDestroy) run
-     * before they write, with v5's ability names: `create`, `update`, `delete`, `restore`,
+     * before they write, and the create and edit pages before they draw, with v5's ability names: `create`, `update`, `delete`, `restore`,
      * `forceDelete`. `$record` is the resolved row, null for `create`. The model's policy answers
      * when it declares the method; with no policy, or no such method, nothing is asked, as in v5.
      * Override to answer differently, or to opt a resource out with an empty body.

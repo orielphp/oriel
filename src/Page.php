@@ -244,11 +244,19 @@ abstract class Page
         return true;
     }
 
+    /**
+     * v5's per-page check, asked on the GET and on every re-evaluation once the request is in hand,
+     * before anything builds: a resource's create, edit and view pages ask their ability here.
+     */
+    protected function authorizeAccess(): void {}
+
     public function __invoke(Request $request): Response
     {
         abort_unless(static::canAccess(), 403);
 
         $this->requestInstance = $request;
+
+        $this->authorizeAccess();
 
         $component = config('oriel.inertia.page_component', 'OrielPage');
 

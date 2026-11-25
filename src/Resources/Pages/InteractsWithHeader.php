@@ -6,7 +6,6 @@ namespace Oriel\Oriel\Resources\Pages;
 
 use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader as InteractsWithPageHeader;
-use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 
 /**
@@ -105,12 +104,8 @@ trait InteractsWithHeader
      */
     private static function recordBreadcrumb(string $resource, Model $record, string $title): array
     {
-        $page = match (true) {
-            $resource::hasPage('view') && PolicyCheck::allows('view', $record) => 'view',
-            $resource::hasPage('edit') && PolicyCheck::allows('update', $record) => 'edit',
-            default => null,
-        };
+        $url = $resource::getRecordPageUrl($record);
 
-        return $page === null ? [$title] : [$resource::getUrl($page, ['record' => $record]) => $title];
+        return $url === null ? [$title] : [$url => $title];
     }
 }

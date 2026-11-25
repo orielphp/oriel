@@ -61,6 +61,13 @@ class EditRecord extends Page
         return $this->withHeader([$form]);
     }
 
+    /** v5's `update` on the record, through the hook the update route asks. */
+    #[\Override]
+    protected function authorizeAccess(): void
+    {
+        $this->resource($this->request())::authorizeMutation('update', $this->getRecord());
+    }
+
     public function update(Request $request): SymfonyResponse
     {
         $resource = $this->resource($request);

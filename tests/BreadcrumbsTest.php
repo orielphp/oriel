@@ -285,14 +285,13 @@ it('links the record crumb to the edit page when the resource declares no view p
     expect(bcTrail($this, '/bc-edit-only/1/edit')[1])->toBe(['label' => 'Apollo', 'url' => '/bc-edit-only/1/edit']);
 });
 
-it('links the record crumb to the edit page when view is refused, and to nothing when update is too', function (): void {
+// The view page now asks view (ADR-0155 third amendment), so a reader view refuses meets the
+// crumb on the edit page; a reader refused both opens neither page, and the unlinked crumb is
+// proven on an ancestor in tests/ResourcePageAbilityTest.php.
+it('links the record crumb to the edit page when view is refused', function (): void {
     BcPolicy::$refused = ['view'];
 
-    expect(bcTrail($this, '/bc-projects/1')[1])->toBe(['label' => 'Apollo', 'url' => '/bc-projects/1/edit']);
-
-    BcPolicy::$refused = ['view', 'update'];
-
-    expect(bcTrail($this, '/bc-projects/1')[1])->toBe(['label' => 'Apollo']);
+    expect(bcTrail($this, '/bc-projects/1/edit')[1])->toBe(['label' => 'Apollo', 'url' => '/bc-projects/1/edit']);
 });
 
 it('leaves the record crumb out for a resource with no record title', function (): void {

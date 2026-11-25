@@ -16,7 +16,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The resource list page. The resource's table() is served as-is, with the auto record URL applied
- * around it: rows link to the view or edit page when the author never called recordUrl(), as in v5.
+ * around it: rows link to the view or edit page the reader may open when the author never called
+ * recordUrl(), as in v5.
  * The auto URL applies to the Eloquent query() path; a table on the array records() path sets its
  * own.
  *
@@ -38,25 +39,9 @@ class ListRecords extends Page
 
         $table = $resource::getTable();
 
-        // View before edit, as in v5, taking the first that resolves. Only for a page the resource
-        // declares:
-        // without one there is nothing to link,
-        // and the closure would throw per row at serialization. An explicit recordUrl() always
-        // wins over this default.
-        //
-        // Authorization is ordinary Laravel middleware and policies, so this precedence is
-        // by page registration only.
-        foreach (['view', 'edit'] as $page) {
-            if (! $resource::hasPage($page)) {
-                continue;
-            }
-
-            $table->defaultRecordUrl(
-                static fn (Model $record): string => $resource::getUrl($page, ['record' => $record]),
-            );
-
-            break;
-        }
+        // View before edit, as in v5, each only for a reader that page would let in. An explicit
+        // recordUrl() always wins over this default.
+        $table->defaultRecordUrl(static fn (Model $record): ?string => $resource::getRecordPageUrl($record));
 
         return $this->withHeader([$table]);
     }

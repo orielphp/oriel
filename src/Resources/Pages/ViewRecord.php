@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources\Pages;
 
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -35,6 +36,12 @@ class ViewRecord extends Page
         // resource with no infolist yields an empty container rather than an error, which keeps an
         // index-only resource legal.
         return $this->withHeader([$resource::infolist(Infolist::make()->record($this->getRecord()))]);
+    }
+
+    #[\Override]
+    protected function authorizeAccess(): void
+    {
+        PolicyCheck::authorize('view', $this->getRecord());
     }
 
     /**
