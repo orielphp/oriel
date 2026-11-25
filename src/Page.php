@@ -1968,16 +1968,26 @@ abstract class Page
         return Str::headline($stem === '' ? $name : $stem);
     }
 
+    /** This page's own crumb, as v5's `$breadcrumb`: it renames the crumb, not the trail. */
+    protected static ?string $breadcrumb = null;
+
+    public function getBreadcrumb(): ?string
+    {
+        return static::$breadcrumb;
+    }
+
     /**
      * The trail above this page, v5's shape: urls to labels, outermost first, the last entry the
-     * page itself. An entry under an integer key is drawn without a link. Empty by default; the
-     * four resource pages derive theirs.
+     * page itself. An entry under an integer key is drawn without a link. A plain page's trail is
+     * its own crumb alone, or empty without one, as v5's; the four resource pages derive theirs.
      *
      * @return array<int|string, string>
      */
     public function getBreadcrumbs(): array
     {
-        return [];
+        $breadcrumb = $this->getBreadcrumb();
+
+        return $breadcrumb === null ? [] : [$breadcrumb];
     }
 
     /**

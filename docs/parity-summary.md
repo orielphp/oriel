@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_270 rows: 180 full, 7 partial, 1 missing, 23 rejected, 32 settled, 27 oriel-only._
+_270 rows: 181 full, 6 partial, 1 missing, 23 rejected, 32 settled, 27 oriel-only._
 
 ## How to read the numbers
 
@@ -98,11 +98,11 @@ _17 rows: 11 full, 0 partial, 0 missing, 1 rejected, 1 settled, 4 oriel-only._
 
 ## Pages and panels
 
-_29 rows: 13 full, 3 partial, 0 missing, 6 rejected, 3 settled, 4 oriel-only._
+_29 rows: 14 full, 2 partial, 0 missing, 6 rejected, 3 settled, 4 oriel-only._
 
-**Whole.** The Page primitive with v5's `canAccess()` asked on every endpoint, Resources building List/Create/View/Edit from one class with v5's header and widget hooks (opt in on any Page), RelationManagers with pivot data, the associate family and create, edit and delete factories over `form()`, Oriel's own actions left out where the route's policy would refuse, record navigation, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, and application-owned node and field types. Widget lazy loading and chart chrome is `settled`.
+**Whole.** The Page primitive with v5's `canAccess()` asked on every endpoint, Resources building List/Create/View/Edit from one class with v5's header and widget hooks (opt in on any Page), RelationManagers with pivot data, the associate family and create, edit and delete factories over `form()`, Oriel's own actions left out where the route's policy would refuse, record navigation, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, application-owned node and field types, and breadcrumbs in v5's shape with its `$breadcrumb` rename. Widget lazy loading and chart chrome is `settled`.
 
-**Gap.** Three `partial` rows: RelationManagers, on the whole page for one relation and a parked tail (a replicate route, a manager tab component, `$relatedResource`, preset query tabs and the attach form's table picker), with HasManyThrough refused; nested resources, on the child's index URL from a parent's relation page and `$relatedResource`; and breadcrumbs, on the `$breadcrumb` static. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell draws, with the builder, parent items, clusters and top navigation refused.
+**Gap.** Two `partial` rows: RelationManagers, on the whole page for one relation and a parked tail (a replicate route, a manager tab component, `$relatedResource`, preset query tabs and the attach form's table picker), with HasManyThrough refused; and nested resources, on the child's index URL from a parent's relation page and `$relatedResource`. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell draws, with the builder, parent items, clusters and top navigation refused.
 
 **Refused.** The largest refusal cluster, six rows: the Panel builder, the user menu and plugins, multi tenancy, framework owned authorization, the Blade page escape hatch, and a CSP nonce for scripts Oriel never renders. Each rests on the Panel decision or on the application owning its own wiring.
 

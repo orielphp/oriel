@@ -157,7 +157,32 @@ The resource crumb links to the list. The record crumb appears only when the res
 
 The words "List", "Create", "Edit" and "View" are translated under the `oriel::resources` keys `breadcrumb_list`, `breadcrumb_create`, `breadcrumb_edit` and `breadcrumb_view`.
 
-Any other page sends an empty trail. Override `getBreadcrumbs()` to give it one. Each key is a URL and each value a label, with the page itself last. An entry under a numeric key is drawn without a link.
+To rename one crumb and keep the rest of the trail, set `$breadcrumb`. On a resource it renames the resource crumb, on its own pages and as a parent in a nested trail. On a page class it renames that page's own crumb.
+
+```php app/Resources/ProjectResource.php
+use App\Models\Project;
+use Oriel\Oriel\Resources\Resource;
+
+final class ProjectResource extends Resource
+{
+    protected static ?string $model = Project::class;
+
+    protected static ?string $breadcrumb = 'Work';
+}
+```
+
+```php app/Resources/ProjectResource/ListProjects.php
+use Oriel\Oriel\Resources\Pages\ListRecords;
+
+final class ListProjects extends ListRecords
+{
+    protected static ?string $breadcrumb = 'All projects';
+}
+```
+
+With both, the list's trail reads "Work, All projects".
+
+Any other page sends an empty trail, or its `$breadcrumb` alone when it sets one. Override `getBreadcrumbs()` to give it a longer one. Each key is a URL and each value a label, with the page itself last. An entry under a numeric key is drawn without a link.
 
 ```php app/Pages/BillingPage.php
 use Oriel\Oriel\Page;
@@ -198,10 +223,14 @@ On `Resource` and `Page`:
 
 On `Page`:
 
-- `getBreadcrumbs(): array` The trail, URLs to labels, the page itself last. Empty by default, derived on resource pages.
+- `protected static ?string $breadcrumb` The page's own crumb.
+- `getBreadcrumb(): ?string` The page's own crumb: `$breadcrumb`, else "List", "Create", "Edit" or "View" on a resource page, else `null`.
+- `getBreadcrumbs(): array` The trail, URLs to labels, the page itself last. The page's own crumb alone by default, or empty without one, and derived on resource pages.
 
 On `Resource`:
 
+- `protected static ?string $breadcrumb` The resource crumb.
+- `static getBreadcrumb(): string` The resource crumb: `$breadcrumb`, else the plural model label in title case.
 - `getTitleCasePluralModelLabel(): string` The plural model label in title case, the default label and resource crumb.
 - `getTitleCaseModelLabel(): string` The model label in title case.
 

@@ -579,6 +579,14 @@ abstract class Resource
         return self::titleCase(static::getPluralModelLabel());
     }
 
+    /** v5's rename of the resource crumb, on its own pages and its nested children's. */
+    protected static ?string $breadcrumb = null;
+
+    public static function getBreadcrumb(): string
+    {
+        return static::$breadcrumb ?? static::getTitleCasePluralModelLabel();
+    }
+
     /** What v5 names an ancestor's record crumb when the ancestor has no record title. */
     public static function getTitleCaseModelLabel(): string
     {

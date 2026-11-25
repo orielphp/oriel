@@ -51,7 +51,7 @@ The maintainer answered ADR-0154's S2 on 2026-11-25: a reader `viewAny` refuses 
 
 ### The routes, enumerated from the registration
 
-`Resource::routes()` (`src/Resources/Resource.php:772-797`) registers these for the list page. Each is a route with the `resource` default; `tests/ListPageViewAnyTest.php` pins the list against the route table, so a route added later fails that test until it is placed.
+`Resource::routes()` (`src/Resources/Resource.php:780-805`) registers these for the list page. Each is a route with the `resource` default; `tests/ListPageViewAnyTest.php` pins the list against the route table, so a route added later fails that test until it is placed.
 
 | Method | Uri under the resource prefix | Handler | What it does |
 | --- | --- | --- | --- |

@@ -56,16 +56,23 @@ trait InteractsWithHeader
 
         return [
             ...self::ancestorBreadcrumbs($resource),
-            $resource::routeUrl('index') => $resource::getTitleCasePluralModelLabel(),
+            $resource::routeUrl('index') => $resource::getBreadcrumb(),
             // v5 leaves the page's own record out when the resource has no record title.
             ...($record !== null && $resource::hasRecordTitle() ? self::recordBreadcrumb($resource, $record, $resource::getRecordTitle($record)) : []),
-            $this->chrome('resources.breadcrumb_'.match (true) {
-                $this instanceof ListRecords => 'list',
-                $this instanceof CreateRecord => 'create',
-                $this instanceof EditRecord => 'edit',
-                default => 'view',
-            }),
+            $this->getBreadcrumb(),
         ];
+    }
+
+    /** The page's `$breadcrumb`, else v5's "List", "Create", "Edit" or "View". */
+    #[\Override]
+    public function getBreadcrumb(): string
+    {
+        return static::$breadcrumb ?? $this->chrome('resources.breadcrumb_'.match (true) {
+            $this instanceof ListRecords => 'list',
+            $this instanceof CreateRecord => 'create',
+            $this instanceof EditRecord => 'edit',
+            default => 'view',
+        });
     }
 
     /**
@@ -84,7 +91,7 @@ trait InteractsWithHeader
 
         return [
             ...self::ancestorBreadcrumbs($parentResource),
-            $parentResource::routeUrl('index') => $parentResource::getTitleCasePluralModelLabel(),
+            $parentResource::routeUrl('index') => $parentResource::getBreadcrumb(),
             ...self::recordBreadcrumb($parentResource, $parent, $parentResource::hasRecordTitle() ? $parentResource::getRecordTitle($parent) : $parentResource::getTitleCaseModelLabel()),
         ];
     }

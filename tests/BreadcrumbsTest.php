@@ -165,6 +165,42 @@ class BcNoteResource extends BcProjectResource
     protected static ?string $slug = 'bc-notes';
 }
 
+/** v5's $breadcrumb on the resource renames its crumb, and on a page renames the page's own. */
+class BcRenamedProjectResource extends BcProjectResource
+{
+    protected static ?string $slug = 'bc-renamed';
+
+    protected static ?string $breadcrumb = 'Work';
+
+    public static function getPages(): array
+    {
+        return ['index' => BcRenamedListPage::class, 'edit' => EditRecord::class];
+    }
+}
+
+class BcRenamedListPage extends ListRecords
+{
+    protected static ?string $breadcrumb = 'All projects';
+}
+
+/** Nested under the renamed resource, so its ancestor crumb carries the rename. */
+class BcRenamedTaskResource extends BcTaskResource
+{
+    protected static ?string $parentResource = BcRenamedProjectResource::class;
+
+    protected static ?string $slug = 'bc-renamed-tasks';
+}
+
+class BcCrumbPage extends Page
+{
+    protected static ?string $breadcrumb = 'Settings';
+
+    protected function content(): array
+    {
+        return [Text::make('crumb')];
+    }
+}
+
 class BcPlainPage extends Page
 {
     protected function content(): array
@@ -208,7 +244,10 @@ beforeEach(function (): void {
     BcTaskResource::routes();
     BcUntitledTaskResource::routes();
     BcNoteResource::routes();
+    BcRenamedProjectResource::routes();
+    BcRenamedTaskResource::routes();
     Page::route('bc-plain', BcPlainPage::class);
+    Page::route('bc-crumb', BcCrumbPage::class);
 });
 
 afterEach(function (): void {
@@ -294,4 +333,36 @@ it('translates the page crumbs under the resources chrome keys', function (): vo
     app()->setLocale('fr');
 
     expect(bcTrail($this, '/bc-projects')[1])->toBe(['label' => 'Liste']);
+});
+
+it('renames the resource crumb and the page crumb with $breadcrumb, keeping the rest of the trail', function (): void {
+    expect(bcTrail($this, '/bc-renamed'))->toBe([
+        ['label' => 'Work', 'url' => '/bc-renamed'],
+        ['label' => 'All projects'],
+    ])->and(bcTrail($this, '/bc-renamed/1/edit'))->toBe([
+        ['label' => 'Work', 'url' => '/bc-renamed'],
+        ['label' => 'Apollo', 'url' => '/bc-renamed/1/edit'],
+        ['label' => 'Edit'],
+    ]);
+});
+
+it('renames an ancestor\'s resource crumb with its $breadcrumb', function (): void {
+    expect(bcTrail($this, '/bc-renamed/1/bc-renamed-tasks'))->toBe([
+        ['label' => 'Work', 'url' => '/bc-renamed'],
+        ['label' => 'Apollo', 'url' => '/bc-renamed/1/edit'],
+        ['label' => 'Bc Tasks', 'url' => '/bc-renamed/1/bc-renamed-tasks'],
+        ['label' => 'List'],
+    ]);
+});
+
+it('gives a plain page with $breadcrumb a one crumb trail, as v5 does', function (): void {
+    expect(bcTrail($this, '/bc-crumb'))->toBe([['label' => 'Settings']])
+        ->and(bcTrail($this, '/bc-plain'))->toBe([]);
+});
+
+it('answers getBreadcrumb() under v5\'s names, falling back as v5 does', function (): void {
+    expect(BcRenamedProjectResource::getBreadcrumb())->toBe('Work')
+        ->and(BcProjectResource::getBreadcrumb())->toBe('Bc Projects')
+        ->and(new BcCrumbPage()->getBreadcrumb())->toBe('Settings')
+        ->and(new BcPlainPage()->getBreadcrumb())->toBeNull();
 });
