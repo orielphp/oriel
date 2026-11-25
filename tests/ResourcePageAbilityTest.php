@@ -16,7 +16,9 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Results\OptionResult;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
@@ -160,6 +162,22 @@ class PgTaskResource extends PgProjectResource
     protected static ?string $model = PgTask::class;
 
     protected static ?string $parentResource = PgTitledProjectResource::class;
+}
+
+/** A form select with a search and a create option, served by the resource's options routes. */
+class PgOptionsResource extends PgProjectResource
+{
+    protected static ?string $slug = 'pg-options';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Select::make('owner')
+                ->getSearchResultsUsing(fn (string $search): array => ['1' => 'Ada'])
+                ->createOptionForm([TextInput::make('name')])
+                ->createOptionUsing(fn (array $data): int => 1),
+        ]);
+    }
 }
 
 beforeEach(function (): void {
@@ -389,3 +407,24 @@ it('opens a nested create or edit page on the child\'s own ability, as v5 does, 
     'the create page' => ['/create', 'POST', '', ['name' => 'New']],
     'the edit page' => ['/1/edit', 'PUT', '/1', ['name' => 'Renamed']],
 ]);
+
+/*
+ * A form select's options and create-option routes stand in for the page the form is drawn on,
+ * as v5's select calls are later requests to that page and ask its ability on hydrate.
+ */
+it('asks the create or edit page\'s ability on its form\'s options and create-option routes', function (string $suffix, string $ability) use ($pgCall): void {
+    PgOptionsResource::routes();
+    Route::getRoutes()->refreshNameLookups();
+    Gate::policy(PgProject::class, PgPolicy::class);
+
+    $search = fn () => $pgCall('GET', '/pg-options/options/owner'.$suffix.'?search=A');
+    $create = fn () => $pgCall('POST', '/pg-options/options/owner'.$suffix, ['name' => 'New', OptionResult::TOKEN_KEY => 'tok-abcdef12']);
+
+    $search()->assertOk()->assertJsonFragment(['label' => 'Ada']);
+    $create()->assertRedirect();
+
+    PgPolicy::$refused = [$ability];
+
+    $search()->assertForbidden();
+    $create()->assertForbidden();
+})->with(['the create form' => ['', 'create'], 'the edit form' => ['/1', 'update']]);

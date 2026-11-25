@@ -37,6 +37,9 @@ final class CreateOptionController
         abort_unless(is_string($field) && $field !== '', 404);
 
         $record = is_string($key) ? $resource::resolveRecord($key) : null;
+
+        // A request to the create or edit page the form is drawn on, so it asks that page's ability.
+        $resource::authorizeMutation($record === null ? 'create' : 'update', $record);
         $form = $resource::requestForm()->operation($record !== null ? Operation::Edit : Operation::Create)->record($record);
         $form->applyReactiveContext(ReactiveContext::recordOnly($record, $form->getOperation())->withRecord($record, $resource::getModel()));
 

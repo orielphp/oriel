@@ -405,9 +405,16 @@ abstract class Resource
         $form->operation($resolved !== null ? Operation::Edit : Operation::Create)->record($resolved);
         $form->applyReactiveContext(ReactiveContext::recordOnly($resolved, $form->getOperation())->withRecord($resolved, static::getModel()));
 
+        $formSelect = $form->findAsyncSelect($field);
+
+        // A form select's search is a request to the create or edit page, so it asks that page's ability.
+        if ($formSelect !== null) {
+            static::authorizeMutation($resolved === null ? 'create' : 'update', $resolved);
+        }
+
         $table = static::getTable();
 
-        $select = $form->findAsyncSelect($field) ?? $table->findAsyncSelect($field);
+        $select = $formSelect ?? $table->findAsyncSelect($field);
 
         if ($select !== null) {
             return $select->searchResults($search);
