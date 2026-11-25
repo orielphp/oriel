@@ -414,7 +414,7 @@ it('saves a resource\'s relationship repeater after the record, keeping its rows
     $this->put("/arf-projects/{$ours->id}", ['name' => 'Renamed', 'tasks' => [
         ['title' => 'Beta edited', '__key' => $beta->id],
         ['title' => 'New'],
-    ]])->assertRedirect('/arf-projects')->assertSessionHasNoErrors();
+    ]])->assertRedirect("/arf-projects/{$ours->id}/edit")->assertSessionHasNoErrors();
 
     $stored = arfStoredTasks($ours);
 

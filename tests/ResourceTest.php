@@ -320,7 +320,7 @@ it('404s on a missing record through resolveRecord', function () {
     test()->get('/test-projects/999/edit', ['X-Inertia' => 'true'])->assertNotFound();
 });
 
-it('stores through the FormRequest with the v5 hook order and redirects to edit', function () {
+it('stores through the FormRequest with the v5 hook order and redirects to the view page', function () {
     $response = test()->post('/test-projects', [
         'name' => 'Beta',
         'status' => 'active',
@@ -329,7 +329,7 @@ it('stores through the FormRequest with the v5 hook order and redirects to edit'
 
     $project = ResourceTestProject::query()->firstOrFail();
 
-    $response->assertRedirect("/test-projects/{$project->id}/edit");
+    $response->assertRedirect("/test-projects/{$project->id}");
     $response->assertSessionHas('oriel::notifications');
 
     expect($project->name)->toBe('Beta')
@@ -350,7 +350,7 @@ it('rejects an invalid store through the FormRequest and creates nothing', funct
         ->and(TestProjectResource::$hookLog)->toBe([]);
 });
 
-it('updates through the FormRequest with the v5 hook order and redirects to index', function () {
+it('updates through the FormRequest with the v5 hook order and stays on the edit page', function () {
     $project = ResourceTestProject::create(['name' => 'Alpha', 'status' => 'active']);
 
     $response = test()->put("/test-projects/{$project->id}", [
@@ -358,7 +358,7 @@ it('updates through the FormRequest with the v5 hook order and redirects to inde
         'status' => 'done',
     ]);
 
-    $response->assertRedirect('/test-projects');
+    $response->assertRedirect("/test-projects/{$project->id}/edit");
     $response->assertSessionHas('oriel::notifications');
 
     expect($project->refresh()->name)->toBe('Alpha Prime')

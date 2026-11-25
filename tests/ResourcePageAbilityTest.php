@@ -96,9 +96,10 @@ class PgPolicy
         return $this->answer('view', $record);
     }
 
+    /** Refuses a record named Locked, so a save can take away the reader's update. */
     public function update(?object $user, Model $record): bool
     {
-        return $this->answer('update', $record);
+        return $this->answer('update', $record) && $record->getAttribute('name') !== 'Locked';
     }
 
     private function answer(string $ability, ?Model $record = null): bool
@@ -164,6 +165,17 @@ class PgTaskResource extends PgProjectResource
     protected static ?string $parentResource = PgTitledProjectResource::class;
 }
 
+/** Declares no view page. */
+class PgNoViewResource extends PgProjectResource
+{
+    protected static ?string $slug = 'pg-noview';
+
+    public static function getPages(): array
+    {
+        return array_diff_key(parent::getPages(), ['view' => true]);
+    }
+}
+
 /** A form select with a search and a create option, served by the resource's options routes. */
 class PgOptionsResource extends PgProjectResource
 {
@@ -201,6 +213,7 @@ beforeEach(function (): void {
     PgProjectResource::routes();
     PgTitledProjectResource::routes();
     PgTaskResource::routes();
+    PgNoViewResource::routes();
     OrielSearch::routes();
     Route::getRoutes()->refreshNameLookups();
     config()->set('oriel.search.resources', [PgTitledProjectResource::class]);
@@ -367,15 +380,41 @@ it('links a global search result by the reader\'s abilities on it', function (ar
     'may neither' => [['view', 'update'], null],
 ]);
 
-it('redirects after create to a page the reader may open, else the list', function (array $refused, string $url) use ($pgCall): void {
+/*
+ * v5's redirects (CreateRecord::getRedirectUrl() and EditRecord::getRedirectUrl()): after create,
+ * the view page, else the edit page, else the list; after a save, the edit page while the reader
+ * may still update the record, else the view page, else the list.
+ */
+it('redirects after create to the view page, else the edit page, else the list', function (string $uri, array $refused, string $url) use ($pgCall): void {
     Gate::policy(PgProject::class, PgPolicy::class);
+    Gate::policy(PgTask::class, PgPolicy::class);
     PgPolicy::$refused = $refused;
 
-    $pgCall('POST', '/pg-projects', ['name' => 'New'])->assertRedirect($url);
+    $pgCall('POST', $uri, ['name' => 'New'])->assertRedirect($url);
 })->with([
-    'may update' => [[], '/pg-projects/3/edit'],
-    'may view only' => [['update'], '/pg-projects/3'],
-    'may neither' => [['view', 'update'], '/pg-projects'],
+    'may view' => ['/pg-projects', [], '/pg-projects/3'],
+    'may update only' => ['/pg-projects', ['view'], '/pg-projects/3/edit'],
+    'may neither' => ['/pg-projects', ['view', 'update'], '/pg-projects'],
+    'no view page, may update' => ['/pg-noview', [], '/pg-noview/3/edit'],
+    'no view page, may not update' => ['/pg-noview', ['update'], '/pg-noview'],
+    'nested, may view' => ['/pg-titled/1/pg-tasks', [], '/pg-titled/1/pg-tasks/2'],
+    'nested, may update only' => ['/pg-titled/1/pg-tasks', ['view'], '/pg-titled/1/pg-tasks/2/edit'],
+]);
+
+it('stays on the edit page after a save while the reader may still update, else the view page, else the list', function (string $uri, string $name, array $refused, string $url) use ($pgCall): void {
+    Gate::policy(PgProject::class, PgPolicy::class);
+    Gate::policy(PgTask::class, PgPolicy::class);
+    PgPolicy::$refused = $refused;
+
+    $pgCall('PUT', $uri, ['name' => $name])->assertRedirect($url)->assertSessionHas('oriel::notifications');
+})->with([
+    'may still update' => ['/pg-projects/1', 'Renamed', [], '/pg-projects/1/edit'],
+    'may view only after the save' => ['/pg-projects/1', 'Locked', [], '/pg-projects/1'],
+    'may neither after the save' => ['/pg-projects/1', 'Locked', ['view'], '/pg-projects'],
+    'no view page, may still update' => ['/pg-noview/1', 'Renamed', [], '/pg-noview/1/edit'],
+    'no view page, may not update' => ['/pg-noview/1', 'Locked', [], '/pg-noview'],
+    'nested, may still update' => ['/pg-titled/1/pg-tasks/1', 'Renamed', [], '/pg-titled/1/pg-tasks/1/edit'],
+    'nested, may view only after the save' => ['/pg-titled/1/pg-tasks/1', 'Locked', [], '/pg-titled/1/pg-tasks/1'],
 ]);
 
 it('links an ancestor\'s record crumb only to a page its own write check opens', function () use ($pgCall): void {

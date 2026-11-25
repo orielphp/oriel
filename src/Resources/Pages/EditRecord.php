@@ -25,8 +25,9 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * 404s like implicit binding). The authored form() arrives pre-configured with the update action,
  * the put method and a "Save changes" submit label, then fill() maps the record's
  * attributesToArray() (through mutateFormDataBeforeFill) onto the fields by name. update() mirrors
- * store() with the save-side hooks and redirects to the index with "Saved"; destroy() deletes and
- * redirects with "Deleted".
+ * store() with the save-side hooks, flashes "Saved" and redirects as v5 does: back to the edit page
+ * while the reader may still update the record, else its view page, else the list. destroy()
+ * deletes and redirects to the list with "Deleted".
  */
 class EditRecord extends Page
 {
@@ -96,10 +97,12 @@ class EditRecord extends Page
         // later refusal.
         $form->validateRelationshipClaims($record, $data);
 
-        $record->getConnection()->transaction(static function () use ($resource, $form, $record, $data): void {
+        $record = $record->getConnection()->transaction(static function () use ($resource, $form, $record, $data): Model {
             $record = $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($form->withoutRelationships($data)));
 
             $form->saveRelationships($record, $data);
+
+            return $record;
         });
 
         Notification::make()
@@ -107,7 +110,7 @@ class EditRecord extends Page
             ->success()
             ->send();
 
-        return redirect()->to($this->getRedirectUrl($resource));
+        return redirect()->to($this->getRedirectUrl($resource, $record));
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -199,10 +202,14 @@ class EditRecord extends Page
     }
 
     /**
+     * Asked after the save, so a save that takes away the reader's update leaves the edit page.
+     *
      * @param  class-string<resource>  $resource
      */
-    protected function getRedirectUrl(string $resource): string
+    protected function getRedirectUrl(string $resource, Model $record): string
     {
-        return $resource::getUrl('index');
+        return $resource::canWrite('update', $record)
+            ? $resource::getUrl('edit', ['record' => $record])
+            : $resource::getRecordPageUrl($record) ?? $resource::getUrl('index');
     }
 }

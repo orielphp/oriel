@@ -22,8 +22,9 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * app's $storeRequest through the container, which runs authorization and validation as
  * controller-method injection does, so a failure takes Laravel's ordinary redirect back with the
  * error bag. The Resource's hooks run around the validated data; success flashes the "Created"
- * notification and redirects to the new record's edit page, or to a page the reader may open when
- * they may not update it. Override getRedirectUrl() on a subclassed page to change that.
+ * notification and redirects as v5 does: to the new record's view page when the reader may view it,
+ * else its edit page when they may update it, else the list. Override getRedirectUrl() on a
+ * subclassed page to change that.
  */
 class CreateRecord extends Page
 {
@@ -108,17 +109,10 @@ class CreateRecord extends Page
     }
 
     /**
-     * The edit page when the reader may update the record, else v5's choice of a page they may
-     * open, else the list.
-     *
      * @param  class-string<resource>  $resource
      */
     protected function getRedirectUrl(string $resource, Model $record): string
     {
-        if ($resource::hasPage('edit') && $resource::canWrite('update', $record)) {
-            return $resource::getUrl('edit', ['record' => $record]);
-        }
-
         return $resource::getRecordPageUrl($record) ?? $resource::getUrl('index');
     }
 }
