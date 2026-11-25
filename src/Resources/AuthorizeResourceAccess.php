@@ -20,7 +20,7 @@ final class AuthorizeResourceAccess
      */
     public function handle(Request $request, Closure $next): Response
     {
-        /** @var class-string<resource> $resource */
+        /** @var class-string<\Oriel\Oriel\Resources\Resource> $resource */
         $resource = $request->route('resource');
 
         $resource::enterParentBoundary();
