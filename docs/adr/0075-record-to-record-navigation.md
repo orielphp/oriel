@@ -1,7 +1,7 @@
 # ADR-0075: Record-to-record navigation inside a filtered set
 
 Date: 2026-09-04
-Status: accepted
+Status: withdrawn 2026-11-25 (see the amendment at the end)
 
 The eighth election's bundle 1, and the consumer audit's next-and-previous need (`docs/consumer-trial.md`, "From the audit"). A reader who opened one record from a filtered, sorted list moves to the record beside it **in that list**. One node, two public resolution members, one opt-in table lever, and no protocol bytes.
 
@@ -133,3 +133,15 @@ ADR-0022 D1/D2 (the ride-along and the resolution family this extends with its o
 ## Amended by ADR-0145 (2026-10-19)
 
 `recordNavigation()` is available on record pages, and `RecordNavigation::record()` takes a model, an int or a string.
+
+## Amendment: withdrawn (2026-11-25)
+
+The maintainer withdrew the feature on 2026-11-25, in his words: "If filament doesn't have it, we don't need it either. Just remove those links. I don't think they will be useful anyway", and then "remove it it is then". The scope he confirmed is the whole feature: the `RecordNavigation` node with its Previous and Next links and position readout, the record pages' `recordNavigation()`, the table's `orderedKeys()`, `recordNeighbours()` and `recordUrlCarriesState()`, the renderer's `OrielRecordNavigation`, and the playground's demo and tests. Filament v5 has no counterpart, as the section above already verified: its record pages resolve one model by key with no query, filter or order context.
+
+It must be easy to bring back, so each repository removed it in one commit that contains nothing but the removal:
+
+- core: `4d1f9782` (Remove record to record navigation (ADR-0075 withdrawn))
+- renderer: `7cdfead` (the same subject)
+- playground: recorded here when its removal commit lands.
+
+Reverting those commits restores the feature. This record stays, and the sentences elsewhere that this removal marked as withdrawn point here. A restore also sets this record's status back to accepted, restores its row in the release notes, and adds an amendment saying why.

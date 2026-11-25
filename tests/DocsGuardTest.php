@@ -93,7 +93,7 @@ it('cites only commits the current history holds, or a listed commit of another 
             '0362538', '0f04a24', '14b5da2', '17b93f8', '1e4c3c3', '29617ae', '2e366c6', '32e2bd4',
             '45e398c', '4683806', '472b7e4', '47723c4', '49383bb', '4bdcb1d', '4d4decb', '4f7b3f3',
             '560ec4f', '5914fbd', '5b14984', '5c5e647', '60b163e', '63db248', '645f6ed', '674f08f',
-            '675f81f', '6781749', '6e2307d', '783c613', '7ba2b6c', '7fe5333', '80cee58', '825b69d',
+            '675f81f', '6781749', '6e2307d', '783c613', '7ba2b6c', '7cdfead', '7fe5333', '80cee58', '825b69d',
             '82b5e0d', '8e1c48a', '94d5f1a', '950a9fa', '9ea6d02', '9f134e0', 'a54e6fd', 'a56aa2c',
             'a9fc900', 'ab7facd', 'ae2c5ad', 'b37ed73', 'b756b8d', 'bc2c6c2', 'c16c67c', 'c34a1d1',
             'ccdd9b3', 'd249de9', 'd33877f', 'd4c1430', 'd6e539b', 'db3a243', 'dcc8952', 'e1741bb',
