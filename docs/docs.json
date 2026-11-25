@@ -175,7 +175,8 @@
                 "pages": [
                     "pages/overview",
                     "pages/regions",
-                    "pages/navigation"
+                    "pages/navigation",
+                    "pages/shell"
                 ]
             },
             {

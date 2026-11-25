@@ -3,7 +3,7 @@ title: "Navigation and breadcrumbs"
 description: "List resources and pages in the application shell's sidebar with Filament's navigation statics, order and group them, add badges, and derive a breadcrumb trail for every page."
 ---
 
-Oriel's application shell, `OrielShell` in `@orielphp/vue3`, draws a sidebar of your resources and pages and a breadcrumb trail above each page. The server sends both as plain data: the navigation as one shared Inertia prop, the trail as a prop of each page. Nothing is drawn by PHP, so you can replace the shell with your own layout and keep the data.
+Oriel's [application shell](/pages/shell), `OrielShell` in `@orielphp/vue3`, draws a sidebar of your resources and pages and a breadcrumb trail above each page. The server sends both as plain data: the navigation as one shared Inertia prop, the trail as a prop of each page. Nothing is drawn by PHP, so you can replace the shell with your own layout and keep the data.
 
 ## Sharing the navigation
 
@@ -65,7 +65,7 @@ final class ProjectResource extends Resource
 }
 ```
 
-`$navigationIcon` names an icon in the renderer's icon registry, so register any Lucide icon you name there. An item with no icon shows the first letter of its label when the sidebar is collapsed.
+`$navigationIcon` names an icon in the renderer's icon registry, so register any Lucide icon you name there. An item with no icon, or an icon the registry does not know, shows the first letter of its label when the sidebar is collapsed.
 
 ## Listing a page
 
@@ -110,7 +110,7 @@ Items with no `$navigationGroup` come first, in one list with no heading. The gr
 
 ## Adding a badge
 
-Return a string from `getNavigationBadge()` to draw a badge on the item, and a colour from `getNavigationBadgeColor()` to tint it. The colour is one of `danger`, `gray`, `info`, `primary`, `success` and `warning`; any other throws. With no colour the badge is neutral.
+Return a string from `getNavigationBadge()` to draw a badge on the item, and a colour from `getNavigationBadgeColor()` to tint it. The colour is one of `danger`, `gray`, `info`, `primary`, `success` and `warning`; any other throws. With no colour, or `gray`, the badge is neutral. A blank string draws no badge in the shell.
 
 ```php app/Resources/OrderResource.php
 use App\Models\Order;
@@ -136,7 +136,7 @@ final class OrderResource extends Resource
 
 `getNavigationBadge()` runs on every full page visit, usually as one count query. Cache an expensive count yourself. The colour and the tooltip are only asked for when there is a badge. The item's accessible name includes the badge, so it reads "Orders, 4".
 
-Set `$navigationBadgeTooltip`, or override `getNavigationBadgeTooltip()`, to explain the number. The shell shows it as the badge's tooltip. It is plain text: unlike Filament, it takes no HTML.
+Set `$navigationBadgeTooltip`, or override `getNavigationBadgeTooltip()`, to explain the number. The shell shows it when the pointer rests on the badge, and screen readers hear it as the item's description, also in the collapsed sidebar, where the badge is hidden. It is plain text: unlike Filament, it takes no HTML.
 
 ## Hiding an item
 
@@ -160,7 +160,7 @@ The navigation asks the same checks the pages ask, `viewAny` for a resource and 
 
 ## Showing breadcrumbs
 
-Every page sends its trail as the `orielBreadcrumbs` prop, which the shell draws above the page. A resource page derives it:
+Every page sends its trail as the `orielBreadcrumbs` prop, which the shell draws in its header above the page. On a phone the header shows the page's title instead. A resource page derives it:
 
 | Page | Trail |
 | --- | --- |

@@ -96,6 +96,8 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 - [Attaching and associating](resources/relation-managers/attaching.mdx)
 - [Pages](pages/overview.mdx)
 - [Regions](pages/regions.mdx)
+- [Navigation and breadcrumbs](pages/navigation.mdx)
+- [Application shell](pages/shell.mdx)
 - [Stats](widgets/stats.mdx)
 - [Charts](widgets/charts.mdx)
 - [Dashboards](widgets/dashboards.mdx)

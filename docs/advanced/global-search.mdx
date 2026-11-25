@@ -125,7 +125,7 @@ Register the route from a routes file, not from a service provider's `boot()`. O
 
 ## Mounting the search field
 
-The search field is the `OrielGlobalSearch` component from `@orielphp/vue3`. Mount it once in your persistent layout rather than on a page, so the field stays put as readers navigate. The `url` prop is required and names the endpoint you registered:
+The search field is the `OrielGlobalSearch` component from `@orielphp/vue3`. The [application shell](/pages/shell#adding-search) draws it in its sidebar when you pass `search-url`. Otherwise, mount it once in your persistent layout rather than on a page, so the field stays put as readers navigate. The `url` prop is required and names the endpoint you registered:
 
 ```vue
 <script setup lang="ts">
@@ -152,11 +152,14 @@ The field searches 500 milliseconds after the reader stops typing. A blank term 
 | `debounceMs` | `500` | How long a term settles before a request leaves. |
 | `emptyMessage` | `No search results found.` | Shown when a term matched nothing. |
 | `loadingMessage` | `Searching…` | Shown, and announced, while a request is in flight. |
+| `resultsMinWidth` | none | The results panel's minimum width, any CSS length such as `24rem`. Without it the panel is as wide as the field. |
 | `class` | none | Classes added to the wrapper. |
+
+The component exposes `focus()`, which focuses the field and opens its results. Call it through a template ref, for example from a button of your own.
 
 ## Adding a keyboard shortcut
 
-No shortcut is bound by default. Pass `keyBindings` to focus the field and open the results when a reader presses one. A binding is the modifiers followed by a key, joined with `+`, using `meta`, `ctrl`, `alt` and `shift`, or `mod`, which is Command on a Mac and Control elsewhere. `command`, `control` and `option` are aliases. Pass two bindings to name each keyboard yourself:
+On its own the field binds no shortcut; the application shell binds Cmd or Ctrl plus K for it. Pass `keyBindings` to focus the field and open the results when a reader presses one. The shortcut works from inside other fields too, except a field that already uses the chord for itself, such as the markdown editor, which inserts a link on Cmd or Ctrl plus K. A binding is the modifiers followed by a key, joined with `+`, using `meta`, `ctrl`, `alt` and `shift`, or `mod`, which is Command on a Mac and Control elsewhere. `command`, `control` and `option` are aliases. Pass two bindings to name each keyboard yourself:
 
 ```vue
 <OrielGlobalSearch

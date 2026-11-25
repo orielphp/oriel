@@ -208,7 +208,7 @@ The manager follows the same chain: a wrong parent is a 404 and a refused one a 
 - A nested resource has no import routes. An importer writes rows with no parent to scope them, so it could update another parent's child. Export is a read and still works.
 - A form field or relation container that saves through the inverse relationship, or another relationship on the same foreign key, throws when the form is built. Leave the parent out of a nested form, because the route names it.
 - A nested resource is left out of global search.
-- Navigation items and breadcrumbs are not drawn. Build links to the nested pages with `getUrl()`.
+- A nested resource is left out of the [navigation](/pages/navigation), since its list needs a parent record. Build links to the nested pages with `getUrl()`. Its pages do send a [breadcrumb trail](/pages/navigation#showing-breadcrumbs), which starts with each parent.
 
 ## Reference
 

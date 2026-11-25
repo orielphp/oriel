@@ -12,6 +12,7 @@ Oriel lets you build a Laravel app's interface in PHP. You describe a page with 
 - Inertia 3 with the Vue 3 adapter
 - Vue 3.5 or newer
 - Tailwind CSS 4 with the shadcn token set
+- Node 22 or newer to build your assets (an older Node prints an engine warning for one of the renderer's dependencies)
 
 <Note>
 If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/inertia.php` and use `@inertiajs/vue3` 3.8.0 or newer, which keeps those keys whole. Without the option, the browser rounds those keys to a neighbouring number.
@@ -93,6 +94,8 @@ const { resolvedAppearance } = useAppearance();
 ```
 
 `useAppearance` is the Laravel starter kit's light and dark helper. Any source works, as long as `theme` receives `light`, `dark` or `system`.
+
+To start from a sidebar, breadcrumbs and global search instead, use the [application shell](/pages/shell) as your layout. It mounts both components itself.
 </Step>
 <Step title="Add the page component">
 Every Oriel page renders the same Inertia component. Create it once:

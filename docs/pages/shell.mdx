@@ -1,0 +1,258 @@
+---
+title: "Application shell"
+description: "Mount OrielShell as your persistent layout for a collapsible sidebar of your resources and pages, breadcrumbs, global search, a theme toggle and slots for your user menu and bell."
+---
+
+`OrielShell` from `@orielphp/vue3` is a ready made layout for your Oriel pages: a sidebar listing your resources and pages, a header with the breadcrumb trail, global search, and the modal host and toaster mounted once. You mount it as your persistent layout and put the page in its default slot.
+
+```vue resources/js/layouts/OrielLayout.vue
+<script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
+import { OrielShell } from '@orielphp/vue3';
+import { useAppearance } from '@/composables/useAppearance';
+
+const page = usePage();
+const { appearance, updateAppearance } = useAppearance();
+</script>
+
+<template>
+    <OrielShell
+        brand-name="Acme"
+        search-url="/oriel/search"
+        :default-open="page.props.sidebarOpen"
+        :appearance="appearance"
+        @update:appearance="updateAppearance"
+    >
+        <slot />
+    </OrielShell>
+</template>
+```
+
+On a wide screen the sidebar collapses to a rail of icons, and on a phone it opens as a sheet from the header. Every string, colour and region can be changed, and you can replace the chrome entirely while keeping the data.
+
+## Mounting the shell as your layout
+
+Give the layout to every Oriel page where your Inertia app resolves layouts, as [getting started](/introduction/getting-started) does for a plain layout:
+
+```ts resources/js/app.ts
+createInertiaApp({
+    layout: (name) => (name === 'OrielPage' ? OrielLayout : null),
+    // ...
+});
+```
+
+The layout is persistent, so the sidebar keeps its state as readers move between pages.
+
+## Sharing the navigation
+
+The sidebar draws the `orielNavigation` prop, which you add to your Inertia middleware's shared props. The [navigation page](/pages/navigation) covers which resources and pages are listed, their order, groups and badges.
+
+```php app/Http/Middleware/HandleInertiaRequests.php
+use Illuminate\Http\Request;
+use Oriel\Oriel\Navigation\OrielNavigation;
+
+public function share(Request $request): array
+{
+    return [
+        ...parent::share($request),
+        'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ...OrielNavigation::share(),
+    ];
+}
+```
+
+The breadcrumb trail needs no setup: every Oriel page sends its own.
+
+The item whose path matches the current URL, or is the longest prefix of it at a `/`, is marked as the current page, so a resource's item stays current on its create, edit and view pages. The query string and hash are ignored, and an item at `/` matches only itself.
+
+## Keeping the sidebar's state
+
+When a reader collapses or expands the sidebar, the shell stores the choice in a cookie named `sidebar_state` for seven days, at the root path. Without `default-open`, the shell reads that cookie in the browser when your app loads, which is right for an app rendered in the browser.
+
+With server side rendering the server cannot read `document.cookie`, so a collapsed sidebar would flash open until the page hydrates. Read the cookie on the server instead, as the `sidebarOpen` line above does, and pass it to `default-open`. The cookie is written by the browser and is not encrypted, so exclude it from Laravel's cookie encryption in `bootstrap/app.php` with `$middleware->encryptCookies(except: ['sidebar_state'])`.
+
+With server side rendering the server also cannot tell a phone from a desktop, so it renders the desktop layout and a phone switches to its own layout once the page hydrates.
+
+To control the state yourself, bind `v-model:open`.
+
+## Adding search
+
+Pass `search-url`, the endpoint you registered with [`OrielSearch::routes()`](/advanced/global-search#registering-the-endpoint), to draw the global search field at the top of the sidebar. Without it the shell draws no search. In the rail the field becomes a button, and on a phone the header has a search button; both open the sidebar and focus the field.
+
+The `search` prop passes `label`, `placeholder`, `debounceMs`, `keyBindings` and `keyBindingSuffix` to the field. Its results open at least 24rem wide, wider than the sidebar.
+
+```vue
+<OrielShell
+    search-url="/oriel/search"
+    :search="{ placeholder: 'Find anything…', keyBindings: ['mod+k'] }"
+>
+    <slot />
+</OrielShell>
+```
+
+## Using the keyboard
+
+Cmd or Ctrl plus B collapses and expands the sidebar. While focus is in a field (an input, a textarea, a select, or anything editable such as the rich editor and the markdown editor), the chord belongs to the field, usually as bold, and the sidebar stays as it is.
+
+Cmd or Ctrl plus K focuses the search field from anywhere, including from inside a field, and opens the collapsed sidebar or the phone sheet first. A field that already uses the chord keeps it: in the markdown editor it inserts a link. Pass your own `keyBindings` in `search` to use other chords, or `[]` to claim none. The hint at the end of the field shows the first binding; set `keyBindingSuffix` to `false` in `search` to hide it.
+
+## Adding a theme toggle
+
+Bind `v-model:appearance` to draw a light and dark toggle in the header. It takes `light`, `dark` or `system`, resolves `system` through the reader's color scheme, and switches to the other mode, so it emits only `light` or `dark`. Saving the choice and setting the `dark` class are your app's job, as the starter kit's `useAppearance` does. Without the binding the shell draws no toggle.
+
+## Filling the slots
+
+The shell draws no user menu and no notification bell, because both depend on your app's routes and data. Each has a slot:
+
+```vue
+<OrielShell brand-name="Acme" search-url="/oriel/search">
+    <template #user="{ collapsed }">
+        <UserMenu :compact="collapsed" />
+    </template>
+
+    <template #bell>
+        <NotificationsLink />
+    </template>
+
+    <slot />
+</OrielShell>
+```
+
+- `user` sits at the bottom of the sidebar. It receives `collapsed`, true in the rail, and `isMobile`, true in the phone sheet. The sidebar draws no footer when the slot is empty.
+- `bell` sits at the end of the header, before the theme toggle. [Database notifications](/notifications/database#showing-an-unread-badge) shows how to share an unread count for it.
+- `brand` replaces the contents of the brand row, which links to `home-url` (`/` by default). Without `brand-name` or this slot there is no brand row.
+- `search` replaces the search field. The shell then draws no rail or phone search button and listens for no search chord.
+- `breadcrumbs` replaces the trail in the header and receives `breadcrumbs`, the page's trail. On a phone the header shows the page's title instead.
+- `header` replaces the whole header row, the sidebar trigger included.
+
+## Adding your own items
+
+The sidebar lists what the server sends. To add a page, declare a navigation static on it or name it in the `navigation.pages` config list, as the [navigation page](/pages/navigation#listing-a-page) describes.
+
+To draw a list of your own, pass `navigation`, in the shape the prop carries. The shell then marks the current item against your list.
+
+```vue
+<script setup lang="ts">
+import { OrielShell, useOrielNavigation, type OrielNavigationGroup } from '@orielphp/vue3';
+import { computed } from 'vue';
+
+const { groups } = useOrielNavigation();
+
+const navigation = computed<OrielNavigationGroup[]>(() => [
+    ...groups.value,
+    { label: 'Help', items: [{ label: 'Support', url: '/support', icon: 'life-buoy' }] },
+]);
+</script>
+
+<template>
+    <OrielShell :navigation="navigation">
+        <slot />
+    </OrielShell>
+</template>
+```
+
+An icon is a name in the renderer's icon registry, so register any Lucide icon you name. Pass `breadcrumbs` the same way to replace the page's trail.
+
+## Mounting the modal host and toaster
+
+The shell mounts `OrielModalHost` and `OrielToaster` once, after the page, and passes the toaster its resolved theme, or `system` without an `appearance` binding. The `toaster` prop passes `alignment` and `verticalAlignment` to it.
+
+If your layout already mounts either component, set `:mount-hosts="false"`. Otherwise both are mounted twice, and every toast and modal shows twice.
+
+## Translating the labels
+
+The shell's own accessible names and chrome strings are English by default. Pass `labels` to replace any of them:
+
+```vue
+<OrielShell :labels="{ main: 'Principal', toggleSidebar: 'Afficher la barre latérale', search: 'Rechercher' }">
+    <slot />
+</OrielShell>
+```
+
+| Key | Default | Where |
+| --- | --- | --- |
+| `main` | Main | The sidebar's navigation landmark. |
+| `breadcrumb` | Breadcrumb | The breadcrumb landmark. |
+| `skipToContent` | Skip to content | The skip link, the first thing a keyboard reaches. |
+| `switchToDark` | Switch to dark theme | The theme toggle in light mode. |
+| `switchToLight` | Switch to light theme | The theme toggle in dark mode. |
+| `closeSidebar` | Close sidebar | The close button in the phone sheet. |
+| `toggleSidebar` | Toggle Sidebar | The sidebar trigger in the header. |
+| `search` | Search | The rail and phone search buttons. |
+
+The search field's own label and placeholder are set through `search`.
+
+## Styling the shell
+
+The default look is inset: the window takes the sidebar colour and the page sits in a raised panel. Set `variant="sidebar"` for a bordered sidebar beside a full height page.
+
+The shell draws with shadcn's tokens: `--sidebar`, `--sidebar-foreground`, `--sidebar-accent`, `--sidebar-accent-foreground`, `--sidebar-border` and `--sidebar-ring`, plus `--background`, `--foreground`, `--muted-foreground`, `--border`, `--primary`, `--primary-foreground` and `--radius`. A coloured badge also reads the `--primary`, `--destructive`, `--success`, `--warning` and `--info` tokens. `oriel.css` ships shadcn's default values for the sidebar tokens in light and dark, so an app with no sidebar theme still draws the shell, and an app that defines them wins.
+
+Attributes and classes you put on `OrielShell` land on the element that wraps the sidebar and the page. The sidebar is 16rem wide, 3rem in the rail, and the phone layout applies below 768px.
+
+## Drawing your own chrome
+
+`useOrielNavigation()` gives the shell's data without its chrome, so you can build your own layout from the same props:
+
+```vue
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import { useOrielNavigation } from '@orielphp/vue3';
+
+const { groups, isActive } = useOrielNavigation();
+</script>
+
+<template>
+    <nav aria-label="Main">
+        <template v-for="group in groups" :key="group.label ?? ''">
+            <h2 v-if="group.label">{{ group.label }}</h2>
+            <Link
+                v-for="item in group.items"
+                :key="item.url"
+                :href="item.url"
+                :aria-current="isActive(item.url) ? 'page' : undefined"
+            >
+                {{ item.label }}
+            </Link>
+        </template>
+    </nav>
+</template>
+```
+
+It returns `groups` (in order, the ungrouped items first), `activeUrl` (the current item's URL, or `null`), `isActive(url)` and `breadcrumbs` (the page's trail, or an empty list). It reads the page props, so it works outside the shell. Your layout then mounts `OrielModalHost` and `OrielToaster` itself.
+
+## Limitations
+
+- Right to left is not supported. The sidebar is drawn on the left whatever the page's direction.
+- The phone sheet is three quarters of the screen wide, at most 24rem.
+- The sidebar widths are in rem, so they scale with an app whose root font size is not 16px.
+- While focus is in a field, your own window listener for Cmd or Ctrl plus B never hears the chord, and in a plain input the browser's own shortcut for it runs.
+- On a phone the sidebar trigger does not name the sheet it opens with `aria-controls`.
+- Groups cannot be collapsed.
+
+## Reference
+
+Props:
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `variant` | `inset` | `inset`, or `sidebar` for a bordered sidebar. |
+| `brandName` | none | The name in the brand row, and its first letter in the tile. |
+| `brandSubtitle` | none | A line under the brand name. |
+| `homeUrl` | `/` | Where the brand row links. |
+| `searchUrl` | none | The global search endpoint. Without it there is no search. |
+| `search` | `{}` | Passed to the search field: `label`, `placeholder`, `debounceMs`, `keyBindings` (`['meta+k', 'ctrl+k']` by default, `[]` for none) and `keyBindingSuffix` (`true` by default). |
+| `appearance` | none | `light`, `dark` or `system`, with `v-model:appearance`. Without it there is no theme toggle. |
+| `defaultOpen` | the cookie | Whether the sidebar starts expanded. Unset, the shell reads `sidebar_state` in the browser. |
+| `open` | none | The sidebar's state, with `v-model:open`. |
+| `navigation` | the `orielNavigation` prop | The groups the sidebar draws. |
+| `breadcrumbs` | the `orielBreadcrumbs` prop | The trail the header draws. |
+| `mountHosts` | `true` | Mount `OrielModalHost` and `OrielToaster`. |
+| `toaster` | `{}` | Passed to the toaster: `alignment` and `verticalAlignment`. |
+| `labels` | English | The shell's own strings, by key. |
+
+Events: `update:appearance` with `light` or `dark`, and `update:open` with a boolean.
+
+Slots: `default` (the page), `brand`, `search`, `user` (`collapsed`, `isMobile`), `header`, `breadcrumbs` (`breadcrumbs`) and `bell`.
+
+Types: `OrielShellLabels`, `OrielShellSearch`, `OrielNavigation`, `OrielNavigationGroup`, `OrielNavigationItem` and `OrielBreadcrumb`, all exported from `@orielphp/vue3`.
