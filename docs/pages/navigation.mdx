@@ -57,7 +57,7 @@ final class ProjectResource extends Resource
 
 ## Listing a page
 
-A page is listed once it declares any of `$navigationLabel`, `$navigationIcon`, `$navigationGroup` or `$navigationSort`. Oriel finds it by scanning your routes for a `GET` route with no required parameter whose controller is the page, so a page bound with `Page::route()` and one bound with `Route::get()` are both found. The item links to that route's path.
+A page is listed once it declares any of `$navigationLabel`, `$navigationIcon`, `$navigationGroup` or `$navigationSort`. Oriel finds it by scanning your routes for a `GET` route with no required parameter whose controller is the page, so a page bound with `Page::route()` and one bound with `Route::get()` are both found. The item links to that route's path, without an optional parameter.
 
 ```php app/Pages/SettingsPage.php
 use Oriel\Oriel\Page;

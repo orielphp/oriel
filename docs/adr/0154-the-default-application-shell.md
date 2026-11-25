@@ -428,4 +428,11 @@ Three choices the body left open, made here and named so a reader can overturn t
 
 What stays for later stages: the drawing (stage 2) and the playground (stage 3). Every document written in stage 1 is worded for the finished build. Its sentences about the shell's chrome (the sidebar, the rail's letter fallback, a badge in the accessible name, the `bell` and `user` slots, `useOrielNavigation()`) become true in stage 2.
 
+Repaired after the stage 1 audit (2026-11-25):
+
+- The route scan is memoised for the process, as `SearchRegistry` memoises its discovery (the Discovery cost line's "per request" was wrong about that registry). Which scanned pages opt in, and the explicit list, are read on every payload, so a navigation getter that answers per request is honoured.
+- A page whose route has only an optional parameter is listed at its path without the placeholder, not at the raw uri.
+- Tests pin the discovery rules that had none: a resource page, and a page a resource binds with its `resource` default, are never listed as pages; only a route to `__invoke` binds a page; the first of two GET routes wins. The trail is tested two levels deep, and a nested list answers its parent's 404 before its own `viewAny`.
+- The `parity-reexamination.md` narrative of the manifest not shell test, missed by the move list, now says the third part is retired.
+
 S1 to S4 stay open. S2 shapes the list page's other endpoints, which stage 1 leaves unasked (ADR-0155's amendment). S3 keeps the new Breadcrumbs parity row `partial`, mapped as a DECIDE row in the gap read. S4 is unchanged: the navigation row reads `settled` with the badge tooltip filed, as Q4 and Q11 answered.
