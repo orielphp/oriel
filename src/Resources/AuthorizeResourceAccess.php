@@ -9,9 +9,10 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The one gate on every route `Resource::routes()` registers for the list page: the model's
- * `viewAny`, asked after the parent boundary, as v5's `authorizeResourceAccess()` asks it on mount
- * and on every later request to the page (ADR-0155).
+ * The one gate on every route `Resource::routes()` and a relation manager's `routes()` register for
+ * a resource: the resource model's `viewAny`, asked after the parent boundary, as v5's
+ * `authorizeResourceAccess()` asks it on mount and on every later request to each resource page
+ * (ADR-0155).
  */
 final class AuthorizeResourceAccess
 {

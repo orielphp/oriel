@@ -91,3 +91,55 @@ An application whose model policy refuses `viewAny` to a reader now answers that
 An independent pass issued every route `Resource::routes()` registers for a resource with all four pages, a nested child and a relation manager, under a policy that refuses `viewAny` and allows every other ability, at 6a503482 and at this amendment. The list page's routes went from 200 (the re-evaluation, with the rows) or the handler's own answer to 403; every create, edit, view, relation manager and nested record route answered exactly what it answered before. Every mutation of the seam was killed: the check removed, the parent boundary asked after `viewAny`, and each of the nine list routes exempted in turn.
 
 - The resources authorization page said a refused reader cannot "reach its rows any other way". That was too wide: the view and edit pages draw one record, and the list's `deleteAction()`, `restoreAction()` and `forceDeleteAction()` post to the edit page's destroy, restore and force delete routes, which ask `delete`, `restore` or `forceDelete` and not `viewAny`. The page now says the list's own routes, and names those three. Whether they ask `viewAny` too is put to the maintainer with the verification report, since they are registered with the edit page this amendment leaves unchanged.
+
+## Amendment (2026-11-25): the whole resource, as v5
+
+The maintainer answered on 2026-11-25, after the verification above: every route of a resource asks the model's `viewAny` first, as v5 does. With the gate on the list's routes only, a reader `viewAny` refuses could still delete a row (the list's row delete, restore and force delete post to the edit page's routes) and could open create and edit pages whose selects answered 403. The first amendment's scope sentence and its "Unchanged, reported" list are answered by this amendment for `viewAny`; whether the create, edit and view GETs also ask `create`, `update` or `view` stays open and is reported below. This widens the breaking change again.
+
+### The routes, enumerated from the registration
+
+Beyond the nine list routes in the first amendment, `Resource::routes()` (`src/Resources/Resource.php:749`) registers these, each carrying the `resource` default. A soft deleting resource registers the same set (restore and force delete are bound whatever the model, and refuse at runtime when it does not soft delete); a nested child registers the same set less the three import routes.
+
+| Method | Uri under the resource prefix | Handler | What it asks after `viewAny` |
+| --- | --- | --- | --- |
+| GET, HEAD | `/create` | `CreateRecord::__invoke` | nothing |
+| POST | `/create/_oriel/reactive` | `CreateRecord::__invoke` | nothing |
+| POST | `/` | `CreateRecord::store` | `create` |
+| GET, HEAD | `/{record}/edit` | `EditRecord::__invoke` | nothing |
+| POST | `/{record}/edit/_oriel/reactive` | `EditRecord::__invoke` | nothing |
+| PUT | `/{record}` | `EditRecord::update` | `update` |
+| DELETE | `/{record}` | `EditRecord::destroy` | `delete` |
+| PUT | `/{record}/restore` | `EditRecord::restore` | `restore` |
+| DELETE | `/{record}/force` | `EditRecord::forceDestroy` | `forceDelete` |
+| GET, HEAD | `/{record}` | `ViewRecord::__invoke` | nothing |
+| POST | `/{record}/_oriel/reactive` | `ViewRecord::__invoke` | nothing |
+
+A relation manager's `routes($resource)` (`src/Resources/RelationManagers/RelationManager.php:1046`) registers its routes under `{prefix}/{record}/{relation}`, each carrying the owner's `resource` default: store, show (the prefill read), update, destroy, bulk destroy, export, options, the three import routes (not under a nested owner), the four soft delete routes (only for a related model that soft deletes), and either attach, detach, bulk detach and the attach picker or associate, dissociate, bulk dissociate and the associate picker. Each asks after `viewAny` what `docs/resources/relation-managers.mdx` lists: the related model's abilities, with reads answering 404 on refusal.
+
+`tests/ListPageViewAnyTest.php` pins every route registered with the `resource` default for a resource with all four pages, a soft deleting model and a `HasMany` manager whose related model soft deletes (38 routes), and for a nested child with all four pages (17 routes). A route added later fails that pin until it is placed in a dataset.
+
+### Built
+
+The middleware moved from the inner group to the outer prefix group of `Resource::routes()`, so it holds every route the method registers, and it is added to both prefix groups of `RelationManager::routes()` (the CRUD group and `relationshipRoutes()`). `AuthorizeResourceAccess` is unchanged: the owner's parent boundary first (a missing parent's 404, a refused parent's 403), then `PolicyCheck::authorize('viewAny', …)` for the resource's own model, once per request, with the same answers for `Gate::before()`, no policy and a policy without `viewAny`. On a relation manager route it asks the owner resource's model, then the manager's handler asks what it asked before. No handler asked `viewAny` of the resource's model, so no check became redundant; the handlers' `enterParentBoundary()` calls stay, as the first amendment kept them, and cost nothing on a second call because the parent is held per request.
+
+Red first: under a policy that refuses `viewAny` and allows every other ability, the 29 record and manager routes of the plain resource answered what they answer when allowed (200 for the pages, re-evaluations and prefill read, 302 for the writes, the handler's 404 for an unknown export, import or options key), the delete really deleted, and 12 nested record routes did the same, 42 failures in all; after the change each answers 403 and nothing is deleted. Beside each, the allowing policy, no policy and a policy without `viewAny` answer as before (87 controls), and a nested child still answers a missing parent's 404 before its own 403. No other test in the suite relied on a refused reader reaching a page.
+
+A divergence in order, recorded: the gate asks `viewAny` before the record is looked up, so a refused reader gets 403 for a record key that does not exist. v5's first render runs the page's own `mount()`, which resolves the record (404) and asks `update` or `view`, before the `mountCanAuthorizeResourceAccess()` hook, because Livewire calls the component's `mount` before its traits' mount hooks (`livewire/src/Features/SupportLifecycleHooks/SupportLifecycleHooks.php:34-35`, Livewire's `main` at 214122a7). Oriel's order confirms nothing about the resource's records to a reader who may not list them.
+
+### What each page asks, and what v5 asks (reported, not built)
+
+Read on 2026-11-25 at Filament's `5.x` branch, commit 6ae6e466.
+
+| Page | Oriel on its GET and re-evaluation after this amendment | v5 on mount, in order | v5 on every later request |
+| --- | --- | --- | --- |
+| Create | `viewAny` | `create` (`packages/panels/src/Resources/Pages/CreateRecord.php:71-83`), then `viewAny` (`Concerns/CanAuthorizeResourceAccess.php:9-13`) | `create` (`CreateRecord.php:85-89`) and `viewAny` (`CanAuthorizeResourceAccess.php:15-19`) |
+| Edit | `viewAny` | the record resolved, `update` on it (`EditRecord.php:96-110`), then `viewAny` | `update` (`EditRecord.php:112-116`) and `viewAny` |
+| View | `viewAny` | the record resolved, `view` on it (`ViewRecord.php:73-87`), then `viewAny` | `view` (`ViewRecord.php:89-93`) and `viewAny` |
+
+So a reader `update` refuses still opens Oriel's edit form (the save answers 403), and a reader `view` refuses still opens the view page; v5 refuses both. That is the remaining decision from the original record's table, put to the maintainer with this build's report.
+
+A nested page in v5 also asks every ancestor resource's `canAccess()`, that is each ancestor model's `viewAny`, after resolving the parent chain: `bootInteractsWithParentRecord()` on the first render and `hydrateInteractsWithParentRecord()` on every later request (`packages/panels/src/Resources/Pages/Concerns/InteractsWithParentRecord.php:28-46`, the loop at `:78-89`). Oriel's parent boundary asks `view` or `update` on each ancestor record (`Resource::authorizeAsParent()`, `src/Resources/Resource.php:327`) and not the ancestors' `viewAny`, so each resource asks its own model's `viewAny` only. Not added here; put to the maintainer with this build's report.
+
+### What breaks, widened
+
+An application whose model policy refuses `viewAny` to a reader now answers that reader 403 on every route of the resource: the create, edit and view pages and their re-evaluations, the store, update, destroy, restore and force delete routes, and every relation manager route registered for it, beside the list's routes. An application that lets a reader view or edit single records without `viewAny` loses that. Migration: grant `viewAny`, or serve that reader from a plain page. An application with no policy, or a policy without `viewAny`, sees no change. The playground declares no `viewAny` policy and no `Gate::before()`, so none of its pages or tests changes answer. The release notes line is widened to say so.

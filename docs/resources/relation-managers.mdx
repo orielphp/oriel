@@ -178,6 +178,8 @@ class OwnedProjectsRelationManager extends RelationManager
 
 ## Authorizing the routes
 
+Every manager route first asks the owner resource's model for `viewAny`, as every route of the resource does, and answers 403 when it refuses, before the owner record is looked up. See [authorization](/resources/authorization-and-tenancy#guarding-pages-and-routes). The checks below come after it.
+
 Write routes ask the related model's policy before they write, after the parent resolves and after the parent's own `update` ability allows. A model with no policy, or a policy without the method, allows the request.
 
 | Route | Policy method | Arguments |
@@ -204,7 +206,7 @@ Reads ask the related model's policy too, and a refusal answers 404, the same as
 | the options route, the attach and associate pickers, an export submit, an import example | `viewAny` | the user |
 | the prefill read of one child | `viewAny`, then `view` | the user, then the user and the child |
 
-A write never asks `viewAny`, because it asks its own ability. `canViewAny($parent)` and `canView($parent, $record)` give you the same two answers, so you can hide a region or a row action with them.
+A write never asks the related model's `viewAny`, because it asks its own ability. `canViewAny($parent)` and `canView($parent, $record)` give you the same two answers, so you can hide a region or a row action with them.
 
 Override `authorizeMutation(Model $parent, string $ability, ?Model $record = null)` on a manager to answer differently, or give it an empty body to opt the manager out. `authorizeView()` is the matching hook for reads.
 
@@ -423,7 +425,7 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-Every write route then answers 403 after the parent resolves and before any policy is asked, and nothing is written. The routes covered are store, update, destroy, the attach, associate and soft-delete families, their bulk forms, and the import submit and upload. The manager's own action factories (`createAction()`, `editAction()`, `deleteAction()`, `attachAction()`, `detachAction()`, `associateAction()`, `dissociateAction()`, their bulk forms and the four soft-delete ones) return hidden actions, and the table draws no reorder toggle. Reads stay open, and so does an export submit. An action you build by hand is refused when clicked, not hidden.
+Every write route then answers 403 after the parent resolves and before the related model's policy is asked, and nothing is written. The routes covered are store, update, destroy, the attach, associate and soft-delete families, their bulk forms, and the import submit and upload. The manager's own action factories (`createAction()`, `editAction()`, `deleteAction()`, `attachAction()`, `detachAction()`, `associateAction()`, `dissociateAction()`, their bulk forms and the four soft-delete ones) return hidden actions, and the table draws no reorder toggle. Reads stay open, and so does an export submit. An action you build by hand is refused when clicked, not hidden.
 
 ## Naming the table
 
