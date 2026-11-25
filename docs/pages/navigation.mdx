@@ -22,7 +22,19 @@ public function share(Request $request): array
 }
 ```
 
-The prop is named `orielNavigation`. A host that draws its own chrome reads it with `useOrielNavigation()` from `@orielphp/vue3`, which also gives the active item and the page's trail.
+The prop is named `orielNavigation`. A host that draws its own chrome reads it with `useOrielNavigation()` from `@orielphp/vue3`, which also gives the active item and the page's trail. It holds groups of items, and a key with no value is left out:
+
+```json
+{
+  "groups": [
+    { "items": [ { "label": "Dashboard", "url": "/dashboard", "icon": "layout-dashboard" } ] },
+    { "label": "Shop", "items": [
+      { "label": "Orders", "url": "/orders", "icon": "package", "badge": { "value": "4", "color": "warning", "tooltip": "Orders not yet shipped" } },
+      { "label": "Customers", "url": "/customers", "badge": { "value": "12" } }
+    ] }
+  ]
+}
+```
 
 ## Listing a resource
 

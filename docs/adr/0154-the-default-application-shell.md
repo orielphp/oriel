@@ -119,7 +119,7 @@ Mechanism: `OrielShell` adds a `keydown` listener on `document` in the bubble ph
 - ADR-0052 D2 is amended: the shell claims two shortcuts by default, this one and the search shortcut below. A bare `OrielGlobalSearch` mounted outside the shell keeps its empty default and claims none.
 - Divergence from v5: v5 binds no sidebar shortcut.
 
-The search shortcut (Q8 (b), elected against the recommendation). The shell passes `['meta+k', 'ctrl+k']` as the global search's `keyBindings` when the host's `search` prop names none; a host overrides them with its own list or clears them with `[]`. The shell's own listener for the unmounted field (States) acts on the same list, so the chord works in the rail and on a phone too. Whether the chord yields to editable fields as Cmd or Ctrl plus B does is open (stage 0 question S1): the markdown editor's engine binds Cmd plus K to its link command, and `OrielGlobalSearch`'s listener fires inside fields today (`../oriel-vue3/src/components/OrielGlobalSearch.vue:440-448`). Divergence from v5: v5's `globalSearchKeyBindings()` defaults to none.
+The search shortcut (Q8 (b), elected against the recommendation). The shell passes `['meta+k', 'ctrl+k']` as the global search's `keyBindings` when the host's `search` prop names none; a host overrides them with its own list or clears them with `[]`. The shell's own listener for the unmounted field (States) acts on the same list, so the chord works in the rail and on a phone too. The chord opens the search from anywhere, a field included, except when the focused field itself used the key, which the event shows by arriving default prevented: the markdown editor's engine binds Cmd plus K to its link command, and the link command wins there (S1, answered 2026-11-25, amendment at the end). Divergence from v5: v5's `globalSearchKeyBindings()` defaults to none.
 
 ## The design specification
 
@@ -206,7 +206,7 @@ One v5 named concern, `HasNavigation`, used by `Resource` and `Page`. Names and 
 
 ### Badges
 
-A badge is drawn only for an item whose class overrides `getNavigationBadge()` to return a non null string. With no colour it is neutral, where v5's is primary (Q3 (a), a divergence, as the elected mock draws it). Cost: each such method runs once per full page visit, inside the lazy prop, typically one count query each; never on a partial reload that does not name `orielNavigation`. A visit between pages is a full visit, so the cost is per page view, as v5's is per request. The docs say so, and that caching an expensive count is the author's job. The colour is read only when a badge is present.
+A badge is drawn only for an item whose class overrides `getNavigationBadge()` to return a non null string. Its tooltip, v5's `$navigationBadgeTooltip` and `getNavigationBadgeTooltip()`, is read only when there is a badge and rides the badge object as `tooltip`, a plain string, absent when unset (S4, answered 2026-11-25). With no colour it is neutral, where v5's is primary (Q3 (a), a divergence, as the elected mock draws it). Cost: each such method runs once per full page visit, inside the lazy prop, typically one count query each; never on a partial reload that does not name `orielNavigation`. A visit between pages is a full visit, so the cost is per page view, as v5's is per request. The docs say so, and that caching an expensive count is the author's job. The colour is read only when a badge is present.
 
 ### Breadcrumbs
 
@@ -216,6 +216,8 @@ A badge is drawn only for an item whose class overrides `getNavigationBadge()` t
 - Create: the resource crumb, then "Create", current.
 - Edit: the resource crumb, the record crumb, then "Edit", current.
 - View: the resource crumb, the record crumb, then "View", current.
+
+v5's `$breadcrumb` renames one crumb without overriding the trail (S3, answered 2026-11-25): on a resource, `getBreadcrumb()` answers it or the title cased plural label and names the resource crumb, its own and as an ancestor; on a page, `getBreadcrumb()` answers it or the page crumb below and names the page's own crumb, and a plain page that sets it sends it as its one crumb trail, as v5's does.
 
 The page crumbs are translated under `oriel::resources.*`, as ADR-0029 keys its chrome: `breadcrumb_list`, `breadcrumb_create`, `breadcrumb_edit`, `breadcrumb_view` (English "List", "Create", "Edit", "View", v5's English strings).
 
@@ -234,7 +236,7 @@ The trail rides a second reserved page prop, `orielBreadcrumbs`, always sent as 
       { "items": [ { "label": "Dashboard", "url": "/oriel-dashboard", "icon": "layout-dashboard" } ] },
       { "label": "Work", "items": [
         { "label": "Projects", "url": "/oriel-projects", "icon": "folder-kanban", "badge": { "value": "12" } },
-        { "label": "Notifications", "url": "/oriel-notifications", "icon": "bell", "badge": { "value": "3", "color": "warning" } }
+        { "label": "Notifications", "url": "/oriel-notifications", "icon": "bell", "badge": { "value": "3", "color": "warning", "tooltip": "Unread notifications" } }
       ] }
     ]
   },
@@ -436,3 +438,13 @@ Repaired after the stage 1 audit (2026-11-25):
 - The `parity-reexamination.md` narrative of the manifest not shell test, missed by the move list, now says the third part is retired.
 
 S1 to S4 stay open. S2 shapes the list page's other endpoints, which stage 1 leaves unasked (ADR-0155's amendment). S3 keeps the new Breadcrumbs parity row `partial`, mapped as a DECIDE row in the gap read. S4 is unchanged: the navigation row reads `settled` with the badge tooltip filed, as Q4 and Q11 answered.
+
+## Amendment (2026-11-25): the maintainer's answers to S1 to S4
+
+The maintainer answered the four questions stage 0 left open on 2026-11-25, after the core stage (core HEAD 6a503482). The body reads as answered: D8's search paragraph, Badges, Breadcrumbs and the payload example. The questions stay as asked above.
+
+- S1: Cmd or Ctrl plus K opens the search from anywhere, a field included, except when the focused field itself used the key, which the event shows by arriving default prevented (the markdown editor's link command is the case that asked). Unlike Cmd or Ctrl plus B, the chord does not yield to every editable field. Renderer behaviour, built in the renderer stage; the ADR-0052 amendment carries the same wording. No core document said otherwise; the Navigation parity row now states the exception.
+- S2: every route the list page owns asks `viewAny`, not only its GET. Recorded and built as ADR-0155's amendment: one middleware on the list page's routes, the route table, what breaks, and what v5 does at source. Relation managers and the create, edit and view pages are unchanged. Correction to the stage 0 amendment's v5 facts: "on every later request" means every later request to the resource page's Livewire component (its `hydrate` hook), not every route; the export download route v5 registers outside the page asks the export's own `view` policy or its owner, never `viewAny` (read at `5.x`, 6ae6e466).
+- S3: ported. v5's names, verified at `5.x` (6ae6e466): `protected static ?string $breadcrumb` and `public function getBreadcrumb(): ?string` on `Filament\Pages\Page` (`packages/panels/src/Pages/Page.php:50`, `:194-197`), overridden on the four resource pages to fall back to their translated crumb (`ListRecords.php:71-74`, `CreateRecord.php:65-68`, `EditRecord.php:74-77`, `ViewRecord.php:51-54`), and `protected static ?string $breadcrumb` with `public static function getBreadcrumb(): string` on the resource (`packages/panels/src/Resources/Resource/Concerns/HasBreadcrumbs.php:7-12`), read for the resource crumb and every ancestor's (`packages/panels/src/Resources/Pages/Page.php:262`, `:293`). Oriel carries the same four members on `Page`, `InteractsWithHeader` and `Resource`; a plain page's default trail is its crumb alone, as v5's `getBreadcrumbs()` is without the panel's hierarchy switch. The Breadcrumbs parity row is `full` and left the gap map.
+- S4: built now, neither filed nor refused (Q11's (a) is overturned). v5's names, verified at `5.x` (6ae6e466): `protected static string | Htmlable | null $navigationBadgeTooltip` and `public static function getNavigationBadgeTooltip()` on the resource (`packages/panels/src/Resources/Resource/Concerns/HasNavigation.php:22`, `:150-153`) and the page (`packages/panels/src/Pages/Page.php:61`, `:424-427`), passed to the item's `badgeTooltip()`. Oriel's static and getter are `?string`: markup is not passed through on the wire, a divergence in the Navigation row. The tooltip is read only when there is a badge and sent as an optional `tooltip` member of the badge object beside `value` and `color`, absent when unset; the wire protocol changelog has the entry. The renderer draws it in a later stage. The Navigation row stays `settled`, with the tooltip among its members rather than filed.
+
