@@ -136,3 +136,9 @@ Resources gain `$isGlobalSearchForcedCaseInsensitive`, which folds case through 
 ## Amended by ADR-0146 (2026-10-20)
 
 The `true` default that the 2026-08-06 amendment kept at line 71 is replaced by the first wiring point that amendment named. The review's D9 made `canGloballySearch()` also ask the model's `viewAny` policy, as v5's `canAccess()` does: with no policy, or a policy with no `viewAny` method, it asks only a refusing `Gate::before()`, so `true` remains the answer for a resource that declares no policy, and a resource whose policy refuses `viewAny` drops out of the search for that reader. An application that wants the old answer overrides `canGloballySearch()` without the clause.
+
+## Amended by ADR-0154 (2026-11-25)
+
+The manifest-not-shell test (`docs/adr/0052-global-search-and-the-registry.md:39`) keeps two of its parts: the registry renders nothing and owns no URL namespace. Its third part, "it claims no navigation", no longer holds: the same list feeds navigation through a gate of its own (`viewAny`, `shouldRegisterNavigation()`, nested resources and resources with no registered routes excluded), while search keeps its own gate. The navigation is drawn by a Vue component outside the envelope, so the Panel rejection the test protected is unchanged.
+
+D2's keybinding default (`:53`) and the Rejected entry "A default cmd+k" (`:124`) stand for a bare `OrielGlobalSearch` mounted outside the shell, which still claims none. D2 is amended for the shell: it claims two shortcuts by default, upstream's Cmd or Ctrl plus B (yielded to editable fields), and Cmd or Ctrl plus K passed to its global search (`meta+k`, `ctrl+k`), which a host overrides or clears through the shell's `search` prop (ADR-0154 Q8 (b)). `OrielGlobalSearch` gains an exposed `focus()` and a results panel width prop, both additive and public contract under D2. The decision text above stays as written.

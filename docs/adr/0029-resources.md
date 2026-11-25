@@ -126,3 +126,7 @@ What moved, counted before the first edit and matching what shipped: one core as
 ## Amended by ADR-0145 (2026-10-19)
 
 A resource's table defaults its source to the model query, `Resource::form()` is no longer abstract, `requestForm()` runs `authorForm()`, and `rowRouteUrl()` with the delete, restore and force delete presets replaces the `__KEY__` replacement.
+
+## Amended by ADR-0154 (2026-11-25)
+
+"Panels, navigation" under Deferred (`docs/adr/0029-resources.md:102`) is decided: navigation ships as data the renderer's `OrielShell` draws, fed by the resource registry global search already reads, each resource gated by `viewAny`; panels stay rejected. The four resource pages also derive v5's breadcrumb trail (resource, record, page crumb, with the nested parent chain first). The decision text above stays as written.

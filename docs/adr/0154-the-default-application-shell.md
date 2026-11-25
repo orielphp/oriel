@@ -1,7 +1,7 @@
 # ADR-0154: The default application shell
 
 Date: 2026-11-25
-Status: decided 2026-11-25, not built. The maintainer elected the look and decisions D1 to D8 below and answered Q1 to Q15 the same day; stage 0 re-read the v5 claims at source and recorded both in the amendment at the end, and the body below already reads as amended. This record is the design and the build's contract. The build sets the status to accepted, adds the record to `docs/releases/1.0.md` (the DocsGuard release notes case reads every accepted record), appends the amendments drafted in "Amendments this record makes" to ADR-0010, ADR-0021, ADR-0029, ADR-0052, ADR-0100 and ADR-0139, and moves the parity rows drafted in "Parity rows" (rule 5). Nothing here changes the protocol, a fixture or any source file.
+Status: decided 2026-11-25; stage 1 (core) built the same day, stages 2 to 4 not built (the stage 1 amendment at the end). The maintainer elected the look and decisions D1 to D8 below and answered Q1 to Q15 the same day; stage 0 re-read the v5 claims at source and recorded both in the amendment at the end, and the body below already reads as amended. This record is the design and the build's contract. The build sets the status to accepted, adds the record to `docs/releases/1.0.md` (the DocsGuard release notes case reads every accepted record), appends the amendments drafted in "Amendments this record makes" to ADR-0010, ADR-0021, ADR-0029, ADR-0052, ADR-0100 and ADR-0139, and moves the parity rows drafted in "Parity rows" (rule 5). Nothing here changes the protocol, a fixture or any source file.
 
 Facts were read at core `3e62b191`, renderer 4e17e21 and playground 53250a3 on 2026-11-25. A review the same day corrected this record before its first commit. Every core `path:line` below is checked by the DocsGuard citation case. Sibling paths carry their repository's label. Facts about the vendored shadcn-vue sidebar were read from the playground's copy (style `new-york-v4`), because the renderer has no sidebar yet; the renderer's `reka-nova` copy is unread until the build vendors it (Risks, R1). The playground's copy is itself edited (its trigger draws Lucide's panel icons, `../oriel-playground/resources/js/components/ui/sidebar/SidebarTrigger.vue:3`, and `Sidebar.vue:4-7` imports differ), so every "upstream" fact here is a fact about an edited copy.
 
@@ -410,3 +410,22 @@ Raised to the maintainer with the stage 0 report, none of them blocking stage 1'
 - S2, whether ADR-0155's `viewAny` also guards the list page's other endpoints (its reactive twin, export, import and options routes), as v5 asks `canAccess()` on every request to a resource page.
 - S3, whether Page and Resource carry v5's `$breadcrumb` static (`getBreadcrumb()`), which renames one crumb without overriding the trail.
 - S4, how the navigation row reads `settled` while the badge tooltip is filed rather than refused (Q4 beside Q11).
+
+## Amendment (2026-11-25): stage 1, the core half built
+
+Built on core `main` in four commits, each test proven red before its code: ADR-0155 (the list page asks `viewAny`), the navigation and breadcrumb data, its documentation, and this record's amendments, parity rows and release notes.
+
+- `HasNavigation` (`src/Navigation/Concerns/HasNavigation.php`) carries the seven members of the statics table on `Resource` and `Page`. `Resource::getTitleCasePluralModelLabel()` and `getTitleCaseModelLabel()` are added under v5's names; Laravel 12.0, the floor, has no `Str::ucwords()`, so the title case is that method's body inline.
+- `OrielNavigation::share()` (`src/Navigation/OrielNavigation.php`) returns the lazy prop. Pages come from the route table or `oriel.navigation.pages`, resources from `SearchRegistry::resources()`, both as Discovery says. Ordering sorts every item by sort, then label, then group label, and groups in that order, which gives Q2 (a) with the group label as the tiebreak.
+- `Page::getBreadcrumbs()` and the resource pages' derivation live in `src/Page.php` and `src/Resources/Pages/InteractsWithHeader.php`, with the four `oriel::resources.breadcrumb_*` keys. `orielBreadcrumbs` is a closure prop on every page; `extraProps()` refuses it and `orielNavigation`, and the wire protocol page lists both as reserved, with a changelog entry.
+- Tests: `tests/NavigationTest.php` and `tests/BreadcrumbsTest.php` cover the build plan's Pest list, including the scan over a compiled route collection (R5 is closed: the controller class survives `route:cache`).
+
+Three choices the body left open, made here and named so a reader can overturn them:
+
+- A route counts as binding a page only when it routes to the page's `__invoke` (`Page::route()`'s options GET and any other method are not the page). The body's "controller is a subclass of `Page`" did not say which method.
+- A page in the explicit `oriel.navigation.pages` list needs no navigation static. Q1's opt in is the discovery rule; the list is the author naming the page, as `oriel.search.resources` lists a resource with no searchable attributes.
+- A discovered page opts in when `$navigationLabel` is declared or any of `getNavigationIcon()`, `getNavigationGroup()` and `getNavigationSort()` answers non null, so a getter override counts as a static. The label is read as declared, since its getter always answers.
+
+What stays for later stages: the drawing (stage 2) and the playground (stage 3). Every document written in stage 1 is worded for the finished build. Its sentences about the shell's chrome (the sidebar, the rail's letter fallback, a badge in the accessible name, the `bell` and `user` slots, `useOrielNavigation()`) become true in stage 2.
+
+S1 to S4 stay open. S2 shapes the list page's other endpoints, which stage 1 leaves unasked (ADR-0155's amendment). S3 keeps the new Breadcrumbs parity row `partial`, mapped as a DECIDE row in the gap read. S4 is unchanged: the navigation row reads `settled` with the badge tooltip filed, as Q4 and Q11 answered.

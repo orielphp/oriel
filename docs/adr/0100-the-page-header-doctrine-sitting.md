@@ -163,3 +163,7 @@ The second verdict-execution bundle built D3 and D6 as filed and put the one que
 ## Amended by ADR-0147 (2026-10-20)
 
 D1's line that the base Page takes no header member still holds. ADR-0147 D32 generalises the resource pages' header hooks into an opt in trait, `Oriel\Oriel\Pages\Concerns\InteractsWithHeader`, which any Page may use, with `content()` returning `$this->withHeader($body)`; the resource pages' trait is a thin layer over it. A plain page overrides `getHeading()` and `getSubheading()` rather than setting v5's properties, because PHP refuses a class that redeclares a property its own trait declares with another default.
+
+## Amended by ADR-0154 (2026-11-25)
+
+"What is Panel-only, and stays refused under every answer" (`docs/adr/0100-the-page-header-doctrine-sitting.md:33`) no longer covers breadcrumbs, and the Panel's definition (`:13`) is read without "breadcrumbs" in its parenthesis; the decision text stays as written. v5 derives them from resource registration under the Panel; Oriel derives them in `Page::getBreadcrumbs()` and the resource pages, sends them as the `orielBreadcrumbs` page prop and draws them in a Vue component, so no Panel gates them. Sub navigation, the render hook injection points and the page table widget bridge stay refused.

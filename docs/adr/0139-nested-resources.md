@@ -73,3 +73,7 @@ Core `NestedResourceTest` (32): the route shape and names, the urls, the list sc
 ## Amended by ADR-0146 (2026-10-20)
 
 D1's rule that a resource registered under a custom path must restate the prefix (line 47) is replaced by the review's D23. A nested resource's default prefix is the parent's registered `{slug}.index` route, read relative to the route group being registered, so a child needs no restated prefix and none is doubled inside the parent's group. Until the parent registers, the derived prefix is used, so a parent under a custom path is registered before its children. The same default now applies to a relation manager's `routes()`. An explicit prefix still wins, and route names do not move.
+
+## Amended by ADR-0154 (2026-11-25)
+
+D7 (`docs/adr/0139-nested-resources.md:59`) grounds a nested child's `getSubheading()` default on "since Oriel draws no breadcrumb". That ground no longer holds: the resource pages now derive a trail that names every parent, and the default shell draws it. The default stays (ADR-0154 Q15 (a)), on the new ground that a host drawing its own chrome may show no trail, and the heading area still names whose records these are. The decision text above stays as written.

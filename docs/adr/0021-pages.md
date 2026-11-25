@@ -119,3 +119,7 @@ The deferred page-level header actions are decided rather than open. Plain Pages
 ## Amended by ADR-0145 (2026-10-19)
 
 D4's derived title no longer keeps the suffix: the `Page` suffix is stripped, so `UsersPage` reads as "Users", and `$title` pins any other reading.
+
+## Amended by ADR-0154 (2026-11-25)
+
+"Attribute based page discovery" (Rejected, `docs/adr/0021-pages.md:97`) is reversed for navigation: the default shell is the second consumer the anti ceremony rule asked for. Discovery is a scan of GET routes whose controller extends `Page`, opted into by v5's navigation statics (`$navigationLabel`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`), with an explicit `oriel.navigation.pages` list in config. Filament style panels (`:98`) stay rejected: no `Panel` class, no URL namespace, no plugin registry. The deferred navigation, menus and breadcrumbs (`:109`, and the 2026-09-24 amendment's clause) are decided: navigation and breadcrumbs ship as data drawn by the Vue owned `OrielShell`, and the user menu is a slot. `Page` gains `getBreadcrumbs()` and two reserved props, `orielNavigation` and `orielBreadcrumbs`, which `extraProps()` refuses. The decision text above stays as written.
