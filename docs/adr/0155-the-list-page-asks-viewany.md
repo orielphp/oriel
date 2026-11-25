@@ -85,3 +85,9 @@ Read on 2026-11-25 at Filament's `5.x` branch, commit 6ae6e466. `CanAuthorizeRes
 ### What breaks, widened
 
 An application whose model policy refuses `viewAny` to a reader now answers that reader 403 on every route above, not only the list GET: the re-evaluation that opens a row action's modal on the list, saved column state, the export and import actions, and the async selects and create option submits of the resource's forms. Migration is unchanged: grant `viewAny` where the list should stay open. The release notes line is widened to say so.
+
+### Repaired after verification (2026-11-25)
+
+An independent pass issued every route `Resource::routes()` registers for a resource with all four pages, a nested child and a relation manager, under a policy that refuses `viewAny` and allows every other ability, at 6a503482 and at this amendment. The list page's routes went from 200 (the re-evaluation, with the rows) or the handler's own answer to 403; every create, edit, view, relation manager and nested record route answered exactly what it answered before. Every mutation of the seam was killed: the check removed, the parent boundary asked after `viewAny`, and each of the nine list routes exempted in turn.
+
+- The resources authorization page said a refused reader cannot "reach its rows any other way". That was too wide: the view and edit pages draw one record, and the list's `deleteAction()`, `restoreAction()` and `forceDeleteAction()` post to the edit page's destroy, restore and force delete routes, which ask `delete`, `restore` or `forceDelete` and not `viewAny`. The page now says the list's own routes, and names those three. Whether they ask `viewAny` too is put to the maintainer with the verification report, since they are registered with the edit page this amendment leaves unchanged.

@@ -125,11 +125,11 @@ Hiding is cosmetic. The route still checks the policy, so a hidden button never 
 
 ## Guarding pages and routes
 
-The list page asks the model's policy for `viewAny` on every route it owns, and answers 403 when the policy refuses. Those routes are the page itself, its reactive re-evaluation, its column state route, the options routes (an async select's search and a select's create option submit), the export submit and the three import routes. A nested resource answers its parent's 404 or 403 first. With no policy, or a policy that declares no `viewAny` method, these routes stay open unless a `Gate::before()` callback refuses. That is the same check that keeps a resource out of the navigation and out of global search, so a reader who cannot see a resource there cannot open its list by URL, or reach its rows any other way.
+The list page asks the model's policy for `viewAny` on every route it owns, and answers 403 when the policy refuses. Those routes are the page itself, its reactive re-evaluation, its column state route, the options routes (an async select's search and a select's create option submit), the export submit and the three import routes. A nested resource answers its parent's 404 or 403 first. With no policy, or a policy that declares no `viewAny` method, these routes stay open unless a `Gate::before()` callback refuses. That is the same check that keeps a resource out of the navigation and out of global search, so a reader who cannot see a resource there cannot open its list by URL or reach its rows through the list's own routes.
 
 The options routes serve the create and edit forms' selects too, so a reader the policy refuses `viewAny` gets 403 from those selects as well.
 
-The view, edit and create pages and their reactive re-evaluation routes have no policy check of their own and answer anyone who reaches them. Their write routes ask `create`, `update`, `delete`, `restore` or `forceDelete`.
+The view, edit and create pages and their reactive re-evaluation routes have no policy check of their own and answer anyone who reaches them. Their write routes ask `create`, `update`, `delete`, `restore` or `forceDelete`, not `viewAny`. That includes the destroy, restore and force delete routes that the list's `deleteAction()`, `restoreAction()` and `forceDeleteAction()` post to: they belong to the edit page.
 
 Guard them where you register the resource, with middleware on the route group. Call `routes()` from a routes file, not a service provider, so the registration survives `route:cache`.
 
