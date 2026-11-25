@@ -56,7 +56,7 @@ trait HasNavigation
         return null;
     }
 
-    /** Read only when there is a badge, and sent beside its value. */
+    /** Read only when there is a badge, and sent beside its value unless blank, as v5 draws none. */
     public static function getNavigationBadgeTooltip(): ?string
     {
         return static::$navigationBadgeTooltip;

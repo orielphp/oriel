@@ -236,7 +236,7 @@ On `Resource` and `Page`:
 - `protected static bool $shouldRegisterNavigation` `true` by default. `shouldRegisterNavigation(): bool` returns it.
 - `getNavigationBadge(): ?string` The badge's text. `null` by default, which draws none.
 - `getNavigationBadgeColor(): ?string` One of the six named colours, or `null` for a neutral badge.
-- `protected static ?string $navigationBadgeTooltip` The badge's tooltip, plain text. `getNavigationBadgeTooltip(): ?string` returns it; `null` sends none.
+- `protected static ?string $navigationBadgeTooltip` The badge's tooltip, plain text. `getNavigationBadgeTooltip(): ?string` returns it; `null` or a blank string sends none.
 
 On `Page`:
 

@@ -130,7 +130,7 @@ final class OrielNavigation
             $item['badge']['color'] = $color;
         }
 
-        if (($tooltip = $class::getNavigationBadgeTooltip()) !== null) {
+        if (filled($tooltip = $class::getNavigationBadgeTooltip())) {
             $item['badge']['tooltip'] = $tooltip;
         }
 

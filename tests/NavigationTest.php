@@ -578,6 +578,31 @@ it('sends a badge tooltip beside the value only when one is set, on a resource a
         ->and(NvDashboardPage::getNavigationBadgeTooltip())->toBeNull();
 });
 
+it('leaves out a blank badge tooltip, as v5 draws none for it', function (string $tooltip): void {
+    $resource = new class extends NvClientResource
+    {
+        public static string $blank = '';
+
+        public static function getNavigationBadgeTooltip(): string
+        {
+            return self::$blank;
+        }
+
+        public static function getSlug(): string
+        {
+            return 'nv-clients';
+        }
+    };
+    $resource::$blank = $tooltip;
+
+    config()->set('oriel.search.resources', [$resource::class]);
+    SearchRegistry::flush();
+
+    $item = collect(collect(nvPayload()['groups'])->firstWhere('label', 'Work')['items'])->firstWhere('label', 'Nv Clients');
+
+    expect($item['badge'])->toBe(['value' => '3', 'color' => 'warning']);
+})->with(['empty' => [''], 'whitespace' => ['  ']]);
+
 it('refuses a badge colour outside the six named ones', function (): void {
     $resource = new class extends NvClientResource
     {
