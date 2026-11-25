@@ -19,6 +19,9 @@ trait HasNavigation
     /** Lower first; an unsorted item counts as -1, as in v5. */
     protected static ?int $navigationSort = null;
 
+    /** A plain string, where v5 also takes Htmlable: markup is not passed through on the wire. */
+    protected static ?string $navigationBadgeTooltip = null;
+
     /** False keeps a reachable destination out of the navigation. */
     protected static bool $shouldRegisterNavigation = true;
 
@@ -51,6 +54,12 @@ trait HasNavigation
     public static function getNavigationBadge(): ?string
     {
         return null;
+    }
+
+    /** Read only when there is a badge, and sent beside its value. */
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return static::$navigationBadgeTooltip;
     }
 
     /**

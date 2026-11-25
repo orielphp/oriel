@@ -122,6 +122,12 @@ The renderer sends a request to a URL on another origin (an options URL, an uplo
 
 Newest first.
 
+### Navigation badge tooltip (protocol 1, additive)
+
+A navigation item's badge may carry `tooltip`, a plain string, beside `value` and `color`: `{value, color?, tooltip?}`. It is absent when the resource or page sets none.
+
+Migration: none. A shell that does not read it draws the badge as before.
+
 ### Navigation and breadcrumb props (protocol 1, additive)
 
 Two page props, outside the envelope. A page response carries `orielBreadcrumbs`, a list of `{label, url?}` entries, the last one the current page, and an empty list on a page with no trail. A host that adds `OrielNavigation::share()` to its shared props carries `orielNavigation`, an object holding `groups`, each `{label?, items}`, and each item `{label, url, icon?, badge?}` with a badge `{value, color?}`. Both resolve on a full visit and are skipped by a partial reload that does not name them. The envelope and the node shape do not change. Two reserved names are added, and a page's `extraProps()` refuses both.

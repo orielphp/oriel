@@ -98,7 +98,7 @@ final class OrielNavigation
 
     /**
      * @param  class-string<resource>|class-string<Page>  $class
-     * @return array{label: string, url: string, icon?: string, badge?: array{value: string, color?: string}}
+     * @return array{label: string, url: string, icon?: string, badge?: array{value: string, color?: string, tooltip?: string}}
      */
     private static function item(string $class, string $url): array
     {
@@ -128,6 +128,10 @@ final class OrielNavigation
 
         if ($color !== null) {
             $item['badge']['color'] = $color;
+        }
+
+        if (($tooltip = $class::getNavigationBadgeTooltip()) !== null) {
+            $item['badge']['tooltip'] = $tooltip;
         }
 
         return $item;

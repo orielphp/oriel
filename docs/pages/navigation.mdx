@@ -108,6 +108,8 @@ final class OrderResource extends Resource
 {
     protected static ?string $model = Order::class;
 
+    protected static ?string $navigationBadgeTooltip = 'Orders not yet shipped';
+
     public static function getNavigationBadge(): ?string
     {
         return (string) Order::query()->whereNull('shipped_at')->count();
@@ -120,7 +122,9 @@ final class OrderResource extends Resource
 }
 ```
 
-`getNavigationBadge()` runs on every full page visit, usually as one count query. Cache an expensive count yourself. The colour is only asked for when there is a badge. The item's accessible name includes the badge, so it reads "Orders, 4".
+`getNavigationBadge()` runs on every full page visit, usually as one count query. Cache an expensive count yourself. The colour and the tooltip are only asked for when there is a badge. The item's accessible name includes the badge, so it reads "Orders, 4".
+
+Set `$navigationBadgeTooltip`, or override `getNavigationBadgeTooltip()`, to explain the number. The shell shows it as the badge's tooltip. It is plain text: unlike Filament, it takes no HTML.
 
 ## Hiding an item
 
@@ -220,6 +224,7 @@ On `Resource` and `Page`:
 - `protected static bool $shouldRegisterNavigation` `true` by default. `shouldRegisterNavigation(): bool` returns it.
 - `getNavigationBadge(): ?string` The badge's text. `null` by default, which draws none.
 - `getNavigationBadgeColor(): ?string` One of the six named colours, or `null` for a neutral badge.
+- `protected static ?string $navigationBadgeTooltip` The badge's tooltip, plain text. `getNavigationBadgeTooltip(): ?string` returns it; `null` sends none.
 
 On `Page`:
 

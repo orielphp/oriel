@@ -136,6 +136,8 @@ class NvClientResource extends NvBaseResource
 
     protected static ?int $navigationSort = 1;
 
+    protected static ?string $navigationBadgeTooltip = 'Clients awaiting review';
+
     public static function getNavigationBadge(): ?string
     {
         return '3';
@@ -203,6 +205,13 @@ class NvSettingsPage extends NvBasePage
         NvCalls::count('settings.color');
 
         return 'danger';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        NvCalls::count('settings.tooltip');
+
+        return 'Never asked';
     }
 }
 
@@ -392,7 +401,7 @@ it('sends the whole payload minimised, with relative urls', function (): void {
         ]],
         ['label' => 'Work', 'items' => [
             ['label' => 'Nv Projects', 'url' => '/nv-projects', 'icon' => 'folder-kanban', 'badge' => ['value' => '12']],
-            ['label' => 'Nv Clients', 'url' => '/nv-clients', 'badge' => ['value' => '3', 'color' => 'warning']],
+            ['label' => 'Nv Clients', 'url' => '/nv-clients', 'badge' => ['value' => '3', 'color' => 'warning', 'tooltip' => 'Clients awaiting review']],
         ]],
         ['label' => 'Accounts', 'items' => [
             ['label' => 'Nv Settings', 'url' => '/nv-account-settings'],
@@ -555,8 +564,18 @@ it('breaks a tie between two groups\' first items by the group label', function 
 it('calls the badge colour only for an item with a badge, which it sends', function (): void {
     nvPayload();
 
-    // The settings page has a colour but no badge, so its colour is never asked.
+    // The settings page has a colour and a tooltip but no badge, so neither is ever asked.
     expect(NvCalls::$calls)->toBe(['projects.badge' => 1, 'projects.color' => 1]);
+});
+
+it('sends a badge tooltip beside the value only when one is set, on a resource and a page alike', function (): void {
+    $work = collect(nvPayload()['groups'])->firstWhere('label', 'Work')['items'];
+
+    expect($work[0]['badge'])->toBe(['value' => '12'])
+        ->and($work[1]['badge'])->toBe(['value' => '3', 'color' => 'warning', 'tooltip' => 'Clients awaiting review'])
+        ->and(NvClientResource::getNavigationBadgeTooltip())->toBe('Clients awaiting review')
+        ->and(NvProjectResource::getNavigationBadgeTooltip())->toBeNull()
+        ->and(NvDashboardPage::getNavigationBadgeTooltip())->toBeNull();
 });
 
 it('refuses a badge colour outside the six named ones', function (): void {
