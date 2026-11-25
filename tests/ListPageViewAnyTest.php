@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -45,6 +46,21 @@ class LvProject extends Model
     {
         return $this->hasMany(LvNote::class, 'project_id');
     }
+
+    /** @return BelongsToMany<LvTag, $this> */
+    public function lvTags(): BelongsToMany
+    {
+        return $this->belongsToMany(LvTag::class, 'lv_project_tag', 'project_id', 'tag_id');
+    }
+}
+
+class LvTag extends Model
+{
+    protected $table = 'lv_tags';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
 }
 
 class LvNote extends Model
@@ -199,6 +215,19 @@ class LvNotesRelationManager extends RelationManager
     }
 }
 
+/** A pivot manager with only its own family and the reads, the CRUD writes being LvNotes'. */
+class LvTagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'lvTags';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+}
+
 class LvTaskResource extends LvProjectResource
 {
     protected static ?string $model = LvTask::class;
@@ -218,6 +247,14 @@ beforeEach(function (): void {
         $table->string('name');
         $table->softDeletes();
     });
+    Schema::create('lv_tags', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Schema::create('lv_project_tag', function (Blueprint $table): void {
+        $table->foreignId('project_id');
+        $table->foreignId('tag_id');
+    });
     Schema::create('lv_tasks', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('project_id');
@@ -230,14 +267,20 @@ beforeEach(function (): void {
     LvNote::query()->create(['project_id' => 1, 'name' => 'Kept']);
     LvNote::query()->create(['project_id' => 1, 'name' => 'Trashed', 'deleted_at' => now()]);
     LvNote::query()->create(['name' => 'Unowned']);
+    LvTag::query()->create(['name' => 'Attached']);
+    LvTag::query()->create(['name' => 'Free']);
+    LvProject::query()->find(1)?->lvTags()->attach(1);
     LvPolicy::$allows = true;
     LvProjectResource::routes();
     LvTaskResource::routes();
     LvNotesRelationManager::routes(LvProjectResource::class);
+    LvTagsRelationManager::routes(LvProjectResource::class, except: ['store', 'update', 'destroy', 'bulkDestroy']);
 });
 
 afterEach(function (): void {
     Schema::dropIfExists('lv_tasks');
+    Schema::dropIfExists('lv_project_tag');
+    Schema::dropIfExists('lv_tags');
     Schema::dropIfExists('lv_notes');
     Schema::dropIfExists('lv_projects');
 });
@@ -305,7 +348,8 @@ it('places every route a resource and its relation managers register', function 
         ->map(fn (Illuminate\Routing\Route $route): string => implode('|', $route->methods()).' '.$route->uri())
         ->sort()->values()->all();
 
-    // Each is placed in a dataset below, or is the nested twin of one placed there. A route added
+    // Each is placed in a dataset below, or is the twin of one placed there: the nested child's, or
+    // the pivot manager's read routes, which LvNotes' registration also binds. A route added
     // later fails here until it is placed, and so asked.
     expect($registered(LvProjectResource::class))->toBe([
         'DELETE lv-projects/{record}',
@@ -314,6 +358,7 @@ it('places every route a resource and its relation managers register', function 
         'DELETE lv-projects/{record}/lv-notes/{child}',
         'DELETE lv-projects/{record}/lv-notes/{child}/dissociate',
         'DELETE lv-projects/{record}/lv-notes/{child}/force',
+        'DELETE lv-projects/{record}/lv-tags/{child}/detach',
         'GET|HEAD lv-projects',
         'GET|HEAD lv-projects/create',
         'GET|HEAD lv-projects/import/{action}/example',
@@ -324,6 +369,10 @@ it('places every route a resource and its relation managers register', function 
         'GET|HEAD lv-projects/{record}/lv-notes/import/{importAction}/example',
         'GET|HEAD lv-projects/{record}/lv-notes/options/{field}',
         'GET|HEAD lv-projects/{record}/lv-notes/{child}',
+        'GET|HEAD lv-projects/{record}/lv-tags/attachable',
+        'GET|HEAD lv-projects/{record}/lv-tags/import/{importAction}/example',
+        'GET|HEAD lv-projects/{record}/lv-tags/options/{field}',
+        'GET|HEAD lv-projects/{record}/lv-tags/{child}',
         'POST lv-projects',
         'POST lv-projects/_oriel/columns/{orielTable}/{orielRegion?}',
         'POST lv-projects/_oriel/reactive',
@@ -341,6 +390,11 @@ it('places every route a resource and its relation managers register', function 
         'POST lv-projects/{record}/lv-notes/export/{exportAction}',
         'POST lv-projects/{record}/lv-notes/import/{importAction}',
         'POST lv-projects/{record}/lv-notes/import/{importAction}/upload',
+        'POST lv-projects/{record}/lv-tags/attach',
+        'POST lv-projects/{record}/lv-tags/bulk-detach',
+        'POST lv-projects/{record}/lv-tags/export/{exportAction}',
+        'POST lv-projects/{record}/lv-tags/import/{importAction}',
+        'POST lv-projects/{record}/lv-tags/import/{importAction}/upload',
         'PUT lv-projects/{record}',
         'PUT lv-projects/{record}/lv-notes/bulk-restore',
         'PUT lv-projects/{record}/lv-notes/{child}',
@@ -448,6 +502,10 @@ dataset('record routes', [
     'a manager import upload' => ['POST', '/lv-projects/1/lv-notes/import/nope/upload', [], 404],
     'a manager import example' => ['GET', '/lv-projects/1/lv-notes/import/nope/example', [], 404],
     'a manager options GET' => ['GET', '/lv-projects/1/lv-notes/options/nope', [], 404],
+    'a pivot manager attach' => ['POST', '/lv-projects/1/lv-tags/attach', ['recordId' => 2], 302],
+    'a pivot manager bulk detach' => ['POST', '/lv-projects/1/lv-tags/bulk-detach', ['mode' => 'explicit', 'records' => ['1']], 302],
+    'a pivot manager attach picker' => ['GET', '/lv-projects/1/lv-tags/attachable', [], 200],
+    'a pivot manager detach' => ['DELETE', '/lv-projects/1/lv-tags/1/detach', [], 302],
 ]);
 
 $lvCall = fn (string $method, string $uri, array $data = []) => test()->call($method, $uri, $data, [], [], ['HTTP_X-Inertia' => 'true']);
