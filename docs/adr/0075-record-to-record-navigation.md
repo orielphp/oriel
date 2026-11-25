@@ -142,6 +142,6 @@ It must be easy to bring back, so each repository removed it in one commit that 
 
 - core: `4d1f9782` (Remove record to record navigation (ADR-0075 withdrawn))
 - renderer: `7cdfead` (the same subject)
-- playground: recorded here when its removal commit lands.
+- playground: `9ec4529` (the same subject)
 
 Reverting those commits restores the feature. This record stays, and the sentences elsewhere that this removal marked as withdrawn point here. A restore also sets this record's status back to accepted, restores its row in the release notes, and adds an amendment saying why.
