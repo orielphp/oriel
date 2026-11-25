@@ -44,3 +44,44 @@ So after this record a reader `viewAny` refuses can still open a create, edit or
 ## Amendment (2026-11-25): built
 
 `ListRecords::__invoke()` asks `PolicyCheck::authorize('viewAny', …)` for the resource's model before it hands over to `Page::__invoke()`, so a refusal is a 403 before the table builds, after `resource()` has entered the parent boundary. It asks on every request to the list page's URI except the re-evaluation POST, which stays unasked until S2 is answered; a HEAD is asked as a GET is. The proof is `tests/ListPageViewAnyTest.php`: a refusing `viewAny` and a refusing `Gate::before()` answer 403 (both red before the change), beside an allowing policy, no policy and a policy without `viewAny`, which answer 200. The release notes carry the line drafted above, and the resources authorization page says the list asks `viewAny`.
+
+## Amendment (2026-11-25): every route the list page owns (ADR-0154 S2)
+
+The maintainer answered ADR-0154's S2 on 2026-11-25: a reader `viewAny` refuses reads and writes no rows of the resource through any route the list page owns. The Decision's scope sentence, which left those routes unsettled, is answered by this amendment; relation managers and the create, edit and view pages stay out of scope, and are reported below unchanged. This widens the breaking change.
+
+### The routes, enumerated from the registration
+
+`Resource::routes()` (`src/Resources/Resource.php:772-797`) registers these for the list page. Each is a route with the `resource` default; `tests/ListPageViewAnyTest.php` pins the list against the route table, so a route added later fails that test until it is placed.
+
+| Method | Uri under the resource prefix | Handler | What it does |
+| --- | --- | --- | --- |
+| GET, HEAD | `/` | `ListRecords::__invoke` | draws the page and its table rows |
+| POST | `/_oriel/reactive` | `ListRecords::__invoke` | re-evaluates the page and answers it whole, rows included, for a modal's state |
+| POST | `/_oriel/columns/{orielTable}/{orielRegion?}` | `Page::persistColumns` | saves a table's column state through `persistColumnsUsing()` |
+| GET, HEAD | `/options/{field}/{record?}` | `SelectOptionsController` | an async select's or a relationship filter's search; with `action` and `row` it resolves one row through the table's query for a row action's select |
+| POST | `/options/{field}/{record?}` | `CreateOptionController` | a resource form select's create option submit, which writes a related record |
+| POST | `/export/{action}` | `ListRecords::export` | starts an export of the rows the table draws |
+| POST | `/import/{action}` | `ListRecords::import` | starts an import that creates or updates rows (not on a nested resource) |
+| POST | `/import/{action}/upload` | `ListRecords::importUpload` | receives the import file and answers its headers (not on a nested resource) |
+| GET, HEAD | `/import/{action}/example` | `ListRecords::importExample` | streams the importer's example file, no rows (not on a nested resource) |
+
+Before this amendment only the first was asked: a refused reader got the full rows from the re-evaluation POST, and every other route ran its handler. The new tests were red on all eight before the change (21 failures: eight routes under a refusing policy, eight under a refusing `Gate::before()`, the rows test, and four nested routes).
+
+### Built
+
+One seam: `AuthorizeResourceAccess` (`src/Resources/AuthorizeResourceAccess.php`), route middleware on a group inside `Resource::routes()` that holds exactly the routes above. It enters the parent boundary first, so a nested list still answers a missing parent's 404 and a refused parent's 403 before its own `viewAny`, then asks `PolicyCheck::authorize('viewAny', …)` for the model, with the semantics the GET had: with no policy, or a policy with no `viewAny` method, only a refusing `Gate::before()` refuses. `ListRecords::__invoke()`'s own check, which skipped POST, is removed, so the gate is in one place. The middleware runs after the application's group middleware, so an unauthenticated reader still meets `auth` first. Proof: `tests/ListPageViewAnyTest.php`, each route answering 403 under a refusing policy and a refusing `Gate::before()`, beside an allowing policy, no policy and a policy without `viewAny`, under which each route answers for itself (200 for the page and its re-evaluation, the handler's own 404 for an unknown key elsewhere); the re-evaluation serves the rows when allowed and none when refused; four nested routes answer their parent's 404 before the 403.
+
+The options routes are the resource's, not the list page's alone: their search also answers the create and edit forms' async selects, and the create option submit serves only those forms. A reader `viewAny` refuses now gets 403 from them on a create or edit page that itself still opens, since those GETs ask no policy (the table in the record above). v5 refuses that reader the create and edit pages whole, so a v5 reader never meets that half state. Raised with the build report, as whether to narrow the options routes to the table's answers.
+
+### What v5 does, re-read at source
+
+Read on 2026-11-25 at Filament's `5.x` branch, commit 6ae6e466. `CanAuthorizeResourceAccess` asks `static::getResource()::canAccess()` in `mountCanAuthorizeResourceAccess()` and again in `hydrateCanAuthorizeResourceAccess()` (`packages/panels/src/Resources/Pages/Concerns/CanAuthorizeResourceAccess.php:9-25`). Livewire runs mount on the first render and hydrate on every later request to the same component, and the page's table, its actions, its select searches, its column toggles and its export and import submits all run as such requests. So v5 asks `viewAny` on every request to the resource page component, not on every route: the export download route v5 registers outside any page (`packages/actions/routes/web.php`, `DownloadExport`) asks the `Export` model's `view` policy when one declares it, else that the reader created the export, and never `viewAny`. The record above and ADR-0154's stage 0 amendment say "on every later request"; read it as every later request to that page component. Oriel has no download route of that kind: the export submit is a list route and is now asked.
+
+### Unchanged, reported
+
+- Create, edit and view pages: their GETs and re-evaluation POSTs ask no policy; store, update, destroy, restore and force delete ask their own abilities, as the table in the record above says.
+- Relation managers: their reads (the options route, the attach and associate pickers, an export submit, an import example) ask the related model's `viewAny` and answer 404 on refusal, the prefill read asks `viewAny` then `view`, and each write asks its own ability (`docs/resources/relation-managers.mdx`, the table under the policy section).
+
+### What breaks, widened
+
+An application whose model policy refuses `viewAny` to a reader now answers that reader 403 on every route above, not only the list GET: the re-evaluation that opens a row action's modal on the list, saved column state, the export and import actions, and the async selects and create option submits of the resource's forms. Migration is unchanged: grant `viewAny` where the list should stay open. The release notes line is widened to say so.

@@ -8,9 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Inertia\Response;
 use Oriel\Oriel\Page;
-use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -29,20 +27,6 @@ class ListRecords extends Page
 {
     use InteractsWithHeader;
     use InteractsWithResource;
-
-    /**
-     * The list's GET asks the model's `viewAny`, as v5's does, so the list answers the gate its
-     * navigation item and global search ask (ADR-0155). The re-evaluation POST is not asked.
-     */
-    #[\Override]
-    public function __invoke(Request $request): Response
-    {
-        if (! $request->isMethod('POST')) {
-            PolicyCheck::authorize('viewAny', $this->resource($request)::getModel());
-        }
-
-        return parent::__invoke($request);
-    }
 
     /**
      * @return array<Component>

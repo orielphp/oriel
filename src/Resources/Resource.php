@@ -767,31 +767,35 @@ abstract class Resource
         }
 
         Route::prefix($prefix ?? static::getRoutePrefix())->group(static function () use ($slug, $index, $pages, $resource, $except): void {
-            Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
-            Route::post('/'.Page::REACTIVE_SEGMENT, $index)->defaults('resource', $resource);
-            Route::post('/'.Page::COLUMNS_SEGMENT.'/{'.Page::COLUMNS_TABLE.'}/{'.Page::COLUMNS_REGION.'?}', [$index, 'persistColumns'])->name("{$slug}.columns")->defaults('resource', $resource);
+            // Every route the list page owns, behind one viewAny gate (ADR-0155). The create, edit
+            // and view routes below ask their own abilities.
+            Route::middleware(AuthorizeResourceAccess::class)->group(static function () use ($slug, $index, $resource): void {
+                Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
+                Route::post('/'.Page::REACTIVE_SEGMENT, $index)->defaults('resource', $resource);
+                Route::post('/'.Page::COLUMNS_SEGMENT.'/{'.Page::COLUMNS_TABLE.'}/{'.Page::COLUMNS_REGION.'?}', [$index, 'persistColumns'])->name("{$slug}.columns")->defaults('resource', $resource);
 
-            // The generic options route: a read-only GET that rebuilds the resource's schemas per
-            // request and serves an async select's search results as pairs. Registered before
-            // {record}/edit so the literal segment wins.
-            Route::get('/options/{field}/{record?}', SelectOptionsController::class)->name("{$slug}.options")->defaults('resource', $resource);
+                // The generic options route: a read-only GET that rebuilds the resource's schemas per
+                // request and serves an async select's search results as pairs. Registered before
+                // {record}/edit so the literal segment wins.
+                Route::get('/options/{field}/{record?}', SelectOptionsController::class)->name("{$slug}.options")->defaults('resource', $resource);
 
-            // A select's create-option submit, beside its search: createOptionUsing(), or a
-            // relationship select's default create. The controller answers Precognition itself.
-            Route::post('/options/{field}/{record?}', CreateOptionController::class)->name("{$slug}.create-option")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                // A select's create-option submit, beside its search: createOptionUsing(), or a
+                // relationship select's default create. The controller answers Precognition itself.
+                Route::post('/options/{field}/{record?}', CreateOptionController::class)->name("{$slug}.create-option")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
-            // An export action's submit, by the action's key: the list table's own route, so it
-            // exports what that table draws.
-            Route::post('/export/{action}', [$index, 'export'])->name("{$slug}.export")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                // An export action's submit, by the action's key: the list table's own route, so it
+                // exports what that table draws.
+                Route::post('/export/{action}', [$index, 'export'])->name("{$slug}.export")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
-            // An import action's three routes, by the action's key: its submit, its file and its
-            // example file. A nested resource has none: an importer resolves and writes rows with
-            // no parent to scope it, so it could update a child of another parent.
-            if (! static::isNested()) {
-                Route::post('/import/{action}', [$index, 'import'])->name("{$slug}.import")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
-                Route::post('/import/{action}/upload', [$index, 'importUpload'])->name("{$slug}.import-upload")->defaults('resource', $resource);
-                Route::get('/import/{action}/example', [$index, 'importExample'])->name("{$slug}.import-example")->defaults('resource', $resource);
-            }
+                // An import action's three routes, by the action's key: its submit, its file and its
+                // example file. A nested resource has none: an importer resolves and writes rows with
+                // no parent to scope it, so it could update a child of another parent.
+                if (! static::isNested()) {
+                    Route::post('/import/{action}', [$index, 'import'])->name("{$slug}.import")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                    Route::post('/import/{action}/upload', [$index, 'importUpload'])->name("{$slug}.import-upload")->defaults('resource', $resource);
+                    Route::get('/import/{action}/example', [$index, 'importExample'])->name("{$slug}.import-example")->defaults('resource', $resource);
+                }
+            });
 
             // Every page GET gets its re-evaluation POST beside it, for the reason Page::route()
             // states: a page and the endpoint that rebuilds its content must not be protectable

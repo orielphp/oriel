@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Resource;
@@ -151,3 +152,85 @@ it('asks a nested list\'s viewAny after its parent boundary', function (): void 
     $this->get('/lv-projects/9/lv-tasks', ['X-Inertia' => 'true'])->assertNotFound();
     $this->get('/lv-projects/1/lv-tasks', ['X-Inertia' => 'true'])->assertForbidden();
 });
+
+/*
+ * ADR-0155 amendment (S2): a reader viewAny refuses reads and writes no rows through any route the
+ * list page owns, asked at one seam on the routes Resource::routes() registers for it.
+ */
+dataset('list routes', [
+    'the page GET' => ['GET', '/lv-projects', 200],
+    'the page HEAD' => ['HEAD', '/lv-projects', 200],
+    'the re-evaluation POST' => ['POST', '/lv-projects/_oriel/reactive', 200],
+    'the columns route' => ['POST', '/lv-projects/_oriel/columns/nope', 404],
+    'the options GET' => ['GET', '/lv-projects/options/nope', 404],
+    'the create-option POST' => ['POST', '/lv-projects/options/nope', 404],
+    'the export submit' => ['POST', '/lv-projects/export/nope', 404],
+    'the import submit' => ['POST', '/lv-projects/import/nope', 404],
+    'the import upload' => ['POST', '/lv-projects/import/nope/upload', 404],
+    'the import example' => ['GET', '/lv-projects/import/nope/example', 404],
+]);
+
+it('covers every route the list page registers', function (): void {
+    $registered = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn (Illuminate\Routing\Route $route): bool => ($route->defaults['resource'] ?? null) === LvProjectResource::class)
+        ->map(fn (Illuminate\Routing\Route $route): string => implode('|', $route->methods()).' '.$route->uri())
+        ->sort()->values()->all();
+
+    expect($registered)->toBe([
+        'GET|HEAD lv-projects',
+        'GET|HEAD lv-projects/import/{action}/example',
+        'GET|HEAD lv-projects/options/{field}/{record?}',
+        'POST lv-projects/_oriel/columns/{orielTable}/{orielRegion?}',
+        'POST lv-projects/_oriel/reactive',
+        'POST lv-projects/export/{action}',
+        'POST lv-projects/import/{action}',
+        'POST lv-projects/import/{action}/upload',
+        'POST lv-projects/options/{field}/{record?}',
+    ]);
+});
+
+it('answers 403 on every list route when the policy refuses viewAny', function (string $method, string $uri): void {
+    Gate::policy(LvProject::class, LvPolicy::class);
+    LvPolicy::$allows = false;
+
+    $this->call($method, $uri, [], [], [], ['HTTP_X-Inertia' => 'true'])->assertForbidden();
+})->with('list routes');
+
+it('answers 403 on every list route when a Gate::before() refuses and no policy answers', function (string $method, string $uri): void {
+    $this->actingAs(new GenericUser(['id' => 1]));
+    Gate::before(fn (): bool => false);
+
+    $this->call($method, $uri, [], [], [], ['HTTP_X-Inertia' => 'true'])->assertForbidden();
+})->with('list routes');
+
+it('lets every list route answer for itself when viewAny allows, is absent, or has no policy', function (?string $policy, string $method, string $uri, int $status): void {
+    if ($policy !== null) {
+        Gate::policy(LvProject::class, $policy);
+    }
+
+    $this->call($method, $uri, [], [], [], ['HTTP_X-Inertia' => 'true'])->assertStatus($status);
+})->with(['allowing policy' => [LvPolicy::class], 'no policy' => [null], 'no viewAny method' => [LvViewOnlyPolicy::class]])->with('list routes');
+
+it('serves the rows to an allowed re-evaluation and none to a refused one', function (): void {
+    Gate::policy(LvProject::class, LvPolicy::class);
+    $post = fn () => $this->post('/lv-projects/_oriel/reactive', [], ['X-Inertia' => 'true']);
+
+    $post()->assertOk()->assertSee('Apollo');
+
+    LvPolicy::$allows = false;
+
+    $post()->assertForbidden()->assertDontSee('Apollo');
+});
+
+it('asks a nested list route\'s viewAny after its parent boundary', function (string $method, string $suffix): void {
+    Gate::policy(LvTask::class, LvPolicy::class);
+    LvPolicy::$allows = false;
+
+    $this->call($method, '/lv-projects/9/lv-tasks'.$suffix)->assertNotFound();
+    $this->call($method, '/lv-projects/1/lv-tasks'.$suffix)->assertForbidden();
+})->with([
+    'the re-evaluation POST' => ['POST', '/_oriel/reactive'],
+    'the columns route' => ['POST', '/_oriel/columns/nope'],
+    'the options GET' => ['GET', '/options/nope'],
+    'the export submit' => ['POST', '/export/nope'],
+]);
