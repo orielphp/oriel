@@ -228,9 +228,13 @@ The three open questions above stand.
 
 Gathered after ADR-0154's stage 3 so a maintainer finds them in one place; each also stands in the authorization parity row (`docs/filament-parity.md:409`). Nothing here is decided or changed.
 
-- The redirect after create prefers the edit page, where v5 prefers the view page (open above).
-- The redirect after save goes to the list, where v5 stays on the edit page while the reader may still update the record, else goes to the view page, else the list (the links table above). Not previously named as a difference.
 - A record link's edit arm asks `canWrite('update')`, which on a nested resource also asks the parent's `update`, so it skips an edit page that would open (recorded above).
 - Record navigation links each neighbour to the current page kind and asks nothing (open above); v5's core has no record navigation to compare.
 - A `viewAny` refusal answers with the status and message of the policy's denying response, since `PolicyCheck` throws through `Gate::inspect()->authorize()` and Laravel renders a status carrying `AuthorizationException` as that status, so a `denyAsNotFound()` is a 404. v5's resource pages call `abort_unless(static::getResource()::canAccess(), 403)` (`packages/panels/src/Resources/Pages/Concerns/CanAuthorizeResourceAccess.php:22-25` at 6ae6e466), a bare 403 whatever the policy says. Its create, edit and view abilities go through `authorize()` and keep the response's status, as Oriel's do. Not previously named as a difference; read from both sources, not run.
 - A refused outer ancestor answers 403 before an inner parent is looked up, where v5 resolves the whole chain first and answers a missing inner parent 404 (recorded above).
+
+## Amendment (2026-11-25): both redirects follow v5
+
+The maintainer decided the first open question above and the first two collected differences: the redirect after create and the redirect after save now follow v5, as recorded in ADR-0029's amendment of this date with the v5.9.0 citations. After create: the view page when the reader may view the record, else the edit page when they may update it, else the list. After a save: the edit page while the reader may still update the record, else the view page, else the list. Both are taken out of the collected list above. The links table's two redirect rows describe the state before this amendment.
+
+Red first in `tests/ResourcePageAbilityTest.php`, seven of fourteen cases: each branch of both rules on a resource with a view page, on one without it, and on a nested resource. The policy refuses `update` on a record named Locked, so a save can take the reader's update away. Mutations against the committed change, each reverted by reverse patch, each turned the file red: the edit redirect never staying, skipping the view page, sending a refused reader to the view page unchecked, and the create redirect trying the edit page first.

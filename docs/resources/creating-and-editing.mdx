@@ -305,7 +305,7 @@ For more control, override `content()`. It returns the page's components in orde
 
 The Create page asks the model's policy for `create` and the Edit page for `update` on the record before they draw, through the same `authorizeMutation()` hook their saves ask, so a reader the policy refuses never sees the form. A nested resource's save also asks the parent's `update`, which the pages do not. See [authorization](/resources/authorization-and-tenancy).
 
-After a successful create, the Create page redirects to the new record's edit page, or when the policy refuses `update` on it, to its view page when it allows `view`, else to the index. After a successful update, the Edit page redirects to the index. Override `getRedirectUrl()` on a page subclass to send the reader elsewhere.
+As in Filament, a successful create redirects to the new record's view page when the resource has one and the policy allows `view`, else to its edit page when the policy allows `update`, else to the index. A successful update stays on the edit page while the policy still allows `update` on the saved record, else redirects to its view page when it allows `view`, else to the index. A redirect never points at a page the reader may not open. Override `getRedirectUrl()` on a page subclass to send the reader elsewhere.
 
 ```php app/Resources/Pages/CreateProject.php
 namespace App\Resources\Pages;
@@ -317,12 +317,12 @@ class CreateProject extends CreateRecord
 {
     protected function getRedirectUrl(string $resource, Model $record): string
     {
-        return $resource::getUrl('view', ['record' => $record]);
+        return $resource::getUrl('index');
     }
 }
 ```
 
-On the Edit page the method takes only the resource, `getRedirectUrl(string $resource): string`, because the record is already known. Deleting a record always redirects to the index.
+The Edit page's method has the same signature and receives the saved record. Deleting a record always redirects to the index.
 
 ## Changing the notifications
 
@@ -442,7 +442,7 @@ Everything here is overridden on your resource or page subclass. The rest of the
 - `getHeaderWidgetsColumns(): int|array` Columns of the header band. Default 2.
 - `getFooterWidgets(): array` Components in the band after the form.
 - `getFooterWidgetsColumns(): int|array` Columns of the footer band. Default 2.
-- `getRedirectUrl(string $resource, Model $record): string` Where Create redirects. Edit takes only `string $resource`.
+- `getRedirectUrl(string $resource, Model $record): string` Where Create or Edit redirects after a save.
 - `content(): array` The page's components.
 - `regions(): array` Region names mapped to the closure that builds each.
 
