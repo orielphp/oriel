@@ -52,6 +52,10 @@ class FsaPage extends Page
                                     })
                                     ->openUrlInNewTab()
                                     ->hidden(fn (array $arguments, Repeater $component): bool => blank($component->getItemStateSnapshot($arguments['item'])['product_id'])),
+                                // A url closure answering null hides the action on that item, with no hidden() beside it.
+                                Action::make('Track')
+                                    ->key('track')
+                                    ->url(fn (array $arguments, Repeater $component): ?string => blank($product = $component->getItemStateSnapshot($arguments['item'])['product_id']) ? null : '/track/'.$product),
                                 Action::make('Clear price')
                                     ->key('clear-price')
                                     ->action(fn (Set $set, array $arguments) => $set('items.'.$arguments['item'].'.unit_price', '0.00')),
@@ -156,16 +160,16 @@ it('asks an item action\'s url and visibility per item, the template as a blank 
 
     $drawn = array_column($repeater['slots']['item-actions'], 'key');
 
-    expect($first['props']['itemActions'])->toBe(['open-product' => ['url' => '/products/7/edit']])
-        ->and($second['props']['itemActions'])->toBe(['open-product' => ['hidden' => true]])
-        ->and($repeater['slots']['template'][0]['props']['itemActions'])->toBe(['open-product' => ['hidden' => true]])
+    expect($first['props']['itemActions'])->toBe(['open-product' => ['url' => '/products/7/edit'], 'track' => ['url' => '/track/7']])
+        ->and($second['props']['itemActions'])->toBe(['open-product' => ['hidden' => true], 'track' => ['hidden' => true]])
+        ->and($repeater['slots']['template'][0]['props']['itemActions'])->toBe(['open-product' => ['hidden' => true], 'track' => ['hidden' => true]])
         // The url closure is the item's to answer, so the shared node carries none.
         ->and($repeater['slots']['item-actions'][0]['props'])->not->toHaveKey('url')
         ->and($repeater['slots']['item-actions'][0]['props']['urlInNewTab'])->toBeTrue()
         // hiddenOn() answers from the form's operation.
-        ->and($drawn)->toBe(['open-product', 'clear-price'])
+        ->and($drawn)->toBe(['open-product', 'track', 'clear-price'])
         // The positive control: on an edit form the same action is drawn.
-        ->and(array_column(fsaOfType(fsaScope($this, ['state' => ['items' => $rows], 'updated' => null], '?edit=1'), 'repeater')[0]['slots']['item-actions'], 'key'))->toBe(['open-product', 'clear-price', 'only-on-edit']);
+        ->and(array_column(fsaOfType(fsaScope($this, ['state' => ['items' => $rows], 'updated' => null], '?edit=1'), 'repeater')[0]['slots']['item-actions'], 'key'))->toBe(['open-product', 'track', 'clear-price', 'only-on-edit']);
 });
 
 it('refuses a state writing action that also opens a modal form or visits a url', function (): void {
