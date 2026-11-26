@@ -1075,8 +1075,9 @@ final class Form extends Component
 
     /**
      * Runs the closure of the action whose click sent this pass, then writes what it set back, as
-     * a hook's writes are. Only an action this form draws: a hidden one, an item action hidden for
-     * its item, or a key naming none runs nothing.
+     * a hook's writes are. Only an action this form draws and enables: a hidden or disabled one,
+     * one under a hidden container, an item action hidden for its item or clicked in an item the
+     * state does not hold, or a key naming none runs nothing.
      */
     private function callStateWriter(FormState $state): void
     {
@@ -1086,8 +1087,21 @@ final class Form extends Component
             return;
         }
 
-        foreach ($this->reactiveComponents() as $component) {
-            if ($component instanceof Action && $component->writesState() && $component->deriveKey() === $key && $component->isVisible()) {
+        $drawn = [];
+        $walk = function (array $components) use (&$walk, &$drawn): void {
+            foreach ($components as $component) {
+                if ($component instanceof Form || ! $component->isVisible()) {
+                    continue;
+                }
+
+                $drawn[] = $component;
+                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+            }
+        };
+        $walk([...$this->componentChildren(), ...$this->slotComponents()]);
+
+        foreach ($drawn as $component) {
+            if ($component instanceof Action && $component->writesState() && $component->deriveKey() === $key && ! $component->isDisabled()) {
                 $component->callWritingState();
                 $this->applyWrittenState($state);
 

@@ -118,7 +118,7 @@ trait HasExtraItemActions
     public function itemActionWritingState(string $key, int $index): ?Action
     {
         foreach ($this->itemActionsDeclared() as $action) {
-            if ($action->writesState() && $action->deriveKey() === $key && $action->isVisibleWith($this->itemArguments((string) $index))) {
+            if ($action->writesState() && $action->deriveKey() === $key && array_key_exists($index, $this->itemState ?? []) && ! $action->isDisabled() && $action->isVisibleWith($this->itemArguments((string) $index))) {
                 return $action;
             }
         }

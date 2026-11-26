@@ -10,6 +10,7 @@ use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Enums\Operation;
 
@@ -35,6 +36,8 @@ class FsaPage extends Page
                             ->action(fn (Set $set) => $set('items', [])),
                         // A hidden action is never run, whatever a payload names.
                         Action::make('Wipe')->hidden()->action(fn (Set $set) => $set('items', [])),
+                        // Nor is a disabled one.
+                        Action::make('Clear')->disabled()->action(fn (Set $set) => $set('items', [])),
                     ])
                     ->schema([
                         Repeater::make('items')
@@ -55,6 +58,11 @@ class FsaPage extends Page
                                 Action::make('Only on edit')->key('only-on-edit')->action('/fsa/edit-only')->hiddenOn(Operation::Create),
                             ]),
                     ]),
+                // A section hidden for this state hides its header actions with it.
+                Section::make('Archived')
+                    ->hidden(fn (Get $get): bool => $get('items') !== [])
+                    ->afterHeader([Action::make('Restore')->action(fn (Set $set) => $set('items', []))])
+                    ->schema([TextInput::make('note')]),
             ]),
         ];
     }
@@ -117,9 +125,18 @@ it('runs a section header action\'s closure on the pass its click sends, and ans
         ->and(fsaOfType($plain, 'repeater-item'))->toHaveCount(3);
 });
 
-it('runs nothing for a hidden action or a key naming none', function () use ($rows): void {
-    foreach (['wipe', 'nothing'] as $key) {
+it('runs nothing for a hidden or disabled action, one inside a hidden section, or a key naming none', function () use ($rows): void {
+    foreach (['wipe', 'clear', 'restore', 'nothing'] as $key) {
         expect(fsaScope($this, ['state' => ['items' => $rows], 'updated' => null, Page::REACTIVE_CALL_KEY => ['action' => $key]])['props'])->not->toHaveKey('reactiveWrites');
+    }
+
+    // The positive control: once the section shows, its action runs.
+    expect(fsaScope($this, ['state' => ['items' => []], 'updated' => null, Page::REACTIVE_CALL_KEY => ['action' => 'restore']])['props']['reactiveWrites'])->toBe(['items']);
+});
+
+it('runs no item action for an item the state does not hold', function () use ($rows): void {
+    foreach ([2, -1] as $item) {
+        expect(fsaScope($this, ['state' => ['items' => $rows], 'updated' => null, Page::REACTIVE_CALL_KEY => ['action' => 'clear-price', 'field' => 'items', 'item' => $item]])['props'])->not->toHaveKey('reactiveWrites');
     }
 });
 
