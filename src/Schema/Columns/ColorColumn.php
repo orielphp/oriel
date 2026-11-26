@@ -17,6 +17,7 @@ final class ColorColumn extends Column
 
     #[\Override]
     public string $type {
+        #[\Override]
         get => 'color';
     }
 

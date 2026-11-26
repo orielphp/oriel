@@ -21,6 +21,7 @@ final class ToggleColumn extends Column implements Editable
 
     #[\Override]
     public string $type {
+        #[\Override]
         get => 'toggle';
     }
 

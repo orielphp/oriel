@@ -34,6 +34,7 @@ final class TextInputColumn extends Column implements Editable
 
     #[\Override]
     public string $type {
+        #[\Override]
         get => 'text-input';
     }
 

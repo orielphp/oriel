@@ -26,6 +26,7 @@ final class CheckboxColumn extends Column implements Editable
 
     #[\Override]
     public string $type {
+        #[\Override]
         get => 'checkbox';
     }
 

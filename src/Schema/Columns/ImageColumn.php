@@ -19,6 +19,7 @@ final class ImageColumn extends Column
 
     #[\Override]
     public string $type {
+        #[\Override]
         get => 'image';
     }
 

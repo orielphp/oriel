@@ -19,6 +19,7 @@ final class IconColumn extends Column
 
     #[\Override]
     public string $type {
+        #[\Override]
         get => 'icon';
     }
 
