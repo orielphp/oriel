@@ -33,8 +33,9 @@ final class OptionList
      */
     public static function normalize(array|string $options): array
     {
+        // As pairs, since an int-backed enum starting at 0 would key a list and read as plain values.
         if (is_string($options)) {
-            $options = self::enumLabels($options);
+            $options = array_map(static fn (int|string $value, string $label): array => ['value' => $value, 'label' => $label], array_keys($labels = self::enumLabels($options)), $labels);
         }
 
         if (self::isExplicitPairs($options)) {

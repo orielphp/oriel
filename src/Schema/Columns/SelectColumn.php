@@ -874,7 +874,7 @@ final class SelectColumn extends Column implements Editable
                 'record' => $record,
                 $this->selfInjectionName() => $this,
             ]),
-            is_string($this->options) => OptionList::enumLabels($this->options),
+            is_string($this->options) => OptionList::normalize($this->options),
             default => $this->options,
         };
 

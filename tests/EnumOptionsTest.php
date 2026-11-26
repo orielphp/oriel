@@ -83,6 +83,12 @@ enum EnoPriority: int implements HasLabel
     }
 }
 
+enum EnoLevel: int
+{
+    case Off = 0;
+    case On = 1;
+}
+
 enum EnoSize
 {
     case Small;
@@ -185,6 +191,15 @@ it('keeps an int-backed value an integer on the wire', function (): void {
         ['value' => 1, 'label' => 'Low priority'],
         ['value' => 2, 'label' => 'High priority'],
     ]);
+});
+
+it('keys an int-backed enum whose values start at 0 by its values, not its names', function (): void {
+    $pairs = [['value' => 0, 'label' => 'Off'], ['value' => 1, 'label' => 'On']];
+
+    expect(ToggleButtons::make('level')->options(EnoLevel::class)->toNode()['props']['options'])->toBe($pairs)
+        ->and(SelectColumn::make('level')->options(EnoLevel::class)->toArray()['options'])->toBe($pairs)
+        ->and(enoPasses(Select::make('level')->options(EnoLevel::class), ['level' => 0]))->toBeTrue()
+        ->and(enoPasses(Select::make('level')->options(EnoLevel::class), ['level' => 'Off']))->toBeFalse();
 });
 
 it('refuses a string that is not an enum class when it serializes', function (Field $field): void {
