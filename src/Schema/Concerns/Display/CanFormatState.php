@@ -38,8 +38,14 @@ trait CanFormatState
      */
     public function format(mixed $value, mixed $record = null): mixed
     {
-        $state = $this->formatStateUsing === null ? $value : $this->evaluate($this->formatStateUsing, $this->displayInjections($value, $record));
+        $state = $this->formattedState($value, $record);
 
         return $state instanceof HasLabel ? $state->getLabel() : OptionList::enumValue($state);
+    }
+
+    /** The formatter's result with a case left a case, for a surface whose closures match on it or that edits what is stored. */
+    protected function formattedState(mixed $value, mixed $record = null): mixed
+    {
+        return $this->formatStateUsing === null ? $value : $this->evaluate($this->formatStateUsing, $this->displayInjections($value, $record));
     }
 }

@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Concerns\IsEditable;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
+use Oriel\Oriel\Schema\Support\OptionList;
 
 /**
  * An inline text input in a table cell.
@@ -111,7 +112,7 @@ final class TextInputColumn extends Column implements Editable
     #[\Override]
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
-        return ['value' => $this->format($value, $record)] + $this->cellDecoration($value, $record) + $this->disabledCell($record);
+        return ['value' => OptionList::enumValue($this->formattedState($value, $record))] + $this->cellDecoration($value, $record) + $this->disabledCell($record);
     }
 
     private static function assertType(string $type): void

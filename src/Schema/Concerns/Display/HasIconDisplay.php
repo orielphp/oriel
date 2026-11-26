@@ -7,6 +7,8 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Enums\IconSize;
+use Oriel\Oriel\Schema\Support\OptionList;
+use Oriel\Oriel\Support\Contracts\HasLabel;
 
 /**
  * Renders a value as an icon, shared by IconColumn and IconEntry. Boolean mode is the default: a
@@ -148,7 +150,7 @@ trait HasIconDisplay
 
     protected function serializeIconCell(mixed $value, mixed $record = null): mixed
     {
-        $value = $this->format($value, $record);
+        $value = $this->formattedState($value, $record);
         $cell = $this->resolveIconCell($value, $record);
 
         return $cell === null ? null : $cell + $this->cellDecoration($value, $record);
@@ -211,6 +213,8 @@ trait HasIconDisplay
 
     private function iconStateLabel(mixed $value): string
     {
+        $value = $value instanceof HasLabel ? $value->getLabel() : OptionList::enumValue($value);
+
         if (is_string($value) || is_int($value) || is_float($value)) {
             return (string) $value;
         }

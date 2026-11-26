@@ -12,8 +12,10 @@ use Oriel\Oriel\Http\SchemaFormRequest;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -328,6 +330,16 @@ it('hands formatStateUsing the case and draws a case it returns as its label, co
 it('draws a case without the contracts as its value, and a pure case as its name', function (): void {
     expect(TextColumn::make('status')->serializeCell(EnoPlain::Live))->toBe('live')
         ->and(TextColumn::make('size')->serializeCell(EnoSize::Large))->toBe('Large');
+});
+
+it('hands an IconColumn closure the case and labels the icon by the case\'s label', function (): void {
+    $column = IconColumn::make('status')->icon(fn (mixed $state): string => $state === EnoStatus::Shipped ? 'truck' : 'clock')->color(fn (mixed $state): ?string => $state instanceof EnoStatus ? 'success' : null);
+
+    expect($column->serializeCell(EnoStatus::Shipped))->toBe(['icon' => 'truck', 'color' => 'success', 'label' => 'Shipped']);
+});
+
+it('seeds a TextInputColumn with the backing value, never the label', function (): void {
+    expect(TextInputColumn::make('status')->serializeCell(EnoStatus::Shipped))->toBe(['value' => 'shipped']);
 });
 
 it('draws a case through TextEntry exactly as through TextColumn', function (): void {
