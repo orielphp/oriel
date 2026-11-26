@@ -1130,7 +1130,7 @@ final class Form extends Component
     private function applyWrittenState(FormState $state): void
     {
         foreach ($state->writtenPaths() as $path) {
-            $item = self::itemPath($path);
+            $item = $this->fieldNamed($path) === null ? self::itemPath($path) : null;
 
             if ($item !== null) {
                 $this->fieldNamed($item['owner'])?->writeItemState($item['index'], $item['rest'], $state->get($path));
@@ -1152,17 +1152,18 @@ final class Form extends Component
 
     /**
      * `items.2.data.text` into owner, index and remainder, or null for a flat name. The index is
-     * always the second segment, since nesting is refused.
+     * the first numeric segment, since nesting is refused: the owner may be dotted (`meta.items`)
+     * and a simple row (`tags.1`) has no remainder.
      *
      * @return array{owner: string, index: int, rest: string}|null
      */
     private static function itemPath(string $path): ?array
     {
-        if (preg_match('/^([^.]+)\.(\d+)\.(.+)$/', $path, $matches) !== 1) {
+        if (preg_match('/^(.+?)\.(\d+)(?:\.(.+))?$/', $path, $matches) !== 1) {
             return null;
         }
 
-        return ['owner' => $matches[1], 'index' => (int) $matches[2], 'rest' => $matches[3]];
+        return ['owner' => $matches[1], 'index' => (int) $matches[2], 'rest' => $matches[3] ?? ''];
     }
 
     /**

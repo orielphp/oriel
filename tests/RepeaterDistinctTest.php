@@ -260,6 +260,14 @@ describe('fixIndistinctState()', function (): void {
         expect($node['props']['reactiveWrites'])->toBe(['items.1.primary']);
     });
 
+    it('clears a sibling in a simple repeater and in a repeater named with a dot', function (): void {
+        $simple = Form::make('/x')->schema([Repeater::make('tags')->simple(Select::make('tag')->label('Tag')->options(distinctProducts())->fixIndistinctState())]);
+        $dotted = Form::make('/x')->schema([Repeater::make('meta.items')->schema([Select::make('product_id')->options(distinctProducts())->fixIndistinctState()])]);
+
+        expect(distinctNode($simple, ['tags' => ['desk', 'desk']], 'tags.0')['props']['reactiveWrites'])->toBe(['tags.1'])
+            ->and(distinctNode($dotted, ['meta' => ['items' => [['product_id' => 'desk'], ['product_id' => 'desk']]]], 'meta.items.0.product_id')['props']['reactiveWrites'])->toBe(['meta.items.1.product_id']);
+    });
+
     it('removes the overlap from a multiple sibling', function (): void {
         $form = distinctOrderForm(fn (): CheckboxList => CheckboxList::make('product_id')->options(distinctProducts())->fixIndistinctState());
         $node = distinctNode($form, ['items' => [['product_id' => ['chair', 'desk']], ['product_id' => ['desk', 'lamp']], ['product_id' => ['lamp']]]], 'items.0.product_id');
