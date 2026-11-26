@@ -392,6 +392,21 @@ final class RelationManagerController
      * The manager's own options route: a read-only GET answering its form's async selects, and its
      * table()-declared row actions' selects, as the resource options route answers a resource's.
      */
+    /**
+     * The manager table's lazy tab badges by tab key, evaluated only now, behind the read gate the
+     * options route asks (ADR-0162). A table with no lazy badge 404s.
+     */
+    public function tabBadges(Request $request): JsonResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $table = $manager::getTable($this->readableParent($manager, $resource, $request));
+
+        abort_unless($table->hasLazyLoadedTabBadges(), 404);
+
+        return new JsonResponse((object) $table->lazyTabBadges());
+    }
+
     public function options(Request $request): JsonResponse
     {
         [$manager, $resource] = $this->context($request);

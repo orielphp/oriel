@@ -46,6 +46,7 @@ use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
@@ -282,6 +283,23 @@ abstract class RelationManager
      * The child form, used by the create and edit modal actions. Optional, as in v5: a manager
      * whose rows are edited some other way returns the builder untouched.
      */
+    /**
+     * v5's tabs above the manager's table (`HasTabs::getTabs()`), keyed by the URL value, a null key
+     * the unscoped tab. Read with the owner, as table() is (ADR-0162).
+     *
+     * @return array<string|int, Tab>
+     */
+    public function getTabs(): array
+    {
+        return [];
+    }
+
+    /** v5's default tab; the first key, as v5's. */
+    public function getDefaultActiveTab(): string|int|null
+    {
+        return array_key_first($this->getTabs());
+    }
+
     public function form(Form $form): Form
     {
         return $form;
@@ -610,7 +628,14 @@ abstract class RelationManager
         self::$drawingReadOnly = $readOnly;
 
         try {
-            $table = static::forOwner($parent)->table($table)->defaultRecordAction();
+            $manager = static::forOwner($parent);
+            $tabs = $manager->getTabs();
+
+            if ($tabs !== []) {
+                $table->tabs($tabs)->defaultTab($manager->getDefaultActiveTab());
+            }
+
+            $table = $manager->table($table)->defaultRecordAction();
         } finally {
             self::$drawingReadOnly = false;
         }
@@ -628,6 +653,10 @@ abstract class RelationManager
 
         if ($resource === null) {
             return $table;
+        }
+
+        if ($table->hasLazyLoadedTabBadges()) {
+            $table->tabBadgesUrl(self::ownerRouteUrl($resource, 'tabBadges', $parent));
         }
 
         return $table->prepareAsyncOptionUrls(static fn (string $field): string => self::ownerRouteUrl($resource, 'options', $parent, ['field' => $field]));
@@ -1179,6 +1208,9 @@ abstract class RelationManager
                 // "options".
                 Route::get('/options/{field}', [RelationManagerController::class, 'options'])
                     ->name("{$name}.options")->defaults('relationManager', $manager)->defaults('resource', $resource);
+
+                Route::get('/tab-badges', [RelationManagerController::class, 'tabBadges'])
+                    ->name("{$name}.tabBadges")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
                 // The prefill target: an edit modal whose prefill() reuses its action url
                 // content-negotiates it to JSON, so the PUT path needs a GET twin. It resolves the

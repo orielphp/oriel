@@ -203,7 +203,7 @@ trait HasTabs
         }
 
         if ($this->hasLazyLoadedTabBadges() && $this->tabBadgesUrl === null) {
-            throw new LogicException(sprintf('The table "%s" has a lazyLoadedBadge() tab, and no page endpoint serves it: register its page with Page::route(), or its resource with Resource::routes(), whose list page gets the tab badges endpoint. A relation manager\'s table and a resource\'s create, edit and view pages have none, so drop lazyLoadedBadge() there.', $this->id));
+            throw new LogicException(sprintf('The table "%s" has a lazyLoadedBadge() tab, and no page endpoint serves it: register its page with Page::route(), its resource with Resource::routes(), whose list page gets the tab badges endpoint, or its relation manager with routes(). A table on a resource\'s create, edit or view page has none, so drop lazyLoadedBadge() there.', $this->id));
         }
     }
 

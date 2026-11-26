@@ -38,3 +38,13 @@ The demo's Shop and HR resources use relation manager capabilities Oriel refused
 **Divergences.** Eager by default where v5 is lazy, because a table's deferral fires as the page mounts (`DeferTrigger::Load`) rather than on the viewport, so a default on would add a request to every edit page without v5's gain, and would change what every existing manager page paints first. No loading placeholder height (`$placeholderHeight`): the table draws its own skeleton rows.
 
 **Tests.** Red first: `tests/RelationManagerLazyTest.php` (both failed before the change: no `isLazyLoaded()`, no `withheld`).
+
+## Member 4: tabs on a manager's table
+
+**Where v5 does the work.** A relation manager uses `Filament\Resources\Concerns\HasTabs`: `getTabs()` (empty by default) and `getDefaultActiveTab()` (the first key) draw tabs above its table, a tab's `query()` narrowing it; a lazy loaded badge is answered by the manager component itself after it draws. 5.x renames the badge setter `lazyLoadedBadge()` (`deferBadge()` deprecated), the name ADR-0157 took.
+
+**Decision.** `RelationManager::getTabs()` and `getDefaultActiveTab()`, instance methods read with the owner, as `table()` is; `getTable()` hands them to the table's `tabs()` and `defaultTab()` before `table()` runs, so the tab is table state under the manager's query string identifier, read by every manager route that rebuilds the table. `routes()` binds `GET {owner}/{relation}/tab-badges` (`{slug}.{relation}.tabBadges`), behind the read gate the options route asks (the parent resolved, `viewAny`), answering the table's lazy badges; the table names it as its `tabBadgesUrl`. No wire change.
+
+**Divergences.** None in behaviour. The tab badges route answers 404 for a table with no lazy badge.
+
+**Tests.** Red first: `tests/RelationManagerTabsTest.php` (both failed before the change: no tabs, and the lazy badge refused for want of an endpoint).

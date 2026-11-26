@@ -61,6 +61,8 @@ A `HasMany` or `MorphMany` manager creates, edits and deletes its rows, and can 
 
 A manager that sets `protected static ?bool $isLazyLoaded = true;` (v5's name, `isLazyLoaded()` reads it) paints its table without rows and fetches them on a second request, through the table's [deferred loading](/tables/deferred-loading). Oriel's managers are eager unless they opt in, where v5's are lazy by default, and the rows are fetched as the page mounts rather than when the table scrolls into view.
 
+A manager draws tabs above its table from `getTabs()`, as a list page does: return `Tab` instances keyed by their URL value, a `null` key for the unscoped tab, each `query()` narrowing the table. `getDefaultActiveTab()` picks the opening tab (the first key by default). Both read `$this->getOwnerRecord()`. A `lazyLoadedBadge()` is answered by the manager's own tab badges route, which `routes()` binds.
+
 A `HasManyThrough` or `HasOneThrough` manager creates, edits and deletes its rows, as a customer's payments reached through their orders. It cannot attach or associate, and `attachAction()` and `associateAction()` throw. The form supplies the intermediate key (the payment's `order_id`), and every create and update is checked to leave the row reachable through the owner: an `order_id` of another customer's order is refused with a validation error on that field and nothing is saved.
 
 ## Validating the form

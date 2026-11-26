@@ -430,6 +430,8 @@ function nmCommentRoutes(): array
         'bulkForceDelete' => ['DELETE', '/bulk-force-delete', $one('{t}'), 302],
         'export' => ['POST', '/export/export', [], 'reached'],
         'options' => ['GET', '/options/sibling', [], 200],
+        // No lazy badge on this table, so the route answers 404 even under the right owner.
+        'tabBadges' => ['GET', '/tab-badges', [], 404],
         'associate' => ['POST', '/associate', ['recordId' => 5000], 302],
         'bulkDissociate' => ['POST', '/bulk-dissociate', $one('{c}'), 302],
         'associatable' => ['GET', '/associatable', [], 200],
@@ -450,6 +452,8 @@ function nmLabelRoutes(): array
         'bulkDestroy' => ['POST', '/bulk-destroy', $one('{c}'), 302],
         'export' => ['POST', '/export/export', [], 'reached'],
         'options' => ['GET', '/options/sibling', [], 200],
+        // No lazy badge on this table, so the route answers 404 even under the right owner.
+        'tabBadges' => ['GET', '/tab-badges', [], 404],
         'attach' => ['POST', '/attach', ['recordId' => 3], 302],
         'bulkDetach' => ['POST', '/bulk-detach', $one('{c}'), 302],
         'attachable' => ['GET', '/attachable', [], 200],
@@ -496,6 +500,7 @@ it('registers the manager under the owner\'s own prefix, one parameter per ances
         'nm-subtasks.nm-comments.restore' => 'PUT nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}/restore',
         'nm-subtasks.nm-comments.show' => 'GET nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}',
         'nm-subtasks.nm-comments.store' => 'POST nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments',
+        'nm-subtasks.nm-comments.tabBadges' => 'GET nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/tab-badges',
         'nm-subtasks.nm-comments.update' => 'PUT nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}',
     ]);
 });
