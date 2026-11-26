@@ -99,7 +99,7 @@ trait ResolvesSelection
             return [];
         }
 
-        $query = $this->requireScopedQuery();
+        $query = $this->requireTabbedQuery($request);
 
         if (! $this->checksIfRecordIsSelectable()) {
             return $this->pluckRowKeys($query);
@@ -294,7 +294,7 @@ trait ResolvesSelection
     {
         $query = $withinFilters
             ? $this->searchedAndFilteredQuery($request)
-            : $this->scopedQuery();
+            : $this->tabbedQuery($request);
 
         if ($query === null) {
             return [];

@@ -156,7 +156,7 @@ abstract class Resource
 
     /**
      * The configured list table: table() applied to a fresh Table::make(slug), fed by the model's
-     * own query when table() names no source. A bulk route resolves select-all-matching through
+     * own query when table() names no source, with the list page's getTabs(). A bulk route resolves select-all-matching through
      * `YourResource::getTable()->filteredQuery($request)`, the definition the list page renders, so
      * the two cannot drift.
      */
@@ -169,6 +169,19 @@ abstract class Resource
 
         if (! $table->hasDataSource()) {
             $table->query(static::getModel()::query());
+        }
+
+        // The list page's tabs, on the table every endpoint rebuilds, so a bulk action or an export
+        // sees the tab the reader is on (ADR-0157).
+        $index = static::getPages()['index'] ?? null;
+
+        if ($index !== null) {
+            $page = app($index);
+            $tabs = $page->getTabs();
+
+            if ($tabs !== []) {
+                $table->tabs($tabs)->defaultTab($page->getDefaultActiveTab());
+            }
         }
 
         if (! static::isNested()) {
@@ -790,6 +803,7 @@ abstract class Resource
             Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
             Route::post('/'.Page::REACTIVE_SEGMENT, $index)->defaults('resource', $resource);
             Route::post('/'.Page::COLUMNS_SEGMENT.'/{'.Page::COLUMNS_TABLE.'}/{'.Page::COLUMNS_REGION.'?}', [$index, 'persistColumns'])->name("{$slug}.columns")->defaults('resource', $resource);
+            Route::get('/'.Page::TAB_BADGES_SEGMENT.'/{'.Page::COLUMNS_TABLE.'}/{'.Page::COLUMNS_REGION.'?}', [$index, 'tabBadges'])->name("{$slug}.tab-badges")->defaults('resource', $resource);
 
             // The generic options route: a read-only GET that rebuilds the resource's schemas per
             // request and serves an async select's search results as pairs. Registered before

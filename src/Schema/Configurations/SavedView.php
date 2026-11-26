@@ -32,7 +32,7 @@ final class SavedView extends BaseSavedConfiguration
      *
      * @var list<string>
      */
-    public const array CAPTURED_PARAMETERS = ['sort', 'group', 'search', 'column_search', 'filter', 'per_page'];
+    public const array CAPTURED_PARAMETERS = ['sort', 'group', 'search', 'column_search', 'filter', 'per_page', 'tab'];
 
     /** @var array<string, mixed> */
     private array $parameters = [];

@@ -34,6 +34,7 @@ use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\ExportBulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
 
 // Mirrors v5's export. The testing queue is synchronous, so a submit runs the whole batch.
 
@@ -504,6 +505,25 @@ it('exports inside the table\'s query scope, for the reader\'s view and for a se
     // Grace sits outside the scope: the reader's view and a selection that names her both leave her
     // out.
     expect($csvs)->toBe(["\u{FEFF}Name\nAda\nAlan\n", "\u{FEFF}Name\nAda\nAlan\n"]);
+});
+
+it('exports inside the reader\'s list tab, for the reader\'s view and for a selection (ADR-0157)', function (): void {
+    Route::post('/xpt/tabbed/{action}', fn (Request $request, string $action) => xptTable()->tabs([
+        null => Tab::make('All'),
+        'red' => Tab::make('Red')->query(fn (Builder $query) => $query->where('team_id', 1)),
+    ])->export($action, $request));
+    $keys = array_map(strval(...), XptMember::query()->pluck('id')->all());
+    $onlyName = xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]]);
+
+    $this->actingAs($this->reader)->post('/xpt/tabbed/export?sort=name&tab=red', ['columnMap' => $onlyName])->assertRedirect();
+    $this->actingAs($this->reader)->post('/xpt/tabbed/export-selected?sort=name&tab=red', ['records' => $keys, 'columnMap' => $onlyName])->assertRedirect();
+    $this->actingAs($this->reader)->post('/xpt/tabbed/export?sort=name', ['columnMap' => $onlyName])->assertRedirect();
+
+    $csvs = Export::query()->orderBy('id')->get()->map(fn (Export $export): string => xptCsv($export))->all();
+
+    // Grace is on the blue team: the red tab leaves her out of the view and of a selection naming
+    // her; the default "All" tab keeps her.
+    expect($csvs)->toBe(["\u{FEFF}Name\nAda\nAlan\n", "\u{FEFF}Name\nAda\nAlan\n", "\u{FEFF}Name\nAda\nAlan\nGrace\n"]);
 });
 
 it('keeps an orWhere in the exporter\'s modifyQuery() inside the table\'s scope, for the reader\'s view and for a selection', function (): void {

@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -44,6 +45,24 @@ class ListRecords extends Page
         $table->defaultRecordUrl(static fn (Model $record): ?string => $resource::getRecordPageUrl($record));
 
         return $this->withHeader([$table]);
+    }
+
+    /**
+     * v5's list tabs, keyed by the `tab` URL value; a null key is the unscoped tab. The resource's
+     * getTable() hands them to the table, so every route that rebuilds it sees the active tab
+     * (ADR-0157). No request is in hand here.
+     *
+     * @return array<string|int, Tab>
+     */
+    public function getTabs(): array
+    {
+        return [];
+    }
+
+    /** v5's default: the first key. */
+    public function getDefaultActiveTab(): string|int|null
+    {
+        return array_key_first($this->getTabs());
     }
 
     /** An export action's submit: the table the page draws starts the export. */

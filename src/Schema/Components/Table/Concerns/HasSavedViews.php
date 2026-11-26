@@ -34,7 +34,7 @@ trait HasSavedViews
      *
      * @var list<string>
      */
-    public const array STATE_PARAMETERS = ['sort', 'group', 'search', 'column_search', 'filter', 'per_page', 'page', 'reordering', 'view'];
+    public const array STATE_PARAMETERS = ['sort', 'group', 'search', 'column_search', 'filter', 'per_page', 'tab', 'page', 'reordering', 'view'];
 
     /** @var array<string, mixed>|null */
     private ?array $savedViewsSave = null;
@@ -235,6 +235,10 @@ trait HasSavedViews
         }
 
         $captured['per_page'] = (string) $this->resolvePageOption($state);
+
+        if (($tab = $this->activeTabKey($state)) !== null) {
+            $captured['tab'] = $tab;
+        }
 
         ksort($captured);
 

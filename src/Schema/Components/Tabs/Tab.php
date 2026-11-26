@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Tabs;
 
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
@@ -18,7 +21,8 @@ use Oriel\Oriel\Schema\Contracts\DefersLoading;
 /**
  * A label, its own schema and grid (one column, or the Tabs container's), an icon and a badge.
  * Its node key is derived from the label when unset, so it stays stable when a visible()
- * condition removes another tab.
+ * condition removes another tab. Handed to a table's tabs() instead, it is a list tab: no schema,
+ * a query() that narrows the table, and a badge that may be lazy loaded (ADR-0157).
  */
 final class Tab extends Component implements DefersLoading
 {
@@ -30,6 +34,12 @@ final class Tab extends Component implements DefersLoading
 
     /** @var array<string, mixed> */
     private array $badge = [];
+
+    private ?Closure $modifyQueryUsing = null;
+
+    private bool|Closure $excludeQueryWhenResolvingRecord = false;
+
+    private bool|Closure $isBadgeLazyLoaded = false;
 
     #[\Override]
     public static function make(?string $label = null): static
@@ -77,14 +87,136 @@ final class Tab extends Component implements DefersLoading
     }
 
     /** Only with a badge; "primary" is omitted. */
-    public function badgeColor(string $color): static
+    public function badgeColor(string|Closure $color): static
     {
-        return $color === 'primary' ? $this : $this->setBadge('color', $color);
+        return $this->setBadge('color', $color);
     }
 
     public function badgeIcon(string $icon): static
     {
         return $this->setBadge('icon', $icon);
+    }
+
+    /** A list tab's scope on its table's query, v5's alias of modifyQueryUsing(). */
+    public function query(?Closure $callback): static
+    {
+        return $this->modifyQueryUsing($callback);
+    }
+
+    /**
+     * Receives `query` and narrows it in place, as a table's own modifyQueryUsing() does; what it
+     * adds to the where clause is grouped, so an orWhere cannot widen the table.
+     */
+    public function modifyQueryUsing(?Closure $callback): static
+    {
+        $this->modifyQueryUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * v5's escape for a row action resolving its record outside the tab. Never on a tab that
+     * enforces authorization: the record then resolves without its scope.
+     */
+    public function excludeQueryWhenResolvingRecord(bool|Closure $condition = true): static
+    {
+        $this->excludeQueryWhenResolvingRecord = $condition;
+
+        return $this;
+    }
+
+    /** The badge is asked once the page has drawn, through the page's tab badges endpoint. */
+    public function lazyLoadedBadge(bool|Closure $condition = true): static
+    {
+        $this->isBadgeLazyLoaded = $condition;
+
+        return $this;
+    }
+
+    /** @deprecated v5.9's name, kept by v5 as an alias of lazyLoadedBadge(). */
+    public function deferBadge(bool|Closure $condition = true): static
+    {
+        return $this->lazyLoadedBadge($condition);
+    }
+
+    /** @internal */
+    public function hasQueryModification(): bool
+    {
+        return $this->modifyQueryUsing !== null;
+    }
+
+    /**
+     * @internal
+     *
+     * @param  Builder<covariant Model>  $query  narrowed in place
+     */
+    public function modifyQuery(Builder $query, bool $isResolvingRecord = false): void
+    {
+        if ($this->modifyQueryUsing === null || ($isResolvingRecord && (bool) $this->evaluate($this->excludeQueryWhenResolvingRecord))) {
+            return;
+        }
+
+        $result = $this->evaluate($this->modifyQueryUsing, ['query' => $query]);
+
+        if ($result !== null && $result !== $query) {
+            throw new InvalidArgumentException(sprintf(
+                'The query() closure of the tab "%s" must return the builder it was given or nothing; it returned %s. It narrows the table\'s query in place, so a different builder would slip out from under the tab.',
+                $this->labelText(),
+                $result instanceof Builder ? 'another builder' : get_debug_type($result),
+            ));
+        }
+    }
+
+    /** @internal */
+    public function isBadgeLazyLoaded(): bool
+    {
+        return (bool) $this->evaluate($this->isBadgeLazyLoaded);
+    }
+
+    /**
+     * What only a table's tab does, refused on a layout tab, where it would do nothing.
+     *
+     * @internal
+     */
+    public function assertIsLayoutTab(): void
+    {
+        $method = match (true) {
+            $this->modifyQueryUsing !== null => 'query()',
+            $this->excludeQueryWhenResolvingRecord !== false => 'excludeQueryWhenResolvingRecord()',
+            $this->isBadgeLazyLoaded !== false => 'lazyLoadedBadge()',
+            default => null,
+        };
+
+        if ($method !== null) {
+            throw new LogicException(sprintf('The tab "%s" calls %s inside a Tabs layout, which has no query to narrow and no badge endpoint: only a table\'s tabs() reads it. Hand the tab to a table, or drop %s.', $this->labelText(), $method, $method));
+        }
+    }
+
+    /**
+     * A table's tab as its strip draws it: label, icon and position, and the badge, whose closures
+     * receive `query` (the table's scoped query narrowed by this tab). A lazy badge stays off
+     * unless asked for; its place is marked instead.
+     *
+     * @internal
+     *
+     * @param  Builder<covariant Model>|null  $query
+     * @return array<string, mixed>
+     */
+    public function tableTabProps(string $tableId, ?Builder $query, bool $withLazyBadge = false): array
+    {
+        if ($this->componentChildren() !== []) {
+            throw new LogicException(sprintf('The tab "%s" of the table "%s" has a schema(): a table\'s tab narrows the rows and draws no panel, so the schema would never show.', $this->labelText(), $tableId));
+        }
+
+        $props = array_intersect_key(parent::resolveProps(), array_flip(['label', 'icon', 'iconPosition']));
+
+        if ($this->isBadgeLazyLoaded() && ! $withLazyBadge) {
+            return $this->badge === [] ? $props : [...$props, 'badgeLazy' => true];
+        }
+
+        $badge = $this->resolvedBadge($query);
+
+        return $badge === null ? $props : [...$props, 'badge' => $badge];
     }
 
     /**
@@ -117,20 +249,41 @@ final class Tab extends Component implements DefersLoading
     {
         $props = $this->withInheritedColumns(parent::resolveProps());
 
+        $badge = $this->resolvedBadge(null);
+
+        if ($badge !== null) {
+            $props['badge'] = $badge;
+        }
+
+        return $props;
+    }
+
+    /** @param  Builder<covariant Model>|null  $query */
+    private function resolvedBadge(?Builder $query): ?object
+    {
         /** @var array<string, mixed> $badge */
-        $badge = array_map(fn (mixed $value): mixed => $this->evaluate($value), $this->badge);
+        $badge = array_map(fn (mixed $value): mixed => $this->evaluate($value, ['query' => $query]), $this->badge);
 
         if (! array_key_exists('label', $badge) || $badge['label'] === null || $badge['label'] === '') {
-            return $props;
+            return null;
         }
 
         $badge['label'] = is_float($badge['label']) || is_int($badge['label'])
             ? (string) $badge['label']
             : $badge['label'];
 
-        $props['badge'] = (object) $badge;
+        if (in_array($badge['color'] ?? null, ['primary', null], true)) {
+            unset($badge['color']);
+        }
 
-        return $props;
+        return (object) $badge;
+    }
+
+    private function labelText(): string
+    {
+        $label = $this->propValue('label');
+
+        return is_string($label) ? $label : '';
     }
 
     #[\Override]

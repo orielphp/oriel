@@ -7,11 +7,12 @@ namespace Oriel\Oriel\Routing;
 use Illuminate\Routing\Route;
 
 /**
- * A page's four routes: its GET, the POST a reactive form's state goes to for re-evaluation, the
- * GET an async select's search goes to, and the POST a table's persisted column state goes to. It
+ * A page's five routes: its GET, the POST a reactive form's state goes to for re-evaluation, the
+ * GET an async select's search goes to, the POST a table's persisted column state goes to, and the
+ * GET a table's lazy tab badges are asked at. It
  * exists so they cannot be configured apart: returning the GET route would let
  * `->middleware('auth')` protect the page and leave the endpoints, which rebuild the page's
- * content, open. Every method forwards to all four.
+ * content, open. Every method forwards to all five.
  *
  * The name is the one asymmetry: the page takes the author's name, the URL an application links
  * to, and each endpoint takes it suffixed, so it stays addressable without colliding with the
@@ -24,12 +25,13 @@ final readonly class PageRoutes
         public Route $reactive,
         public Route $options,
         public Route $columns,
+        public Route $tabBadges,
     ) {}
 
     /** @return list<Route> */
     private function all(): array
     {
-        return [$this->page, $this->reactive, $this->options, $this->columns];
+        return [$this->page, $this->reactive, $this->options, $this->columns, $this->tabBadges];
     }
 
     /**
@@ -50,6 +52,7 @@ final readonly class PageRoutes
         $this->reactive->name($name.'.oriel-reactive');
         $this->options->name($name.'.oriel-options');
         $this->columns->name($name.'.oriel-columns');
+        $this->tabBadges->name($name.'.oriel-tab-badges');
 
         return $this;
     }

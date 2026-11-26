@@ -162,6 +162,7 @@ final class Tabs extends Component
 
         foreach ($this->componentChildren() as $tab) {
             if ($tab instanceof Tab) {
+                $tab->assertIsLayoutTab();
                 $tab->inheritColumns($this->tabColumns);
             }
         }

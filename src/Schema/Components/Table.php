@@ -47,6 +47,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSavedViews;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasTabs;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ReconcilesSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
@@ -127,6 +128,7 @@ final class Table extends Component implements DefersLoading
     use HasSavedViews;
     use HasSelection;
     use HasSummaries;
+    use HasTabs;
     use HasToolbarActions;
     use ReconcilesSelection;
     use ResolvesRecordPaths;
@@ -235,8 +237,8 @@ final class Table extends Component implements DefersLoading
             $props['queryStringIdentifier'] = $queryStringIdentifier;
         }
 
-        // Emitted here so the wire follows v5's DOM order.
-        $props = [...$props, ...$this->headerProps()];
+        // Emitted here so the wire follows v5's DOM order: the strip before the table.
+        $props = [...$props, ...$this->tabsProps($this->tableState(request())), ...$this->headerProps()];
 
         // A second rendering mode, told once at table level, as v5's hasColumnsLayout switches
         // branches.
@@ -444,6 +446,7 @@ final class Table extends Component implements DefersLoading
         $this->assertClosureSourceIsServable();
         $this->assertSelectionResolverHasASource();
         $this->assertQueryScopesHaveAQuery();
+        $this->assertTabsAreServable();
         $this->assertBaseFiltersHaveQueries();
 
         // Refused rather than silently ignored: columns-layout mode cannot reorder columns.
@@ -684,6 +687,11 @@ final class Table extends Component implements DefersLoading
             }
         }
 
+        // v5's label for the list tab strip (`list-records.tabs.label`).
+        if ($this->tabs !== []) {
+            $translations['tabsLabel'] = $this->chrome('tables.tabs_label');
+        }
+
         if ($this->hasSearchableColumn()) {
             // An author's placeholder replaces the localized string; one string serves the
             // placeholder and the accessible name.
@@ -763,6 +771,11 @@ final class Table extends Component implements DefersLoading
             }
 
             foreach (SavedView::CAPTURED_PARAMETERS as $family) {
+                // Only a table with tabs can store or drift one.
+                if ($family === 'tab' && $this->tabs === []) {
+                    continue;
+                }
+
                 $translations['savedViewFamily'.str_replace('_', '', ucwords($family, '_'))] = $this->chrome("tables.saved_view_family_{$family}");
             }
 
@@ -944,7 +957,7 @@ final class Table extends Component implements DefersLoading
         $state = $this->tableState($request);
 
         if ($export->exportsSelection()) {
-            $query = $this->exportOrder($this->requireScopedQuery(), $state);
+            $query = $this->exportOrder($this->requireTabbedQuery($request), $state);
 
             // The selection names rows by the table's own key, a pivot key on a relation
             // manager's pivot rows, and the export reads records by their model key.
@@ -953,7 +966,7 @@ final class Table extends Component implements DefersLoading
             return $export->startExport($request, $query, array_values(array_map(static fn (mixed $key): string => is_scalar($key) ? (string) $key : '', $keys)));
         }
 
-        $query = $this->searchedAndFilteredQuery($request) ?? $this->requireScopedQuery();
+        $query = $this->searchedAndFilteredQuery($request) ?? $this->requireTabbedQuery($request);
 
         return $export->startExport($request, $this->exportOrder($query, $state));
     }
@@ -1146,13 +1159,13 @@ final class Table extends Component implements DefersLoading
         }
 
         if ($this->selectionMode($request) !== 'all' || $this->checksIfRecordIsSelectable()) {
-            return $this->constrainToRowKeys($this->requireScopedQuery(), $this->selectedKeys($request));
+            return $this->constrainToRowKeys($this->requireTabbedQuery($request), $this->selectedKeys($request));
         }
 
         $query = $this->cappedSelectionQuery(
             $this->deselectsAllRecordsWhenFiltered()
-                ? $this->searchedAndFilteredQuery($request) ?? $this->requireScopedQuery()
-                : $this->requireScopedQuery(),
+                ? $this->searchedAndFilteredQuery($request) ?? $this->requireTabbedQuery($request)
+                : $this->requireTabbedQuery($request),
         );
 
         $deselected = $this->envelopeKeys($request, 'deselected');
@@ -1199,7 +1212,7 @@ final class Table extends Component implements DefersLoading
     #[\Override]
     private function searchedAndFilteredQuery(Request $request, bool $isResolvingRecord = false): ?Builder
     {
-        $query = $this->scopedQuery($isResolvingRecord);
+        $query = $this->tabbedQuery($request, $isResolvingRecord);
 
         if ($query === null) {
             return null;
@@ -1942,6 +1955,7 @@ final class Table extends Component implements DefersLoading
             'sort' => [$sort['column'] ?? null, $sort['direction'] ?? null],
             'sortColumn' => $sort['column'] ?? null,
             'sortDirection' => $sort['direction'] ?? null,
+            'activeTab' => $this->activeTabKey($state),
         ]);
 
         if ($mode === PaginationMode::Cursor) {

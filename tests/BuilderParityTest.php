@@ -1680,6 +1680,19 @@ function fixtureBuilders(): array
                 SavedView::make('everyone', 'Everyone'),
             ])
             ->records([['_key' => '1', 'name' => 'Ada Lovelace', 'plan' => 'Pro']]),
+        // List tabs (ADR-0157): the strip in declaration order, the default (first) tab active, an
+        // eager badge with its colour, a lazy one marked in its place, and the endpoint it is
+        // asked at. A records() closure, which receives the active tab, keeps the fixture free of
+        // a database.
+        'nodes/table-tabs.json' => fn (): Component => Table::make('orders')
+            ->columns([TextColumn::make('number')->label('Order')])
+            ->tabs([
+                null => Tab::make('All')->badge(3),
+                'new' => Tab::make()->icon('circle-check')->badge(2)->badgeColor('info'),
+                'cancelled' => Tab::make()->badge(fn (): int => 1)->badgeColor('danger')->lazyLoadedBadge(),
+            ])
+            ->tabBadgesUrl('/orders/_oriel/tab-badges/orders')
+            ->records(fn (): array => [['_key' => '1', 'number' => 'N1']]),
         // The table's own three bags, each on its own element.
         'nodes/table-chrome-bags.json' => fn (): Component => Table::make('chrome-bags')
             ->columns([TextColumn::make('name')->label('Member')->searchable()])

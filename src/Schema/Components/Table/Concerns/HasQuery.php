@@ -139,7 +139,8 @@ trait HasQuery
      * An array is one request-blind page: associative rows, each optionally carrying a `_key`
      * (else its position). A closure is a custom data source: the table resolves and validates
      * the reader's state and passes it under v5's eight names (`columnSearches`, `filters`,
-     * `page`, `recordsPerPage`, `search`, `sort`, `sortColumn`, `sortDirection`). It returns rows
+     * `page`, `recordsPerPage`, `search`, `sort`, `sortColumn`, `sortDirection`), plus `activeTab`
+     * where v5 reads `$livewire->activeTab` (ADR-0157). It returns rows
      * (arrays or models) or a page (LengthAwarePaginator, Paginator, or CursorPaginator under
      * paginationMode(Cursor)), which picks the pager.
      *

@@ -114,6 +114,12 @@ abstract class Page
 
     public const string COLUMNS_TABLE = 'orielTable';
 
+    /**
+     * The path segment a page's tab badges endpoint hangs off: a GET answering a table's
+     * lazyLoadedBadge() tabs, by table id, then region (ADR-0157).
+     */
+    public const string TAB_BADGES_SEGMENT = '_oriel/tab-badges';
+
     public const string COLUMNS_REGION = self::OPTIONS_REGION;
 
     /**
@@ -227,6 +233,7 @@ abstract class Page
             RouteFacade::post($base.'/'.self::REACTIVE_SEGMENT, [$page, '__invoke']),
             RouteFacade::get($base.'/'.self::OPTIONS_SEGMENT.'/{'.self::OPTIONS_FIELD.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'searchOptions']),
             RouteFacade::post($base.'/'.self::COLUMNS_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::COLUMNS_REGION.'?}', [$page, 'persistColumns']),
+            RouteFacade::get($base.'/'.self::TAB_BADGES_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::COLUMNS_REGION.'?}', [$page, 'tabBadges']),
         );
 
         return $name === null ? $routes : $routes->name($name);
@@ -344,6 +351,7 @@ abstract class Page
         $this->prepareReactiveForms($content);
         $this->prepareOptionsRoute($content, region: null);
         $this->prepareColumnPersistence($content, region: null);
+        $this->prepareTabBadges($content, region: null);
         $this->prepareDeferredNodes($content, inDeferredRegion: false);
 
         return Envelope::make(
@@ -364,8 +372,45 @@ abstract class Page
         $envelope = $this->envelope()->toArray();
 
         $this->assertPrecognitionIsHandled($envelope['schema']);
+        self::assertTabKeysDoNotCollide($envelope['schema']);
 
         return $envelope;
+    }
+
+    /**
+     * A table without a query string identifier reads its tab from the bare `tab` parameter, which
+     * a Tabs layout persisting its tab under the same key would also write (ADR-0157).
+     *
+     * @param  array<mixed>  $tree
+     */
+    private static function assertTabKeysDoNotCollide(array $tree): void
+    {
+        $layoutKeys = [];
+        $bareTable = null;
+
+        $walk = static function (array $value) use (&$walk, &$layoutKeys, &$bareTable): void {
+            $props = $value['props'] ?? null;
+
+            if (is_array($props) && ($value['type'] ?? null) === 'tabs' && is_string($props['tabQueryStringKey'] ?? null)) {
+                $layoutKeys[] = $props['tabQueryStringKey'];
+            }
+
+            if (is_array($props) && ($value['type'] ?? null) === 'table' && isset($props['tabs']) && ! isset($props['queryStringIdentifier'])) {
+                $bareTable ??= is_string($props['id'] ?? null) ? $props['id'] : '';
+            }
+
+            foreach ($value as $child) {
+                if (is_array($child)) {
+                    $walk($child);
+                }
+            }
+        };
+
+        $walk($tree);
+
+        if ($bareTable !== null && in_array('tab', $layoutKeys, true)) {
+            throw new LogicException(sprintf('The table "%s" reads its active tab from the bare "tab" query parameter, and a Tabs layout on the same page persists its tab under "tab" too, so each would read the other\'s value. Give the table a queryStringIdentifier(), or pass the layout another key: persistTabInQueryString(\'section\').', $bareTable));
+        }
     }
 
     /**
@@ -649,6 +694,77 @@ abstract class Page
             $ids[$id] = true;
             $table->columnPersistenceUrl($base.rawurlencode($id).($region === null ? '' : '/'.$region));
         }
+    }
+
+    /**
+     * Names the tab badges endpoint for every table of this scope with a lazy badge, as
+     * prepareColumnPersistence() names the columns endpoint; otherwise such a table refuses to
+     * serialize.
+     *
+     * @param  array<Component>  $components
+     */
+    private function prepareTabBadges(array $components, ?string $region): void
+    {
+        $request = $this->requestInstance;
+
+        if ($request === null) {
+            return;
+        }
+
+        $tables = array_filter(self::scopeTables($components), static fn (Table $table): bool => $table->hasLazyLoadedTabBadges());
+
+        if ($tables === []) {
+            return;
+        }
+
+        $host = $request->getSchemeAndHttpHost();
+        $base = Str::after(self::pageUrl($request), $host).'/'.self::TAB_BADGES_SEGMENT.'/';
+
+        if (self::matchRoute(Request::create($host.$base.'table', 'GET'))?->getActionName() !== static::class.'@tabBadges') {
+            return;
+        }
+
+        $ids = [];
+
+        foreach ($tables as $table) {
+            $id = $table->deferredLoadingKey();
+
+            if (isset($ids[$id])) {
+                throw new LogicException(sprintf('Two tables with lazy tab badges answer to the id "%s" in one scope (the page\'s content or one region). The tab badges endpoint finds a table by its id, so give each its own.', $id));
+            }
+
+            $ids[$id] = true;
+            $table->tabBadgesUrl($base.rawurlencode($id).($region === null ? '' : '/'.$region));
+        }
+    }
+
+    /**
+     * The tab badges endpoint `route()` registers: a table's lazy badges by tab key, evaluated only
+     * now, once the page has drawn. Authorized as the page's read; on a resource's list page the
+     * route also asks `viewAny` (ADR-0155, ADR-0157). An unknown table or region, a hidden one,
+     * and a table with no lazy badge all 404.
+     */
+    public function tabBadges(Request $request): JsonResponse
+    {
+        abort_unless(static::canAccess(), 403);
+
+        $this->requestInstance = $request;
+
+        $this->authorizeAccess();
+
+        $id = $request->route(self::COLUMNS_TABLE);
+        $region = $request->route(self::COLUMNS_REGION);
+
+        abort_unless(is_string($id) && $id !== '', 404);
+        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->regions())), 404);
+
+        foreach (self::scopeTables($region === null ? $this->content() : $this->regionComponents($region)) as $table) {
+            if ($table->deferredLoadingKey() === $id && $table->hasLazyLoadedTabBadges()) {
+                return new JsonResponse((object) $table->lazyTabBadges());
+            }
+        }
+
+        abort(404);
     }
 
     /**
@@ -1337,6 +1453,7 @@ abstract class Page
         $this->prepareReactiveForms($components);
         $this->prepareOptionsRoute($components, $region);
         $this->prepareColumnPersistence($components, $region);
+        $this->prepareTabBadges($components, $region);
         $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);
 
         $loaded = $this->requestInstance === null ? [] : $this->loadedKeys($this->requestInstance);
@@ -1845,6 +1962,7 @@ abstract class Page
         $this->prepareReactiveForms($checked);
         $this->prepareOptionsRoute($checked, $name);
         $this->prepareColumnPersistence($checked, $name);
+        $this->prepareTabBadges($checked, $name);
         $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);
         // A region drawn inside a form saves that form, as the renderer draws it in place, so the
         // content is walked for its placement only once an orphan is found.

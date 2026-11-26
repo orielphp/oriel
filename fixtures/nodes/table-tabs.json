@@ -1,0 +1,53 @@
+{
+    "props": {
+        "columns": [
+            {
+                "key": "number",
+                "label": "Order"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "id": "orders",
+        "rows": [
+            {
+                "_key": "1",
+                "number": "N1"
+            }
+        ],
+        "tabBadgesUrl": "/orders/_oriel/tab-badges/orders",
+        "tabs": [
+            {
+                "active": true,
+                "badge": {
+                    "label": "3"
+                },
+                "key": "",
+                "label": "All"
+            },
+            {
+                "badge": {
+                    "color": "info",
+                    "label": "2"
+                },
+                "icon": "circle-check",
+                "key": "new",
+                "label": "New"
+            },
+            {
+                "badgeLazy": true,
+                "key": "cancelled",
+                "label": "Cancelled"
+            }
+        ],
+        "translations": {
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "tabsLabel": "Filter records"
+        }
+    },
+    "type": "table"
+}

@@ -41,6 +41,8 @@ return [
     'saved_view_family_column_search' => 'column search',
     'saved_view_family_filter' => 'filters',
     'saved_view_family_per_page' => 'page size',
+    'saved_view_family_tab' => 'tab',
+    'tabs_label' => 'Filter records',
     'saved_view_save_not_allowed' => 'You may not save a view on this table.',
     'saved_view_delete_not_allowed' => 'You may not delete this view.',
     'saved_view_unknown_boundary' => 'That view does not belong to this table.',
