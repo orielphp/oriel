@@ -1,7 +1,7 @@
 # ADR-0161: Charts, widgets and dashboard filters
 
 Date: 2026-11-26
-Status: accepted and built in part (2026-11-26). Framework lane of the showcase rebuild (maintainer decision of 2026-11-26: feature parity with the Filament demo). One section per member, in priority order; choices nothing settled were defaulted to v5's shape and are listed under Defaulted.
+Status: accepted and built in part (2026-11-26): members 1, 2, 3, 5 and 6 built, member 4 and `HasFiltersAction` not. Framework lane of the showcase rebuild (maintainer decision of 2026-11-26: feature parity with the Filament demo). One section per member, in priority order; choices nothing settled were defaulted to v5's shape and are listed under Defaulted.
 
 ## Context
 
@@ -60,3 +60,15 @@ The Filament demo's Shop dashboard filters every widget from one live form, and 
 **Divergences.** The breakpoint is v5's container width (`@xl`), not the viewport's `md` the review named. Below it the table loses its row and column semantics, as v5's does; each field keeps its own label.
 
 **Tests.** Red first: renderer `repeater.test.ts` "stacks each row as a card with its labels shown below the xl container width" (failed with the source change stashed). happy-dom evaluates no container query, so this pins the class contract; the geometry at phone width is owed to a playground browser test.
+
+## Defaulted
+
+Each choice nothing settled, defaulted to v5's shape unless noted, for the maintainer:
+
+- Dashboard filters sit in the session by default and are kept for a visit whose URL has none, as v5's `persistsFiltersInSession()`; the URL is not rewritten from the session (not v5's shape, Livewire's `#[Url]` would rewrite it).
+- The live filters visit debounces 150ms, Livewire's `wire:model.live` default.
+- `Form::live()` and `Form::statePath()` are refused on any form that is not a GET form (narrower than v5's schema methods, which also apply to a Livewire form).
+- `HasFiltersAction` and `FilterAction` are not built.
+- Lazy widgets stay opt in (member 4).
+- The legend sits below every chart; a bar series' default outline is its fill, not v5's darkened fill.
+- The table repeater stacks at v5's `@xl` container width, reversing ADR-0064.
