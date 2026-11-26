@@ -3,7 +3,8 @@
 //
 //   node docs/bin/screenshots.mjs                 every shot
 //   node docs/bin/screenshots.mjs forms/text-input   only shots whose file starts with this
-//   --seed                build the temporary database with migrate:fresh --seed instead of copying
+//   --seed                build the temporary database with migrate:fresh --seed instead of copying,
+//                         with a scratch storage directory the served app and the browser read
 //   --shots <module> --out <dir>   take the shots the module exports by default, written under dir
 //
 // A shot with no target is a whole page shot at its own viewport (default 1280 by 900).
@@ -15,7 +16,7 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -2143,12 +2144,20 @@ async function main() {
     mkdirSync(iniDirectory);
     writeFileSync(join(iniDirectory, 'freeze-clock.ini'), `auto_prepend_file=${prepend}\n`);
 
+    // Seeded files (product images) land in a scratch storage directory, not the playground's, and
+    // the served app reads that directory too.
+    const storage = join(scratch, 'storage');
+
     if (options.seed) {
-        // Seeded files (product images) land in a scratch storage directory, not the playground's.
         writeFileSync(copy, '');
+
+        for (const directory of ['app/public', 'framework/cache/data', 'framework/sessions', 'framework/views', 'logs']) {
+            mkdirSync(join(storage, directory), { recursive: true });
+        }
+
         execFileSync(php, ['artisan', 'migrate:fresh', '--seed', '--force'], {
             cwd: playground,
-            env: { ...process.env, DB_DATABASE: copy, PHP_INI_SCAN_DIR: `:${iniDirectory}`, LARAVEL_STORAGE_PATH: join(scratch, 'storage') },
+            env: { ...process.env, DB_DATABASE: copy, PHP_INI_SCAN_DIR: `:${iniDirectory}`, LARAVEL_STORAGE_PATH: storage },
             stdio: ['ignore', 'ignore', 'inherit'],
         });
     } else {
@@ -2160,7 +2169,7 @@ async function main() {
         cwd: playground,
         // The browser checks cookie expiry against the real clock, so cookies stamped from the
         // frozen one need a lifetime that outlasts the gap, or the session and CSRF token drop.
-        env: { ...process.env, DB_DATABASE: copy, APP_URL: base, PHP_INI_SCAN_DIR: `:${iniDirectory}`, SESSION_LIFETIME: '5256000' },
+        env: { ...process.env, DB_DATABASE: copy, APP_URL: base, PHP_INI_SCAN_DIR: `:${iniDirectory}`, SESSION_LIFETIME: '5256000', ...(options.seed ? { LARAVEL_STORAGE_PATH: storage } : {}) },
         stdio: ['ignore', 'ignore', 'inherit'],
     });
 
@@ -2187,6 +2196,18 @@ async function main() {
             await context.clock.install({ time: frozenTime });
             await context.addCookies([{ name: 'appearance', value: theme, url: base }]);
             await context.addInitScript((appearance) => localStorage.setItem('appearance', appearance), theme);
+
+            // The app links a seeded file under /storage, which the playground's own public link
+            // serves from its real storage, so the browser is answered from the scratch copy.
+            if (options.seed) {
+                const files = join(storage, 'app/public');
+
+                await context.route(`${base}/storage/**`, (route) => {
+                    const file = resolve(files, decodeURIComponent(new URL(route.request().url()).pathname.slice('/storage/'.length)));
+
+                    return file.startsWith(files + '/') && existsSync(file) ? route.fulfill({ path: file }) : route.continue();
+                });
+            }
             themes.push({ theme, context });
         }
 
