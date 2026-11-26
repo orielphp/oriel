@@ -77,22 +77,26 @@ trait InteractsWithHeader
     }
 
     /**
-     * Header, header widgets, the body, footer widgets, as in v5.
+     * Header, header widgets, the body, footer widgets, as in v5. A page that wires its header
+     * actions into its body (a list page's table answers their export and import routes) passes the
+     * instances it wired, so those are the ones drawn.
      *
      * @param  array<Component>  $body
+     * @param  array<Action|ActionGroup>|null  $headerActions
      * @return array<Component>
      */
-    protected function withHeader(array $body): array
+    protected function withHeader(array $body, ?array $headerActions = null): array
     {
         return array_values(array_filter([
-            $this->header(),
+            $this->header($headerActions ?? $this->getHeaderActions()),
             $this->widgets($this->getHeaderWidgets(), $this->getHeaderWidgetsColumns()),
             ...$body,
             $this->widgets($this->getFooterWidgets(), $this->getFooterWidgetsColumns()),
         ]));
     }
 
-    private function header(): Component
+    /** @param  array<Action|ActionGroup>  $actions */
+    private function header(array $actions): Component
     {
         $heading = Heading::make($this->getHeading())->level(1);
         $subheading = $this->getSubheading();
@@ -101,8 +105,6 @@ trait InteractsWithHeader
             $heading,
             Text::make($subheading)->color('gray')->size('lg'),
         ]);
-
-        $actions = $this->getHeaderActions();
 
         // As in v5, a record page hands its actions the page's record.
         if (method_exists($this, 'getRecord')) {

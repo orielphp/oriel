@@ -206,7 +206,7 @@ public static function getColumns(): array
 
 ## Adding the action
 
-Put `ImportAction` in a table's header actions, as the opening example shows. The dialog asks for the file and links to an example file with each column's header and examples.
+Put `ImportAction` in a table's header actions, as the opening example shows, or in a resource list page's `getHeaderActions()`, as [listing](/resources/listing#setting-the-header-actions) shows. The dialog asks for the file and links to an example file with each column's header and examples.
 
 Once the reader uploads a file, the dialog shows a select per column listing the file's headers. Each select starts on a guess: the header matching the column's label, its name or one of its `guess()` values, ignoring case and treating spaces, dashes and underscores alike. A column marked `requiredMapping()` must be mapped.
 

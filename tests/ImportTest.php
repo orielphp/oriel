@@ -302,6 +302,35 @@ class ImpMemberResource extends Resource
     }
 }
 
+class ImpHeaderListMembers extends ListRecords
+{
+    protected function getHeaderActions(): array
+    {
+        return [ImportAction::make()->importer(ImpMemberImporter::class)];
+    }
+}
+
+/** v5 places import in the list page's getHeaderActions() (ADR-0160). */
+class ImpHeaderMemberResource extends Resource
+{
+    protected static ?string $model = ImpMember::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form;
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ImpHeaderListMembers::class];
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(ImpMember::query())->columns([TextColumn::make('name')]);
+    }
+}
+
 class ImpTeamMemberImporter extends Importer
 {
     protected static ?string $model = ImpMember::class;
@@ -1375,4 +1404,22 @@ describe('the import review', function (): void {
             ->and(ImportColumn::make('status')->enum(ImpStatus::class)->examples(null)->getExamples())->toBe([])
             ->and(ImportColumn::make('status')->example('x')->getExamples())->toBe(['x']);
     });
+});
+
+it('wires an import action in the list page\'s header to the routes the resource registers, as v5 places it (ADR-0160)', function (): void {
+    ImpHeaderMemberResource::routes('imp-header-members');
+    $this->actingAs($this->uploader);
+
+    $envelope = $this->get('/imp-header-members', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
+    $import = impFind($envelope, ImportAction::KEY);
+
+    expect($import['props']['action'])->toBe('/imp-header-members/import/import')
+        ->and(substr_count((string) json_encode($envelope), '"key":"import"'))->toBe(1);
+
+    $token = $this->post('/imp-header-members/import/import/upload', ['file' => UploadedFile::fake()->createWithContent('m.csv', "Name,Email address\nAda,ada@example.com\n")])->assertOk()->json('value');
+
+    $this->post('/imp-header-members/import/import', ['file' => $token])->assertRedirect();
+    $this->get('/imp-header-members/import/import/example')->assertOk();
+
+    expect(ImpMember::query()->sole()->email)->toBe('ada@example.com');
 });

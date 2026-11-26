@@ -144,6 +144,30 @@ Return an empty array to remove every header action. A hidden action takes no sp
 
 If you restate a `New {label}` action in the table's toolbar, the button appears twice. Leave the create action to the page.
 
+An `ExportAction` or an `ImportAction` in the header works as it does in the table's header: the list table answers its routes, so an export writes the rows as the reader has searched, filtered and sorted them, and an import posts to the route the resource registers. This is where Filament puts them.
+
+```php app/Resources/Pages/ListProjects.php
+namespace App\Resources\Pages;
+
+use App\Exports\ProjectExporter;
+use App\Imports\ProjectImporter;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Schema\Components\ExportAction;
+use Oriel\Oriel\Schema\Components\ImportAction;
+
+class ListProjects extends ListRecords
+{
+    protected function getHeaderActions(): array
+    {
+        return [
+            ImportAction::make()->importer(ProjectImporter::class),
+            ExportAction::make()->exporter(ProjectExporter::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+}
+```
+
 ## Setting the heading
 
 The page draws one `h1`. It reads the plural model label, so `ProjectResource` shows `Projects`. Set `$heading` to change the text, and `$subheading` to add a line of supporting text beneath it.

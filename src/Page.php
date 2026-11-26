@@ -2154,6 +2154,12 @@ abstract class Page
         return [];
     }
 
+    /** For a page's own route method, so what it asks of the page can read the request. */
+    protected function bindRequest(Request $request): void
+    {
+        $this->requestInstance = $request;
+    }
+
     /**
      * The request `__invoke` stashed. Page code reads it here rather than through a parameter, so
      * `content()` takes no request, as Filament's does not.

@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -38,13 +39,14 @@ class ListRecords extends Page
     {
         $resource = $this->resource($this->request());
 
-        $table = $resource::getTable();
+        $actions = $this->getHeaderActions();
+        $table = $resource::getTable()->pageHeaderActions($actions);
 
         // View before edit, as in v5, each only for a reader that page would let in. An explicit
         // recordUrl() always wins over this default, and a url wins over the default record action.
         $table->defaultRecordUrl(static fn (Model $record): ?string => $resource::getRecordPageUrl($record))->defaultRecordAction();
 
-        return $this->withHeader([$table]);
+        return $this->withHeader([$table], $actions);
     }
 
     /**
@@ -65,26 +67,34 @@ class ListRecords extends Page
         return array_key_first($this->getTabs());
     }
 
+    /** The list table with the page's header actions, whose export and import routes it answers. */
+    private function tableWithHeaderActions(Request $request): Table
+    {
+        $this->bindRequest($request);
+
+        return $this->resource($request)::getTable()->pageHeaderActions($this->getHeaderActions());
+    }
+
     /** An export action's submit: the table the page draws starts the export. */
     public function export(Request $request, string $action): SymfonyResponse
     {
-        return $this->resource($request)::getTable()->export($action, $request);
+        return $this->tableWithHeaderActions($request)->export($action, $request);
     }
 
     public function import(Request $request, string $action): SymfonyResponse
     {
-        return $this->resource($request)::getTable()->import($action, $request);
+        return $this->tableWithHeaderActions($request)->import($action, $request);
     }
 
     /** An import action's file, before the submit names it. */
     public function importUpload(Request $request, string $action): JsonResponse
     {
-        return $this->resource($request)::getTable()->receiveImportUpload($action, $request);
+        return $this->tableWithHeaderActions($request)->receiveImportUpload($action, $request);
     }
 
     public function importExample(Request $request, string $action): StreamedResponse
     {
-        return $this->resource($request)::getTable()->importExample($action);
+        return $this->tableWithHeaderActions($request)->importExample($action);
     }
 
     /**

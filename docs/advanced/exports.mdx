@@ -212,7 +212,7 @@ The dialog has no select all and deselect all links.
 
 ## Exporting from a relation manager or your own page
 
-On a resource's list table the action posts to a route the resource registers, so there is nothing more to wire.
+On a resource's list table the action posts to a route the resource registers, so there is nothing more to wire. The same holds for an `ExportAction` in the list page's `getHeaderActions()`, as [listing](/resources/listing#setting-the-header-actions) shows: it exports the list table as the reader sees it.
 
 In a relation manager, give the action the manager's route with `action()`, as its other actions have: `static::getUrl($resource, 'export', $parent)`, or `static::getUrl($resource, 'export', $parent, ExportBulkAction::KEY)` for the bulk action.
 

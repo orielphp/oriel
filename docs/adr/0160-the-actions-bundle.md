@@ -36,3 +36,13 @@ The Filament demo's Shop pages use a set of small action capabilities Oriel lack
 **Divergences.** No default icon: v5's confirmation triangle and the presets' glyphs are not applied, since each changes every confirmation fixture (`fixtures/**` are the spec) and the look of every confirmation; listed for the maintainer. An item action's confirmation inside a repeater or builder does not draw the icon. A `BackedEnum` or `Htmlable` icon and an array colour are not accepted, as for `icon()`.
 
 **Tests.** Red first: `tests/ActionModalIconTest.php` (4 failed before the change), renderer `tests/modal-icon.test.ts` (2 of 3 failed with the source change stashed; the third is the positive control).
+
+## Member 4: import and export in the page header
+
+**Where v5 does the work.** `ExportAction`'s action reads `$livewire->getTableQueryForExport()` when the Livewire component is a table (`HasTable`), else the exporter's model query, so on a list page an export in `getHeaderActions()` exports the list table as the reader sees it. `ImportAction` needs no table. The demo's list pages put both in `getHeaderActions()`.
+
+**Decision.** A list page hands its header actions to the list table (`Table::pageHeaderActions()`, internal), which answers their export and import routes as it answers its own header's: it wires each one's route and visible columns, finds it on the export, import, upload and example routes, and refuses a key it shares with a table export. The page draws them; the table does not. The list page passes the instances it wired to `withHeader()`, which now takes them, so they are the ones drawn. The four `ListRecords` routes bind their request (`Page::bindRequest()`) and hand `getHeaderActions()` to the table they rebuild. The export carries the page's query string, which already holds the table's state, so a header export submits the reader's search, filters, sort and tab.
+
+**Divergences.** Only a resource list page wires them; an export in an application page's header beside a table names its own `action()`, as before. An export in any other page header has no table to export, where v5 falls back to the exporter's model query.
+
+**Tests.** Red first: `ExportTest` "wires an export action in the list page's header" (failed with the source change stashed) and `ImportTest` "wires an import action in the list page's header" (a 500 before the change).

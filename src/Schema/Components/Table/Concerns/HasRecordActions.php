@@ -267,7 +267,7 @@ trait HasRecordActions
     private function assertActionKeysAreUnique(): void
     {
         $exports = array_values(array_filter(
-            self::flattenRecordActions([...$this->headerActions, ...$this->toolbarActions]),
+            self::flattenRecordActions([...$this->headerActions, ...$this->toolbarActions, ...$this->pageHeaderActions]),
             static fn (Action|ActionGroup $action): bool => $action instanceof ExportAction || $action instanceof ExportBulkAction,
         ));
 

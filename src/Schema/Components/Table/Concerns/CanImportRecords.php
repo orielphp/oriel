@@ -71,7 +71,8 @@ trait CanImportRecords
     }
 
     /**
-     * Every import action the reader can use among the table's header actions, groups included, by
+     * Every import action the reader can use among the table's header actions and its page's
+     * (pageHeaderActions()), groups included, by
      * key. A hidden or disabled one answers none of its routes, as v5 refuses to mount or call it.
      *
      * @param  list<Component>|null  $actions
@@ -81,7 +82,7 @@ trait CanImportRecords
     {
         $found = [];
 
-        foreach ($actions ?? $this->headerActions as $action) {
+        foreach ($actions ?? [...$this->headerActions, ...$this->pageHeaderActions] as $action) {
             if (! $action->isVisible()) {
                 continue;
             }

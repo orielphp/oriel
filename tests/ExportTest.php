@@ -29,9 +29,12 @@ use Oriel\Oriel\Exports\Models\Export;
 use Oriel\Oriel\Exports\OrielExports;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\ExportBulkAction;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
@@ -130,6 +133,35 @@ function xptTable(string $exporter = XptMemberExporter::class, ?Closure $actionS
             ExportAction::make()->key('staff-export')->exporter(XptMemberExporter::class)->action('/xpt/export/staff-export')->authGuard('staff'),
         ])
         ->toolbarActions([ExportBulkAction::make()->exporter($exporter)->modifyQueryUsing($actionScope)->action('/xpt/export/export-selected')]);
+}
+
+class XptHeaderListMembers extends ListRecords
+{
+    protected function getHeaderActions(): array
+    {
+        return [ExportAction::make()->exporter(XptMemberExporter::class)];
+    }
+}
+
+/** v5 places export in the list page's getHeaderActions(), exporting the table's query (ADR-0160). */
+class XptHeaderMemberResource extends Resource
+{
+    protected static ?string $model = XptMember::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form;
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => XptHeaderListMembers::class];
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')->searchable(), TextColumn::make('email')->toggledHiddenByDefault()]);
+    }
 }
 
 class XptPage extends Page
@@ -848,4 +880,19 @@ describe('csvDelimiter()', function (): void {
 
         expect(Export::query()->count())->toBe(1);
     });
+});
+
+it('wires an export action in the list page\'s header to the resource\'s route, exporting the table as the reader sees it (ADR-0160)', function (): void {
+    XptHeaderMemberResource::routes('xpt-header-members');
+    $this->actingAs($this->reader);
+
+    $envelope = $this->get('/xpt-header-members', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
+    $json = (string) json_encode($envelope, JSON_UNESCAPED_SLASHES);
+
+    expect($json)->toContain('"action":"/xpt-header-members/export/export"')
+        ->and(substr_count($json, '"key":"export"'))->toBe(1);
+
+    $this->post('/xpt-header-members/export/export?search=Ada', ['columnMap' => xptColumnMap()])->assertRedirect();
+
+    expect(Export::query()->sole()->total_rows)->toBe(1);
 });

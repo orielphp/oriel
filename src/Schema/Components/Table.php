@@ -85,6 +85,9 @@ final class Table extends Component implements DefersLoading
     /** @var (Closure(string): string)|null */
     private ?Closure $exportUrlUsing = null;
 
+    /** @var list<Component> */
+    private array $pageHeaderActions = [];
+
     /** @var (Closure(string): string)|null the resolver prepareAsyncOptionUrls() received, kept for bindRowAsyncOptionUrls() */
     private ?Closure $asyncOptionsUrlFor = null;
 
@@ -924,6 +927,32 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
+     * The page header actions of the page that draws this table, a list page's getHeaderActions(),
+     * whose export and import actions this table answers as its own header's, as v5 exports the
+     * table's query from the page header. The page draws them; the table does not.
+     *
+     * @internal
+     *
+     * @param  array<Component>  $actions
+     */
+    public function pageHeaderActions(array $actions): static
+    {
+        $this->pageHeaderActions = array_values($actions);
+
+        $url = $this->exportUrlUsing;
+
+        if ($url !== null) {
+            foreach ($this->exportActions() as $key => $export) {
+                $export->prepareExport($this->exportVisibleColumnKeys(), $url($key));
+            }
+        }
+
+        $this->prepareImportActions();
+
+        return $this;
+    }
+
+    /**
      * Where each export action posts, by its key: a resource's or relation manager's export route.
      * An export action outside such a table names its own action().
      *
@@ -995,7 +1024,7 @@ final class Table extends Component implements DefersLoading
     {
         $found = [];
 
-        foreach ($actions ?? [...$this->headerActions, ...$this->toolbarActions] as $action) {
+        foreach ($actions ?? [...$this->headerActions, ...$this->toolbarActions, ...$this->pageHeaderActions] as $action) {
             // A hidden or disabled export answers no request, as v5 refuses to call it.
             if (! $action->isVisible()) {
                 continue;
