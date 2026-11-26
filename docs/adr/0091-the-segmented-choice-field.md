@@ -84,3 +84,7 @@ A claim in "What the visual pass caught" was never true of the page: the joined 
 ## Amended by ADR-0147 (2026-10-20)
 
 The refusal of `disableOptionWhen()` at line 40 is discharged on its own terms: ADR-0147 D40 builds it once, on the shared options concern, for Select, Radio, CheckboxList and ToggleButtons, reusing the `CanDisableOptions` concern SelectColumn already had. A disabled option is drawn off and subtracted from the derived `in:` whitelist.
+
+## Amended by ADR-0156 (2026-11-26)
+
+The parity board's refusal of v5's enum fallbacks for colour and icon is withdrawn. `options(Enum::class)` also records the enum, and an unset `colors()` or `icons()` map is filled from an enum implementing Oriel's `HasColor` or `HasIcon` contract, keyed by option value as the declared maps are; a case answering null is left out.

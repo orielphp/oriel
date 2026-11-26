@@ -153,3 +153,7 @@ The search term is now the input's text only while the list is open (`OrielSelec
 ## Amended by ADR-0147 (2026-10-20)
 
 D2's resource options route has a page twin. ADR-0147 D38 registers an options endpoint with every `Page::route()`, so a searchable select on a routed page reaches the server through the same contract, and a preloaded searchable relationship select there searches on the server as it does on a resource.
+
+## Amended by ADR-0156 (2026-11-26)
+
+An enum class is a declared, closed option set. `options(Enum::class)` embeds every case on the node, `searchable()` filters them on the client, and the derived `in` rule is the backing values, so an enum select never reaches the options route and a resource injects no `optionsUrl` for it.
