@@ -538,3 +538,41 @@ it('reads a tampered tab as a key no tab declares, and a table without tabs igno
     // Positive control beside the array: a string key narrows.
     expect(tbList('tab=cancelled')['pagination']['total'])->toBe(2);
 });
+
+it('holds selectedQuery() in all mode to the tab when the table keeps the selection across filters', function (): void {
+    $request = Request::create('/x?tab=new', 'POST', ['mode' => 'all', 'deselected' => ['2']]);
+
+    expect(tbTable()->deselectAllRecordsWhenFiltered(false)->selectedQuery($request)?->pluck('number')->all())->toBe(['N1', 'N3', 'N4', 'N5', 'N6', 'N7']);
+});
+
+class TbGuardedPage extends TbPage
+{
+    public static bool $access = true;
+
+    public static bool $authorized = true;
+
+    public static function canAccess(): bool
+    {
+        return static::$access;
+    }
+
+    protected function authorizeAccess(): void
+    {
+        abort_unless(static::$authorized, 403);
+    }
+}
+
+it('refuses a plain page\'s badge endpoint to a reader the page refuses, by canAccess() and by authorizeAccess()', function (): void {
+    Page::route('tb-guarded', TbGuardedPage::class);
+    TbPage::$table = fn (): Table => tbTable()->tabs(['new' => Tab::make()->badge(fn (Builder $query): int => $query->count())->lazyLoadedBadge()->query(fn (Builder $query) => $query->where('status', 'new'))]);
+
+    $this->getJson('/tb-guarded/_oriel/tab-badges/orders')->assertOk();
+
+    TbGuardedPage::$access = false;
+    $this->getJson('/tb-guarded/_oriel/tab-badges/orders')->assertForbidden();
+
+    TbGuardedPage::$access = true;
+    TbGuardedPage::$authorized = false;
+    $this->getJson('/tb-guarded/_oriel/tab-badges/orders')->assertForbidden();
+    TbGuardedPage::$authorized = true;
+});
