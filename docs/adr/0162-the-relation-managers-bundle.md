@@ -33,7 +33,7 @@ The demo's Shop and HR resources use relation manager capabilities Oriel refused
 
 **Where Oriel places a manager today.** The author draws `Manager::getTable($record)` into an edit page's content (`ViewRecord::relationTable()` on a view page), so the manager is a Table in the page's envelope, and the table's own `deferLoading()` (ADR-0099) is the seam: it paints the header, search and filters and fetches the rows on a follow-up naming its key.
 
-**Decision.** `protected static ?bool $isLazyLoaded` and `isLazyLoaded()` under v5's 5.x names; a lazy manager's `getTable()` calls `deferLoading()` on its table unless `table()` declared deferral either way. Opt in: `isLazyLoaded()` answers false for null (defaulted, listed for the maintainer). No `$isLazy` or `isLazy()` alias, v5's deprecated names.
+**Decision.** `protected static ?bool $isLazyLoaded` and `isLazyLoaded()` under v5's 5.x names; a lazy manager's `getTable()` calls `deferLoading()` on its table unless `table()` declared its own deferral (a closure answering false included; a bare `deferLoading(false)` reads as no declaration). Opt in: `isLazyLoaded()` answers false for null (defaulted, listed for the maintainer). No `$isLazy` or `isLazy()` alias, v5's deprecated names.
 
 **Divergences.** Eager by default where v5 is lazy, because a table's deferral fires as the page mounts (`DeferTrigger::Load`) rather than on the viewport, so a default on would add a request to every edit page without v5's gain, and would change what every existing manager page paints first. No loading placeholder height (`$placeholderHeight`): the table draws its own skeleton rows.
 
@@ -57,7 +57,7 @@ The demo's Shop and HR resources use relation manager capabilities Oriel refused
 
 **Not changed, for the maintainer.** Oriel's confirmation defaults ("Are you sure?", no description, "Confirm") and the delete, restore and force delete presets' (the same, under their own labels) differ from v5's ("Delete :label", "Are you sure you would like to do this?", "Delete"); aligning them changes `fixtures/nodes/table-soft-delete.json` and every confirmation fixture, so it is listed rather than made.
 
-**Divergences.** A record title comes from the manager's `$recordTitleAttribute`, not a resource's `getRecordTitle()`; the resource's own row presets keep the model label. The composed accessible name is not translated.
+**Divergences.** A record title comes from the manager's `$recordTitleAttribute`, not a resource's `getRecordTitle()`; the resource's own row presets keep the model label. The manager's detach, dissociate, restore and force delete headings keep the model label even under `$recordTitleAttribute`, where v5 heads them with `getRecordTitle()` too. The composed accessible name is built from the cell's raw value, not its drawn text, so a `since()` cell draws a relative time the name does not hold (WCAG 2.5.3 left open there); and two rows with the same cell text share a name. The composed accessible name is not translated.
 
 **Tests.** Red first: core `TableRowActionRecordChromeTest` "resolves modal heading, description and submit label closures per row" and `RelationManagerDrawnWriteTest` "heads a titled manager's edit and delete modals" (no `_actionProps` before the change), `ResourceTest` "takes v5's disableCreateAnother()" (undefined method); renderer `modal-cancel.test.ts` "draws the Close of a read only modal" and `table-action-props.test.ts` "merges a row's modal text" (both failed with the source change stashed), `table-record-action.test.ts` (two failed before the change).
 
