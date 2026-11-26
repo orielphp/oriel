@@ -12,6 +12,7 @@ use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\OptionSearch;
+use UnitEnum;
 
 /**
  * A select filter. Like a column, not a node: it serializes into the table node's `filters` array.
@@ -62,13 +63,13 @@ final class SelectFilter extends BaseFilter
 
     /**
      * The options as a map of stored value to label, as in v5: keys are matched against the column,
-     * values are the labels.
+     * values are the labels; or an enum class, listed as v5 lists it (ADR-0156).
      *
-     * @param  array<array-key, string>  $options
+     * @param  array<array-key, string>|class-string<UnitEnum>  $options
      */
-    public function options(array $options): self
+    public function options(array|string $options): self
     {
-        $this->options = $options;
+        $this->options = is_string($options) ? OptionList::enumLabels($options) : $options;
 
         return $this;
     }

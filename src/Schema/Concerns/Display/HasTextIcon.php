@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Enums\IconPosition;
+use Oriel\Oriel\Support\Contracts\HasIcon;
 
 /**
  * An icon beside a displayed value, shared by TextColumn and TextEntry. Unlike IconColumn, whose
@@ -97,8 +98,10 @@ trait HasTextIcon
     {
         $decoration = [];
 
-        if ($this->icon instanceof Closure) {
-            $icon = $this->stringOrNull($this->evaluateForRecord($this->icon, $value, $record));
+        // An unset icon, or a closure answering null, falls back to the case's, as in v5.
+        if ($this->icon === null || $this->icon instanceof Closure) {
+            $icon = $this->icon instanceof Closure ? $this->stringOrNull($this->evaluateForRecord($this->icon, $value, $record)) : null;
+            $icon ??= $value instanceof HasIcon ? $value->getIcon() : null;
 
             if ($icon !== null) {
                 $decoration['icon'] = $icon;

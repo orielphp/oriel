@@ -10,6 +10,8 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 use Oriel\Oriel\Schema\Enums\GridDirection;
 use Oriel\Oriel\Schema\Enums\Size;
+use Oriel\Oriel\Support\Contracts\HasColor;
+use Oriel\Oriel\Support\Contracts\HasIcon;
 
 /**
  * A segmented single or multi-choice control. Per-option colours and icons are parallel maps keyed
@@ -177,7 +179,7 @@ final class ToggleButtons extends Field
     #[\Override]
     protected function resolveProps(): array
     {
-        $props = $this->withNormalizedOptions(parent::resolveProps());
+        $props = $this->withEnumMaps($this->withNormalizedOptions(parent::resolveProps()), ['colors' => HasColor::class, 'icons' => HasIcon::class]);
 
         // A closure size answered after the default comparison, so it is checked and folded here.
         if (array_key_exists('size', $props)) {

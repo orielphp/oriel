@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Support;
 
+use BackedEnum;
+use Closure;
+use InvalidArgumentException;
+use Oriel\Oriel\Support\Contracts\HasColor;
+use Oriel\Oriel\Support\Contracts\HasDescription;
+use Oriel\Oriel\Support\Contracts\HasIcon;
+use Oriel\Oriel\Support\Contracts\HasLabel;
+use UnitEnum;
+
 /**
  * The pure option normaliser: the value-and-label encoding every builder offering a choice shares,
  * with no builder plumbing. The Fields\Concerns\NormalizesOptions trait keeps the field-side
@@ -17,13 +26,17 @@ final class OptionList
     /**
      * Accepts a v5-style map of value to label, an explicit list of ['value' => ..., 'label' =>
      * ...] pairs when a value must keep a type an associative key would coerce, or a plain scalar
-     * list where each entry is both value and label.
+     * list where each entry is both value and label, or an enum class (ADR-0156).
      *
-     * @param  array<array-key, mixed>  $options
+     * @param  array<array-key, mixed>|string  $options
      * @return list<array{value: mixed, label: mixed}>
      */
-    public static function normalize(array $options): array
+    public static function normalize(array|string $options): array
     {
+        if (is_string($options)) {
+            $options = self::enumLabels($options);
+        }
+
         if (self::isExplicitPairs($options)) {
             return array_map(
                 static fn (array $option): array => ['value' => $option['value'], 'label' => $option['label']],
@@ -51,15 +64,78 @@ final class OptionList
      * The declared values of a normalized option list, the whitelist an editable SelectColumn's
      * server-side check compares against.
      *
-     * @param  array<array-key, mixed>  $options
+     * @param  array<array-key, mixed>|string  $options
      * @return list<mixed>
      */
-    public static function values(array $options): array
+    public static function values(array|string $options): array
     {
         return array_map(
             static fn (array $option): mixed => $option['value'],
             self::normalize($options),
         );
+    }
+
+    /**
+     * An enum's cases as v5 lists them: keyed by the backing value, or the name of a pure enum, and
+     * labelled by HasLabel, else the name.
+     *
+     * @return array<array-key, string>
+     */
+    public static function enumLabels(string $enum): array
+    {
+        return self::enumMap($enum, static fn (UnitEnum $case): string => ($case instanceof HasLabel ? $case->getLabel() : null) ?? $case->name);
+    }
+
+    /**
+     * The colour, icon or description map keyed like enumLabels(), for an enum implementing that
+     * contract, else null; a case answering null is left out.
+     *
+     * @param  class-string<HasColor|HasIcon|HasDescription>  $contract
+     * @return array<array-key, string>|null
+     */
+    public static function enumContractMap(?string $enum, string $contract): ?array
+    {
+        if ($enum === null || ! is_a($enum, $contract, true)) {
+            return null;
+        }
+
+        return array_filter(self::enumMap($enum, static fn (UnitEnum $case): ?string => match (true) {
+            $case instanceof HasColor && $contract === HasColor::class => $case->getColor(),
+            $case instanceof HasIcon && $contract === HasIcon::class => $case->getIcon(),
+            $case instanceof HasDescription && $contract === HasDescription::class => $case->getDescription(),
+            default => null,
+        }), static fn (?string $entry): bool => $entry !== null);
+    }
+
+    /** What a case stores and travels as: the backing value, or a pure enum's name, as v5 keys it. */
+    public static function enumValue(mixed $state): mixed
+    {
+        return match (true) {
+            $state instanceof BackedEnum => $state->value,
+            $state instanceof UnitEnum => $state->name,
+            default => $state,
+        };
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(UnitEnum): T  $read
+     * @return array<array-key, T>
+     */
+    private static function enumMap(string $enum, Closure $read): array
+    {
+        if (! enum_exists($enum)) {
+            throw new InvalidArgumentException(sprintf('Options take an array, a closure or an enum class, and "%s" is not an enum.', $enum));
+        }
+
+        $map = [];
+
+        foreach ($enum::cases() as $case) {
+            $map[$case instanceof BackedEnum ? $case->value : $case->name] = $read($case);
+        }
+
+        return $map;
     }
 
     /**

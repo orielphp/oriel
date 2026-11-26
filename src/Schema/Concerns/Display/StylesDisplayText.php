@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Enums\FontWeight;
 use Oriel\Oriel\Schema\Enums\TextSize;
+use Oriel\Oriel\Support\Contracts\HasColor;
 
 /**
  * How a displayed value is emphasised: as a pill, in a colour, at a weight, at a size, shared by
@@ -129,8 +130,10 @@ trait StylesDisplayText
             $decoration['badge'] = true;
         }
 
-        if ($this->color instanceof Closure) {
-            $color = $this->stringOrNull($this->evaluateForRecord($this->color, $value, $record));
+        // An unset colour, or a closure answering null, falls back to the case's, as in v5.
+        if ($this->color === null || $this->color instanceof Closure) {
+            $color = $this->color instanceof Closure ? $this->stringOrNull($this->evaluateForRecord($this->color, $value, $record)) : null;
+            $color ??= $value instanceof HasColor ? $value->getColor() : null;
 
             if ($color !== null) {
                 $decoration['color'] = $color;

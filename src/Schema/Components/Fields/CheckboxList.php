@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithRelationship;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\GridDirection;
+use Oriel\Oriel\Support\Contracts\HasDescription;
 
 /**
  * The wire value is the selected values. Options lay out column by column unless gridDirection()
@@ -154,7 +155,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
             throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares getOptionDescriptionFromRecordUsing() without relationship(), so there is no record to describe. Use descriptions().', $this->relationshipFieldName()));
         }
 
-        $props = $this->withNormalizedOptions($props);
+        $props = $this->withEnumMaps($this->withNormalizedOptions($props), ['descriptions' => HasDescription::class]);
         $this->refuseDisabledOptionsOnOpenSet($this->relationshipName !== null);
 
         $direction = $props['gridDirection'] ?? null;

@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 use Closure;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
+use Oriel\Oriel\Support\Contracts\HasDescription;
 
 /** The wire value is one option's scalar. */
 final class Radio extends Field
@@ -59,6 +60,6 @@ final class Radio extends Field
     #[\Override]
     protected function resolveProps(): array
     {
-        return $this->withNormalizedOptions(parent::resolveProps());
+        return $this->withEnumMaps($this->withNormalizedOptions(parent::resolveProps()), ['descriptions' => HasDescription::class]);
     }
 }

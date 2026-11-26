@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns\Display;
 
 use Closure;
+use Oriel\Oriel\Schema\Support\OptionList;
+use Oriel\Oriel\Support\Contracts\HasLabel;
 
 /**
  * The single value-formatting slot and the record-aware injection set every display closure
@@ -29,13 +31,15 @@ trait CanFormatState
         return $this;
     }
 
-    /** Turns a raw value into its display value; with no formatter it passes through unchanged. */
+    /**
+     * Turns a raw value into its display value; with no formatter it passes through unchanged. An
+     * enum case, raw or returned, draws as its HasLabel label, else as what it stores, as v5's
+     * formatState() does (ADR-0156).
+     */
     public function format(mixed $value, mixed $record = null): mixed
     {
-        if ($this->formatStateUsing === null) {
-            return $value;
-        }
+        $state = $this->formatStateUsing === null ? $value : $this->evaluate($this->formatStateUsing, $this->displayInjections($value, $record));
 
-        return $this->evaluate($this->formatStateUsing, $this->displayInjections($value, $record));
+        return $state instanceof HasLabel ? $state->getLabel() : OptionList::enumValue($state);
     }
 }

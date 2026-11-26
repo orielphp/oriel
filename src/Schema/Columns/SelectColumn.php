@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\CanDisableOptions;
 use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
+use UnitEnum;
 
 /**
  * An inline select in a table cell. A selection commits immediately, as in v5.
@@ -127,13 +128,14 @@ final class SelectColumn extends Column implements Editable
      * The option encoding, normalized through the shared OptionList: a value-to-label map, a list
      * of value and label pairs, or a plain scalar list. An array is table-wide; a Closure is per
      * row, resolved once per cell with that row's record, and the same declaration checks the
-     * submitted value. See the class docblock for the injection set.
+     * submitted value. See the class docblock for the injection set. An enum class lists its cases
+     * as v5 does (ADR-0156).
      *
-     * @param  array<array-key, mixed>|Closure  $options
+     * @param  array<array-key, mixed>|class-string<UnitEnum>|Closure  $options
      */
-    public function options(array|Closure $options): static
+    public function options(array|string|Closure $options): static
     {
-        $this->options = $options;
+        $this->options = is_string($options) ? OptionList::enumLabels($options) : $options;
 
         return $this;
     }
@@ -694,6 +696,7 @@ final class SelectColumn extends Column implements Editable
     #[\Override]
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
+        $value = OptionList::enumValue($value);
         $cell = ['value' => $value] + $this->cellDecoration($value, $record) + $this->disabledCell($record);
 
         if ($this->hasLazyOptions()) {

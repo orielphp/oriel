@@ -8,6 +8,10 @@ use Closure;
 use LogicException;
 use Oriel\Oriel\Schema\Concerns\CanDisableOptions;
 use Oriel\Oriel\Schema\Support\OptionList;
+use Oriel\Oriel\Support\Contracts\HasColor;
+use Oriel\Oriel\Support\Contracts\HasDescription;
+use Oriel\Oriel\Support\Contracts\HasIcon;
+use UnitEnum;
 
 /**
  * The option map normaliser shared by Select, Radio, CheckboxList and ToggleButtons, with
@@ -19,15 +23,36 @@ trait NormalizesOptions
 {
     use CanDisableOptions;
 
+    /** @var class-string<UnitEnum>|null */
+    private ?string $enum = null;
+
     /**
      * A value-to-label map, a list of `['value' => ..., 'label' => ...]` when a value's type must
-     * survive (an array key would coerce it), or a closure returning either.
+     * survive (an array key would coerce it), a closure returning either, or an enum class, which
+     * also calls enum() as v5 does (ADR-0156).
      *
-     * @param  array<array-key, mixed>|Closure  $options
+     * @param  array<array-key, mixed>|class-string<UnitEnum>|Closure  $options
      */
-    public function options(array|Closure $options): static
+    public function options(array|string|Closure $options): static
     {
+        if (is_string($options)) {
+            $this->enum($options);
+        }
+
         return $this->prop('options', $options);
+    }
+
+    /**
+     * The enum the options, and an unset colour, icon or description map, are read from (ADR-0156).
+     *
+     * @param  class-string<UnitEnum>  $enum
+     */
+    public function enum(string $enum): static
+    {
+        OptionList::enumLabels($enum);
+        $this->enum = $enum;
+
+        return $this->hasProp('options') ? $this : $this->prop('options', $enum);
     }
 
     /**
@@ -38,8 +63,27 @@ trait NormalizesOptions
      */
     protected function withNormalizedOptions(array $props): array
     {
-        if (array_key_exists('options', $props) && is_array($props['options'])) {
+        if (array_key_exists('options', $props) && (is_array($props['options']) || is_string($props['options']))) {
             $props['options'] = $this->markDisabledOptions(OptionList::normalize($props['options']));
+        }
+
+        return $props;
+    }
+
+    /**
+     * Fills each named map the author left unset from the enum's contract, as v5's HasColors,
+     * HasIcons and HasDescriptions fall back to getEnum().
+     *
+     * @param  array<string, mixed>  $props
+     * @param  array<string, class-string<HasColor|HasIcon|HasDescription>>  $maps
+     * @return array<string, mixed>
+     */
+    protected function withEnumMaps(array $props, array $maps): array
+    {
+        foreach ($maps as $key => $contract) {
+            if (! array_key_exists($key, $props) && ($map = OptionList::enumContractMap($this->enum, $contract)) !== null) {
+                $props[$key] = $map;
+            }
         }
 
         return $props;
@@ -62,7 +106,7 @@ trait NormalizesOptions
 
         $options = $this->evaluate($this->propValue('options'), $this->evaluationBag());
 
-        if (! is_array($options)) {
+        if (! is_array($options) && ! is_string($options)) {
             return null;
         }
 
