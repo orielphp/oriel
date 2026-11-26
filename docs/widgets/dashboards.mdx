@@ -137,6 +137,58 @@ Grid::make(3)->schema([
 
 A table on a dashboard is an ordinary [table](/tables/overview) with a `heading()`. There is no separate table widget.
 
+## Filtering the dashboard
+
+Use the `HasFiltersForm` trait and declare the fields in `filtersForm()`. Place `$this->getFiltersForm()` where the filters belong in `content()`, and read the reader's choices from `$this->filters`, keyed by field name, wherever a widget needs them. A widget that ignores a filter simply does not read it.
+
+```php app/Pages/ShopDashboardPage.php
+use App\Models\Order;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Pages\Dashboard\Concerns\HasFiltersForm;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Stat;
+
+class ShopDashboardPage extends Page
+{
+    use HasFiltersForm;
+
+    public function filtersForm(Form $form): Form
+    {
+        return $form->schema([
+            Section::make()->columns(2)->schema([
+                DatePicker::make('startDate')->label('Start date'),
+                Select::make('status')->label('Status')->options(['new' => 'New', 'shipped' => 'Shipped']),
+            ]),
+        ]);
+    }
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        $orders = Order::query()
+            ->when($this->filters['startDate'] ?? null, fn ($query, string $start) => $query->whereDate('created_at', '>=', $start))
+            ->when($this->filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status));
+
+        return [
+            $this->getFiltersForm(),
+            Grid::make(2)->schema([
+                Stat::make('Orders', $orders->clone()->count()),
+                Stat::make('Revenue', '$'.number_format((float) $orders->clone()->sum('total_price'))),
+            ]),
+        ];
+    }
+}
+```
+
+The form has no button: each change visits the page again with the filters in the URL as `filters[startDate]`, keeping the rest of the query, so every widget is built for them, the reader's place on the page is kept, and the link can be shared. The page also keeps the filters in the session and reads them back on a visit whose URL carries none. To keep them out of the session, override `persistsFiltersInSession()` to return `false`. Values arrive as the query string carried them, except `true`, `false` and `null`, which come back typed. They are the reader's input, so treat them as you would any query parameter.
+
 ## Refreshing on a timer
 
 `pollingInterval()` on a `Stat`, a `Chart` or a `Table` makes its numbers re-read themselves. It takes a duration such as `'10s'` or `'750ms'`. Polling is off by default, and an interval under one second throws.
@@ -307,6 +359,13 @@ A resource's list page can show stats above and below its table without a page c
 ## Method reference
 
 Dashboards have no class of their own. They use these:
+
+- `HasFiltersForm::filtersForm(Form $form): Form` Declares the dashboard's filter fields.
+- `HasFiltersForm::getFiltersForm(): Form` The filters drawn as a live GET form, filled from `$filters`.
+- `HasFilters::$filters` The reader's filters, keyed by field name, or `null` when none are set.
+- `HasFilters::persistsFiltersInSession(): bool` Whether the filters are kept in the session. Defaults to `true`.
+- `Form::live(bool $condition = true)` Makes a GET form submit itself on every change, with no submit button.
+- `Form::statePath(?string $path)` Nests a GET form's fields under one query key.
 
 - `Stat::pollingInterval(string|Closure|null $interval)` Reloads the stat's region on a timer. See [stats](/widgets/stats#method-reference).
 - `Chart::pollingInterval(string|Closure|null $interval)` Reloads the chart's region on a timer. See [charts](/widgets/charts#method-reference).

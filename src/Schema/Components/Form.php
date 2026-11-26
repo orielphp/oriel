@@ -92,6 +92,21 @@ final class Form extends Component
         return $this->propUnless('method', $method, 'post');
     }
 
+    /**
+     * v5's `Schema::live()` on a filters form: a GET form that submits itself on every change, with
+     * no submit button, so a dashboard's filters apply as they are picked (ADR-0161).
+     */
+    public function live(bool $condition = true): static
+    {
+        return $condition ? $this->prop('live', true) : $this->forgetProp('live');
+    }
+
+    /** v5's `Schema::statePath()` on a GET form: its fields ride the query under this key (`filters[startDate]`). */
+    public function statePath(?string $path): static
+    {
+        return $path === null || $path === '' ? $this->forgetProp('statePath') : $this->prop('statePath', $path);
+    }
+
     public function id(string $id): static
     {
         return $this->prop('id', $id);
@@ -942,6 +957,10 @@ final class Form extends Component
         $this->sendWrittenContainers();
         $this->refuseDeferredItemAndStepContainers();
         $this->assertSaveIsCoherent();
+
+        if (($this->propValue('live') !== null || $this->propValue('statePath') !== null) && $this->propValue('method') !== 'get') {
+            throw new LogicException('A form takes live() and statePath() only with method(\'get\'): each change submits the form as a visit, which only a GET form makes.');
+        }
 
         $props = parent::resolveProps();
         $props['submitLabel'] ??= $this->chrome('forms.submit');

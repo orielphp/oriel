@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Pages\Dashboard\Concerns\HasFiltersForm;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Envelope;
+
+/*
+ * v5's dashboard filters form (ADR-0161 member 1): `filters[...]` in the URL, kept in the session,
+ * read by the page as `$this->filters`, drawn as a live GET form.
+ */
+
+const DASH_INERTIA = ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'];
+
+class DashFiltersPage extends Page
+{
+    use HasFiltersForm;
+
+    public function filtersForm(Form $form): Form
+    {
+        return $form->schema([
+            DatePicker::make('startDate')->label('Start date'),
+            Select::make('statuses')->label('Status')->options(['new' => 'New', 'paid' => 'Paid'])->multiple(),
+        ]);
+    }
+
+    protected function content(): array
+    {
+        return [
+            $this->getFiltersForm(),
+            Stat::make('Read', json_encode($this->filters, JSON_THROW_ON_ERROR)),
+        ];
+    }
+}
+
+class DashUnpersistedPage extends DashFiltersPage
+{
+    #[Override]
+    public function persistsFiltersInSession(): bool
+    {
+        return false;
+    }
+}
+
+/** @return array{form: array<string, mixed>, read: mixed} */
+function dashVisit(mixed $test, string $url): array
+{
+    $content = $test->get($url, DASH_INERTIA)->assertOk()->json('props.envelope.schema.children');
+
+    return ['form' => $content[0], 'read' => json_decode($content[1]['props']['value'], true)];
+}
+
+beforeEach(function (): void {
+    Page::route('dash', DashFiltersPage::class);
+    Page::route('dash-unpersisted', DashUnpersistedPage::class);
+});
+
+it('reads filters[...] from the URL into $this->filters, typed back from the query string literals', function (): void {
+    expect(dashVisit($this, '/dash?filters[startDate]=2026-01-01&filters[statuses][]=new&filters[flag]=true&filters[none]=null&sort=name')['read'])
+        ->toBe(['startDate' => '2026-01-01', 'statuses' => ['new'], 'flag' => true, 'none' => null])
+        // The positive control's pair: no filters reads null.
+        ->and(dashVisit($this, '/dash-unpersisted')['read'])->toBeNull();
+});
+
+it('draws the filters form as a live GET form under filters, filled from them, to the page with the rest of its query', function (): void {
+    $form = dashVisit($this, '/dash?filters[startDate]=2026-01-01&filters[statuses][]=paid&sort=name')['form'];
+
+    expect($form['props'])->toMatchArray(['method' => 'get', 'live' => true, 'statePath' => 'filters', 'action' => 'http://localhost/dash?sort=name'])
+        ->and($form['children'][0]['props']['default'])->toBe('2026-01-01')
+        ->and($form['children'][1]['props']['default'])->toBe(['paid']);
+});
+
+it('keeps the filters in the session for a visit whose URL carries none, unless the page opts out', function (): void {
+    dashVisit($this, '/dash?filters[startDate]=2026-02-02');
+
+    expect(dashVisit($this, '/dash')['read'])->toBe(['startDate' => '2026-02-02'])
+        // The URL wins over the session.
+        ->and(dashVisit($this, '/dash?filters[startDate]=2026-03-03')['read'])->toBe(['startDate' => '2026-03-03'])
+        ->and(dashVisit($this, '/dash')['read'])->toBe(['startDate' => '2026-03-03']);
+
+    dashVisit($this, '/dash-unpersisted?filters[startDate]=2026-02-02');
+
+    expect(dashVisit($this, '/dash-unpersisted')['read'])->toBeNull();
+});
+
+it('refuses live() and statePath() on a form that is not a GET form', function (string $setter): void {
+    $form = Form::make('/save')->{$setter}(...($setter === 'live' ? [] : ['filters']));
+
+    expect(fn () => Envelope::make($form)->toArray())->toThrow(LogicException::class, 'only with method(\'get\')');
+})->with(['live', 'statePath']);

@@ -274,6 +274,10 @@ abstract class Page
 
         $this->authorizeAccess();
 
+        if (method_exists($this, 'mountHasFilters')) {
+            $this->mountHasFilters();
+        }
+
         $component = config('oriel.inertia.page_component', 'OrielPage');
 
         if (! is_string($component)) {
