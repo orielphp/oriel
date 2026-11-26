@@ -120,3 +120,7 @@ Builds on ADR-0018 (the effects channel these members join, the prefill seam the
 ## Amended by ADR-0145 (2026-10-19)
 
 `fillForm()` ships as a data only prefill alias, the name ADR-0018 had held back.
+
+## Amendment (2026-11-26): a row action's fillForm() reads its record
+
+A row action's `fillForm(fn (Product $record) => [...])` was evaluated once, when the table described the action for every row, with no record: a non nullable closure threw, and a nullable one put nulls on the node, so the modal opened empty and a save wrote them back. The Shop's Adjust price and Adjust stock showed it (`$0.00` and an empty quantity). v5 runs the closure on mount against the clicked record. Now a row action whose `fillForm()` closure asks for the record is a row modal that reads its record (`rowModalReadsRecord()`): the table withholds its fields, and the round trip naming the row fills each field's default from the closure's data, which the renderer seeds as the arriving fields' values. A record free `fillForm()` keeps riding the node. `RowActionFillFormRecordTest` was red first (the TypeError above). The Shop's switch to `prefill()` with a GET route stays valid; `fillForm()` against the record is the shorter v5 shaped call.

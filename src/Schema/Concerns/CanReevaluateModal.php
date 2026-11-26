@@ -172,7 +172,7 @@ trait CanReevaluateModal
         // An opener holding its own record lends it in place of the row, as v5's
         // prepareModalAction() does. A formless one that mounts is answered alone on its mount
         // pass, with nothing lent, so what it draws reads the row it fetches there.
-        return $this->openerRecord === null && ($this->mountReadsRecord() || $this->modalDrawsRecord());
+        return $this->openerRecord === null && ($this->mountReadsRecord() || $this->modalDrawsRecord() || $this->fillFormReadsRecord());
     }
 
     /**

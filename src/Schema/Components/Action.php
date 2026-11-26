@@ -1332,6 +1332,16 @@ class Action extends Component
             return [];
         }
 
+        // A row's data is filled in on the round trip that names the row, as its fields' defaults:
+        // the table draws the action once for every row, and the answer carries fields alone.
+        if ($this->placeholderScope === PlaceholderScope::Row && $this->fillFormReadsRecord()) {
+            if (! $this->withholdsChildren()) {
+                $this->fillFieldsFrom($this->evaluate($this->prefill));
+            }
+
+            return [];
+        }
+
         $prefill = $this->evaluate($this->prefill);
 
         if ($this->prefillIsData && $prefill !== null && ! is_array($prefill)) {
@@ -1344,6 +1354,28 @@ class Action extends Component
             is_array($prefill) && $prefill !== [] => ['prefill' => $prefill],
             default => [],
         };
+    }
+
+    private function fillFormReadsRecord(): bool
+    {
+        return $this->prefillIsData && $this->prefill instanceof Closure && self::asksForRecord($this->prefill);
+    }
+
+    private function fillFieldsFrom(mixed $data): void
+    {
+        if (! is_array($data)) {
+            throw new InvalidArgumentException(sprintf('The fillForm() closure of the action "%s" resolved to %s. fillForm() takes the data itself; to fetch it from a url, use prefill().', $this->reactiveScopeLabel(), get_debug_type($data)));
+        }
+
+        foreach ($this->componentChildren() as $child) {
+            foreach ($child->subtreeComponents() as $field) {
+                $name = $field->propValue('name');
+
+                if ($field instanceof Field && is_string($name) && array_key_exists($name, $data)) {
+                    $field->fillDefault($data[$name]);
+                }
+            }
+        }
     }
 
     #[\Override]
