@@ -130,3 +130,7 @@ Builds on ADR-0043 (the state seam, N1/N2), ADR-0049 (the read-only TableColumn 
 ## Amendment (2026-09-27): the flags in both modes
 
 ADR-0112's flags reach both modes, their controls needing no header: simple puts the reorder controls inline before the value, the table in its reorder column. The table's actions column is no longer unconditional: it goes when no row has a duplicate or remove control, and a row's Hidden values then ride its last cell. Reorder is on by default in both modes.
+
+## Amendment (2026-11-26): the table stacks below `xl`
+
+The semantic table at every viewport is reversed by ADR-0161 member 6. Its horizontal scroll cut the order items' columns off at phone width in the showcase's visual reviews, and the maintainer's parity decision of 2026-11-26 asks for v5's behaviour: below the `xl` container width each row is a card with its fields' labels shown, and the table returns from that width up.

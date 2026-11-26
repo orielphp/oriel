@@ -304,7 +304,7 @@ Repeater::make('budget_lines')
 
 Columns pair with the schema fields by position, and the counts must match: a mismatch throws, naming both counts. A `Hidden` field takes no column and is always submitted.
 
-A column takes `alignment()` (`start`, `center` or `end`, applied to the heading and its cells), `verticalAlignment()`, a CSS `width()`, `wrapHeader()` and `hiddenHeaderLabel()`, which hides the heading text while it keeps naming the column. A heading's required asterisk follows the paired field's `required()`. A narrow screen scrolls the table inside its own box rather than the page, and a field hidden by a condition empties only its own cell.
+A column takes `alignment()` (`start`, `center` or `end`, applied to the heading and its cells), `verticalAlignment()`, a CSS `width()`, `wrapHeader()` and `hiddenHeaderLabel()`, which hides the heading text while it keeps naming the column. A heading's required asterisk follows the paired field's `required()`. Where the field is narrower than 36rem, a phone for instance, each row stacks as a card with every field's label shown, as in Filament, and it becomes a table again from that width up. A field hidden by a condition empties only its own cell.
 
 A table has no item header, so the options `simple()` refuses are refused here too, and `simple()` and `table()` cannot be combined.
 

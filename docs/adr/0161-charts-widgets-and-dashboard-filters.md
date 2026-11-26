@@ -50,3 +50,13 @@ The Filament demo's Shop dashboard filters every widget from one live form, and 
 **Decision.** `Table::resolveProps()` assembled its props without the shared bag, so `columnSpan()`, `columnStart()` and `columnOrder()` on a table were dropped and a table in a grid always took one track. It now appends the bag, as every other node's props carry it; the table writes nothing of its own there. The renderer's grid already reads the span off the child node.
 
 **Tests.** Red first: core `WidgetNodesTest` "keeps a table widget's column span and start inside a grid" (no `columnSpan` before the change; its second half is the positive control).
+
+## Member 6: the table repeater on a phone
+
+**Where v5 does the work (`forms/resources/css/components/repeater.css`, the `.fi-fo-table-repeater` block from line 154, v5.9.0).** The table is `display: block` with its `<thead>` hidden and each row a padded grid of blocks, so every field stacks with its label; under `@supports (container-type: inline-size)` the wrapper is a container and from `@xl` (36rem) the table, header group, rows and cells take their table display back and the field labels hide.
+
+**Decision.** The renderer does the same with Tailwind's container variants: the wrapper is an `@container`, the table, `<thead>`, `<tbody>`, rows and cells are block (rows a `grid gap-4 p-4` card) below `@xl` and table parts from it, and each cell shows its field's label below `@xl` (`not-sr-only!` on `[data-slot=field-label]`) and hides it again from it. This reverses ADR-0064's semantic table at every viewport (amended there).
+
+**Divergences.** The breakpoint is v5's container width (`@xl`), not the viewport's `md` the review named. Below it the table loses its row and column semantics, as v5's does; each field keeps its own label.
+
+**Tests.** Red first: renderer `repeater.test.ts` "stacks each row as a card with its labels shown below the xl container width" (failed with the source change stashed). happy-dom evaluates no container query, so this pins the class contract; the geometry at phone width is owed to a playground browser test.
