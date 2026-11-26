@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Schema\Components;
+
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Schema\Component;
+
+/**
+ * v5's ViewAction: a read only modal over the record, with no submit and a Close control. Its
+ * schema() is drawn as an infolist over the record (entries, as v5's schema() takes), which a row
+ * fetches on the modal's mount pass, as a formless modal that mounts does.
+ */
+class ViewAction extends Action
+{
+    /** The key a row names it by, and the first a default record action looks for, as in v5. */
+    public const string KEY = 'view';
+
+    #[\Override]
+    protected static function instantiate(): static
+    {
+        return parent::instantiate()
+            ->label(self::chrome('actions.view'))
+            ->key(self::KEY)
+            ->color('gray')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel(self::chrome('modals.close'));
+    }
+
+    /**
+     * The entries the modal shows, read from the record: the row's in a table, the page's in a
+     * record page's header.
+     *
+     * @param  array<Component>  $components
+     */
+    #[\Override]
+    public function schema(array $components): static
+    {
+        // The row's record reaches a formless modal on its mount pass, so the modal mounts.
+        return $this->modalContent([Infolist::make()->schema($components)])->mountUsing(static function (Model $record): void {});
+    }
+}

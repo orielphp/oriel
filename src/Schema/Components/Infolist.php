@@ -59,6 +59,16 @@ final class Infolist extends Component
     }
 
     /**
+     * The declared components, as Form's getComponents() returns its own.
+     *
+     * @return list<Component>
+     */
+    public function getComponents(): array
+    {
+        return $this->componentChildren();
+    }
+
+    /**
      * Reaches entries nested in any container. Called from record() and schema(), whichever comes
      * second, at construction: a non-root Infolist sees no serialization hook.
      */

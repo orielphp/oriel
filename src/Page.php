@@ -32,6 +32,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
@@ -574,7 +575,8 @@ abstract class Page
         foreach ($this->reactiveModalActions($content) as [$action, $ancestors]) {
             $key = $action->requireReactiveScopeKey();
 
-            if ($action->hasMountUsing() && ! self::holdsAction($ancestors)) {
+            // A ViewAction's mount only fetches the row its read only modal draws.
+            if ($action->hasMountUsing() && ! self::holdsAction($ancestors) && ! $action instanceof ViewAction) {
                 throw new LogicException(sprintf(
                     'The action "%s" declares mountUsing() and is not drawn inside another action\'s modal. It runs as a nested action\'s modal opens; a root action\'s mount is its fill, which is prefill().',
                     $key,

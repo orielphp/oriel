@@ -104,6 +104,32 @@ ForceDeleteAction::make()->action('/projects/{key}/force')
 A force delete cannot be undone. Keep the confirmation, and reword it with `modalDescription()` so the reader knows the record is gone for good.
 </Warning>
 
+## Viewing a record
+
+`ViewAction` opens a read only modal over a record: the entries you pass to `schema()`, drawn against the row's record in a table and against the page's record in a record page's header, with a Close control and nothing to submit. Its key is `view`, so a table's `recordAction('view')` opens it from a row click.
+
+```php
+use App\Models\Comment;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\ViewAction;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+Table::make('comments')
+    ->query(Comment::query())
+    ->columns([
+        TextColumn::make('title'),
+    ])
+    ->recordActions([
+        ViewAction::make()->schema([
+            TextEntry::make('title'),
+            TextEntry::make('body'),
+        ]),
+    ])
+```
+
+The table must be fed by `query()` and drawn by a page, which fetches the row as the modal opens. A relation manager builds one over its `infolist()` with `viewAction()`.
+
 ## Copying a record
 
 `ReplicateAction` posts to your route without asking for confirmation. Oriel does not copy anything itself: the route you point it at makes the copy, and nothing about the copy (which attributes to skip, what to rename) lives on the action.
@@ -260,6 +286,7 @@ Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so eac
 - `RestoreAction::make()` Label Restore, `gray`, `put` method, confirms, shown only on deleted records.
 - `ForceDeleteAction::make()` Label Force delete, `danger`, `delete` method, confirms, shown only on deleted records.
 - `ReplicateAction::make()` Label Replicate, `post` method, no confirmation.
+- `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control.
 
 ### Bulk actions
 

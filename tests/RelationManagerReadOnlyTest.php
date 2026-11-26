@@ -20,7 +20,9 @@ use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /*
  * The shared read only switch, v5's RelationManager::isReadOnly(): a read only manager refuses
@@ -133,6 +135,44 @@ class RoTasksManager extends RelationManager
     }
 }
 
+/** A manager declaring its write factories and a view in table(), as an edit page and a view page share it. */
+class RoNotesManager extends RelationManager
+{
+    protected static string $relationship = 'tasks';
+
+    public static function getSlug(): string
+    {
+        return 'notes';
+    }
+
+    protected static ?string $storeRequest = RoRequest::class;
+
+    protected static ?string $updateRequest = RoRequest::class;
+
+    public function table(Table $table): Table
+    {
+        $owner = $this->getOwnerRecord();
+
+        return $table->columns([TextColumn::make('title')])
+            ->headerActions([static::createAction(RoProjectResource::class, $owner)])
+            ->recordActions([
+                static::viewAction(RoProjectResource::class, $owner),
+                static::editAction(RoProjectResource::class, $owner),
+                static::deleteAction(RoProjectResource::class, $owner),
+            ]);
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('title')]);
+    }
+
+    public function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([TextEntry::make('title')]);
+    }
+}
+
 class RoTagsManager extends RelationManager
 {
     protected static string $relationship = 'tags';
@@ -188,6 +228,7 @@ beforeEach(function (): void {
     Route::get('/ro-projects/{record}/edit', fn (): string => '')->name('ro-projects.edit');
     RoTasksManager::routes(RoProjectResource::class);
     RoTagsManager::routes(RoProjectResource::class);
+    RoNotesManager::routes(RoProjectResource::class);
     RoTasksManager::$locked = true;
 });
 
@@ -315,4 +356,15 @@ it('draws a manager read only on a view page through ViewRecord::relationTable()
     };
 
     expect($page->drawn()->isReorderable())->toBeFalse();
+});
+
+it('hides the write factories table() declares when drawn read only, as v5\'s view page does, keeping the view (ADR-0160)', function (): void {
+    $drawn = static function (bool $readOnly): array {
+        $table = RoNotesManager::getTable(RoProject::find(1), readOnly: $readOnly);
+
+        return array_map(static fn (string $key): bool => $table->findRecordAction($key) !== null, ['view' => 'view', 'edit' => 'edit', 'delete' => 'delete']);
+    };
+
+    expect($drawn(true))->toBe(['view' => true, 'edit' => false, 'delete' => false])
+        ->and($drawn(false))->toBe(['view' => true, 'edit' => true, 'delete' => true]);
 });

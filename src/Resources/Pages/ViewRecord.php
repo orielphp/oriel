@@ -45,9 +45,9 @@ class ViewRecord extends Page
     }
 
     /**
-     * A relation manager's table for this record, drawn read only, as in v5: no reorder, and the
-     * author declares no write action beside it. The manager's write routes stay open to its edit
-     * page.
+     * A relation manager's table for this record, drawn read only, as in v5: no reorder, and every
+     * write action the manager's factories return is hidden. The manager's write routes stay open to
+     * its edit page.
      *
      * @param  class-string<RelationManager>  $manager
      */

@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\ViewAction;
 
 /**
  * A relation manager bound to one owner and resource, from `RelationManager::for($owner)`. Each
@@ -103,6 +104,11 @@ final readonly class OwnedRelationManager
     public function editAction(): Action
     {
         return $this->manager::editAction($this->resource, $this->owner);
+    }
+
+    public function viewAction(): ViewAction
+    {
+        return $this->manager::viewAction($this->resource, $this->owner);
     }
 
     public function deleteBulkAction(): BulkAction

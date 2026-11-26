@@ -381,9 +381,45 @@ An export action posts to `getUrl('export')`, passing the action's key as the se
 
 The attach, detach, associate, dissociate and soft-delete actions are not built by hand. The manager creates them because each needs a route and, for a picker, an options source. See [Attaching and associating](/resources/relation-managers/attaching) and the soft-delete section below.
 
+## Viewing a row in a modal
+
+`viewAction()` draws a View row action whose read only modal shows the row through the manager's `infolist()`, with a Close control and nothing to submit, for a row the `view` policy allows. A manager defaults its record action to it, so a click on the row opens it.
+
+```php app/Resources/RelationManagers/CommentsRelationManager.php
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+class CommentsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'comments';
+
+    public function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([
+            TextEntry::make('title'),
+            TextEntry::make('customer.name')->label('Customer'),
+        ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->columns([TextColumn::make('title')])
+            ->recordActions([
+                static::viewAction(ProductResource::class, $this->getOwnerRecord()),
+            ]);
+    }
+}
+```
+
+`viewAction()` throws a `LogicException` when `infolist()` declares no entries. On a table of your own, `ViewAction::make()->schema([...])` draws the same modal over the entries you pass.
+
 ## Making a manager read-only
 
-A manager with no actions declared is read-only. It still sorts, searches, filters and pages, because reading is what read-only leaves alone. On a view page, call `relationTable()` to draw the manager's table without its reorder toggle, and declare no write action beside it.
+A manager with no actions declared is read-only. It still sorts, searches, filters and pages, because reading is what read-only leaves alone. On a view page, call `relationTable()` to draw the manager's table read only, as Filament draws a manager on a view page: no reorder toggle, and every write action the manager's own factories return in `table()` (`createAction()`, `editAction()`, `deleteAction()` and the rest) is hidden. `viewAction()` stays, since viewing is a read.
 
 ```php app/Resources/Pages/ViewProject.php
 use App\Resources\RelationManagers\TasksRelationManager;
@@ -410,7 +446,7 @@ class ViewProject extends ViewRecord
 }
 ```
 
-This hides nothing on the server. The write routes stay open for the edit page, because they cannot tell which page asked.
+This refuses nothing on the server. The write routes stay open for the edit page, because they cannot tell which page asked. An action you build by hand is not hidden there.
 
 To lock a manager everywhere, set `$readOnly` or override `isReadOnly()`.
 
@@ -628,6 +664,8 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `public static function getUrl(string $resource, string $action, Model $parent, string $exportAction = 'export', string $importAction = 'import'): string` The url of one of the manager's routes, with the child left as `{key}`.
 - `public static function createAction(string $resource, Model $parent, bool $another = true): Action` Opens a modal of `form()` that creates a row. `another: false` leaves out the second submit.
 - `public static function editAction(string $resource, Model $parent): Action` Opens a modal of `form()`, prefilled from the row, that saves it.
+- `public static function viewAction(string $resource, Model $parent): ViewAction` Opens a read only modal of `infolist()` over the row.
+- `public function infolist(Infolist $infolist): Infolist` The entries `viewAction()` shows.
 - `public static function deleteBulkAction(string $resource, Model $parent): BulkAction` Deletes the selected rows.
 - `public static function for(Model $owner, ?string $resource = null): OwnedRelationManager` The manager bound to one owner. It has `getOwnerRecord()`, `getTable()`, `getUrl()`, `getRedirectUrl()`, `redirectAfterMutation()`, `recordSelect()` and every action factory, each taking the static's arguments without `$resource` and `$parent`.
 

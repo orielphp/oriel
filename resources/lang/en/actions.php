@@ -14,6 +14,7 @@ return [
     'force_delete_selected' => 'Force delete selected',
     'delete' => 'Delete',
     'replicate' => 'Replicate',
+    'view' => 'View',
     'delete_selected' => 'Delete selected',
     // A nested action's request judged its parent invalid; the errors are painted on the parent's
     // own fields behind it.

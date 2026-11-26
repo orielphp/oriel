@@ -40,9 +40,11 @@ use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\ImportAction;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -155,11 +157,14 @@ abstract class RelationManager
      * action factories return hidden actions and the table draws no reorder. An action the author
      * builds by hand is refused on click, not hidden, and the export route stays open as a read.
      * The page decides, through `getTable($parent, readOnly: true)` or
-     * `ViewRecord::relationTable()`, which only take the reorder away (the author declares no write
-     * action on that page), since the write routes are shared with the edit page and cannot tell
-     * which page asked.
+     * `ViewRecord::relationTable()`, which take the reorder away and hide the factories' write
+     * actions but refuse nothing, since the write routes are shared with the edit page and cannot
+     * tell which page asked.
      */
     protected static bool $readOnly = false;
+
+    /** True while getTable(readOnly: true) runs table(), so the write factories hide, as on v5's view page. */
+    private static bool $drawingReadOnly = false;
 
     /**
      * Whether the picker's search folds case. Null follows v5's default, folding on PostgreSQL,
@@ -255,6 +260,14 @@ abstract class RelationManager
 
     /** The child table. Receives a Table already scoped, identified, and named. */
     abstract public function table(Table $table): Table;
+
+    /**
+     * The entries viewAction() shows, v5's infolist(). Empty by default.
+     */
+    public function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist;
+    }
 
     /**
      * The child form, used by the create and edit modal actions. Optional, as in v5: a manager
@@ -558,7 +571,13 @@ abstract class RelationManager
             $table->emptyStateHeading(static::chrome('resources.empty_noun', ['plural' => static::getPluralModelLabel()]));
         }
 
-        $table = static::forOwner($parent)->table($table)->defaultRecordAction();
+        self::$drawingReadOnly = $readOnly;
+
+        try {
+            $table = static::forOwner($parent)->table($table)->defaultRecordAction();
+        } finally {
+            self::$drawingReadOnly = false;
+        }
 
         if ($readOnly || static::isReadOnly()) {
             $table->withoutReorder();
@@ -1477,6 +1496,7 @@ abstract class RelationManager
     private static function writeAction(Component $action, string $resource, Model $parent, ?string $ability = null): Component
     {
         $refused = static::isReadOnly()
+            || self::$drawingReadOnly
             || ! $resource::canWrite('update', $parent)
             || ($ability !== null && ! self::allowsMutation($parent, $ability));
 
@@ -1756,6 +1776,25 @@ abstract class RelationManager
             ->prefill()
             ->schema(self::modalSchema(Operation::Edit, $parent, 'editAction()'))
             ->visible(self::rowAllows($parent, 'update')), $resource, $parent);
+    }
+
+    /**
+     * v5's ViewAction over the manager's infolist(), drawn for a row the `view` policy allows. A
+     * read, so a read only manager keeps it.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function viewAction(string $resource, Model $parent): ViewAction
+    {
+        $entries = static::forOwner($parent)->infolist(Infolist::make())->getComponents();
+
+        if ($entries === []) {
+            throw new LogicException(sprintf('%s::viewAction() shows the manager\'s infolist(), which declares no entries. Declare them in infolist(), or build the ViewAction by hand with schema().', static::class));
+        }
+
+        return ViewAction::make()
+            ->schema($entries)
+            ->visible(static fn (?Model $record): bool => $record === null || static::canView($parent, $record));
     }
 
     /**
