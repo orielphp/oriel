@@ -324,7 +324,7 @@ class CreateProject extends CreateRecord
 
 The Edit page's method has the same signature and receives the saved record. Deleting a record always redirects to the index.
 
-The Create page draws three buttons under the form, as Filament does: Create, Create & create another and Cancel. Create & create another saves the record and returns to an empty create form, with the same notification. Turn it off with `$canCreateAnother`, or override `canCreateAnother()` to decide per reader. The Edit page draws Save changes and Cancel. Cancel returns to the list.
+The Create page draws three buttons under the form, as Filament does: Create, Create & create another and Cancel. Create & create another saves the record and returns to an empty create form, with the same notification. Turn it off with `$canCreateAnother` or by calling `disableCreateAnother()` on the page class, or override `canCreateAnother()` to decide per reader. The Edit page draws Save changes and Cancel. Cancel returns to the list.
 
 ```php app/Resources/Pages/CreateProject.php
 namespace App\Resources\Pages;

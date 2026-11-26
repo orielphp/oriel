@@ -115,6 +115,12 @@ class CreateRecord extends Page
         return static::$canCreateAnother;
     }
 
+    /** v5's name: turns "Create & create another" off for this page class. */
+    public static function disableCreateAnother(): void
+    {
+        static::$canCreateAnother = false;
+    }
+
     #[\Override]
     public function getTitle(): string
     {

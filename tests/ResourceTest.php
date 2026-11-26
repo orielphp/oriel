@@ -505,3 +505,16 @@ it('draws no create another and ignores a forged one when canCreateAnother() is 
 
     $project->assertRedirect()->assertRedirectContains('/single-projects/'.ResourceTestProject::query()->sole()->id);
 });
+
+it('takes v5\'s disableCreateAnother(), which turns the create page\'s second submit off', function () {
+    $page = new class extends CreateRecord
+    {
+        protected static bool $canCreateAnother = true;
+    };
+
+    expect($page->canCreateAnother())->toBeTrue();
+
+    $page::disableCreateAnother();
+
+    expect($page->canCreateAnother())->toBeFalse();
+});
