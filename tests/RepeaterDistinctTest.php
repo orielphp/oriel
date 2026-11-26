@@ -238,6 +238,24 @@ describe('disableOptionsWhenSelectedInSiblingRepeaterItems()', function (): void
         expect(disabledValues(distinctNode($form, ['items' => [['product_id' => ['chair']], ['product_id' => ['desk']]]]), 'items.0.product_id'))->toBe(['desk']);
     });
 
+    it('accepts distinct rows on save, so the whitelist subtracts only what the siblings hold', function () use ($form): void {
+        expect(distinctErrors($form(), ['items' => [['product_id' => 'chair'], ['product_id' => 'desk'], ['product_id' => 'lamp']]]))->toBe([]);
+    });
+
+    it('disables across a builder\'s blocks and a simple repeater\'s rows, template included', function (): void {
+        $builder = Form::make('/x')->schema([Builder::make('content')->blocks([
+            Block::make('product')->schema([Select::make('product_id')->options(distinctProducts())->disableOptionsWhenSelectedInSiblingRepeaterItems()]),
+        ])]);
+        $simple = Form::make('/x')->schema([Repeater::make('tags')->simple(Select::make('tag')->label('Tag')->options(distinctProducts())->disableOptionsWhenSelectedInSiblingRepeaterItems())]);
+        $blocks = distinctNode($builder, ['content' => [['type' => 'product', 'data' => ['product_id' => 'desk']], ['type' => 'product', 'data' => ['product_id' => 'lamp']]]]);
+        $rows = distinctNode($simple, ['tags' => ['chair', 'desk']]);
+
+        expect(disabledValues($blocks, 'content.0.data.product_id'))->toBe(['lamp'])
+            ->and(disabledValues($blocks, 'content.*.data.product_id'))->toBe(['desk', 'lamp'])
+            ->and(disabledValues($rows, 'tags.0'))->toBe(['desk'])
+            ->and(disabledValues($rows, 'tags.*'))->toBe(['chair', 'desk']);
+    });
+
     it('is refused on an options set the server does not list, whose disabled values it could not refuse', function (): void {
         $form = distinctOrderForm(fn (): Select => Select::make('product_id')->searchable()->optionsUrl('/options')->disableOptionsWhenSelectedInSiblingRepeaterItems());
 

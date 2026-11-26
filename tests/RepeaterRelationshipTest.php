@@ -11,9 +11,11 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
@@ -910,4 +912,21 @@ it('drops every field under a plainly hidden container, and a field kept out on 
     // `$ours` exists, so this is an edit: the edit-only locks hold and the create-only one does
     // not.
     expect(array_keys($rows[0]))->toBe([Repeater::RECORD_KEY, 'title', 'fresh']);
+});
+
+it('disables a title another related row holds and refuses it on save (ADR-0158)', function (): void {
+    [$ours] = rrSeed();
+    $form = fn (): Form => Form::make('/x')->record($ours)->schema([
+        Repeater::make('tasks')->relationship('tasks')->orderColumn('position')->schema([
+            Select::make('title')->options(['Alpha' => 'Alpha', 'Beta' => 'Beta', 'Gamma' => 'Gamma'])->disableOptionsWhenSelectedInSiblingRepeaterItems(),
+        ]),
+    ]);
+
+    $node = $form()->fillRelationships($ours)->reactive('/r')->toNode()['children'][0];
+    $disabled = fn (array $field): array => array_values(array_map(fn (array $o): string => $o['value'], array_filter($field['props']['options'], fn (array $o): bool => $o['disabled'] ?? false)));
+    $payload = ['tasks' => [['_key' => 1, 'title' => 'Alpha'], ['_key' => 2, 'title' => 'Alpha']]];
+    $request = Request::create('/x', 'POST', $payload);
+
+    expect($disabled($node['children'][0]['children'][0]))->toBe(['Beta', 'Gamma'])
+        ->and(array_keys(Validator::make($payload, $form()->getValidationRules($request))->errors()->toArray()))->toBe(['tasks.0.title', 'tasks.1.title']);
 });
