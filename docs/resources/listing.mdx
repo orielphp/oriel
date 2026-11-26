@@ -1,6 +1,6 @@
 ---
 title: "Listing records"
-description: "Customize a resource's list page: its table, the Create action and other header actions, the heading, widgets above and below the table, and a list page class of your own."
+description: "Customize a resource's list page: its table, tabs above it, the Create action and other header actions, the heading, widgets above and below the table, and a list page class of your own."
 ---
 
 The list page is a resource's index screen. It draws a heading, a `New {label}` button and the table you declare in `table()`, and it links each row to the record's own page.
@@ -53,6 +53,47 @@ The heading is the plural model label, here `Projects`. The `New project` button
 The page serves your `table()` as it is, so everything on the tables pages applies: [columns](/tables/columns/overview), [search](/tables/search), [filters](/tables/filters/overview), [sorting and pagination](/tables/sorting-and-pagination), [row actions](/tables/actions/row) and [bulk actions](/tables/actions/bulk). The table's own heading, description and header actions live in its header region, described under [Tables](/tables/overview#setting-a-heading-and-description). They are separate from the page's heading and header actions below.
 
 The table's id is the resource's slug, and its sort, search and page live in the page's query string. A table that names no data source reads the model's own `query()`, so `query(Project::query())` above may be left out.
+
+## Adding tabs
+
+Return tabs from `getTabs()` on your list page to draw a strip of them above the table. Each key is the tab's value in the URL, a `null` key is the tab that narrows nothing, and the first key is the default. `query()` narrows the table while its tab is active, and `badge()` draws a count beside the label.
+
+```php app/Resources/Pages/ListOrders.php
+namespace App\Resources\Pages;
+
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
+
+class ListOrders extends ListRecords
+{
+    public function getTabs(): array
+    {
+        return [
+            null => Tab::make('All'),
+            'new' => Tab::make()
+                ->query(fn (Builder $query) => $query->where('status', 'new'))
+                ->badge(fn (Builder $query): int => $query->count())
+                ->badgeColor('info'),
+            'cancelled' => Tab::make()
+                ->query(fn (Builder $query) => $query->where('status', 'cancelled'))
+                ->badge(fn (Builder $query): int => $query->count())
+                ->badgeColor('danger')
+                ->lazyLoadedBadge(),
+        ];
+    }
+}
+```
+
+The active tab lives in the URL as `?tab=new`, beside the table's search, filters, sort and page, and changing tab returns to the first page. The tab narrows everything the table does, not only the rows: the summaries, select all matching, a bulk action's selection, an export and a row action's record all stay inside it. An edit or view link still opens a record outside the active tab.
+
+A label defaults from the key, so `'new'` reads `New`. Override `getDefaultActiveTab()` to open on another tab. `icon()`, `iconPosition()` and `badgeIcon()` dress a tab as they dress a layout tab.
+
+A badge closure receives `$query`, the table's query with the resource's own scopes and that tab's `query()` applied, and without the reader's search or filters, so the count above respects them. A badge is counted on every page load. `lazyLoadedBadge()` instead counts it once the page has drawn, through a request the list page answers and authorizes as the list itself (a reader the `viewAny` policy refuses gets a 403), so a slow count never holds the page. `deferBadge()` is the same method under Filament's older name.
+
+`excludeQueryWhenResolvingRecord()` lets a row action find a record outside its tab. Never use it on a tab that restricts records for authorization.
+
+A table on any [page](/pages/overview) takes tabs the same way through `Table::tabs()` and `Table::defaultTab()`. Give the table a `queryStringIdentifier()` when the page also has a `Tabs` layout persisting its tab under `tab`, or the page refuses to draw.
 
 ## Linking rows to records
 
@@ -273,3 +314,5 @@ The list page extends `Oriel\Oriel\Resources\Pages\ListRecords`. [Resources](/re
 - `getHeaderWidgetsColumns(): int|array` The header widget grid's columns. Defaults to `2`.
 - `getFooterWidgets(): array` The components after the table. Protected.
 - `getFooterWidgetsColumns(): int|array` The footer widget grid's columns. Defaults to `2`.
+- `getTabs(): array` The tabs above the table, keyed by their URL value. Defaults to none.
+- `getDefaultActiveTab(): string|int|null` The tab with no `tab` in the URL. Defaults to the first key.

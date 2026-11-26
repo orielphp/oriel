@@ -365,3 +365,8 @@ Verification at the final heads: core `pest -p` and `pest --ci` 7485 passed each
 ## Amendment 14 (2026-10-26): gate 3 met on CI
 
 Gate 3 is met as of playground run 40269518241 at `7622982` (`b6f6774` since the privacy rewrite), green with its browser step at 23 min 42 s, after two red runs whose only failure each was one browser test: 39955666190 at `d95e99f` (the sticky action row in `OrielActionsTest`) and 39968909188 at `e785af8` (the icon-only toolbar buttons in `OrielMarkdownEditorTest`, 1 failed beside 1155 passed). The CI step stays `--parallel` pending five more runs on main; a red among them reopens the posture rather than the gate. Reports of the playground database count its rows (projects, users, sessions) before and after rather than hashing the file, because the sessions table moves whenever a tab is open, so a sha256 proves nothing.
+
+
+## Amendment (2026-11-26): ADR-0157
+
+The maintainer elected list tabs on 2026-11-26, overriding two PARK rows in part. "Preset query tabs" are built as a table's `tabs()` (a relation manager's `table()` can call it), with `ListRecords::getTabs()` as v5's entry point; `RelationManager::getTabs()` is not built. The "tab component" row's deferred badge is built for list tables as `lazyLoadedBadge()` over a page GET; a relation manager's table has no such endpoint yet, and the badge tooltip is not built.

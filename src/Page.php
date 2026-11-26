@@ -213,13 +213,14 @@ abstract class Page
 
     /**
      * Registers a page: its GET, the POST a reactive form's state goes to for re-evaluation, the
-     * GET an async select's search goes to, and the POST a table's column state goes to. All point
+     * GET an async select's search goes to, the POST a table's column state goes to, and the GET a
+     * table's lazy tab badges are asked at. All point
      * at the same Page class, so no endpoint re-derives auth, middleware or request reading: the
      * page is the handler.
      *
      * It returns a registrar rather than the GET route for security:
      * `Page::route(...)->middleware('auth')` on one route would leave the endpoints, which rebuild
-     * the page's content, open. The registrar applies every call to all four.
+     * the page's content, open. The registrar applies every call to all five.
      *
      * @param  class-string<Page>  $page
      */

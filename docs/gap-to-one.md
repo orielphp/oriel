@@ -10,7 +10,7 @@ The recorded release posture (`adr/README.md`, *Release posture (2026-07-26)*) s
 
 So the 1.0 gap is exactly the `missing` plus `partial` rows, and before this page existed **57 of those 62 carried no size anywhere**. Five did, and three of the five were findable only by also reading the pool of filed-but-unbuilt items inside `adr/README.md`. Every election since the fifth has re-derived a slice of this by hand, one bundle at a time, and thrown the derivation away.
 
-_7 gap rows: 1 missing, 6 partial._
+_8 gap rows: 1 missing, 7 partial._
 
 This page is a PLAN, which is what separates it from [the short version](parity-summary.md). That page is a VIEW of what is true today and says so; this one carries bins, sizes and a proposed order, none of which belong in a mirror. Both are guarded, and against different things: `tests/ParitySummaryTest.php` checks the summary's COUNTS, and `tests/GapToOneTest.php` checks this page's SET.
 
@@ -258,6 +258,7 @@ The feature cell is verbatim from [the inventory](filament-parity.md), which is 
 
 | Row | Bin | Size | Tier | What the size rests on |
 | --- | --- | --- | --- | --- |
+| List page tabs | BUILD | S-M | TAIL | **ENTERED 2026-11-26 (ADR-0157), the feature built and the row `partial` on its residue:** `Tab::badgeTooltip()` and `badgeIconPosition()` (S, on layout tabs and the strip alike), the column manager reset on a tab change (S), `RelationManager::getTabs()` (S) and a lazy badge on a manager's table, which needs an endpoint on the pages that host managers (S-M). |
 ~~| TextColumn (basic text) | BUILD | S-M | TAIL |~~ **CLOSED 2026-10-27: the row is `full` and has left this map.** `state()` (with `getStateUsing()`) and `default()` shipped on every column through one trait the entries share, the S-M held, and the blank test is v5's `blank()`, not the null the cell named. The two planned guards were not built, on parity: v5 sorts and searches a `state()` column by its name and lets an editable column take one, and a summary reads the key in v5 too, so the falsifier names v5's own behaviour rather than a defect. One refusal ships where v5 recurses: a `state()` closure asking for `$state`.
 ~~| CheckboxColumn (editable boolean) | BUILD | S-M | TAIL | **CLOSED 2026-09-22 (ADR-0094), executing ADR-0083 D3 whole: the row is `full` and has left this map.** Both halves shipped — the column, and a `name()` on BOTH editable boolean controls, which is the half the column alone would have left open because neither Oriel primitive emits a native input without one. |~~
 ~~| Data source (query vs static records) | BUILD | M | ANCHOR | **CLOSED 2026-09-24 (ADR-0102): the row is `full` and has left this map.** The M held and the falsifier did not fire: the closure's page reuses the query path's three pagination shapes with no second serializer, and its state rides the query path's own resolvers and clamps. The eight injections, `resolveSelectedRecordsUsing()`, deferral and the cursor all shipped; groups, summaries, reorder, select-all-matching without `selectCurrentPageOnly()` and every query-shaped declaration refuse, before the closure runs and in a handler alike. |~~

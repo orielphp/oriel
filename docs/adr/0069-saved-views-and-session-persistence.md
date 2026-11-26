@@ -129,3 +129,8 @@ An application adopting this writes a table, a model and two routes, and never p
 ## Amended by ADR-0145 (2026-10-19)
 
 A saved view whose authorization closure refuses its delete is marked `undeletable` on the wire, and the picker draws no delete control for it.
+
+
+## Amended by ADR-0157 (2026-11-26)
+
+`tab`, a table's list tab, joins `SavedView::CAPTURED_PARAMETERS` and `HasSavedViews::STATE_PARAMETERS`, and the renderer's owned parameters. A capture stores the resolved active tab on a table with tabs, applying a view drops the reader's `tab` and restores the view's, and a stored key no longer declared reports drift under the family `tab`, whose label travels only on a table with tabs.

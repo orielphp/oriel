@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 269 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 270 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_269 rows: 181 full, 6 partial, 1 missing, 23 rejected, 32 settled, 26 oriel-only._
+_270 rows: 181 full, 7 partial, 1 missing, 23 rejected, 32 settled, 26 oriel-only._
 
 ## How to read the numbers
 
@@ -26,11 +26,11 @@ _24 rows: 15 full, 1 partial, 0 missing, 3 rejected, 3 settled, 2 oriel-only._
 
 ## Tables: columns
 
-_44 rows: 35 full, 0 partial, 0 missing, 2 rejected, 4 settled, 3 oriel-only._
+_45 rows: 35 full, 1 partial, 0 missing, 2 rejected, 4 settled, 3 oriel-only._
 
 **Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, the responsive layout (columns that leave at a breakpoint, rows that stack on a phone, a grid of cards), `pushColumns()`, and nodes of the host's own at both ends of the toolbar and before and after the records, typed nodes where v5 injects markup through render hooks. A footer region after the pagination is Oriel's own.
 
-**Gap.** None. `ColumnGroup` is `settled`: headings over runs of columns, a whole group moved by its heading and toggled together in the manager, with an `Htmlable` label refused. `SelectColumn` is `settled` too: built through its relationship family and small setters, with `optionsSearchPrompt()` and four inert or markup members refused.
+**Gap.** One `partial` row: list page tabs (ADR-0157), on `badgeTooltip()`, `badgeIconPosition()`, the column manager reset on a tab change, `RelationManager::getTabs()` and lazy badges on a manager's table. `ColumnGroup` is `settled`: headings over runs of columns, a whole group moved by its heading and toggled together in the manager, with an `Htmlable` label refused. `SelectColumn` is `settled` too: built through its relationship family and small setters, with `optionsSearchPrompt()` and four inert or markup members refused.
 
 **Refused.** Narrowing search by the reader's column toggle (v5 does not do it either) and `Layout\View`, on the markup doctrine. The table empty state and the column manager sub levers are `settled`.
 
@@ -102,7 +102,7 @@ _28 rows: 14 full, 2 partial, 0 missing, 6 rejected, 3 settled, 3 oriel-only._
 
 **Whole.** The Page primitive with v5's `canAccess()` asked on every endpoint, Resources building List/Create/View/Edit from one class with v5's header and widget hooks (opt in on any Page), RelationManagers with pivot data, the associate family and create, edit and delete factories over `form()`, Oriel's own actions left out where the route's policy would refuse, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, application-owned node and field types, and breadcrumbs in v5's shape with its `$breadcrumb` rename. Widget lazy loading and chart chrome is `settled`.
 
-**Gap.** Two `partial` rows: RelationManagers, on the whole page for one relation and a parked tail (a replicate route, a manager tab component, `$relatedResource`, preset query tabs and the attach form's table picker), with HasManyThrough refused; and nested resources, on the child's index URL from a parent's relation page and `$relatedResource`. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell, `OrielShell`, draws with its badges and their tooltips, with the builder, parent items, clusters and top navigation refused and right to left not supported by the shell.
+**Gap.** Two `partial` rows: RelationManagers, on the whole page for one relation and a parked tail (a replicate route, a manager tab component, `$relatedResource`, `RelationManager::getTabs()` and the attach form's table picker), with HasManyThrough refused; and nested resources, on the child's index URL from a parent's relation page and `$relatedResource`. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell, `OrielShell`, draws with its badges and their tooltips, with the builder, parent items, clusters and top navigation refused and right to left not supported by the shell.
 
 **Refused.** The largest refusal cluster, six rows: the Panel builder, the user menu and plugins, multi tenancy, framework owned authorization, the Blade page escape hatch, and a CSP nonce for scripts Oriel never renders. Each rests on the Panel decision or on the application owning its own wiring.
 

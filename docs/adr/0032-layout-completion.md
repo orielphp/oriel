@@ -155,3 +155,8 @@ Both keep every tab reachable, and the scrolling default (the case almost every 
 ## Amended by ADR-0145 (2026-10-19)
 
 The claim at :23 that v5's Tab defaults to two columns misread v5: Tab and Step lay out one column and inherit `Tabs::columns()` and `Wizard::columns()`. The name at :66 misread v5 too: the main axis setter is `alignment()`, and `align()` is a deprecated alias.
+
+
+## Amendment (2026-11-26): ADR-0157
+
+The refusals of `Tab::deferBadge()` and `Tab::query()` are superseded. Both grounds are gone: the non navigating GET exists (the options and columns endpoints), and a table already owns request state and scopes. ADR-0157 builds them for a table's tabs, with v5.12's name `lazyLoadedBadge()` and `deferBadge()` as its deprecated alias. On a layout tab inside `Tabs` both stay inert, and are now refused there by name.

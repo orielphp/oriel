@@ -78,3 +78,8 @@ Rows 2, 12 and 13 name no RelationManager member: they are the ordinary Table, w
 ## Amended by ADR-0147 (2026-10-20)
 
 Row 23, button side authorization, filed here, is built by ADR-0147 D28: every relation manager factory and the resource's own row factories are left out for a reader whose write the route would refuse, asking the owner's `update` first and then `authorizeMutation()` for the ability. ADR-0147 D27 also adds the create, edit and bulk delete factories over the manager's `form()`.
+
+
+## Amendment (2026-11-26): ADR-0157
+
+Row 30, preset query tabs: a manager's `table()` can now call `tabs()`, its state namespaced by the manager's query string identifier, and every manager route that rebuilds the table narrows by the active tab. v5's `RelationManager::getTabs()` entry point and a lazy badge on a manager's table are not built.

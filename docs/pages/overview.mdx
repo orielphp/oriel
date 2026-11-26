@@ -59,7 +59,7 @@ Page::route('/users', UsersPage::class, 'users')->middleware('auth');
 Route::get('/users', UsersPage::class)->name('users');
 ```
 
-`Page::route()` registers four routes: the page's `GET`, a `POST` twin at `/users/_oriel/reactive` that re-evaluates [reactive](/advanced/reactivity) forms and modals, a `GET` at `/users/_oriel/options/{field}` that answers a [select's search](/forms/select#loading-options-from-the-server), and a `POST` at `/users/_oriel/columns/{table}` that keeps a table's [column layout on the server](/tables/columns/manager#keeping-the-layout-on-the-server). `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to all four, so a guard on the page also guards every endpoint. Each endpoint takes the name you give with a suffix, so the page keeps the name you chose. The routes name the page as a class and method pair rather than a class string, so a legacy route group with a `namespace` does not prefix it.
+`Page::route()` registers five routes: the page's `GET`, a `POST` twin at `/users/_oriel/reactive` that re-evaluates [reactive](/advanced/reactivity) forms and modals, a `GET` at `/users/_oriel/options/{field}` that answers a [select's search](/forms/select#loading-options-from-the-server), a `POST` at `/users/_oriel/columns/{table}` that keeps a table's [column layout on the server](/tables/columns/manager#keeping-the-layout-on-the-server), and a `GET` at `/users/_oriel/tab-badges/{table}` that answers a table's [lazy tab badges](/resources/listing#adding-tabs). `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to all five, so a guard on the page also guards every endpoint. Each endpoint takes the name you give with a suffix, so the page keeps the name you chose. The routes name the page as a class and method pair rather than a class string, so a legacy route group with a `namespace` does not prefix it.
 
 The options endpoint serves the page's forms and tables as a resource's options route serves its own: a select with `getSearchResultsUsing()`, a searchable relationship select or filter that does not preload, and a table action's select all get their `optionsUrl` filled in. It answers only for a select the page shows. It finds a select by name, so two forms or tables in the page's content (or in one region) with a searchable select of the same name throw a `LogicException`. Give one its own `optionsUrl()`, or move it into a region.
 
@@ -322,7 +322,7 @@ Mount one Oriel app per page. Each app generates its own ids, so two on the same
 
 ## Method reference
 
-- `static route(string $uri, string $page, ?string $name = null)` Registers the page's `GET`, its reactive `POST` twin, its options `GET` and its columns `POST`. Returns a `PageRoutes` whose `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to all four.
+- `static route(string $uri, string $page, ?string $name = null)` Registers the page's `GET`, its reactive `POST` twin, its options `GET`, its columns `POST` and its tab badges `GET`. Returns a `PageRoutes` whose `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to all five.
 - `static canAccess(): bool` Whether the reader may read the page, asked on the page's `GET` and on both endpoints. `true` by default.
 - `protected static ?string $title` The document title. Defaults to the class name as a headline.
 - `getTitle()` The title the page sends: `$title`, or the class name as a headline without its `Page` suffix.

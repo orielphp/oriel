@@ -238,3 +238,8 @@ Gathered after ADR-0154's stage 3 so a maintainer finds them in one place; each 
 The maintainer decided the first open question above and the first two collected differences: the redirect after create and the redirect after save now follow v5, as recorded in ADR-0029's amendment of this date with the v5.9.0 citations. After create: the view page when the reader may view the record, else the edit page when they may update it, else the list. After a save: the edit page while the reader may still update the record, else the view page, else the list. Both are taken out of the collected list above. The links table's two redirect rows describe the state before this amendment.
 
 Red first in `tests/ResourcePageAbilityTest.php`, seven of fourteen cases: each branch of both rules on a resource with a view page, on one without it, and on a nested resource. The policy refuses `update` on a record named Locked, so a save can take the reader's update away. Mutations against the committed change, each reverted by reverse patch, each turned the file red: the edit redirect never staying, skipping the view page, sending a refused reader to the view page unchecked, and the create redirect trying the edit page first.
+
+
+## Amendment (2026-11-26): ADR-0157
+
+The list page gains one route, `GET /_oriel/tab-badges/{orielTable}/{orielRegion?}` to `Page::tabBadges`, which answers a table's lazy tab badges. It sits inside `AuthorizeResourceAccess` with the other list routes, so a reader `viewAny` refuses is refused the counts as the list. This settles the authorization of that endpoint only. `tests/ListPageViewAnyTest.php` places it and asserts the 403.
