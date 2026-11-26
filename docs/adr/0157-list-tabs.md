@@ -105,3 +105,8 @@ On the Orders resource of the showcase, once it declares `getTabs()`:
 - Axe scans of the drawn strip, light and dark.
 - End to end: select all matching on the Cancelled tab, bulk delete, and only cancelled orders go.
 - Screenshot diff review, light and dark, of the Orders list with the strip, with a shot added for it.
+
+## Amendment (2026-11-26, verification)
+
+The verifier found three defects and fixed each red first. The tab badges endpoint evaluated a hidden tab's lazy badge, so its count reached a reader who cannot see the tab; it now skips hidden tabs, as v5's `getLazyLoadedTabBadges()` reads only visible components. A `badgeColor()` or `badgeIcon()` closure now receives `badge`, the evaluated label, as v5's `getBadgeColor($badge)`; it failed with an unresolvable parameter before. The renderer's reorder claim did not carry the page's query string, so `validateReorder()` resolved the default tab and refused a reorder on any other narrowing tab (and under any filter, which the reordering docs already said was sent); it now goes through `withPageQuery()` as a bulk action does. A named `tab` that is hidden still narrows, as v5's `modifyQueryWithActiveTab()` reads every declared tab, and an array `tab` reads as a key no tab declares.
+

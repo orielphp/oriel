@@ -89,7 +89,7 @@ The active tab lives in the URL as `?tab=new`, beside the table's search, filter
 
 A label defaults from the key, so `'new'` reads `New`. Override `getDefaultActiveTab()` to open on another tab. `icon()`, `iconPosition()` and `badgeIcon()` dress a tab as they dress a layout tab.
 
-A badge closure receives `$query`, the table's query with the resource's own scopes and that tab's `query()` applied, and without the reader's search or filters, so the count above respects them. A badge is counted on every page load. `lazyLoadedBadge()` instead counts it once the page has drawn, through a request the list page answers and authorizes as the list itself (a reader the `viewAny` policy refuses gets a 403), so a slow count never holds the page. `deferBadge()` is the same method under Filament's older name.
+A badge closure receives `$query`, the table's query with the resource's own scopes and that tab's `query()` applied, and without the reader's search or filters, so the count above respects them. A `badgeColor()` closure also receives `$badge`, the badge's value, as in Filament. A hidden tab draws no link and its badge is never counted, though its key in the URL still narrows the table, as in Filament. A badge is counted on every page load. `lazyLoadedBadge()` instead counts it once the page has drawn, through a request the list page answers and authorizes as the list itself (a reader the `viewAny` policy refuses gets a 403), so a slow count never holds the page. `deferBadge()` is the same method under Filament's older name.
 
 `excludeQueryWhenResolvingRecord()` lets a row action find a record outside its tab. Never use it on a tab that restricts records for authorization.
 
