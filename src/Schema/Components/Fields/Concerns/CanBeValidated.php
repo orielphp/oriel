@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
+use BackedEnum;
 use Closure;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Components\Fields\BooleanField;
+use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 
 /**
@@ -104,6 +108,87 @@ trait CanBeValidated
         }
 
         return $this;
+    }
+
+    /**
+     * Refuses a value a sibling item of the enclosing repeater or builder holds, as v5's closure
+     * rule does: a list fails on any overlap, a boolean allows one true sibling (and requires one
+     * when required()), anything else fails on an equal sibling. Blank state, and a field outside
+     * an item, pass. Laravel's `distinct` string cannot do this on an item field: each row's rules
+     * compile against that row alone (ADR-0158).
+     */
+    public function distinct(bool|Closure $condition = true): static
+    {
+        return $this->rule(static fn (Field $component, Get $get): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($component, $get): void {
+            $siblings = $component->siblingItemStates($get);
+
+            if (blank($value) || $siblings === null || $siblings === []) {
+                return;
+            }
+
+            $message = $component->getValidationMessages()['distinct'] ?? null;
+
+            if ($component instanceof BooleanField) {
+                $isTrue = static fn (mixed $state): bool => filter_var($state, FILTER_VALIDATE_BOOL);
+                $siblingIsTrue = array_any($siblings, $isTrue);
+
+                if ($isTrue($value) && $siblingIsTrue) {
+                    $fail($component->getValidationMessages()['distinct.only_one_must_be_selected'] ?? 'oriel::validation.distinct.only_one_must_be_selected')->translate();
+                } elseif (! $isTrue($value) && ! $siblingIsTrue && $component->isRequired()) {
+                    $fail($component->getValidationMessages()['distinct.must_be_selected'] ?? 'oriel::validation.distinct.must_be_selected')->translate();
+                }
+
+                return;
+            }
+
+            $held = self::itemValues($siblings);
+
+            if (array_any(self::itemValues([$value]), static fn (mixed $one): bool => in_array($one, $held))) {
+                $fail($message ?? 'validation.distinct')->translate();
+            }
+        }, $condition);
+    }
+
+    /**
+     * Each sibling item's value at this field's place in the item, keyed by its absolute path,
+     * from the state the pass evaluates against; null outside a repeater or builder item. The
+     * template's key is `*`, so every item is its sibling.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function siblingItemStates(Get $get): ?array
+    {
+        if (! preg_match('/^(.+)\.(\d+|\*)((?:\..+)?)$/', $this->fieldName() ?? '', $match)) {
+            return null;
+        }
+
+        [, $owner, $key, $tail] = $match;
+        $rows = $get($owner, isAbsolute: true);
+        $siblings = [];
+
+        foreach (is_array($rows) ? array_keys($rows) : [] as $item) {
+            if ((string) $item !== $key) {
+                $siblings[$owner.'.'.$item.$tail] = $get($owner.'.'.$item.$tail, isAbsolute: true);
+            }
+        }
+
+        return $siblings;
+    }
+
+    /**
+     * Item states flattened to the filled values they hold, a backed enum as its value.
+     *
+     * @param  array<array-key, mixed>  $states
+     * @return list<mixed>
+     */
+    protected static function itemValues(array $states): array
+    {
+        $values = array_merge([], ...array_map(static fn (mixed $state): array => is_array($state) ? array_values($state) : [$state], array_values($states)));
+
+        return array_values(array_filter(
+            array_map(static fn (mixed $value): mixed => $value instanceof BackedEnum ? $value->value : $value, $values),
+            filled(...),
+        ));
     }
 
     /**

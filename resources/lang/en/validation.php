@@ -18,4 +18,10 @@ return [
 
     // A builder block's own maxItems(), counted across the builder.
     'builder_block_max' => 'The :attribute field must not have more than :max :block blocks.',
+
+    // distinct() on a boolean field in a repeater item, v5's two sentences.
+    'distinct' => [
+        'must_be_selected' => 'At least one :attribute field must be selected.',
+        'only_one_must_be_selected' => 'Only one :attribute field must be selected.',
+    ],
 ];

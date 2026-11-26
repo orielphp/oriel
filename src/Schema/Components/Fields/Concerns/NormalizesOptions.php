@@ -6,6 +6,8 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Concerns\CanDisableOptions;
 use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Support\Contracts\HasColor;
@@ -22,6 +24,7 @@ use UnitEnum;
 trait NormalizesOptions
 {
     use CanDisableOptions;
+    use CanFixIndistinctState;
 
     /** @var class-string<UnitEnum>|null */
     private ?string $enum = null;
@@ -52,6 +55,33 @@ trait NormalizesOptions
         $this->enum = $enum;
 
         return $this->hasProp('options') ? $this : $this->prop('options', $enum);
+    }
+
+    /**
+     * distinct() and live(), then disables every option a sibling repeater or builder item holds
+     * and this one does not. As in v5 it replaces earlier disableOptionWhen() conditions. The set is
+     * computed on the server on each pass, so the `in` whitelist refuses what is drawn disabled
+     * (ADR-0158).
+     */
+    public function disableOptionsWhenSelectedInSiblingRepeaterItems(): static
+    {
+        $this->distinct();
+        $this->live();
+
+        return $this->disableOptionWhen(static function (Field $component, Get $get, mixed $value): bool {
+            return in_array($value, self::itemValues($component->siblingItemStates($get) ?? []))
+                && ! in_array($value, self::itemValues([$get((string) $component->fieldName(), isAbsolute: true)]));
+        });
+    }
+
+    /**
+     * A disable condition reading state counts, as a visibility condition does: its options are
+     * only recomputed on a re-evaluation (ADR-0158).
+     */
+    #[\Override]
+    public function needsReactivity(): bool
+    {
+        return parent::needsReactivity() || array_any($this->isOptionDisabled, static fn (bool|Closure|null $condition): bool => $condition instanceof Closure && self::readsState($condition));
     }
 
     /**

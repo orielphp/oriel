@@ -1252,13 +1252,17 @@ final class Form extends Component
 
         $owner = $this->fieldNamed($item['owner']);
 
-        if ($owner === null) {
+        if (! $owner instanceof OwnsSubtreeState) {
             return null;
         }
 
+        // A clone bound to the row, so the hook reads its own state and resolves `$get` in its row
+        // (ADR-0158); the template's field is named without the row.
+        $row = $this->reactiveContext()?->state->get($item['owner'].'.'.$item['index']);
+
         return array_find(
-            $owner->reactiveComponents(),
-            static fn (Component $descendant): bool => $descendant instanceof Field && $descendant->propValue('name') === $item['rest'],
+            $owner->itemSchemaFor((string) $item['index'], $row)->reactiveComponents(),
+            static fn (Component $descendant): bool => $descendant instanceof Field && $descendant->propValue('name') === $path,
         );
     }
 

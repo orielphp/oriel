@@ -19,8 +19,7 @@ use Oriel\Oriel\Support\Contracts\HasIcon;
  * checkbox primitives, `role="radiogroup"` single or `role="group"` multiple as in v5, rather
  * than toggle-group's `aria-pressed` buttons.
  *
- * Refused: `fixIndistinctState()` and `disableOptionsWhenSelectedInSiblingRepeaterItems()` (both
- * need `distinct()`), the custom shade form of `colors()`, and the enum-interface fallbacks.
+ * Refused: the custom shade form of `colors()`.
  */
 final class ToggleButtons extends Field
 {
