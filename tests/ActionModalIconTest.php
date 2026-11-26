@@ -23,8 +23,8 @@ it('leaves the colour to the renderer, which draws the action colour as v5 does,
         ->and($modal)->not->toHaveKey('iconColor');
 });
 
-it('sends nothing for a null icon', function () {
-    $modal = (array) Action::make('Archive')->action('/archive')->requiresConfirmation()->modalIcon(null)->toNode()['props']['modal'];
+it('sends nothing for a null icon, which clears one set before', function () {
+    $modal = (array) Action::make('Archive')->action('/archive')->requiresConfirmation()->modalIcon('archive')->modalIcon(null)->toNode()['props']['modal'];
 
     expect($modal)->not->toHaveKey('icon');
 });

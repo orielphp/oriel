@@ -11,6 +11,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -170,6 +171,14 @@ class RoNotesManager extends RelationManager
     public function infolist(Infolist $infolist): Infolist
     {
         return $infolist->schema([TextEntry::make('title')]);
+    }
+}
+
+class RoNotePolicy
+{
+    public function view(?object $user, RoTask $task): bool
+    {
+        return $task->title !== 'Live';
     }
 }
 
@@ -367,4 +376,15 @@ it('hides the write factories table() declares when drawn read only, as v5\'s vi
 
     expect($drawn(true))->toBe(['view' => true, 'edit' => false, 'delete' => false])
         ->and($drawn(false))->toBe(['view' => true, 'edit' => true, 'delete' => true]);
+});
+
+it('hides viewAction() from a row the view policy denies, the positive control with no policy (ADR-0160)', function (): void {
+    $drawn = static fn (string $title): bool => RoNotesManager::getTable(RoProject::find(1))->findRecordAction('view')?->isVisibleForRecord(RoTask::query()->where('title', $title)->sole()) ?? false;
+
+    expect($drawn('Live'))->toBeTrue();
+
+    Gate::policy(RoTask::class, RoNotePolicy::class);
+
+    expect($drawn('Live'))->toBeFalse()
+        ->and($drawn('Free'))->toBeTrue();
 });

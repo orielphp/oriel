@@ -8,6 +8,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -107,6 +108,22 @@ class TestProjectResource extends Resource
         static::$hookLog[] = 'handleRecordUpdate';
 
         return parent::handleRecordUpdate($record, $data);
+    }
+}
+
+class ResourceTestSingleCreate extends CreateRecord
+{
+    protected static bool $canCreateAnother = false;
+}
+
+/** v5's `$canCreateAnother = false`: the create page draws no second submit and ignores a forged one. */
+class ResourceTestSingleCreateResource extends TestProjectResource
+{
+    protected static ?string $slug = 'single-projects';
+
+    public static function getPages(): array
+    {
+        return [...parent::getPages(), 'create' => ResourceTestSingleCreate::class];
     }
 }
 
@@ -474,4 +491,17 @@ it('stores and returns to a fresh create page for Create & create another', func
         ->assertSessionHas('oriel::notifications');
 
     expect(ResourceTestProject::query()->sole()->name)->toBe('Beta');
+});
+
+it('draws no create another and ignores a forged one when canCreateAnother() is false, as v5 does', function () {
+    ResourceTestSingleCreateResource::routes();
+
+    $create = resourceFindNode(resourcePage('/single-projects/create')['props']['envelope']['schema'], 'form');
+
+    expect($create['props'])->not->toHaveKey('createAnotherLabel')
+        ->and($create['props']['cancelUrl'])->toBe('/single-projects');
+
+    $project = test()->post('/single-projects', ['name' => 'Gamma', 'status' => 'active', 'tags' => [], Form::ANOTHER_KEY => true]);
+
+    $project->assertRedirect()->assertRedirectContains('/single-projects/'.ResourceTestProject::query()->sole()->id);
 });
