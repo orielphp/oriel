@@ -191,6 +191,13 @@ abstract class Page
     public const string REACTIVE_FORM_KEY = 'form';
 
     /**
+     * The payload member naming the action a click sent this pass for, `{action, field?, item?}`: an
+     * action in the form, or an item action with its field and the item's position, whose closure
+     * writes form state.
+     */
+    public const string REACTIVE_CALL_KEY = 'call';
+
+    /**
      * The reserved prop a page form's re-evaluation is answered under, beside an envelope that
      * stays unbuilt: the page form's counterpart of ACTION_SCOPE_PROP.
      */
@@ -506,6 +513,10 @@ abstract class Page
         $updated = $payload['updated'] ?? null;
         $action = $payload[self::REACTIVE_ACTION_KEY] ?? null;
         $form = $payload[self::REACTIVE_FORM_KEY] ?? null;
+        $call = $payload[self::REACTIVE_CALL_KEY] ?? null;
+        $called = is_array($call) && is_string($call['action'] ?? null) ? $call['action'] : null;
+        $item = is_array($call) ? filter_var($call['item'] ?? null, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE) : null;
+        $field = is_array($call) && is_string($call['field'] ?? null) ? $call['field'] : null;
 
         // A modal's state belongs to that modal alone: handed to a page form, it would answer
         // that form's `$get` with fields the form does not have.
@@ -515,7 +526,7 @@ abstract class Page
         // against the wrong entries, losing the fields its reader revealed. A payload naming
         // no form reaches none.
         return [
-            FormState::make(is_array($rawState) ? $rawState : [], is_string($updated) ? $updated : null),
+            FormState::make(is_array($rawState) ? $rawState : [], is_string($updated) ? $updated : null, $called, $item, $field),
             $scope,
             $scope === null && is_string($form) && $form !== '' ? $form : null,
         ];

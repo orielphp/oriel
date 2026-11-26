@@ -119,6 +119,17 @@ final class Block extends Component
         return 1;
     }
 
+    /**
+     * What this block changes about the builder's item actions, by key: hidden, or the url its
+     * closure answered for this block.
+     *
+     * @param  array<string, array{hidden?: true, url?: string}>  $overrides
+     */
+    public function itemActions(array $overrides): static
+    {
+        return $this->prop('itemActions', $overrides);
+    }
+
     #[\Override]
     protected function type(): string
     {

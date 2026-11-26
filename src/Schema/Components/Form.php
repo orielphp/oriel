@@ -1055,6 +1055,7 @@ final class Form extends Component
         $updated = $state->updatedPath();
 
         $this->adoptParentDefaults($state, $parentDefaults);
+        $this->callStateWriter($state);
 
         if ($updated === null) {
             return;
@@ -1070,6 +1071,38 @@ final class Form extends Component
         $field->callAfterStateUpdated($state);
 
         $this->applyWrittenState($state);
+    }
+
+    /**
+     * Runs the closure of the action whose click sent this pass, then writes what it set back, as
+     * a hook's writes are. Only an action this form draws: a hidden one, an item action hidden for
+     * its item, or a key naming none runs nothing.
+     */
+    private function callStateWriter(FormState $state): void
+    {
+        $key = $state->calledAction();
+
+        if ($key === null) {
+            return;
+        }
+
+        foreach ($this->reactiveComponents() as $component) {
+            if ($component instanceof Action && $component->writesState() && $component->deriveKey() === $key && $component->isVisible()) {
+                $component->callWritingState();
+                $this->applyWrittenState($state);
+
+                return;
+            }
+
+            $item = $state->calledItem();
+
+            if ($item !== null && $component instanceof Field && $component->propValue('name') === $state->calledField() && ($action = $component->itemActionWritingState($key, $item)) !== null) {
+                $action->callWritingState(['arguments' => ['item' => (string) $item], 'component' => $component]);
+                $this->applyWrittenState($state);
+
+                return;
+            }
+        }
     }
 
     /**

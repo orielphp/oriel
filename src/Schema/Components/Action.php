@@ -61,6 +61,9 @@ class Action extends Component
     /** @var bool|string|array<string, mixed>|Closure|null */
     private bool|string|array|Closure|null $prefill = null;
 
+    /** An action() closure asking for `$get` or `$set`: it writes form state on click. */
+    private ?Closure $writesState = null;
+
     /** Set by fillForm(): the prefill must resolve to data, never to a url. */
     private bool $prefillIsData = false;
 
@@ -160,7 +163,40 @@ class Action extends Component
     {
         $this->guardExclusive('url');
 
+        // v5's action() closure that writes the form around it: run on the click's reactive pass,
+        // never asked for a url.
+        if ($url instanceof Closure && self::readsState($url)) {
+            $this->writesState = $url;
+
+            return $this;
+        }
+
+        $this->writesState = null;
+
         return $this->prop('action', $url);
+    }
+
+    /** Whether this action's click runs a closure that writes the enclosing form's state. */
+    public function writesState(): bool
+    {
+        return $this->writesState !== null;
+    }
+
+    /**
+     * Runs the closure that writes the form's state, on the pass its click sent. Public because the
+     * caller is the Form.
+     *
+     * @param  array<string, mixed>  $named
+     */
+    public function callWritingState(array $named = []): void
+    {
+        $this->evaluate($this->writesState, $named);
+    }
+
+    #[\Override]
+    public function needsReactivity(): bool
+    {
+        return $this->writesState !== null || parent::needsReactivity();
     }
 
     /**
@@ -1172,6 +1208,14 @@ class Action extends Component
             if (array_key_exists($key, $props) && ! is_string($props[$key])) {
                 throw new InvalidArgumentException(sprintf('The %s() closure of the action "%s" resolved to %s. It is asked for the url while the page draws, not run on click, so return the url as a string and do the work in the route it names.', $key, $this->reactiveScopeLabel(), get_debug_type($props[$key])));
             }
+        }
+
+        if ($this->writesState !== null) {
+            if ($this->hasForm || $this->isWizard || array_key_exists('url', $props)) {
+                throw new InvalidArgumentException(sprintf('The action "%s" writes form state in its action() closure, which runs on the form\'s reactive pass, so it cannot also open a modal form or visit a url.', $this->reactiveScopeLabel()));
+            }
+
+            $props['writesState'] = $this->requireReactiveScopeKey();
         }
 
         foreach (['disabled', 'urlInNewTab'] as $flag) {

@@ -677,6 +677,10 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
         $item = RepeaterItem::make()->schema($components);
 
+        if (($overrides = $this->itemActionOverrides($index)) !== []) {
+            $item = $item->itemActions($overrides);
+        }
+
         if (is_scalar($recordKey)) {
             $item = $item->recordKey($recordKey);
         }

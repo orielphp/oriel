@@ -80,7 +80,6 @@ it('refuses an item action that cannot post from an item', function (Closure $ac
         ->toThrow(InvalidArgumentException::class, $needle);
 })->with([
     'no handler' => [fn () => Action::make('Nothing'), 'names no handler'],
-    'a url' => [fn () => Action::make('Visit')->url('/somewhere'), 'visits a url'],
     'saving the form' => [fn () => Action::make('Save')->savesForm(), 'saves the form'],
     'a modal form' => [fn () => Action::make('Ask')->action('/ask')->schema([TextInput::make('why')]), 'opens a modal'],
     'a key binding' => [fn () => Action::make('Bound')->action('/bound')->keyBindings('mod+e'), 'keyBindings()'],

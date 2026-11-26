@@ -57,7 +57,7 @@ A renderer ignores what it does not recognise, and for a few names that silence 
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 47 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 48 names.
 
 Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the seven table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls` and `_label`), since the cell would overwrite the row's own value.
 
@@ -101,6 +101,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `opening` | re-evaluation payload | The fields that still hold what the renderer seeded. |
 | `mounting` | re-evaluation payload | Marks a nested action's mount pass. |
 | `form` | re-evaluation payload | The page form a re-evaluation answers. |
+| `call` | re-evaluation payload | The action whose click sent the pass, `{action, field?, item?}`, whose closure writes form state. |
 | `state` | re-evaluation payload, chain entry | The posted form state. |
 | `updated` | re-evaluation payload | The field that just changed. |
 | `X-Oriel-Loaded` | request header | The deferred nodes the renderer has loaded. |

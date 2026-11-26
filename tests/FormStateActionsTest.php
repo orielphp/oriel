@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+use Oriel\Oriel\Schema\Enums\Operation;
+
+/*
+ * Actions that write form state, as v5's do: a section header action and a repeater item action
+ * whose action() closure asks for `$set` run on the form's reactive pass, and an item action's
+ * url() and visibility are asked per item.
+ */
+
+const FSA_INERTIA = ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'];
+
+class FsaPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Form::make('/fsa/orders')->key('order')->operation(request()->query('edit') === '1' ? Operation::Edit : Operation::Create)->schema([
+                Section::make('Order items')
+                    ->afterHeader([
+                        Action::make('Reset')
+                            ->requiresConfirmation()
+                            ->color('danger')
+                            ->action(fn (Set $set) => $set('items', [])),
+                        // A hidden action is never run, whatever a payload names.
+                        Action::make('Wipe')->hidden()->action(fn (Set $set) => $set('items', [])),
+                    ])
+                    ->schema([
+                        Repeater::make('items')
+                            ->schema([TextInput::make('product_id')->live(), TextInput::make('unit_price')])
+                            ->extraItemActions([
+                                Action::make('Open product')
+                                    ->key('open-product')
+                                    ->url(function (array $arguments, Repeater $component): ?string {
+                                        $product = $component->getItemStateSnapshot($arguments['item'])['product_id'];
+
+                                        return blank($product) ? null : '/products/'.$product.'/edit';
+                                    })
+                                    ->openUrlInNewTab()
+                                    ->hidden(fn (array $arguments, Repeater $component): bool => blank($component->getItemStateSnapshot($arguments['item'])['product_id'])),
+                                Action::make('Clear price')
+                                    ->key('clear-price')
+                                    ->action(fn (Set $set, array $arguments) => $set('items.'.$arguments['item'].'.unit_price', '0.00')),
+                                Action::make('Only on edit')->key('only-on-edit')->action('/fsa/edit-only')->hiddenOn(Operation::Create),
+                            ]),
+                    ]),
+            ]),
+        ];
+    }
+}
+
+/** @return array<string, mixed> */
+function fsaScope(mixed $test, array $payload, string $query = ''): array
+{
+    return $test->post('/fsa/'.Page::REACTIVE_SEGMENT.$query, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'order', ...$payload]], [
+        ...FSA_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
+    ])->assertOk()->json('props.'.Page::FORM_SCOPE_PROP);
+}
+
+/**
+ * @param  array<mixed>  $tree
+ * @return list<array<string, mixed>>
+ */
+function fsaOfType(array $tree, string $type): array
+{
+    $found = ($tree['type'] ?? null) === $type ? [$tree] : [];
+
+    foreach ($tree as $value) {
+        if (is_array($value)) {
+            $found = [...$found, ...fsaOfType($value, $type)];
+        }
+    }
+
+    return $found;
+}
+
+beforeEach(function (): void {
+    Page::route('fsa', FsaPage::class);
+});
+
+$rows = [['product_id' => '7', 'unit_price' => '12.00'], ['product_id' => '', 'unit_price' => '']];
+
+it('draws a state writing action with its key in place of a route, and no closure on the wire', function (): void {
+    $envelope = $this->get('/fsa', FSA_INERTIA)->assertOk()->json('props.envelope');
+    $reset = collect(fsaOfType($envelope, 'action'))->firstWhere('props.label', 'Reset');
+
+    expect($reset['props']['writesState'])->toBe('reset')
+        ->and($reset['props'])->not->toHaveKey('action')
+        ->and($reset['props']['confirm'] ?? null)->toBeTrue()
+        ->and(collect(fsaOfType($envelope, 'action'))->firstWhere('props.label', 'Wipe'))->toBeNull()
+        ->and(fsaOfType($envelope, 'form')[0]['props']['reactive'] ?? null)->toEndWith('/fsa/'.Page::REACTIVE_SEGMENT);
+});
+
+it('runs a section header action\'s closure on the pass its click sends, and answers the write', function () use ($rows): void {
+    $form = fsaScope($this, ['state' => ['items' => $rows], 'updated' => null, Page::REACTIVE_CALL_KEY => ['action' => 'reset']]);
+
+    expect($form['props']['reactiveWrites'])->toBe(['items'])
+        ->and(fsaOfType($form, 'repeater-item'))->toHaveCount(1); // only the template
+
+    // The positive control's pair: the same pass naming no call writes nothing.
+    $plain = fsaScope($this, ['state' => ['items' => $rows], 'updated' => null]);
+
+    expect($plain['props'])->not->toHaveKey('reactiveWrites')
+        ->and(fsaOfType($plain, 'repeater-item'))->toHaveCount(3);
+});
+
+it('runs nothing for a hidden action or a key naming none', function () use ($rows): void {
+    foreach (['wipe', 'nothing'] as $key) {
+        expect(fsaScope($this, ['state' => ['items' => $rows], 'updated' => null, Page::REACTIVE_CALL_KEY => ['action' => $key]])['props'])->not->toHaveKey('reactiveWrites');
+    }
+});
+
+it('runs an item action\'s closure told its item, and writes into that row', function () use ($rows): void {
+    $form = fsaScope($this, ['state' => ['items' => $rows], 'updated' => null, Page::REACTIVE_CALL_KEY => ['action' => 'clear-price', 'field' => 'items', 'item' => 1]]);
+
+    expect($form['props']['reactiveWrites'])->toBe(['items.1.unit_price'])
+        ->and(collect(fsaOfType($form, 'text-input'))->firstWhere('props.name', 'items.1.unit_price')['props']['default'])->toBe('0.00')
+        // An item action is found on the field the click names.
+        ->and(fsaScope($this, ['state' => ['items' => $rows], 'updated' => null, Page::REACTIVE_CALL_KEY => ['action' => 'clear-price', 'field' => 'other', 'item' => 1]])['props'])->not->toHaveKey('reactiveWrites');
+});
+
+it('asks an item action\'s url and visibility per item, the template as a blank item, and hiddenOn() of the form\'s operation', function () use ($rows): void {
+    $form = fsaScope($this, ['state' => ['items' => $rows], 'updated' => null]);
+    $repeater = fsaOfType($form, 'repeater')[0];
+    [$first, $second] = $repeater['children'];
+
+    $drawn = array_column($repeater['slots']['item-actions'], 'key');
+
+    expect($first['props']['itemActions'])->toBe(['open-product' => ['url' => '/products/7/edit']])
+        ->and($second['props']['itemActions'])->toBe(['open-product' => ['hidden' => true]])
+        ->and($repeater['slots']['template'][0]['props']['itemActions'])->toBe(['open-product' => ['hidden' => true]])
+        // The url closure is the item's to answer, so the shared node carries none.
+        ->and($repeater['slots']['item-actions'][0]['props'])->not->toHaveKey('url')
+        ->and($repeater['slots']['item-actions'][0]['props']['urlInNewTab'])->toBeTrue()
+        // hiddenOn() answers from the form's operation.
+        ->and($drawn)->toBe(['open-product', 'clear-price'])
+        // The positive control: on an edit form the same action is drawn.
+        ->and(array_column(fsaOfType(fsaScope($this, ['state' => ['items' => $rows], 'updated' => null], '?edit=1'), 'repeater')[0]['slots']['item-actions'], 'key'))->toBe(['open-product', 'clear-price', 'only-on-edit']);
+});
+
+it('refuses a state writing action that also opens a modal form or visits a url', function (): void {
+    expect(fn () => Action::make('Both')->action(fn (Set $set) => $set('a', 1))->schema([TextInput::make('a')])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'writes form state');
+});
+
+it('answers a builder\'s item action per block', function (): void {
+    $form = Form::make('/pages')->schema([
+        Builder::make('content')
+            ->blocks([Block::make('heading')->schema([TextInput::make('text')])])
+            ->extraItemActions([
+                Action::make('Peek')->key('peek')->action('/peek')->hidden(fn (array $arguments, Builder $component): bool => blank($component->getItemStateSnapshot($arguments['item'])['data']['text'] ?? null)),
+            ]),
+    ])->fill(['content' => [['type' => 'heading', 'data' => ['text' => 'Hello']], ['type' => 'heading', 'data' => ['text' => '']]]]);
+    $node = fsaOfType($form->toNode(), 'builder')[0];
+
+    expect($node['children'][0]['props'])->not->toHaveKey('itemActions')
+        ->and($node['children'][1]['props']['itemActions'])->toBe(['peek' => ['hidden' => true]])
+        ->and(array_column($node['slots']['item-actions'], 'key'))->toBe(['peek']);
+});

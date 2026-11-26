@@ -658,6 +658,18 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
+     * The block at that position as stored, its `type` and `data`, for an item action's closures.
+     *
+     * @return array<string, mixed>
+     */
+    public function getItemStateSnapshot(string $key): array
+    {
+        $row = ctype_digit($key) ? ($this->itemState ?? [])[(int) $key] ?? null : null;
+
+        return is_array($row) ? $row : [];
+    }
+
+    /**
      * Fields sit under `content.0.data.`, where a Repeater's sit under `items.0.`.
      *
      * @param  array<string, mixed>  $data
@@ -672,7 +684,9 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
 
         $this->bindItemFields($clone->componentChildren(), $prefix, $data);
 
-        return $clone;
+        $overrides = $this->itemActionOverrides($index);
+
+        return $overrides === [] ? $clone : $clone->itemActions($overrides);
     }
 
     /**

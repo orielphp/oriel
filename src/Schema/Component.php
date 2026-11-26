@@ -10,6 +10,7 @@ use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Actions\MountedAction;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
@@ -409,7 +410,18 @@ abstract class Component
 
     public function isVisible(): bool
     {
-        $bag = $this->evaluationBag();
+        return $this->isVisibleWith([]);
+    }
+
+    /**
+     * Visibility with named values beside the bag: an item action is asked once per item, told
+     * which.
+     *
+     * @param  array<string, mixed>  $named
+     */
+    public function isVisibleWith(array $named): bool
+    {
+        $bag = [...$this->evaluationBag(), ...$named];
 
         return ($this->leftForRow($this->visibleCondition, $bag) || (bool) $this->evaluate($this->visibleCondition, $bag))
             && ($this->leftForRow($this->hiddenCondition, $bag) || ! (bool) $this->evaluate($this->hiddenCondition, $bag));
@@ -794,6 +806,15 @@ abstract class Component
      * owns no rows, and a path addressing one is ignored like any fill tolerance case.
      */
     protected function writeItemState(int $index, string $path, mixed $value): void {}
+
+    /**
+     * The item action of this field whose click writes form state, keyed and visible for the item
+     * at $index, or null. The base owns no items. Public because the caller is the Form.
+     */
+    public function itemActionWritingState(string $key, int $index): ?Action
+    {
+        return null;
+    }
 
     /**
      * Every closure a component evaluates gets its bag, as v5 injects its utilities into every one;

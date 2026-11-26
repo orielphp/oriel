@@ -190,6 +190,31 @@ Section::make('API access')
     ])
 ```
 
+An action in the header of a section inside a form can change the form itself, as in v5: give `action()` a closure that asks for `$set` (or `$get`). The click sends the form's reactive round trip naming the action, the closure runs against what the reader has entered, and every value it sets is written into the form, the reader's other entries left as they are. With `requiresConfirmation()` it asks first. The form must be reactive, which a form in a Page is. Such an action has no route of its own, so it cannot also open a modal form or visit a url.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+
+Section::make('Order items')
+    ->afterHeader([
+        Action::make('Reset')
+            ->modalHeading('Are you sure?')
+            ->modalDescription('All existing items will be removed from the order.')
+            ->requiresConfirmation()
+            ->color('danger')
+            ->action(fn (Set $set) => $set('items', [])),
+    ])
+    ->schema([
+        Repeater::make('items')->schema([
+            TextInput::make('product_id')->label('Product'),
+        ]),
+    ])
+```
+
 The icon, header actions, collapse button and footer combine on one section:
 
 ```php

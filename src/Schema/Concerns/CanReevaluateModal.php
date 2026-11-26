@@ -297,6 +297,7 @@ trait CanReevaluateModal
             'The action "%s" %s, and it has no key(). A re-evaluation names the action it answers, so give it one: ->key(\'%s\').',
             $this->reactiveScopeLabel(),
             match (true) {
+                $this->writesState() => 'writes form state on its click\'s reactive pass',
                 $this->namesItsRow() => 'fetches its row\'s record on its own round trip',
                 ! $this->hasForm && $this->mountUsing !== null => 'runs mountUsing() on a mount pass',
                 default => 'opens a modal whose schema reads state (a live() field, a hook, or a closure asking for $get or $set)',

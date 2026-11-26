@@ -26,6 +26,17 @@ final class RepeaterItem extends Component
         return $this->prop('recordKey', is_bool($key) ? (int) $key : $key);
     }
 
+    /**
+     * What this item changes about the field's item actions, by key: hidden, or the url its
+     * closure answered for this item.
+     *
+     * @param  array<string, array{hidden?: true, url?: string}>  $overrides
+     */
+    public function itemActions(array $overrides): static
+    {
+        return $this->prop('itemActions', $overrides);
+    }
+
     #[\Override]
     protected function type(): string
     {

@@ -101,3 +101,7 @@ The first filing under "Filed, not built" is closed. `MountedItem::fillState()` 
 ## Amended by ADR-0145 (2026-10-19)
 
 `MountedItem::fromRequestOrFail()` is the one call for an item route, which is reached only from an item.
+
+## Amended by ADR-0159 (2026-11-26)
+
+An item action may now write form state with an `action()` closure asking for `$set`, run on the form's reactive pass instead of posting, and may visit a `url()` (v5 allows both; the refusal of `url()` is withdrawn). Its `url()`, `visible()` and `hidden()` closures are answered per item, receiving `$arguments['item']` and `$component`, so the divergence "no `$arguments['item']` and no per-item visibility" no longer holds. `hiddenOn()` on an item action is honoured: the actions were asked their visibility with no reactive context, so an operation closure always read null.

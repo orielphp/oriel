@@ -49,7 +49,7 @@ final class FormState
     /**
      * @param  array<string, mixed>  $state
      */
-    private function __construct(array $state, private readonly ?string $updatedPath = null)
+    private function __construct(array $state, private readonly ?string $updatedPath = null, private readonly ?string $calledAction = null, private readonly ?int $calledItem = null, private readonly ?string $calledField = null)
     {
         $this->state = $state;
     }
@@ -57,9 +57,9 @@ final class FormState
     /**
      * @param  array<string, mixed>  $state
      */
-    public static function make(array $state = [], ?string $updatedPath = null): self
+    public static function make(array $state = [], ?string $updatedPath = null, ?string $calledAction = null, ?int $calledItem = null, ?string $calledField = null): self
     {
-        return new self($state, $updatedPath === '' ? null : $updatedPath);
+        return new self($state, $updatedPath === '' ? null : $updatedPath, $calledAction === '' ? null : $calledAction, $calledItem, $calledField);
     }
 
     /**
@@ -140,6 +140,27 @@ final class FormState
     public function updatedPath(): ?string
     {
         return $this->updatedPath;
+    }
+
+    /**
+     * The key of the action whose click sent this pass, an action that writes form state with
+     * `$set`, or null. Its closure runs once the state is pushed, before the form serializes.
+     */
+    public function calledAction(): ?string
+    {
+        return $this->calledAction;
+    }
+
+    /** The item an item action was clicked in, by position, or null for any other action. */
+    public function calledItem(): ?int
+    {
+        return $this->calledItem;
+    }
+
+    /** The field whose item an item action was clicked in. */
+    public function calledField(): ?string
+    {
+        return $this->calledField;
     }
 
     /**

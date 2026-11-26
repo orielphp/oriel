@@ -389,9 +389,61 @@ The position and the rows come from the reader's browser, so treat them as you w
 
 `fillState()` refuses a disabled field and holds `addable()` and `deletable()`: an answer with more rows than the request carried is refused under `addable(false)`, and one with fewer under `deletable(false)`, as a 422 the field paints. Post with `Accept: application/json`, as the renderer does, or Laravel answers a refusal with a redirect.
 
+### Changing the form from an item action
+
+An item action whose `action()` closure asks for `$set` (or `$get`) runs on the form's reactive round trip instead of posting, as in v5. It receives `$arguments['item']`, the clicked row's position as a string, and `$component`, the repeater, and what it sets is written into the form.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+
+Repeater::make('items')
+    ->schema([
+        TextInput::make('product_id')->label('Product'),
+        TextInput::make('unit_price')->label('Unit price'),
+    ])
+    ->extraItemActions([
+        Action::make('Clear price')
+            ->key('clear-price')
+            ->action(fn (Set $set, array $arguments) => $set("items.{$arguments['item']}.unit_price", null)),
+    ])
+```
+
+### Answering an action per item
+
+`url()`, `visible()` and `hidden()` on an item action may take a closure that reads the row, as in v5: it receives `$arguments['item']` and `$component`, and `$component->getItemStateSnapshot($arguments['item'])` returns the row as the form holds it, every field of the row present and a blank one `null`. Each row is answered on the server when the form is drawn and on every reactive round trip, and a row the reader adds draws the answer for a blank row until the next round trip, so make the field the closure reads `live()`. A `url()` closure answering `null` hides the action on that row. `hiddenOn()` and `visibleOn()` answer from the form's operation.
+
+```php
+use App\Models\Product;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('items')
+    ->schema([
+        TextInput::make('product_id')->label('Product')->live(),
+    ])
+    ->extraItemActions([
+        Action::make('Open product')
+            ->key('open-product')
+            ->icon('external-link')
+            ->url(function (array $arguments, Repeater $component): ?string {
+                $product = Product::find($component->getItemStateSnapshot($arguments['item'])['product_id']);
+
+                return $product === null ? null : '/products/'.$product->getKey().'/edit';
+            })
+            ->openUrlInNewTab()
+            ->hidden(fn (array $arguments, Repeater $component): bool => blank($component->getItemStateSnapshot($arguments['item'])['product_id'])),
+    ])
+```
+
+A builder's item actions are answered per block the same way, and `getItemStateSnapshot()` there returns the block as stored, its `type` and `data`.
+
 ### Limits of an item action
 
-An item action posts from the row to its handler, so it needs `action()`. It cannot carry `url()`, `savesForm()`, a `get` or `delete` method, a modal of its own, `keyBindings()` or a `visible()` that reads `$record`. Each throws when the page is built. A confirmation with `requiresConfirmation()` is fine and asks before the post.
+An item action posts from the row to its handler with `action()`, writes form state with an `action()` closure, or visits a `url()`. It cannot carry `savesForm()`, a `get` or `delete` method on its route, a modal of its own, `keyBindings()` or a `visible()` that reads `$record`. Each throws when the page is built. A confirmation with `requiresConfirmation()` is fine and asks before the action runs.
 
 ## Saving to a relationship
 
@@ -524,6 +576,7 @@ A record key must match a member's key exactly, so `+5` or `05` for record 5 is 
 - `addActionLabel(Closure|string $label)` Text of the add button.
 - `addActionAlignment(Alignment|Closure|string $alignment)` `start` (default), `center` or `end`.
 - `extraItemActions(array $actions)` Actions drawn in every row.
+- `getItemStateSnapshot(string $key)` The row at that position as the form holds it, for an item action's closures.
 - `deleteAction(?Closure $callback)` Customise the remove control's label and confirmation.
 - `cloneAction(?Closure $callback)` Customise the duplicate control's label and confirmation.
 - `addAction(?Closure $callback)` Customise the add control's label and confirmation.
