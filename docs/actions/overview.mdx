@@ -219,7 +219,7 @@ Action::make('Send info notification')
 
 ## Disabling an action
 
-`disabled()` draws the button but prevents it from being triggered.
+`disabled()` draws the button but prevents it from being triggered. On a row action it may take a closure over the record, asked once per row, as [row actions](/tables/actions/row#changing-an-action-for-one-record) shows; `label()`, `icon()`, `tooltip()` and `color()` can too.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;

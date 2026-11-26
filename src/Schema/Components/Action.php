@@ -310,7 +310,71 @@ class Action extends Component
     {
         $disabled = $this->propValue('disabled');
 
-        return ! ($disabled instanceof Closure && self::readsState($disabled)) && (bool) $this->evaluate($disabled);
+        return ! ($disabled instanceof Closure && self::readsState($disabled)) && ! $this->leftForRowChrome($disabled) && (bool) $this->evaluate($disabled);
+    }
+
+    /** As isDisabled(), asked of a row's record, as v5 asks it of the action cloned for the row. */
+    public function isDisabledForRecord(mixed $record): bool
+    {
+        $disabled = $this->propValue('disabled');
+
+        return $this->leftForRowChrome($disabled) ? (bool) $this->evaluate($disabled, ['record' => $record]) : $this->isDisabled();
+    }
+
+    /**
+     * A row action's label, icon, tooltip, color or disabled closure reading `$record` is left
+     * off the node and resolved for each row onto the row's `_actionProps` (ADR-0160).
+     */
+    protected function leftForRowChrome(mixed $value): bool
+    {
+        return $this->isMarkedPerRow() && $this->record === null && $value instanceof Closure && self::asksForRecord($value);
+    }
+
+    /** @internal */
+    public function resolvesChromePerRow(): bool
+    {
+        return array_any([$this->propValue('label'), $this->propValue('color'), $this->propValue('disabled'), $this->icon, $this->tooltip], $this->leftForRowChrome(...));
+    }
+
+    /**
+     * The chrome this row's record resolves, past the defaults a renderer assumes: label always,
+     * color unless primary, disabled only when true, icon and tooltip only when set.
+     *
+     * @internal
+     *
+     * @return array<string, string|true>
+     */
+    public function chromeForRecord(mixed $record): array
+    {
+        $chrome = [];
+
+        foreach (['label' => $this->propValue('label'), 'color' => $this->propValue('color'), 'disabled' => $this->propValue('disabled'), 'icon' => $this->icon, 'tooltip' => $this->tooltip] as $name => $value) {
+            if (! $this->leftForRowChrome($value)) {
+                continue;
+            }
+
+            $resolved = $this->evaluate($value, ['record' => $record]);
+
+            if ($name === 'disabled') {
+                if ((bool) $resolved) {
+                    $chrome['disabled'] = true;
+                }
+
+                continue;
+            }
+
+            if ($resolved === null || $resolved === '' || ($name === 'color' && $resolved === 'primary')) {
+                continue;
+            }
+
+            if (! is_string($resolved)) {
+                throw new InvalidArgumentException(sprintf('The %s() closure of the row action "%s" resolved to %s, where a string is drawn.', $name, $this->keyValue() ?? '', get_debug_type($resolved)));
+            }
+
+            $chrome[$name] = $resolved;
+        }
+
+        return $chrome;
     }
 
     /** @deprecated Use visible(): a closure naming `$record` is asked once per row, and against the page record in a header. */
@@ -397,6 +461,12 @@ class Action extends Component
 
         if ($this->resolvesUrlPerRow()) {
             unset($props['url']);
+        }
+
+        foreach (['label', 'color', 'disabled'] as $name) {
+            if (array_key_exists($name, $props) && $this->leftForRowChrome($props[$name])) {
+                unset($props[$name]);
+            }
         }
 
         return $props;
@@ -986,7 +1056,15 @@ class Action extends Component
      */
     public function asksRow(): bool
     {
-        return $this->asksLentRow() || $this->isAskedPerRow() || $this->hiddenWithItsGroup() || $this->hasRecordVisibility() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
+        return $this->asksLentRow() || $this->isAskedPerRow() || $this->hiddenWithItsGroup() || $this->hasRecordVisibility() || $this->disabledPerRow() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
+    }
+
+    /** A row action disabled by its record names its row, so the page can refuse it there. */
+    private function disabledPerRow(): bool
+    {
+        $disabled = $this->propValue('disabled');
+
+        return $this->isMarkedPerRow() && $disabled instanceof Closure && self::asksForRecord($disabled);
     }
 
     /**
@@ -1299,7 +1377,7 @@ class Action extends Component
 
         $props = [...$props, ...$this->triggerChromeProps($this->variant === 'iconButton')];
 
-        if ($this->variant === 'iconButton' && ! isset($props['icon'])) {
+        if ($this->variant === 'iconButton' && ! isset($props['icon']) && ! $this->leftForRowChrome($this->icon)) {
             throw new InvalidArgumentException(sprintf('The action "%s" is an iconButton() with no icon(), so it would draw an empty button. Give it an icon(), or drop iconButton().', $this->reactiveScopeLabel()));
         }
 

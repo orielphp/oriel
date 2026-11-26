@@ -59,13 +59,13 @@ it('resolves an icon closure against the record a header action is handed', func
     expect(r3tProps(Action::make('Status')->url('/status')->record($record)->icon(fn (Model $record): string => $record->getAttribute('status') === 'sent' ? 'circle-check' : 'circle-x'))['icon'])->toBe('circle-check');
 });
 
-it('keeps refusing a chrome closure that asks a row action for its record, since the table draws it once', function (): void {
+it('resolves a chrome closure that asks a row action for its record per row, and one that does not once (ADR-0160)', function (): void {
     $table = static fn (Closure $icon): Table => Table::make('t')
         ->records([['_key' => '1', 'name' => 'Apollo']])
         ->columns([TextColumn::make('name')])
         ->recordActions([Action::make('Pay')->key('pay')->action('/pay/{key}')->icon($icon)]);
 
-    expect(fn () => $table(fn (array $record): string => 'check')->toNode())->toThrow(TypeError::class, 'must be of type array, null given')
+    expect($table(fn (array $record): string => 'check')->toNode()['props']['rows'][0]['_actionProps'])->toBe(['pay' => ['icon' => 'check']])
         ->and(json_encode($table(fn (): string => 'check')->toNode()))->toContain('"icon":"check"');
 });
 

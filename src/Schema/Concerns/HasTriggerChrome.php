@@ -73,7 +73,7 @@ trait HasTriggerChrome
     protected function triggerChromeProps(bool $iconOnly): array
     {
         $props = [];
-        $icon = $this->evaluate($this->icon);
+        $icon = $this->leftForRowChrome($this->icon) ? null : $this->evaluate($this->icon);
 
         if ($icon !== null && $icon !== '') {
             if (! is_string($icon)) {
@@ -85,7 +85,7 @@ trait HasTriggerChrome
 
         $position = self::triggerIconPosition($this->evaluate($this->iconPosition));
 
-        if ($position === IconPosition::After && isset($props['icon']) && ! $iconOnly) {
+        if ($position === IconPosition::After && (isset($props['icon']) || $this->leftForRowChrome($this->icon)) && ! $iconOnly) {
             $props['iconPosition'] = $position->value;
         }
 
@@ -95,13 +95,19 @@ trait HasTriggerChrome
             $props['size'] = $size->value;
         }
 
-        $tooltip = $this->evaluate($this->tooltip);
+        $tooltip = $this->leftForRowChrome($this->tooltip) ? null : $this->evaluate($this->tooltip);
 
         if (is_string($tooltip) && $tooltip !== '') {
             $props['tooltip'] = $tooltip;
         }
 
         return $props;
+    }
+
+    /** Whether a row resolves this value from its record instead of the node (ADR-0160). */
+    protected function leftForRowChrome(mixed $value): bool
+    {
+        return false;
     }
 
     /** Whether any trigger chrome is set, for a container that draws no trigger to refuse it. */

@@ -1056,7 +1056,7 @@ abstract class Page
 
         // Asked once its record is bound: a nested action's visible() reads the record its
         // opener lends it, as it did where it was drawn.
-        if (! $action->isVisible()) {
+        if (! $action->isVisible() || $action->isDisabled()) {
             return null;
         }
 

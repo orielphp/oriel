@@ -140,7 +140,7 @@ final class Table extends Component implements DefersLoading
      *
      * @var list<string>
      */
-    public const array RESERVED_ROW_KEYS = ['_key', '_url', '_selectable', '_class', '_hiddenActions', '_actionUrls', '_label'];
+    public const array RESERVED_ROW_KEYS = ['_key', '_url', '_selectable', '_class', '_hiddenActions', '_actionUrls', '_actionProps', '_label'];
 
     /** See resolvePage(). */
     private const int MAX_PAGE = 1_000_000_000;
@@ -1427,7 +1427,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($column->cellState($record, fn (): mixed => $this->resolveArrayState($record, $key)), $record);
         }
 
-        return $this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record), $record, $rowKey);
+        return $this->withActionProps($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record), $record, $rowKey), $record);
     }
 
     /**
@@ -1569,6 +1569,54 @@ final class Table extends Component implements DefersLoading
         }
 
         return $urls;
+    }
+
+    /**
+     * The chrome of the row actions that resolve theirs from the record, by key, past the
+     * defaults, leaving out an action the row hides. Only a row that resolves some carries it.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function withActionProps(array $row, mixed $record): array
+    {
+        $props = $this->recordActionProps($this->recordActions, $record);
+
+        if ($props !== []) {
+            $row['_actionProps'] = $props;
+        }
+
+        return $row;
+    }
+
+    /**
+     * @param  array<Action|ActionGroup|Component>  $actions
+     * @return array<string, array<string, string|true>>
+     */
+    private function recordActionProps(array $actions, mixed $record): array
+    {
+        $props = [];
+
+        foreach ($actions as $action) {
+            if (! ($action instanceof Action || $action instanceof ActionGroup) || ! $action->isVisible() || ! $action->isVisibleForRecord($record)) {
+                continue;
+            }
+
+            if ($action instanceof ActionGroup) {
+                $props = [...$props, ...$this->recordActionProps($action->componentChildren(), $record)];
+
+                continue;
+            }
+
+            $key = $action->keyValue();
+            $chrome = $key !== null && $action->resolvesChromePerRow() ? $action->chromeForRecord($record) : [];
+
+            if ($chrome !== []) {
+                $props[(string) $key] = $chrome;
+            }
+        }
+
+        return $props;
     }
 
     /**
@@ -2152,7 +2200,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($column->cellState($model, fn (): mixed => $this->resolveRecordState($model, $key)), $model);
         }
 
-        return $this->withRecordLabel($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model, $rowKey), $model);
+        return $this->withRecordLabel($this->withActionProps($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model, $rowKey), $model), $model);
     }
 
     /**
@@ -2410,7 +2458,7 @@ final class Table extends Component implements DefersLoading
 
         $record = $this->findRecord($row, request());
 
-        if ($record === null || ($action->hasRecordVisibility() && ! $action->isVisibleForRecord($record)) || ! $action->groupsAllow($record) || $action->isDisabled()) {
+        if ($record === null || ($action->hasRecordVisibility() && ! $action->isVisibleForRecord($record)) || ! $action->groupsAllow($record) || $action->isDisabledForRecord($record)) {
             return null;
         }
 

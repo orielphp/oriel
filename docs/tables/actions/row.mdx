@@ -145,6 +145,36 @@ On a table backed by `query()` the closure receives the model, so `fn (User $use
 `visible()` and `hidden()` hide a button and nothing more. The server refuses to open the modal of an action hidden for a record, but an action's own url or route is yours, so it must authorize the request itself.
 </Warning>
 
+## Changing an action for one record
+
+`label()`, `icon()`, `tooltip()`, `color()` and `disabled()` take a closure too. One that names `$record`, or type hints the model, is asked once per row, so each row draws its own label or tooltip, and a row can draw the action disabled instead of hiding it.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('orders')
+    ->columns([
+        TextColumn::make('number'),
+    ])
+    ->recordActions([
+        Action::make('Cancel')
+            ->key('cancel')
+            ->tooltip(fn (array $record): string => $record['shipped'] ? 'Shipped orders cannot be cancelled' : 'Cancel '.$record['number'])
+            ->disabled(fn (array $record): bool => $record['shipped'])
+            ->color('danger')
+            ->action('/orders/{key}/cancel')
+            ->requiresConfirmation(),
+    ])
+    ->records([
+        ['_key' => '1', 'number' => 'OR-1', 'shipped' => false],
+        ['_key' => '2', 'number' => 'OR-2', 'shipped' => true],
+    ])
+```
+
+As with per-row hiding, such an action needs a `key()` or a literal label to derive one from. A row sends only what differs from the action's defaults, and a disabled row's modal refuses to open on the server, as v5 refuses to mount a disabled action. The action's own route still authorizes the request.
+
 ## Making the whole row navigate
 
 `recordUrl()` makes each row open its own page. Pass a url that may carry `{key}`, or a closure that receives the record and returns the url. Clicking anywhere in the row navigates, and the first text column renders as a real link, so the destination is reachable by keyboard and announced as a link.

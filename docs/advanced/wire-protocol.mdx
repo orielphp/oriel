@@ -53,13 +53,13 @@ The protocol is versioned, not frozen. A breaking change may happen at any stage
 
 A change that removes or renames a key, changes what a prop means or changes a default is breaking. A new component, a new optional prop, a new node type, a new request member or a new reserved name is additive: it does not bump the integer, and it still gets a changelog entry.
 
-A renderer ignores what it does not recognise, and for a few names that silence changes behaviour. A renderer that does not read `withheld` draws a deferred node empty, one that does not read `_hiddenActions` shows a row action the server meant to hide, and one that does not read `_actionUrls` draws a row action that resolves its url per row with no url at all. Release the server and the renderer together.
+A renderer ignores what it does not recognise, and for a few names that silence changes behaviour. A renderer that does not read `withheld` draws a deferred node empty, one that does not read `_hiddenActions` shows a row action the server meant to hide, one that does not read `_actionUrls` draws a row action that resolves its url per row with no url at all, and one that does not read `_actionProps` draws a row action that resolves its label per row with no label. Release the server and the renderer together.
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 48 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 49 names.
 
-Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the seven table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls` and `_label`), since the cell would overwrite the row's own value.
+Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the eight table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps` and `_label`), since the cell would overwrite the row's own value.
 
 | Name | Where it travels | Meaning |
 | --- | --- | --- |
@@ -76,6 +76,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `_class` | table row | Author classes for the row. |
 | `_hiddenActions` | table row | The row actions the server hides for this record. |
 | `_actionUrls` | table row | The urls of the row actions whose `url()` closure reads the record, resolved for this record, by action key. |
+| `_actionProps` | table row | The label, icon, tooltip, color and disabled flag of the row actions whose closures read the record, resolved for this record, by action key. |
 | `_label` | table row | The row's record label, when `recordLabelUsing()` is set. |
 | `envelope` | page prop | The built envelope. |
 | `title` | page prop | The page title. |
@@ -123,6 +124,12 @@ The renderer sends a request to a URL on another origin (an options URL, an uplo
 ## Changelog
 
 Newest first.
+
+### Per-row action chrome (protocol 1, additive)
+
+A row action whose `label()`, `icon()`, `tooltip()`, `color()` or `disabled()` closure asks for `$record` carries none of those props on its node, and each row names what its record resolved in the reserved `_actionProps` row key, a map from the action's key to `{label?, icon?, tooltip?, color?, disabled?}` merged over the node's props. Defaults stay off the wire: `color` is left out when `primary`, `disabled` travels only as `true`, and an empty icon or tooltip is left out. A row that resolves nothing carries no key. One reserved name is added.
+
+Migration: send such an action only to a renderer that reads `_actionProps`. An older renderer draws it with no label and never disabled.
 
 ### List tabs (protocol 1, additive)
 

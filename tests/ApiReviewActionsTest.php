@@ -89,13 +89,13 @@ it('resolves action chrome closures at serialization and omits their defaults', 
         ->and(Action::make('Pay')->disabled(fn (): bool => true)->isDisabled())->toBeTrue();
 });
 
-it('keeps refusing a chrome closure that asks a row action for its record, since the table draws it once', function (): void {
+it('resolves a chrome closure that asks a row action for its record per row, and one that does not once (ADR-0160)', function (): void {
     $table = static fn (Closure $color): Table => Table::make('t')
         ->records([['_key' => '1', 'name' => 'Apollo']])
         ->columns([TextColumn::make('name')])
         ->recordActions([Action::make('Pay')->key('pay')->action('/pay/{key}')->color($color)]);
 
-    expect(fn () => $table(fn (array $record): string => 'danger')->toNode())->toThrow(TypeError::class, 'must be of type array, null given')
+    expect($table(fn (array $record): string => 'danger')->toNode()['props']['rows'][0]['_actionProps'])->toBe(['pay' => ['color' => 'danger']])
         ->and(json_encode($table(fn (): string => 'danger')->toNode()))->toContain('"color":"danger"');
 });
 

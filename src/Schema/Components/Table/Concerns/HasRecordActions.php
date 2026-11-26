@@ -239,7 +239,7 @@ trait HasRecordActions
         $everything = self::flattenRecordActions($this->recordActions);
 
         foreach ($everything as $action) {
-            if (! $action->hasRecordVisibility() && ! ($action instanceof Action && $action->resolvesUrlPerRow())) {
+            if (! $action->hasRecordVisibility() && ! ($action instanceof Action && ($action->resolvesUrlPerRow() || $action->resolvesChromePerRow()))) {
                 continue;
             }
 
