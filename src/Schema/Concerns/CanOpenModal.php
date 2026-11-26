@@ -85,6 +85,30 @@ trait CanOpenModal
         return $this->setModal('cancelLabel', $label);
     }
 
+    /** A registered icon drawn in the modal's header, v5's name; null clears it. */
+    public function modalIcon(string|Closure|null $icon): static
+    {
+        if ($icon === null) {
+            unset($this->modal['icon']);
+
+            return $this;
+        }
+
+        return $this->setModal('icon', $icon);
+    }
+
+    /** The modal icon's colour; without one the renderer takes the action's, as v5 does. */
+    public function modalIconColor(string|Closure|null $color): static
+    {
+        if ($color === null) {
+            unset($this->modal['iconColor']);
+
+            return $this;
+        }
+
+        return $this->setModal('iconColor', $color);
+    }
+
     /**
      * Renders the modal as an edge-anchored panel rather than a centred dialog, v5's name. The
      * renderer swaps the vendored `dialog` for the vendored `sheet`, which wraps the same reka
@@ -411,7 +435,11 @@ trait CanOpenModal
      */
     private function assertModalCapabilitiesHaveAModal(): void
     {
-        $setters = ['heading' => 'modalHeading()', 'description' => 'modalDescription()', 'width' => 'modalWidth()', 'submitLabel' => 'modalSubmitActionLabel()', 'cancelLabel' => 'modalCancelActionLabel()'];
+        $setters = ['heading' => 'modalHeading()', 'description' => 'modalDescription()', 'width' => 'modalWidth()', 'submitLabel' => 'modalSubmitActionLabel()', 'cancelLabel' => 'modalCancelActionLabel()', 'icon' => 'modalIcon()', 'iconColor' => 'modalIconColor()'];
+
+        if (array_key_exists('iconColor', $this->modal) && ! array_key_exists('icon', $this->modal)) {
+            throw new InvalidArgumentException('modalIconColor() colours a modal icon, and this action has none. Set modalIcon() as well, or drop the colour.');
+        }
 
         $declared = [
             ...array_values(array_intersect_key($setters, $this->modal)),

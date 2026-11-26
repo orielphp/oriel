@@ -126,6 +126,12 @@ The renderer sends a request to a URL on another origin (an options URL, an uplo
 
 Newest first.
 
+### The modal icon (protocol 1, additive)
+
+An action's `modal` object may carry `icon`, a registered icon name drawn in the modal's header, and `iconColor`, its colour; without `iconColor` the renderer takes the action's `color`, else `primary`. No reserved name is added.
+
+Migration: none. An older renderer draws the modal without the icon.
+
 ### The record action (protocol 1, additive)
 
 A table row may carry `_recordAction`, the key of one of the table's row actions (at any depth of a group): a click on the row fires that action, as a click on its own button would, and the cell that would hold the record link draws a button that fires it, for the keyboard. It is sent only on a row with no `_url`, whose action is drawn and enabled there. One reserved name is added.

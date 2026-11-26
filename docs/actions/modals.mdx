@@ -46,6 +46,22 @@ Action::make('Edit')
     ])
 ```
 
+## Showing an icon in the header
+
+`modalIcon()` draws a registered icon in a tinted disc above or beside the heading, in a confirmation and in a form modal alike. `modalIconColor()` colours it; without one it takes the action's own colour, and `primary` when the action has none. `modalIconColor()` with no icon throws.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Cancel order')
+    ->action('/orders/1/cancel')
+    ->color('danger')
+    ->requiresConfirmation()
+    ->modalIcon('triangle-alert')
+```
+
+The icon is decorative: the heading names the modal.
+
 ## Labelling the footer buttons
 
 `modalSubmitActionLabel()` renames the submit button, which says "Submit" on a form modal and "Confirm" on a confirmation. `modalCancelActionLabel()` renames the Cancel button, which closes a form modal and declines a confirmation.
@@ -577,6 +593,8 @@ Every method below is on `Action`. [Actions](/actions/overview#method-reference)
 - `modalHeading(string|Closure $heading)` Modal heading, defaulting to the action's label.
 - `modalDescription(string|Closure $description)` Text under the heading.
 - `modalWidth(Width|Closure $width)` Modal width, from `ExtraSmall` to `SevenExtraLarge`, or `Screen`.
+- `modalIcon(string|Closure|null $icon)` A registered icon in the modal's header.
+- `modalIconColor(string|Closure|null $color)` The icon's colour, defaulting to the action's.
 - `slideOver(bool|Closure $condition = true)` Draw the modal as an edge panel.
 - `modalContent(array $components)` Components above the form.
 - `modalContentFooter(array $components)` Components below the form.

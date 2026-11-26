@@ -26,3 +26,13 @@ The Filament demo's Shop pages use a set of small action capabilities Oriel lack
 **Divergences.** No action class name and no Livewire method name: the string is a row action's key. A row whose columns hold no eligible cell draws no button, so its row click does nothing, where v5 makes every cell clickable; the record url's anchor has the same placement rule.
 
 **Tests.** Red first: `tests/TableRecordActionTest.php` (an undefined method before the change), renderer `tests/table-record-action.test.ts` (both failed with the source change stashed).
+
+## Member 3: the modal icon
+
+**Where v5 does the work.** `CanOpenModal::modalIcon(string|BackedEnum|Htmlable|Closure|null)` and `modalIconColor(string|array|Closure|null)` (`actions/src/Concerns/CanOpenModal.php:166-181`); `getModalIcon()` falls back to the confirmation triangle when confirmation is required, and `getModalIconColor()` to the action's colour, then `primary` (`:776-793`). The delete, force delete, restore, detach and dissociate presets set their own glyph. The modal view draws it in a tinted circle in the header.
+
+**Decision.** `modalIcon(string|Closure|null)` and `modalIconColor(string|Closure|null)` on every action (the `CanOpenModal` concern), held in the modal chrome as `icon` and `iconColor` and resolved with the rest of it; null clears either. Both count as modal capabilities, so an action with no modal refuses them, and a colour with no icon is refused, as `badgeColor()` is. The colour default is the renderer's (the action's `color`, then `primary`), so a default travels as nothing. The renderer draws a decorative (`aria-hidden`) tinted disc, the callout tint behind the coloured glyph, in the header of a confirmation (button, group item, bulk action) and of a form modal or slide-over.
+
+**Divergences.** No default icon: v5's confirmation triangle and the presets' glyphs are not applied, since each changes every confirmation fixture (`fixtures/**` are the spec) and the look of every confirmation; listed for the maintainer. An item action's confirmation inside a repeater or builder does not draw the icon. A `BackedEnum` or `Htmlable` icon and an array colour are not accepted, as for `icon()`.
+
+**Tests.** Red first: `tests/ActionModalIconTest.php` (4 failed before the change), renderer `tests/modal-icon.test.ts` (2 of 3 failed with the source change stashed; the third is the positive control).
