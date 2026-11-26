@@ -15,7 +15,9 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /**
  * A manager's row write routes honour what the row draws (ADR-0162 member 2): a forged request
@@ -186,4 +188,27 @@ it('heads a titled manager\'s edit and delete modals with the row\'s title, as v
 
     expect($untitled['recordActions'][0]['props']['modal']['heading'])->toBe('Edit task')
         ->and($untitled['rows'][0])->not->toHaveKey('_actionProps');
+});
+
+class DwViewedTasksRelationManager extends DwTasksRelationManager
+{
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('title')])->recordActions([static::viewAction(DwProjectResource::class, $this->getOwnerRecord())]);
+    }
+
+    public function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([TextEntry::make('title')]);
+    }
+}
+
+class DwTitledViewedTasksRelationManager extends DwViewedTasksRelationManager
+{
+    protected static ?string $recordTitleAttribute = 'title';
+}
+
+it('heads a manager\'s view modal as v5\'s ViewAction does, with the row\'s title when the manager names one', function (): void {
+    expect(dwTableProps($this, DwViewedTasksRelationManager::class)['recordActions'][0]['props']['modal']['heading'])->toBe('View task')
+        ->and(dwTableProps($this, DwTitledViewedTasksRelationManager::class)['rows'][0]['_actionProps']['view']['modal']['heading'])->toBe('View Open');
 });
