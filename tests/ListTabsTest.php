@@ -503,3 +503,38 @@ it('refuses a table tab\'s query() and lazy badge inside a Tabs layout', functio
 
     expect(fn () => Tabs::make('Sections')->tabs([$tab])->toNode())->toThrow(LogicException::class, 'inside a Tabs layout');
 })->with(['query', 'lazy']);
+
+it('withholds a hidden tab\'s lazy badge from the endpoint, as v5 asks only the visible tabs', function (): void {
+    TbPage::$table = fn (): Table => tbTable()->tabs([
+        'new' => Tab::make()->badge(fn (Builder $query): int => $query->count())->lazyLoadedBadge()->query(fn (Builder $query) => $query->where('status', 'new')),
+        'secret' => Tab::make()->hidden()->badge(fn (Builder $query): int => $query->count())->lazyLoadedBadge()->query(fn (Builder $query) => $query->where('status', 'cancelled')),
+    ]);
+
+    $this->getJson('/tb/_oriel/tab-badges/orders')->assertOk()->assertExactJson(['new' => ['label' => '7']]);
+});
+
+it('hands a badge colour closure the badge, as v5\'s getBadgeColor($badge)', function (): void {
+    $tab = fn (): Tab => Tab::make()->badge(fn (Builder $query): int => $query->count())->badgeColor(fn (string $badge): string => $badge === '7' ? 'warning' : 'gray')->query(fn (Builder $query) => $query->where('status', 'new'));
+
+    TbPage::$table = fn (): Table => tbTable()->tabs(['new' => $tab()]);
+    expect((array) tbPage()['tabs'][0]['badge'])->toBe(['label' => '7', 'color' => 'warning']);
+
+    TbPage::$table = fn (): Table => tbTable()->tabs(['new' => $tab()->lazyLoadedBadge()]);
+    $this->getJson('/tb/_oriel/tab-badges/orders')->assertOk()->assertExactJson(['new' => ['label' => '7', 'color' => 'warning']]);
+});
+
+it('reads a tampered tab as a key no tab declares, and a table without tabs ignores the parameter', function (): void {
+    $props = tbList('tab[]=cancelled');
+
+    expect($props['pagination']['total'])->toBe(10)
+        ->and(array_filter(array_column($props['tabs'], 'active')))->toBe([])
+        ->and(tbList('tab[a]=new')['pagination']['total'])->toBe(10);
+
+    // A hidden tab still narrows when named, as v5's modifyQueryWithActiveTab() reads every declared tab.
+    TbPage::$table = fn (): Table => tbTable()->tabs([null => Tab::make('All'), 'new' => Tab::make()->hidden()->query(fn (Builder $query) => $query->where('status', 'new'))]);
+    expect(tbPage('tab=new')['pagination']['total'])->toBe(7)
+        ->and(array_column(tbPage('tab=new')['tabs'], 'key'))->toBe(['']);
+
+    // Positive control beside the array: a string key narrows.
+    expect(tbList('tab=cancelled')['pagination']['total'])->toBe(2);
+});

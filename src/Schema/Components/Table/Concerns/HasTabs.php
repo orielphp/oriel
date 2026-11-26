@@ -84,7 +84,7 @@ trait HasTabs
         $badges = [];
 
         foreach ($this->tabs as $key => $tab) {
-            if (! $tab->isBadgeLazyLoaded()) {
+            if (! $tab->isVisible() || ! $tab->isBadgeLazyLoaded()) {
                 continue;
             }
 

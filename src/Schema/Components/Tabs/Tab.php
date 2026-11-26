@@ -261,16 +261,17 @@ final class Tab extends Component implements DefersLoading
     /** @param  Builder<covariant Model>|null  $query */
     private function resolvedBadge(?Builder $query): ?object
     {
-        /** @var array<string, mixed> $badge */
-        $badge = array_map(fn (mixed $value): mixed => $this->evaluate($value, ['query' => $query]), $this->badge);
+        $label = $this->evaluate($this->badge['label'] ?? null, ['query' => $query]);
 
-        if (! array_key_exists('label', $badge) || $badge['label'] === null || $badge['label'] === '') {
+        if ($label === null || $label === '') {
             return null;
         }
 
-        $badge['label'] = is_float($badge['label']) || is_int($badge['label'])
-            ? (string) $badge['label']
-            : $badge['label'];
+        $label = is_float($label) || is_int($label) ? (string) $label : $label;
+
+        // The colour and icon closures also receive the badge, as v5's getBadgeColor($badge).
+        /** @var array<string, mixed> $badge */
+        $badge = ['label' => $label, ...array_map(fn (mixed $value): mixed => $this->evaluate($value, ['query' => $query, 'badge' => $label]), array_diff_key($this->badge, ['label' => true]))];
 
         if (in_array($badge['color'] ?? null, ['primary', null], true)) {
             unset($badge['color']);
