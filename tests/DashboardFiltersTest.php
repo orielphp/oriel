@@ -108,3 +108,13 @@ it('reads the filters on the page\'s options route, as on its visit', function (
 
     expect($this->getJson('/dash/'.Page::OPTIONS_SEGMENT.'/tag?search=r')->assertOk()->json('0.label'))->toBe('{"startDate":"2026-04-04"}');
 });
+
+it('takes live() under v5\'s signature, refusing the onBlur and debounce a form cannot honour rather than reading them as the condition', function (): void {
+    $get = fn (): Form => Form::make('/dash')->method('get');
+
+    expect(fn () => $get()->live(true))->toThrow(InvalidArgumentException::class, 'onBlur')
+        ->and(fn () => $get()->live(debounce: 500))->toThrow(InvalidArgumentException::class, 'debounce')
+        ->and(Envelope::make($get()->live(condition: fn (): bool => false))->toArray()['schema']['props'])->not->toHaveKey('live')
+        ->and(Envelope::make(Form::make('/save')->live(condition: false))->toArray()['schema']['props'])->not->toHaveKey('live')
+        ->and(Envelope::make($get()->live())->toArray()['schema']['props'])->toHaveKey('live', true);
+});

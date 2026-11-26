@@ -364,7 +364,7 @@ Dashboards have no class of their own. They use these:
 - `HasFiltersForm::getFiltersForm(): Form` The filters drawn as a live GET form, filled from `$filters`.
 - `HasFilters::$filters` The reader's filters, keyed by field name, or `null` when none are set.
 - `HasFilters::persistsFiltersInSession(): bool` Whether the filters are kept in the session. Defaults to `true`.
-- `Form::live(bool $condition = true)` Makes a GET form submit itself on every change, with no submit button.
+- `Form::live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true)` Makes a GET form submit itself 150ms after its last change, with no submit button. v5's signature: `onBlur` and `debounce` are refused on a form.
 - `Form::statePath(?string $path)` Nests a GET form's fields under one query key.
 
 - `Stat::pollingInterval(string|Closure|null $interval)` Reloads the stat's region on a timer. See [stats](/widgets/stats#method-reference).

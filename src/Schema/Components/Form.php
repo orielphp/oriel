@@ -96,9 +96,13 @@ final class Form extends Component
      * v5's `Schema::live()` on a filters form: a GET form that submits itself on every change, with
      * no submit button, so a dashboard's filters apply as they are picked (ADR-0161).
      */
-    public function live(bool $condition = true): static
+    public function live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true): static
     {
-        return $condition ? $this->prop('live', true) : $this->forgetProp('live');
+        if ($onBlur || $debounce !== null) {
+            throw new InvalidArgumentException(sprintf('A live form visits 150ms after its last change and takes neither onBlur nor a debounce; %s was given.', $onBlur ? 'onBlur' : 'a debounce'));
+        }
+
+        return $this->propUnlessResolved('live', $condition, false);
     }
 
     /** v5's `Schema::statePath()` on a GET form: its fields ride the query under this key (`filters[startDate]`). */
@@ -958,11 +962,11 @@ final class Form extends Component
         $this->refuseDeferredItemAndStepContainers();
         $this->assertSaveIsCoherent();
 
-        if (($this->propValue('live') !== null || $this->propValue('statePath') !== null) && $this->propValue('method') !== 'get') {
+        $props = parent::resolveProps();
+
+        if ((isset($props['live']) || isset($props['statePath'])) && ($props['method'] ?? 'post') !== 'get') {
             throw new LogicException('A form takes live() and statePath() only with method(\'get\'): each change submits the form as a visit, which only a GET form makes.');
         }
-
-        $props = parent::resolveProps();
         $props['submitLabel'] ??= $this->chrome('forms.submit');
 
         // Always emitted: the form cannot know whether the response will carry an error no field
