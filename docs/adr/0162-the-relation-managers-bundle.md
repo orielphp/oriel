@@ -26,3 +26,15 @@ The demo's Shop and HR resources use relation manager capabilities Oriel refused
 **Divergences.** The resource's own row routes (`destroy`, `restore`, `forceDelete` on `EditRecord`) keep the policy alone: the same route serves the list row and a record page's header, so the check needs both tables of actions; listed as a gap. The bulk routes are not narrowed, since a bulk action draws no per record state.
 
 **Tests.** Red first: `tests/RelationManagerDrawnWriteTest.php` (both failed with a 302 with the source change stashed).
+
+## Member 3: lazy loaded managers
+
+**Where v5 does the work (re-read 2026-11-26 at `5.x`).** `RelationManager` uses `CanBeLazyLoaded` (`support/src/Concerns/CanBeLazyLoaded.php`): `protected static ?bool $isLazyLoaded = null`, `isLazyLoaded()` falling back to the deprecated `$isLazy = true`, so a manager is lazy by default; `getDefaultProperties()` passes Livewire's `lazy`, which renders a loading placeholder and mounts the component when it intersects the viewport. 5.9.0 has only `$isLazy` and `isLazy()`.
+
+**Where Oriel places a manager today.** The author draws `Manager::getTable($record)` into an edit page's content (`ViewRecord::relationTable()` on a view page), so the manager is a Table in the page's envelope, and the table's own `deferLoading()` (ADR-0099) is the seam: it paints the header, search and filters and fetches the rows on a follow-up naming its key.
+
+**Decision.** `protected static ?bool $isLazyLoaded` and `isLazyLoaded()` under v5's 5.x names; a lazy manager's `getTable()` calls `deferLoading()` on its table unless `table()` declared deferral either way. Opt in: `isLazyLoaded()` answers false for null (defaulted, listed for the maintainer). No `$isLazy` or `isLazy()` alias, v5's deprecated names.
+
+**Divergences.** Eager by default where v5 is lazy, because a table's deferral fires as the page mounts (`DeferTrigger::Load`) rather than on the viewport, so a default on would add a request to every edit page without v5's gain, and would change what every existing manager page paints first. No loading placeholder height (`$placeholderHeight`): the table draws its own skeleton rows.
+
+**Tests.** Red first: `tests/RelationManagerLazyTest.php` (both failed before the change: no `isLazyLoaded()`, no `withheld`).

@@ -59,6 +59,8 @@ Every child is reached through its parent. A task id that belongs to a different
 
 A `HasMany` or `MorphMany` manager creates, edits and deletes its rows, and can associate and dissociate existing ones. A `BelongsToMany` or `MorphToMany` manager can also attach and detach through the pivot table, which [Attaching and associating](/resources/relation-managers/attaching) covers.
 
+A manager that sets `protected static ?bool $isLazyLoaded = true;` (v5's name, `isLazyLoaded()` reads it) paints its table without rows and fetches them on a second request, through the table's [deferred loading](/tables/deferred-loading). Oriel's managers are eager unless they opt in, where v5's are lazy by default, and the rows are fetched as the page mounts rather than when the table scrolls into view.
+
 A `HasManyThrough` or `HasOneThrough` manager creates, edits and deletes its rows, as a customer's payments reached through their orders. It cannot attach or associate, and `attachAction()` and `associateAction()` throw. The form supplies the intermediate key (the payment's `order_id`), and every create and update is checked to leave the row reachable through the owner: an `order_id` of another customer's order is refused with a validation error on that field and nothing is saved.
 
 ## Validating the form

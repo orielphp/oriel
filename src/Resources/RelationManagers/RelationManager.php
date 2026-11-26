@@ -85,6 +85,13 @@ abstract class RelationManager
     public const array OPTIONAL_ROUTES = ['store', 'update', 'destroy', 'bulkDestroy', 'restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete', 'attach', 'detach', 'bulkDetach', 'attachable', 'associate', 'dissociate', 'bulkDissociate', 'associatable'];
 
     /**
+     * v5's lazy loaded manager (`CanBeLazyLoaded`): the table paints without its rows and fetches
+     * them on a follow-up, through the table's deferLoading(). Null is Oriel's default, eager, where
+     * v5's is lazy (ADR-0162).
+     */
+    protected static ?bool $isLazyLoaded = null;
+
+    /**
      * The parent's relationship method name. A relation manager without one cannot resolve
      * anything.
      */
@@ -610,6 +617,11 @@ abstract class RelationManager
 
         if ($readOnly || static::isReadOnly()) {
             $table->withoutReorder();
+        }
+
+        // A table() that declared its own deferral, either way, keeps it.
+        if (static::isLazyLoaded() && ! $table->declaresLoadingDeferral()) {
+            $table->deferLoading();
         }
 
         $resource = static::routedResource();
@@ -1538,6 +1550,11 @@ abstract class RelationManager
         return Str::of(Str::singular(Str::headline(static::getRelationshipName())))
             ->lower()
             ->toString();
+    }
+
+    public static function isLazyLoaded(): bool
+    {
+        return static::$isLazyLoaded ?? false;
     }
 
     public static function isReadOnly(): bool
