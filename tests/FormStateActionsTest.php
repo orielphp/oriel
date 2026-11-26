@@ -178,7 +178,7 @@ it('answers a builder\'s item action per block', function (): void {
         Builder::make('content')
             ->blocks([Block::make('heading')->schema([TextInput::make('text')])])
             ->extraItemActions([
-                Action::make('Peek')->key('peek')->action('/peek')->hidden(fn (array $arguments, Builder $component): bool => blank($component->getItemStateSnapshot($arguments['item'])['data']['text'] ?? null)),
+                Action::make('Peek')->key('peek')->action('/peek')->hidden(fn (array $arguments, Builder $component): bool => blank($component->getItemStateSnapshot($arguments['item'])['text'] ?? null)),
             ]),
     ])->fill(['content' => [['type' => 'heading', 'data' => ['text' => 'Hello']], ['type' => 'heading', 'data' => ['text' => '']]]]);
     $node = fsaOfType($form->toNode(), 'builder')[0];

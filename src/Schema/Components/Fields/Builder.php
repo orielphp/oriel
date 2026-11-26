@@ -658,15 +658,17 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * The block at that position as stored, its `type` and `data`, for an item action's closures.
+     * The block's `data` at that position, as v5's block child schema holds it, for an item
+     * action's closures.
      *
      * @return array<string, mixed>
      */
     public function getItemStateSnapshot(string $key): array
     {
         $row = ctype_digit($key) ? ($this->itemState ?? [])[(int) $key] ?? null : null;
+        $data = is_array($row) ? $row['data'] ?? null : null;
 
-        return is_array($row) ? $row : [];
+        return is_array($data) ? $data : [];
     }
 
     /**
