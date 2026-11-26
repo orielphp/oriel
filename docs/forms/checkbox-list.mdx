@@ -44,7 +44,7 @@ CheckboxList::make('interests')
 
 ## Describing each option
 
-You may draw a line of text under an option's label using `descriptions()`, an array keyed by option value. The checkbox is described by that text, so a screen reader announces it with the label.
+You may draw a line of text under an option's label using `descriptions()`, an array keyed by option value. With [an enum](/advanced/enums) as the options, unset descriptions come from its cases. The checkbox is described by that text, so a screen reader announces it with the label.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;

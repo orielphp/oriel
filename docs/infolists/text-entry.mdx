@@ -122,7 +122,7 @@ For a list of structured items rather than strings, use a [repeatable entry](/in
 
 ## Showing a badge
 
-`badge()` draws the value as a pill, and `color()` tints it. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. A closure receives the value and the record, so each record can have its own color.
+`badge()` draws the value as a pill, and `color()` tints it. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. A closure receives the value and the record, so each record can have its own color. A value cast to [an enum](/advanced/enums) draws its case's label, color and icon unless you set your own.
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;

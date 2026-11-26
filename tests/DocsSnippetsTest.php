@@ -65,6 +65,8 @@ use PHPUnit\Framework\ExpectationFailedException;
  *   model.
  * - missing-context:table-configuration: a modal table select shown with a
  *   `tableConfiguration()` class the standalone run does not define.
+ * - missing-context:enum-not-found: the snippet passes an illustrative enum class
+ *   (`App\Enums\OrderStatus`) that is never defined in a standalone run.
  *
  * missing-context:record (a standalone Infolist entry) is NOT a reason class here: every case
  * of it is rescued instead by rescueMissingRecordFailure() below, because `Infolist::make()->
@@ -99,6 +101,9 @@ function docSnippetSkips(): array
         'forms/select.mdx#a3fa80da2e' => 'missing-context:model-relationship',
         'forms/select.mdx#b396884a5a' => 'missing-context:model-relationship',
         'forms/select.mdx#20031a13d1' => 'missing-context:model-relationship',
+        'forms/select.mdx#429a4574db' => 'missing-context:enum-not-found',
+        'advanced/enums.mdx#a36e6f7638' => 'missing-context:enum-not-found',
+        'advanced/enums.mdx#454bab498e' => 'missing-context:enum-not-found',
     ];
 }
 
@@ -126,6 +131,7 @@ function docSnippetSkipExpectations(): array
         ]],
         'missing-context:constraint-unbound' => ['class' => LogicException::class, 'contains' => 'before it was bound to a model'],
         'missing-context:table-configuration' => ['class' => LogicException::class, 'contains' => 'needs tableConfiguration()'],
+        'missing-context:enum-not-found' => ['class' => InvalidArgumentException::class, 'contains' => 'is not an enum'],
     ];
 }
 

@@ -85,6 +85,18 @@ Select::make('topic')
     ->options(fn () => config('support.topics'))
 ```
 
+### Taking the options from an enum
+
+You may pass an enum class instead. Each case is an option, stored as its backing value and labelled by its `getLabel()`, and a value that is not a case is refused. [Enums](/advanced/enums) covers the contracts.
+
+```php
+use App\Enums\OrderStatus;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('status')
+    ->options(OrderStatus::class)
+```
+
 ## Adding placeholder text
 
 You may set the prompt shown while nothing is chosen using `placeholder()`. It disappears once the user picks a value.
