@@ -199,3 +199,7 @@ The honest limit, stated rather than papered over: the check is envelope-level. 
 ## Amended by ADR-0147 (2026-10-20)
 
 Create and edit are no longer hand built. ADR-0147 D27 adds `createAction()`, `editAction()` and `deleteBulkAction()` on the manager, mirrored on the owner bound handle, and the create and edit modals are built from the manager's `form()` under the matching operation; the create factory carries v5's "Create & create another" second submit. A manager's table plus the actions the author places is still the anatomy for anything the factories do not cover. ADR-0147 D28 leaves every factory out for a reader whose write the route would refuse.
+
+## Amended by ADR-0162 (2026-11-26)
+
+R2's refusal of `HasManyThrough` is reversed by the maintainer's decision of 2026-11-26. Its ground, that nothing can be created through one, never read v5's `CreateAction`, whose through branch saves the record (`actions/src/CreateAction.php:87-93`). A through manager now creates, edits and deletes, with the framework checking that each write leaves the record reachable through the owner.

@@ -528,19 +528,20 @@ it('accepts the two pivot relationship types', function () {
         ->and(LabelsRelationManager::getRelationship(RmProject::find(1)))->toBeInstanceOf(MorphToMany::class);
 });
 
-it('refuses the relationship types a relation manager still does not manage', function () {
+// Amended 2026-11-26 (ADR-0162): HasManyThrough was refused here on the ground that nothing can be
+// created through one; v5's CreateAction saves through one, so it is accepted and only BelongsTo
+// stays refused. The through manager's own tests are in ThroughRelationManagerTest.
+
+it('refuses the relationship types a relation manager still does not manage, and accepts a through one', function () {
     $project = RmProject::find(1);
 
     expect(fn () => LeadRelationManager::getRelationship($project))
-        ->toThrow(InvalidArgumentException::class, 'the through relationships are refused because they cannot be created through')
-        ->and(fn () => CommentsRelationManager::getRelationship($project))
-        ->toThrow(InvalidArgumentException::class, 'the through relationships are refused because they cannot be created through');
+        ->toThrow(InvalidArgumentException::class, 'A relation manager manages HasMany, MorphMany, BelongsToMany, MorphToMany, HasManyThrough and HasOneThrough.')
+        ->and(CommentsRelationManager::getRelationship($project))->toBeInstanceOf(HasManyThrough::class);
 });
 
 it('names the relationship type it refused, so the message is actionable', function () {
-    expect(fn () => CommentsRelationManager::getRelationship(RmProject::find(1)))
-        ->toThrow(InvalidArgumentException::class, 'which is a HasManyThrough')
-        ->and(fn () => LeadRelationManager::getRelationship(RmProject::find(1)))
+    expect(fn () => LeadRelationManager::getRelationship(RmProject::find(1)))
         ->toThrow(InvalidArgumentException::class, 'which is a BelongsTo');
 });
 

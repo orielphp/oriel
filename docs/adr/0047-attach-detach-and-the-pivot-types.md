@@ -197,3 +197,7 @@ The refusal MESSAGE changes, because the old one named a v1 that has moved on. I
 ADR-0011 established the reserved `_key` on every row and every subsequent record has read it as the model's key, because until now it always was. D4 above makes that the DEFAULT rather than the definition: a table may declare `recordKey()`, and the pivot-duplicates regime does.
 
 The ADR-0011 D3 security boundary is unchanged by that. The reserved set is still exactly `{_key, _url, _selectable}`, the whitelist still applies, and a row key is still server-derived rather than client-supplied. What changes is only which server-side value it is derived from, and every route that resolves a row key back to a record resolves it through the parent's own relation, so the boundary is enforced at the same place it always was.
+
+## Amended by ADR-0162 (2026-11-26)
+
+The amendment above called a v5 manager over a through relationship read only in practice. It is not: v5's `CreateAction` saves a through record with a plain save (`actions/src/CreateAction.php:87-93`), and edit and delete are authorized with no through branch. What holds is that neither attach nor associate applies, and ADR-0162 keeps both refused on a through manager.

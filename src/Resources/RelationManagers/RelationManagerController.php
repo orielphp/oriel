@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
@@ -86,6 +87,8 @@ final class RelationManagerController
                     })
                     : $manager::handleRecordCreation($parent, $creating);
             });
+
+            $manager::assertReachableThroughOwner($parent, $child);
 
             $form->saveRelationships($child, $data);
         });
@@ -218,6 +221,8 @@ final class RelationManagerController
 
                 return $manager::handleRecordUpdate($record, $data);
             });
+
+            $manager::assertReachableThroughOwner($parent, $record);
 
             $form->saveRelationships($record, $validated);
         });
@@ -450,7 +455,13 @@ final class RelationManagerController
 
         $keys = $this->selectedKeys($request, $table);
 
-        $deleted = $keys === [] ? 0 : $relation->whereKey($keys)->delete();
+        // A through relation's query joins the intermediate table, which a DELETE cannot carry, so
+        // its keys are resolved through the owner first.
+        $deleted = match (true) {
+            $keys === [] => 0,
+            $relation instanceof HasOneOrManyThrough => $relation->getRelated()->newQuery()->whereKey($manager::resolveRecords($parent, $keys)->map(static fn (Model $record): mixed => $record->getKey())->all())->delete(),
+            default => $relation->whereKey($keys)->delete(),
+        };
 
         // After the delete, never before: reconciliation resolves against the state the action
         // left, so running it first would hand back the rows just removed. Without it every
@@ -561,9 +572,9 @@ final class RelationManagerController
      * reader selected.
      *
      * @param  class-string<RelationManager>  $manager
-     * @param  HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>  $relation
+     * @param  HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>|HasOneOrManyThrough<Model, Model, Model, mixed>  $relation
      */
-    private function refuseDuplicateKeys(string $manager, HasMany|MorphMany|BelongsToMany $relation, string $operation): void
+    private function refuseDuplicateKeys(string $manager, HasMany|MorphMany|BelongsToMany|HasOneOrManyThrough $relation, string $operation): void
     {
         if (! $relation instanceof BelongsToMany || ! $manager::allowsDuplicates()) {
             return;

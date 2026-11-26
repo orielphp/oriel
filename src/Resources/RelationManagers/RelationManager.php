@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\Scope;
@@ -21,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Notifications\Notification;
@@ -417,16 +419,16 @@ abstract class RelationManager
      * are accepted; MorphToMany extends BelongsToMany, and Eloquent's own attach() and detach()
      * set the morph type, so nothing branches on it.
      *
-     * HasManyThrough and HasOneThrough are refused: they cannot be created through, so accepting
-     * one would add a class of manager with no create action. v5 lists them as compatible but
-     * offers them neither attach nor associate, so they are read-only in practice there.
+     * HasManyThrough and HasOneThrough are accepted as in v5 (ADR-0162): created with a plain save,
+     * as v5's CreateAction does, offered neither attach nor associate, and every write checked to
+     * leave the record reachable through the owner (assertReachableThroughOwner()).
      *
      * An unsupported relationship is refused at construction with the supported list named, rather
      * than failing as a TypeError at click time.
      *
-     * @return HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>
+     * @return HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>|HasOneOrManyThrough<Model, Model, Model, mixed>
      */
-    public static function getRelationship(Model $parent): HasMany|MorphMany|BelongsToMany
+    public static function getRelationship(Model $parent): HasMany|MorphMany|BelongsToMany|HasOneOrManyThrough
     {
         $name = static::getRelationshipName();
 
@@ -441,9 +443,9 @@ abstract class RelationManager
 
         $relation = $parent->{$name}();
 
-        if (! $relation instanceof HasMany && ! $relation instanceof MorphMany && ! $relation instanceof BelongsToMany) {
+        if (! $relation instanceof HasMany && ! $relation instanceof MorphMany && ! $relation instanceof BelongsToMany && ! $relation instanceof HasOneOrManyThrough) {
             throw new InvalidArgumentException(sprintf(
-                'The relation manager %s manages "%s", which is a %s. A relation manager manages HasMany, MorphMany, BelongsToMany and MorphToMany; the through relationships are refused because they cannot be created through.',
+                'The relation manager %s manages "%s", which is a %s. A relation manager manages HasMany, MorphMany, BelongsToMany, MorphToMany, HasManyThrough and HasOneThrough.',
                 static::class,
                 $name,
                 $relation instanceof Relation ? class_basename($relation) : get_debug_type($relation),
@@ -461,7 +463,7 @@ abstract class RelationManager
      */
     public static function getPivotRelationship(Model $parent, string $capability): BelongsToMany
     {
-        $relation = static::getRelationship($parent);
+        $relation = self::throughRefuses($parent, $capability);
 
         if (! $relation instanceof BelongsToMany) {
             throw new InvalidArgumentException(sprintf(
@@ -485,7 +487,7 @@ abstract class RelationManager
      */
     public static function getForeignKeyRelationship(Model $parent, string $capability): HasMany|MorphMany
     {
-        $relation = static::getRelationship($parent);
+        $relation = self::throughRefuses($parent, $capability);
 
         if (! $relation instanceof HasMany && ! $relation instanceof MorphMany) {
             throw new InvalidArgumentException(sprintf(
@@ -495,6 +497,29 @@ abstract class RelationManager
                 class_basename($relation),
                 $capability,
                 $capability === 'associateAction()' ? 'attachAction()' : 'detachAction()',
+            ));
+        }
+
+        return $relation;
+    }
+
+    /**
+     * The guard both families above share: a through relationship has no pivot row and no foreign
+     * key of the owner on its records, so neither family can link one. v5 offers neither either.
+     *
+     * @return HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>
+     */
+    private static function throughRefuses(Model $parent, string $capability): HasMany|MorphMany|BelongsToMany
+    {
+        $relation = static::getRelationship($parent);
+
+        if ($relation instanceof HasOneOrManyThrough) {
+            throw new InvalidArgumentException(sprintf(
+                '%s manages "%s", a %s, whose records reach the owner through an intermediate model: %s cannot link one. Use createAction() with the intermediate key in form() instead.',
+                static::class,
+                static::getRelationshipName(),
+                class_basename($relation),
+                $capability,
             ));
         }
 
@@ -534,9 +559,13 @@ abstract class RelationManager
         $table = Table::make(static::getSlug())
             ->queryStringIdentifier(static::getQueryStringIdentifier())
             ->query(
-                $relation instanceof BelongsToMany
-                    ? static::pivotQuery($relation)
-                    : $relation->getQuery(),
+                match (true) {
+                    $relation instanceof BelongsToMany => static::pivotQuery($relation),
+                    // The join to the intermediate table would otherwise overwrite the record's own
+                    // key with the intermediate's, as v5's getRelationshipQuery() guards.
+                    $relation instanceof HasOneOrManyThrough => $relation->getQuery()->select($relation->getRelated()->getTable().'.*'),
+                    default => $relation->getQuery(),
+                },
             );
 
         if ($relation instanceof BelongsToMany && static::allowsDuplicates()) {
@@ -894,7 +923,7 @@ abstract class RelationManager
      */
     public static function attachableOptions(Model $parent, string $search): array
     {
-        $relation = static::getRelationship($parent);
+        $relation = self::throughRefuses($parent, 'attachableOptions()');
         $title = static::getRecordTitleAttribute();
         $related = $relation->getRelated();
 
@@ -1212,11 +1241,13 @@ abstract class RelationManager
         $name = "{$slug}.{$relation}";
 
         $model = $resource::getModel();
-        $isPivot = static::getRelationship(new $model) instanceof BelongsToMany;
+        $relationship = static::getRelationship(new $model);
+        $isPivot = $relationship instanceof BelongsToMany;
+        $isThrough = $relationship instanceof HasOneOrManyThrough;
 
         Route::prefix(($prefix ?? $resource::getRegisteredRoutePrefix())."/{record}/{$relation}")
             ->middleware(AuthorizeResourceAccess::class)
-            ->group(static function () use ($name, $manager, $resource, $isPivot, $except): void {
+            ->group(static function () use ($name, $manager, $resource, $isPivot, $isThrough, $except): void {
                 $bind = static fn (\Illuminate\Routing\Route $route, string $action): \Illuminate\Routing\Route => $route
                     ->name("{$name}.{$action}")
                     ->defaults('relationManager', $manager)
@@ -1227,6 +1258,11 @@ abstract class RelationManager
                         $bind($define(), $action);
                     }
                 };
+
+                // A through manager binds neither family: nothing can be linked through one.
+                if ($isThrough) {
+                    return;
+                }
 
                 if ($isPivot) {
                     $register('attach', static fn (): \Illuminate\Routing\Route => Route::post('/attach', [RelationManagerController::class, 'attach'])->withoutMiddleware(HandlePrecognitiveRequests::class));
@@ -1434,7 +1470,35 @@ abstract class RelationManager
      */
     public static function handleRecordCreation(Model $parent, array $data): Model
     {
-        return static::getRelationship($parent)->create($data);
+        $relation = static::getRelationship($parent);
+
+        if ($relation instanceof HasOneOrManyThrough) {
+            // v5's CreateAction through branch: a plain save, the intermediate key from the form.
+            $child = $relation->getRelated()->newInstance($data);
+            $child->save();
+
+            return $child;
+        }
+
+        return $relation->create($data);
+    }
+
+    /**
+     * The ownership check v5 leaves to the intermediate key's Select: a record a through manager
+     * wrote must still be reachable through the owner, or the write is refused on the key that
+     * links it, inside the write's transaction so nothing is kept. A no-op for the other types,
+     * whose writes go through the relation.
+     */
+    public static function assertReachableThroughOwner(Model $parent, Model $child): void
+    {
+        $relation = static::getRelationship($parent);
+
+        if ($relation instanceof HasOneOrManyThrough && ! $relation->getQuery()->whereKey($child->getKey())->exists()) {
+            $key = $relation->getForeignKeyName();
+
+            // v5's message, since there the Select's in-rule refuses the key.
+            throw ValidationException::withMessages([$key => __('validation.in', ['attribute' => str_replace('_', ' ', $key)])]);
+        }
     }
 
     /**

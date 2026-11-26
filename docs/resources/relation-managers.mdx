@@ -59,6 +59,8 @@ Every child is reached through its parent. A task id that belongs to a different
 
 A `HasMany` or `MorphMany` manager creates, edits and deletes its rows, and can associate and dissociate existing ones. A `BelongsToMany` or `MorphToMany` manager can also attach and detach through the pivot table, which [Attaching and associating](/resources/relation-managers/attaching) covers.
 
+A `HasManyThrough` or `HasOneThrough` manager creates, edits and deletes its rows, as a customer's payments reached through their orders. It cannot attach or associate, and `attachAction()` and `associateAction()` throw. The form supplies the intermediate key (the payment's `order_id`), and every create and update is checked to leave the row reachable through the owner: an `order_id` of another customer's order is refused with a validation error on that field and nothing is saved.
+
 ## Validating the form
 
 `form()` builds the create and edit modals and is optional: return the form untouched when the rows are edited some other way. Validation belongs to your own form requests, as it does on a [resource](/resources/creating-and-editing). `$storeRequest` and `$updateRequest` are both required, and `routes()` throws as soon as either is missing.
