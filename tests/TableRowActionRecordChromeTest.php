@@ -161,3 +161,19 @@ it('refuses to open the modal of a row action disabled for that record, as v5 re
     expect($scope(1))->not->toBeNull()
         ->and($scope(2))->toBeNull();
 });
+
+it('resolves modal heading, description and submit label closures per row, under the row\'s modal key (ADR-0162)', function () {
+    $node = recordChromeTable([
+        Action::make('Cancel')
+            ->key('cancel')
+            ->requiresConfirmation()
+            ->modalHeading(fn (RecordChromeOrder $record): string => "Cancel {$record->number}")
+            ->modalDescription(fn (RecordChromeOrder $record): ?string => $record->shipped ? 'It has shipped.' : null)
+            ->modalSubmitActionLabel('Cancel order')
+            ->action('/orders/{key}/cancel'),
+    ])->toNode();
+
+    expect((array) $node['props']['recordActions'][0]['props']['modal'])->toEqual(['heading' => 'Are you sure?', 'submitLabel' => 'Cancel order', 'cancelLabel' => 'Cancel'])
+        ->and($node['props']['rows'][0]['_actionProps'])->toBe(['cancel' => ['modal' => ['heading' => 'Cancel OR-1']]])
+        ->and($node['props']['rows'][1]['_actionProps'])->toBe(['cancel' => ['modal' => ['heading' => 'Cancel OR-2', 'description' => 'It has shipped.']]]);
+});

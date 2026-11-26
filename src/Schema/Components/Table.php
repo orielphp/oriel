@@ -1624,7 +1624,7 @@ final class Table extends Component implements DefersLoading
 
     /**
      * @param  array<Action|ActionGroup|Component>  $actions
-     * @return array<string, array<string, string|true>>
+     * @return array<string, array<string, string|true|array<string, string>>>
      */
     private function recordActionProps(array $actions, mixed $record): array
     {

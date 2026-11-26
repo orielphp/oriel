@@ -8,6 +8,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -119,6 +120,7 @@ beforeEach(function (): void {
 
     Route::get('/dw-projects/{record}/edit', fn (): string => '')->name('dw-projects.edit');
     DwTasksRelationManager::routes(DwProjectResource::class);
+    Page::route('dw-titled', DwTitledPage::class);
 });
 
 it('refuses an update for a row whose edit action is drawn disabled, and saves an enabled one', function (): void {
@@ -135,4 +137,53 @@ it('refuses a delete for a row whose delete action is hidden for it, or whose gr
     $this->delete('/dw-projects/1/tasks/1')->assertRedirect();
 
     expect(DwTask::pluck('id')->all())->toBe([2, 3, 4]);
+});
+
+class DwPlainTasksRelationManager extends DwTasksRelationManager
+{
+    public function table(Table $table): Table
+    {
+        $owner = $this->getOwnerRecord();
+
+        return $table->columns([TextColumn::make('title')])->recordActions([
+            static::editAction(DwProjectResource::class, $owner),
+            static::deleteAction(DwProjectResource::class, $owner),
+        ]);
+    }
+}
+
+class DwTitledTasksRelationManager extends DwPlainTasksRelationManager
+{
+    protected static ?string $recordTitleAttribute = 'title';
+}
+
+class DwTitledPage extends Page
+{
+    /** @var class-string<RelationManager> */
+    public static string $manager = DwTitledTasksRelationManager::class;
+
+    protected function content(): array
+    {
+        return [static::$manager::getTable(DwProject::find(1))];
+    }
+}
+
+/** @param  class-string<RelationManager>  $manager */
+function dwTableProps(mixed $test, string $manager): array
+{
+    DwTitledPage::$manager = $manager;
+
+    return $test->get('/dw-titled', ['X-Inertia' => 'true'])->assertOk()->json('props.envelope.schema.children.0.props');
+}
+
+it('heads a titled manager\'s edit and delete modals with the row\'s title, as v5\'s presets do, and an untitled one with the model label', function (): void {
+    $rows = dwTableProps($this, DwTitledTasksRelationManager::class)['rows'];
+
+    expect($rows[0]['_actionProps']['edit']['modal']['heading'])->toBe('Edit Open')
+        ->and($rows[0]['_actionProps']['delete']['modal']['heading'])->toBe('Delete Open');
+
+    $untitled = dwTableProps($this, DwPlainTasksRelationManager::class);
+
+    expect($untitled['recordActions'][0]['props']['modal']['heading'])->toBe('Edit task')
+        ->and($untitled['rows'][0])->not->toHaveKey('_actionProps');
 });

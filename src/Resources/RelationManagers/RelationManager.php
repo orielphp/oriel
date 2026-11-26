@@ -1645,6 +1645,25 @@ abstract class RelationManager
         return true;
     }
 
+    /**
+     * v5's modal heading naming the record (`getRecordTitle()`): the row's title attribute when the
+     * manager declares one, resolved per row, else the model label (ADR-0162).
+     */
+    private static function recordHeading(string $key): string|Closure
+    {
+        $attribute = static::$recordTitleAttribute;
+
+        if ($attribute === null || $attribute === '') {
+            return static::chrome($key, ['label' => static::getModelLabel()]);
+        }
+
+        return static function (?Model $record = null) use ($key, $attribute): string {
+            $title = $record?->getAttribute($attribute);
+
+            return static::chrome($key, ['label' => is_scalar($title) ? (string) $title : static::getModelLabel()]);
+        };
+    }
+
     /** The declared title, else the relationship's headline. */
     public static function getTitle(): string
     {
@@ -1884,7 +1903,7 @@ abstract class RelationManager
             ->key('edit')
             ->action(static::getUrl($resource, 'update', $parent))
             ->method('put')
-            ->modalHeading(static::chrome('resources.edit_title', ['label' => static::getModelLabel()]))
+            ->modalHeading(self::recordHeading('resources.edit_title'))
             ->modalSubmitActionLabel(static::chrome('resources.save_submit'))
             ->prefill()
             ->schema(self::modalSchema(Operation::Edit, $parent, 'editAction()'))
@@ -1906,6 +1925,7 @@ abstract class RelationManager
         }
 
         return ViewAction::make()
+            ->modalHeading(self::recordHeading('resources.view_title'))
             ->schema($entries)
             ->visible(static fn (?Model $record): bool => $record === null || static::canView($parent, $record));
     }
@@ -1951,7 +1971,7 @@ abstract class RelationManager
     {
         return self::writeAction(DeleteAction::make()
             ->action(static::getUrl($resource, 'destroy', $parent))
-            ->modalHeading(static::chrome('resources.delete_title', ['label' => static::getModelLabel()]))
+            ->modalHeading(self::recordHeading('resources.delete_title'))
             ->modalSubmitActionLabel(static::chrome('actions.delete'))
             ->visible(self::rowAllows($parent, 'delete')), $resource, $parent);
     }

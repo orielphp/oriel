@@ -149,6 +149,8 @@ On a table backed by `query()` the closure receives the model, so `fn (User $use
 
 `label()`, `icon()`, `tooltip()`, `color()` and `disabled()` take a closure too. One that names `$record`, or type hints the model, is asked once per row, so each row draws its own label or tooltip, and a row can draw the action disabled instead of hiding it.
 
+The modal's text works the same way: a `modalHeading()`, `modalDescription()`, `modalSubmitActionLabel()` or `modalCancelActionLabel()` closure that names `$record` is asked once per row, so a heading can name the record, as in `->modalHeading(fn (Order $record): string => "Cancel {$record->number}")`.
+
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;

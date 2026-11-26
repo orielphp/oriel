@@ -378,6 +378,11 @@ trait CanOpenModal
         $chrome = [];
 
         foreach ($this->modal as $key => $value) {
+            // A row action's modal text reading `$record` resolves per row (chromeForRecord()).
+            if ($this->leftForRowChrome($value)) {
+                continue;
+            }
+
             $resolved = $this->evaluate($value);
 
             if ($resolved !== null) {

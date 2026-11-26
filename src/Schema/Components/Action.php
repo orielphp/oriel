@@ -337,7 +337,7 @@ class Action extends Component
     /** @internal */
     public function resolvesChromePerRow(): bool
     {
-        return array_any([$this->propValue('label'), $this->propValue('color'), $this->propValue('disabled'), $this->icon, $this->tooltip], $this->leftForRowChrome(...));
+        return array_any([$this->propValue('label'), $this->propValue('color'), $this->propValue('disabled'), $this->icon, $this->tooltip, ...$this->modal], $this->leftForRowChrome(...));
     }
 
     /**
@@ -346,7 +346,7 @@ class Action extends Component
      *
      * @internal
      *
-     * @return array<string, string|true>
+     * @return array<string, string|true|array<string, string>>
      */
     public function chromeForRecord(mixed $record): array
     {
@@ -376,6 +376,25 @@ class Action extends Component
             }
 
             $chrome[$name] = $resolved;
+        }
+
+        // The modal's own text, merged over the node's `modal` by the renderer.
+        foreach ($this->modal as $key => $value) {
+            if (! $this->leftForRowChrome($value)) {
+                continue;
+            }
+
+            $resolved = $this->evaluate($value, ['record' => $record]);
+
+            if ($resolved === null || $resolved === '') {
+                continue;
+            }
+
+            if (! is_string($resolved)) {
+                throw new InvalidArgumentException(sprintf('The modal %s closure of the row action "%s" resolved to %s, where a string is drawn.', $key, $this->keyValue() ?? '', get_debug_type($resolved)));
+            }
+
+            $chrome['modal'][$key] = $resolved;
         }
 
         return $chrome;

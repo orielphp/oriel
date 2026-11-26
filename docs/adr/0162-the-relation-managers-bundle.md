@@ -48,3 +48,23 @@ The demo's Shop and HR resources use relation manager capabilities Oriel refused
 **Divergences.** None in behaviour. The tab badges route answers 404 for a table with no lazy badge.
 
 **Tests.** Red first: `tests/RelationManagerTabsTest.php` (both failed before the change: no tabs, and the lazy badge refused for want of an endpoint).
+
+## Member 5: leftovers of ADR-0160
+
+**Where v5 does the work (re-read 2026-11-26 at 5.9.0).** Every modal footer carries the cancel action unless `modalCancelAction(false)`, Close on a `ViewAction`. `EditAction`, `ViewAction`, `ReplicateAction` and `DeleteAction` head their modal `"{verb} :label"` with `:label` the record's title (`getRecordTitle()`), asked per record. A confirmation defaults its heading to the action's label, its description to "Are you sure you would like to do this?" (`filament-actions::modal.confirmation`) and its submit to "Confirm"; `DeleteAction` heads it "Delete :label" and submits "Delete". A record action's button is named by the cell content it wraps. `CreateRecord::disableCreateAnother()` sets `$canCreateAnother` to false.
+
+**Decision.** (a) The renderer draws a read only modal's Close (its cancel action) in the footer, after the extra footer actions, unless `modalCancelAction(false)`; it drew only the corner close. (b) A row action's `modalHeading()`, `modalDescription()`, `modalSubmitActionLabel()` or `modalCancelActionLabel()` closure that asks for `$record` resolves per row into the row's `_actionProps` under the action's key as `modal`, which the renderer merges over the node's `modal`; the node keeps the default. (c) The manager's `editAction()`, `deleteAction()` and `viewAction()` head their modal with the row's title when the manager declares `$recordTitleAttribute` ("Edit Wire protocol v2"), else with the model label as before; `viewAction()` gains the heading ("View task"). (d) The renderer names a record action button and a cell action button by the action label and the cell's text ("View, P-7"), or by the label alone when it already holds that text (WCAG 2.5.3, label in name). (e) `CreateRecord::disableCreateAnother()`.
+
+**Not changed, for the maintainer.** Oriel's confirmation defaults ("Are you sure?", no description, "Confirm") and the delete, restore and force delete presets' (the same, under their own labels) differ from v5's ("Delete :label", "Are you sure you would like to do this?", "Delete"); aligning them changes `fixtures/nodes/table-soft-delete.json` and every confirmation fixture, so it is listed rather than made.
+
+**Divergences.** A record title comes from the manager's `$recordTitleAttribute`, not a resource's `getRecordTitle()`; the resource's own row presets keep the model label. The composed accessible name is not translated.
+
+**Tests.** Red first: core `TableRowActionRecordChromeTest` "resolves modal heading, description and submit label closures per row" and `RelationManagerDrawnWriteTest` "heads a titled manager's edit and delete modals" (no `_actionProps` before the change), `ResourceTest` "takes v5's disableCreateAnother()" (undefined method); renderer `modal-cancel.test.ts` "draws the Close of a read only modal" and `table-action-props.test.ts` "merges a row's modal text" (both failed with the source change stashed), `table-record-action.test.ts` (two failed before the change).
+
+## Browser proof owed under rule 3 as amended
+
+Member 1: none beyond the write channel the store and update already exercise; a through manager's create is a modal mount and a save through a field, both proven at the Pest layer. Member 2: none (a server refusal). Member 3: one, the request the client sends for a lazy manager's rows (rule 9), since the follow-up is the renderer's. Member 4: one, the tab badges request a manager table sends and the drawn badge. Member 5: one axe scan of a View modal with its footer Close, and the accessible names of the record action in a real table.
+
+## Defaulted
+
+Relation managers eager by default (member 3). No `$isLazy` alias. The record heading only when `$recordTitleAttribute` is declared (member 5). The composed accessible name joins with a comma.
