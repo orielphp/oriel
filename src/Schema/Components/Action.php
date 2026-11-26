@@ -14,10 +14,12 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Concerns\CanBeMounted;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
 use Oriel\Oriel\Schema\Concerns\CanOpenModal;
 use Oriel\Oriel\Schema\Concerns\CanReevaluateModal;
+use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Concerns\HasArguments;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\HasParentActions;
@@ -28,6 +30,7 @@ use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Throwable;
 
 /**
@@ -40,6 +43,7 @@ class Action extends Component
     use CanDeselectRecordsAfterCompletion;
     use CanOpenModal;
     use CanReevaluateModal;
+    use FindsSelectFields;
     use HasArguments;
     use HasLabel;
     use HasParentActions;
@@ -437,6 +441,29 @@ class Action extends Component
         $url = $this->propValue('url');
 
         return $this->isMarkedPerRow() && $this->record === null && $url instanceof Closure && self::asksForRecord($url);
+    }
+
+    /**
+     * Points the async selects its modal draws at an options route, for an action outside a form
+     * or a table, which wire their own (a page header action's, ADR-0160).
+     *
+     * @param  callable(string): string  $urlFor
+     */
+    public function prepareAsyncOptionUrls(callable $urlFor): static
+    {
+        $this->injectAsyncOptionUrls($this->selectFieldsIn([$this]), $urlFor);
+
+        return $this;
+    }
+
+    /** The async select its modal draws by that name, unless the action or the field is hidden or disabled. */
+    public function findAsyncSelect(string $name): ?Select
+    {
+        foreach ($this->componentChildren() as $child) {
+            $child->applyReactiveContext(ReactiveContext::recordOnly($this->record));
+        }
+
+        return $this->asyncSelectNamed($this->answerableSelectsIn([$this]), $name);
     }
 
     /** Whether a click navigates, as v5's getUrl() answers. */

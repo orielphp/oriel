@@ -2302,7 +2302,7 @@ final class Table extends Component implements DefersLoading
      */
     private function actionSchemaSelects(): array
     {
-        return $this->selectFieldsIn(self::visibleActions([...$this->recordActions, ...$this->toolbarActions]));
+        return $this->selectFieldsIn(self::visibleActions([...$this->recordActions, ...$this->toolbarActions, ...$this->headerActions, ...$this->pageHeaderActions]));
     }
 
     /**
@@ -2410,7 +2410,7 @@ final class Table extends Component implements DefersLoading
         }
 
         $withoutRowVisibility = array_filter(
-            self::visibleActions([...$this->recordActions, ...$this->toolbarActions]),
+            self::visibleActions([...$this->recordActions, ...$this->toolbarActions, ...$this->headerActions, ...$this->pageHeaderActions]),
             static fn (Component $action): bool => ! ($action instanceof Action && ($action->hasRecordVisibility() || $action->hiddenWithItsGroup())),
         );
 

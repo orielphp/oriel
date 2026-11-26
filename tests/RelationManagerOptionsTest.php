@@ -193,6 +193,35 @@ class RmoChoresRelationManager extends RelationManager
     }
 }
 
+/** A header action's modal of its own, as v5's headerActions() draw one (ADR-0160). */
+class RmoDutiesRelationManager extends RelationManager
+{
+    protected static string $relationship = 'chores';
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    protected static ?string $storeRequest = RmoTaskRequest::class;
+
+    protected static ?string $updateRequest = RmoTaskRequest::class;
+
+    public static function getSlug(): string
+    {
+        return 'duties';
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('title')])->headerActions([
+            Action::make('Plan')->action('/rmo/plan')->schema([
+                Select::make('stage')->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'Stage '.$search]),
+            ]),
+            Action::make('Hidden plan')->action('/rmo/hidden-plan')->hidden()->schema([
+                Select::make('hidden_stage')->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'SECRET']),
+            ]),
+        ]);
+    }
+}
+
 class RmoErrandsRelationManager extends RelationManager
 {
     protected static string $relationship = 'errands';
@@ -250,6 +279,7 @@ beforeEach(function (): void {
     RmoProjectResource::routes();
     RmoTasksRelationManager::routes(RmoProjectResource::class);
     RmoChoresRelationManager::routes(RmoProjectResource::class);
+    RmoDutiesRelationManager::routes(RmoProjectResource::class);
 });
 
 it('points a manager form\'s async selects at the manager\'s own options route on the parent, including modals declared outside table()', function (): void {
@@ -349,4 +379,16 @@ it('points the table at its options route when its routes exist without routes()
     $fields = array_column(RmoErrandsRelationManager::getTable(RmoProject::findOrFail(1))->toNode()['props']['toolbarActions'][0]['children'], 'props');
 
     expect(array_column($fields, 'optionsUrl', 'name'))->toBe(['owner' => '/rmo-projects/1/errands/options/owner']);
+});
+
+it('points a header action modal\'s own async select at the manager\'s options route and answers it, a hidden one 404ing (ADR-0160)', function (): void {
+    $header = RmoDutiesRelationManager::getTable(RmoProject::findOrFail(1))->toNode()['props']['headerActions'][0];
+
+    expect($header['children'][0]['props']['optionsUrl'])->toBe('/rmo-projects/1/duties/options/stage');
+
+    $this->getJson('/rmo-projects/1/duties/options/stage?search=a')
+        ->assertOk()
+        ->assertExactJson([['value' => 's', 'label' => 'Stage a']]);
+
+    $this->getJson('/rmo-projects/1/duties/options/hidden_stage?search=a')->assertNotFound();
 });

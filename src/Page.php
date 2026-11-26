@@ -842,7 +842,7 @@ abstract class Page
      * it, as the resource options route answers only for a select the page would draw.
      *
      * @param  array<Component>  $components
-     * @return list<Form|Table>
+     * @return list<Form|Table|Action>
      */
     private static function optionSources(array $components): array
     {
@@ -861,6 +861,14 @@ abstract class Page
 
             if ($component instanceof Table) {
                 $sources = [...$sources, $component, ...self::optionSources($component->contentRegionComponents())];
+
+                continue;
+            }
+
+            // An action outside a form or a table, a page header's, answers for its modal's selects,
+            // nested actions' included.
+            if ($component instanceof Action) {
+                $sources = [...$sources, $component, ...array_filter(self::optionSources($component->actionSearchChildren()), static fn (Form|Table|Action $source): bool => ! $source instanceof Action)];
 
                 continue;
             }
@@ -901,6 +909,7 @@ abstract class Page
             $pairs = match (true) {
                 is_string($action) => $source instanceof Table ? $source->searchRowOptions($action, is_string($row) ? $row : null, $field, $search) : null,
                 $source instanceof Form => self::searchForm($source, $field, $search),
+                $source instanceof Action => $source->findAsyncSelect($field)?->searchResults($search),
                 default => self::searchTable($source, $field, $search),
             };
 

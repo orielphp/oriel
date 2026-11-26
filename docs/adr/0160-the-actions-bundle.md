@@ -56,3 +56,13 @@ The Filament demo's Shop pages use a set of small action capabilities Oriel lack
 **Divergences.** No fallback to the form drawn disabled when no infolist is declared: `viewAction()` refuses an empty `infolist()`, and `ViewAction::schema()` takes entries. A hand built action and an `ImportAction` in a read only manager's header are not hidden on a view page, where v5 denies them by class. The parity row is `partial` on these.
 
 **Tests.** Red first: `tests/ViewActionTest.php` (both failed before the class existed, then the root mount refusal failed them until the exemption), `RelationManagerReadOnlyTest` "hides the write factories table() declares when drawn read only" (failed with the source change stashed).
+
+## Member 6: options routes for header action modals
+
+**Where v5 does the work.** Every action modal is a Livewire schema, so a searchable select in any action's modal (a table's header action or a page's header action) searches through the component's own `getSearchResultsUsing()` round trip; nothing is scoped to row or toolbar actions.
+
+**Decision.** A table's options route now answers the async selects of its header actions' modals, beside its row and toolbar actions' (`actionSchemaSelects()` and `findAsyncSelect()`), and of a list page's header actions handed to it (member 4); so a relation manager's header action with a select of its own searches through the manager's options route. On a page registered through `Page::route()`, an action outside any form or table (a page header action, or an action in the page's content) is an options source of its own: `Action::prepareAsyncOptionUrls()` points its modal's async selects at the page's options endpoint, and `Action::findAsyncSelect()` answers them against the action's record, refusing a hidden or disabled action or field. A nested action's selects are answered by the outer action.
+
+**Divergences.** A header action on a resource's own pages (list, create, edit, view) still gets no options url: the resource's options route is static and cannot tell which page's header asked, so such a select needs its own `optionsUrl()`, as before. Listed as a gap.
+
+**Tests.** Red first: `RelationManagerOptionsTest` "points a header action modal's own async select" and `tests/PageHeaderActionOptionsTest.php`, both failing with the refusal of a `getSearchResultsUsing()` with no options route.
