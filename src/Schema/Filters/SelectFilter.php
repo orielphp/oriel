@@ -25,6 +25,9 @@ final class SelectFilter extends BaseFilter
     /** @var array<array-key, string> */
     private array $options = [];
 
+    /** @var class-string<UnitEnum>|null */
+    private ?string $enum = null;
+
     private string|Closure|null $attribute = null;
 
     private bool|Closure $multiple = false;
@@ -69,7 +72,11 @@ final class SelectFilter extends BaseFilter
      */
     public function options(array|string $options): self
     {
-        $this->options = is_string($options) ? OptionList::enumLabels($options) : $options;
+        if (is_string($options)) {
+            $this->enum = $options;
+        } else {
+            $this->options = $options;
+        }
 
         return $this;
     }
@@ -336,7 +343,7 @@ final class SelectFilter extends BaseFilter
     protected function defaultIndicators(mixed $applied, array $state): array
     {
         $values = array_map(static fn (mixed $member): string => is_scalar($member) ? (string) $member : '', is_array($applied) ? $applied : [$applied]);
-        $known = $this->options;
+        $known = $this->declaredOptions();
 
         foreach ($this->selectedOptions($applied) as $pair) {
             $known[$pair['value']] ??= $pair['label'];
@@ -435,7 +442,7 @@ final class SelectFilter extends BaseFilter
 
     public function hasDeclaredOptions(): bool
     {
-        return $this->options !== [];
+        return $this->enum !== null || $this->options !== [];
     }
 
     /**
@@ -444,13 +451,23 @@ final class SelectFilter extends BaseFilter
      */
     public function hasOption(string $value): bool
     {
-        return array_key_exists($value, $this->options);
+        return array_key_exists($value, $this->declaredOptions());
     }
 
     /** @return list<string> */
     public function optionValues(): array
     {
-        return array_map(static fn (int|string $value): string => (string) $value, array_keys($this->options));
+        return array_map(static fn (int|string $value): string => (string) $value, array_keys($this->declaredOptions()));
+    }
+
+    /**
+     * The declared options, an enum listed when the filter serializes or applies.
+     *
+     * @return array<array-key, string>
+     */
+    private function declaredOptions(): array
+    {
+        return $this->enum === null ? $this->options : OptionList::enumLabels($this->enum);
     }
 
     /**
@@ -722,7 +739,7 @@ final class SelectFilter extends BaseFilter
 
         $options = [];
 
-        foreach ($this->options as $value => $label) {
+        foreach ($this->declaredOptions() as $value => $label) {
             $options[] = ['value' => (string) $value, 'label' => $label];
         }
 

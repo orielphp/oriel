@@ -187,10 +187,10 @@ it('keeps an int-backed value an integer on the wire', function (): void {
     ]);
 });
 
-it('refuses a string that is not an enum class where it is written', function (Field $field): void {
-    expect(fn () => $field->options('App\\Missing'))->toThrow(InvalidArgumentException::class, '"App\\Missing" is not an enum')
-        ->and(fn () => SelectFilter::make('status')->options('App\\Missing'))->toThrow(InvalidArgumentException::class, 'is not an enum')
-        ->and(fn () => SelectColumn::make('status')->options('App\\Missing'))->toThrow(InvalidArgumentException::class, 'is not an enum');
+it('refuses a string that is not an enum class when it serializes', function (Field $field): void {
+    expect(fn () => $field->options('App\\Missing')->toNode())->toThrow(InvalidArgumentException::class, '"App\\Missing" is not an enum')
+        ->and(fn () => SelectFilter::make('status')->options('App\\Missing')->toArray())->toThrow(InvalidArgumentException::class, 'is not an enum')
+        ->and(fn () => SelectColumn::make('status')->options('App\\Missing')->toArray())->toThrow(InvalidArgumentException::class, 'is not an enum');
 })->with('enum option fields');
 
 it('takes the options from enum() alone, and lets declared options win over it', function (): void {

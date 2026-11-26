@@ -64,8 +64,8 @@ final class SelectColumn extends Column implements Editable
 
     private const int DEFAULT_OPTIONS_LIMIT = 50;
 
-    /** @var array<array-key, mixed>|Closure */
-    private array|Closure $options = [];
+    /** @var array<array-key, mixed>|class-string<UnitEnum>|Closure */
+    private array|string|Closure $options = [];
 
     private string|Closure|null $optionsUrl = null;
 
@@ -135,7 +135,7 @@ final class SelectColumn extends Column implements Editable
      */
     public function options(array|string|Closure $options): static
     {
-        $this->options = is_string($options) ? OptionList::enumLabels($options) : $options;
+        $this->options = $options;
 
         return $this;
     }
@@ -874,6 +874,7 @@ final class SelectColumn extends Column implements Editable
                 'record' => $record,
                 $this->selfInjectionName() => $this,
             ]),
+            is_string($this->options) => OptionList::enumLabels($this->options),
             default => $this->options,
         };
 

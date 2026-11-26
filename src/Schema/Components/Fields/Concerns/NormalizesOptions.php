@@ -49,7 +49,6 @@ trait NormalizesOptions
      */
     public function enum(string $enum): static
     {
-        OptionList::enumLabels($enum);
         $this->enum = $enum;
 
         return $this->hasProp('options') ? $this : $this->prop('options', $enum);
