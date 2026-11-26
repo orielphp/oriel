@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 270 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 271 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_270 rows: 181 full, 7 partial, 1 missing, 23 rejected, 32 settled, 26 oriel-only._
+_271 rows: 182 full, 7 partial, 1 missing, 23 rejected, 32 settled, 26 oriel-only._
 
 ## How to read the numbers
 
@@ -48,9 +48,9 @@ _33 rows: 22 full, 1 partial, 0 missing, 3 rejected, 2 settled, 5 oriel-only._
 
 ## Tables: actions and selection
 
-_20 rows: 17 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
+_21 rows: 18 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
-**Whole.** Row, bulk and header actions, selection with per row predicates, limits and select all matching, bulk form modals and prefill carrying the selection, submenus, and record action placement. Selection reconciliation after a bulk action goes past v5 rather than matching it.
+**Whole.** Row, bulk and header actions, a row click firing a row action, selection with per row predicates, limits and select all matching, bulk form modals and prefill carrying the selection, submenus, and record action placement. Selection reconciliation after a bulk action goes past v5 rather than matching it.
 
 **Gap.** None on the rows.
 

@@ -439,6 +439,12 @@ class Action extends Component
         return $this->isMarkedPerRow() && $this->record === null && $url instanceof Closure && self::asksForRecord($url);
     }
 
+    /** Whether a click navigates, as v5's getUrl() answers. */
+    public function hasUrl(): bool
+    {
+        return $this->hasProp('url');
+    }
+
     /** @internal */
     public function urlForRecord(mixed $record): string
     {

@@ -40,6 +40,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilters;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasHeader;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQueryStringIdentifier;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordAction;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordClasses;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordKey;
@@ -121,6 +122,7 @@ final class Table extends Component implements DefersLoading
     use HasHeader;
     use HasQuery;
     use HasQueryStringIdentifier;
+    use HasRecordAction;
     use HasRecordActions;
     use HasRecordClasses;
     use HasRecordKey;
@@ -140,7 +142,7 @@ final class Table extends Component implements DefersLoading
      *
      * @var list<string>
      */
-    public const array RESERVED_ROW_KEYS = ['_key', '_url', '_selectable', '_class', '_hiddenActions', '_actionUrls', '_actionProps', '_label'];
+    public const array RESERVED_ROW_KEYS = ['_key', '_url', '_selectable', '_class', '_hiddenActions', '_actionUrls', '_actionProps', '_recordAction', '_label'];
 
     /** See resolvePage(). */
     private const int MAX_PAGE = 1_000_000_000;
@@ -1427,7 +1429,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($column->cellState($record, fn (): mixed => $this->resolveArrayState($record, $key)), $record);
         }
 
-        return $this->withActionProps($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record), $record, $rowKey), $record);
+        return $this->withRecordAction($this->withActionProps($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record), $record, $rowKey), $record), $record);
     }
 
     /**
@@ -2200,7 +2202,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($column->cellState($model, fn (): mixed => $this->resolveRecordState($model, $key)), $model);
         }
 
-        return $this->withRecordLabel($this->withActionProps($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model, $rowKey), $model), $model);
+        return $this->withRecordLabel($this->withRecordAction($this->withActionProps($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model, $rowKey), $model), $model), $model);
     }
 
     /**

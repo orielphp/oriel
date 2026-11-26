@@ -293,10 +293,10 @@ it('lets a sortable() closure condition ride with sortUsing, and replaces it wit
 
 it('refuses a column keyed by a name the serialized row carries for itself', function (string $key): void {
     expect(fn () => TextColumn::make($key))
-        ->toThrow(InvalidArgumentException::class, sprintf('The column key "%s" is one of the names a table row carries for itself (_key, _url, _selectable, _class, _hiddenActions, _actionUrls, _actionProps, _label)', $key))
+        ->toThrow(InvalidArgumentException::class, sprintf('The column key "%s" is one of the names a table row carries for itself (_key, _url, _selectable, _class, _hiddenActions, _actionUrls, _actionProps, _recordAction, _label)', $key))
         ->and(fn () => ToggleColumn::make($key))->toThrow(InvalidArgumentException::class, $key)
         ->and(fn () => ImageColumn::make($key))->toThrow(InvalidArgumentException::class, $key);
-})->with(['_key', '_url', '_selectable', '_class', '_hiddenActions', '_actionUrls', '_actionProps', '_label']);
+})->with(['_key', '_url', '_selectable', '_class', '_hiddenActions', '_actionUrls', '_actionProps', '_recordAction', '_label']);
 
 it('keeps the refused names equal to the keys a row actually carries', function (): void {
     $table = Table::make('rows')

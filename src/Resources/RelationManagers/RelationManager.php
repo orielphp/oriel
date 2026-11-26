@@ -558,7 +558,7 @@ abstract class RelationManager
             $table->emptyStateHeading(static::chrome('resources.empty_noun', ['plural' => static::getPluralModelLabel()]));
         }
 
-        $table = static::forOwner($parent)->table($table);
+        $table = static::forOwner($parent)->table($table)->defaultRecordAction();
 
         if ($readOnly || static::isReadOnly()) {
             $table->withoutReorder();

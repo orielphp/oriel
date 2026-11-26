@@ -41,8 +41,8 @@ class ListRecords extends Page
         $table = $resource::getTable();
 
         // View before edit, as in v5, each only for a reader that page would let in. An explicit
-        // recordUrl() always wins over this default.
-        $table->defaultRecordUrl(static fn (Model $record): ?string => $resource::getRecordPageUrl($record));
+        // recordUrl() always wins over this default, and a url wins over the default record action.
+        $table->defaultRecordUrl(static fn (Model $record): ?string => $resource::getRecordPageUrl($record))->defaultRecordAction();
 
         return $this->withHeader([$table]);
     }

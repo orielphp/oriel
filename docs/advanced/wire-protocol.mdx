@@ -57,9 +57,9 @@ A renderer ignores what it does not recognise, and for a few names that silence 
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 49 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 50 names.
 
-Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the eight table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps` and `_label`), since the cell would overwrite the row's own value.
+Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the nine table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`), since the cell would overwrite the row's own value.
 
 | Name | Where it travels | Meaning |
 | --- | --- | --- |
@@ -77,6 +77,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `_hiddenActions` | table row | The row actions the server hides for this record. |
 | `_actionUrls` | table row | The urls of the row actions whose `url()` closure reads the record, resolved for this record, by action key. |
 | `_actionProps` | table row | The label, icon, tooltip, color and disabled flag of the row actions whose closures read the record, resolved for this record, by action key. |
+| `_recordAction` | table row | The key of the row action a click on the row fires, from `recordAction()`. |
 | `_label` | table row | The row's record label, when `recordLabelUsing()` is set. |
 | `envelope` | page prop | The built envelope. |
 | `title` | page prop | The page title. |
@@ -124,6 +125,12 @@ The renderer sends a request to a URL on another origin (an options URL, an uplo
 ## Changelog
 
 Newest first.
+
+### The record action (protocol 1, additive)
+
+A table row may carry `_recordAction`, the key of one of the table's row actions (at any depth of a group): a click on the row fires that action, as a click on its own button would, and the cell that would hold the record link draws a button that fires it, for the keyboard. It is sent only on a row with no `_url`, whose action is drawn and enabled there. One reserved name is added.
+
+Migration: none. An older renderer leaves the row unclickable, and the action stays reachable from its own button.
 
 ### Per-row action chrome (protocol 1, additive)
 

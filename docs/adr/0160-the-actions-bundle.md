@@ -16,3 +16,13 @@ The Filament demo's Shop pages use a set of small action capabilities Oriel lack
 **Divergences.** None in behaviour. The wire sends a per-row map instead of v5's per-row clone.
 
 **Tests.** Red first: `tests/TableRowActionRecordChromeTest.php` (5 of 6 failed before the change: a `TypeError` from the record closure, and no refusal of an unkeyed per-row label; the mount refusal test failed until the page asked `isDisabled()`). Two earlier tests that pinned the old refusal (`ApiReviewActionsTest`, `ApiReviewRoundThreeActionTriggerTest`, "keeps refusing a chrome closure that asks a row action for its record") now assert the per-row answer. Renderer: `tests/table-action-props.test.ts` (both failed before the change).
+
+## Member 2: the record action
+
+**Where v5 does the work.** `recordAction(string|Closure|null)` (`tables/src/Table/Concerns/HasRecordAction.php`) is evaluated per record with the record injected; the table draws each cell as a link when `getRecordUrl()` resolves, else as a `wire:click` button mounting the named action when `getRecordAction()` does (`tables/resources/views/index.blade.php:1301-1320`, v5.9.0), so a url wins. `ListRecords` and the relationship table (`InteractsWithRelationshipTable`) default it to the first of the `view` and `edit` actions not hidden for the record and with no url.
+
+**Decision.** `Table::recordAction(string|Closure|null)` names a row action by its key; the table resolves it per row onto the reserved `_recordAction`, only on a row with no `_url` whose named action is drawn (visible, its groups visible) and enabled for the record. A key no row action carries is refused at serialization. `Table::defaultRecordAction()` applies v5's default unless `recordAction()` was called; the list page and every relation manager apply it. The renderer draws the cell that would hold the record link (the same eligible column) as a real button firing the action through `OrielAction`, named by the action's label, and a click elsewhere in the row clicks that button, so pointer and keyboard take one path; the row gets the record url's pointer cursor and hover. `Action::hasUrl()` answers whether a click navigates.
+
+**Divergences.** No action class name and no Livewire method name: the string is a row action's key. A row whose columns hold no eligible cell draws no button, so its row click does nothing, where v5 makes every cell clickable; the record url's anchor has the same placement rule.
+
+**Tests.** Red first: `tests/TableRecordActionTest.php` (an undefined method before the change), renderer `tests/table-record-action.test.ts` (both failed with the source change stashed).

@@ -202,6 +202,36 @@ The link goes on the first column that can hold one. A column is skipped when it
 
 Row actions and a record url coexist. Clicking an action button, including opening a menu, fires the action and never navigates the row. The same holds for an editable cell.
 
+## Opening a row action from the row
+
+`recordAction()` makes a click anywhere in the row fire one of its row actions, named by its key, as clicking that action's own button would. It suits a table whose records open in a modal rather than on a page of their own. A closure receives the record and returns a key, or `null` to leave that row unclickable.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('comments')
+    ->columns([
+        TextColumn::make('title'),
+    ])
+    ->recordAction('view')
+    ->recordActions([
+        Action::make('View')
+            ->key('view')
+            ->schema([
+                TextInput::make('title'),
+            ])
+            ->action('/comments/{key}'),
+    ])
+    ->records([
+        ['_key' => '1', 'title' => 'First comment'],
+    ])
+```
+
+The cell that would hold the record link draws a button that fires the action, so the row is reachable by keyboard. A row the action is hidden or disabled on is not clickable, and when `recordUrl()` also resolves for a row, the url wins, as in Filament. A resource's list page and every relation manager default the record action to the first of the `view` and `edit` row actions that opens no url; `recordAction(null)` turns that off.
+
 ## Styling every row action the same way
 
 `modifyUngroupedRecordActionsUsing()` runs a closure over each row action as it is declared, so a house style lands in one place.
