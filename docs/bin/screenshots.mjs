@@ -3,19 +3,24 @@
 //
 //   node docs/bin/screenshots.mjs                 every shot
 //   node docs/bin/screenshots.mjs forms/text-input   only shots whose file starts with this
+//   --seed                build the temporary database with migrate:fresh --seed instead of copying
+//   --shots <module> --out <dir>   take the shots the module exports by default, written under dir
+//
+// A shot with no target is a whole page shot at its own viewport (default 1280 by 900).
 //
 // The playground is served by `artisan serve` against a throwaway copy of its sqlite database, so
 // sessions, cache and any request a shot makes land in the copy. The real database's hash is read
 // before and after, and the run fails if it changed. Uses the playground's own Playwright and its
 // built assets (run `npm run build` there first if the renderer changed).
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const docs = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const playground = resolve(process.env.ORIEL_PLAYGROUND ?? join(docs, '../../oriel-playground'));
@@ -2115,14 +2120,20 @@ async function waitForServer(server) {
 }
 
 async function main() {
-    const only = process.argv[2] ?? '';
-    const selected = shots.filter((shot) => shot.file.startsWith(only));
+    const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { seed: { type: 'boolean' }, shots: { type: 'string' }, out: { type: 'string' } } });
+
+    if (options.shots && !options.out) {
+        throw new Error('--shots needs --out, so its images stay out of docs/images');
+    }
+
+    const only = positionals[0] ?? '';
+    const list = options.shots ? (await import(pathToFileURL(resolve(options.shots)))).default : shots;
+    const images = options.out ? resolve(options.out) : join(docs, 'images');
+    const selected = list.filter((shot) => shot.file.startsWith(only));
     const database = join(playground, 'database/database.sqlite');
     const before = sha256(database);
     const scratch = mkdtempSync(join(tmpdir(), 'oriel-shots-'));
     const copy = join(scratch, 'database.sqlite');
-
-    copyFileSync(database, copy);
 
     // Every PHP process artisan serve starts loads this prepend, which pins Carbon's clock.
     const prepend = join(scratch, 'freeze-clock.php');
@@ -2131,6 +2142,18 @@ async function main() {
     writeFileSync(prepend, `<?php\nrequire ${JSON.stringify(join(playground, 'vendor/autoload.php'))};\nCarbon\\Carbon::setTestNow('${frozenServerTime}');\nCarbon\\CarbonImmutable::setTestNow('${frozenServerTime}');\n`);
     mkdirSync(iniDirectory);
     writeFileSync(join(iniDirectory, 'freeze-clock.ini'), `auto_prepend_file=${prepend}\n`);
+
+    if (options.seed) {
+        // Seeded files (product images) land in a scratch storage directory, not the playground's.
+        writeFileSync(copy, '');
+        execFileSync(php, ['artisan', 'migrate:fresh', '--seed', '--force'], {
+            cwd: playground,
+            env: { ...process.env, DB_DATABASE: copy, PHP_INI_SCAN_DIR: `:${iniDirectory}`, LARAVEL_STORAGE_PATH: join(scratch, 'storage') },
+            stdio: ['ignore', 'ignore', 'inherit'],
+        });
+    } else {
+        copyFileSync(database, copy);
+    }
 
     // --no-reload keeps DB_DATABASE: the reloading server rebuilds the environment from .env.
     const server = spawn(php, ['artisan', 'serve', '--no-reload', '--host=127.0.0.1', `--port=${port}`], {
@@ -2169,6 +2192,13 @@ async function main() {
 
         for (const shot of selected) for (const { theme, context } of themes) {
             const page = await context.newPage();
+            const output = join(images, `${shot.file}${theme === 'dark' ? '-dark' : ''}.png`);
+
+            mkdirSync(dirname(output), { recursive: true });
+
+            if (shot.viewport) {
+                await page.setViewportSize(shot.viewport);
+            }
 
             // beforeGoto: set up request routing before the page loads, such as holding a request
             // to capture the state the page shows while it waits.
@@ -2180,6 +2210,16 @@ async function main() {
             await page.addStyleTag({
                 content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; caret-color: transparent !important; }',
             });
+
+            if (!shot.target) {
+                await shot.steps?.(page);
+                await page.evaluate(() => document.fonts.ready);
+                await page.waitForLoadState('networkidle');
+                await page.screenshot({ path: output, fullPage: true, animations: 'disabled', caret: 'hide' });
+                console.log(`${output.slice(images.length + 1)}  ${sha256(output).slice(0, 12)}`);
+                await page.close();
+                continue;
+            }
 
             // Targets are pinned and the first scrolled into place before the steps run, so a popover a
             // step opens is positioned against where its anchor finally sits.
@@ -2266,10 +2306,6 @@ async function main() {
                 height: Math.max(...boxes.map((b) => b.y + b.height)) - top,
             };
 
-            const output = join(docs, 'images', `${shot.file}${theme === 'dark' ? '-dark' : ''}.png`);
-
-            mkdirSync(dirname(output), { recursive: true });
-
             const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
 
             await page.screenshot({
@@ -2285,7 +2321,7 @@ async function main() {
                 },
             });
 
-            console.log(`${output.slice(join(docs, 'images').length + 1)}  ${sha256(output).slice(0, 12)}`);
+            console.log(`${output.slice(images.length + 1)}  ${sha256(output).slice(0, 12)}`);
 
             await page.close();
         }
