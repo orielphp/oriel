@@ -118,3 +118,14 @@ it('takes live() under v5\'s signature, refusing the onBlur and debounce a form 
         ->and(Envelope::make(Form::make('/save')->live(condition: false))->toArray()['schema']['props'])->not->toHaveKey('live')
         ->and(Envelope::make($get()->live())->toArray()['schema']['props'])->toHaveKey('live', true);
 });
+
+it('keeps a filter the reader cleared, which the form sends as an empty value since a query string cannot carry an empty list', function (): void {
+    dashVisit($this, '/dash?filters[statuses][]=paid');
+
+    $cleared = dashVisit($this, '/dash?filters[statuses]=');
+
+    expect($cleared['read'])->toBe(['statuses' => null])
+        ->and($cleared['form']['children'][1]['props'])->not->toHaveKey('default')
+        // Kept for the next visit whose URL carries none, as v5's updatedFilters() keeps it.
+        ->and(dashVisit($this, '/dash')['read'])->toBe(['statuses' => null]);
+});
