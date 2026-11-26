@@ -644,7 +644,7 @@ abstract class RelationManager
             $table->withoutReorder();
         }
 
-        // A table() that declared its own deferral, either way, keeps it.
+        // A table() that declared its own deferral keeps it, a closure answering false included; a bare deferLoading(false) reads as no declaration, so lazy loading wins there.
         if (static::isLazyLoaded() && ! $table->declaresLoadingDeferral()) {
             $table->deferLoading();
         }

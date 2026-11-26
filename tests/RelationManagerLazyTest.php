@@ -106,3 +106,16 @@ it('paints an eager manager\'s rows at once, Oriel\'s default', function (): voi
     expect(array_column(lzTable(LzEagerTasksRelationManager::class, inertiaRequest('/'))['rows'], 'title'))->toBe(['Ours'])
         ->and(LzEagerTasksRelationManager::isLazyLoaded())->toBeFalse();
 });
+
+class LzClosureTasksRelationManager extends LzTasksRelationManager
+{
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->deferLoading(fn (): bool => false);
+    }
+}
+
+it('keeps a deferral the manager\'s table() declared by closure over its lazy loading', function (): void {
+    expect(array_column(lzTable(LzClosureTasksRelationManager::class, inertiaRequest('/'))['rows'], 'title'))->toBe(['Ours'])
+        ->and(LzClosureTasksRelationManager::isLazyLoaded())->toBeTrue();
+});
