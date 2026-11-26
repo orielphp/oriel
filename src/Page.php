@@ -274,9 +274,7 @@ abstract class Page
 
         $this->authorizeAccess();
 
-        if (method_exists($this, 'mountHasFilters')) {
-            $this->mountHasFilters();
-        }
+        $this->mountFilters();
 
         $component = config('oriel.inertia.page_component', 'OrielPage');
 
@@ -386,6 +384,10 @@ abstract class Page
 
         $this->assertPrecognitionIsHandled($envelope['schema']);
         self::assertTabKeysDoNotCollide($envelope['schema']);
+
+        if (method_exists($this, 'updatedFilters')) {
+            $this->updatedFilters();
+        }
 
         return $envelope;
     }
@@ -769,6 +771,7 @@ abstract class Page
         $this->requestInstance = $request;
 
         $this->authorizeAccess();
+        $this->mountFilters();
 
         $id = $request->route(self::COLUMNS_TABLE);
         $region = $request->route(self::COLUMNS_REGION);
@@ -897,6 +900,7 @@ abstract class Page
         abort_unless(static::canAccess(), 403);
 
         $this->requestInstance = $request;
+        $this->mountFilters();
 
         $field = $request->route(self::OPTIONS_FIELD);
         $region = $request->route(self::OPTIONS_REGION);
@@ -2167,6 +2171,14 @@ abstract class Page
     protected function extraProps(): array
     {
         return [];
+    }
+
+    /** A dashboard's `$filters` (`HasFilters`), set before anything builds on every route that builds the page's content. */
+    private function mountFilters(): void
+    {
+        if (method_exists($this, 'mountHasFilters')) {
+            $this->mountHasFilters();
+        }
     }
 
     /** For a page's own route method, so what it asks of the page can read the request. */

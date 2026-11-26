@@ -15,6 +15,8 @@ The Filament demo's Shop dashboard filters every widget from one live form, and 
 
 **Divergences.** No dashboard class places the form: the page puts `getFiltersForm()` in its `content()`, and the schema's default columns are not applied (the demo wraps its fields in a Section with its own). Page code reads `$this->filters`, since a widget is a node the page builds, not a component with `$pageFilters`. When the session supplies the filters, the URL is not rewritten to show them, where Livewire's `#[Url]` would. The filters are not narrowed to the form's fields, as in v5. `HasFiltersAction` and `FilterAction` are not built: a header action's modal form posts to its action route, and a GET modal visit is a seam of its own (not started).
 
+**Amendment (2026-11-26, verification).** Two defects found and fixed. A value a field refuses (`filters[statuses]=paid` for a multiple select) was refused with a 422 only after `mountHasFilters()` had stored it, so every later visit without filters read it back and was refused again: the session now keeps the filters from `updatedFilters()` (v5's name), which `Page` asks once the envelope has built, so a refused value is never kept. The options route and the tab badges route build the page's content without `__invoke()`, so they read `$filters` as null: both now mount the filters too. A partial reload that builds only a region does not store the filters (the visit that drew the page did).
+
 **Tests.** `tests/DashboardFiltersTest.php` (the traits did not exist before the change), renderer `tests/live-get-form.test.ts` (the live test failed with the source change stashed; the second test is the positive control).
 
 ## Member 2: chart legend, outlines and empty labels

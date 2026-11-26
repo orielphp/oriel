@@ -7,23 +7,22 @@ namespace Oriel\Oriel\Pages\Dashboard\Concerns;
 /**
  * v5's dashboard filters (`Filament\Pages\Dashboard\Concerns\HasFilters`): the page's `$filters`,
  * read from `filters[...]` in the URL and, when the URL carries none, from the session, where every
- * request that reads them keeps them. Page code reads `$this->filters`, as v5's page does (ADR-0161).
+ * page visit that builds with them keeps them. Page code reads `$this->filters`, as v5's page does (ADR-0161).
  */
 trait HasFilters /** @phpstan-ignore trait.unused */
 {
     /** @var array<string, mixed>|null */
     public ?array $filters = null;
 
-    /** Asked by `Page::__invoke()` before anything builds, as Livewire mounts a trait. */
+    /** Asked by `Page` before anything builds, on every route that builds content, as Livewire mounts a trait. */
     public function mountHasFilters(): void
     {
         $filters = $this->request()->query('filters');
         $this->filters = is_array($filters) && $filters !== [] ? $filters : null;
 
-        $persists = $this->persistsFiltersInSession();
         $key = $this->getFiltersSessionKey();
 
-        if ($this->filters === null && $persists && session()->has($key)) {
+        if ($this->filters === null && $this->persistsFiltersInSession() && session()->has($key)) {
             $stored = session()->get($key);
             $this->filters = is_array($stored) ? $stored : null;
         }
@@ -31,9 +30,16 @@ trait HasFilters /** @phpstan-ignore trait.unused */
         if ($this->filters !== null) {
             $this->normalizeFilterValuesFromQueryString($this->filters);
         }
+    }
 
-        if ($persists) {
-            session()->put($key, $this->filters);
+    /**
+     * v5's hook for a change to the filters, asked by `Page` once the page's envelope has built: a
+     * value a field refuses (a 422) is never kept, so it cannot come back on every later visit.
+     */
+    public function updatedFilters(): void
+    {
+        if ($this->persistsFiltersInSession()) {
+            session()->put($this->getFiltersSessionKey(), $this->filters);
         }
     }
 

@@ -26,6 +26,7 @@ class DashFiltersPage extends Page
         return $form->schema([
             DatePicker::make('startDate')->label('Start date'),
             Select::make('statuses')->label('Status')->options(['new' => 'New', 'paid' => 'Paid'])->multiple(),
+            Select::make('tag')->label('Tag')->searchable()->getSearchResultsUsing(fn (): array => ['read' => json_encode($this->filters, JSON_THROW_ON_ERROR)]),
         ]);
     }
 
@@ -93,3 +94,17 @@ it('refuses live() and statePath() on a form that is not a GET form', function (
 
     expect(fn () => Envelope::make($form)->toArray())->toThrow(LogicException::class, 'only with method(\'get\')');
 })->with(['live', 'statePath']);
+
+it('refuses a filter value its field cannot hold, and keeps the session\'s filters rather than that value', function (): void {
+    dashVisit($this, '/dash?filters[statuses][]=paid');
+
+    $this->get('/dash?filters[statuses]=paid', DASH_INERTIA)->assertSessionHasErrors('statuses');
+
+    expect(dashVisit($this, '/dash')['read'])->toBe(['statuses' => ['paid']]);
+});
+
+it('reads the filters on the page\'s options route, as on its visit', function (): void {
+    dashVisit($this, '/dash?filters[startDate]=2026-04-04');
+
+    expect($this->getJson('/dash/'.Page::OPTIONS_SEGMENT.'/tag?search=r')->assertOk()->json('0.label'))->toBe('{"startDate":"2026-04-04"}');
+});
