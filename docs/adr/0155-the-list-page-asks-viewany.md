@@ -222,7 +222,7 @@ Two findings, one fixed and one recorded.
 - A form select's options GET and its create option POST did not ask the page's ability. In v5 a select's search and its create option action are later requests to the page component, so `hydrate()` asks `create` or `update` first; here a reader the create page refuses could still search its form's options and create a related option through it. `Resource::searchOptions()` now asks `authorizeMutation('create')`, or `authorizeMutation('update', $record)` with a record, when the field is a form select (a table select or filter keeps `viewAny` alone, as the list page does), and `CreateOptionController` asks the same after the record resolves. Red first in `tests/ResourcePageAbilityTest.php`, on the create form and the edit form, the search and the create option each.
 - A refused outer ancestor answers before an inner parent is looked up. v5's `resolveParentRecord()` resolves the whole chain, then the loop asks every ancestor (`Pages/Concerns/InteractsWithParentRecord.php:94-150`, `:78-89`), so `/projects/1/tasks/9/subtasks` with the project's `viewAny` refused is a 404 in v5 and a 403 here. Oriel keeps its order, which the parent boundary already had for `authorizeAsParent()`: a refused ancestor confirms nothing below it. Recorded as a divergence here and in the authorization parity row.
 
-The three open questions above stand.
+Of the three open questions above, the first two are closed and the third stands.
 
 ### Remaining differences from v5, collected (2026-11-25)
 

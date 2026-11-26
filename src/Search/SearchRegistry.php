@@ -63,8 +63,8 @@ final class SearchRegistry
     }
 
     /**
-     * Forgets the resolved list, read once per request in production, for tests and applications
-     * that rewrite the config at runtime.
+     * Forgets the resolved list, read once per process in production (once per worker under
+     * Octane), for tests and applications that rewrite the config at runtime.
      */
     public static function flush(): void
     {
