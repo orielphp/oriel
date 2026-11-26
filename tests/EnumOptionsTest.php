@@ -148,7 +148,7 @@ class EnoOrderResource extends Resource
         return $table->query(EnoOrder::query())->columns([
             TextColumn::make('status')->badge(),
             TextColumn::make('priority'),
-        ]);
+        ])->filters([SelectFilter::make('status')->options(EnoStatus::class)]);
     }
 }
 
@@ -391,5 +391,15 @@ describe('an enum-cast attribute through a Resource', function (): void {
 
         expect($row['status'])->toBe(['value' => 'Shipped', 'color' => 'success', 'icon' => 'check'])
             ->and($row['priority'])->toBe('High priority');
+    });
+
+    it('filters the list by a case through the enum SelectFilter', function (): void {
+        EnoOrder::create(['status' => EnoStatus::New, 'priority' => EnoPriority::Low]);
+        EnoOrder::create(['status' => EnoStatus::Shipped, 'priority' => EnoPriority::High]);
+
+        $table = $this->get('/eno-orders?filter[status][value]=shipped', ['X-Inertia' => 'true'])->assertOk()->json('props.envelope.schema.children.1.props');
+
+        expect($table['filters'][0]['options'][1])->toBe(['value' => 'shipped', 'label' => 'Shipped'])
+            ->and(array_column($table['rows'], 'status'))->toBe([['value' => 'Shipped', 'color' => 'success', 'icon' => 'check']]);
     });
 });
