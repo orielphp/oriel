@@ -16,3 +16,13 @@ The Filament demo's Shop dashboard filters every widget from one live form, and 
 **Divergences.** No dashboard class places the form: the page puts `getFiltersForm()` in its `content()`, and the schema's default columns are not applied (the demo wraps its fields in a Section with its own). Page code reads `$this->filters`, since a widget is a node the page builds, not a component with `$pageFilters`. When the session supplies the filters, the URL is not rewritten to show them, where Livewire's `#[Url]` would. The filters are not narrowed to the form's fields, as in v5. `HasFiltersAction` and `FilterAction` are not built: a header action's modal form posts to its action route, and a GET modal visit is a seam of its own (not started).
 
 **Tests.** `tests/DashboardFiltersTest.php` (the traits did not exist before the change), renderer `tests/live-get-form.test.ts` (the live test failed with the source change stashed; the second test is the positive control).
+
+## Member 2: chart legend, outlines and empty labels
+
+**Where v5 does the work (`packages/widgets/resources/js/components/chart.js`, v5.9.0 and `5.x`).** `Chart.defaults.plugins.legend.position = 'bottom'` and nothing hides it, so every chart, a single series and a pie or doughnut included, draws its legend below. `normalizeDatasets()` keeps a dataset's own `borderColor` (`??=`), giving a bar series without one its fill darkened; `applyChartColors()` outlines a pie, doughnut or polar area's arcs in the colour of the surface behind the chart. `ChartWidget::getData()` is handed to Chart.js as is, so an empty chart needs no labels.
+
+**Decision.** The renderer draws the legend below every chart. A series' own `borderColor` (fourth argument of `dataset()`) now wins; without it a series is outlined in its own `backgroundColor` when it has one, a slice chart in the card colour (`--card`), and otherwise in its fill, never in the primary colour around another fill. Core asks for `labels()` only when some series has values, so a bar chart whose every series is empty draws its empty state with no placeholder label.
+
+**Divergences.** A bar series' outline is its fill, not the fill darkened by 20 percent. ADR-0059's legend rule (drawn only beside a second series) and the renderer test that pinned the border colour as a mapped key are reversed here.
+
+**Tests.** Red first: core `WidgetNodesTest` "draws a bar chart whose every series is empty with no labels" (threw before the change), renderer `tests/chart-dataset-options.test.ts` "a dataset's outline" and "the legend" (6 failed before the change).

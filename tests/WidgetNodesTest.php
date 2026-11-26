@@ -159,6 +159,12 @@ it('refuses a dataset that does not line up with its own axis', function () {
         ->toThrow(InvalidArgumentException::class, '1 values against 2 labels');
 });
 
+it('draws a bar chart whose every series is empty with no labels, and still asks a filled one for labels (ADR-0161 member 2)', function () {
+    expect(Chart::make('Sold')->chartType('bar')->dataset('Revenue', [])->toNode()['props'])->not->toHaveKey('labels')
+        ->and(fn () => Chart::make('Sold')->chartType('bar')->dataset('Revenue', [4])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'declares no labels()');
+});
+
 it('refuses an unknown chart type', function () {
     expect(fn () => Chart::make('Projects')->chartType('sankey'))
         ->toThrow(InvalidArgumentException::class, 'Unknown chart type "sankey"');

@@ -288,20 +288,20 @@ final class Chart extends Component
 
         $plotsPoints = in_array($this->chartType, self::POINT_TYPES, true);
 
-        if (! $plotsPoints && $this->labels === []) {
-            throw new InvalidArgumentException(sprintf(
-                'The chart "%s" is a "%s" chart, which plots one value per label, but declares no labels().',
-                $this->headingForMessage(),
-                $this->chartType,
-            ));
-        }
-
         // A chart with nothing to plot at all is legal (draws the empty state); what
         // is still refused is a MIX, one series with points beside one without
         $empty = array_filter($this->datasets, static fn (array $dataset): bool => ! is_array($dataset['data']) || $dataset['data'] === []);
 
         if (count($empty) === count($this->datasets)) {
             return;
+        }
+
+        if (! $plotsPoints && $this->labels === []) {
+            throw new InvalidArgumentException(sprintf(
+                'The chart "%s" is a "%s" chart, which plots one value per label, but declares no labels().',
+                $this->headingForMessage(),
+                $this->chartType,
+            ));
         }
 
         foreach ($this->datasets as $dataset) {
