@@ -16,3 +16,13 @@ The demo's Shop and HR resources use relation manager capabilities Oriel refused
 **Divergences.** The ownership check is the framework's, after the write, where v5 relies on the intermediate key's Select; so a hand written `$storeRequest` without the relationship rule cannot move a record to another owner. Import on a through manager is not proven (an importer writes with no owner scope).
 
 **Tests.** Red first: `tests/ThroughRelationManagerTest.php` (all 7 failed with the construction refusal before the change; the bulk delete test failed with a 500 until the keys resolved through the owner). `RelationManagerTest` "refuses the relationship types a relation manager still does not manage" pinned the refusal and now asserts the through relation is accepted, with a dated note.
+
+## Member 2: the write routes honour what a row draws
+
+**Where v5 does the work.** `mountAction()` refuses an action that is hidden or disabled for its record (`InteractsWithActions`), and every write runs inside a mounted action, so a row whose action is drawn hidden or disabled cannot be written by any request.
+
+**Decision.** The manager's row write routes (update, destroy, detach, dissociate, restore, force delete) build the manager's declared table and ask `Table::refusesRowWrite($url, $method, $record)`: when some row action sends to the route's url template with the request's method, at least one of them must be visible for the record, inside groups visible for it, and enabled for it, or the route answers 403 after the policy. A route no row action sends to is left to the policy, as before, so an application posting from its own control is unchanged.
+
+**Divergences.** The resource's own row routes (`destroy`, `restore`, `forceDelete` on `EditRecord`) keep the policy alone: the same route serves the list row and a record page's header, so the check needs both tables of actions; listed as a gap. The bulk routes are not narrowed, since a bulk action draws no per record state.
+
+**Tests.** Red first: `tests/RelationManagerDrawnWriteTest.php` (both failed with a 302 with the source change stashed).

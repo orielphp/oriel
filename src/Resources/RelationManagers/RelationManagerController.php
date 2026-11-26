@@ -186,6 +186,7 @@ final class RelationManagerController
         $record = $manager::resolveRecord($parent, $this->childKey($request));
 
         $manager::authorizeMutation($parent, 'update', $record);
+        $this->refuseUndrawn($manager, $resource, $parent, $record, 'update', $request);
 
         Form::shareRequestContext($request, Operation::Edit, $record);
 
@@ -290,7 +291,7 @@ final class RelationManagerController
         $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the detach route');
 
-        $manager::handleDetach($relation, $this->memberKeys($manager, $parent, 'detach', $this->childKey($request)));
+        $manager::handleDetach($relation, $this->memberKeys($manager, $resource, $parent, 'detach', $request));
         $manager::sendDetachedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -342,7 +343,7 @@ final class RelationManagerController
         $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getForeignKeyRelationship($parent, 'the dissociate route');
 
-        $manager::handleDissociate($relation, $this->memberKeys($manager, $parent, 'dissociate', $this->childKey($request)));
+        $manager::handleDissociate($relation, $this->memberKeys($manager, $resource, $parent, 'dissociate', $request));
         $manager::sendDissociatedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -426,6 +427,7 @@ final class RelationManagerController
         $record = $manager::resolveRecord($parent, $this->childKey($request));
 
         $manager::authorizeMutation($parent, 'delete', $record);
+        $this->refuseUndrawn($manager, $resource, $parent, $record, 'destroy', $request);
 
         $record->delete();
         $manager::sendDeletedNotification();
@@ -490,6 +492,7 @@ final class RelationManagerController
         $this->refuseUnlessTrashed($record, 'restored');
 
         $manager::authorizeMutation($parent, 'restore', $record);
+        $this->refuseUndrawn($manager, $resource, $parent, $record, 'restore', $request);
 
         SoftDeleteState::restore($record);
         $manager::sendRestoredNotification();
@@ -508,6 +511,7 @@ final class RelationManagerController
         $this->refuseUnlessTrashed($record, 'force deleted');
 
         $manager::authorizeMutation($parent, 'forceDelete', $record);
+        $this->refuseUndrawn($manager, $resource, $parent, $record, 'forceDelete', $request);
 
         $record->forceDelete();
         $manager::sendForceDeletedNotification();
@@ -716,10 +720,13 @@ final class RelationManagerController
      * a row of another parent and no write reaches a row the policy was never asked about.
      *
      * @param  class-string<RelationManager>  $manager
+     * @param  class-string<resource>  $resource
      * @return list<string>
      */
-    private function memberKeys(string $manager, Model $parent, string $ability, string $key): array
+    private function memberKeys(string $manager, string $resource, Model $parent, string $ability, Request $request): array
     {
+        $key = $this->childKey($request);
+
         try {
             $record = $manager::resolveRecord($parent, $key);
         } catch (ModelNotFoundException) {
@@ -727,8 +734,21 @@ final class RelationManagerController
         }
 
         $manager::authorizeMutation($parent, $ability, $record);
+        $this->refuseUndrawn($manager, $resource, $parent, $record, $ability, $request);
 
         return [$key];
+    }
+
+    /**
+     * A forged write to a row whose action the table draws hidden or disabled for it is refused, as
+     * v5's mountAction() refuses such an action; the policy alone answered before (ADR-0162).
+     *
+     * @param  class-string<RelationManager>  $manager
+     * @param  class-string<resource>  $resource
+     */
+    private function refuseUndrawn(string $manager, string $resource, Model $parent, Model $record, string $route, Request $request): void
+    {
+        abort_if($manager::getDeclaredTable($parent)->refusesRowWrite($manager::getUrl($resource, $route, $parent), $request->method(), $record), 403);
     }
 
     private function childKey(Request $request): string
