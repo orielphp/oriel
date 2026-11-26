@@ -36,3 +36,17 @@ The Filament demo's Shop dashboard filters every widget from one live form, and 
 **Divergences.** The tint is ten percent of the token, not v5's separate 50 shade. The flat series rule is Oriel's own: v5 leaves it to Chart.js.
 
 **Tests.** Red first: renderer `tests/stat-sparkline.test.ts` (3 failed before the change).
+
+## Member 4: lazy widget loading
+
+**Where v5 does the work.** `Widgets\Concerns\CanBeLazy` defaults `$isLazy = true`, so every widget draws a placeholder and loads its data after the page.
+
+**Not built.** The seam exists: ADR-0070's `DeferredRegion` (and `whenVisible()`) defers a region of widgets, opt in, and ADR-0059's amendment and the `Widget lazy loading and chart chrome` row settle that deferral is opt in where v5 defers every widget by default. Making it the default would change every page's first response and every region's shape, so it is a decision for the maintainer, not a defect fix.
+
+## Member 5: a table's span in a grid
+
+**Where v5 does the work.** `Widget::$columnSpan` and `$columnStart` apply to every widget, a `TableWidget` included; the demo spans its flagged orders table across the dashboard (`columnSpan = 'full'`).
+
+**Decision.** `Table::resolveProps()` assembled its props without the shared bag, so `columnSpan()`, `columnStart()` and `columnOrder()` on a table were dropped and a table in a grid always took one track. It now appends the bag, as every other node's props carry it; the table writes nothing of its own there. The renderer's grid already reads the span off the child node.
+
+**Tests.** Red first: core `WidgetNodesTest` "keeps a table widget's column span and start inside a grid" (no `columnSpan` before the change; its second half is the positive control).

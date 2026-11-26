@@ -416,7 +416,9 @@ final class Table extends Component implements DefersLoading
             $props = [...$props, ...$this->pollProps()];
         }
 
-        return $props;
+        // The props every node takes from the shared concerns (a grid child's columnSpan(),
+        // columnStart() and columnOrder()); the table writes none of its own into that bag.
+        return [...$props, ...parent::resolveProps()];
     }
 
     /**

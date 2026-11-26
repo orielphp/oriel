@@ -9,6 +9,7 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Envelope;
@@ -273,4 +274,12 @@ it('refuses Stat::iconPosition() at the call, naming the descriptionIcon positio
 
     expect(Stat::make('Open', 1)->icon('inbox')->descriptionIcon('trending-up', IconPosition::Before)->toNode()['props'])
         ->toHaveKey('descriptionIconPosition', 'before');
+});
+
+it('keeps a table widget\'s column span and start inside a grid, as every other node keeps them (ADR-0161 member 5)', function () {
+    $table = Table::make('flagged')->records([['_key' => 1, 'number' => 'OR-1']])->columns([TextColumn::make('number')]);
+    $span = fn (Table $table): array => Envelope::make(Grid::make(2)->schema([$table]))->toArray()['schema']['children'][0]['props'];
+
+    expect($span((clone $table)->columnSpanFull()->columnStart(1)))->toMatchArray(['columnSpan' => ['default' => 'full'], 'columnStart' => 1])
+        ->and($span($table))->not->toHaveKeys(['columnSpan', 'columnStart']);
 });
