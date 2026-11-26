@@ -221,7 +221,14 @@ it('answers a live field\'s Precognition validation on a resource write without 
         ->assertJsonValidationErrors(['name'])
         ->assertJsonMissingValidationErrors(['code']);
 
-    $this->postJson(route('rij-projects.store'), ['name' => 'Mercury'], $headers)->assertNoContent();
+    // A passing answer is a Precognition response, or the client reports the field unchecked: the
+    // FormRequest's own 204 abort carries only Precognition-Success.
+    $this->postJson(route('rij-projects.store'), ['name' => 'Mercury'], $headers)
+        ->assertNoContent()
+        ->assertHeader('Precognition', 'true')
+        ->assertHeader('Precognition-Success', 'true');
+    $this->putJson(route('rij-projects.update', ['record' => $apollo]), ['name' => 'Renamed on blur'], $headers)
+        ->assertHeader('Precognition', 'true');
 
     expect($apollo->fresh()?->getAttribute('name'))->toBe('Apollo')
         ->and(RijProject::query()->count())->toBe(2);

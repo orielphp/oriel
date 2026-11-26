@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * A live field's validation on a write route, answered as Laravel's HandlePrecognitiveRequests
@@ -28,6 +29,12 @@ final class Precognition
             $validate();
         } catch (ValidationException $exception) {
             return new JsonResponse(['message' => $exception->getMessage(), 'errors' => $exception->errors()], $exception->status, $headers);
+        } catch (HttpException $exception) {
+            // A FormRequest that passes a Validate-Only request aborts 204 itself, carrying only
+            // Precognition-Success; the client discards an answer without the Precognition header.
+            if ($exception->getStatusCode() !== 204) {
+                throw $exception;
+            }
         }
 
         return new Response(status: 204, headers: [...$headers, 'Precognition-Success' => 'true']);

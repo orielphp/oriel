@@ -690,7 +690,8 @@ it('answers a live field\'s Precognition validation on a relation manager write 
     $this->putJson("/rm-projects/{$project->id}/tasks/{$task->id}", ['title' => ''], $headers)
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['title']);
-    $this->postJson("/rm-projects/{$project->id}/tasks", ['title' => 'Second'], $headers)->assertNoContent();
+    $this->postJson("/rm-projects/{$project->id}/tasks", ['title' => 'Second'], $headers)->assertNoContent()->assertHeader('Precognition', 'true');
+    $this->putJson("/rm-projects/{$project->id}/tasks/{$task->id}", ['title' => 'Renamed on blur'], $headers)->assertHeader('Precognition', 'true');
 
     expect($task->fresh()?->getAttribute('title'))->toBe('Draft')
         ->and($project->tasks()->count())->toBe(1);
