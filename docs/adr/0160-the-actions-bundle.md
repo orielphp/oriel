@@ -76,3 +76,13 @@ The Filament demo's Shop pages use a set of small action capabilities Oriel lack
 **Divergences.** Cancel links to the list; v5 goes back in history when the browser has a referrer. The page returns to the create page through a redirect, where v5 empties the form in place.
 
 **Tests.** Red first: `ResourceTest` "draws Create & create another and Cancel" and "stores and returns to a fresh create page" (both failed before the change), renderer `tests/page-form-actions.test.ts` (both failed with the source change stashed).
+
+## Member 8: the two leftovers of ADR-0159
+
+**Where v5 does the work.** An action is the same object in a dropdown as on a button (`ActionGroup` draws each entry's `toGroupedHtml()`), so a state writing closure runs the same way from a menu item. An action inside a repeater item's schema evaluates against that item's state.
+
+**Decision, first leftover (built).** A state writing item of an action group (`writesState` on the item) now takes the form's reactive pass naming it, after its confirmation, as its button does, or its item's pass when the group sits among a repeater item's actions; it used to fall through to a url visit with no url. Renderer only: the server's call lookup already walks into groups.
+
+**Second leftover (not built).** A section header action inside a repeater item still has no `callAction` in the item's forwarding context. Routing the click is one line, but the call must also name the item, and the server's lookup finds the first state writing action with that key and evaluates it with no item scope, so every item's header action would write the first item, or the root. It needs the call to carry the field and item (as an item action's does) and the server to answer it inside that item's expanded schema: S to M, core and renderer together. Left for the next bundle.
+
+**Tests.** Red first: renderer `tests/state-writing-actions.test.ts` "sends the round trip from a state writing item in an action group" (no request before the change).
