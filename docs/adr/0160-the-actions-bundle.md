@@ -66,3 +66,13 @@ The Filament demo's Shop pages use a set of small action capabilities Oriel lack
 **Divergences.** A header action on a resource's own pages (list, create, edit, view) still gets no options url: the resource's options route is static and cannot tell which page's header asked, so such a select needs its own `optionsUrl()`, as before. Listed as a gap.
 
 **Tests.** Red first: `RelationManagerOptionsTest` "points a header action modal's own async select" and `tests/PageHeaderActionOptionsTest.php`, both failing with the refusal of a `getSearchResultsUsing()` with no options route.
+
+## Member 7: create another and Cancel on the resource pages
+
+**Where v5 does the work.** `CreateRecord::getFormActions()` returns the create action, the create another action when `canCreateAnother()` (`static::$canCreateAnother`, default true) and the cancel action; `createAnother()` creates, notifies, empties the form and stays. `EditRecord::getFormActions()` returns save and cancel. The cancel action goes back in history when there is a referrer, else to the resource's index (`getCancelFormAction()`).
+
+**Decision.** `Form::createAnotherLabel(string|Closure|null)` and `Form::cancelUrl(?string $url, string|Closure|null $label = null)` (label "Cancel" by default). The renderer's existing second submit, which a select's create option modal already drew, now works on a page form too: it adds `_oriel_another: true` (`Form::ANOTHER_KEY`, the renderer's `ANOTHER_KEY`) to the body and resets after success, and Cancel is a real link drawn as an outline button, an Inertia visit on a plain click. `CreateRecord` draws both with v5's `$canCreateAnother` and `canCreateAnother()`, and its store, on that key, redirects to the create page with the Created notification instead of the record page. `EditRecord` draws Cancel. The modal create flow is unchanged.
+
+**Divergences.** Cancel links to the list; v5 goes back in history when the browser has a referrer. The page returns to the create page through a redirect, where v5 empties the form in place.
+
+**Tests.** Red first: `ResourceTest` "draws Create & create another and Cancel" and "stores and returns to a fresh create page" (both failed before the change), renderer `tests/page-form-actions.test.ts` (both failed with the source change stashed).

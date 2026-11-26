@@ -49,7 +49,8 @@ class EditRecord extends Page
                 ->operation(Operation::Edit)
                 ->record($record)
                 ->method('put')
-                ->submitLabel($this->chrome('resources.save_submit')),
+                ->submitLabel($this->chrome('resources.save_submit'))
+                ->cancelUrl($resource::routeUrl('index')),
         );
 
         $form->fill($resource::mutateFormDataBeforeFill($record->attributesToArray()));

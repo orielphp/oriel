@@ -57,7 +57,7 @@ A renderer ignores what it does not recognise, and for a few names that silence 
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 50 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 51 names.
 
 Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the nine table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`), since the cell would overwrite the row's own value.
 
@@ -95,6 +95,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `_oriel_item` | request | The field, position and rows of the item an item action was opened from. |
 | `_oriel_option_token` | request | The client's correlation token for a created or updated option. |
 | `_oriel_arguments` | request | An action's own seal. |
+| `_oriel_another` | request | A page form's "create another" submit, so the create page stays on an empty form. |
 | `action` | re-evaluation payload | The action a re-evaluation answers. |
 | `region` | re-evaluation payload | The region a modal's action sits in. |
 | `record` | re-evaluation payload | The row a row action's modal was opened from. |
@@ -125,6 +126,12 @@ The renderer sends a request to a URL on another origin (an options URL, an uplo
 ## Changelog
 
 Newest first.
+
+### Page form create another and Cancel (protocol 1, additive)
+
+A form node may carry `createAnotherLabel`, which it already carried in a select's create option modal, now on a page form too: a second submit that adds `_oriel_another: true` to the body, and the page answering it returns to an empty create form. A form may carry `cancelUrl` and `cancelLabel`, a Cancel link drawn beside the submit. One reserved name is added.
+
+Migration: none. An older renderer draws neither control, and the create page's submit behaves as before.
 
 ### The modal icon (protocol 1, additive)
 

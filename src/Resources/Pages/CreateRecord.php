@@ -31,6 +31,8 @@ class CreateRecord extends Page
     use InteractsWithHeader;
     use InteractsWithResource;
 
+    protected static bool $canCreateAnother = true;
+
     /**
      * @return array<Component>
      */
@@ -42,7 +44,9 @@ class CreateRecord extends Page
         $form = $resource::authorForm(
             Form::make($resource::routeUrl('store'))
                 ->operation(Operation::Create)
-                ->submitLabel($this->chrome('resources.create_submit')),
+                ->submitLabel($this->chrome('resources.create_submit'))
+                ->createAnotherLabel($this->canCreateAnother() ? $this->chrome('resources.create_another') : null)
+                ->cancelUrl($resource::routeUrl('index')),
         );
 
         $resource::prepareForm($form);
@@ -97,7 +101,18 @@ class CreateRecord extends Page
             ->success()
             ->send();
 
+        // v5's createAnother(): the record is saved and the reader starts the next one.
+        if ($request->boolean(Form::ANOTHER_KEY) && $this->canCreateAnother()) {
+            return redirect()->to($resource::routeUrl('create'));
+        }
+
         return redirect()->to($this->getRedirectUrl($resource, $record));
+    }
+
+    /** v5's name: whether the page draws "Create & create another". */
+    public function canCreateAnother(): bool
+    {
+        return static::$canCreateAnother;
     }
 
     #[\Override]

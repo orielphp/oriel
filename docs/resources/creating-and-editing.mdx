@@ -324,6 +324,21 @@ class CreateProject extends CreateRecord
 
 The Edit page's method has the same signature and receives the saved record. Deleting a record always redirects to the index.
 
+The Create page draws three buttons under the form, as Filament does: Create, Create & create another and Cancel. Create & create another saves the record and returns to an empty create form, with the same notification. Turn it off with `$canCreateAnother`, or override `canCreateAnother()` to decide per reader. The Edit page draws Save changes and Cancel. Cancel returns to the list.
+
+```php app/Resources/Pages/CreateProject.php
+namespace App\Resources\Pages;
+
+use Oriel\Oriel\Resources\Pages\CreateRecord;
+
+class CreateProject extends CreateRecord
+{
+    protected static bool $canCreateAnother = false;
+}
+```
+
+A form of your own draws the same controls with `createAnotherLabel()` and `cancelUrl()`. The second submit adds `_oriel_another` to the request, which your route reads to decide where to go next.
+
 ## Changing the notifications
 
 A successful save flashes a success [notification](/notifications/overview) titled "Created" after a create, "Saved" after an update and "Deleted" after a delete. To change the wording, publish Oriel's translations and edit the `created`, `saved` and `deleted` keys in the `resources` group.

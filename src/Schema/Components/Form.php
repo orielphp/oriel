@@ -47,6 +47,9 @@ final class Form extends Component
      */
     public const string REQUEST_CONTEXT = 'oriel.form-context';
 
+    /** The request key a page form's "create another" submit adds, so the page stays on its create form (ADR-0160). */
+    public const string ANOTHER_KEY = '_oriel_another';
+
     private ?Operation $operation = null;
 
     private ?Model $record = null;
@@ -97,6 +100,25 @@ final class Form extends Component
     public function submitLabel(string|Closure $label): static
     {
         return $this->prop('submitLabel', $label);
+    }
+
+    /**
+     * A second submit, v5's "Create & create another": it adds ANOTHER_KEY to the body, and the
+     * page answering it returns to an empty create form. Null removes it.
+     */
+    public function createAnotherLabel(string|Closure|null $label): static
+    {
+        return $label === null ? $this->forgetProp('createAnotherLabel') : $this->prop('createAnotherLabel', $label);
+    }
+
+    /** A Cancel link beside the submit, v5's form Cancel action, to the url given; null removes it. */
+    public function cancelUrl(?string $url, string|Closure|null $label = null): static
+    {
+        if ($url === null) {
+            return $this->forgetProp('cancelUrl')->forgetProp('cancelLabel');
+        }
+
+        return $this->prop('cancelUrl', $url)->prop('cancelLabel', $label ?? $this->chrome('actions.confirm_cancel'));
     }
 
     /**

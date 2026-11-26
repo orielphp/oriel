@@ -457,3 +457,21 @@ it('lets an author suppress the default record url explicitly', function () {
     expect($props['rows'][0])->not->toHaveKey('_url')
         ->and($props)->not->toHaveKey('toolbarActions');
 });
+
+it('draws Create & create another and Cancel on the create page, and Cancel on the edit page, as v5\'s form actions (ADR-0160)', function () {
+    $create = resourceFindNode(resourcePage('/test-projects/create')['props']['envelope']['schema'], 'form');
+    $project = ResourceTestProject::create(['name' => 'Alpha', 'status' => 'done']);
+    $edit = resourceFindNode(resourcePage("/test-projects/{$project->id}/edit")['props']['envelope']['schema'], 'form');
+
+    expect($create['props'])->toMatchArray(['createAnotherLabel' => 'Create & create another', 'cancelUrl' => '/test-projects', 'cancelLabel' => 'Cancel'])
+        ->and($edit['props'])->toMatchArray(['cancelUrl' => '/test-projects', 'cancelLabel' => 'Cancel'])
+        ->and($edit['props'])->not->toHaveKey('createAnotherLabel');
+});
+
+it('stores and returns to a fresh create page for Create & create another', function () {
+    test()->post('/test-projects', ['name' => 'Beta', 'status' => 'active', 'tags' => [], Form::ANOTHER_KEY => true])
+        ->assertRedirect('/test-projects/create')
+        ->assertSessionHas('oriel::notifications');
+
+    expect(ResourceTestProject::query()->sole()->name)->toBe('Beta');
+});
