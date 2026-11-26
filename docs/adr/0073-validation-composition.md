@@ -213,3 +213,7 @@ Composition derives the remaining contract rules (Block `maxItems()`, `date_form
 ## Amended by ADR-0146 (2026-10-20)
 
 D6's guard on a composing request that declares its own `rules()` (line 131) covers `attributes()` and `messages()` too (the review's D13). A composing request that declares either now throws a `LogicException` naming `ownAttributes()` or `ownMessages()`, which compose with the schema's own, instead of bypassing the composed ones silently.
+
+## Amended by ADR-0158 (2026-11-26)
+
+The divergence list's claim that `distinct()` is "an ordinary Laravel rule an author passes to `rules()`" is false on an item field: D3 compiles each row against its own slice, so `rules(['distinct'])` on `items.*.product_id` lands on a concrete key and sees one value, always passing (as it does in v5). `Field::distinct()` is now ported as v5's closure rule reading the sibling items from the form state; `unique()` and `exists()` stay unported on the original ground. The FormRequest spelling `'items.*.product_id' => 'distinct'` still works.

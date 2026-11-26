@@ -213,6 +213,30 @@ A wizard step validates a repeater's rows without any setup of yours. In a modal
 A modal that prefills from a record takes the record's rows over the blank row. Give such a repeater `defaultItems(0)`, and expect closure row headings to fall back to positions.
 </Note>
 
+### Keeping a value unique across rows
+
+`distinct()` on a field inside a row refuses a value another row holds. On a list value, such as a multiple select or a checkbox list, any overlap fails; on a checkbox or toggle, only one row may be on, and `required()` asks for exactly one. The message lands on every row that holds the duplicate. Laravel's `distinct` string in `rules()` cannot do this on a row field, because each row's rules are checked against that row alone; the wildcard rule `items.*.product_id => distinct` in your own request still works.
+
+`disableOptionsWhenSelectedInSiblingRepeaterItems()` on a select, radio, checkbox list or toggle buttons also greys out, in every row, the options the other rows have chosen, and the server refuses them if a client sends one anyway. `fixIndistinctState()` instead takes the value away from the other row when the reader picks it again. Both make the field live, so each pick, and removing a row, refreshes the other rows from the server.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('items')
+    ->schema([
+        Select::make('product_id')
+            ->label('Product')
+            ->options(['chair' => 'Chair', 'desk' => 'Desk', 'lamp' => 'Lamp'])
+            ->searchable()
+            ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
+        TextInput::make('quantity')->numeric(),
+    ])
+```
+
+The options must be listed by the server: on a select loading its options from a relationship or an endpoint, `disableOptionsWhenSelectedInSiblingRepeaterItems()` throws, and `distinct()` alone refuses the duplicate on save. Outside a repeater or builder, `distinct()` does nothing.
+
 ## Using a single field
 
 `simple()` repeats one field and stores a flat list of values instead of a list of keyed rows. It replaces `schema()`, and calling both throws.

@@ -93,6 +93,7 @@ Each of these options contributes to the request that composes the form.
 - `required()` adds `required`. A field that is not required adds `nullable`.
 - `rule()` adds one rule and `rules()` adds several, including a pipe delimited string. Both take a second `condition` argument.
 - `nestedRecursiveRule()` and `nestedRecursiveRules()` add rules for each value of an array field, under `{name}.*`. They are for fields such as a tags input, not for a repeater or a builder.
+- `distinct()` on a field inside a repeater or builder row refuses a value another row holds. Laravel's own `distinct` string on such a field checks one row at a time and never fails. See [keeping a value unique across rows](/forms/repeater#keeping-a-value-unique-across-rows).
 - `validationAttribute()` names the field in Laravel's messages. It defaults to the label with its first letter lowercased, so a label of "Company name" reads as "The company name field is required."
 - `validationMessages()` sets custom messages keyed by rule name, such as `['required' => 'Name the company.']`. It replaces the whole map.
 - `maxLength()` and `minLength()` add `max:` and `min:`. A repeater, a builder, a multiple select and a checkbox list add `array` plus `min:` and `max:` from `minItems()` and `maxItems()`, and a builder enforces each block's own `maxItems()`.

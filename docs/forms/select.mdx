@@ -620,6 +620,8 @@ Select::make('plan')
   <img className="hidden dark:block" src="/images/forms/select/disabled-options-dark.png" alt="Select labelled Plan open with the Enterprise option greyed out" />
 </Frame>
 
+Inside a repeater, `disableOptionsWhenSelectedInSiblingRepeaterItems()` greys out what the other rows chose, and `fixIndistinctState()` clears a value from the other row that held it. See [keeping a value unique across rows](/forms/repeater#keeping-a-value-unique-across-rows).
+
 ## Limitations
 
 The select is always drawn as a listbox or combobox. There is no native browser select, and a `native()` method does not exist. Option groups are not supported.
@@ -635,6 +637,8 @@ The select is always drawn as a listbox or combobox. There is no native browser 
 - `maxItems(int|Closure $count)` Most values under `multiple()`; adds `max:` under composition.
 - `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null, string|Closure|null $placeholder = null)` Yes and no options, `1` and `0`.
 - `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Disable the options the condition holds for. Pass `merge: true` to add a condition rather than replace them.
+- `disableOptionsWhenSelectedInSiblingRepeaterItems()` Inside a repeater, disable what the other rows chose. Implies `distinct()` and `live()`.
+- `fixIndistinctState(bool|Closure $condition = true)` Inside a repeater, clear a picked value from the other rows. Implies `distinct()` and `live()`.
 - `searchable(bool|array|Closure $condition = true)` Filter box; an array names the relationship columns the server searches.
 - `placeholder(string|Closure $placeholder)` Prompt shown while nothing is chosen.
 - `prefix(string|Closure|null $label)` Text before the control.

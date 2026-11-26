@@ -90,6 +90,7 @@ function docSnippetSkips(): array
         'advanced/reactivity.mdx#8ad1c0c59a' => 'missing-context:reactive-form',
         'advanced/reactivity.mdx#d8c7af71be' => 'missing-context:reactive-form',
         'advanced/reactivity.mdx#5a17e19e10' => 'missing-context:reactive-form',
+        'forms/repeater.mdx#04ea7474f1' => 'missing-context:reactive-form',
         'forms/select.mdx#8da638ac7e' => 'missing-context:model-relationship',
         'forms/select.mdx#07c1398135' => 'missing-context:model-not-found',
         'forms/select.mdx#5e70febe9f' => 'missing-context:model-relationship',

@@ -88,3 +88,7 @@ The refusal of `disableOptionWhen()` at line 40 is discharged on its own terms: 
 ## Amended by ADR-0156 (2026-11-26)
 
 The parity board's refusal of v5's enum fallbacks for colour and icon is withdrawn. `options(Enum::class)` also records the enum, and an unset `colors()` or `icons()` map is filled from an enum implementing Oriel's `HasColor` or `HasIcon` contract, keyed by option value as the declared maps are; a case answering null is left out.
+
+## Amended by ADR-0158 (2026-11-26)
+
+The refusal at line 42 is withdrawn: `distinct()`, `fixIndistinctState()` and `disableOptionsWhenSelectedInSiblingRepeaterItems()` are built on all four option fields (the last two also need the reactivity scan fix ADR-0158 records), so ToggleButtons has both members.
