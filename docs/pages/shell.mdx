@@ -28,7 +28,7 @@ const { appearance, updateAppearance } = useAppearance();
 </template>
 ```
 
-On a wide screen the sidebar collapses to a rail of icons, and on a phone it opens as a sheet from the header, three quarters of the screen wide and at most 24rem. An item with no icon reserves the icon's space when the sidebar is expanded and in the phone sheet, so its label lines up with the other labels; in the collapsed rail it shows the first letter of its label in that space. Every string, colour and region can be changed, and you can replace the chrome entirely while keeping the data.
+On a wide screen the sidebar collapses to a rail of icons, and on a phone it opens as a sheet from the header, three quarters of the screen wide and at most 24rem. An item with no icon reserves the icon's space when the sidebar is expanded and in the phone sheet, so its label lines up with the other labels; in the collapsed rail it shows the first letter of its label in that space. Every visible string, colour and region can be changed (the one exception is under [translating the labels](#translating-the-labels)), and you can replace the chrome entirely while keeping the data.
 
 ## Mounting the shell as your layout
 
@@ -161,7 +161,7 @@ If your layout already mounts either component, set `:mount-hosts="false"`. Othe
 
 ## Translating the labels
 
-The shell's own accessible names and chrome strings are English by default. Pass `labels` to replace any of them:
+The shell's own accessible names and chrome strings are English by default. Pass `labels` to replace any of them. One pair stays English: the phone sheet's screen reader title "Sidebar" and description "Displays the mobile sidebar." come from the vendored sidebar component, which takes no prop for them.
 
 ```vue
 <OrielShell :labels="{ main: 'Principal', toggleSidebar: 'Afficher la barre latérale', search: 'Rechercher' }">
