@@ -26,3 +26,13 @@ The Filament demo's Shop dashboard filters every widget from one live form, and 
 **Divergences.** A bar series' outline is its fill, not the fill darkened by 20 percent. ADR-0059's legend rule (drawn only beside a second series) and the renderer test that pinned the border colour as a mapped key are reversed here.
 
 **Tests.** Red first: core `WidgetNodesTest` "draws a bar chart whose every series is empty with no labels" (threw before the change), renderer `tests/chart-dataset-options.test.ts` "a dataset's outline" and "the legend" (6 failed before the change).
+
+## Member 3: the stat sparkline
+
+**Where v5 does the work (`widgets/resources/views/stats-overview-widget/stat.blade.php`, `resources/js/components/stats-overview/stat/chart.js`, `resources/css/stats-overview-widget.css`).** `$chartColor = $getChartColor() ?? 'gray'`, and `getChartColor()` is `chartColor ?? color`, so an uncoloured stat's sparkline is gray. The line is the colour's 500 shade (gray 400) and the fill below it its 50 shade (`color-400/10` in dark), a light tint. The line plots with Chart.js' own scale.
+
+**Decision.** The renderer falls back to gray, strokes the line in the colour and fills it with `color-mix(in srgb, <colour> 10%, transparent)`. A series whose values are all equal gets a y scale from that value to one above it, so it draws as a flat line along the bottom with nothing filled; Chart.js' own padding of a flat range drew it at mid height over a filled block, which on a zero series read as a solid bar.
+
+**Divergences.** The tint is ten percent of the token, not v5's separate 50 shade. The flat series rule is Oriel's own: v5 leaves it to Chart.js.
+
+**Tests.** Red first: renderer `tests/stat-sparkline.test.ts` (3 failed before the change).

@@ -79,7 +79,7 @@ Stat::make('Overdue', 6)
 
 ## Adding a trend line
 
-You may draw a sparkline under the value by passing a flat list of numbers to `chart()`. The line takes the tile's color, or the color you pass to `chartColor()`.
+You may draw a sparkline under the value by passing a flat list of numbers to `chart()`. The line takes the color you pass to `chartColor()`, else the tile's color, else gray, as in Filament, over a light tint of the same color. A list whose numbers are all the same draws a flat line along the bottom.
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -166,7 +166,7 @@ You may re-read a stat's value on a timer using `pollingInterval()`. It takes a 
 - `openUrlInNewTab(bool|Closure $condition = true)` Opens the link in a new tab.
 - `action(Action $action)` An action at the bottom of the tile.
 - `chart(array|Closure|null $chart)` A flat list of numbers drawn as a sparkline.
-- `chartColor(string|Closure|null $color)` Color of the sparkline. Defaults to the tile's color.
+- `chartColor(string|Closure|null $color)` Color of the sparkline. Defaults to the tile's color, then gray.
 - `pollingInterval(string|Closure|null $interval)` Reloads the tile's region on a timer.
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).
