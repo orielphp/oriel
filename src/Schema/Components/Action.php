@@ -1089,11 +1089,15 @@ class Action extends Component
      */
     public function asksRow(): bool
     {
-        return $this->asksLentRow() || $this->isAskedPerRow() || $this->hiddenWithItsGroup() || $this->hasRecordVisibility() || $this->disabledPerRow() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
+        return $this->asksLentRow() || $this->isAskedPerRow() || $this->hiddenWithItsGroup() || $this->hasRecordVisibility() || $this->isDisabledPerRow() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
     }
 
-    /** A row action disabled by its record names its row, so the page can refuse it there. */
-    private function disabledPerRow(): bool
+    /**
+     * A row action disabled by its record names its row, so the page can refuse it there.
+     *
+     * @internal
+     */
+    public function isDisabledPerRow(): bool
     {
         $disabled = $this->propValue('disabled');
 

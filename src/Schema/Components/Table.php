@@ -2411,7 +2411,7 @@ final class Table extends Component implements DefersLoading
 
         $withoutRowVisibility = array_filter(
             self::visibleActions([...$this->recordActions, ...$this->toolbarActions, ...$this->headerActions, ...$this->pageHeaderActions]),
-            static fn (Component $action): bool => ! ($action instanceof Action && ($action->hasRecordVisibility() || $action->hiddenWithItsGroup())),
+            static fn (Component $action): bool => ! ($action instanceof Action && ($action->hasRecordVisibility() || $action->hiddenWithItsGroup() || $action->isDisabledPerRow())),
         );
 
         return $this->asyncSelectNamed($this->answerableSelectsIn(array_values($withoutRowVisibility)), $name);
