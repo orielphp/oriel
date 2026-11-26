@@ -74,6 +74,8 @@ Phone::make('phone')
 
 Picking another country re-dials the same national number instead of clearing it, so a user correcting a wrong country keeps what they typed.
 
+A picked country holds while the number is empty, so the number typed next gets its dial code, and it also settles which country the picker shows for a dial code several countries share.
+
 ## Setting a default number
 
 You may start the field with a number using `default()`. It must be canonical E.164, a `+` followed by digits, or it throws when you build the field.
