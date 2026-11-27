@@ -19,9 +19,10 @@ it('builds a select filter with a humanized label default and ordered options', 
         ]);
 });
 
-it('humanizes a snake case name into the default label', function () {
-    expect(SelectFilter::make('access_level')->options(['a' => 'A'])->toArray()['label'])
-        ->toBe('Access Level');
+it('derives the default label from the name as v5 does: first segment, first word capitalised', function () {
+    expect(SelectFilter::make('access_level')->options(['a' => 'A'])->toArray()['label'])->toBe('Access level')
+        ->and(SelectFilter::make('publishedAt')->options(['a' => 'A'])->toArray()['label'])->toBe('Published at')
+        ->and(SelectFilter::make('author.name')->options(['a' => 'A'])->toArray()['label'])->toBe('Author');
 });
 
 it('overrides the humanized label', function () {

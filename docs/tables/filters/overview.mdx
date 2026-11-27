@@ -40,7 +40,7 @@ Table::make('users')
   <img className="hidden dark:block" src="/images/tables/filters/overview/active-filters-dark.png" alt="Active filter chips reading Role: Admin and Verified: Verified users beside a Clear filters control" />
 </Frame>
 
-Every filter takes a name in `make()`, which names it in the URL and, for a select or ternary filter, is the column it matches unless you say otherwise. The label above its control is the humanized name unless you set `label()`.
+Every filter takes a name in `make()`, which names it in the URL and, for a select or ternary filter, is the column it matches unless you say otherwise. The label above its control is derived from the name unless you set `label()`: the part before any dot, with separators turned into spaces and the first word capitalised (`published_at` reads "Published at"), as Filament does.
 
 The sections below cover each filter type. Where the filter form appears and what its buttons say are on [the filter layout page](/tables/filters/layout), and a filter built from nested rules is a query builder filter, which has [its own page](/tables/filters/query-builder).
 

@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 use Oriel\Oriel\Schema\Enums\TableRegion;
 use Oriel\Oriel\Schema\Filters\Concerns\HasIndicators;
+use Oriel\Oriel\Schema\Support\DerivedLabel;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
@@ -560,7 +561,8 @@ abstract class BaseFilter
 
     protected function resolvedLabel(): string
     {
-        return $this->resolvedLabelOr(fn (): string => Str::headline($this->name));
+        // v5 derives from the name's first segment, where a field derives from its last.
+        return $this->resolvedLabelOr(fn (): string => DerivedLabel::fromName(Str::before($this->name, '.')));
     }
 
     /**
