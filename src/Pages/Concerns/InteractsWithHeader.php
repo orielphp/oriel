@@ -10,8 +10,10 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Support\DeferredRegion;
 
 /**
  * The page header and its two widget bands, under v5's names, for any Page that opts in by
@@ -89,9 +91,9 @@ trait InteractsWithHeader
     {
         return array_values(array_filter([
             $this->header($headerActions ?? $this->getHeaderActions()),
-            $this->widgets($this->getHeaderWidgets(), $this->getHeaderWidgetsColumns()),
+            $this->widgets('header', $this->getHeaderWidgetsColumns()),
             ...$body,
-            $this->widgets($this->getFooterWidgets(), $this->getFooterWidgetsColumns()),
+            $this->widgets('footer', $this->getFooterWidgetsColumns()),
         ]));
     }
 
@@ -123,14 +125,55 @@ trait InteractsWithHeader
     }
 
     /**
-     * @param  array<Component>  $widgets
+     * A band's widgets, each lazy one as the placeholder of its own deferred region in its grid
+     * place, as v5's CanBeLazy draws every widget after the page by default.
+     *
      * @param  int|array<string, int>  $columns
      */
-    private function widgets(array $widgets, int|array $columns): ?Grid
+    private function widgets(string $band, int|array $columns): ?Grid
     {
-        $widgets = self::visibleOnly($widgets);
+        $widgets = $this->bandWidgets($band);
+
+        foreach ($widgets as $index => $widget) {
+            if ($widget->isLazy()) {
+                $widgets[$index] = Region::make(self::widgetRegionName($band, $index))->spanLike($widget);
+            }
+        }
 
         return $widgets === [] ? null : Grid::make($columns)->schema($widgets);
+    }
+
+    /**
+     * One load triggered region per lazy widget, under its own group, so N widgets are N parallel
+     * requests as v5's are N lazy Livewire components.
+     *
+     * @return array<string, DeferredRegion>
+     */
+    #[\Override]
+    protected function widgetRegions(): array
+    {
+        $regions = [];
+
+        foreach (['header', 'footer'] as $band) {
+            foreach ($this->bandWidgets($band) as $index => $widget) {
+                if ($widget->isLazy()) {
+                    $regions[self::widgetRegionName($band, $index)] = DeferredRegion::make(fn (): array => [$this->bandWidgets($band)[$index]]);
+                }
+            }
+        }
+
+        return $regions;
+    }
+
+    /** @return list<Component> */
+    private function bandWidgets(string $band): array
+    {
+        return self::visibleOnly($band === 'header' ? $this->getHeaderWidgets() : $this->getFooterWidgets());
+    }
+
+    private static function widgetRegionName(string $band, int $index): string
+    {
+        return "widgets-{$band}-{$index}";
     }
 
     /**

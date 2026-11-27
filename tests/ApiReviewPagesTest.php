@@ -101,7 +101,7 @@ class ArpDashboardPage extends Page
 
     protected function getHeaderWidgets(): array
     {
-        return [Stat::make('Open', 12), Stat::make('Shipped', 9)->hidden()];
+        return [Stat::make('Open', 12)->lazy(false), Stat::make('Shipped', 9)->hidden()->lazy(false)];
     }
 
     public function getHeaderWidgetsColumns(): int|array

@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
@@ -81,5 +82,25 @@ trait CanSpanColumns
         };
 
         return $this->propUnlessResolved('columnStart', $resolveStart, null);
+    }
+
+    /**
+     * A placeholder takes the grid place of the component it stands for.
+     *
+     * @internal
+     */
+    public function spanLike(Component $other): static
+    {
+        foreach (['columnSpan', 'columnStart'] as $key) {
+            if (array_key_exists($key, $other->props)) {
+                $this->props[$key] = $other->props[$key];
+            }
+
+            if (array_key_exists($key, $other->propDefaults)) {
+                $this->propDefaults[$key] = $other->propDefaults[$key];
+            }
+        }
+
+        return $this;
     }
 }

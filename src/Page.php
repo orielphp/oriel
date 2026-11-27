@@ -367,7 +367,7 @@ abstract class Page
 
         return Envelope::make(
             Stack::make()->gap(6)->schema($content),
-            array_keys($this->regions()),
+            array_keys($this->declaredRegions()),
             $this->deferredRegionTriggers(),
         );
     }
@@ -777,7 +777,7 @@ abstract class Page
         $region = $request->route(self::COLUMNS_REGION);
 
         abort_unless(is_string($id) && $id !== '', 404);
-        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->regions())), 404);
+        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions())), 404);
 
         foreach (self::scopeTables($region === null ? $this->content() : $this->regionComponents($region)) as $table) {
             if ($table->deferredLoadingKey() === $id && $table->hasLazyLoadedTabBadges()) {
@@ -830,7 +830,7 @@ abstract class Page
         $region = $request->route(self::COLUMNS_REGION);
 
         abort_unless(is_string($id) && $id !== '', 404);
-        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->regions())), 404);
+        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions())), 404);
 
         foreach (self::scopeTables($region === null ? $this->content() : $this->regionComponents($region)) as $table) {
             if ($table->deferredLoadingKey() === $id && $table->persistsColumns()) {
@@ -906,7 +906,7 @@ abstract class Page
         $region = $request->route(self::OPTIONS_REGION);
 
         abort_unless(is_string($field) && $field !== '', 404);
-        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->regions())), 404);
+        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions())), 404);
 
         $search = $request->query('search');
         $search = is_string($search) ? trim($search) : '';
@@ -1028,7 +1028,7 @@ abstract class Page
             return null;
         }
 
-        if ($region !== null && (! is_string($region) || ! array_key_exists($region, $this->regions()))) {
+        if ($region !== null && (! is_string($region) || ! array_key_exists($region, $this->declaredRegions()))) {
             return null;
         }
 
@@ -1475,7 +1475,7 @@ abstract class Page
             return null;
         }
 
-        if ($region !== null && (! is_string($region) || ! array_key_exists($region, $this->regions()))) {
+        if ($region !== null && (! is_string($region) || ! array_key_exists($region, $this->declaredRegions()))) {
             return null;
         }
 
@@ -1899,6 +1899,22 @@ abstract class Page
     }
 
     /**
+     * Regions the page declares on the author's behalf, the lazy widgets of InteractsWithHeader.
+     *
+     * @return array<string, DeferredRegion>
+     */
+    protected function widgetRegions(): array
+    {
+        return [];
+    }
+
+    /** @return array<string, (callable(): array<Component>)|DeferredRegion> */
+    private function declaredRegions(): array
+    {
+        return [...$this->widgetRegions(), ...$this->regions()];
+    }
+
+    /**
      * The `regions` prop, or nothing when the page declares no region.
      *
      * The outer value must stay a plain array with closure leaves: Inertia applies the partial
@@ -1909,7 +1925,7 @@ abstract class Page
      */
     private function regionProps(): array
     {
-        $regions = $this->regions();
+        $regions = $this->declaredRegions();
 
         if ($regions === []) {
             return [];
@@ -1967,7 +1983,7 @@ abstract class Page
     {
         $triggers = [];
 
-        foreach ($this->regions() as $name => $declaration) {
+        foreach ($this->declaredRegions() as $name => $declaration) {
             if ($declaration instanceof DeferredRegion) {
                 $triggers[$name] = $declaration->trigger();
             }
@@ -2020,7 +2036,7 @@ abstract class Page
      */
     private function regionDeclaration(string $name): callable|DeferredRegion
     {
-        return $this->regions()[$name] ?? throw new RuntimeException(sprintf(
+        return $this->declaredRegions()[$name] ?? throw new RuntimeException(sprintf(
             '%s has no region named "%s".',
             static::class,
             $name,

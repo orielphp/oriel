@@ -114,7 +114,7 @@ class HeaderTestDressedList extends ListRecords
     /** @return array<Component> */
     protected function getHeaderWidgets(): array
     {
-        return [Stat::make('Items', 3)];
+        return [Stat::make('Items', 3)->lazy(false)];
     }
 
     public function getHeaderWidgetsColumns(): int|array
@@ -125,7 +125,7 @@ class HeaderTestDressedList extends ListRecords
     /** @return array<Component> */
     protected function getFooterWidgets(): array
     {
-        return [Stat::make('Archived', 1), Stat::make('Drafts', 2)];
+        return [Stat::make('Archived', 1)->lazy(false), Stat::make('Drafts', 2)->lazy(false)];
     }
 }
 
@@ -134,7 +134,7 @@ class HeaderTestRecordView extends ViewRecord
     /** @return array<Component> */
     protected function getHeaderWidgets(): array
     {
-        return [Stat::make('Name', (string) $this->getRecord()->getAttribute('name'))];
+        return [Stat::make('Name', (string) $this->getRecord()->getAttribute('name'))->lazy(false)];
     }
 }
 
@@ -155,7 +155,7 @@ class HeaderTestHiddenList extends ListRecords
     /** @return array<Component> */
     protected function getFooterWidgets(): array
     {
-        return [Stat::make('Shown', 2), Stat::make('Hidden too', 3)->hidden()];
+        return [Stat::make('Shown', 2)->lazy(false), Stat::make('Hidden too', 3)->hidden()->lazy(false)];
     }
 }
 

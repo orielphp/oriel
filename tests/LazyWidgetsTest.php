@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Chart;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
+
+/*
+ * v5's CanBeLazy default (ADR-0163 member 3): a page's header and footer widgets are drawn after
+ * the page, each as its own deferred region holding the widget's grid place, and lazy(false), v5's
+ * `$isLazy = false`, draws one with the page.
+ */
+
+class LazyWidgetsPage extends Page
+{
+    use InteractsWithHeader;
+
+    public static int $revenueQueries = 0;
+
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            Grid::make(2)->columnSpanFull()->schema([
+                Stat::make('Revenue', function (): string {
+                    self::$revenueQueries++;
+
+                    return '$1,200';
+                }),
+                Stat::make('Orders', 12),
+            ]),
+            Chart::make('Orders per month')->labels(['Jan'])->dataset('Orders', [3]),
+        ];
+    }
+
+    protected function getFooterWidgets(): array
+    {
+        return [
+            Table::make('latest-orders')->heading('Latest orders')->columns([TextColumn::make('number')])->records([['_key' => '1', 'number' => 'OR-1']]),
+            Stat::make('Eager', 1)->lazy(false),
+        ];
+    }
+
+    protected function content(): array
+    {
+        return $this->withHeader([Text::make('Body')]);
+    }
+}
+
+beforeEach(fn () => LazyWidgetsPage::$revenueQueries = 0);
+
+it('draws each widget band member as a deferred region placeholder in its grid place', function (): void {
+    $body = invokePage(new LazyWidgetsPage, inertiaRequest());
+    $bands = $body['props']['envelope']['schema']['children'];
+    $header = $bands[1]['children'];
+
+    expect($header[0])->toMatchArray(['type' => 'region'])
+        ->and($header[0]['props'])->toMatchArray(['name' => 'widgets-header-0', 'deferred' => 'load', 'columnSpan' => ['default' => 'full']])
+        ->and($header[1]['props']['name'])->toBe('widgets-header-1')
+        ->and($body['deferredProps'])->toBe([
+            'widgets-header-0' => ['regions.widgets-header-0'],
+            'widgets-header-1' => ['regions.widgets-header-1'],
+            'widgets-footer-0' => ['regions.widgets-footer-0'],
+        ])
+        // The widget's own data is not read on the first paint.
+        ->and(LazyWidgetsPage::$revenueQueries)->toBe(0);
+});
+
+it('draws a lazy(false) widget with the page (positive control)', function (): void {
+    $body = invokePage(new LazyWidgetsPage, inertiaRequest());
+    $footer = $body['props']['envelope']['schema']['children'][3]['children'];
+
+    expect($footer[0]['props']['name'])->toBe('widgets-footer-0')
+        ->and($footer[1])->toMatchArray(['type' => 'stat'])
+        ->and($footer[1]['props']['value'])->toBe(1);
+});
+
+it('answers the deferred request with the widget it stands for', function (): void {
+    $body = invokePage(new LazyWidgetsPage, regionPartialRequest(['regions.widgets-header-0']));
+
+    expect($body['props']['regions']['widgets-header-0'][0]['type'])->toBe('grid')
+        ->and($body['props']['regions']['widgets-header-0'][0]['children'][0]['props']['value'])->toBe('$1,200')
+        ->and(LazyWidgetsPage::$revenueQueries)->toBe(1);
+});

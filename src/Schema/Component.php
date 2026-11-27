@@ -61,6 +61,8 @@ abstract class Component
     /** @var array<string, mixed> */
     private array $props = [];
 
+    private bool $isLazy = true;
+
     /** @var array<string, mixed> */
     private array $propDefaults = [];
 
@@ -406,6 +408,23 @@ abstract class Component
         }
 
         return (bool) $condition(...$arguments);
+    }
+
+    /**
+     * v5's `$isLazy`: a component drawn in a page's widget band loads after the page unless
+     * lazy(false). Read only there, so it never reaches the wire.
+     */
+    public function lazy(bool $condition = true): static
+    {
+        $this->isLazy = $condition;
+
+        return $this;
+    }
+
+    /** @internal */
+    public function isLazy(): bool
+    {
+        return $this->isLazy;
     }
 
     public function isVisible(): bool
