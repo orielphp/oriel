@@ -8,7 +8,8 @@
             "heading": "Reset demo data?",
             "description": "This permanently clears the demo records and cannot be undone.",
             "submitLabel": "Reset",
-            "cancelLabel": "Keep data"
+            "cancelLabel": "Keep data",
+            "icon": "triangle-alert"
         },
         "confirm": true
     }

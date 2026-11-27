@@ -6,9 +6,11 @@
         "action": "/posts/delete",
         "arguments": "eyJwb3N0Ijo3fQ.UBNqwgmxrPyLAlDFJ41PgNCDqyw-Gs2pXYiCK_7rirI",
         "modal": {
-            "heading": "Are you sure?",
+            "heading": "Delete post",
             "submitLabel": "Confirm",
-            "cancelLabel": "Cancel"
+            "cancelLabel": "Cancel",
+            "description": "Are you sure you would like to do this?",
+            "icon": "triangle-alert"
         },
         "confirm": true
     }

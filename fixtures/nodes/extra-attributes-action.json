@@ -16,7 +16,9 @@
             },
             "overlayAttributes": {
                 "data-testid": "archive-overlay"
-            }
+            },
+            "description": "Are you sure you would like to do this?",
+            "icon": "triangle-alert"
         },
         "confirm": true
     }

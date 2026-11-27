@@ -7,9 +7,11 @@
         "reactive": "/plans/_oriel/reactive",
         "opensAfterMount": true,
         "modal": {
-            "heading": "Are you sure?",
+            "heading": "Archive plan",
             "submitLabel": "Confirm",
-            "cancelLabel": "Cancel"
+            "cancelLabel": "Cancel",
+            "description": "Are you sure you would like to do this?",
+            "icon": "triangle-alert"
         },
         "confirm": true
     }

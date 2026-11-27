@@ -32,9 +32,11 @@
                     "color": "gray",
                     "action": "/members/{key}/restore",
                     "modal": {
-                        "heading": "Are you sure?",
-                        "submitLabel": "Confirm",
-                        "cancelLabel": "Cancel"
+                        "heading": "Restore",
+                        "submitLabel": "Restore",
+                        "cancelLabel": "Cancel",
+                        "icon": "undo-2",
+                        "description": "Are you sure you would like to do this?"
                     },
                     "confirm": true
                 }
@@ -48,9 +50,11 @@
                     "color": "danger",
                     "action": "/members/{key}/force",
                     "modal": {
-                        "heading": "Are you sure?",
-                        "submitLabel": "Confirm",
-                        "cancelLabel": "Cancel"
+                        "heading": "Force delete",
+                        "submitLabel": "Delete",
+                        "cancelLabel": "Cancel",
+                        "icon": "trash-2",
+                        "description": "Are you sure you would like to do this?"
                     },
                     "confirm": true
                 }
@@ -64,9 +68,11 @@
                     "color": "danger",
                     "action": "/members/{key}",
                     "modal": {
-                        "heading": "Are you sure?",
-                        "submitLabel": "Confirm",
-                        "cancelLabel": "Cancel"
+                        "heading": "Delete",
+                        "submitLabel": "Delete",
+                        "cancelLabel": "Cancel",
+                        "icon": "trash-2",
+                        "description": "Are you sure you would like to do this?"
                     },
                     "confirm": true
                 }
@@ -82,9 +88,11 @@
                     "color": "gray",
                     "action": "/members/bulk-restore",
                     "modal": {
-                        "heading": "Are you sure?",
-                        "submitLabel": "Confirm",
-                        "cancelLabel": "Cancel"
+                        "heading": "Restore selected",
+                        "submitLabel": "Restore",
+                        "cancelLabel": "Cancel",
+                        "icon": "undo-2",
+                        "description": "Are you sure you would like to do this?"
                     },
                     "confirm": true
                 }

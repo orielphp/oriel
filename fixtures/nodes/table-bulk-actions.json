@@ -73,7 +73,8 @@
                         "heading": "Deactivate selected members?",
                         "description": "This deactivates the :count selected members and cannot be undone.",
                         "submitLabel": "Deactivate",
-                        "cancelLabel": "Keep active"
+                        "cancelLabel": "Keep active",
+                        "icon": "triangle-alert"
                     },
                     "confirm": true
                 }

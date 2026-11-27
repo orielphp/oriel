@@ -28,9 +28,11 @@
                         "action": "/docs/{key}/archive",
                         "color": "danger",
                         "modal": {
-                            "heading": "Are you sure?",
+                            "heading": "Archive this document",
                             "submitLabel": "Confirm",
-                            "cancelLabel": "Cancel"
+                            "cancelLabel": "Cancel",
+                            "description": "Are you sure you would like to do this?",
+                            "icon": "triangle-alert"
                         },
                         "confirm": true
                     }
