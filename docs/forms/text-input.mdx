@@ -107,7 +107,19 @@ TextInput::make('quantity')
 `tel()` checks the characters, not the number. Use the phone field when you need a real, country aware phone number.
 </Note>
 
-Input masks are not supported. Accept the plain value and normalise it in your form request.
+### Masking the input
+
+`mask()` shapes what the user types with Filament's pattern characters: `9` takes a digit, `a` a letter and `*` a letter or digit, and every other character is written by the mask itself. The field submits the masked text, `(555) 123-4567` below, so normalise it in your form request if you store digits only.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('phone')
+    ->label('Phone')
+    ->mask('(999) 999-9999')
+```
+
+A masked input is a text input whatever `inputType()` says, as in Filament. Filament's JavaScript masks (`RawJs`) and `stripCharacters()` are not supported.
 
 ## Limiting the length
 
@@ -155,6 +167,7 @@ On a Page, a live field whose form posts to a route without the `HandlePrecognit
 - `inputType(string|Closure $type)` Input type: `text`, `number`, `email`, `url`, `tel` or `password`.
 - `inputMode(string|Closure $mode)` Touch keyboard layout.
 - `step(int|float|string|Closure $step)` Increment of a number input.
+- `mask(string|Closure|null $mask)` A pattern mask; the masked text is submitted.
 - `minValue(int|float|string|Closure|null $value)` The input's `min`; adds `min:` under composition.
 - `maxValue(int|float|string|Closure|null $value)` The input's `max`; adds `max:` under composition.
 - `email(bool|Closure $condition = true)` Email input plus the `email` rule.

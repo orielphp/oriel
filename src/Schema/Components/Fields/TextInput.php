@@ -10,9 +10,8 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 
 /**
- * A single-line text field. `mask()` is refused: masking lives in Alpine's mask plugin, and it
- * submits the display string unless the author also remembers stripCharacters(). Its RawJs half
- * is refused as executable source on the wire. The plain HTML attributes ship instead: length,
+ * A single-line text field. `mask()` takes v5's plain pattern; its RawJs half is refused as
+ * executable source on the wire. The plain HTML attributes ship beside it: length, bounds,
  * inputMode(), step() and the input type.
  */
 final class TextInput extends TextField
@@ -168,6 +167,20 @@ final class TextInput extends TextField
         }
 
         return $this->prop('step', $step);
+    }
+
+    /**
+     * v5's plain pattern mask, Alpine's `x-mask`: `9` a digit, `a` a letter, `*` a letter or
+     * digit, anything else a literal the mask writes. The field submits the masked text, as v5's
+     * does.
+     */
+    public function mask(string|Closure|null $mask): static
+    {
+        if ($mask === '') {
+            throw new InvalidArgumentException('mask() takes a pattern such as "(999) 999-9999"; pass null for no mask.');
+        }
+
+        return $this->propUnlessResolved('mask', $mask, null);
     }
 
     /** v5's `min` attribute and `min:` rule, a number for a number input or a length otherwise, as in v5. */

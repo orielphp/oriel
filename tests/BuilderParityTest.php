@@ -1607,6 +1607,8 @@ function fixtureBuilders(): array
         'nodes/color-column.json' => fn (): Component => paletteTable(),
         // v5's minValue() and maxValue(): the input's min and max, the rules staying server side (ADR-0164).
         'nodes/text-input-bounds.json' => fn (): Component => TextInput::make('quantity')->integer()->minValue(1)->maxValue(99),
+        // v5's plain pattern mask (ADR-0164).
+        'nodes/text-input-mask.json' => fn (): Component => TextInput::make('phone')->mask('(999) 999-9999'),
         'nodes/text-column-tuners.json' => fn (): Component => displayTunersTable(),
         'nodes/text-entry-tuners.json' => fn (): Component => displayTunersInfolist(),
         'nodes/image-stacked.json' => fn (): Component => stackedAvatarsTable(),

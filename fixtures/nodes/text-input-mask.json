@@ -1,0 +1,8 @@
+{
+    "type": "text-input",
+    "props": {
+        "name": "phone",
+        "label": "Phone",
+        "mask": "(999) 999-9999"
+    }
+}

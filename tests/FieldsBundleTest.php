@@ -28,3 +28,17 @@ describe('TextInput minValue() and maxValue()', function () {
             ->and($field->getValidationRules())->toBe(['nullable', 'numeric']);
     });
 });
+
+describe('TextInput mask()', function () {
+    it('sends a plain pattern mask, a closure resolved, and leaves the posted masked text as it is, as v5 does', function () {
+        $field = TextInput::make('phone')->tel()->mask(fn (): string => '(999) 999-9999');
+
+        expect($field->toNode()['props']['mask'])->toBe('(999) 999-9999')
+            ->and(TextInput::make('phone')->toNode()['props'])->not->toHaveKey('mask')
+            ->and(Validator::make(['phone' => '(555) 123-4567'], ['phone' => $field->getValidationRules()])->validated())->toBe(['phone' => '(555) 123-4567']);
+    });
+
+    it('refuses an empty pattern', function () {
+        expect(fn () => TextInput::make('phone')->mask(''))->toThrow(InvalidArgumentException::class, 'mask()');
+    });
+});
