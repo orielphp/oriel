@@ -149,6 +149,17 @@ TextColumn::make('owner.name')
 
 `date()`, `dateTime()`, `time()`, `since()`, `numeric()`, `money()` and `formatStateUsing()` share one slot, so the one you call last wins.
 
+## Showing a placeholder for a blank value
+
+`placeholder()` draws muted text in a cell whose value is blank: `null`, an empty string or an empty list. `0` and `false` are values, so they draw as themselves. The cell's value stays blank, so sorting and exporting read the real value, never the placeholder.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('notes')
+    ->placeholder('No notes.')
+```
+
 ## Limiting the length
 
 You may truncate a long value to a number of characters using `limit()`, or to a number of words using `words()`. The cell ends in an ellipsis.
@@ -277,6 +288,7 @@ TextColumn::make('summary')
 
 - `make(string $key)` Create a text column that reads the attribute or array key.
 - `formatStateUsing(Closure $callback)` Format the value with a closure; shared by every column.
+- `placeholder(string|Closure|null $placeholder)` Muted text in a blank cell.
 - `date(string $format = 'M j, Y')` Format as a date.
 - `dateTime(string $format = 'M j, Y H:i')` Format as a date and time.
 - `time(string $format = 'H:i')` Format as a time of day.

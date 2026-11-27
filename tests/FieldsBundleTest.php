@@ -5,8 +5,10 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
+use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Table;
 
 /*
  * ADR-0164, the fields bundle: each member as v5 5.x names and behaves it.
@@ -66,5 +68,18 @@ describe('Select placeholder() and selectablePlaceholder()', function () {
 
         expect(Validator::make(['status' => null], ['status' => $field->getValidationRules()])->passes())->toBeTrue()
             ->and(Validator::make(['status' => null], ['status' => $field->required()->getValidationRules()])->passes())->toBeFalse();
+    });
+});
+
+describe('TextColumn placeholder()', function () {
+    it('sends the placeholder on the column and leaves each blank cell blank, so a sort or an export reads the state', function () {
+        $props = Table::make('posts')
+            ->columns([TextColumn::make('notes')->placeholder(fn (): string => 'No notes.')])
+            ->records([['_key' => '1', 'notes' => null], ['_key' => '2', 'notes' => '0'], ['_key' => '3', 'notes' => 'Kept']])
+            ->toNode()['props'];
+
+        expect($props['columns'][0]['placeholder'])->toBe('No notes.')
+            ->and(array_column($props['rows'], 'notes'))->toBe([null, '0', 'Kept'])
+            ->and(Table::make('posts')->columns([TextColumn::make('notes')])->records([])->toNode()['props']['columns'][0])->not->toHaveKey('placeholder');
     });
 });

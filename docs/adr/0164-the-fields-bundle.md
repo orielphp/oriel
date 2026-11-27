@@ -36,3 +36,13 @@ The demo's forms, tables and infolists use field members Oriel lacked: a number 
 **Divergences.** Oriel has no native select (`native()`), which v5 uses by default for a non-searchable single select: Oriel always draws the listbox. Option groups stay unsupported.
 
 **Tests.** Red first: core `FieldsBundleTest` "sends selectablePlaceholder(false) only" and "shares v5's default placeholder and clear label once"; renderer `tests/select-placeholder.test.ts` (failed: empty trigger, no clear button).
+
+## Member 4: TextColumn placeholder()
+
+**Where v5 does the work.** `tables/src/Columns/Concerns/HasPlaceholder` (shared with entries): `placeholder()` is drawn in `fi-ta-placeholder` (muted gray) when the state is `blank()`; the state itself is unchanged, so sorting (SQL) and exporting (the exporter's own columns) never see it, and `0` or `false` are not blank. `TextEntry` already carried `placeholder()` in Oriel.
+
+**Decision.** `TextColumn::placeholder(string|Closure|null)` crosses the wire on the column descriptor as `placeholder`; each cell keeps its blank value. The renderer draws it muted (`text-muted-foreground`, `data-slot="table-cell-placeholder"`) where the cell value is blank by the entries' existing `isBlank()` (null, empty string, empty list). New fixture `nodes/text-column-placeholder.json`.
+
+**Divergences.** The placeholder is per column, not per record: a closure is evaluated once with the column. Only `TextColumn` carries it, where v5 has it on every column.
+
+**Tests.** Red first: core `FieldsBundleTest` "sends the placeholder on the column and leaves each blank cell blank"; renderer `fixture-rendering` for the new fixture (failed: no placeholder drawn).

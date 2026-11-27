@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Columns;
 
+use Closure;
 use Oriel\Oriel\Schema\Concerns\Display\HasTextDisplay;
 
 /**
@@ -19,6 +20,8 @@ final class TextColumn extends Column
 {
     use HasTextDisplay;
 
+    private string|Closure|null $placeholder = null;
+
     /** The make argument is the data key, as in v5. */
     public static function make(string $key): self
     {
@@ -29,11 +32,24 @@ final class TextColumn extends Column
     }
 
     /**
+     * v5's placeholder: drawn muted in a cell whose state is blank. The cell keeps its blank state,
+     * so a sort or an export never reads the placeholder, and 0 or false are not blank.
+     */
+    public function placeholder(string|Closure|null $placeholder): static
+    {
+        $this->placeholder = $placeholder;
+
+        return $this;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     #[\Override]
     public function toArray(): array
     {
-        return parent::toArray() + $this->textDisplayProps();
+        $placeholder = $this->stringOrNull($this->evaluate($this->placeholder));
+
+        return parent::toArray() + $this->textDisplayProps() + ($placeholder === null ? [] : ['placeholder' => $placeholder]);
     }
 }
