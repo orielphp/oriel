@@ -188,6 +188,21 @@ it('loads a polymorphic relationship once per type, and nothing past it', functi
         ->and($reads)->toBe(1);
 });
 
+it('stops at a polymorphic hop, whose related model is unknown until each row names it', function (): void {
+    // A blank post's subject() resolves to the post itself, so without the stop the walk would
+    // read the post's own author() and ask every subject type for an author it does not have.
+    [$rows, $reads] = elDraw(elPosts()->columns([TextColumn::make('subject.author.name')]), 'el_authors');
+
+    expect(array_column($rows, 'subject.author.name'))->toBe([null, null, null, null, null, null])
+        ->and($reads)->toBe(1);
+});
+
+it('draws a path over a relationship the model lacks as blank, as before, rather than failing the page', function (): void {
+    [$rows] = elDraw(elPosts()->columns([TextColumn::make('missing.name')]), 'el_authors');
+
+    expect(array_column($rows, 'missing.name'))->toBe([null, null, null, null, null, null]);
+});
+
 it('leaves a JSON path alone, which is no relationship', function (): void {
     [$rows] = elDraw(elPosts()->columns([TextColumn::make('meta.tag')]), 'el_authors');
 
