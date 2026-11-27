@@ -113,3 +113,8 @@ This lives only in `oriel.css` (the shadcn-host entry that already folds in the 
 ## Amended by ADR-0154 (2026-11-25)
 
 The `oriel-tokens` layer (`docs/adr/0010-theming.md:31`) "adds only what is Oriel's to add". With ADR-0154's renderer stage it also ships fallbacks for shadcn's `--sidebar-*` base tokens and their `--color-sidebar*` entries in `@theme inline`, because the default shell, `OrielShell`, is Oriel's and draws with them. A host that defines the tokens unlayered still wins, as for the success, warning and info surfaces. The decision text above stays as written.
+
+## Amendment (2026-11-27): a text pairing for warning
+
+The warning surface token is amber, `oklch(0.80 0.15 80)` in both modes, chosen to carry dark text. Painted as text it measured 1.90 to 1 on a white card in light mode, so a stat value or description, a column's text or a container icon coloured `warning` failed the axe gate. Measured from the renderer's own tokens on the card, popover and page surfaces: success 5.17 and info 5.01 to 1 in light mode, and success 7.68, warning 9.44 and info 7.26 to 1 in dark mode, all passing. Only warning gains a text pairing: `--warning-text`, `oklch(0.50 0.12 65)` in light mode (6.19 to 1 on white) and the surface value in dark mode, registered as `--color-warning-text`. The text mapping for `warning` is now `text-warning-text` (and the container icon's `text-warning-text!`); surfaces keep `--warning` and look as before. A host overriding `--warning` unlayered should define `--warning-text` too. Pinned by the renderer's `tests/text-colour-contrast.test.ts`, which measures every text colour against the card, popover and background in both modes (red first: warning on card 1.90).
+
