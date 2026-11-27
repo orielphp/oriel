@@ -22,8 +22,10 @@ use Oriel\Oriel\Schema\Concerns\CanOpenModal;
 use Oriel\Oriel\Schema\Concerns\CanReevaluateModal;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Concerns\HasArguments;
+use Oriel\Oriel\Schema\Concerns\HasGroupedIcon;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\HasParentActions;
+use Oriel\Oriel\Schema\Concerns\HasTableIcon;
 use Oriel\Oriel\Schema\Concerns\HasTriggerChrome;
 use Oriel\Oriel\Schema\Concerns\HasWizard;
 use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
@@ -46,8 +48,10 @@ class Action extends Component
     use CanReevaluateModal;
     use FindsSelectFields;
     use HasArguments;
+    use HasGroupedIcon;
     use HasLabel;
     use HasParentActions;
+    use HasTableIcon;
     use HasTriggerChrome;
     use HasWizard;
     use InteractsWithSelectedRecords;
@@ -117,6 +121,9 @@ class Action extends Component
     private ?Model $record = null;
 
     private ?ActionGroup $group = null;
+
+    /** The group whose menu draws this action, set by the group. */
+    private ?ActionGroup $menu = null;
 
     /** The action whose modal form this one submits, set by makeModalSubmitAction(). */
     private ?self $submitsModalOf = null;
@@ -437,6 +444,26 @@ class Action extends Component
     public function hiddenWithItsGroup(): bool
     {
         return $this->group?->hidesPerRow() ?? false;
+    }
+
+    /** @internal */
+    public function drawnInMenuOf(ActionGroup $group): static
+    {
+        $this->menu = $group;
+
+        return $this;
+    }
+
+    /** A group's menu draws the grouped icon, a table the table icon, as v5's `getIcon(default:)`. */
+    protected function defaultIcon(): mixed
+    {
+        if ($this->menu !== null) {
+            return $this->menu->drawsMenu() ? $this->evaluate($this->groupedIcon) : null;
+        }
+
+        $inTable = $this->opener === null && in_array($this->placeholderScope, [PlaceholderScope::Row, PlaceholderScope::Toolbar], true);
+
+        return $inTable ? $this->evaluate($this->tableIcon) : null;
     }
 
     /** @internal */

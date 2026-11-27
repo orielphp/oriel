@@ -30,7 +30,8 @@
             "key": "replicate",
             "props": {
                 "label": "Replicate",
-                "action": "/projects/1/replicate"
+                "action": "/projects/1/replicate",
+                "icon": "copy"
             }
         }
     ]

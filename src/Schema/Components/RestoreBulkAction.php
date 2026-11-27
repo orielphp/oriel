@@ -21,6 +21,7 @@ class RestoreBulkAction extends BulkAction
         return $action
             ->label(self::chrome('actions.restore_selected'))
             ->key(self::KEY)
+            ->icon('undo-2')
             ->method('put')
             ->color('gray')
             ->requiresConfirmation()

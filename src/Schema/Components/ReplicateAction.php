@@ -22,6 +22,8 @@ class ReplicateAction extends Action
         // A copy is a POST, the default.
         return $action
             ->label(self::chrome('actions.replicate'))
-            ->key(self::KEY);
+            ->key(self::KEY)
+            ->tableIcon('copy')
+            ->groupedIcon('copy');
     }
 }

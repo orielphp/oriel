@@ -24,6 +24,8 @@ class DeleteAction extends Action
         return $action
             ->label(self::chrome('actions.delete'))
             ->key(self::KEY)
+            ->tableIcon('trash-2')
+            ->groupedIcon('trash-2')
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()

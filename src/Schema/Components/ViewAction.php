@@ -23,6 +23,8 @@ class ViewAction extends Action
         return parent::instantiate()
             ->label(self::chrome('actions.view'))
             ->key(self::KEY)
+            ->tableIcon('eye')
+            ->groupedIcon('eye')
             ->color('gray')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel(self::chrome('modals.close'));

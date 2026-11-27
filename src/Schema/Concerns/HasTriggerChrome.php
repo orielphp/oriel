@@ -19,7 +19,8 @@ use Oriel\Oriel\Schema\Enums\Size;
  */
 trait HasTriggerChrome
 {
-    private string|Closure|null $icon = null;
+    /** False is v5's `icon(null)`: no icon, not even a preset's default. */
+    private string|Closure|false|null $icon = null;
 
     private IconPosition|string|Closure|null $iconPosition = null;
 
@@ -27,10 +28,10 @@ trait HasTriggerChrome
 
     private string|Closure|null $tooltip = null;
 
-    /** A registered icon name (see `registerIcons()`); null or an empty string clears it. */
+    /** A registered icon name (see `registerIcons()`); null or an empty string draws none, as v5's. */
     public function icon(string|Closure|null $icon): static
     {
-        $this->icon = $icon === '' ? null : $icon;
+        $this->icon = $icon === '' || $icon === null ? false : $icon;
 
         return $this;
     }
@@ -73,7 +74,11 @@ trait HasTriggerChrome
     protected function triggerChromeProps(bool $iconOnly): array
     {
         $props = [];
-        $icon = $this->leftForRowChrome($this->icon) ? null : $this->evaluate($this->icon);
+        $icon = match (true) {
+            $this->icon === false, $this->leftForRowChrome($this->icon) => null,
+            $this->icon === null => $this->defaultIcon(),
+            default => $this->evaluate($this->icon),
+        };
 
         if ($icon !== null && $icon !== '') {
             if (! is_string($icon)) {
@@ -104,6 +109,12 @@ trait HasTriggerChrome
         return $props;
     }
 
+    /** The icon drawn when none was set, v5's `getIcon(default:)`. */
+    protected function defaultIcon(): mixed
+    {
+        return null;
+    }
+
     /** Whether a row resolves this value from its record instead of the node (ADR-0160). */
     protected function leftForRowChrome(mixed $value): bool
     {
@@ -113,7 +124,7 @@ trait HasTriggerChrome
     /** Whether any trigger chrome is set, for a container that draws no trigger to refuse it. */
     protected function declaresTriggerChrome(): bool
     {
-        return $this->icon !== null || $this->iconPosition !== null || $this->size !== null || $this->tooltip !== null;
+        return ($this->icon !== null && $this->icon !== false) || $this->iconPosition !== null || $this->size !== null || $this->tooltip !== null;
     }
 
     private static function triggerIconPosition(mixed $position): ?IconPosition

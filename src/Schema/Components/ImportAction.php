@@ -94,7 +94,7 @@ class ImportAction extends Action
     #[\Override]
     protected static function instantiate(): static
     {
-        return parent::instantiate()->key(self::KEY)->color('gray');
+        return parent::instantiate()->key(self::KEY)->color('gray')->groupedIcon('upload');
     }
 
     /** @param  class-string<Importer>  $importer */

@@ -24,6 +24,8 @@ class RestoreAction extends Action
         return $action
             ->label(self::chrome('actions.restore'))
             ->key(self::KEY)
+            ->tableIcon('undo-2')
+            ->groupedIcon('undo-2')
             ->method('put')
             ->color('gray')
             ->requiresConfirmation()

@@ -21,6 +21,7 @@ class ForceDeleteBulkAction extends BulkAction
         return $action
             ->label(self::chrome('actions.force_delete_selected'))
             ->key(self::KEY)
+            ->icon('trash-2')
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()

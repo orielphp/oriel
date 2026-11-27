@@ -1803,6 +1803,7 @@ abstract class RelationManager
 
         return self::writeAction(Action::make(static::chrome('resources.detach'))
             ->key('detach')
+            ->icon('x')
             ->action(static::getUrl($resource, 'detach', $parent))
             ->method('delete')
             ->color('danger')
@@ -1821,6 +1822,7 @@ abstract class RelationManager
         static::getPivotRelationship($parent, 'detachBulkAction()');
 
         return self::writeAction(BulkAction::make(static::chrome('resources.detach_selected'))
+            ->icon('x')
             ->action(static::getUrl($resource, 'bulkDetach', $parent))
             ->color('danger')
             ->requiresConfirmation()
@@ -1857,6 +1859,7 @@ abstract class RelationManager
 
         return self::writeAction(Action::make(static::chrome('resources.dissociate'))
             ->key('dissociate')
+            ->icon('x')
             ->action(static::getUrl($resource, 'dissociate', $parent))
             ->method('delete')
             ->color('danger')
@@ -1875,6 +1878,7 @@ abstract class RelationManager
         static::getForeignKeyRelationship($parent, 'dissociateBulkAction()');
 
         return self::writeAction(BulkAction::make(static::chrome('resources.dissociate_selected'))
+            ->icon('x')
             ->action(static::getUrl($resource, 'bulkDissociate', $parent))
             ->color('danger')
             ->requiresConfirmation()
@@ -1893,6 +1897,7 @@ abstract class RelationManager
     {
         $action = Action::make(static::chrome('resources.create', ['label' => static::getModelLabel()]))
             ->key('create')
+            ->groupedIcon('plus')
             ->action(static::getUrl($resource, 'store', $parent))
             ->modalHeading(static::chrome('resources.create_title', ['label' => Resource::titleCase(static::getModelLabel())]))
             ->modalSubmitActionLabel(static::chrome('resources.create_submit'))
@@ -1911,6 +1916,8 @@ abstract class RelationManager
     {
         return self::writeAction(Action::make(static::chrome('resources.edit'))
             ->key('edit')
+            ->tableIcon('square-pen')
+            ->groupedIcon('square-pen')
             ->action(static::getUrl($resource, 'update', $parent))
             ->method('put')
             ->modalHeading(self::recordHeading('resources.edit_title'))

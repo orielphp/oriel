@@ -91,6 +91,8 @@ final class ActionGroup extends Component
         foreach ($this->actions as $component) {
             if ($component instanceof self) {
                 $component->isNested = true;
+            } else {
+                $component->drawnInMenuOf($this);
             }
         }
 
@@ -179,6 +181,16 @@ final class ActionGroup extends Component
         $this->buttonGroup = $condition;
 
         return $this;
+    }
+
+    /**
+     * Whether its actions are menu items rather than buttonGroup() buttons.
+     *
+     * @internal
+     */
+    public function drawsMenu(): bool
+    {
+        return ! (bool) $this->evaluate($this->buttonGroup);
     }
 
     public function dropdown(bool|Closure $condition = true): static

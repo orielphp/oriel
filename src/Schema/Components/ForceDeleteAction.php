@@ -22,6 +22,8 @@ class ForceDeleteAction extends Action
         return $action
             ->label(self::chrome('actions.force_delete'))
             ->key(self::KEY)
+            ->tableIcon('trash-2')
+            ->groupedIcon('trash-2')
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()

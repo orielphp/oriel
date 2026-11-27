@@ -42,7 +42,14 @@ Each preset sets the following. Everything else about it is a normal action, so 
 | `ForceDeleteAction` | Force delete | `delete` | `danger` | Yes | Deleted records |
 | `ReplicateAction` | Replicate | `post` | Default | No | Every record |
 
-None of them draws an icon until you give it one with `icon()`. Their labels come from Oriel's translations, so they follow the application locale.
+As in Filament, each draws an icon by where it is drawn: `tableIcon()` in a table's row, header or toolbar, `groupedIcon()` in an action group's menu, and nothing elsewhere, such as a page header. `DeleteAction` and `ForceDeleteAction` draw a trash can, `RestoreAction` an undo arrow, `ReplicateAction` two stacked squares and `ViewAction` an eye. The bulk counterparts draw theirs everywhere through `icon()`. `ImportAction` draws an upload arrow in a menu only, and `ExportAction` draws none. Your own `icon()` wins over both, and `icon(null)` draws none. Their labels come from Oriel's translations, so they follow the application locale.
+
+```php
+use Oriel\Oriel\Schema\Components\DeleteAction;
+
+DeleteAction::make()->action('/projects/{key}')->tableIcon('x');
+DeleteAction::make()->action('/projects/{key}')->icon(null);
+```
 
 ## Deleting a record
 
@@ -287,6 +294,8 @@ Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so eac
 - `ForceDeleteAction::make()` Label Force delete, `danger`, `delete` method, confirms, shown only on deleted records.
 - `ReplicateAction::make()` Label Replicate, `post` method, no confirmation.
 - `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control.
+- `tableIcon(string|Closure|null $icon)` The icon an action draws in a table when it sets no `icon()`. Any action takes it.
+- `groupedIcon(string|Closure|null $icon)` The icon an action draws in an action group's menu when it sets no `icon()`. Any action takes it.
 
 ### Bulk actions
 

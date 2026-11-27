@@ -21,6 +21,8 @@ use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -682,4 +684,13 @@ it('answers a lazy relationship filter and a searchable record picker on a manag
 it('still answers 404 for a field nothing on the manager carries, beside the filter it answers', function (): void {
     $this->getJson('/r3a-projects/1/chores/options/nothing?search=Apo')->assertNotFound();
     $this->getJson('/r3a-projects/1/chores/options/project?search=Apo')->assertOk();
+});
+
+it('gives the manager presets v5\'s trigger icons: edit in a row or menu, create in a menu', function (): void {
+    $grouped = static fn (Action $action): ?string => r3aNode(ActionGroup::make([$action]))['children'][0]['props']['icon'] ?? null;
+
+    expect($grouped(R3aTasksManager::editAction(R3aProjectResource::class, r3aProject())))->toBe('square-pen')
+        ->and($grouped(R3aTasksManager::createAction(R3aProjectResource::class, r3aProject())))->toBe('plus')
+        // v5's CreateAction has no table icon: a manager's header draws it without one.
+        ->and(r3aNode(R3aTasksManager::createAction(R3aProjectResource::class, r3aProject()))['props'])->not->toHaveKey('icon');
 });
