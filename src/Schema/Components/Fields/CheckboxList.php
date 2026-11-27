@@ -62,8 +62,17 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
      */
     public function columns(int|array|Closure $columns): static
     {
-        if ($columns instanceof Closure) {
-            return $this->propUnlessResolved('columns', $columns, 1);
+        // A closure's answer is normalized and refused as the array form is, once resolved.
+        return $this->propUnlessResolved('columns', $columns instanceof Closure
+            ? fn (): int|array => self::normalizedColumns($this->evaluate($columns, $this->evaluationBag()))
+            : self::normalizedColumns($columns), 1);
+    }
+
+    /** @return int|non-empty-array<string, int> */
+    private static function normalizedColumns(mixed $columns): int|array
+    {
+        if (! is_int($columns) && ! is_array($columns)) {
+            throw new InvalidArgumentException(sprintf('columns() resolved to %s, where a column count or an array of breakpoint to column count is expected.', get_debug_type($columns)));
         }
 
         $normalized = GridVocabulary::normalizeColumns($columns);
@@ -73,7 +82,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
             $normalized = ['lg' => $normalized];
         }
 
-        return $this->propUnlessResolved('columns', $normalized, 1);
+        return $normalized;
     }
 
     /** Defaults to Column, as in v5: the options read down each column, then across. */

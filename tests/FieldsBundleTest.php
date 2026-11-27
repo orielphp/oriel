@@ -121,6 +121,16 @@ describe('CheckboxList columns() per breakpoint', function () {
         expect(fn () => CheckboxList::make('tags')->columns(['huge' => 2]))->toThrow(InvalidArgumentException::class);
     });
 
+    it('refuses a bad breakpoint from a closure and normalizes a closure\'s columns as the array form', function () {
+        $list = fn (Closure $columns): CheckboxList => CheckboxList::make('tags')->options(['a' => 'A'])->columns($columns);
+
+        expect(fn () => $list(fn (): array => ['huge' => 2])->toNode())->toThrow(InvalidArgumentException::class)
+            ->and($list(fn (): array => ['default' => 1, 'sm' => 2, 'lg' => 3])->toNode()['props']['columns'])
+            ->toBe(CheckboxList::make('tags')->options(['a' => 'A'])->columns(['default' => 1, 'sm' => 2, 'lg' => 3])->toNode()['props']['columns'])
+            ->and($list(fn (): array => ['lg' => 5])->toNode()['props']['columns'])->toBe(['lg' => 5])
+            ->and($list(fn (): int => 2)->toNode()['props']['columns'])->toBe(2);
+    });
+
     it('keeps an lg count keyed, since a bare number here means every width', function () {
         expect(CheckboxList::make('tags')->options(['a' => 'A'])->columns(['lg' => 5])->toNode()['props']['columns'])->toBe(['lg' => 5])
             ->and(CheckboxList::make('tags')->options(['a' => 'A'])->columns(['sm' => 2, 'lg' => 5])->toNode()['props']['columns'])->toBe(['sm' => 2, 'lg' => 5]);
