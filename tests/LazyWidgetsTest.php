@@ -62,10 +62,10 @@ it('draws each widget band member as a deferred region placeholder in its grid p
     expect($header[0])->toMatchArray(['type' => 'region'])
         ->and($header[0]['props'])->toMatchArray(['name' => 'widgets-header-0', 'deferred' => 'load', 'columnSpan' => ['default' => 'full']])
         ->and($header[1]['props']['name'])->toBe('widgets-header-1')
+        // A band's widgets travel in one request, as v5's one stats widget does.
         ->and($body['deferredProps'])->toBe([
-            'widgets-header-0' => ['regions.widgets-header-0'],
-            'widgets-header-1' => ['regions.widgets-header-1'],
-            'widgets-footer-0' => ['regions.widgets-footer-0'],
+            'widgets-header' => ['regions.widgets-header-0', 'regions.widgets-header-1'],
+            'widgets-footer' => ['regions.widgets-footer-0'],
         ])
         // The widget's own data is not read on the first paint.
         ->and(LazyWidgetsPage::$revenueQueries)->toBe(0);
@@ -109,6 +109,14 @@ it('draws each lazy widget\'s placeholder in the shape of the widget it stands f
         ['shape' => 'stat', 'lines' => 2],
         ['shape' => 'card', 'height' => '20rem'],
     ]);
+});
+
+it('keeps a band\'s other widgets when one of its shared request\'s widgets throws', function (): void {
+    $body = invokePage(new LazyWidgetShapesPage, regionPartialRequest(['regions.widgets-header-0', 'regions.widgets-header-3']));
+
+    expect($body['props']['regions'])->toHaveKey('widgets-header-0')
+        ->and($body['props']['regions'])->not->toHaveKey('widgets-header-3')
+        ->and($body['rescuedProps'])->toBe(['regions.widgets-header-3']);
 });
 
 class LazyWidgetShapesPage extends Page

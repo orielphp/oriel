@@ -170,8 +170,8 @@ trait InteractsWithHeader
     }
 
     /**
-     * One load triggered region per lazy widget, under its own group, so N widgets are N parallel
-     * requests as v5's are N lazy Livewire components.
+     * One load triggered region per lazy widget, a band's sharing one request as v5's one stats
+     * widget is one: each region is rescued on its own, so one widget that throws leaves the rest.
      *
      * @return array<string, DeferredRegion>
      */
@@ -183,7 +183,7 @@ trait InteractsWithHeader
         foreach (['header', 'footer'] as $band) {
             foreach ($this->bandWidgets($band) as $index => $widget) {
                 if ($widget->isLazyLoaded() && ! $this->redrawsEnvelope()) {
-                    $regions[self::widgetRegionName($band, $index)] = DeferredRegion::make(fn (): array => [$this->bandWidgets($band)[$index]]);
+                    $regions[self::widgetRegionName($band, $index)] = DeferredRegion::make(fn (): array => [$this->bandWidgets($band)[$index]])->group('widgets-'.$band);
                 }
             }
         }
