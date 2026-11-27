@@ -135,7 +135,7 @@ trait InteractsWithHeader
         $widgets = $this->bandWidgets($band);
 
         foreach ($widgets as $index => $widget) {
-            if ($widget->isLazy()) {
+            if ($widget->isLazyLoaded()) {
                 $widgets[$index] = Region::make(self::widgetRegionName($band, $index))->spanLike($widget);
             }
         }
@@ -156,7 +156,7 @@ trait InteractsWithHeader
 
         foreach (['header', 'footer'] as $band) {
             foreach ($this->bandWidgets($band) as $index => $widget) {
-                if ($widget->isLazy()) {
+                if ($widget->isLazyLoaded()) {
                     $regions[self::widgetRegionName($band, $index)] = DeferredRegion::make(fn (): array => [$this->bandWidgets($band)[$index]]);
                 }
             }

@@ -13,8 +13,8 @@ use Oriel\Oriel\Schema\Components\Text;
 
 /*
  * v5's CanBeLazy default (ADR-0163 member 3): a page's header and footer widgets are drawn after
- * the page, each as its own deferred region holding the widget's grid place, and lazy(false), v5's
- * `$isLazy = false`, draws one with the page.
+ * the page, each as its own deferred region holding the widget's grid place, and lazyLoaded(false), v5's
+ * `$isLazyLoaded = false`, draws one with the page.
  */
 
 class LazyWidgetsPage extends Page
@@ -42,7 +42,7 @@ class LazyWidgetsPage extends Page
     {
         return [
             Table::make('latest-orders')->heading('Latest orders')->columns([TextColumn::make('number')])->records([['_key' => '1', 'number' => 'OR-1']]),
-            Stat::make('Eager', 1)->lazy(false),
+            Stat::make('Eager', 1)->lazyLoaded(false),
         ];
     }
 
@@ -71,7 +71,7 @@ it('draws each widget band member as a deferred region placeholder in its grid p
         ->and(LazyWidgetsPage::$revenueQueries)->toBe(0);
 });
 
-it('draws a lazy(false) widget with the page (positive control)', function (): void {
+it('draws a lazyLoaded(false) widget with the page (positive control)', function (): void {
     $body = invokePage(new LazyWidgetsPage, inertiaRequest());
     $footer = $body['props']['envelope']['schema']['children'][3]['children'];
 

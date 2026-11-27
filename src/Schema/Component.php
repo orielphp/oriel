@@ -61,7 +61,7 @@ abstract class Component
     /** @var array<string, mixed> */
     private array $props = [];
 
-    private bool $isLazy = true;
+    private bool $isLazyLoaded = true;
 
     /** @var array<string, mixed> */
     private array $propDefaults = [];
@@ -411,20 +411,20 @@ abstract class Component
     }
 
     /**
-     * v5's `$isLazy`: a component drawn in a page's widget band loads after the page unless
-     * lazy(false). Read only there, so it never reaches the wire.
+     * v5's `$isLazyLoaded`: a component drawn in a page's widget band loads after the page unless
+     * lazyLoaded(false). Read only there, so it never reaches the wire.
      */
-    public function lazy(bool $condition = true): static
+    public function lazyLoaded(bool $condition = true): static
     {
-        $this->isLazy = $condition;
+        $this->isLazyLoaded = $condition;
 
         return $this;
     }
 
     /** @internal */
-    public function isLazy(): bool
+    public function isLazyLoaded(): bool
     {
-        return $this->isLazy;
+        return $this->isLazyLoaded;
     }
 
     public function isVisible(): bool
