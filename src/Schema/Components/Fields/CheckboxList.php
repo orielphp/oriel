@@ -62,7 +62,18 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
      */
     public function columns(int|array|Closure $columns): static
     {
-        return $this->propUnlessResolved('columns', $columns instanceof Closure ? $columns : GridVocabulary::normalizeColumns($columns), 1);
+        if ($columns instanceof Closure) {
+            return $this->propUnlessResolved('columns', $columns, 1);
+        }
+
+        $normalized = GridVocabulary::normalizeColumns($columns);
+
+        // The grid reads a bare number as lg, this list as every width, so an lg count stays keyed.
+        if (is_array($columns) && is_int($normalized) && isset($columns['lg'])) {
+            $normalized = ['lg' => $normalized];
+        }
+
+        return $this->propUnlessResolved('columns', $normalized, 1);
     }
 
     /** Defaults to Column, as in v5: the options read down each column, then across. */

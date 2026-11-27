@@ -111,6 +111,11 @@ describe('CheckboxList columns() per breakpoint', function () {
     it('refuses a breakpoint Grid refuses', function () {
         expect(fn () => CheckboxList::make('tags')->columns(['huge' => 2]))->toThrow(InvalidArgumentException::class);
     });
+
+    it('keeps an lg count keyed, since a bare number here means every width', function () {
+        expect(CheckboxList::make('tags')->options(['a' => 'A'])->columns(['lg' => 5])->toNode()['props']['columns'])->toBe(['lg' => 5])
+            ->and(CheckboxList::make('tags')->options(['a' => 'A'])->columns(['sm' => 2, 'lg' => 5])->toNode()['props']['columns'])->toBe(['sm' => 2, 'lg' => 5]);
+    });
 });
 
 describe('Range minimalDateTimeDifference()', function () {
