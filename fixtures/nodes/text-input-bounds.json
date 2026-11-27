@@ -1,0 +1,12 @@
+{
+    "type": "text-input",
+    "props": {
+        "name": "quantity",
+        "label": "Quantity",
+        "inputType": "number",
+        "inputMode": "numeric",
+        "step": 1,
+        "minValue": 1,
+        "maxValue": 99
+    }
+}

@@ -89,6 +89,20 @@ TextInput::make('seats')
     ->integer()
 ```
 
+### Bounding a number
+
+`minValue()` and `maxValue()` set the input's `min` and `max` attributes and add `min:` and `max:` when your form request composes its rules from the schema. On a number input those rules compare the number. Each takes a value or a closure.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('quantity')
+    ->label('Quantity')
+    ->integer()
+    ->minValue(1)
+    ->maxValue(fn (): int => 99)
+```
+
 <Note>
 `tel()` checks the characters, not the number. Use the phone field when you need a real, country aware phone number.
 </Note>
@@ -141,6 +155,8 @@ On a Page, a live field whose form posts to a route without the `HandlePrecognit
 - `inputType(string|Closure $type)` Input type: `text`, `number`, `email`, `url`, `tel` or `password`.
 - `inputMode(string|Closure $mode)` Touch keyboard layout.
 - `step(int|float|string|Closure $step)` Increment of a number input.
+- `minValue(int|float|string|Closure|null $value)` The input's `min`; adds `min:` under composition.
+- `maxValue(int|float|string|Closure|null $value)` The input's `max`; adds `max:` under composition.
 - `email(bool|Closure $condition = true)` Email input plus the `email` rule.
 - `url(bool|Closure $condition = true)` URL input plus the `url` rule.
 - `tel(bool|Closure $condition = true)` Telephone input plus a phone character pattern.

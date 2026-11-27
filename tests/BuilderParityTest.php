@@ -1605,6 +1605,8 @@ function fixtureBuilders(): array
         'nodes/table-filters-placement.json' => fn (): Component => parityPlacedFiltersTable(),
         'nodes/table-column-search.json' => fn (): Component => parityColumnSearchTable(),
         'nodes/color-column.json' => fn (): Component => paletteTable(),
+        // v5's minValue() and maxValue(): the input's min and max, the rules staying server side (ADR-0164).
+        'nodes/text-input-bounds.json' => fn (): Component => TextInput::make('quantity')->integer()->minValue(1)->maxValue(99),
         'nodes/text-column-tuners.json' => fn (): Component => displayTunersTable(),
         'nodes/text-entry-tuners.json' => fn (): Component => displayTunersInfolist(),
         'nodes/image-stacked.json' => fn (): Component => stackedAvatarsTable(),

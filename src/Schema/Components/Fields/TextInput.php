@@ -170,6 +170,38 @@ final class TextInput extends TextField
         return $this->prop('step', $step);
     }
 
+    /** v5's `min` attribute and `min:` rule, a number for a number input or a length otherwise, as in v5. */
+    public function minValue(int|float|string|Closure|null $value): static
+    {
+        return $this->propUnlessResolved('minValue', $value, null);
+    }
+
+    /** v5's `max` attribute and `max:` rule. */
+    public function maxValue(int|float|string|Closure|null $value): static
+    {
+        return $this->propUnlessResolved('maxValue', $value, null);
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    #[\Override]
+    protected function derivedFormatRules(): array
+    {
+        $bag = $this->evaluationBag();
+        $rules = [];
+
+        foreach (['minValue' => 'min', 'maxValue' => 'max'] as $prop => $rule) {
+            $value = $this->evaluate($this->propValue($prop), $bag);
+
+            if (is_int($value) || is_float($value) || (is_string($value) && $value !== '')) {
+                $rules[] = $rule.':'.$value;
+            }
+        }
+
+        return [...parent::derivedFormatRules(), ...$rules];
+    }
+
     #[\Override]
     protected function type(): string
     {
