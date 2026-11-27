@@ -86,4 +86,4 @@ Four defaults diverged from v5 by earlier decision: a confirmation read "Are you
 
 ## Amended records
 
-ADR-0008, ADR-0059, ADR-0099, ADR-0147, ADR-0160, ADR-0161 and ADR-0162 carry a dated note pointing here.
+ADR-0008, ADR-0059, ADR-0099, ADR-0101, ADR-0147, ADR-0160, ADR-0161 and ADR-0162 carry a dated note pointing here.
