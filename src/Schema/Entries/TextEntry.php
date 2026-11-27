@@ -21,6 +21,8 @@ final class TextEntry extends Entry
     use HasAffixes;
     use HasTextDisplay;
 
+    private bool|Closure $isProse = false;
+
     protected bool|Closure $listWithLineBreaks = false;
 
     protected bool|Closure $bulleted = false;
@@ -33,6 +35,17 @@ final class TextEntry extends Entry
     protected function type(): string
     {
         return 'text-entry';
+    }
+
+    /**
+     * v5's prose(): long text set in the typographic treatment markdown() and html() already get
+     * (`fi-prose`), for a plain text entry.
+     */
+    public function prose(bool|Closure $condition = true): static
+    {
+        $this->isProse = $condition;
+
+        return $this;
     }
 
     /** Renders an array value as one line per item. */
@@ -74,6 +87,10 @@ final class TextEntry extends Entry
     protected function entryDisplayProps(): array
     {
         $props = $this->textDisplayProps();
+
+        if ((bool) $this->evaluate($this->isProse)) {
+            $props['prose'] = true;
+        }
 
         if ((bool) $this->evaluate($this->listWithLineBreaks)) {
             $props['listWithLineBreaks'] = true;

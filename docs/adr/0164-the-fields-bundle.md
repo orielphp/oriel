@@ -46,3 +46,13 @@ The demo's forms, tables and infolists use field members Oriel lacked: a number 
 **Divergences.** The placeholder is per column, not per record: a closure is evaluated once with the column. Only `TextColumn` carries it, where v5 has it on every column.
 
 **Tests.** Red first: core `FieldsBundleTest` "sends the placeholder on the column and leaves each blank cell blank"; renderer `fixture-rendering` for the new fixture (failed: no placeholder drawn).
+
+## Member 5: TextEntry prose()
+
+**Where v5 does the work.** `infolists/src/Components/TextEntry.php`: `prose()` (and `isProse()`, also true for a `HasRichContent` attribute) adds `fi-prose` to the item, as `markdown()` does; `fi-prose` is the typographic treatment of long text.
+
+**Decision.** `TextEntry::prose(bool|Closure)` sends `prose: true`. The renderer reuses `.oriel-prose`, the class the markdown and HTML read views already carry (sanitized markup with readable spacing), and wraps a prose entry's value in it, with every other display member as before. New fixture `nodes/text-entry-prose.json`.
+
+**Divergences.** v5 turns prose on by itself for a `HasRichContent` attribute; Oriel has no such model contract.
+
+**Tests.** Red first: core `FieldsBundleTest` "sends prose only when asked"; renderer `fixture-rendering` for the new fixture.

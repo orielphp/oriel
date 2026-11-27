@@ -1,0 +1,13 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Bio",
+                "prose": true,
+                "value": "Ada Lovelace wrote the first published algorithm for a machine."
+            }
+        }
+    ]
+}

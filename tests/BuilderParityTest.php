@@ -1613,6 +1613,8 @@ function fixtureBuilders(): array
         'nodes/select-placeholder.json' => fn (): Component => Select::make('status')->options(['draft' => 'Draft', 'live' => 'Live'])->placeholder('Pick a status')->selectablePlaceholder(false),
         // v5's column placeholder: on the column, the blank cell left blank (ADR-0164).
         'nodes/text-column-placeholder.json' => fn (): Component => Table::make('posts')->columns([TextColumn::make('title'), TextColumn::make('notes')->placeholder('No notes.')])->records([['_key' => '1', 'title' => 'Draft', 'notes' => null], ['_key' => '2', 'title' => 'Zero', 'notes' => '0']]),
+        // v5's prose() on a plain text entry (ADR-0164).
+        'nodes/text-entry-prose.json' => fn (): Component => Infolist::make()->record(['bio' => 'Ada Lovelace wrote the first published algorithm for a machine.'])->schema([TextEntry::make('bio')->prose()]),
         'nodes/text-column-tuners.json' => fn (): Component => displayTunersTable(),
         'nodes/text-entry-tuners.json' => fn (): Component => displayTunersInfolist(),
         'nodes/image-stacked.json' => fn (): Component => stackedAvatarsTable(),

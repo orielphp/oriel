@@ -8,7 +8,9 @@ use Inertia\Inertia;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /*
  * ADR-0164, the fields bundle: each member as v5 5.x names and behaves it.
@@ -81,5 +83,15 @@ describe('TextColumn placeholder()', function () {
         expect($props['columns'][0]['placeholder'])->toBe('No notes.')
             ->and(array_column($props['rows'], 'notes'))->toBe([null, '0', 'Kept'])
             ->and(Table::make('posts')->columns([TextColumn::make('notes')])->records([])->toNode()['props']['columns'][0])->not->toHaveKey('placeholder');
+    });
+});
+
+describe('TextEntry prose()', function () {
+    it('sends prose only when asked, a closure resolved, beside markdown()', function () {
+        $entry = fn (TextEntry $entry): array => Infolist::make()->record(['bio' => '**Long** text'])->schema([$entry])->toNode()['children'][0]['props'];
+
+        expect($entry(TextEntry::make('bio')->prose(fn (): bool => true))['prose'])->toBeTrue()
+            ->and($entry(TextEntry::make('bio')->markdown()->prose()))->toHaveKeys(['prose', 'value'])
+            ->and($entry(TextEntry::make('bio')))->not->toHaveKey('prose');
     });
 });

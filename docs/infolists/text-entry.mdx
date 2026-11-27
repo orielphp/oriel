@@ -244,6 +244,18 @@ TextEntry::make('notes')
 
 `markdown()` has the same limits as `html()`: it cannot be combined with `limit()`, `words()` or `badge()`. `mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` still need `html()` itself, because markdown cannot spell what they fill in. A formatter set with `formatStateUsing()` runs first, so it may return markdown.
 
+## Setting long text as prose
+
+`prose()` sets a plain text value in the typographic treatment markdown and HTML already get: a slightly larger size, a taller line height and the body colour. It suits a biography or a description of several sentences. Beside `markdown()` it changes nothing, since markdown is already set as prose.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('bio')
+    ->label('Biography')
+    ->prose()
+```
+
 ## Method reference
 
 Beyond the methods below, a text entry accepts [the methods every entry shares](/infolists/overview#method-reference).
@@ -293,6 +305,7 @@ Beyond the methods below, a text entry accepts [the methods every entry shares](
 - `copyMessage(string|Closure|null $message)` Confirmation after copying. Implies `copyable()` unless declared; `null` clears it.
 - `html(bool|Closure $condition = true)` Render sanitized markup.
 - `markdown(bool|Closure $condition = true)` Render markdown as sanitized markup.
+- `prose(bool|Closure $condition = true)` Set plain text as prose.
 - `mergeTags(array|Closure|null $tags)` Values for the content's merge tags. Needs `html()`.
 - `textColors(array|Closure|null $colors)` Palette for the content's text colors. Needs `html()`.
 - `getFileAttachmentUrlUsing(?Closure $callback)` Resolve attachment URLs. Needs `html()`.
