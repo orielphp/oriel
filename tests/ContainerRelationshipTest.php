@@ -249,6 +249,16 @@ it('creates a HasOne and a MorphOne record through the relation', function (): v
         ->and($member->fresh()->note->body)->toBe('First');
 });
 
+it('reads the record a save created as the relation\'s record, so a second save updates it rather than creating another', function (): void {
+    $member = CrMember::query()->create(['name' => 'Ada']);
+    $form = Form::make('/m')->schema([Fieldset::make('Profile')->relationship('profile')->schema([TextInput::make('bio')])]);
+
+    $form->saveRelationships($member, ['profile' => ['bio' => 'Engines']]);
+    $form->saveRelationships($member, ['profile' => ['bio' => 'Looms']]);
+
+    expect($member->profiles()->pluck('bio')->all())->toBe(['Looms']);
+});
+
 it('creates a HasOne record through a fused group, whose members are one related record\'s', function (): void {
     $member = CrMember::query()->create(['name' => 'Ada']);
     $form = Form::make('/m')->schema([
