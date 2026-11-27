@@ -289,4 +289,9 @@ it('builds no lazy widget\'s values on a first paint and each once on its deferr
         ->and($chart['labels'])->toBe(['Sales', 'Ops'])
         ->and($chart['datasets'])->toBe([['label' => 'Days', 'data' => [3, 4]]])
         ->and($chart['options'])->toBe(['plugins' => ['legend' => ['display' => false]]]);
+
+    // A second deferred request through the same application builds each again, nothing kept from the first.
+    invokePage(new ClosureWidgetsPage, regionPartialRequest(['regions.widgets-header-0', 'regions.widgets-header-1']));
+
+    expect(ClosureWidgetsPage::$evaluated)->toEqual(['value' => 2, 'description' => 2, 'sparkline' => 2, 'labels' => 2, 'dataset' => 2, 'options' => 2]);
 });
