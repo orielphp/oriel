@@ -127,12 +127,13 @@ describe('CheckboxList columns() per breakpoint', function () {
         expect(fn () => $list(fn (): array => ['huge' => 2])->toNode())->toThrow(InvalidArgumentException::class)
             ->and($list(fn (): array => ['default' => 1, 'sm' => 2, 'lg' => 3])->toNode()['props']['columns'])
             ->toBe(CheckboxList::make('tags')->options(['a' => 'A'])->columns(['default' => 1, 'sm' => 2, 'lg' => 3])->toNode()['props']['columns'])
-            ->and($list(fn (): array => ['lg' => 5])->toNode()['props']['columns'])->toBe(['lg' => 5])
+            ->and($list(fn (): array => ['lg' => 5])->toNode()['props']['columns'])->toBe(5)
             ->and($list(fn (): int => 2)->toNode()['props']['columns'])->toBe(2);
     });
 
-    it('keeps an lg count keyed, since a bare number here means every width', function () {
-        expect(CheckboxList::make('tags')->options(['a' => 'A'])->columns(['lg' => 5])->toNode()['props']['columns'])->toBe(['lg' => 5])
+    // v5's columns(5) is ['lg' => 5]; the wire's bare count means from lg up, as Grid's does (ADR-0163 amendment 13).
+    it('sends an lg count as the bare count, which applies from lg', function () {
+        expect(CheckboxList::make('tags')->options(['a' => 'A'])->columns(['lg' => 5])->toNode()['props']['columns'])->toBe(5)
             ->and(CheckboxList::make('tags')->options(['a' => 'A'])->columns(['sm' => 2, 'lg' => 5])->toNode()['props']['columns'])->toBe(['sm' => 2, 'lg' => 5]);
     });
 });

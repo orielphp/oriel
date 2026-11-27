@@ -56,7 +56,8 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * A count for every width, or v5's per breakpoint array, normalized as Grid's columns are.
+     * A count from lg up (one column below), as v5's `columns(3)` is `['lg' => 3]`, or v5's per
+     * breakpoint array, normalized as Grid's columns are.
      *
      * @param  int|array<string, int|null>|Closure  $columns
      */
@@ -75,14 +76,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
             throw new InvalidArgumentException(sprintf('columns() resolved to %s, where a column count or an array of breakpoint to column count is expected.', get_debug_type($columns)));
         }
 
-        $normalized = GridVocabulary::normalizeColumns($columns);
-
-        // The grid reads a bare number as lg, this list as every width, so an lg count stays keyed.
-        if (is_array($columns) && is_int($normalized) && isset($columns['lg'])) {
-            $normalized = ['lg' => $normalized];
-        }
-
-        return $normalized;
+        return GridVocabulary::normalizeColumns($columns);
     }
 
     /** Defaults to Column, as in v5: the options read down each column, then across. */

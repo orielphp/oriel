@@ -30,7 +30,7 @@ The values you declare become an implicit `in` rule on each submitted value, so 
 
 ## Laying the options out in columns
 
-By default the options form one stacked list. You may use `columns()` to spread them over several columns. The options read down each column and then across, so with two columns the first half of the list is the first column. `gridDirection()` takes `row` (or the `GridDirection::Row` case) to fill across each row instead.
+By default the options form one stacked list. You may use `columns()` to spread them over several columns from the `lg` breakpoint up, as in Filament; below it the list stays one column. The options read down each column and then across, so with two columns the first half of the list is the first column. `gridDirection()` takes `row` (or the `GridDirection::Row` case) to fill across each row instead.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
