@@ -54,7 +54,7 @@ it('falls back to the translated submitLabel default when a closure resolves to 
 it('defers the omit-when-false disabled check to serialization for a closure', function () {
     expect(TextInput::make('email')->disabled(fn () => false)->toNode())->toBe([
         'type' => 'text-input',
-        'props' => ['name' => 'email'],
+        'props' => ['name' => 'email', 'label' => 'Email'],
     ]);
 
     expect(TextInput::make('email')->disabled(fn () => true)->toNode()['props']['disabled'])->toBeTrue();
@@ -63,7 +63,7 @@ it('defers the omit-when-false disabled check to serialization for a closure', f
 it('defers the omit-when-empty text default check to serialization for a closure', function () {
     expect(TextInput::make('email')->default(fn () => '')->toNode())->toBe([
         'type' => 'text-input',
-        'props' => ['name' => 'email'],
+        'props' => ['name' => 'email', 'label' => 'Email'],
     ]);
 
     expect(TextInput::make('email')->default(fn () => 'ada@example.com')->toNode()['props']['default'])
@@ -73,7 +73,7 @@ it('defers the omit-when-empty text default check to serialization for a closure
 it('defers the omit-when-false boolean default check to serialization for a closure', function () {
     expect(Checkbox::make('subscribe')->default(fn () => false)->toNode())->toBe([
         'type' => 'checkbox',
-        'props' => ['name' => 'subscribe'],
+        'props' => ['name' => 'subscribe', 'label' => 'Subscribe'],
     ]);
 
     expect(Toggle::make('notify')->default(fn () => true)->toNode()['props']['default'])->toBeTrue();

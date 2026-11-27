@@ -107,7 +107,7 @@ The form submits like any Inertia request. Validate it with a form request, do t
 
 ## Setting a label
 
-Every field takes a label, set using `label()`. `hiddenLabel()` hides it visually and keeps it as the field's accessible name, so screen readers still announce it.
+Every field takes a label, set using `label()`. Without one, the label is derived from the last segment of the field's name, as Filament does: `first_name` reads "First name" and `address.postal_code` reads "Postal code". `translateLabel()` passes the set or derived label through Laravel's `__()`. `hiddenLabel()` hides the label visually and keeps it as the field's accessible name, so screen readers still announce it, which is the way to draw a field without a visible label.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;

@@ -35,6 +35,12 @@ final class Hidden extends Field
     }
 
     #[\Override]
+    protected function derivesLabel(): bool
+    {
+        return false;
+    }
+
+    #[\Override]
     public function label(string|Closure $label): static
     {
         throw new InvalidArgumentException('Hidden renders no control at all, so label() would never be drawn. Remove the call, or use a visible field if the value needs a label.');

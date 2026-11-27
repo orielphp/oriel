@@ -12,6 +12,7 @@ use Oriel\Oriel\Schema\Concerns\HasExtraContent;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\DerivedLabel;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\NumberCast;
 use TypeError;
@@ -41,6 +42,8 @@ abstract class Field extends Component
 
     private ?string $authoredName = null;
 
+    private bool $shouldTranslateLabel = false;
+
     /** A nameless field fails fast: the name is the state path. */
     #[\Override]
     public static function make(?string $name = null): static
@@ -58,6 +61,35 @@ abstract class Field extends Component
 
     #[\Override]
     protected function drawsInlineLabel(): bool
+    {
+        return true;
+    }
+
+    /** v5's translateLabel(): the set or derived label goes through __(). */
+    public function translateLabel(bool $shouldTranslateLabel = true): static
+    {
+        $this->shouldTranslateLabel = $shouldTranslateLabel;
+
+        return $this;
+    }
+
+    /**
+     * v5's getLabel(): the set label, else getDefaultLabel()'s derivation from the last segment of
+     * the name, both through __() under translateLabel(). Null for a field that draws no label.
+     */
+    public function getLabel(): ?string
+    {
+        $label = $this->evaluate($this->propValue('label'), $this->evaluationBag());
+        $name = $this->fieldName();
+
+        if (! is_string($label) || $label === '') {
+            $label = $this->derivesLabel() && $name !== null ? DerivedLabel::fromName($name) : null;
+        }
+
+        return $label !== null && $this->shouldTranslateLabel ? (string) __($label) : $label;
+    }
+
+    protected function derivesLabel(): bool
     {
         return true;
     }
@@ -297,6 +329,14 @@ abstract class Field extends Component
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
+
+        // A derived label sits where a set one would, right after the name.
+        if (($label = $this->getLabel()) !== null && ! array_key_exists('label', $props)) {
+            $at = (int) array_search('name', array_keys($props), true) + 1;
+            $props = [...array_slice($props, 0, $at), 'label' => $label, ...array_slice($props, $at)];
+        } elseif ($label !== null) {
+            $props['label'] = $label;
+        }
 
         if ($this->isDisabledByContainer()) {
             $props['disabled'] = true;

@@ -94,11 +94,11 @@ it('declares no getter v5 declares and never reads', function () {
 // Canonical minimisation: every tuner omits itself at v5's own default.
 
 it('omits every tuner at its verified v5 default', function () {
-    expect(TextInput::make('a')->toNode()['props'])->toBe(['name' => 'a'])
-        ->and(Textarea::make('a')->autosize(false)->toNode()['props'])->toBe(['name' => 'a'])
-        ->and(Checkbox::make('a')->inline()->toNode()['props'])->toBe(['name' => 'a'])
+    expect(TextInput::make('a')->toNode()['props'])->toBe(['name' => 'a', 'label' => 'A'])
+        ->and(Textarea::make('a')->autosize(false)->toNode()['props'])->toBe(['name' => 'a', 'label' => 'A'])
+        ->and(Checkbox::make('a')->inline()->toNode()['props'])->toBe(['name' => 'a', 'label' => 'A'])
         // v5 resolves getOnColor() ?? 'primary' and getOffColor() ?? 'gray'.
-        ->and(Toggle::make('a')->onColor('primary')->offColor('gray')->toNode()['props'])->toBe(['name' => 'a'])
+        ->and(Toggle::make('a')->onColor('primary')->offColor('gray')->toNode()['props'])->toBe(['name' => 'a', 'label' => 'A'])
         ->and(CheckboxList::make('a')->options(['x' => 'X'])->searchable(false)->bulkToggleable(false)->toNode()['props'])
         ->toHaveKeys(['name', 'options'])
         ->and(KeyValue::make('a')->editableKeys()->editableValues()->addable()->deletable()->toNode()['props'])
@@ -106,9 +106,9 @@ it('omits every tuner at its verified v5 default', function () {
 });
 
 it('drops an affix icon colour that has no icon to colour', function () {
-    expect(TextInput::make('a')->prefixIconColor('danger')->toNode()['props'])->toBe(['name' => 'a'])
+    expect(TextInput::make('a')->prefixIconColor('danger')->toNode()['props'])->toBe(['name' => 'a', 'label' => 'A'])
         ->and(TextInput::make('a')->prefixIcon('hash')->prefixIconColor('danger')->toNode()['props'])
-        ->toBe(['name' => 'a', 'prefixIcon' => 'hash', 'prefixIconColor' => 'danger']);
+        ->toBe(['name' => 'a', 'label' => 'A', 'prefixIcon' => 'hash', 'prefixIconColor' => 'danger']);
 });
 
 it('drops the add-row label when there is no add row button', function () {
@@ -176,7 +176,7 @@ it('resolves every tuner closure at serialization', function () {
         ->maxLength(fn (): int => 20)
         ->toNode();
 
-    expect($node['props'])->toBe(['name' => 'budget', 'maxLength' => 20, 'prefix' => '$', 'prefixIcon' => 'hash']);
+    expect($node['props'])->toBe(['name' => 'budget', 'label' => 'Budget', 'maxLength' => 20, 'prefix' => '$', 'prefixIcon' => 'hash']);
 });
 
 it('serializes the same toggle appearance vocabulary on the field and the column', function () {

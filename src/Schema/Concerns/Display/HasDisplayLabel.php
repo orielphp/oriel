@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 use Closure;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Support\DerivedLabel;
 
 /**
  * The label a display component shows for its value, derived from the attribute name when never
@@ -41,12 +42,7 @@ trait HasDisplayLabel
             throw new InvalidArgumentException(sprintf('A label closure on "%s" must resolve to a string or null, got %s.', $this->stateKey(), get_debug_type($label)));
         }
 
-        return $label ?? (string) Str::of($this->stateKey())
-            ->beforeLast('.')
-            ->afterLast('.')
-            ->kebab()
-            ->replace(['-', '_'], ' ')
-            ->ucfirst();
+        return $label ?? DerivedLabel::fromName(Str::beforeLast($this->stateKey(), '.'));
     }
 
     /**

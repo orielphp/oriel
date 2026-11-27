@@ -123,12 +123,6 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
         $this->guardNoNestedSubtreeState([$field]);
 
-        $label = $field->propValue('label');
-
-        if ($label === null || $label === '') {
-            throw new InvalidArgumentException('The field simple() repeats needs a label: it is each row\'s accessible name, rendered visually hidden. Filament v5 drops the per-row name entirely; this requires one instead.');
-        }
-
         $this->simpleField = $field;
 
         return $this;
@@ -501,8 +495,14 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     private function simpleItemFor(Field $source, string $index, mixed $value, bool $filled): RepeaterItem
     {
         $field = clone $source;
+        // The bare path's last segment is the index, so the label is taken from the declared name.
+        $label = $field->getLabel();
 
         $field->name(($this->fieldName() ?? '').'.'.$index);
+
+        if ($label !== null) {
+            $field->label($label)->translateLabel(false);
+        }
 
         if ($filled) {
             $field->fillDefault($value);

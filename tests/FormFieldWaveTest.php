@@ -17,15 +17,16 @@ it('builds a native date picker, omitting the native flag at its default', funct
 
 it('emits native false only when the calendar is elected', function () {
     expect(DatePicker::make('birthday')->native(false)->toNode()['props'])
-        ->toBe(['name' => 'birthday', 'native' => false])
+        ->toBe(['name' => 'birthday', 'label' => 'Birthday', 'native' => false])
         ->and(DatePicker::make('birthday')->native()->toNode()['props'])
-        ->toBe(['name' => 'birthday']);
+        ->toBe(['name' => 'birthday', 'label' => 'Birthday']);
 });
 
 it('carries the date bounds and the calendar display format', function () {
     expect(DatePicker::make('birthday')->minDate('1900-01-01')->maxDate('2025-12-31')->displayFormat('d/m/Y')->toNode()['props'])
         ->toBe([
             'name' => 'birthday',
+            'label' => 'Birthday',
             'minDate' => '1900-01-01',
             'maxDate' => '2025-12-31',
             'displayFormat' => 'd/m/Y',
@@ -34,16 +35,16 @@ it('carries the date bounds and the calendar display format', function () {
 
 it('omits an empty date default and emits a set one', function () {
     expect(DatePicker::make('birthday')->default('')->toNode())
-        ->toBe(['type' => 'date-picker', 'props' => ['name' => 'birthday']])
+        ->toBe(['type' => 'date-picker', 'props' => ['name' => 'birthday', 'label' => 'Birthday']])
         ->and(DatePicker::make('birthday')->default('1990-05-01')->toNode()['props'])
-        ->toBe(['name' => 'birthday', 'default' => '1990-05-01']);
+        ->toBe(['name' => 'birthday', 'label' => 'Birthday', 'default' => '1990-05-01']);
 });
 
 it('opts the calendar caption into month and year dropdowns, omitted until chosen', function () {
     expect(DatePicker::make('birthday')->native(false)->toNode()['props'])
         ->not->toHaveKey('captionLayout')
         ->and(DatePicker::make('birthday')->native(false)->captionLayout()->toNode()['props'])
-        ->toBe(['name' => 'birthday', 'native' => false, 'captionLayout' => 'month-and-year'])
+        ->toBe(['name' => 'birthday', 'label' => 'Birthday', 'native' => false, 'captionLayout' => 'month-and-year'])
         ->and(DatePicker::make('birthday')->captionLayout('year-only')->toNode()['props']['captionLayout'])
         ->toBe('year-only');
 });
@@ -56,6 +57,7 @@ it('builds a radio from an associative options map through the shared normaliser
     expect(Radio::make('plan')->options(['free' => 'Free', 'pro' => 'Pro'])->toNode()['props'])
         ->toBe([
             'name' => 'plan',
+            'label' => 'Plan',
             'options' => [
                 ['value' => 'free', 'label' => 'Free'],
                 ['value' => 'pro', 'label' => 'Pro'],
@@ -67,6 +69,7 @@ it('carries radio descriptions and an inline flag, omitting inline when false', 
     expect(Radio::make('plan')->options(['free' => 'Free', 'pro' => 'Pro'])->descriptions(['pro' => 'For power users'])->inline()->toNode()['props'])
         ->toBe([
             'name' => 'plan',
+            'label' => 'Plan',
             'options' => [
                 ['value' => 'free', 'label' => 'Free'],
                 ['value' => 'pro', 'label' => 'Pro'],
@@ -75,7 +78,7 @@ it('carries radio descriptions and an inline flag, omitting inline when false', 
             'inline' => true,
         ])
         ->and(Radio::make('plan')->options(['a' => 'A'])->inline(false)->toNode()['props'])
-        ->toBe(['name' => 'plan', 'options' => [['value' => 'a', 'label' => 'A']]]);
+        ->toBe(['name' => 'plan', 'label' => 'Plan', 'options' => [['value' => 'a', 'label' => 'A']]]);
 });
 
 it('emits the radio default scalar once set', function () {
@@ -100,6 +103,7 @@ it('builds a checkbox list with columns, omitting a single column', function () 
     expect(CheckboxList::make('interests')->options(['a' => 'A', 'b' => 'B'])->columns(2)->toNode()['props'])
         ->toBe([
             'name' => 'interests',
+            'label' => 'Interests',
             'options' => [
                 ['value' => 'a', 'label' => 'A'],
                 ['value' => 'b', 'label' => 'B'],
@@ -107,12 +111,12 @@ it('builds a checkbox list with columns, omitting a single column', function () 
             'columns' => 2,
         ])
         ->and(CheckboxList::make('interests')->options(['a' => 'A'])->columns(1)->toNode()['props'])
-        ->toBe(['name' => 'interests', 'options' => [['value' => 'a', 'label' => 'A']]]);
+        ->toBe(['name' => 'interests', 'label' => 'Interests', 'options' => [['value' => 'a', 'label' => 'A']]]);
 });
 
 it('omits an empty checkbox-list default and emits a non-empty one as an array', function () {
     expect(CheckboxList::make('interests')->options(['a' => 'A'])->default([])->toNode()['props'])
-        ->toBe(['name' => 'interests', 'options' => [['value' => 'a', 'label' => 'A']]])
+        ->toBe(['name' => 'interests', 'label' => 'Interests', 'options' => [['value' => 'a', 'label' => 'A']]])
         ->and(CheckboxList::make('interests')->options(['a' => 'A'])->default(['a'])->toNode()['props']['default'])
         ->toBe(['a']);
 });
@@ -122,6 +126,7 @@ it('builds a tags input with the remove aria in the translations bag', function 
         'type' => 'tags-input',
         'props' => [
             'name' => 'skills',
+            'label' => 'Skills',
             'translations' => ['remove' => 'Remove :label'],
         ],
     ]);
@@ -131,6 +136,7 @@ it('carries tag suggestions and the listbox chrome, omitting both when empty', f
     expect(TagsInput::make('skills')->suggestions(['PHP', 'Vue'])->toNode()['props'])
         ->toBe([
             'name' => 'skills',
+            'label' => 'Skills',
             'suggestions' => ['PHP', 'Vue'],
             'translations' => [
                 'remove' => 'Remove :label',
@@ -139,7 +145,7 @@ it('carries tag suggestions and the listbox chrome, omitting both when empty', f
             ],
         ])
         ->and(TagsInput::make('skills')->suggestions([])->toNode()['props'])
-        ->toBe(['name' => 'skills', 'translations' => ['remove' => 'Remove :label']]);
+        ->toBe(['name' => 'skills', 'label' => 'Skills', 'translations' => ['remove' => 'Remove :label']]);
 });
 
 it('emits showSuggestionsWhenEmpty false only when opted out, omitting it at the true default', function () {
@@ -154,7 +160,7 @@ it('emits showSuggestionsWhenEmpty false only when opted out, omitting it at the
 it('omits an empty tags default and emits a non-empty one as an array', function () {
     expect(TagsInput::make('skills')->default(['PHP'])->toNode()['props']['default'])->toBe(['PHP'])
         ->and(TagsInput::make('skills')->default([])->toNode()['props'])
-        ->toBe(['name' => 'skills', 'translations' => ['remove' => 'Remove :label']]);
+        ->toBe(['name' => 'skills', 'label' => 'Skills', 'translations' => ['remove' => 'Remove :label']]);
 });
 
 it('builds a key-value with translated labels and row arias always present', function () {
@@ -162,6 +168,7 @@ it('builds a key-value with translated labels and row arias always present', fun
         'type' => 'key-value',
         'props' => [
             'name' => 'metadata',
+            'label' => 'Metadata',
             'keyLabel' => 'Key',
             'valueLabel' => 'Value',
             'addActionLabel' => 'Add row',
@@ -177,6 +184,7 @@ it('overrides the key-value labels and adds the reorder aria only when reorderab
     expect(KeyValue::make('metadata')->keyLabel('Property')->valueLabel('Detail')->addActionLabel('Add property')->reorderable()->toNode()['props'])
         ->toBe([
             'name' => 'metadata',
+            'label' => 'Metadata',
             'keyLabel' => 'Property',
             'valueLabel' => 'Detail',
             'addActionLabel' => 'Add property',

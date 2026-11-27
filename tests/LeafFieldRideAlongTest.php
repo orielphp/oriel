@@ -17,15 +17,16 @@ it('builds a native date-time picker, omitting every tuner at its default', func
 
 it('emits native false only when the calendar is elected', function () {
     expect(DateTimePicker::make('appointment')->native(false)->toNode()['props'])
-        ->toBe(['name' => 'appointment', 'native' => false])
+        ->toBe(['name' => 'appointment', 'label' => 'Appointment', 'native' => false])
         ->and(DateTimePicker::make('appointment')->native()->toNode()['props'])
-        ->toBe(['name' => 'appointment']);
+        ->toBe(['name' => 'appointment', 'label' => 'Appointment']);
 });
 
 it('carries the shared date bounds and display format reused from HasDateTuners', function () {
     expect(DateTimePicker::make('appointment')->minDate('2026-01-01')->maxDate('2026-12-31')->displayFormat('d/m/Y H:i')->toNode()['props'])
         ->toBe([
             'name' => 'appointment',
+            'label' => 'Appointment',
             'minDate' => '2026-01-01',
             'maxDate' => '2026-12-31',
             'displayFormat' => 'd/m/Y H:i',
@@ -38,25 +39,26 @@ it('rejects an unknown caption layout, proving the shared HasDateTuners trait wi
 
 it('emits the time tuners only when they differ from their defaults', function () {
     expect(DateTimePicker::make('appointment')->seconds(false)->toNode()['props'])
-        ->toBe(['name' => 'appointment', 'seconds' => false])
+        ->toBe(['name' => 'appointment', 'label' => 'Appointment', 'seconds' => false])
         ->and(DateTimePicker::make('appointment')->seconds()->toNode()['props'])
-        ->toBe(['name' => 'appointment'])
+        ->toBe(['name' => 'appointment', 'label' => 'Appointment'])
         ->and(DateTimePicker::make('appointment')->hoursStep(2)->minutesStep(15)->secondsStep(30)->toNode()['props'])
         ->toBe([
             'name' => 'appointment',
+            'label' => 'Appointment',
             'hoursStep' => 2,
             'minutesStep' => 15,
             'secondsStep' => 30,
         ])
         ->and(DateTimePicker::make('appointment')->hoursStep()->minutesStep()->secondsStep()->toNode()['props'])
-        ->toBe(['name' => 'appointment']);
+        ->toBe(['name' => 'appointment', 'label' => 'Appointment']);
 });
 
 it('omits an empty date-time default and emits a set one', function () {
     expect(DateTimePicker::make('appointment')->default('')->toNode())
-        ->toBe(['type' => 'date-time-picker', 'props' => ['name' => 'appointment']])
+        ->toBe(['type' => 'date-time-picker', 'props' => ['name' => 'appointment', 'label' => 'Appointment']])
         ->and(DateTimePicker::make('appointment')->default('2026-08-01T14:30:00')->toNode()['props'])
-        ->toBe(['name' => 'appointment', 'default' => '2026-08-01T14:30:00']);
+        ->toBe(['name' => 'appointment', 'label' => 'Appointment', 'default' => '2026-08-01T14:30:00']);
 });
 
 it('builds a time picker, omitting every tuner at its default', function () {
@@ -68,24 +70,24 @@ it('builds a time picker, omitting every tuner at its default', function () {
 
 it('emits the time picker tuners only when they differ from their defaults', function () {
     expect(TimePicker::make('slot')->seconds(false)->minutesStep(15)->toNode()['props'])
-        ->toBe(['name' => 'slot', 'seconds' => false, 'minutesStep' => 15])
+        ->toBe(['name' => 'slot', 'label' => 'Slot', 'seconds' => false, 'minutesStep' => 15])
         ->and(TimePicker::make('slot')->seconds()->hoursStep()->minutesStep()->secondsStep()->toNode()['props'])
-        ->toBe(['name' => 'slot']);
+        ->toBe(['name' => 'slot', 'label' => 'Slot']);
 });
 
 it('omits an empty time default and emits a set one', function () {
     expect(TimePicker::make('slot')->default('')->toNode())
-        ->toBe(['type' => 'time-picker', 'props' => ['name' => 'slot']])
+        ->toBe(['type' => 'time-picker', 'props' => ['name' => 'slot', 'label' => 'Slot']])
         ->and(TimePicker::make('slot')->default('14:30:00')->toNode()['props'])
-        ->toBe(['name' => 'slot', 'default' => '14:30:00']);
+        ->toBe(['name' => 'slot', 'label' => 'Slot', 'default' => '14:30:00']);
 });
 
 it('carries a native switch, which is not a date tuner', function () {
     // v5 sits CanBeNative on the DateTimePicker base and lets getType() pick `time` from the same
     // flag, so a native <input type="time"> is this field's default rendering.
     expect(method_exists(TimePicker::class, 'native'))->toBeTrue()
-        ->and(TimePicker::make('slot')->native(false)->toNode()['props'])->toBe(['name' => 'slot', 'native' => false])
-        ->and(TimePicker::make('slot')->native()->toNode()['props'])->toBe(['name' => 'slot']);
+        ->and(TimePicker::make('slot')->native(false)->toNode()['props'])->toBe(['name' => 'slot', 'label' => 'Slot', 'native' => false])
+        ->and(TimePicker::make('slot')->native()->toNode()['props'])->toBe(['name' => 'slot', 'label' => 'Slot']);
 });
 
 it('carries none of DatePicker\'s date tuners', function () {
@@ -104,13 +106,13 @@ it('builds a color picker, omitting format at its hex default', function () {
 
 it('emits the format only away from its hex default, through each sugar setter', function () {
     expect(ColorPicker::make('brand_color')->hex()->toNode()['props'])
-        ->toBe(['name' => 'brand_color'])
+        ->toBe(['name' => 'brand_color', 'label' => 'Brand color'])
         ->and(ColorPicker::make('brand_color')->hsl()->toNode()['props'])
-        ->toBe(['name' => 'brand_color', 'format' => 'hsl'])
+        ->toBe(['name' => 'brand_color', 'label' => 'Brand color', 'format' => 'hsl'])
         ->and(ColorPicker::make('brand_color')->rgb()->toNode()['props'])
-        ->toBe(['name' => 'brand_color', 'format' => 'rgb'])
+        ->toBe(['name' => 'brand_color', 'label' => 'Brand color', 'format' => 'rgb'])
         ->and(ColorPicker::make('brand_color')->rgba()->toNode()['props'])
-        ->toBe(['name' => 'brand_color', 'format' => 'rgba']);
+        ->toBe(['name' => 'brand_color', 'label' => 'Brand color', 'format' => 'rgba']);
 });
 
 it('rejects an unknown color format, naming the legal set', function () {
@@ -171,7 +173,7 @@ it('carries a value on a Hidden and a ColorPicker, which is what each is for', f
     expect(Hidden::make('token')->default('csrf-abc123')->toNode()['props'])
         ->toBe(['name' => 'token', 'default' => 'csrf-abc123'])
         ->and(ColorPicker::make('brand')->default('#0f172a')->toNode()['props'])
-        ->toBe(['name' => 'brand', 'default' => '#0f172a'])
+        ->toBe(['name' => 'brand', 'label' => 'Brand', 'default' => '#0f172a'])
         // The empty default is the omitted wire default on both.
         ->and(Hidden::make('token')->default('')->toNode()['props'])->toBe(['name' => 'token']);
 });

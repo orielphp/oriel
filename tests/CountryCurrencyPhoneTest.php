@@ -146,8 +146,8 @@ it('builds a currency field, omitting the code at v5 money()\'s own USD default'
         'type' => 'currency',
         'props' => ['name' => 'amount', 'label' => 'Amount'],
     ])
-        ->and(Currency::make('amount')->currency('USD')->toNode()['props'])->toBe(['name' => 'amount'])
-        ->and(Currency::make('amount')->currency('NZD')->toNode()['props'])->toBe(['name' => 'amount', 'currency' => 'NZD']);
+        ->and(Currency::make('amount')->currency('USD')->toNode()['props'])->toBe(['name' => 'amount', 'label' => 'Amount'])
+        ->and(Currency::make('amount')->currency('NZD')->toNode()['props'])->toBe(['name' => 'amount', 'label' => 'Amount', 'currency' => 'NZD']);
 });
 
 it('refuses anything that is not an ISO 4217 alphabetic code', function () {
@@ -157,7 +157,7 @@ it('refuses anything that is not an ISO 4217 alphabetic code', function () {
 it('sends the code and never the format, since the client derives four things from one', function () {
     $props = Currency::make('amount')->currency('JPY')->locale('ja-JP')->toNode()['props'];
 
-    expect($props)->toBe(['name' => 'amount', 'currency' => 'JPY', 'locale' => 'ja-JP'])
+    expect($props)->toBe(['name' => 'amount', 'label' => 'Amount', 'currency' => 'JPY', 'locale' => 'ja-JP'])
         ->and($props)->not->toHaveKey('symbol')
         ->and($props)->not->toHaveKey('decimalPlaces');
 });
@@ -172,8 +172,8 @@ it('refuses a precision no ISO 4217 currency has', function () {
 })->throws(InvalidArgumentException::class, 'between 0 and 4');
 
 it('omits allowNegative at its false default', function () {
-    expect(Currency::make('amount')->allowNegative()->toNode()['props'])->toBe(['name' => 'amount', 'allowNegative' => true])
-        ->and(Currency::make('amount')->allowNegative(false)->toNode()['props'])->toBe(['name' => 'amount']);
+    expect(Currency::make('amount')->allowNegative()->toNode()['props'])->toBe(['name' => 'amount', 'label' => 'Amount', 'allowNegative' => true])
+        ->and(Currency::make('amount')->allowNegative(false)->toNode()['props'])->toBe(['name' => 'amount', 'label' => 'Amount']);
 });
 
 it('normalizes a numeric default to a decimal string and passes a string through verbatim', function () {

@@ -170,16 +170,12 @@ it('drops the whole group and its members from the wire when hidden', function (
         ->and(Grid::make()->schema([FusedGroup::make([TextInput::make('city')->label('City')])])->toNode())->toHaveKey('children');
 });
 
-it('refuses a member with no label, which the frameless draw needs as the member\'s accessible name', function (): void {
-    expect(fn () => FusedGroup::make([TextInput::make('city')->placeholder('City')])->toNode())
-        ->toThrow(InvalidArgumentException::class, 'The text input "city" needs a label()')
-        ->and(FusedGroup::make([TextInput::make('city')->label(fn (): string => 'City')])->toNode())->toHaveKey('children');
-});
+it('names a member with no label by its derived label, the frameless draw\'s accessible name (ADR-0163)', function (mixed $label): void {
+    $member = $label === null ? TextInput::make('city_name') : TextInput::make('city_name')->label($label);
 
-it('refuses a member whose label resolves to nothing, whether it is a closure or an empty string', function (mixed $label): void {
-    expect(fn () => FusedGroup::make([TextInput::make('city')->label($label)])->toNode())
-        ->toThrow(InvalidArgumentException::class, 'needs a label()');
+    expect(FusedGroup::make([$member])->toNode()['children'][0]['props']['label'])->toBe('City name');
 })->with([
+    'no label' => [null],
     'a closure returning null' => [fn (): mixed => static fn (): ?string => null],
     'an empty string' => [''],
 ]);

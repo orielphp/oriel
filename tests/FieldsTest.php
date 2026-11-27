@@ -12,7 +12,7 @@ use Oriel\Oriel\Schema\Components\Form;
 it('sets the field name from make sugar', function () {
     expect(TextInput::make('email')->toNode())->toBe([
         'type' => 'text-input',
-        'props' => ['name' => 'email'],
+        'props' => ['name' => 'email', 'label' => 'Email'],
     ]);
 });
 
@@ -44,34 +44,34 @@ it('builds the shared field props', function () {
 
 it('emits boolean field indicators only when true', function () {
     expect(TextInput::make('email')->required()->disabled()->live()->toNode()['props'])
-        ->toBe(['name' => 'email', 'required' => true, 'disabled' => true, 'live' => true]);
+        ->toBe(['name' => 'email', 'label' => 'Email', 'required' => true, 'disabled' => true, 'live' => true]);
 });
 
 it('omits boolean field indicators when false', function () {
     // live(condition: false) spells "not live". The bare positional form means onBlur.
     expect(TextInput::make('email')->required(false)->disabled(false)->live(condition: false)->toNode())
-        ->toBe(['type' => 'text-input', 'props' => ['name' => 'email']]);
+        ->toBe(['type' => 'text-input', 'props' => ['name' => 'email', 'label' => 'Email']]);
 });
 
 it('emits a non-empty text default and omits an empty one', function () {
     expect(TextInput::make('name')->default('Ada')->toNode()['props'])
-        ->toBe(['name' => 'name', 'default' => 'Ada'])
+        ->toBe(['name' => 'name', 'label' => 'Name', 'default' => 'Ada'])
         ->and(TextInput::make('name')->default('')->toNode())
-        ->toBe(['type' => 'text-input', 'props' => ['name' => 'name']]);
+        ->toBe(['type' => 'text-input', 'props' => ['name' => 'name', 'label' => 'Name']]);
 });
 
 it('builds textarea rows', function () {
     expect(Textarea::make('message')->rows(6)->toNode())->toBe([
         'type' => 'textarea',
-        'props' => ['name' => 'message', 'rows' => 6],
+        'props' => ['name' => 'message', 'label' => 'Message', 'rows' => 6],
     ]);
 });
 
 it('emits a checked checkbox default and omits an unchecked one', function () {
     expect(Checkbox::make('subscribe')->default()->toNode())
-        ->toBe(['type' => 'checkbox', 'props' => ['name' => 'subscribe', 'default' => true]])
+        ->toBe(['type' => 'checkbox', 'props' => ['name' => 'subscribe', 'label' => 'Subscribe', 'default' => true]])
         ->and(Checkbox::make('subscribe')->default(false)->toNode())
-        ->toBe(['type' => 'checkbox', 'props' => ['name' => 'subscribe']]);
+        ->toBe(['type' => 'checkbox', 'props' => ['name' => 'subscribe', 'label' => 'Subscribe']]);
 });
 
 it('sets the form action from make sugar and omits the default method', function () {
@@ -130,6 +130,7 @@ it('preserves option order and value types from explicit pairs', function () {
         ->toNode()['props'])
         ->toBe([
             'name' => 'rating',
+            'label' => 'Rating',
             'options' => [
                 ['value' => 1, 'label' => 'One'],
                 ['value' => 2, 'label' => 'Two'],
@@ -148,9 +149,9 @@ it('treats a scalar option list as value-equals-label, a deliberate divergence f
 
 it('emits an on toggle default and omits an off one', function () {
     expect(Toggle::make('notifications')->default()->toNode())
-        ->toBe(['type' => 'toggle', 'props' => ['name' => 'notifications', 'default' => true]])
+        ->toBe(['type' => 'toggle', 'props' => ['name' => 'notifications', 'label' => 'Notifications', 'default' => true]])
         ->and(Toggle::make('notifications')->default(false)->toNode())
-        ->toBe(['type' => 'toggle', 'props' => ['name' => 'notifications']]);
+        ->toBe(['type' => 'toggle', 'props' => ['name' => 'notifications', 'label' => 'Notifications']]);
 });
 
 // hiddenLabel() lives on the shared HasLabel concern, so every field inherits it beside label().

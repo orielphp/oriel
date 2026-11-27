@@ -104,7 +104,7 @@ it('omits each option at its v5 default, including a closure that resolves to it
         ->tooltips([false])
         ->steppedPips(false));
 
-    expect($props)->toEqual(['name' => 'price', 'required' => true]);
+    expect($props)->toEqual(['name' => 'price', 'label' => 'Price', 'required' => true]);
 });
 
 it('keeps rtl a three-way value, since false is what runs a vertical track top to bottom', function (): void {

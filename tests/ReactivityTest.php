@@ -432,12 +432,12 @@ it('routes a $set cascade on an item path to the template field that declares it
 
 it('emits live per keystroke for a bare live(), matching v5', function () {
     expect(TextInput::make('a')->live()->toNode()['props'])
-        ->toBe(['name' => 'a', 'live' => true]);
+        ->toBe(['name' => 'a', 'label' => 'A', 'live' => true]);
 });
 
 it('emits liveOnBlur for live(onBlur: true)', function () {
     expect(TextInput::make('a')->live(onBlur: true)->toNode()['props'])
-        ->toBe(['name' => 'a', 'live' => true, 'liveOnBlur' => true]);
+        ->toBe(['name' => 'a', 'label' => 'A', 'live' => true, 'liveOnBlur' => true]);
 });
 
 it('emits liveDebounce for live(debounce:), in both accepted spellings', function () {
@@ -457,7 +457,7 @@ it('refuses a debounce that is neither a number nor a duration', function () {
 
 it('drops the live modifiers when the condition resolves false', function () {
     expect(TextInput::make('a')->live(onBlur: true, condition: false)->toNode()['props'])
-        ->toBe(['name' => 'a']);
+        ->toBe(['name' => 'a', 'label' => 'A']);
 });
 
 it('accepts a closure live condition', function () {
@@ -527,7 +527,7 @@ it('serializes a form with no reactivity and no operation exactly as before', fu
         ->toBe([
             'type' => 'form',
             'props' => ['action' => '/store', 'submitLabel' => 'Submit', ...formChrome()],
-            'children' => [['type' => 'text-input', 'props' => ['name' => 'a']]],
+            'children' => [['type' => 'text-input', 'props' => ['name' => 'a', 'label' => 'A']]],
         ]);
 });
 

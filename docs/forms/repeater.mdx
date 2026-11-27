@@ -263,7 +263,7 @@ Repeater::make('attendee_emails')
 
 The submitted value is `["ada@example.com", "grace@example.com"]`, so the rules address the values themselves: `attendee_emails` for the list and `attendee_emails.*` for each value. An error comes back keyed `attendee_emails.1` and lands on that row.
 
-The field needs a label, which renders visually hidden and names each row for assistive technology. A simple row has no header, so `collapsible()`, `collapsed()`, `itemLabel()`, `itemHeaders(false)` and `truncateItemLabel(false)` throw. `simple()` cannot be combined with `relationship()`.
+The field's label, set or derived from its name, renders visually hidden and names each row for assistive technology. A simple row has no header, so `collapsible()`, `collapsed()`, `itemLabel()`, `itemHeaders(false)` and `truncateItemLabel(false)` throw. `simple()` cannot be combined with `relationship()`.
 
 ## Showing items as table rows
 

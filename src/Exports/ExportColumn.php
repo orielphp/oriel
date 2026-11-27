@@ -14,6 +14,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Concerns\CanAggregateRelatedModels;
 use Oriel\Oriel\Schema\Concerns\Display\ResolvesDisplayState;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Support\DerivedLabel;
 
 /**
  * One column of the file, named by the attribute it reads (a dotted name walks a relation, eager
@@ -200,7 +201,7 @@ class ExportColumn
     {
         $label = $this->evaluate($this->label, $this->bag());
 
-        return is_string($label) ? $label : (string) Str::of($this->key)->beforeLast('.')->afterLast('.')->kebab()->replace(['-', '_'], ' ')->ucfirst();
+        return is_string($label) ? $label : DerivedLabel::fromName(Str::beforeLast($this->key, '.'));
     }
 
     public function isEnabledByDefault(): bool

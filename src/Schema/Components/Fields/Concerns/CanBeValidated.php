@@ -418,9 +418,9 @@ trait CanBeValidated
             return $explicit;
         }
 
-        $label = $this->evaluate($this->propValue('label'), $bag);
+        $label = $this->getLabel();
 
-        return is_string($label) && $label !== '' ? Str::lcfirst($label) : null;
+        return $label !== null ? Str::lcfirst($label) : null;
     }
 
     /**

@@ -207,6 +207,6 @@ it('rides the ordinary envelope with no protocol change', function () {
 
     expect($envelope->jsonSerialize()['schema']['children'][0])->toBe([
         'type' => 'acme:rating',
-        'props' => ['name' => 'score', 'max' => 5],
+        'props' => ['name' => 'score', 'label' => 'Score', 'max' => 5],
     ]);
 });

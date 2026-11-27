@@ -34,7 +34,7 @@ A group joins fields that each draw one bordered box: a text input, a select, a 
 
 ## Labelling the members
 
-A member draws no label of its own, because the group draws one above all of them. Every member needs a `label()` all the same. The renderer keeps it as the member's accessible name, hidden visually, so a screen reader announces "City" and "Country" rather than two unnamed boxes. A member without a label throws.
+A member draws no label of its own, because the group draws one above all of them. Every member still has a label, set with `label()` or derived from its name as any field's is. The renderer keeps it as the member's accessible name, hidden visually, so a screen reader announces "City" and "Country" rather than two unnamed boxes.
 
 ## Laying the members out in a grid
 

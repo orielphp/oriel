@@ -653,9 +653,11 @@ describe('simple mode (ADR-0064 D1)', function (): void {
         itemsField()->simple(TextInput::make('email')->label('Email'));
     })->throws(InvalidArgumentException::class, 'simple() cannot follow schema()');
 
-    it('refuses a label-less simple field: the label is each row\'s accessible name', function (): void {
-        Repeater::make('attendees')->simple(TextInput::make('email'));
-    })->throws(InvalidArgumentException::class, 'needs a label');
+    it('names each row of a label-less simple field by its derived label (ADR-0163)', function (): void {
+        $node = Repeater::make('attendees')->simple(TextInput::make('email_address'))->toNode();
+
+        expect($node['slots']['template'][0]['children'][0]['props']['label'])->toBe('Email address');
+    });
 
     it('refuses a simple field that owns subtree state', function (): void {
         Repeater::make('outer')->simple(simpleField('inner'));

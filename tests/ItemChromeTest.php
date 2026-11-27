@@ -133,9 +133,9 @@ it('leaves an untuned field byte identical, so every default above is genuinely 
     // The whole-node control: none of the five members may widen the wire for a
     // field that declared none of them.
     expect(array_keys(chromeRepeater()->toNode()['props']))
-        ->toBe(['name', 'addActionLabel', 'translations'])
+        ->toBe(['name', 'label', 'addActionLabel', 'translations'])
         ->and(array_keys(chromeBuilder()->toNode()['props']))
-        ->toBe(['name', 'addActionLabel', 'translations']);
+        ->toBe(['name', 'label', 'addActionLabel', 'translations']);
 });
 
 /**

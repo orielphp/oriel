@@ -21,7 +21,7 @@ describe('defaults stay off the wire', function (): void {
     it('keeps a plain field to its original shape', function (): void {
         $props = wholeProps(wholeUpload());
 
-        expect(array_keys($props))->toBe(['name', 'uploadUrl', 'translations'])
+        expect(array_keys($props))->toBe(['name', 'label', 'uploadUrl', 'translations'])
             ->and(array_keys($props['translations']))->toBe(ORIGINAL_NINE);
     });
 
@@ -32,7 +32,7 @@ describe('defaults stay off the wire', function (): void {
             ->imageEditorMode(1)->openable(false)->downloadable(false)->imageEditor(false)
             ->imageAspectRatio([])->panelAspectRatio(null));
 
-        expect(array_keys($props))->toBe(['name', 'uploadUrl', 'translations']);
+        expect(array_keys($props))->toBe(['name', 'label', 'uploadUrl', 'translations']);
     });
 });
 

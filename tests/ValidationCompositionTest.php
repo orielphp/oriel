@@ -115,7 +115,8 @@ it('emits nested recursive rules for each value of an array field', function ():
 it('defaults the validation attribute to the lowercased label and honours an explicit one', function (): void {
     expect(TextInput::make('company_name')->label('Company name')->getValidationAttribute())->toBe('company name')
         ->and(TextInput::make('a')->label('Name')->validationAttribute('who to bill')->getValidationAttribute())->toBe('who to bill')
-        ->and(TextInput::make('a')->getValidationAttribute())->toBeNull();
+        // An unlabelled field is named by its derived label, as v5's getValidationAttribute() reads getLabel() (ADR-0163).
+        ->and(TextInput::make('a')->getValidationAttribute())->toBe('a');
 });
 
 it('keeps custom messages keyed by rule and drops an empty one', function (): void {
@@ -126,7 +127,7 @@ it('keeps custom messages keyed by rule and drops an empty one', function (): vo
 it('puts nothing new on the wire: rules, attributes and messages never serialize', function (): void {
     $node = TextInput::make('a')->required()->rules(['string'])->validationAttribute('x')->validationMessages(['required' => 'm'])->dehydrated(false)->toNode();
 
-    expect($node)->toBe(['type' => 'text-input', 'props' => ['name' => 'a', 'required' => true]]);
+    expect($node)->toBe(['type' => 'text-input', 'props' => ['name' => 'a', 'label' => 'A', 'required' => true]]);
 });
 
 it('derives exclude for the hidden branch and rules for the visible one, from the posted values', function (): void {
@@ -248,7 +249,7 @@ it('keys item attributes and messages under the wildcard path, which Laravel res
     ]);
     $request = composedRequest(['lines' => [['hours' => '']]]);
 
-    expect($form->getValidationAttributes($request))->toBe(['lines.*.hours' => 'hours worked'])
+    expect($form->getValidationAttributes($request))->toBe(['lines' => 'lines', 'lines.*.hours' => 'hours worked'])
         ->and($form->getValidationMessages($request))->toBe(['lines.*.hours.required' => 'Say how many hours.']);
 
     $validator = Validator::make(['lines' => [['hours' => '']]], $form->getValidationRules($request), $form->getValidationMessages($request), $form->getValidationAttributes($request));
@@ -294,7 +295,7 @@ it('collects attributes for every declared block under the builder wildcard path
     ]);
 
     expect($form->getValidationAttributes(composedRequest([])))
-        ->toBe(['content.*.data.text' => 'heading text', 'content.*.data.quote' => 'quote']);
+        ->toBe(['content' => 'content', 'content.*.data.text' => 'heading text', 'content.*.data.quote' => 'quote']);
 });
 
 it('evaluates the exclusion against the data the validator validates when a request overrides validationData()', function (): void {
@@ -481,7 +482,7 @@ it('keys a simple repeater\'s attribute under its wildcard and derives min from 
     $request = composedRequest(['emails' => ['a']]);
 
     expect($form->getValidationRules($request)['emails'])->toBe(['nullable', 'array', 'min:2'])
-        ->and($form->getValidationAttributes($request))->toBe(['emails.*' => 'address']);
+        ->and($form->getValidationAttributes($request))->toBe(['emails' => 'emails', 'emails.*' => 'address']);
 });
 
 it('leaves a select\'s option-modal form out of the parent form\'s rules and its name space', function (): void {
