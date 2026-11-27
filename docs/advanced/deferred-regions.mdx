@@ -104,7 +104,7 @@ A deferred region runs on its own request, so it can fail after the page around 
 
 ## Reading beside a write
 
-A deferred region often loads while another request on the same session writes, for example a form's submit flashing its validation errors. Laravel saves the whole session when a request ends, so a read that loaded it earlier would write the old copy back. Every route `Page::route()` registers skips that save when the request changed nothing, found nothing flashed and is not a full page visit, so the write stands. A read that writes to the session itself saves as before.
+A deferred region often loads while another request on the same session writes, for example a form's submit flashing its validation errors. Laravel saves the whole session when a request ends, so a read that loaded it earlier would write the old copy back. Every route `Page::route()`, a resource's `routes()` and a relation manager's `routes()` register skips that save when the request changed nothing, found nothing flashed and is not a full page visit, so the write stands. A page bound with a plain `Route::get()` does not, so register a page with deferred regions through `Page::route()`. A read that writes to the session itself saves as before, and so does a read that starts while a flash is pending (between a submit's response and the page visit it redirects to): it delivers the flash and ages it, so that page visit no longer finds it.
 
 ## Loading regions in separate or shared requests
 

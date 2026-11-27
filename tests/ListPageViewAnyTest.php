@@ -14,6 +14,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -574,3 +575,11 @@ it('asks a nested record route\'s own viewAny after its parent boundary', functi
     'the view GET' => ['GET', '/1', [], 200],
     'the view re-evaluation' => ['POST', '/1/_oriel/reactive', [], 200],
 ]);
+
+it('puts every resource and manager route behind the unchanged session write guard', function (): void {
+    $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($route): bool => str_starts_with($route->uri(), 'lv-projects'));
+
+    expect($routes->filter(fn ($route): bool => str_contains($route->uri(), '/lv-notes')))->not->toBeEmpty()
+        ->and($routes->filter(fn ($route): bool => str_contains($route->uri(), '/lv-tags')))->not->toBeEmpty()
+        ->and($routes->reject(fn ($route): bool => in_array(SkipUnchangedSessionWrite::class, $route->gatherMiddleware(), true))->map->uri()->values()->all())->toBe([]);
+});

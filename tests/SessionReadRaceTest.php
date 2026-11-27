@@ -2,11 +2,18 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ViewErrorBag;
 use Inertia\Inertia;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 
 /**
@@ -115,4 +122,69 @@ it('still writes a read that changed the session, and a read that found somethin
     srrRead($id);
     srrRead($id);
     expect(srrStored($id))->not->toHaveKey('status');
+});
+
+class SrrItem extends Model
+{
+    protected $table = 'srr_items';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class SrrItemPolicy
+{
+    public function viewAny(?object $user): bool
+    {
+        if (SrrStore::$duringRead !== null) {
+            (SrrStore::$duringRead)();
+        }
+
+        return true;
+    }
+}
+
+class SrrItemResource extends Oriel\Oriel\Resources\Resource
+{
+    protected static ?string $model = SrrItem::class;
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class];
+    }
+}
+
+it('leaves a write that lands during a read on a resource page in the store', function (): void {
+    Schema::create('srr_items', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Route::middleware('web')->group(fn () => SrrItemResource::routes());
+    config()->set('session.driver', 'file');
+    $id = srrEstablishedSession();
+
+    Gate::policy(SrrItem::class, SrrItemPolicy::class);
+    SrrStore::$duringRead = function () use ($id): void {
+        $handler = app('session')->driver()->getHandler();
+        $submitted = unserialize($handler->read($id));
+        $submitted['errors'] = new ViewErrorBag;
+        $submitted['_flash'] = ['old' => ['errors'], 'new' => []];
+        $handler->write($id, serialize($submitted));
+    };
+
+    test()->withCookie(config('session.cookie'), $id)->get('/srr-items', [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => Inertia::getVersion(),
+        'X-Requested-With' => 'XMLHttpRequest',
+        'X-Inertia-Partial-Data' => 'envelope',
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk();
+
+    expect(srrStored($id))->toHaveKey('errors');
 });

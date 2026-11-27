@@ -25,6 +25,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\AuthorizeResourceAccess;
 use Oriel\Oriel\Resources\OmittedRoutes;
@@ -1166,7 +1167,7 @@ abstract class RelationManager
         $softDeletes = SoftDeleteState::usesSoftDeletes(static::getRelationship(new $model)->getRelated());
 
         Route::prefix(($prefix ?? $resource::getRegisteredRoutePrefix())."/{record}/{$relation}")
-            ->middleware(AuthorizeResourceAccess::class)
+            ->middleware([AuthorizeResourceAccess::class, SkipUnchangedSessionWrite::class])
             ->group(static function () use ($name, $manager, $resource, $except, $softDeletes): void {
                 if (! in_array('store', $except, true)) {
                     Route::post('/', [RelationManagerController::class, 'store'])
@@ -1290,7 +1291,7 @@ abstract class RelationManager
         $isThrough = $relationship instanceof HasOneOrManyThrough;
 
         Route::prefix(($prefix ?? $resource::getRegisteredRoutePrefix())."/{record}/{$relation}")
-            ->middleware(AuthorizeResourceAccess::class)
+            ->middleware([AuthorizeResourceAccess::class, SkipUnchangedSessionWrite::class])
             ->group(static function () use ($name, $manager, $resource, $isPivot, $isThrough, $except): void {
                 $bind = static fn (\Illuminate\Routing\Route $route, string $action): \Illuminate\Routing\Route => $route
                     ->name("{$name}.{$action}")

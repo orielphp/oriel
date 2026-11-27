@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Http\CreateOptionController;
+use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Navigation\Concerns\HasNavigation;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
@@ -819,7 +820,7 @@ abstract class Resource
 
         // Every route of the resource behind one viewAny gate, as v5 asks it on all four pages
         // (ADR-0155). Each handler still asks its own ability after it.
-        Route::prefix($prefix ?? static::getRoutePrefix())->middleware(AuthorizeResourceAccess::class)->group(static function () use ($slug, $index, $pages, $resource, $except): void {
+        Route::prefix($prefix ?? static::getRoutePrefix())->middleware([AuthorizeResourceAccess::class, SkipUnchangedSessionWrite::class])->group(static function () use ($slug, $index, $pages, $resource, $except): void {
             Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
             Route::post('/'.Page::REACTIVE_SEGMENT, $index)->defaults('resource', $resource);
             Route::post('/'.Page::COLUMNS_SEGMENT.'/{'.Page::COLUMNS_TABLE.'}/{'.Page::COLUMNS_REGION.'?}', [$index, 'persistColumns'])->name("{$slug}.columns")->defaults('resource', $resource);
