@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -240,6 +241,10 @@ it('saves a table state visit the reader made, so it extends the session', funct
 });
 
 it('extends the stored session of a background read without rewriting it', function (string $driver): void {
+    if ($driver === 'cache-array' && ! method_exists(CacheRepository::class, 'touch')) {
+        test()->markTestSkipped('This Laravel has no Cache::touch(); the next test pins what a background read does to a cache session here.');
+    }
+
     config()->set('session.driver', $driver);
 
     if ($driver === 'database') {
@@ -284,6 +289,29 @@ it('extends the stored session of a background read without rewriting it', funct
 
     expect(srrStored($id))->toBe($stored);
 })->with(['file', 'database', 'cache-array']);
+
+it('neither extends nor rewrites a cache session on a background read where the cache cannot touch', function (): void {
+    if (method_exists(CacheRepository::class, 'touch')) {
+        test()->markTestSkipped('This Laravel has Cache::touch(); the test above pins the extension.');
+    }
+
+    config()->set('session.driver', 'cache-array');
+    Session::extend('cache-array', fn (): CacheBasedSessionHandler => new CacheBasedSessionHandler(Cache::store('array'), (int) config('session.lifetime')));
+    $id = srrEstablishedSession();
+    $lifetime = (int) config('session.lifetime');
+    $stored = srrStored($id);
+
+    test()->travel($lifetime - 1)->minutes();
+    srrRead($id);
+
+    // Positive control: the session is still there, unchanged, after the read.
+    expect(srrStored($id))->toBe($stored);
+
+    // A touch or a rewrite would have restarted the lifetime; it expires when it was stored to.
+    test()->travel(2)->minutes();
+
+    expect(app('session')->driver()->getHandler()->read($id))->toBe('');
+});
 
 class SrrItem extends Model
 {
