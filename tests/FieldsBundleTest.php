@@ -146,6 +146,14 @@ describe('an entry\'s state() without a record', function () {
         expect(array_map(fn (array $entry): mixed => $entry['props']['value'], $children))->toBe(['42 orders', 'Nothing yet', 'Fallback']);
     });
 
+    it('lends a recordless entry\'s declared state to its other closures', function () {
+        $entry = Infolist::make()->schema([
+            TextEntry::make('total')->state('42')->label(fn (mixed $state): string => "Total {$state}"),
+        ])->toNode()['children'][0];
+
+        expect($entry['props']['label'])->toBe('Total 42');
+    });
+
     it('still refuses an entry that reads an attribute with no record to read it from', function () {
         expect(fn () => Infolist::make()->schema([TextEntry::make('total')])->toNode())->toThrow(RuntimeException::class, 'has no record');
     });
