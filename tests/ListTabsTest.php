@@ -378,7 +378,7 @@ it('sends an eager badge with its colour, and marks a lazy one without evaluatin
     });
 
     $props = tbList();
-    $badgeCounts = array_filter($queries, static fn (string $sql): bool => str_starts_with($sql, 'select count(*) as "aggregate" from "tb_orders"') && ! str_contains($sql, '"archived"'));
+    $badgeCounts = array_filter($queries, static fn (string $sql): bool => preg_match('/^select count\(\*\) as "?aggregate"? from "tb_orders"/', $sql) === 1 && ! str_contains($sql, '"archived"'));
 
     expect($props['tabs'][0]['badge'])->toEqual(['label' => '11'])
         ->and($props['tabs'][1])->toBe(['key' => 'new', 'badgeLazy' => true, 'label' => 'New'])
