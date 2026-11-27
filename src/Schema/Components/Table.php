@@ -10,6 +10,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -1194,7 +1195,7 @@ final class Table extends Component implements DefersLoading
      * exception list, and stays a query however many rows match, bounded by the cap as
      * filteredQuery() is; a table with a selectability predicate resolves through the keys, since
      * the predicate cannot ride a builder. A clone, safe to chunkById; null for a records() or a
-     * closure source, which have no query.
+     * closure source, which have no query. Its columns' relationships are loaded with it, as v5 loads them for a bulk action's records.
      *
      * @return Builder<covariant Model>|null
      */
@@ -1205,7 +1206,7 @@ final class Table extends Component implements DefersLoading
         }
 
         if ($this->selectionMode($request) !== 'all' || $this->checksIfRecordIsSelectable()) {
-            return $this->constrainToRowKeys($this->requireTabbedQuery($request), $this->selectedKeys($request));
+            return $this->eagerLoadColumnRelationships($this->constrainToRowKeys($this->requireTabbedQuery($request), $this->selectedKeys($request)));
         }
 
         $query = $this->cappedSelectionQuery(
@@ -1216,7 +1217,7 @@ final class Table extends Component implements DefersLoading
 
         $deselected = $this->envelopeKeys($request, 'deselected');
 
-        return $deselected === [] ? $query : $this->excludeRowKeys($query, $deselected);
+        return $this->eagerLoadColumnRelationships($deselected === [] ? $query : $this->excludeRowKeys($query, $deselected));
     }
 
     /**
@@ -1302,11 +1303,49 @@ final class Table extends Component implements DefersLoading
         $grouping = $this->resolveGrouping($state);
 
         return $this->applyOrder(
-            $this->eagerLoadGrouping($query, $grouping),
+            $this->eagerLoadColumnRelationships($this->eagerLoadGrouping($query, $grouping)),
             $this->isReordering($state)
                 ? $this->reorderOrder()
                 : $this->groupedOrder($grouping, $this->resolveOrder($state)),
         );
+    }
+
+    /**
+     * As v5's applyEagerLoading(): a column named through a relationship loads it with the rows,
+     * so it is one query for the page rather than one per row. An eager load the query already
+     * declares is kept, constraints and all. The walk stops after a MorphTo, whose related model
+     * differs per row.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    private function eagerLoadColumnRelationships(Builder $query): Builder
+    {
+        foreach ($this->flatColumns as $column) {
+            $path = $this->relationPathFor($column->key, forOrder: false);
+
+            if ($path === null) {
+                continue;
+            }
+
+            $segments = [];
+
+            foreach ($path->chain as $index => $relation) {
+                $segments[] = $path->segments[$index];
+
+                if ($relation instanceof MorphTo) {
+                    break;
+                }
+            }
+
+            $name = implode('.', $segments);
+
+            if (! array_key_exists($name, $query->getEagerLoads())) {
+                $query->with($name);
+            }
+        }
+
+        return $query;
     }
 
     /**

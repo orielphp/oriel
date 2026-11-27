@@ -18,14 +18,14 @@ TextColumn::make('owner.name')
 
 Separate the relationship from the attribute with a dot. `owner.name` shows the name of the row's `owner`. A missing value, such as a row with no owner, shows as empty rather than throwing.
 
-The relationship loads on demand for each row. Eager load it on the query you give the table to avoid a query per row:
+The table loads the relationship with its rows, as Filament does, so a column over `owner` costs one query for the page rather than one per row. Every hop of a deeper path loads too (`author.company.name` loads `author.company`), a to-many path loads its related rows, and a polymorphic `MorphTo` loads per type and stops there. The same relationships load on the [selection a bulk action reads](/tables/actions/bulk). To constrain what loads, eager load it yourself on the query you give the table, and the table keeps your declaration:
 
 ```php
 use App\Models\Project;
 use Oriel\Oriel\Schema\Components\Table;
 
 Table::make('projects')
-    ->query(Project::query()->with('owner'))
+    ->query(Project::query()->with(['owner' => fn ($query) => $query->select('id', 'name')]))
     ->columns([
         // ...
     ])

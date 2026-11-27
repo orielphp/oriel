@@ -26,3 +26,17 @@ The baseline's query log named three things core did more than once per request:
 **Tests.** Red first: core `CachedComponentsTest` (3 of 4 failed: the cached read, the two commands, the optimize registration); "discovers ... with no cache" is the positive control.
 
 **Measured.** Per process, which under PHP-FPM is per request (CLI with a warm opcache file cache and a cold class table, the playground's 20 resources, 902 routes, route cache on): the resource scan 8.2 ms to 0.2 ms, the route scan 13.0 ms to 4.3 ms (what remains is loading the 27 listed page classes, which the navigation reads anyway).
+
+## Part 3: a relationship column is eager loaded, as in v5
+
+**Where v5 does the work.** `tables/src/Columns/Concerns/InteractsWithTableQuery.php` `applyEagerLoading()`: a column whose name's head is a relation on the record (`support/src/Concerns/HasCellState.php` `hasRelationship()`, an attribute of the same name winning) adds `with(getRelationshipName())`, every relation segment before the attribute (`author.company` for `author.company.name`), unless the query already eager loads that name. `HasRecords::filterTableQuery()` calls it for every visible column (not in a groups only table), and `HasBulkActions` for every column when it fetches the selected records. A group over a relationship loads it (`Grouping/Group.php`), which Oriel already did. Summaries, searches and sorts over a relationship are subqueries and load nothing; an infolist entry reads one record and loads nothing either.
+
+**Before.** Oriel loaded nothing: `ResolvesDisplayState` read the path through `data_get()`, which lazy loads per model, and the docs told authors to call `with()` on the table's query. No ADR chose it, so it is an accidental difference. The playground's orders list ran 9 customer queries and its products list 10 brand queries per page.
+
+**Decision.** `Table::eagerLoadColumnRelationships()` adds, for each author visible column whose key resolves through `RelationPath` (a JSON path or a declared `jsonPath()` does not), the dotted relation name, stopping after a `MorphTo` whose related model differs per row, unless the query already declares it (so an author's constrained `with()` wins). It runs on the row query (beside the grouping's eager load) and on `selectedQuery()`. A relation manager's table is the same `Table` over the relation's query, so it is covered.
+
+**BREAKING.** Behaviour only, the wire is unchanged: a column over a to-many relation now loads every related row of the page's records in one query, where it loaded them per row; an application that relied on a relation being read lazily (an accessor counting queries, a relation too large to load whole) declares its own constrained `with()` or drops the column.
+
+**Tests.** Red first: core `TableEagerLoadingTest` (one hop, two hops, to-many, MorphTo each read 6 times for 6 rows before, once after; the bulk selection in both modes had no eager load); the JSON path and the author's constrained `with()` are the controls; a relation scoped query covers the relation manager's shape.
+
+**Measured.** Whole Inertia visit through the HTTP kernel, 20 calls: `/shop/orders` 23 to 16 queries, 9.2 ms to 8.7 ms; `/shop/products` 27 to 18 queries, 9.5 ms to 9.0 ms (SQLite in process, so a query costs little; against a networked database each saved query is a round trip).
