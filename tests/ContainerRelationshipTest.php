@@ -8,9 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
@@ -514,6 +516,24 @@ it('fills a resource edit form\'s relation container from the record', function 
         ->json('props.envelope.schema.children.1');
 
     expect($form['children'][1]['children'][0]['props'])->toMatchArray(['name' => 'team.name', 'default' => 'Platform']);
+});
+
+it('reads a relation container\'s record once per request, however many passes ask for it', function (): void {
+    CrMemberResource::routes('cr-members');
+    $member = CrMember::query()->create(['name' => 'Ada', 'cr_team_id' => CrTeam::query()->create(['name' => 'Platform'])->getKey()]);
+    $reads = ['cr_teams' => 0];
+
+    DB::listen(function (QueryExecuted $query) use (&$reads): void {
+        foreach (array_keys($reads) as $table) {
+            if (str_contains($query->sql, "from \"{$table}\"")) {
+                $reads[$table]++;
+            }
+        }
+    });
+
+    $this->get("/cr-members/{$member->getKey()}/edit", ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
+
+    expect($reads)->toBe(['cr_teams' => 1]);
 });
 
 it('saves a resource\'s relation container after the record, keeping its state off the record', function (): void {

@@ -107,11 +107,19 @@ trait EntanglesStateWithSingularRelationship
 
     /**
      * The record the parent reaches through the relation, or null. A relation declared
-     * withDefault() answers an unsaved model rather than null; that is the create path.
+     * withDefault() answers an unsaved model rather than null; that is the create path. Read once
+     * per parent into its loaded relations, as an eager load would be, since the fill, the reactive
+     * context and the save each ask; a save keeps it current.
      */
     public function getRelatedRecord(Model $parent): ?Model
     {
-        $record = $this->singularRelation($parent)->getResults();
+        $name = (string) $this->relationshipName;
+
+        if (! $parent->relationLoaded($name)) {
+            $parent->setRelation($name, $this->singularRelation($parent)->getResults());
+        }
+
+        $record = $parent->getRelation($name);
 
         return $record instanceof Model && $record->exists ? $record : null;
     }
@@ -197,6 +205,7 @@ trait EntanglesStateWithSingularRelationship
             }
 
             $record->delete();
+            $parent->setRelation((string) $this->relationshipName, null);
 
             return null;
         }
@@ -238,6 +247,7 @@ trait EntanglesStateWithSingularRelationship
         }
 
         $relation->save($record);
+        $parent->setRelation((string) $this->relationshipName, $record);
 
         return $record;
     }
