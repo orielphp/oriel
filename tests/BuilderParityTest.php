@@ -1609,6 +1609,8 @@ function fixtureBuilders(): array
         'nodes/text-input-bounds.json' => fn (): Component => TextInput::make('quantity')->integer()->minValue(1)->maxValue(99),
         // v5's plain pattern mask (ADR-0164).
         'nodes/text-input-mask.json' => fn (): Component => TextInput::make('phone')->mask('(999) 999-9999'),
+        // A select's own placeholder and v5's selectablePlaceholder(false) (ADR-0164).
+        'nodes/select-placeholder.json' => fn (): Component => Select::make('status')->options(['draft' => 'Draft', 'live' => 'Live'])->placeholder('Pick a status')->selectablePlaceholder(false),
         'nodes/text-column-tuners.json' => fn (): Component => displayTunersTable(),
         'nodes/text-entry-tuners.json' => fn (): Component => displayTunersInfolist(),
         'nodes/image-stacked.json' => fn (): Component => stackedAvatarsTable(),

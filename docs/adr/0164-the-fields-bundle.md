@@ -26,3 +26,13 @@ The demo's forms, tables and infolists use field members Oriel lacked: a number 
 **Divergences.** `stripCharacters()` is not built: v5 strips in its state cast, which Oriel would need on every validation entry (the composing FormRequest, a modal's mount, an item action, a create option, a cell edit); listed as a gap. `RawJs` stays refused. Caret position after an inserted literal is the browser's, not Alpine's restored one.
 
 **Tests.** Red first: core `FieldsBundleTest` "sends a plain pattern mask ..." (failed: no such method); renderer `tests/mask.test.ts` (failed: no `lib/mask`), and `fixture-rendering` for the new fixture.
+
+## Member 3: Select placeholder() and the empty choice
+
+**Where v5 does the work.** `forms/src/Components/Select.php` `setUp()` defaults the placeholder to `filament-forms::components.select.placeholder` ("Select an option") unless the field is disabled. `CanSelectPlaceholder` (`selectablePlaceholder()`, default true) decides whether the empty choice can be chosen again: a native select draws `<option value="">` with the placeholder, and the JavaScript select (`support/resources/js/utilities/select.js`) draws a clear button in single mode that selects `''`. The posted empty string reaches validation as `null` through Laravel's `ConvertEmptyStringsToNull`.
+
+**Decision.** `placeholder()` already crossed the wire and the renderer already drew it in the listbox, the combobox and the chips combobox. Added: v5's default placeholder, read from a new shared chrome key `oriel.forms.selectPlaceholder` when a select sets none and is not disabled, and v5's clear button on a single select holding a value (named by `oriel.forms.selectClear`, "Clear"), which writes `''` to the field; `selectablePlaceholder(false)` crosses the wire as `selectablePlaceholder: false` and hides it. Both strings ride the shared bag rather than every select node, so no stored fixture changes. New fixture `nodes/select-placeholder.json`. Defaulted (closest to v5, no fixture change): the default placeholder and the clear button appear on every existing select.
+
+**Divergences.** Oriel has no native select (`native()`), which v5 uses by default for a non-searchable single select: Oriel always draws the listbox. Option groups stay unsupported.
+
+**Tests.** Red first: core `FieldsBundleTest` "sends selectablePlaceholder(false) only" and "shares v5's default placeholder and clear label once"; renderer `tests/select-placeholder.test.ts` (failed: empty trigger, no clear button).

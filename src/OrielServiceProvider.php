@@ -142,6 +142,12 @@ class OrielServiceProvider extends PackageServiceProvider
                 'failed' => trans('oriel::regions.failed'),
                 'retry' => trans('oriel::regions.retry'),
             ],
+            // A select's default placeholder and its clear button's name, v5's, shared once rather
+            // than carried by every select node.
+            'forms' => [
+                'selectPlaceholder' => trans('oriel::forms.select_placeholder'),
+                'selectClear' => trans('oriel::forms.select_clear'),
+            ],
             // The non-visit failure vocabulary, shared once and read by all three non-visit calls.
             'errors' => [
                 'expired' => trans('oriel::notifications.expired'),

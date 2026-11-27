@@ -99,7 +99,7 @@ Select::make('status')
 
 ## Adding placeholder text
 
-You may set the prompt shown while nothing is chosen using `placeholder()`. It disappears once the user picks a value.
+You may set the prompt shown while nothing is chosen using `placeholder()`. It disappears once the user picks a value. Without one, the select reads "Select an option", as in Filament, single or multiple, searchable or not; a disabled select shows none.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -107,6 +107,18 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 Select::make('topic')
     ->placeholder('What is this about?')
     ->options(['sales' => 'Sales', 'support' => 'Support'])
+```
+
+### Clearing the selection
+
+A single select with a value draws a clear button beside it, which returns the field to the placeholder. The cleared field submits an empty string, which Laravel's `ConvertEmptyStringsToNull` middleware turns into `null`, so a `required()` select refuses it and an optional one saves `null`. Call `selectablePlaceholder(false)` to draw no clear button. A multiple select clears by removing its chips.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('status')
+    ->options(['draft' => 'Draft', 'live' => 'Live'])
+    ->selectablePlaceholder(false)
 ```
 
 ## Setting an initial selection
@@ -641,6 +653,7 @@ The select is always drawn as a listbox or combobox. There is no native browser 
 - `fixIndistinctState(bool|Closure $condition = true)` Inside a repeater, clear a picked value from the other rows. Implies `distinct()` and `live()`.
 - `searchable(bool|array|Closure $condition = true)` Filter box; an array names the relationship columns the server searches.
 - `placeholder(string|Closure $placeholder)` Prompt shown while nothing is chosen.
+- `selectablePlaceholder(bool|Closure $condition = true)` Whether a single select draws its clear button. True by default.
 - `prefix(string|Closure|null $label)` Text before the control.
 - `suffix(string|Closure|null $label)` Text after the control.
 - `prefixIcon(string|Closure|null $icon)` Icon before the control.

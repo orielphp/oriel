@@ -161,6 +161,15 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
+     * v5's CanSelectPlaceholder: a single select's value can be cleared back to the placeholder,
+     * the renderer's clear button, unless this is false. Only false crosses the wire.
+     */
+    public function selectablePlaceholder(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('selectablePlaceholder', $condition, true);
+    }
+
+    /**
      * Options 1 and 0 labelled from the localized chrome, with a `-` placeholder, as in v5.
      * Composition derives `boolean` in place of the whitelist, as on Radio.
      */

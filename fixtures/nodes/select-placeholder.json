@@ -1,0 +1,19 @@
+{
+    "type": "select",
+    "props": {
+        "name": "status",
+        "label": "Status",
+        "options": [
+            {
+                "value": "draft",
+                "label": "Draft"
+            },
+            {
+                "value": "live",
+                "label": "Live"
+            }
+        ],
+        "placeholder": "Pick a status",
+        "selectablePlaceholder": false
+    }
+}

@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
+use Inertia\Inertia;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /*
@@ -40,5 +43,28 @@ describe('TextInput mask()', function () {
 
     it('refuses an empty pattern', function () {
         expect(fn () => TextInput::make('phone')->mask(''))->toThrow(InvalidArgumentException::class, 'mask()');
+    });
+});
+
+describe('Select placeholder() and selectablePlaceholder()', function () {
+    it('sends selectablePlaceholder(false) only, v5\'s default being a selectable placeholder', function () {
+        expect(Select::make('status')->options(['a' => 'A'])->selectablePlaceholder(false)->toNode()['props']['selectablePlaceholder'])->toBeFalse()
+            ->and(Select::make('status')->options(['a' => 'A'])->selectablePlaceholder()->toNode()['props'])->not->toHaveKey('selectablePlaceholder')
+            ->and(Select::make('status')->options(['a' => 'A'])->placeholder('Pick one')->toNode()['props']['placeholder'])->toBe('Pick one');
+    });
+
+    it('shares v5\'s default placeholder and clear label once, for every select', function () {
+        Route::middleware('web')->get('/fb-select-chrome', fn () => Inertia::render('Probe', []));
+
+        $props = $this->get('/fb-select-chrome', ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion()])->json('props');
+
+        expect($props['oriel']['forms'])->toBe(['selectPlaceholder' => 'Select an option', 'selectClear' => 'Clear']);
+    });
+
+    it('validates an empty choice as no value, the null Laravel makes of the posted empty string', function () {
+        $field = Select::make('status')->options(['a' => 'A']);
+
+        expect(Validator::make(['status' => null], ['status' => $field->getValidationRules()])->passes())->toBeTrue()
+            ->and(Validator::make(['status' => null], ['status' => $field->required()->getValidationRules()])->passes())->toBeFalse();
     });
 });
