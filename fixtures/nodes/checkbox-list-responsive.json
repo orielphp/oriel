@@ -1,0 +1,29 @@
+{
+    "type": "checkbox-list",
+    "props": {
+        "name": "channels",
+        "label": "Channels",
+        "options": [
+            {
+                "value": "email",
+                "label": "Email"
+            },
+            {
+                "value": "sms",
+                "label": "SMS"
+            },
+            {
+                "value": "push",
+                "label": "Push"
+            },
+            {
+                "value": "post",
+                "label": "Post"
+            }
+        ],
+        "columns": {
+            "sm": 2,
+            "lg": 4
+        }
+    }
+}

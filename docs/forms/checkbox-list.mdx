@@ -42,6 +42,20 @@ CheckboxList::make('interests')
     ->gridDirection(GridDirection::Row)
 ```
 
+### Changing the columns with the screen width
+
+`columns()` also takes a count per breakpoint, the array a [grid](/schemas/grid) takes: `default`, `sm`, `md`, `lg`, `xl` and `2xl`. Below the first breakpoint you name the list is one column. While the options read down each column, up to four columns are drawn per breakpoint.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+
+CheckboxList::make('channels')
+    ->options(['email' => 'Email', 'sms' => 'SMS', 'push' => 'Push', 'post' => 'Post'])
+    ->columns(['sm' => 2, 'lg' => 4])
+```
+
+A plain number keeps its meaning: that many columns at every width.
+
 ## Describing each option
 
 You may draw a line of text under an option's label using `descriptions()`, an array keyed by option value. With [an enum](/advanced/enums) as the options, unset descriptions come from its cases. The checkbox is described by that text, so a screen reader announces it with the label.
@@ -203,7 +217,7 @@ CheckboxList::make('interests')
 
 - `options(array|Closure $options)` The options to choose from.
 - `default(array|Closure $default)` Option values ticked initially.
-- `columns(int|Closure $columns)` Number of columns. Defaults to `1`.
+- `columns(int|array|Closure $columns)` Number of columns, or a count per breakpoint. Defaults to `1`.
 - `minItems(int|Closure $count)` Fewest ticked options; adds `min:` under composition.
 - `maxItems(int|Closure $count)` Most ticked options; adds `max:` under composition.
 - `gridDirection(GridDirection|string|Closure|null $direction)` `row` fills across; the default fills down each column.

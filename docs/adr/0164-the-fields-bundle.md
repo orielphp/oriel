@@ -56,3 +56,13 @@ The demo's forms, tables and infolists use field members Oriel lacked: a number 
 **Divergences.** v5 turns prose on by itself for a `HasRichContent` attribute; Oriel has no such model contract.
 
 **Tests.** Red first: core `FieldsBundleTest` "sends prose only when asked"; renderer `fixture-rendering` for the new fixture.
+
+## Member 6: CheckboxList columns() per breakpoint
+
+**Where v5 does the work.** `CheckboxList` takes `columns(array|int|Closure|null)` from the schemas `HasColumns` concern, the same as a layout's, and `gridDirection()`; its view draws the options as `fi-grid` with the breakpoint columns, flowing down each column (CSS columns) by default or across rows under `GridDirection::Row`.
+
+**Decision.** `columns()` now also takes the per breakpoint array and normalizes it through `GridVocabulary::normalizeColumns()`, the code Grid's columns run, so the wire value is Grid's (the implicit `default: 1` dropped). The renderer draws a breakpoint object with Grid's own `gridColumnsClasses()` under `gridDirection('row')`, and with CSS column classes per breakpoint (`columns-N`, a table moved out of `OrielUnorderedList` into `gridClassTables.ts` and shared) while the options flow down. New fixture `nodes/checkbox-list-responsive.json`.
+
+**Divergences.** A plain number keeps Oriel's meaning, that many columns at every width, where v5's bare integer is a count from `lg` up: changing it would redraw every existing checkbox list, so it is listed for the maintainer. CSS column flow draws up to four columns per breakpoint.
+
+**Tests.** Red first: core `FieldsBundleTest` "takes the array form Grid takes" (failed: a TypeError on the array); renderer `fixture-rendering` for the new fixture and `tests/checkbox-list-columns.test.ts`.

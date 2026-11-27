@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithRelationship;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\GridDirection;
+use Oriel\Oriel\Schema\Support\GridVocabulary;
 use Oriel\Oriel\Support\Contracts\HasDescription;
 
 /**
@@ -54,9 +55,14 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         }
     }
 
-    public function columns(int|Closure $columns): static
+    /**
+     * A count for every width, or v5's per breakpoint array, normalized as Grid's columns are.
+     *
+     * @param  int|array<string, int|null>|Closure  $columns
+     */
+    public function columns(int|array|Closure $columns): static
     {
-        return $this->propUnlessResolved('columns', $columns, 1);
+        return $this->propUnlessResolved('columns', $columns instanceof Closure ? $columns : GridVocabulary::normalizeColumns($columns), 1);
     }
 
     /** Defaults to Column, as in v5: the options read down each column, then across. */

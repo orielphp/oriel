@@ -1615,6 +1615,8 @@ function fixtureBuilders(): array
         'nodes/text-column-placeholder.json' => fn (): Component => Table::make('posts')->columns([TextColumn::make('title'), TextColumn::make('notes')->placeholder('No notes.')])->records([['_key' => '1', 'title' => 'Draft', 'notes' => null], ['_key' => '2', 'title' => 'Zero', 'notes' => '0']]),
         // v5's prose() on a plain text entry (ADR-0164).
         'nodes/text-entry-prose.json' => fn (): Component => Infolist::make()->record(['bio' => 'Ada Lovelace wrote the first published algorithm for a machine.'])->schema([TextEntry::make('bio')->prose()]),
+        // v5's per breakpoint columns() on a CheckboxList, Grid's vocabulary (ADR-0164).
+        'nodes/checkbox-list-responsive.json' => fn (): Component => CheckboxList::make('channels')->options(['email' => 'Email', 'sms' => 'SMS', 'push' => 'Push', 'post' => 'Post'])->columns(['default' => 1, 'sm' => 2, 'lg' => 4]),
         'nodes/text-column-tuners.json' => fn (): Component => displayTunersTable(),
         'nodes/text-entry-tuners.json' => fn (): Component => displayTunersInfolist(),
         'nodes/image-stacked.json' => fn (): Component => stackedAvatarsTable(),

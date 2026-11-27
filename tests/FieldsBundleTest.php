@@ -6,8 +6,10 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -93,5 +95,19 @@ describe('TextEntry prose()', function () {
         expect($entry(TextEntry::make('bio')->prose(fn (): bool => true))['prose'])->toBeTrue()
             ->and($entry(TextEntry::make('bio')->markdown()->prose()))->toHaveKeys(['prose', 'value'])
             ->and($entry(TextEntry::make('bio')))->not->toHaveKey('prose');
+    });
+});
+
+describe('CheckboxList columns() per breakpoint', function () {
+    it('takes the array form Grid takes, normalized the same way, beside gridDirection()', function () {
+        $props = CheckboxList::make('tags')->options(['a' => 'A', 'b' => 'B'])->columns(['default' => 1, 'sm' => 2, 'lg' => 3])->gridDirection('row')->toNode()['props'];
+
+        expect($props['columns'])->toBe(Grid::make(['default' => 1, 'sm' => 2, 'lg' => 3])->toNode()['props']['columns'])
+            ->and($props['gridDirection'])->toBe('row')
+            ->and(CheckboxList::make('tags')->options(['a' => 'A'])->columns(2)->toNode()['props']['columns'])->toBe(2);
+    });
+
+    it('refuses a breakpoint Grid refuses', function () {
+        expect(fn () => CheckboxList::make('tags')->columns(['huge' => 2]))->toThrow(InvalidArgumentException::class);
     });
 });
