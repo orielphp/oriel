@@ -134,3 +134,19 @@ describe('Range minimalDateTimeDifference()', function () {
         expect(json_encode($props['summaries'] ?? $props))->toContain('Mar 4, 2026 - Apr 1, 2026');
     });
 });
+
+describe('an entry\'s state() without a record', function () {
+    it('draws state() and default() where no record is lent, as v5 lets them stand alone', function () {
+        $children = Infolist::make()->schema([
+            TextEntry::make('total')->state(fn (): string => '42 orders'),
+            TextEntry::make('note')->default('Nothing yet'),
+            TextEntry::make('blank')->state(null)->default('Fallback'),
+        ])->toNode()['children'];
+
+        expect(array_map(fn (array $entry): mixed => $entry['props']['value'], $children))->toBe(['42 orders', 'Nothing yet', 'Fallback']);
+    });
+
+    it('still refuses an entry that reads an attribute with no record to read it from', function () {
+        expect(fn () => Infolist::make()->schema([TextEntry::make('total')])->toNode())->toThrow(RuntimeException::class, 'has no record');
+    });
+});

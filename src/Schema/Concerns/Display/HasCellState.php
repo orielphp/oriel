@@ -63,6 +63,12 @@ trait HasCellState
         return $this->evaluate($this->defaultState, $injections);
     }
 
+    /** Whether state() or default() is set, so the state can stand without a record, as v5's. */
+    protected function declaresState(): bool
+    {
+        return $this->getStateUsing !== null || $this->defaultState !== null;
+    }
+
     /** A `$state` or `$rawState` parameter would recurse: it is the state this closure computes. */
     private function guardStateClosure(Closure $state): void
     {

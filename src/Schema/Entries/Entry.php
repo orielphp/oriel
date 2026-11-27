@@ -152,7 +152,7 @@ abstract class Entry extends Component
     #[\Override]
     protected function closureState(): array
     {
-        if (! $this->hasReadableRecord()) {
+        if (! $this->hasReadableRecord() && ! $this->declaresState()) {
             return [];
         }
 
@@ -162,12 +162,16 @@ abstract class Entry extends Component
     }
 
     /**
-     * The raw value off the record, before formatting or decoration. A missing record is a loud
-     * failure naming the entry: resolving null would render a page of blanks that reads as a data
+     * The raw value off the record, before formatting or decoration. state() and default() stand
+     * without one, as in v5. Otherwise a missing record is a loud failure naming the entry: resolving null would render a page of blanks that reads as a data
      * problem when it is a wiring problem.
      */
     protected function resolveState(): mixed
     {
+        if (! $this->hasReadableRecord() && $this->declaresState()) {
+            return $this->cellState(null, static fn (): mixed => null);
+        }
+
         if (! $this->hasReadableRecord()) {
             throw new RuntimeException(sprintf(
                 'The entry "%s" has no record to resolve against. An entry reads its value from the record its Infolist provides, or from the record of the Form it sits in, so it must sit inside an Infolist::make()->record($record) container or a Form that has a record.%s',

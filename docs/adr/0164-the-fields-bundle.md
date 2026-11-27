@@ -1,7 +1,7 @@
 # ADR-0164: The fields bundle
 
 Date: 2026-11-27
-Status: accepted and built in part (2026-11-27). Framework lane of the showcase rebuild (maintainer decision of 2026-11-26: feature parity with the Filament demo). One section per member, in the order built; each re-read against Filament `5.x` before it was built.
+Status: accepted and built (2026-11-27), with `stripCharacters()` left as a gap. Framework lane of the showcase rebuild (maintainer decision of 2026-11-26: feature parity with the Filament demo). One section per member, in the order built; each re-read against Filament `5.x` before it was built.
 
 ## Context
 
@@ -76,3 +76,13 @@ The demo's forms, tables and infolists use field members Oriel lacked: a number 
 **Divergences.** v5's `minimalTextualDifference()`, `excludeNull()` and a summarizer's own `date()` and `formatStateUsing()` are not built here; a table level date display default does not exist to override the two formats.
 
 **Tests.** Red first: core `FieldsBundleTest` "reads a date range as v5 does ..." (failed: no such method) and "summarizes a records() table's date column the same way".
+
+## Member 8: an entry's state() without a record
+
+**Where v5 does the work.** An entry's `getState()` takes `getConstantState()` (from `state()`) before it reads the record, and `default()` fills a blank state, so a schema with no model draws both; a state closure receives a null `$record`.
+
+**Decision.** `Entry::resolveState()` resolves `state()` and `default()` through the shared `cellState()` with a null record when no record is lent, and its closure state (`$state` in other closures) follows. An entry with neither still refuses loudly, the wiring error that refusal names. No wire change and no fixture.
+
+**Divergences.** None.
+
+**Tests.** Red first: core `FieldsBundleTest` "draws state() and default() where no record is lent" (failed: the no record refusal), beside "still refuses an entry that reads an attribute with no record".

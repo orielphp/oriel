@@ -205,7 +205,18 @@ TextEntry::make('budget')
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
 TextEntry::make('full_name')
-    ->state(fn (array $record): string => trim(($record['first_name'] ?? '').' '.($record['last_name'] ?? '')))
+    ->state(fn (?array $record): string => trim(($record['first_name'] ?? '').' '.($record['last_name'] ?? '')))
+```
+
+`state()` and `default()` also stand without a record, as in Filament, so an infolist with no `record()` can show computed values. Such a closure receives a `null` `$record`, and an entry with neither, reading an attribute, still throws for want of a record.
+
+```php
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+Infolist::make()->schema([
+    TextEntry::make('orders')->label('Orders today')->state(fn (): int => 42),
+])
 ```
 
 ```php
