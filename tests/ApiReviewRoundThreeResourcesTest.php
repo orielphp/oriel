@@ -694,3 +694,17 @@ it('gives the manager presets v5\'s trigger icons: edit in a row or menu, create
         // v5's CreateAction has no table icon: a manager's header draws it without one.
         ->and(r3aNode(R3aTasksManager::createAction(R3aProjectResource::class, r3aProject()))['props'])->not->toHaveKey('icon');
 });
+
+it('draws the manager\'s edit with its table icon in a row and detach and dissociate with theirs everywhere, as v5 does', function (): void {
+    $owned = R3aTasksManager::for(r3aProject());
+    $tags = R3aTagsManager::for(r3aProject());
+    R3aBoardPage::$manager = R3aTasksManager::class;
+    R3aBoardPage::$actions = static fn (): array => [$owned->editAction()];
+
+    expect(r3aPage('/r3a-board')['children'][0]['props']['recordActions'][0]['props']['icon'])->toBe('square-pen')
+        ->and(r3aNode($owned->editAction())['props'])->not->toHaveKey('icon')
+        ->and(r3aNode($owned->dissociateAction())['props']['icon'])->toBe('x')
+        ->and(r3aNode($owned->dissociateBulkAction())['props']['icon'])->toBe('x')
+        ->and(r3aNode($tags->detachAction())['props']['icon'])->toBe('x')
+        ->and(r3aNode($tags->detachBulkAction())['props']['icon'])->toBe('x');
+});
