@@ -102,6 +102,10 @@ The placeholder is announced to assistive technology as a busy status, and the b
 
 A deferred region runs on its own request, so it can fail after the page around it has painted. The failure is contained under either trigger. The exception goes to your application's error handling, the region draws an error message with a retry button, and the rest of the page is untouched. Retry requests that region alone and replaces the error with the content on success.
 
+## Reading beside a write
+
+A deferred region often loads while another request on the same session writes, for example a form's submit flashing its validation errors. Laravel saves the whole session when a request ends, so a read that loaded it earlier would write the old copy back. Every route `Page::route()` registers skips that save when the request changed nothing, found nothing flashed and is not a full page visit, so the write stands. A read that writes to the session itself saves as before.
+
 ## Loading regions in separate or shared requests
 
 Every deferred region loads in a request of its own, so cards resolve in parallel and a slow region never holds up a fast one. `group()` puts several load triggered regions into one shared request instead.

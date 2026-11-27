@@ -23,6 +23,7 @@ const PROTOCOL_SCOPED_PROPS = [
 const PROTOCOL_FOREIGN_UNDERSCORE = [
     '_token' => 'Laravel CSRF field',
     '_method' => 'Laravel method spoofing field',
+    '_flash' => 'Laravel session flash bookkeeping',
     '_blank' => 'HTML link target',
     '_table_select' => 'a suffix appended to a field name to build an action key',
     '__KEY__' => 'a placeholder swapped out before anything serializes',

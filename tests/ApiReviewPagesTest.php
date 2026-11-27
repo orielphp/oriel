@@ -8,6 +8,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -211,9 +212,9 @@ it('registers the options endpoint beside the page and its reactive twin, config
     expect($routes->options->uri())->toBe('arp/_oriel/options/{orielField}/{orielRegion?}')
         ->and($routes->options->methods())->toContain('GET')
         ->and($routes->options->getName())->toBe('arp.oriel-options')
-        ->and($routes->options->middleware())->toBe(['auth'])
-        ->and($routes->page->middleware())->toBe(['auth'])
-        ->and($routes->reactive->middleware())->toBe(['auth']);
+        ->and($routes->options->middleware())->toBe([SkipUnchangedSessionWrite::class, 'auth'])
+        ->and($routes->page->middleware())->toBe([SkipUnchangedSessionWrite::class, 'auth'])
+        ->and($routes->reactive->middleware())->toBe([SkipUnchangedSessionWrite::class, 'auth']);
 });
 
 it('points a page form\'s closure select at the endpoint, which answers its search', function (): void {

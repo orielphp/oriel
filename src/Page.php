@@ -22,6 +22,7 @@ use Inertia\Response;
 use Inertia\Support\Header;
 use LogicException;
 use Oriel\Oriel\Actions\MountedAction;
+use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Navigation\Concerns\HasNavigation;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
@@ -244,6 +245,8 @@ abstract class Page
             RouteFacade::post($base.'/'.self::COLUMNS_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::COLUMNS_REGION.'?}', [$page, 'persistColumns']),
             RouteFacade::get($base.'/'.self::TAB_BADGES_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::COLUMNS_REGION.'?}', [$page, 'tabBadges']),
         );
+
+        $routes->middleware(SkipUnchangedSessionWrite::class);
 
         return $name === null ? $routes : $routes->name($name);
     }
