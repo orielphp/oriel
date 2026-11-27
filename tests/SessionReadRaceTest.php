@@ -330,3 +330,54 @@ it('leaves a write that lands during a scope reload on a resource page in the st
 
     expect(srrStored($id))->toHaveKey('errors');
 });
+
+it('keeps a flash pending when a background read that writes the session saves', function (): void {
+    config()->set('session.driver', 'file');
+    $id = srrEstablishedSession();
+    srrFlashPending($id);
+    SrrStore::$duringRead = fn () => session()->put('remembered', true);
+
+    srrRead($id);
+
+    expect(srrStored($id))->toHaveKeys(['remembered', 'errors', Notification::FLASH_KEY])
+        ->and(srrStored($id)['_flash']['old'])->toEqualCanonicalizing(['errors', Notification::FLASH_KEY]);
+});
+
+it('saves a background read that moved the session to a new id', function (): void {
+    config()->set('session.driver', 'file');
+    Route::middleware(['web', SkipUnchangedSessionWrite::class])->get('srr-regenerate', function () {
+        // migrate() changes the id and nothing else, as a guard moving an authenticated session does.
+        session()->migrate(destroy: true);
+
+        return response()->json(['id' => session()->getId()]);
+    });
+    $id = srrEstablishedSession();
+
+    $new = test()->withCookie(config('session.cookie'), $id)->get('/srr-regenerate', ['X-Requested-With' => 'XMLHttpRequest'])->json('id');
+
+    expect($new)->not->toBe($id)
+        ->and(srrStored($new))->toHaveKey('login_web_1');
+});
+
+it('saves a background read whose stored session expired, so the token it hands out is kept', function (): void {
+    config()->set('session.driver', 'file');
+    $id = srrEstablishedSession();
+    app('session')->driver()->getHandler()->destroy($id);
+    // A fresh store, as the next request has, not the one the session above was written with.
+    app('session')->forgetDrivers();
+
+    srrRead($id);
+
+    expect(srrStored($id))->toHaveKey('_token');
+});
+
+it('ages a pending flash on a write that claims to be a background read, as Laravel does', function (): void {
+    config()->set('session.driver', 'file');
+    Route::middleware(['web', SkipUnchangedSessionWrite::class])->post('srr-write', fn () => response()->json([]));
+    $id = srrEstablishedSession();
+    srrFlashPending($id);
+
+    test()->withCookie(config('session.cookie'), $id)->post('/srr-write', [], ['X-Requested-With' => 'XMLHttpRequest', SkipUnchangedSessionWrite::BACKGROUND_HEADER => '1'])->assertOk();
+
+    expect(srrStored($id))->not->toHaveKeys(['errors', Notification::FLASH_KEY]);
+});
