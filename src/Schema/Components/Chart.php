@@ -13,8 +13,10 @@ use Oriel\Oriel\Schema\Concerns\CanPoll;
 /**
  * A heading, an optional description and a data blob for Chart.js. A declarative builder rather
  * than v5's class to extend (there is no component lifecycle here), with `chartType()` in place
- * of v5's per-type subclasses, which v5 deprecates and which override only `getType()`. The
- * data shape is validated at construction.
+ * of v5's per-type subclasses, which v5 deprecates and which override only `getType()`. Labels,
+ * series and options may be closures, which run only when the chart is drawn, as v5's `getData()`
+ * and `getOptions()` run when the widget renders, so a lazy chart's queries never run for its
+ * placeholder. The data shape is validated when the chart is drawn.
  */
 final class Chart extends Component
 {
@@ -31,10 +33,10 @@ final class Chart extends Component
 
     protected string $chartType = 'bar';
 
-    /** @var list<string> */
-    protected array $labels = [];
+    /** @var array<array-key, mixed>|Closure */
+    protected array|Closure $labels = [];
 
-    /** @var list<array<string, mixed>> */
+    /** @var list<array{label: string, data: array<array-key, mixed>|Closure, color?: string, options?: array<string, mixed>}> */
     protected array $datasets = [];
 
     protected string|Closure|null $description = null;
@@ -53,8 +55,8 @@ final class Chart extends Component
      */
     protected ?bool $dataTable = null;
 
-    /** @var array<string, mixed> */
-    protected array $options = [];
+    /** @var array<string, mixed>|Closure */
+    protected array|Closure $options = [];
 
     #[\Override]
     public static function make(?string $heading = null): static
@@ -87,11 +89,22 @@ final class Chart extends Component
     }
 
     /**
-     * Typed wide so the element check below is a real runtime guard.
+     * Typed wide so the element check is a real runtime guard.
      *
-     * @param  array<array-key, mixed>  $labels
+     * @param  array<array-key, mixed>|Closure  $labels
      */
-    public function labels(array $labels): static
+    public function labels(array|Closure $labels): static
+    {
+        $this->labels = $labels instanceof Closure ? $labels : self::cleanLabels($labels);
+
+        return $this;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $labels
+     * @return list<string>
+     */
+    private static function cleanLabels(array $labels): array
     {
         $clean = [];
 
@@ -103,9 +116,7 @@ final class Chart extends Component
             $clean[] = (string) $label;
         }
 
-        $this->labels = $clean;
-
-        return $this;
+        return $clean;
     }
 
     /**
@@ -114,12 +125,12 @@ final class Chart extends Component
      * dual axis chart is drawn. They sit under the keys this method maps, so `label`, `data` and
      * the colours it sets win.
      *
-     * @param  array<array-key, mixed>  $data
+     * @param  array<array-key, mixed>|Closure  $data
      * @param  array<string, mixed>  $options
      */
-    public function dataset(string $label, array $data, ?string $color = null, array $options = []): static
+    public function dataset(string $label, array|Closure $data, ?string $color = null, array $options = []): static
     {
-        $dataset = ['label' => $label, 'data' => array_values($data)];
+        $dataset = ['label' => $label, 'data' => $data instanceof Closure ? $data : array_values($data)];
 
         if ($color !== null) {
             $dataset['color'] = $color;
@@ -187,9 +198,9 @@ final class Chart extends Component
     /**
      * Merged over the renderer's defaults. JSON only, so the prop cannot carry executable source.
      *
-     * @param  array<string, mixed>  $options
+     * @param  array<string, mixed>|Closure  $options
      */
-    public function options(array $options): static
+    public function options(array|Closure $options): static
     {
         $this->options = $options;
 
@@ -204,13 +215,21 @@ final class Chart extends Component
     {
         $props = parent::resolveProps();
 
-        $this->assertData();
+        $labels = $this->evaluate($this->labels);
+        $labels = self::cleanLabels(is_array($labels) ? $labels : []);
+        $datasets = array_map(function (array $dataset): array {
+            $data = $this->evaluate($dataset['data']);
+
+            return array_replace($dataset, ['data' => is_array($data) ? array_values($data) : []]);
+        }, $this->datasets);
+
+        $this->assertData($labels, $datasets);
 
         $props['type'] = $this->chartType;
-        $props['datasets'] = $this->datasets;
+        $props['datasets'] = $datasets;
 
-        if ($this->labels !== []) {
-            $props['labels'] = $this->labels;
+        if ($labels !== []) {
+            $props['labels'] = $labels;
         }
 
         $description = $this->evaluate($this->description);
@@ -227,8 +246,10 @@ final class Chart extends Component
             $props['dataTable'] = $this->dataTable ? 'visible' : 'none';
         }
 
-        if ($this->options !== []) {
-            $props['options'] = $this->options;
+        $options = $this->evaluate($this->options);
+
+        if (is_array($options) && $options !== []) {
+            $props['options'] = $options;
         }
 
         // The heading is the author's override only; the localized default already
@@ -276,10 +297,13 @@ final class Chart extends Component
 
     /**
      * A series that does not line up with its axis draws a plausible picture of the wrong thing.
+     *
+     * @param  list<string>  $labels
+     * @param  list<array<string, mixed>>  $datasets
      */
-    private function assertData(): void
+    private function assertData(array $labels, array $datasets): void
     {
-        if ($this->datasets === []) {
+        if ($datasets === []) {
             throw new InvalidArgumentException(sprintf(
                 'The chart "%s" declares no dataset; call dataset($label, $data) at least once.',
                 $this->headingForMessage(),
@@ -290,13 +314,13 @@ final class Chart extends Component
 
         // A chart with nothing to plot at all is legal (draws the empty state); what
         // is still refused is a MIX, one series with points beside one without
-        $empty = array_filter($this->datasets, static fn (array $dataset): bool => ! is_array($dataset['data']) || $dataset['data'] === []);
+        $empty = array_filter($datasets, static fn (array $dataset): bool => ! is_array($dataset['data']) || $dataset['data'] === []);
 
-        if (count($empty) === count($this->datasets)) {
+        if (count($empty) === count($datasets)) {
             return;
         }
 
-        if (! $plotsPoints && $this->labels === []) {
+        if (! $plotsPoints && $labels === []) {
             throw new InvalidArgumentException(sprintf(
                 'The chart "%s" is a "%s" chart, which plots one value per label, but declares no labels().',
                 $this->headingForMessage(),
@@ -304,7 +328,7 @@ final class Chart extends Component
             ));
         }
 
-        foreach ($this->datasets as $dataset) {
+        foreach ($datasets as $dataset) {
             $data = $dataset['data'];
 
             if (! is_array($data) || $data === []) {
@@ -315,25 +339,26 @@ final class Chart extends Component
                 ));
             }
 
-            $plotsPoints ? $this->assertPoints($dataset) : $this->assertValues($dataset);
+            $plotsPoints ? $this->assertPoints($dataset) : $this->assertValues($dataset, $labels);
         }
     }
 
     /**
      * @param  array<string, mixed>  $dataset
+     * @param  list<string>  $labels
      */
-    private function assertValues(array $dataset): void
+    private function assertValues(array $dataset, array $labels): void
     {
         $data = is_array($dataset['data']) ? $dataset['data'] : [];
         $label = is_string($dataset['label']) ? $dataset['label'] : '';
 
-        if (count($data) !== count($this->labels)) {
+        if (count($data) !== count($labels)) {
             throw new InvalidArgumentException(sprintf(
                 'The dataset "%s" on chart "%s" has %d values against %d labels; a "%s" chart plots one value per label.',
                 $label,
                 $this->headingForMessage(),
                 count($data),
-                count($this->labels),
+                count($labels),
                 $this->chartType,
             ));
         }

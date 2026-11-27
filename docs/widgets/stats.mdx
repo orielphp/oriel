@@ -143,6 +143,18 @@ Grid::make(3)->schema([
 ])
 ```
 
+## Computing values when the stat is drawn
+
+The value, `description()` and `chart()` also take a closure, which runs only when the stat is drawn, as Filament's `getStats()` runs when its widget renders. A page's header and footer widgets are lazy, so a stat given closures runs no query for its placeholder on the first paint.
+
+```php
+use App\Models\Employee;
+use Oriel\Oriel\Schema\Components\Stat;
+
+Stat::make('Active employees', fn (): int => Employee::query()->where('is_active', true)->count())
+    ->description(fn (): string => Employee::query()->count().' ever hired')
+```
+
 ## Refreshing on a timer
 
 You may re-read a stat's value on a timer using `pollingInterval()`. It takes a duration such as `'10s'` or `'750ms'`. Polling is off by default, and an interval under one second throws. A polling stat must sit inside a region, which the page reloads on each tick. [Dashboards](/widgets/dashboards#refreshing-on-a-timer) shows how to set that up and what stops a poll.

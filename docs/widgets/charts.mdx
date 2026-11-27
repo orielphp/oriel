@@ -49,6 +49,21 @@ Chart::make('Projects')
     ->dataset('Archived', [1, 2, null], 'gray')
 ```
 
+## Computing the data when the chart is drawn
+
+`labels()`, the values of `dataset()` and `options()` also take a closure, which runs only when the chart is drawn, as Filament's `getData()` runs when its widget renders. A page's header and footer widgets are lazy, so a chart given closures runs no query for its placeholder on the first paint, only on the request that draws it.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Projects created')
+    ->chartType('line')
+    ->labels(fn (): array => ['March', 'April', 'May'])
+    ->dataset('Created', fn (): array => [4, 9, 7])
+```
+
+Each closure runs once per draw. When the labels and a series come from one query, run it in a method wrapped in Laravel's `once()`, so both closures share its result.
+
 ## Plotting points
 
 `scatter` and `bubble` charts plot points instead of values and take no labels. A scatter point is `['x' => 2, 'y' => 3]`, and a bubble point adds `'r'` for its radius. Every coordinate must be a number.
@@ -211,11 +226,11 @@ You may re-read a chart's data on a timer using `pollingInterval()`. It takes a 
 
 - `make(?string $heading = null)` Creates the chart. The heading is required.
 - `chartType(string $type)` One of `bar` (default), `line`, `pie`, `doughnut`, `polarArea`, `radar`, `scatter` or `bubble`.
-- `labels(array $labels)` One label per value. Not used by `scatter` and `bubble`.
-- `dataset(string $label, array $data, ?string $color = null, array $options = [])` Adds a series with optional Chart.js dataset options. Call again for more.
+- `labels(array|Closure $labels)` One label per value, or a closure run when the chart is drawn. Not used by `scatter` and `bubble`.
+- `dataset(string $label, array|Closure $data, ?string $color = null, array $options = [])` Adds a series with optional Chart.js dataset options; a closure for `$data` runs when the chart is drawn. Call again for more.
 - `description(string|Closure|null $description)` A line under the heading.
 - `maxHeight(?string $maxHeight)` Caps the canvas height with a CSS length.
-- `options(array $options)` Chart.js options merged over the defaults.
+- `options(array|Closure $options)` Chart.js options merged over the defaults, or a closure run when the chart is drawn.
 - `dataTable(bool $visible = true)` Shows the data table as a disclosure, or with `false` removes it.
 - `collapsible(bool|Closure $condition = true)` Lets the reader fold the chart away.
 - `collapsed(bool|Closure $condition = true)` Starts folded. Implies `collapsible()`.

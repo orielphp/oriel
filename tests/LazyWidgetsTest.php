@@ -237,3 +237,56 @@ it('builds the widgets afresh on the next request to the same page instance', fu
     expect($body['props']['regions']['widgets-header-0'][0]['props']['value'])->toBe('B')
         ->and(CountedHooksPage::$calls['headerWidgets'])->toBe(2);
 });
+
+class ClosureWidgetsPage extends Page
+{
+    use InteractsWithHeader;
+
+    /** @var array<string, int> */
+    public static array $evaluated = [];
+
+    private static function counted(string $name, mixed $value): Closure
+    {
+        return function () use ($name, $value): mixed {
+            self::$evaluated[$name] = (self::$evaluated[$name] ?? 0) + 1;
+
+            return $value;
+        };
+    }
+
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            Grid::make(2)->schema([
+                Stat::make('Tenure', self::counted('value', '4 yrs'))
+                    ->description(self::counted('description', '120 active'))
+                    ->chart(self::counted('sparkline', [1, 2, 3])),
+            ]),
+            Chart::make('Leave')
+                ->labels(self::counted('labels', ['Sales', 'Ops']))
+                ->dataset('Days', self::counted('dataset', [3, 4]))
+                ->options(self::counted('options', ['plugins' => ['legend' => ['display' => false]]])),
+        ];
+    }
+
+    protected function content(): array
+    {
+        return $this->withHeader([]);
+    }
+}
+
+it('builds no lazy widget\'s values on a first paint and each once on its deferred request', function (): void {
+    ClosureWidgetsPage::$evaluated = [];
+    invokePage(new ClosureWidgetsPage, inertiaRequest());
+
+    expect(ClosureWidgetsPage::$evaluated)->toBe([]);
+
+    $body = invokePage(new ClosureWidgetsPage, regionPartialRequest(['regions.widgets-header-0', 'regions.widgets-header-1']));
+    $chart = $body['props']['regions']['widgets-header-1'][0]['props'];
+
+    expect(ClosureWidgetsPage::$evaluated)->toEqual(['value' => 1, 'description' => 1, 'sparkline' => 1, 'labels' => 1, 'dataset' => 1, 'options' => 1])
+        ->and($body['props']['regions']['widgets-header-0'][0]['children'][0]['props'])->toMatchArray(['value' => '4 yrs', 'description' => '120 active', 'chart' => [1, 2, 3]])
+        ->and($chart['labels'])->toBe(['Sales', 'Ops'])
+        ->and($chart['datasets'])->toBe([['label' => 'Days', 'data' => [3, 4]]])
+        ->and($chart['options'])->toBe(['plugins' => ['legend' => ['display' => false]]]);
+});
