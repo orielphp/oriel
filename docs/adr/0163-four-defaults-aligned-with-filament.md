@@ -58,6 +58,8 @@ Four defaults diverged from v5 by earlier decision: a confirmation read "Are you
 
 **Tests.** Red first: core `LazyWidgetsTest` (3 failed before the change; the `lazyLoaded(false)` case is the positive control).
 
+**Amendment (2026-11-27, integration).** A list page's header stats stopped following the table's search, filters and tabs: a table state visit is an `only: ['envelope']` partial, which never asks for `regions`, so the widget kept its first answer, where v5's `InteractsWithPageTable` widgets re-render. A partial reload of the painted page that asks for the envelope now draws each lazy widget inline with it and declares no widget region (`Page::redrawsEnvelope()`), so laziness holds for the first paint only, as v5's lazy component loads once and then updates with its page. Defaulted over the two options the verification named (the renderer adding the widget regions to a table visit's `only`, or eager widgets beside a table): it needs no wire change and covers every envelope partial. Red first: `LazyWidgetsTest` "redraws the widgets with the envelope on a partial".
+
 ## Member 4: lazy relation managers, loaded when visible
 
 **Where v5 does the work.** `panels/src/Resources/RelationManagers/RelationManager.php` uses `CanBeLazyLoaded`, so a manager is lazy unless `$isLazyLoaded = false`, and Livewire's lazy component loads when it enters the viewport.

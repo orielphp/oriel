@@ -1908,6 +1908,21 @@ abstract class Page
         return [];
     }
 
+    /**
+     * Whether this request is a partial reload of the painted page asking for its envelope, as a
+     * table's state visit does. A lazy widget is then drawn with the envelope, so it follows the
+     * table as v5's widgets re-render with their page.
+     */
+    protected function redrawsEnvelope(): bool
+    {
+        $only = $this->requestInstance?->header(Header::PARTIAL_ONLY);
+
+        return is_string($only)
+            && $this->pageComponent !== null
+            && $this->requestInstance->header(Header::PARTIAL_COMPONENT) === $this->pageComponent
+            && in_array('envelope', explode(',', $only), true);
+    }
+
     /** @return array<string, (callable(): array<Component>)|DeferredRegion> */
     private function declaredRegions(): array
     {

@@ -87,3 +87,13 @@ it('answers the deferred request with the widget it stands for', function (): vo
         ->and($body['props']['regions']['widgets-header-0'][0]['children'][0]['props']['value'])->toBe('$1,200')
         ->and(LazyWidgetsPage::$revenueQueries)->toBe(1);
 });
+
+it('redraws the widgets with the envelope on a partial that asks for it, so a table visit moves them', function (): void {
+    $body = invokePage(new LazyWidgetsPage, regionPartialRequest(['envelope']));
+    $bands = $body['props']['envelope']['schema']['children'];
+
+    expect($bands[1]['children'][0]['type'])->toBe('grid')
+        ->and($bands[1]['children'][0]['children'][0]['props']['value'])->toBe('$1,200')
+        ->and($bands[3]['children'][0]['type'])->toBe('table')
+        ->and(LazyWidgetsPage::$revenueQueries)->toBe(1);
+});
