@@ -107,7 +107,7 @@ trait HasImageDisplay
         return $this;
     }
 
-    /** @deprecated Use imageSize(). */
+    #[\Deprecated('Use imageSize().')]
     public function size(int|string|Closure|null $size): static
     {
         return $this->imageSize($size);

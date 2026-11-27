@@ -71,7 +71,7 @@ class Flex extends Component implements CanEntangleWithSingularRelationships, De
         );
     }
 
-    /** @deprecated Use alignment(). */
+    #[\Deprecated('Use alignment().')]
     public function align(Alignment|string|Closure|null $alignment): static
     {
         return $this->alignment($alignment);

@@ -133,7 +133,7 @@ final class Tab extends Component implements DefersLoading
         return $this;
     }
 
-    /** @deprecated v5.9's name, kept by v5 as an alias of lazyLoadedBadge(). */
+    #[\Deprecated('Use lazyLoadedBadge(): deferBadge() is v5.9\'s name, kept by v5 as an alias.')]
     public function deferBadge(bool|Closure $condition = true): static
     {
         return $this->lazyLoadedBadge($condition);

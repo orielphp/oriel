@@ -420,13 +420,13 @@ class Action extends Component
         return $chrome;
     }
 
-    /** @deprecated Use visible(): a closure naming `$record` is asked once per row, and against the page record in a header. */
+    #[\Deprecated('Use visible(): a closure naming `$record` is asked once per row, and against the page record in a header.')]
     public function visibleForRecord(Closure $callback): static
     {
         return $this->visible($callback);
     }
 
-    /** @deprecated Use hidden(), as visibleForRecord() says. */
+    #[\Deprecated('Use hidden(), as visibleForRecord() says.')]
     public function hiddenForRecord(Closure $callback): static
     {
         return $this->hidden($callback);

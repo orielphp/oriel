@@ -1570,9 +1570,8 @@ abstract class RelationManager
     /**
      * The related model's label, derived as `Resource::getModelLabel()` derives its own: the
      * lowercased headline of the class basename.
-     *
-     * @deprecated Read getModelLabel().
      */
+    #[\Deprecated('Read getModelLabel().')]
     public static function getRecordLabel(): string
     {
         return static::$recordLabel ?? self::derivedModelLabel();
