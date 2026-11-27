@@ -31,6 +31,15 @@ describe('TextInput minValue() and maxValue()', function () {
             ->and(Validator::make(['quantity' => 99], ['quantity' => $field->getValidationRules()])->fails())->toBeFalse();
     });
 
+    it('answers a value that is not a number with the number message first, as v5 orders numeric before min', function () {
+        $first = fn (TextInput $field, mixed $value): ?string => Validator::make(['quantity' => $value], ['quantity' => $field->getValidationRules()])->errors()->first('quantity');
+
+        expect($first(TextInput::make('quantity')->numeric()->minValue(5), 'abc'))->toBe('The quantity field must be a number.')
+            ->and($first(TextInput::make('quantity')->integer()->maxValue(9), 'abc'))->toBe('The quantity field must be a number.')
+            // Positive control: a number under the bound answers the bound.
+            ->and($first(TextInput::make('quantity')->numeric()->minValue(5), 2))->toBe('The quantity field must be at least 5.');
+    });
+
     it('derives nothing for a bound that resolves blank (positive control above)', function () {
         $field = TextInput::make('quantity')->numeric()->minValue(fn (): ?int => null);
 

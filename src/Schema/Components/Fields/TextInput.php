@@ -28,6 +28,8 @@ final class TextInput extends TextField
     /** The `inputmode` values the HTML standard defines. */
     private const array INPUT_MODES = ['none', 'text', 'decimal', 'numeric', 'tel', 'search', 'email', 'url'];
 
+    private bool|Closure $isNumeric = false;
+
     private bool|Closure $isInteger = false;
 
     /**
@@ -83,7 +85,8 @@ final class TextInput extends TextField
             return $this;
         }
 
-        $this->inputTypeSugar('number', 'numeric', $condition);
+        $this->isNumeric = $condition;
+        $this->inputTypeSugar('number', null, $condition);
 
         return $this->propUnlessResolved('inputMode', $this->whenOn($condition, 'decimal'), null)
             ->propUnlessResolved('step', $this->whenOn($condition, 'any'), null);
@@ -97,7 +100,7 @@ final class TextInput extends TextField
         }
 
         $this->isInteger = $condition;
-        $this->numeric($condition)->rule('integer', $condition);
+        $this->numeric($condition);
 
         return $this->propUnlessResolved('inputMode', $this->whenOn($condition, 'numeric'), null)
             ->propUnlessResolved('step', $this->whenOn($condition, 1), null);
@@ -203,6 +206,14 @@ final class TextInput extends TextField
     {
         $bag = $this->evaluationBag();
         $rules = [];
+
+        // Before the bounds, as v5's numeric() and integer() come before minValue() and maxValue(),
+        // so a value that is no number is answered as such rather than as out of range.
+        foreach (['numeric' => $this->isNumeric, 'integer' => $this->isInteger] as $rule => $condition) {
+            if ($this->evaluate($condition, $bag) === true) {
+                $rules[] = $rule;
+            }
+        }
 
         foreach (['minValue' => 'min', 'maxValue' => 'max'] as $prop => $rule) {
             $value = $this->evaluate($this->propValue($prop), $bag);
