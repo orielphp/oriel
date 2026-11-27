@@ -72,6 +72,8 @@ Four defaults diverged from v5 by earlier decision: a confirmation read "Are you
 
 **Tests.** Red first: renderer `tests/deferred-loading.test.ts` "asks for its records only once it enters the viewport" (failed before the change); core `RelationManagerLazyTest` "lazy loads a manager that says nothing" pins the default.
 
+**Amendment (2026-11-27, integration).** Pressing Save scrolls the managers below a page form into view, so their follow-ups ran on the server beside the submit; Laravel saves the whole session when a request ends, and a follow-up that started before the submit flashed its validation errors and ended after wrote them away, so the reader saw no message (the playground's repeater error tests failed under load). The renderer's deferred registry now keeps a page form's submit on its lane until the scope reloads in flight have landed, and holds a scope reload asked while a submit waits or runs. Inertia's own `Deferred` and `WhenVisible` requests (deferred regions, lazy widgets) are outside the registry and keep the hazard. Red first: renderer `tests/deferred-loading.test.ts` "sends a page submit only once the follow-up in flight has landed" and "holds a follow-up asked while a page submit is on the server".
+
 ## Part 3: the drawn row gate on the resource's routes and the prefill read
 
 **Where v5 does the work.** `mountAction()` refuses an action hidden or disabled for its record, whatever page mounts it. For bulk actions v5 has no per row visibility: its per record checks are `isRecordSelectable()` (`tables/src/Concerns/HasBulkActions.php`, applied to every selection) and the opt in `authorizeIndividualRecords()` (`actions/src/Concerns/CanBeAuthorized.php`).
