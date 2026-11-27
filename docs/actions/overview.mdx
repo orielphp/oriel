@@ -250,7 +250,7 @@ Hiding a button is not authorization. A hidden action's route is still reachable
 
 ## Requiring confirmation
 
-`requiresConfirmation()` opens a confirmation dialog before the action runs, which suits anything destructive. The reader must confirm to proceed, and cancelling sends nothing. Without further settings the dialog reads "Are you sure?" with Confirm and Cancel buttons.
+`requiresConfirmation()` opens a confirmation dialog before the action runs, which suits anything destructive. The reader must confirm to proceed, and cancelling sends nothing. Without further settings the dialog is headed by the action's label, asks "Are you sure you would like to do this?", draws a warning triangle in the action's colour and offers Confirm and Cancel buttons, as Filament's does.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;

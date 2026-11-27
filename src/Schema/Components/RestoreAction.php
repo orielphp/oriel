@@ -27,6 +27,9 @@ class RestoreAction extends Action
             ->method('put')
             ->color('gray')
             ->requiresConfirmation()
+            ->modalHeading(self::recordConfirmationHeading('actions.restore_title', 'actions.restore'))
+            ->modalSubmitActionLabel(self::chrome('actions.restore'))
+            ->modalIcon('undo-2')
             // Only a trashed record, asked per row and against a record page's own.
             ->visible(SoftDeleteState::isTrashed(...));
     }

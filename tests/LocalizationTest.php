@@ -39,12 +39,12 @@ it('resolves the form submit label through the app locale', function (): void {
 });
 
 it('resolves the confirm dialog labels through the app locale', function (): void {
-    app('translator')->addLines(['actions.confirm_heading' => 'Bist du sicher?'], 'de', 'oriel');
+    app('translator')->addLines(['actions.confirm_description' => 'Bist du sicher?'], 'de', 'oriel');
     app()->setLocale('de');
 
     $modal = Action::make('Go')->action('/x')->requiresConfirmation()->toNode()['props']['modal'];
 
-    expect($modal->heading)->toBe('Bist du sicher?')
+    expect($modal->description)->toBe('Bist du sicher?')
         // Submit and cancel have no German override, so they fall back to English.
         ->and($modal->submitLabel)->toBe('Confirm')
         ->and($modal->cancelLabel)->toBe('Cancel');

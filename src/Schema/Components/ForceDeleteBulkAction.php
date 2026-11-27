@@ -23,6 +23,8 @@ class ForceDeleteBulkAction extends BulkAction
             ->key(self::KEY)
             ->method('delete')
             ->color('danger')
-            ->requiresConfirmation();
+            ->requiresConfirmation()
+            ->modalSubmitActionLabel(self::chrome('actions.delete'))
+            ->modalIcon('trash-2');
     }
 }

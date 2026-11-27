@@ -46,7 +46,7 @@ None of them draws an icon until you give it one with `icon()`. Their labels com
 
 ## Deleting a record
 
-`DeleteAction` asks the reader to confirm, then sends a `DELETE` request to the route you give it. The confirmation reads "Are you sure?" with Confirm and Cancel buttons.
+`DeleteAction` asks the reader to confirm, then sends a `DELETE` request to the route you give it. As in Filament, the confirmation is headed "Delete" and the record's model label (for example "Delete project"), asks "Are you sure you would like to do this?", draws a trash icon and offers Delete and Cancel buttons. `RestoreAction` and `ForceDeleteAction` head theirs "Restore" and "Force delete" the same way, submitting Restore and Delete. The bulk presets are headed by their own label ("Delete selected"). A resource's or relation manager's preset names the record by its title instead.
 
 ```php
 use Oriel\Oriel\Schema\Components\DeleteAction;
@@ -56,8 +56,8 @@ DeleteAction::make()
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/actions/prebuilt/delete-confirmation.png" alt="Confirmation dialog asking Are you sure? with Cancel and Confirm buttons" />
-  <img className="hidden dark:block" src="/images/actions/prebuilt/delete-confirmation-dark.png" alt="Confirmation dialog asking Are you sure? with Cancel and Confirm buttons" />
+  <img className="block dark:hidden" src="/images/actions/prebuilt/delete-confirmation.png" alt="Delete confirmation dialog with Cancel and Delete buttons" />
+  <img className="hidden dark:block" src="/images/actions/prebuilt/delete-confirmation-dark.png" alt="Delete confirmation dialog with Cancel and Delete buttons" />
 </Frame>
 
 You may reword the confirmation with the usual modal methods:

@@ -494,9 +494,14 @@ abstract class Resource
     {
         return DeleteAction::make()
             ->action(static::rowRouteUrl('destroy'))
-            ->modalHeading(static::chrome('resources.delete_title', ['label' => static::getModelLabel()]))
-            ->modalSubmitActionLabel(static::chrome('actions.delete'))
+            ->modalHeading(static::recordConfirmationHeading('resources.delete_title'))
             ->visible(static fn (?Model $record): bool => $record === null || static::canWrite('delete', $record));
+    }
+
+    /** v5's "{verb} :label" with the record's title, asked per row. */
+    protected static function recordConfirmationHeading(string $key): Closure
+    {
+        return static fn (mixed $record = null): string => static::chrome($key, ['label' => static::getRecordTitle($record instanceof Model ? $record : null)]);
     }
 
     /** Pointed at this resource's restore route, for the list table's rows. */
@@ -504,6 +509,7 @@ abstract class Resource
     {
         return RestoreAction::make()
             ->action(static::rowRouteUrl('restore'))
+            ->modalHeading(static::recordConfirmationHeading('actions.restore_title'))
             ->hidden(static fn (?Model $record): bool => $record !== null && ! static::canWrite('restore', $record));
     }
 
@@ -512,6 +518,7 @@ abstract class Resource
     {
         return ForceDeleteAction::make()
             ->action(static::rowRouteUrl('forceDelete'))
+            ->modalHeading(static::recordConfirmationHeading('actions.force_delete_title'))
             ->hidden(static fn (?Model $record): bool => $record !== null && ! static::canWrite('forceDelete', $record));
     }
 

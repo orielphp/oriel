@@ -28,7 +28,7 @@ trait CustomizesItemControls
     private ?Closure $modifyAddActionUsing = null;
 
     /** The modal chrome a confirmation draws. */
-    private const array CONFIRMATION_KEYS = ['heading', 'description', 'submitLabel', 'cancelLabel'];
+    private const array CONFIRMATION_KEYS = ['heading', 'description', 'submitLabel', 'cancelLabel', 'icon', 'iconColor'];
 
     public function deleteAction(?Closure $callback): static
     {

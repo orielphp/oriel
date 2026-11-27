@@ -23,6 +23,8 @@ class RestoreBulkAction extends BulkAction
             ->key(self::KEY)
             ->method('put')
             ->color('gray')
-            ->requiresConfirmation();
+            ->requiresConfirmation()
+            ->modalSubmitActionLabel(self::chrome('actions.restore'))
+            ->modalIcon('undo-2');
     }
 }

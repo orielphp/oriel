@@ -173,7 +173,7 @@ it('resolves modal heading, description and submit label closures per row, under
             ->action('/orders/{key}/cancel'),
     ])->toNode();
 
-    expect((array) $node['props']['recordActions'][0]['props']['modal'])->toEqual(['heading' => 'Are you sure?', 'submitLabel' => 'Cancel order', 'cancelLabel' => 'Cancel'])
+    expect((array) $node['props']['recordActions'][0]['props']['modal'])->toEqual(['heading' => 'Cancel', 'description' => 'Are you sure you would like to do this?', 'submitLabel' => 'Cancel order', 'cancelLabel' => 'Cancel', 'icon' => 'triangle-alert'])
         ->and($node['props']['rows'][0]['_actionProps'])->toBe(['cancel' => ['modal' => ['heading' => 'Cancel OR-1']]])
         ->and($node['props']['rows'][1]['_actionProps'])->toBe(['cancel' => ['modal' => ['heading' => 'Cancel OR-2', 'description' => 'It has shipped.']]]);
 });

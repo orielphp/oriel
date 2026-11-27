@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Actions\SealedArguments;
@@ -122,6 +123,17 @@ class Action extends Component
 
     /** Set by that action as it serializes, so a second submit drawn anywhere else is refused. */
     private bool $claimedBySubmitParent = false;
+
+    /**
+     * A record preset's confirmation heading, v5's "{verb} :label" with the record's model label (as
+     * v5's getRecordTitle() falls back to it), else the preset's own label while no record is known.
+     */
+    protected static function recordConfirmationHeading(string $key, string $fallback): Closure
+    {
+        return static fn (mixed $record = null): string => $record instanceof Model
+            ? self::chrome($key, ['label' => Str::of(class_basename($record))->headline()->lower()->toString()])
+            : self::chrome($fallback);
+    }
 
     #[\Override]
     public static function make(?string $label = null): static
@@ -386,7 +398,8 @@ class Action extends Component
 
             $resolved = $this->evaluate($value, ['record' => $record]);
 
-            if ($resolved === null || $resolved === '') {
+            // A confirmation heading equal to the label is what the node already falls back to.
+            if ($resolved === null || $resolved === '' || ($key === 'heading' && $this->requiresConfirmation && $resolved === $this->propValue('label'))) {
                 continue;
             }
 
@@ -1397,10 +1410,13 @@ class Action extends Component
 
         $chrome = $this->resolvedModalChrome();
 
+        // v5's confirmation: headed by the label, the stock question, Confirm and the triangle.
         if ($this->requiresConfirmation) {
-            $chrome['heading'] ??= $this->chrome('actions.confirm_heading');
+            $chrome['heading'] ??= is_string($props['label'] ?? null) ? $props['label'] : $this->chrome('actions.confirm_heading');
+            $chrome['description'] ??= $this->chrome('actions.confirm_description');
             $chrome['submitLabel'] ??= $this->chrome('actions.confirm_submit');
             $chrome['cancelLabel'] ??= $this->chrome('actions.confirm_cancel');
+            $chrome['icon'] ??= 'triangle-alert';
         }
 
         $chrome = [...$chrome, ...$this->prefillChrome()];

@@ -23,10 +23,11 @@ it('leaves the colour to the renderer, which draws the action colour as v5 does,
         ->and($modal)->not->toHaveKey('iconColor');
 });
 
-it('sends nothing for a null icon, which clears one set before', function () {
+it('falls back to the default for a null icon, which clears one set before', function () {
     $modal = (array) Action::make('Archive')->action('/archive')->requiresConfirmation()->modalIcon('archive')->modalIcon(null)->toNode()['props']['modal'];
 
-    expect($modal)->not->toHaveKey('icon');
+    // A confirmation's default is v5's warning triangle (ADR-0163), as v5's getModalIcon() answers null.
+    expect($modal['icon'])->toBe('triangle-alert');
 });
 
 it('refuses a modal icon on an action that opens no modal, and a colour with no icon', function () {

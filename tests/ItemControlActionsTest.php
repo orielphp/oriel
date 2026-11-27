@@ -39,6 +39,7 @@ it('carries a delete confirmation with its modal chrome and color', function ():
         'description' => 'Their row is deleted on save.',
         'submitLabel' => 'Confirm',
         'cancelLabel' => 'Cancel',
+        'icon' => 'triangle-alert',
         'color' => 'danger',
     ])->and($props)->not->toHaveKey('cloneConfirmation');
 });
@@ -48,7 +49,7 @@ it('accepts a closure that mutates the action and returns nothing, as selectActi
         $action->requiresConfirmation();
     })->toNode()['props'];
 
-    expect($props['cloneConfirmation']['heading'])->toBe('Are you sure?');
+    expect($props['cloneConfirmation']['heading'])->toBe('Duplicate item :position');
 });
 
 it('makes a remove or duplicate label the accessible name, keeping the position', function (): void {
@@ -77,7 +78,7 @@ it('customises a builder\'s block controls the same way', function (): void {
         ->addAction(fn (Action $action): Action => $action->label('Add section'))
         ->toNode()['props'];
 
-    expect($props['deleteConfirmation']['heading'])->toBe('Are you sure?')
+    expect($props['deleteConfirmation']['heading'])->toBe('Remove block :position')
         ->and($props['addActionLabel'])->toBe('Add section');
 });
 

@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 return [
+    // The heading of a confirmation whose action has no label; one with a label is headed by it.
     'confirm_heading' => 'Are you sure?',
+    'confirm_description' => 'Are you sure you would like to do this?',
     'confirm_submit' => 'Confirm',
     'confirm_cancel' => 'Cancel',
     'open_menu' => 'Open menu',
@@ -16,6 +18,12 @@ return [
     'replicate' => 'Replicate',
     'view' => 'View',
     'delete_selected' => 'Delete selected',
+    // The record presets' confirmation headings, v5's, with the record's model label.
+    'delete_title' => 'Delete :label',
+    'force_delete_title' => 'Force delete :label',
+    'restore_title' => 'Restore :label',
+    'force_delete_selected_title' => 'Force delete selected :label',
+    'restore_selected_title' => 'Restore selected :label',
     // A nested action's request judged its parent invalid; the errors are painted on the parent's
     // own fields behind it.
     'parent_needs_attention' => 'The form behind this one needs attention.',

@@ -154,7 +154,7 @@ it('fills a bare confirmation with the localized default labels', function () {
         JSON_UNESCAPED_SLASHES,
     );
 
-    expect($json)->toBe('{"type":"action","props":{"label":"Go","action":"/x","modal":{"heading":"Are you sure?","submitLabel":"Confirm","cancelLabel":"Cancel"},"confirm":true}}');
+    expect($json)->toBe('{"type":"action","props":{"label":"Go","action":"/x","modal":{"heading":"Go","description":"Are you sure you would like to do this?","submitLabel":"Confirm","cancelLabel":"Cancel","icon":"triangle-alert"},"confirm":true}}');
 });
 
 it('carries modal overrides in the modal prop regardless of setter order', function () {
@@ -168,7 +168,7 @@ it('carries modal overrides in the modal prop regardless of setter order', funct
         JSON_UNESCAPED_SLASHES,
     );
 
-    expect($json)->toBe('{"type":"action","props":{"label":"Reset","action":"/x","modal":{"heading":"Sure?","submitLabel":"Yes","cancelLabel":"Cancel"},"confirm":true}}');
+    expect($json)->toBe('{"type":"action","props":{"label":"Reset","action":"/x","modal":{"heading":"Sure?","submitLabel":"Yes","description":"Are you sure you would like to do this?","cancelLabel":"Cancel","icon":"triangle-alert"},"confirm":true}}');
 });
 
 it('serializes an envelope to canonical json', function () {

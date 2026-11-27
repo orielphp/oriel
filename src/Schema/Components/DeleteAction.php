@@ -27,6 +27,9 @@ class DeleteAction extends Action
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
+            ->modalHeading(self::recordConfirmationHeading('actions.delete_title', 'actions.delete'))
+            ->modalSubmitActionLabel(self::chrome('actions.delete'))
+            ->modalIcon('trash-2')
             ->hidden(SoftDeleteState::isTrashed(...));
     }
 }

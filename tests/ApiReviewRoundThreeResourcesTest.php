@@ -656,12 +656,12 @@ it('heads the delete confirmations with the model label, as v5 does', function (
         ->and($modal['submitLabel'])->toBe('Delete');
 })->with([
     'manager delete' => [fn () => R3aTasksManager::for(r3aProject())->deleteAction(), 'Delete task'],
-    'manager bulk delete' => [fn () => R3aTasksManager::for(r3aProject())->deleteBulkAction(), 'Delete selected tasks'],
+    'manager bulk delete' => [fn () => R3aTasksManager::for(r3aProject())->deleteBulkAction(), 'Delete selected Tasks'],
     'resource delete' => [fn () => R3aProjectResource::deleteAction(), 'Delete r3a project'],
 ]);
 
-it('keeps the preset\'s own confirmation heading on a delete Oriel did not build', function (): void {
-    expect(r3aNode(DeleteAction::make()->action('/somewhere/{key}'))['props']['modal']['heading'])->toBe('Are you sure?');
+it('heads a delete Oriel did not build with its label while no record is known', function (): void {
+    expect(r3aNode(DeleteAction::make()->action('/somewhere/{key}'))['props']['modal']['heading'])->toBe('Delete');
 });
 
 it('answers a lazy relationship filter and a searchable record picker on a manager table from the manager\'s options route', function (string $field): void {

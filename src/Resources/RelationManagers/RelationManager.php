@@ -1664,6 +1664,12 @@ abstract class RelationManager
         };
     }
 
+    /** v5's bulk headings name the records in title case ("Delete selected Tasks"). */
+    private static function titleCasePluralModelLabel(): string
+    {
+        return Str::ucwords(static::getPluralModelLabel());
+    }
+
     /** The declared title, else the relationship's headline. */
     public static function getTitle(): string
     {
@@ -1786,8 +1792,7 @@ abstract class RelationManager
 
     /**
      * A confirm, never a form. `{key}` is the row's own key, a pivot key under duplicates, so one
-     * URL shape serves both modes. The chrome is label and colour only, where v5 also draws an
-     * x-mark icon.
+     * URL shape serves both modes.
      *
      * @param  class-string<resource>  $resource
      */
@@ -1801,8 +1806,9 @@ abstract class RelationManager
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading(static::chrome('resources.detach_title', ['label' => static::getModelLabel()]))
+            ->modalHeading(self::recordHeading('resources.detach_title'))
             ->modalSubmitActionLabel(static::chrome('resources.detach'))
+            ->modalIcon('x')
             ->visible(self::rowAllows($parent, 'detach')), $resource, $parent);
     }
 
@@ -1817,8 +1823,9 @@ abstract class RelationManager
             ->action(static::getUrl($resource, 'bulkDetach', $parent))
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading(static::chrome('resources.detach_selected'))
-            ->modalSubmitActionLabel(static::chrome('resources.detach')), $resource, $parent, 'detachAny');
+            ->modalHeading(static::chrome('resources.detach_selected_title', ['label' => self::titleCasePluralModelLabel()]))
+            ->modalSubmitActionLabel(static::chrome('resources.detach'))
+            ->modalIcon('x'), $resource, $parent, 'detachAny');
     }
 
     /**
@@ -1853,8 +1860,9 @@ abstract class RelationManager
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading(static::chrome('resources.dissociate_title', ['label' => static::getModelLabel()]))
+            ->modalHeading(self::recordHeading('resources.dissociate_title'))
             ->modalSubmitActionLabel(static::chrome('resources.dissociate'))
+            ->modalIcon('x')
             ->visible(self::rowAllows($parent, 'dissociate')), $resource, $parent);
     }
 
@@ -1869,8 +1877,9 @@ abstract class RelationManager
             ->action(static::getUrl($resource, 'bulkDissociate', $parent))
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading(static::chrome('resources.dissociate_selected'))
-            ->modalSubmitActionLabel(static::chrome('resources.dissociate')), $resource, $parent, 'dissociateAny');
+            ->modalHeading(static::chrome('resources.dissociate_selected_title', ['label' => self::titleCasePluralModelLabel()]))
+            ->modalSubmitActionLabel(static::chrome('resources.dissociate'))
+            ->modalIcon('x'), $resource, $parent, 'dissociateAny');
     }
 
     /**
@@ -1941,8 +1950,7 @@ abstract class RelationManager
         return self::writeAction(DeleteBulkAction::make()
             ->action(static::getUrl($resource, 'bulkDestroy', $parent))
             ->method('post')
-            ->modalHeading(static::chrome('resources.delete_selected_title', ['label' => static::getPluralModelLabel()]))
-            ->modalSubmitActionLabel(static::chrome('actions.delete')), $resource, $parent, 'deleteAny');
+            ->modalHeading(static::chrome('resources.delete_selected_title', ['label' => self::titleCasePluralModelLabel()])), $resource, $parent, 'deleteAny');
     }
 
     /**
@@ -1972,7 +1980,6 @@ abstract class RelationManager
         return self::writeAction(DeleteAction::make()
             ->action(static::getUrl($resource, 'destroy', $parent))
             ->modalHeading(self::recordHeading('resources.delete_title'))
-            ->modalSubmitActionLabel(static::chrome('actions.delete'))
             ->visible(self::rowAllows($parent, 'delete')), $resource, $parent);
     }
 
@@ -1985,7 +1992,7 @@ abstract class RelationManager
      */
     public static function restoreAction(string $resource, Model $parent): Action
     {
-        return self::writeAction(RestoreAction::make()->action(static::getUrl($resource, 'restore', $parent))->hidden(self::rowRefuses($parent, 'restore')), $resource, $parent);
+        return self::writeAction(RestoreAction::make()->action(static::getUrl($resource, 'restore', $parent))->modalHeading(self::recordHeading('actions.restore_title'))->hidden(self::rowRefuses($parent, 'restore')), $resource, $parent);
     }
 
     /**
@@ -1993,7 +2000,7 @@ abstract class RelationManager
      */
     public static function forceDeleteAction(string $resource, Model $parent): Action
     {
-        return self::writeAction(ForceDeleteAction::make()->action(static::getUrl($resource, 'forceDelete', $parent))->hidden(self::rowRefuses($parent, 'forceDelete')), $resource, $parent);
+        return self::writeAction(ForceDeleteAction::make()->action(static::getUrl($resource, 'forceDelete', $parent))->modalHeading(self::recordHeading('actions.force_delete_title'))->hidden(self::rowRefuses($parent, 'forceDelete')), $resource, $parent);
     }
 
     /**
@@ -2001,7 +2008,7 @@ abstract class RelationManager
      */
     public static function restoreBulkAction(string $resource, Model $parent): BulkAction
     {
-        return self::writeAction(RestoreBulkAction::make()->action(static::getUrl($resource, 'bulkRestore', $parent)), $resource, $parent, 'restoreAny');
+        return self::writeAction(RestoreBulkAction::make()->action(static::getUrl($resource, 'bulkRestore', $parent))->modalHeading(static::chrome('actions.restore_selected_title', ['label' => self::titleCasePluralModelLabel()])), $resource, $parent, 'restoreAny');
     }
 
     /**
@@ -2009,7 +2016,7 @@ abstract class RelationManager
      */
     public static function forceDeleteBulkAction(string $resource, Model $parent): BulkAction
     {
-        return self::writeAction(ForceDeleteBulkAction::make()->action(static::getUrl($resource, 'bulkForceDelete', $parent)), $resource, $parent, 'forceDeleteAny');
+        return self::writeAction(ForceDeleteBulkAction::make()->action(static::getUrl($resource, 'bulkForceDelete', $parent))->modalHeading(static::chrome('actions.force_delete_selected_title', ['label' => self::titleCasePluralModelLabel()])), $resource, $parent, 'forceDeleteAny');
     }
 
     /**

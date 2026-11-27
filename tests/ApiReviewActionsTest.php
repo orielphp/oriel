@@ -111,7 +111,8 @@ it('resolves modal text, width and flag closures', function (): void {
         ->modalAutofocus(fn (): bool => false))['modal'];
 
     expect($modal)->toMatchArray(['heading' => 'Archive it?', 'width' => 'lg', 'submitLabel' => 'Archive', 'slideOver' => true, 'closeByEscaping' => false, 'autofocus' => false])
-        ->and($modal)->not->toHaveKey('description')
+        // A description closure answering null falls back to v5's stock question (ADR-0163).
+        ->and($modal['description'])->toBe('Are you sure you would like to do this?')
         ->and($modal)->not->toHaveKey('stickyHeader');
 });
 

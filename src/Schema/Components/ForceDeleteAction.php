@@ -25,6 +25,9 @@ class ForceDeleteAction extends Action
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
+            ->modalHeading(self::recordConfirmationHeading('actions.force_delete_title', 'actions.force_delete'))
+            ->modalSubmitActionLabel(self::chrome('actions.delete'))
+            ->modalIcon('trash-2')
             ->visible(SoftDeleteState::isTrashed(...));
     }
 }
