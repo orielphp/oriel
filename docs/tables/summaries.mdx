@@ -59,6 +59,18 @@ TextColumn::make('budget')
     ->summarize(Range::make()->label('Range')->money('USD'))
 ```
 
+Over a date column, `minimalDateTimeDifference()` reads the range as Filament does: the two days (`Mar 4, 2026 - Apr 1, 2026`) when they differ, the two times when both fall on one day, and one value when they are equal. The days use the `M j, Y` format and the times `M j, Y H:i:s`, in the application's locale.
+
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Range;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('published_at')
+    ->label('Published')
+    ->dateTime()
+    ->summarize(Range::make()->minimalDateTimeDifference())
+```
+
 A summarizer without a `label()` draws its value alone.
 
 ## Understanding the page and total rows
@@ -200,6 +212,7 @@ A table that declares [layout columns](/tables/layout) has no columns to align a
 - `Average::make()` Takes the mean of the column.
 - `Count::make()` Counts the records with a value.
 - `Range::make()` Shows the lowest and the highest value.
+- `minimalDateTimeDifference()` On `Range`, reads a date range by days, by times on one day, or as one value.
 - `Summarizer::make()` Creates a summarizer you give a `using()` closure.
 - `label(string|Closure $label)` Heading shown beside the value.
 - `using(Closure $using)` Computes the value yourself.

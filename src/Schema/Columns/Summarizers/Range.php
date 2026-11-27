@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Columns\Summarizers;
 
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
+
 /**
  * The lowest and highest value in a column, rendered as one "low - high" string. Range declares
  * two aggregate expressions, so it folds into the single combined select and never needs a
@@ -11,6 +14,24 @@ namespace Oriel\Oriel\Schema\Columns\Summarizers;
  */
 final class Range extends Summarizer
 {
+    /** v5's table defaults, which its minimalDateTimeDifference() formats with. */
+    private const string DATE_FORMAT = 'M j, Y';
+
+    private const string DATE_TIME_FORMAT = 'M j, Y H:i:s';
+
+    private bool $isMinimalDateTimeDifference = false;
+
+    /**
+     * v5's date range: the two days when they differ, the two times when they fall on one day,
+     * and one value when they are equal.
+     */
+    public function minimalDateTimeDifference(): static
+    {
+        $this->isMinimalDateTimeDifference = true;
+
+        return $this;
+    }
+
     /**
      * @return list<string>
      */
@@ -54,10 +75,40 @@ final class Range extends Summarizer
             return null;
         }
 
+        if ($this->isMinimalDateTimeDifference) {
+            return $this->joinDates($low ?? $high, $high ?? $low);
+        }
+
         $lowText = $this->prefixText().$this->formatValue($low ?? $high).$this->suffixText();
         $highText = $this->prefixText().$this->formatValue($high ?? $low).$this->suffixText();
 
         return $lowText === $highText ? $lowText : $lowText.' - '.$highText;
+    }
+
+    private function joinDates(mixed $low, mixed $high): ?string
+    {
+        if (! (is_string($low) || $low instanceof DateTimeInterface) || ! (is_string($high) || $high instanceof DateTimeInterface)) {
+            return null;
+        }
+
+        $from = CarbonImmutable::make($low);
+        $to = CarbonImmutable::make($high);
+
+        if ($from === null || $to === null) {
+            return null;
+        }
+
+        $fromDate = $from->translatedFormat(self::DATE_FORMAT);
+        $toDate = $to->translatedFormat(self::DATE_FORMAT);
+
+        if ($fromDate !== $toDate) {
+            return $fromDate.' - '.$toDate;
+        }
+
+        $fromDateTime = $from->translatedFormat(self::DATE_TIME_FORMAT);
+        $toDateTime = $to->translatedFormat(self::DATE_TIME_FORMAT);
+
+        return $fromDateTime === $toDateTime ? $fromDateTime : $fromDateTime.' - '.$toDateTime;
     }
 
     /**

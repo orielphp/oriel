@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
+use Oriel\Oriel\Schema\Columns\Summarizers\Range;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -109,5 +110,27 @@ describe('CheckboxList columns() per breakpoint', function () {
 
     it('refuses a breakpoint Grid refuses', function () {
         expect(fn () => CheckboxList::make('tags')->columns(['huge' => 2]))->toThrow(InvalidArgumentException::class);
+    });
+});
+
+describe('Range minimalDateTimeDifference()', function () {
+    it('reads a date range as v5 does: the days when they differ, the times on one day, one value when equal', function () {
+        $range = Range::make()->minimalDateTimeDifference();
+
+        expect($range->reduce(['2026-03-04 09:15:00', '2026-03-20 08:00:00']))->toBe('Mar 4, 2026 - Mar 20, 2026')
+            ->and($range->reduce(['2026-03-04 09:15:00', '2026-03-04 17:40:00']))->toBe('Mar 4, 2026 09:15:00 - Mar 4, 2026 17:40:00')
+            ->and($range->reduce(['2026-03-04 09:15:00', '2026-03-04 09:15:00']))->toBe('Mar 4, 2026 09:15:00')
+            ->and($range->reduce([null, null]))->toBeNull()
+            // Positive control: without it the stored values are joined as they are.
+            ->and(Range::make()->reduce(['2026-03-04 09:15:00', '2026-03-20 08:00:00']))->toBe('2026-03-04 09:15:00 - 2026-03-20 08:00:00');
+    });
+
+    it('summarizes a records() table\'s date column the same way', function () {
+        $props = Table::make('posts')
+            ->columns([TextColumn::make('published_at')->dateTime()->summarize(Range::make()->minimalDateTimeDifference())])
+            ->records([['_key' => '1', 'published_at' => '2026-03-04 09:15:00'], ['_key' => '2', 'published_at' => '2026-04-01 10:00:00'], ['_key' => '3', 'published_at' => null]])
+            ->toNode()['props'];
+
+        expect(json_encode($props['summaries'] ?? $props))->toContain('Mar 4, 2026 - Apr 1, 2026');
     });
 });

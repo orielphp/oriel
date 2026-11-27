@@ -66,3 +66,13 @@ The demo's forms, tables and infolists use field members Oriel lacked: a number 
 **Divergences.** A plain number keeps Oriel's meaning, that many columns at every width, where v5's bare integer is a count from `lg` up: changing it would redraw every existing checkbox list, so it is listed for the maintainer. CSS column flow draws up to four columns per breakpoint.
 
 **Tests.** Red first: core `FieldsBundleTest` "takes the array form Grid takes" (failed: a TypeError on the array); renderer `fixture-rendering` for the new fixture and `tests/checkbox-list-columns.test.ts`.
+
+## Member 7: the Range summarizer over dates
+
+**Where v5 does the work.** `tables/src/Columns/Summarizers/Range.php`: `minimalDateTimeDifference()` sets a state formatter that reads both bounds with `CarbonImmutable::make()`, returns the two dates in the table's `getDefaultDateDisplayFormat()` (`M j, Y`) when they differ, else the two date times in `getDefaultDateTimeDisplayFormat()` (`M j, Y H:i:s`), or one when those are equal, each through `translatedFormat()`.
+
+**Decision.** `Range::minimalDateTimeDifference()` does the same in `join()`, so both the query path and the `records()` path read alike. Oriel has no table level date display defaults (as the grouping parity row records for `Group::date()`), so v5's two default formats are the summarizer's constants. The summary still crosses as one string: no wire change and no fixture.
+
+**Divergences.** v5's `minimalTextualDifference()`, `excludeNull()` and a summarizer's own `date()` and `formatStateUsing()` are not built here; a table level date display default does not exist to override the two formats.
+
+**Tests.** Red first: core `FieldsBundleTest` "reads a date range as v5 does ..." (failed: no such method) and "summarizes a records() table's date column the same way".
