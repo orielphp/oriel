@@ -14,7 +14,8 @@
                         "shape": "stat",
                         "lines": 3
                     },
-                    "deferred": "load"
+                    "band": "widgets-header",
+                    "deferred": "visible"
                 }
             },
             {
@@ -24,7 +25,8 @@
                     "skeleton": {
                         "shape": "chart"
                     },
-                    "deferred": "load"
+                    "band": "widgets-header",
+                    "deferred": "visible"
                 }
             },
             {
@@ -35,7 +37,8 @@
                         "shape": "card",
                         "height": "20rem"
                     },
-                    "deferred": "load"
+                    "band": "widgets-header",
+                    "deferred": "visible"
                 }
             }
         ]

@@ -117,6 +117,16 @@ final class Region extends Component
     }
 
     /**
+     * @internal The lazy widget band this region belongs to. A band's regions load in one request
+     * when the band comes into view, as v5's lazy widgets wait for the viewport and its stats
+     * overview is one widget; the renderer asks for every region of the band at once.
+     */
+    public function band(string $band): static
+    {
+        return $this->prop('band', $band);
+    }
+
+    /**
      * For the page's guards: an undeclared placeholder and an unplaced declaration are both
      * refused.
      */

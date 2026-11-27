@@ -152,7 +152,7 @@ trait InteractsWithHeader
 
     /**
      * A band's widgets, each lazy one as the placeholder of its own deferred region in its grid
-     * place, as v5's CanBeLazy draws every widget after the page by default.
+     * place, as v5's CanBeLazy draws every widget once it scrolls into view by default.
      *
      * @param  int|array<string, int>  $columns
      */
@@ -162,7 +162,7 @@ trait InteractsWithHeader
 
         foreach ($widgets as $index => $widget) {
             if ($widget->isLazyLoaded() && ! $this->redrawsEnvelope()) {
-                $widgets[$index] = Region::make(self::widgetRegionName($band, $index))->spanLike($widget)->placeholderFor($widget);
+                $widgets[$index] = Region::make(self::widgetRegionName($band, $index))->spanLike($widget)->placeholderFor($widget)->band('widgets-'.$band);
             }
         }
 
@@ -170,8 +170,9 @@ trait InteractsWithHeader
     }
 
     /**
-     * One load triggered region per lazy widget, a band's sharing one request as v5's one stats
-     * widget is one: each region is rescued on its own, so one widget that throws leaves the rest.
+     * One viewport triggered region per lazy widget, a band's sharing one request (the renderer
+     * asks for the whole band when it comes into view) as v5's one stats widget is one: each
+     * region is rescued on its own, so one widget that throws leaves the rest.
      *
      * @return array<string, DeferredRegion>
      */
@@ -183,7 +184,7 @@ trait InteractsWithHeader
         foreach (['header', 'footer'] as $band) {
             foreach ($this->bandWidgets($band) as $index => $widget) {
                 if ($widget->isLazyLoaded() && ! $this->redrawsEnvelope()) {
-                    $regions[self::widgetRegionName($band, $index)] = DeferredRegion::make(fn (): array => [$this->bandWidgets($band)[$index]])->group('widgets-'.$band);
+                    $regions[self::widgetRegionName($band, $index)] = DeferredRegion::make(fn (): array => [$this->bandWidgets($band)[$index]])->whenVisible();
                 }
             }
         }

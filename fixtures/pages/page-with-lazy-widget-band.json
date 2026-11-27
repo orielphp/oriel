@@ -32,7 +32,8 @@
                             }
                         ]
                     },
-                    "deferred": "load"
+                    "band": "widgets-header",
+                    "deferred": "visible"
                 }
             }
         ]

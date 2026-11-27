@@ -59,14 +59,14 @@ it('draws each widget band member as a deferred region placeholder in its grid p
     $bands = $body['props']['envelope']['schema']['children'];
     $header = $bands[1]['children'];
 
+    // v5's lazy widget loads when it scrolls into view (Livewire's x-intersect), and a band's
+    // widgets travel in one request, as v5's one stats widget does: the band names the request.
     expect($header[0])->toMatchArray(['type' => 'region'])
-        ->and($header[0]['props'])->toMatchArray(['name' => 'widgets-header-0', 'deferred' => 'load', 'columnSpan' => ['default' => 'full']])
-        ->and($header[1]['props']['name'])->toBe('widgets-header-1')
-        // A band's widgets travel in one request, as v5's one stats widget does.
-        ->and($body['deferredProps'])->toBe([
-            'widgets-header' => ['regions.widgets-header-0', 'regions.widgets-header-1'],
-            'widgets-footer' => ['regions.widgets-footer-0'],
-        ])
+        ->and($header[0]['props'])->toMatchArray(['name' => 'widgets-header-0', 'deferred' => 'visible', 'band' => 'widgets-header', 'columnSpan' => ['default' => 'full']])
+        ->and($header[1]['props'])->toMatchArray(['name' => 'widgets-header-1', 'deferred' => 'visible', 'band' => 'widgets-header'])
+        ->and($bands[3]['children'][0]['props'])->toMatchArray(['deferred' => 'visible', 'band' => 'widgets-footer'])
+        // Nothing loads on its own after the paint: the renderer asks when the band is in view.
+        ->and($body)->not->toHaveKey('deferredProps')
         // The widget's own data is not read on the first paint.
         ->and(LazyWidgetsPage::$revenueQueries)->toBe(0);
 });
