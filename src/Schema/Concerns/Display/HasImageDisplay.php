@@ -79,8 +79,8 @@ trait HasImageDisplay
 
     /**
      * The image's drawn size as a CSS length (`int | string | Closure`, an int becoming `"{n}px"`),
-     * setting width and height together, as in v5. Unset, it draws `2.5rem`, or `2rem` when
-     * stacked, as in v5.
+     * setting width and height together, as in v5. Unset, a column draws `2.5rem`, or `2rem` when
+     * stacked, and an entry `8rem` high, or `2.5rem` stacked, as in v5.
      *
      * A closure resolves once, at serialization, and a null resolution leaves the size unset. The
      * tokens `sm` and `lg` are refused by name with their exact replacements (`sm` is
