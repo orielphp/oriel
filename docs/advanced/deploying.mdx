@@ -1,0 +1,28 @@
+---
+title: "Deploying"
+description: "Cache the resources and pages Oriel discovers, so production skips the directory and route scans on every request."
+---
+
+Oriel finds your resources by scanning `search.path` and your pages by scanning the route table. In development that runs on every request, so a resource or page you add appears without any command. In production, cache what it finds, as Filament caches its components.
+
+## Caching components
+
+```bash
+php artisan oriel:cache-components
+```
+
+The command writes the discovered resources and routed pages to `bootstrap/cache/oriel/components.php`, and while that file exists Oriel reads it instead of scanning. Laravel's `optimize` command runs it for you, so a deploy that already runs `php artisan optimize` needs nothing new.
+
+A cached list does not see a resource or page added after it was written. Run `optimize` (or `oriel:cache-components`) again on every deploy, after the code and routes are in place.
+
+## Clearing the cache
+
+```bash
+php artisan oriel:clear-cached-components
+```
+
+The command deletes the file, and Oriel scans again on the next request. Laravel's `optimize:clear` runs it for you.
+
+The `cache_path` key in `config/oriel.php` moves the file's directory, for a host whose `bootstrap/cache` is read only. See the [configuration reference](/advanced/configuration#reference).
+
+Explicit `search.resources` and `navigation.pages` lists are read from the config, which `config:cache` already caches, so the component cache only replaces the scans.

@@ -102,6 +102,7 @@ The keys in `config/oriel.php`:
 | `search.namespace` | `'App\\Resources'` | Namespace of the classes found in `search.path`. |
 | `search.resources` | `[]` | An explicit list of resource classes. A non empty list replaces the directory scan entirely. The same resources feed the [navigation](/pages/navigation). |
 | `navigation.pages` | `[]` | An explicit list of page classes for the [navigation](/pages/navigation). A non empty list replaces the route scan entirely. |
+| `cache_path` | `null` | Directory of the [component cache](/advanced/deploying) `oriel:cache-components` writes. `null` uses `bootstrap/cache/oriel`. |
 | `uploads.disk` | `null` | Disk that holds a [file upload](/forms/file-upload) until the form is submitted. `null` uses `filesystems.default`. |
 | `uploads.directory` | `'oriel-tmp'` | Directory on that disk that holds the temporary files. |
 | `uploads.ttl` | `60` | Minutes an unclaimed upload lives before `oriel:prune-uploads` deletes it. |

@@ -8,6 +8,8 @@ use Faker\Generator;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Translation\Loader;
 use Inertia\Inertia;
+use Oriel\Oriel\Commands\CacheComponentsCommand;
+use Oriel\Oriel\Commands\ClearCachedComponentsCommand;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Results\CreatedOption;
@@ -92,7 +94,7 @@ class OrielServiceProvider extends PackageServiceProvider
             ->hasTranslations()
             ->hasConfigFile()
             ->hasViews()
-            ->hasCommand(PruneUploadsCommand::class)
+            ->hasCommands([PruneUploadsCommand::class, CacheComponentsCommand::class, ClearCachedComponentsCommand::class])
             ->hasMigrations(['create_exports_table', 'create_imports_table', 'create_failed_import_rows_table']);
     }
 
@@ -111,6 +113,10 @@ class OrielServiceProvider extends PackageServiceProvider
     #[\Override]
     public function packageBooted(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->optimizes(optimize: 'oriel:cache-components', clear: 'oriel:clear-cached-components', key: 'oriel');
+        }
+
         if (! class_exists(Inertia::class)) {
             return;
         }

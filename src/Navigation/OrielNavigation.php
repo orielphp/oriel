@@ -16,6 +16,7 @@ use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Search\SearchRegistry;
+use Oriel\Oriel\Support\ComponentCache;
 use ReflectionProperty;
 
 /**
@@ -183,7 +184,7 @@ final class OrielNavigation
      */
     private static function pages(): array
     {
-        $routed = self::$routed ??= self::routedPages();
+        $routed = self::$routed ??= ComponentCache::pages() ?? self::routedPages();
         $explicit = config('oriel.navigation.pages');
 
         if (! is_array($explicit) || $explicit === []) {
@@ -215,9 +216,11 @@ final class OrielNavigation
      * rather than from Page::route(), so a page bound with Route::get() is found too; a compiled
      * route collection keeps the controller class, so this holds under route:cache.
      *
+     * @internal
+     *
      * @return array<class-string<Page>, string>
      */
-    private static function routedPages(): array
+    public static function routedPages(): array
     {
         $found = [];
 

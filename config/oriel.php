@@ -45,6 +45,13 @@ return [
     ],
 
     /*
+     * The directory oriel:cache-components (run by optimize) writes the discovered resources and
+     * routed pages to, read in place of both scans while the file exists. Null is
+     * bootstrap/cache/oriel.
+     */
+    'cache_path' => null,
+
+    /*
      * Where a FileUpload parks bytes between the upload endpoint and the form
      * submit that claims them. The mint helper and the oriel:prune-uploads
      * command both read this block, so the two cannot disagree about where the

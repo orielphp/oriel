@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Search;
 
 use InvalidArgumentException;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Support\ComponentCache;
 use SplFileInfo;
 use Symfony\Component\Finder\Finder;
 
@@ -59,7 +60,7 @@ final class SearchRegistry
 
         return self::$cache = is_array($explicit) && $explicit !== []
             ? self::validated($explicit, 'oriel.search.resources')
-            : self::discovered();
+            : ComponentCache::resources() ?? self::discovered();
     }
 
     /**
@@ -72,9 +73,11 @@ final class SearchRegistry
     }
 
     /**
+     * @internal
+     *
      * @return list<class-string<\Oriel\Oriel\Resources\Resource>>
      */
-    private static function discovered(): array
+    public static function discovered(): array
     {
         $path = config('oriel.search.path');
         $namespace = config('oriel.search.namespace');

@@ -202,6 +202,7 @@
                     "advanced/extending",
                     "advanced/extra-attributes",
                     "advanced/configuration",
+                    "advanced/deploying",
                     "advanced/localization",
                     "advanced/testing",
                     "advanced/wire-protocol"
