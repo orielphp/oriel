@@ -65,7 +65,7 @@ describe('Select placeholder() and selectablePlaceholder()', function () {
 
         $props = $this->get('/fb-select-chrome', ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion()])->json('props');
 
-        expect($props['oriel']['forms'])->toBe(['selectPlaceholder' => 'Select an option', 'selectClear' => 'Clear']);
+        expect($props['oriel']['forms'])->toBe(['selectPlaceholder' => 'Select an option', 'selectClear' => 'Clear selection']);
     });
 
     it('validates an empty choice as no value, the null Laravel makes of the posted empty string', function () {

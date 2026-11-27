@@ -15,7 +15,7 @@ return [
     'select_no_options' => 'No options',
     // v5's select placeholder and the name of its clear button.
     'select_placeholder' => 'Select an option',
-    'select_clear' => 'Clear',
+    'select_clear' => 'Clear selection',
     'create_option_label' => 'Create',
     'create_option_heading' => 'Create',
     // Word for word from v5.
