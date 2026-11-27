@@ -1427,7 +1427,7 @@ class Action extends Component
             $chrome['keepOpen'] = true;
         }
 
-        $this->assertModalCapabilitiesHaveAModal();
+        $this->assertModalCapabilitiesHaveAModal(array_key_exists('icon', $chrome));
         $this->assertParentCancellationHasAModal();
         $this->assertWizardOwnsItsFooter();
 

@@ -436,13 +436,13 @@ trait CanOpenModal
 
     /**
      * Every modal capability needs a modal to sit in. Checked at serialization so declaration
-     * order stays free.
+     * order stays free. `$drawsIcon` is whether the modal draws an icon, its own or a default.
      */
-    private function assertModalCapabilitiesHaveAModal(): void
+    private function assertModalCapabilitiesHaveAModal(bool $drawsIcon): void
     {
         $setters = ['heading' => 'modalHeading()', 'description' => 'modalDescription()', 'width' => 'modalWidth()', 'submitLabel' => 'modalSubmitActionLabel()', 'cancelLabel' => 'modalCancelActionLabel()', 'icon' => 'modalIcon()', 'iconColor' => 'modalIconColor()'];
 
-        if (array_key_exists('iconColor', $this->modal) && ! array_key_exists('icon', $this->modal)) {
+        if (array_key_exists('iconColor', $this->modal) && ! $drawsIcon) {
             throw new InvalidArgumentException('modalIconColor() colours a modal icon, and this action has none. Set modalIcon() as well, or drop the colour.');
         }
 

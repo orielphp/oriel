@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /** v5's CanOpenModal modalIcon() and modalIconColor(): an icon drawn in the modal's header (ADR-0160). */
 it('sends the modal icon and its colour in the modal chrome, a closure resolved', function () {
@@ -30,9 +31,15 @@ it('falls back to the default for a null icon, which clears one set before', fun
     expect($modal['icon'])->toBe('triangle-alert');
 });
 
-it('refuses a modal icon on an action that opens no modal, and a colour with no icon', function () {
+it('refuses a modal icon on an action that opens no modal, and a colour where no icon is drawn', function () {
     expect(fn () => Action::make('Archive')->action('/archive')->modalIcon('archive')->toNode())
         ->toThrow(InvalidArgumentException::class, 'modalIcon() applies to an action that opens a modal')
-        ->and(fn () => Action::make('Archive')->action('/archive')->requiresConfirmation()->modalIconColor('danger')->toNode())
+        ->and(fn () => Action::make('Archive')->action('/archive')->schema([TextInput::make('reason')])->modalIconColor('danger')->toNode())
         ->toThrow(InvalidArgumentException::class, 'modalIconColor() colours a modal icon');
+});
+
+it('colours a confirmation\'s default icon', function () {
+    $modal = (array) Action::make('Archive')->action('/archive')->requiresConfirmation()->modalIconColor('danger')->toNode()['props']['modal'];
+
+    expect($modal)->toMatchArray(['icon' => 'triangle-alert', 'iconColor' => 'danger']);
 });

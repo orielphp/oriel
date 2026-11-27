@@ -48,7 +48,7 @@ Action::make('Edit')
 
 ## Showing an icon in the header
 
-`modalIcon()` draws a registered icon in a tinted disc above or beside the heading, in a confirmation and in a form modal alike. `modalIconColor()` colours it; without one it takes the action's own colour, and `primary` when the action has none. `modalIconColor()` with no icon throws.
+`modalIcon()` draws a registered icon in a tinted disc above or beside the heading, in a confirmation and in a form modal alike. `modalIconColor()` colours it; without one it takes the action's own colour, and `primary` when the action has none. A confirmation draws Filament's warning triangle when you set no icon, and `modalIconColor()` colours that too. `modalIconColor()` on a modal that draws no icon throws.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
