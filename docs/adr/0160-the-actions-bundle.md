@@ -98,3 +98,4 @@ Each choice nothing settled, defaulted to v5's shape unless noted, for the maint
 - Cancel goes to the list (not v5's shape, see member 7).
 - A `ViewAction` is exempt from the refusal of a root `mountUsing()`.
 
+**Amendment (2026-11-27, ADR-0163).** A confirmation's icon now defaults to `triangle-alert`, and the delete, force delete, restore, detach and dissociate presets draw their own glyph; `modalIcon(null)` returns to the default.

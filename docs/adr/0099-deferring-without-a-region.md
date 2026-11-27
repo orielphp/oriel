@@ -324,3 +324,5 @@ The review also probed and saw hold: no query on the withheld path under filters
 ## Amended by ADR-0145 (2026-10-19)
 
 The claim at :122 about keys needs one correction: a deferred Section with a heading derives its node key from the heading, and the key does go on the wire, because the renderer asks for a withheld node by `node.key`.
+
+**Amendment (2026-11-27, ADR-0163).** `deferLoading(whenVisible: true)` withholds a table's rows with the `visible` trigger, fetched when the table enters the viewport; a lazy relation manager uses it by default.

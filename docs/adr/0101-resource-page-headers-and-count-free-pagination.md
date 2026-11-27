@@ -113,3 +113,5 @@ The client half exists, re-verified: `OrielForm` registers late fields through `
 ## Verification
 
 Recorded in the session report: the three repos' green bars, the browser suite whole in both modes with the axe verifier after each, and every mutation check with its served literals.
+
+**Amendment (2026-11-27, ADR-0163).** Each widget in a band is drawn as the placeholder of its own deferred region unless `lazyLoaded(false)`.

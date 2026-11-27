@@ -76,3 +76,5 @@ Each choice nothing settled, defaulted to v5's shape unless noted, for the maint
 - Lazy widgets stay opt in (member 4).
 - The legend sits below every chart; a bar series' default outline is its fill, not v5's darkened fill.
 - The table repeater stacks at v5's `@xl` container width, reversing ADR-0064.
+
+**Amendment (2026-11-27, ADR-0163).** Member 4 is built: widgets in a page's bands are lazy by default, as v5's.

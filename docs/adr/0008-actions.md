@@ -142,3 +142,5 @@ The full color palette, with distinct success, warning, and info surfaces, defer
 Action groups, dropdown menus of actions, icons, and button sizes.
 
 Confirmation richer than a single modal, such as typed confirmation or an acknowledgement checkbox.
+
+**Amendment (2026-11-27, ADR-0163).** A confirmation now defaults to v5's chrome, sent by the server: heading the action's label, description "Are you sure you would like to do this?", submit Confirm, icon `triangle-alert`. The renderer's own heading fallback is kept for a tree that sends none.

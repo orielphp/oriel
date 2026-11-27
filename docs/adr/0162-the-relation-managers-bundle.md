@@ -68,3 +68,5 @@ Member 1: none beyond the write channel the store and update already exercise; a
 ## Defaulted
 
 Relation managers eager by default (member 3). No `$isLazy` alias. The record heading only when `$recordTitleAttribute` is declared (member 5). The composed accessible name joins with a comma.
+
+**Amendment (2026-11-27, ADR-0163).** The confirmation defaults listed under "Not changed, for the maintainer" are aligned with v5, relation managers are lazy by default and load when they scroll into view, and the drawn row gate covers the resource's destroy, restore and force delete routes and the manager's prefill read.
