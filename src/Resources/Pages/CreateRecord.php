@@ -125,7 +125,7 @@ class CreateRecord extends Page
     public function getTitle(): string
     {
         return static::$title ?? $this->chrome('resources.create_title', [
-            'label' => $this->resource($this->request())::getModelLabel(),
+            'label' => $this->resource($this->request())::getTitleCaseModelLabel(),
         ]);
     }
 

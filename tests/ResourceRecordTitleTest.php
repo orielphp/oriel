@@ -177,12 +177,32 @@ it('names the record on the edit and view pages, the browser title and the headi
         ->and($view['envelope']['schema']['children'][0]['children'][0]['props']['content'])->toBe('View Ada');
 });
 
-it('keeps the create page and the untitled resource on the model label', function () {
+it('heads the create page and the untitled resource with the title case model label, as v5 does', function () {
     $item = RtItem::create(['name' => 'Ada']);
 
-    expect(rtPage('/rt-titled/create')['title'])->toBe('Create rt item')
-        ->and(rtPage("/rt-plain/{$item->id}/edit")['title'])->toBe('Edit rt item')
-        ->and(rtPage("/rt-plain/{$item->id}")['title'])->toBe('View rt item');
+    expect(rtPage('/rt-titled/create')['title'])->toBe('Create Rt Item')
+        ->and(rtPage("/rt-plain/{$item->id}/edit")['title'])->toBe('Edit Rt Item')
+        ->and(rtPage("/rt-plain/{$item->id}")['title'])->toBe('View Rt Item');
+});
+
+it('keeps the lower case model label where a resource opts out of title case', function () {
+    $item = RtItem::create(['name' => 'Ada']);
+    RtPlainResource::titleCaseModelLabel(false);
+
+    try {
+        expect(rtPage('/rt-plain/create')['title'])->toBe('Create rt item')
+            ->and(rtPage("/rt-plain/{$item->id}/edit")['title'])->toBe('Edit rt item');
+    } finally {
+        RtPlainResource::titleCaseModelLabel();
+    }
+});
+
+it('labels a global search group with the title case plural model label', function () {
+    RtItem::create(['name' => 'Ada']);
+
+    $labels = collect($this->getJson(route(OrielSearch::ROUTE_NAME, ['search' => 'Ada']))->json('groups'))->pluck('label')->all();
+
+    expect($labels)->toContain('Rt Items')->not->toContain('rt items');
 });
 
 it('lets one override of getRecordTitle() reach the pages and the search result alike', function () {

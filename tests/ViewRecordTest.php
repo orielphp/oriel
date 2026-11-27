@@ -195,8 +195,8 @@ it('renders the view page with its heading, edit action, and infolist', function
     $infolist = viewFindNode($schema, 'infolist');
     $action = viewFindNode($schema, 'action');
 
-    expect($page['props']['title'])->toBe('View view test widget')
-        ->and(viewFindNode($schema, 'heading')['props']['content'])->toBe('View view test widget')
+    expect($page['props']['title'])->toBe('View View Test Widget')
+        ->and(viewFindNode($schema, 'heading')['props']['content'])->toBe('View View Test Widget')
         ->and($action['props']['url'])->toBe("/view-test-widgets/{$widget->id}/edit")
         ->and($infolist)->not->toBeNull()
         ->and($infolist['children'][0]['props']['value'])->toBe('Ada');

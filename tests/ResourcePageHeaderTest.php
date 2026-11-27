@@ -362,7 +362,7 @@ it('draws the view page Edit action beside the heading', function () {
 it('keeps the create and edit headers a bare heading, the form second', function () {
     $item = HeaderTestItem::create(['name' => 'Ada']);
 
-    foreach (['/header-test-items/create' => 'Create header test item', "/header-test-items/{$item->id}/edit" => 'Edit header test item'] as $url => $title) {
+    foreach (['/header-test-items/create' => 'Create Header Test Item', "/header-test-items/{$item->id}/edit" => 'Edit Header Test Item'] as $url => $title) {
         $children = headerPageChildren($url);
 
         expect($children)->toHaveCount(2)
@@ -425,7 +425,7 @@ it('emits the header row the view-record fixture pins', function () {
     $real = headerPageChildren("/header-test-items/{$item->id}")[0];
 
     $fixture = json_decode((string) file_get_contents(__DIR__.'/../fixtures/pages/view-record.json'), associative: true, flags: JSON_THROW_ON_ERROR)['schema']['children'][0];
-    $fixture['children'][0]['props']['content'] = 'View header test item';
+    $fixture['children'][0]['props']['content'] = 'View Header Test Item';
     $fixture['children'][1]['children'][0]['props']['url'] = "/header-test-items/{$item->id}/edit";
 
     expect($real)->toBe($fixture);

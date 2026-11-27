@@ -170,7 +170,7 @@ A form request that composes its rules from the form validates against the same 
 
 Every piece of text a resource shows derives from the model. `getModelLabel()` is the lowercased headline of the model's name (`Project` becomes `project`), and `getPluralModelLabel()` pluralizes it. The page titles follow: the list page is `Projects`, the create page `Create project` and the edit page `Edit project`.
 
-Set `$modelLabel`, `$pluralModelLabel` or `$slug` to override any of them. The navigation item and the breadcrumb name the resource in title case (`Projects`), as Filament does; set `protected static bool $hasTitleCaseModelLabel = false` to keep the label as written, for a label such as `iPhone`.
+Set `$modelLabel`, `$pluralModelLabel` or `$slug` to override any of them. The navigation item, the breadcrumb, the create page's title (`Create Project`) and a global search group name the resource in title case (`Projects`), as Filament does; set `protected static bool $hasTitleCaseModelLabel = false` to keep the label as written, for a label such as `iPhone`.
 
 ```php
 use Oriel\Oriel\Resources\Resource;
@@ -205,7 +205,7 @@ class ProjectResource extends Resource
   <img className="hidden dark:block" src="/images/resources/overview/record-title-dark.png" alt="Edit page heading reading Edit followed by the project's name" />
 </Frame>
 
-The edit and view pages use the title in the browser title and the heading, so they read `Edit Renderer audit` instead of `Edit project`. Global search uses the attribute as its default searchable attribute and the title as its default result title. Without a record title, the pages keep the lowercase model label.
+The edit and view pages use the title in the browser title and the heading, so they read `Edit Renderer audit` instead of `Edit Project`. Global search uses the attribute as its default searchable attribute and the title as its default result title. Without a record title, the pages name the model label in title case.
 
 Override `getRecordTitle()` to compose a title from more than one column. The edit and view pages' [breadcrumb trail](/pages/navigation#showing-breadcrumbs) names the record by its title too, and leaves the record out when the resource has none. A table action whose modal heading should name the record can call `ProjectResource::getRecordTitle($record)` itself.
 
@@ -290,7 +290,7 @@ Override `resolveRecord()` to find records by a column other than the key.
 - `protected static ?string $slug` Names the routes and the default path prefix. Derived from the class name.
 - `protected static ?string $modelLabel` The singular label, lowercase by default.
 - `protected static ?string $pluralModelLabel` The plural label.
-- `protected static bool $hasTitleCaseModelLabel` Whether the navigation and breadcrumbs title case the label. True by default.
+- `protected static bool $hasTitleCaseModelLabel` Whether the navigation, breadcrumbs, page titles and global search groups title case the label. True by default.
 - `protected static ?string $recordTitleAttribute` The attribute that names a record.
 - `protected static ?string $storeRequest` The form request class guarding the store route.
 - `protected static ?string $updateRequest` The form request class guarding the update route.

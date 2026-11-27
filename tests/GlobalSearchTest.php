@@ -361,9 +361,9 @@ it('groups results per resource under the plural model label', function () {
 
     $response->assertOk();
 
-    expect($response->json('groups.0.label'))->toBe('gs gadgets')
+    expect($response->json('groups.0.label'))->toBe('Gs Gadgets')
         ->and($response->json('groups.0.results.0.title'))->toBe('Nova Gadget')
-        ->and($response->json('groups.1.label'))->toBe('gs widgets')
+        ->and($response->json('groups.1.label'))->toBe('Gs Widgets')
         ->and($response->json('groups.1.results'))->toHaveCount(2);
 });
 
@@ -371,7 +371,7 @@ it('omits a resource that matched nothing rather than sending an empty group', f
     $response = $this->getJson(route(OrielSearch::ROUTE_NAME, ['search' => 'Quiet']));
 
     expect($response->json('groups'))->toHaveCount(1)
-        ->and($response->json('groups.0.label'))->toBe('gs widgets');
+        ->and($response->json('groups.0.label'))->toBe('Gs Widgets');
 });
 
 it('returns no groups for a blank term instead of every record', function () {
@@ -386,7 +386,7 @@ it('consults canGloballySearch on every request rather than caching the gate', f
     $response = $this->getJson(route(OrielSearch::ROUTE_NAME, ['search' => 'Nova']));
 
     expect($response->json('groups'))->toHaveCount(1)
-        ->and($response->json('groups.0.label'))->toBe('gs gadgets');
+        ->and($response->json('groups.0.label'))->toBe('Gs Gadgets');
 });
 
 it('refuses a search of more words than a table search accepts, and searches one at the limit', function () {

@@ -41,7 +41,7 @@ final class GlobalSearchController
             }
 
             $groups[] = [
-                'label' => $resource::getPluralModelLabel(),
+                'label' => $resource::getTitleCasePluralModelLabel(),
                 'results' => array_map(
                     static fn (GlobalSearchResult $result): array => $result->toArray(),
                     $results,

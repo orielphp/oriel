@@ -37,7 +37,7 @@ trait InteractsWithRecord
 
     /**
      * What the page calls its record: the resource's record title when it declares one, else the
-     * lowercase model label, kept where v5 falls back to the title-cased one.
+     * title case model label, as v5's.
      */
     public function getRecordTitle(): string
     {
@@ -45,7 +45,7 @@ trait InteractsWithRecord
 
         return $resource::hasRecordTitle()
             ? $resource::getRecordTitle($this->getRecord())
-            : $resource::getModelLabel();
+            : $resource::getTitleCaseModelLabel();
     }
 
     /**

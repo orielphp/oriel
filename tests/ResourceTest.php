@@ -298,7 +298,7 @@ it('serves the list page with the derived title, the auto record url, and the de
 it('serves the create page with a pre-configured form and evaluating closure defaults', function () {
     $page = resourcePage('/test-projects/create');
 
-    expect($page['props']['title'])->toBe('Create resource test project');
+    expect($page['props']['title'])->toBe('Create Resource Test Project');
 
     $form = resourceFindNode($page['props']['envelope']['schema'], 'form');
 
@@ -321,7 +321,7 @@ it('serves the edit page filled from the record, compound-aware', function () {
 
     $page = resourcePage("/test-projects/{$project->id}/edit");
 
-    expect($page['props']['title'])->toBe('Edit resource test project');
+    expect($page['props']['title'])->toBe('Edit Resource Test Project');
 
     $form = resourceFindNode($page['props']['envelope']['schema'], 'form');
 

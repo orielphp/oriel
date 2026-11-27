@@ -110,6 +110,28 @@ Four defaults diverged from v5 by earlier decision: a confirmation read "Are you
 
 **Tests.** Red first: core `PresetTriggerIconsTest` (11 failed before the change; outside a table and a group the positive control draws none), `ApiReviewRoundThreeResourcesTest` "gives the manager presets v5's trigger icons"; renderer `tests/action-trigger-chrome.test.ts` "draws the %s glyph a built in action's trigger sends" (5 failed).
 
+## Amendment 5 (2026-11-27): title case model labels
+
+**Decision by the maintainer (2026-11-27):** "Match Filament".
+
+**Where v5 does the work.** `panels/src/Resources/Resource/Concerns/HasLabels.php` `getTitleCaseModelLabel()` and `getTitleCasePluralModelLabel()` (`Str::ucwords`, the model label as written when `$hasTitleCaseModelLabel` is false). Read on `5.x` and v5.9.0 on 2026-11-27, every caller:
+
+| Where | v5 | Oriel before | Oriel now |
+|---|---|---|---|
+| Create page title (`CreateRecord::getTitle()`) | Create :label, title case model label | Create post | Create Post |
+| Edit and View titles and breadcrumb without a record title (`InteractsWithRecord::getRecordTitle()`) | title case model label | Edit post | Edit Post |
+| Global search group | `getPluralModelLabel()` drawn with CSS `capitalize` | posts | Posts (the server sends the title case plural) |
+| Navigation label, resource breadcrumb | title case plural | Posts (amendment of member 1) | unchanged |
+| List page title | title case plural | `Str::headline()` of the plural | unchanged |
+| Create, attach, associate modal headings; bulk headings on a manager | title case | title case (earlier amendments) | unchanged |
+| A table row's record heading without a record title | the table's model label, lower case | lower case | unchanged, as v5 |
+
+**BREAKING.** The create page reads "Create Post", an edit or view page of a resource without `$recordTitleAttribute` reads "Edit Post", and a global search group "Posts". `protected static bool $hasTitleCaseModelLabel = false;` (or `titleCaseModelLabel(false)`) restores the label as written. No wire key changes and no fixture changed.
+
+**Divergences.** v5 capitalizes the global search group in CSS and sends the lower case plural; Oriel sends the title case plural, so the opt out reaches it too. A bare bulk preset on a resource's list table stays headed by its own label ("Delete selected"), since the table does not know its model (member 1's divergence).
+
+**Tests.** Red first: core `ResourceRecordTitleTest` "heads the create page and the untitled resource with the title case model label" and "labels a global search group with the title case plural model label" (both failed before the change); "keeps the lower case model label where a resource opts out" is the positive control.
+
 ## Part 3: the drawn row gate on the resource's routes and the prefill read
 
 **Where v5 does the work.** `mountAction()` refuses an action hidden or disabled for its record, whatever page mounts it. For bulk actions v5 has no per row visibility: its per record checks are `isRecordSelectable()` (`tables/src/Concerns/HasBulkActions.php`, applied to every selection) and the opt in `authorizeIndividualRecords()` (`actions/src/Concerns/CanBeAuthorized.php`).
