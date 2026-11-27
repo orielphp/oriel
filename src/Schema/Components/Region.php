@@ -96,6 +96,7 @@ final class Region extends Component
             },
             'height' => $widget->getPlaceholderHeight(),
             'lines' => $widget instanceof Stat ? ($widget->hasDescription() ? 3 : 2) : null,
+            'chart' => $widget instanceof Stat && $widget->hasChart() ? true : null,
         ], static fn (mixed $value): bool => $value !== null));
     }
 

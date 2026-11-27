@@ -108,6 +108,7 @@ it('draws each lazy widget\'s placeholder in the shape of the widget it stands f
         ['shape' => 'chart'],
         ['shape' => 'stat', 'lines' => 2],
         ['shape' => 'card', 'height' => '20rem'],
+        ['shape' => 'stat', 'lines' => 2, 'chart' => true],
     ]);
 });
 
@@ -131,6 +132,7 @@ class LazyWidgetShapesPage extends Page
             Chart::make('Orders per month')->labels(['Jan'])->dataset('Orders', [3]),
             Stat::make('Broken', fn (): string => throw new RuntimeException('Down')),
             Table::make('recent')->columns([TextColumn::make('number')])->records([])->placeholderHeight('20rem'),
+            Stat::make('Trend', 5)->chart([1, 2, 3]),
         ];
     }
 

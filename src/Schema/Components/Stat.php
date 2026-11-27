@@ -115,6 +115,12 @@ final class Stat extends Component
         return $this->description !== null;
     }
 
+    /** @internal Whether a sparkline is declared, read without resolving it. */
+    public function hasChart(): bool
+    {
+        return $this->chart !== null;
+    }
+
     /**
      * Drawn by Chart.js with an `aria-hidden` canvas, as in v5, since the label and value carry the
      * information. An empty list is refused.
