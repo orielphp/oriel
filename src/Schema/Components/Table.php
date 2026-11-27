@@ -161,6 +161,8 @@ final class Table extends Component implements DefersLoading
 
     private string $id = '';
 
+    private bool $loadsWhenVisible = false;
+
     /** Required; optional only for the base make() signature. */
     #[\Override]
     public static function make(?string $id = null): static
@@ -188,10 +190,21 @@ final class Table extends Component implements DefersLoading
         return $this->id;
     }
 
-    /** Loads on mount, never on viewport entry, as v5's wire:init does. */
+    /**
+     * v5's deferLoading() fetches the records once the table mounts (wire:init); `whenVisible`
+     * waits for the table to scroll into view, as v5's lazy relation manager does.
+     */
+    public function deferLoading(bool|Closure $condition = true, bool $whenVisible = false): static
+    {
+        $this->isLoadingDeferred = $condition;
+        $this->loadsWhenVisible = $whenVisible;
+
+        return $this;
+    }
+
     protected function deferredLoadingTrigger(): DeferTrigger
     {
-        return DeferTrigger::Load;
+        return $this->loadsWhenVisible ? DeferTrigger::Visible : DeferTrigger::Load;
     }
 
     /**

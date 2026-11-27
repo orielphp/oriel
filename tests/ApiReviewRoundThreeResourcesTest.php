@@ -264,6 +264,9 @@ class R3aTaskResource extends Resource
 
 class R3aTasksManager extends RelationManager
 {
+    // Drawn with the page, so the first response's rows can be read.
+    protected static ?bool $isLazyLoaded = false;
+
     protected static string $relationship = 'tasks';
 
     protected static ?string $recordTitleAttribute = 'name';
@@ -301,6 +304,9 @@ class R3aOptOutTasksManager extends R3aTasksManager
 
 class R3aChoresManager extends RelationManager
 {
+    // Drawn with the page, so the first response's rows can be read.
+    protected static ?bool $isLazyLoaded = false;
+
     protected static string $relationship = 'chores';
 
     protected static ?string $storeRequest = R3aRequest::class;
@@ -320,6 +326,9 @@ class R3aChoresManager extends RelationManager
 
 class R3aTagsManager extends RelationManager
 {
+    // Drawn with the page, so the first response's rows can be read.
+    protected static ?bool $isLazyLoaded = false;
+
     protected static string $relationship = 'tags';
 
     protected static ?string $recordTitleAttribute = 'name';

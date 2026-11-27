@@ -55,6 +55,11 @@ class LzTasksRelationManager extends RelationManager
 
 class LzEagerTasksRelationManager extends LzTasksRelationManager
 {
+    protected static ?bool $isLazyLoaded = false;
+}
+
+class LzDefaultTasksRelationManager extends LzTasksRelationManager
+{
     protected static ?bool $isLazyLoaded = null;
 }
 
@@ -96,15 +101,21 @@ it('paints a lazy loaded manager\'s table without its rows and fills them on the
 
     $followUp = Request::create('/', 'GET', server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_PARTIAL_DATA' => 'envelope', 'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'OrielPage', 'HTTP_X_ORIEL_LOADED' => 'tasks']);
 
-    expect($first['withheld'])->toBe('load')
+    // Fetched when the table scrolls into view, as v5's lazy manager is (ADR-0163).
+    expect($first['withheld'])->toBe('visible')
         ->and($first)->not->toHaveKey('rows')
         ->and(array_column(lzTable(LzTasksRelationManager::class, $followUp)['rows'], 'title'))->toBe(['Ours'])
         ->and(LzTasksRelationManager::isLazyLoaded())->toBeTrue();
 });
 
-it('paints an eager manager\'s rows at once, Oriel\'s default', function (): void {
+it('paints a manager that sets $isLazyLoaded = false with its rows at once', function (): void {
     expect(array_column(lzTable(LzEagerTasksRelationManager::class, inertiaRequest('/'))['rows'], 'title'))->toBe(['Ours'])
         ->and(LzEagerTasksRelationManager::isLazyLoaded())->toBeFalse();
+});
+
+it('lazy loads a manager that says nothing, v5\'s default (ADR-0163)', function (): void {
+    expect(lzTable(LzDefaultTasksRelationManager::class, inertiaRequest('/'))['withheld'])->toBe('visible')
+        ->and(LzDefaultTasksRelationManager::isLazyLoaded())->toBeTrue();
 });
 
 class LzClosureTasksRelationManager extends LzTasksRelationManager

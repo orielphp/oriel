@@ -85,6 +85,20 @@ Table::make('orders')
     ->deferLoading(fn (): bool => request()->boolean('full_history'))
 ```
 
+## Waiting until the table is visible
+
+By default the rows are asked for as soon as the page has painted. `deferLoading(whenVisible: true)` waits until the table scrolls into view, which suits a table far down a long page. Leaving the viewport and returning retries a request that failed. A [relation manager](/resources/relation-managers) loads its table this way unless it opts out.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('orders')
+    ->columns([TextColumn::make('reference')])
+    ->query(fn () => Order::query())
+    ->deferLoading(whenVisible: true)
+```
+
 ## Deferring a table fed by a closure
 
 A table fed by a [closure](/tables/custom-data) defers too. The first response carries no rows, and your closure runs on the follow up request, so a slow API call no longer holds up the page.
@@ -108,6 +122,6 @@ Deferring a container rather than a table works through each container's own `de
 
 ### Deferral
 
-- `deferLoading(Closure|bool $condition = true)` Withholds the table's rows from the first response and fetches them on a second request. A closure decides per request.
+- `deferLoading(Closure|bool $condition = true, bool $whenVisible = false)` Withholds the table's rows from the first response and fetches them on a second request. A closure decides per request. `whenVisible: true` waits for the table to scroll into view before asking, as a relation manager does by default.
 - `queryStringIdentifier(string|Closure|null $identifier)` Namespaces the table's query string. A table in a region sets it to the region's name.
 - `pollingInterval(Closure|string|null $interval)` Refreshes the table on a timer, which starts once a deferred table's rows arrive.

@@ -87,8 +87,8 @@ abstract class RelationManager
 
     /**
      * v5's lazy loaded manager (`CanBeLazyLoaded`): the table paints without its rows and fetches
-     * them on a follow-up, through the table's deferLoading(). Null is Oriel's default, eager, where
-     * v5's is lazy (ADR-0162).
+     * them when it scrolls into view, through the table's deferLoading(whenVisible: true). Null is
+     * v5's default, lazy (ADR-0163); false draws the rows with the page.
      */
     protected static ?bool $isLazyLoaded = null;
 
@@ -646,7 +646,7 @@ abstract class RelationManager
 
         // A table() that declared its own deferral keeps it, a closure answering false included; a bare deferLoading(false) reads as no declaration, so lazy loading wins there.
         if (static::isLazyLoaded() && ! $table->declaresLoadingDeferral()) {
-            $table->deferLoading();
+            $table->deferLoading(whenVisible: true);
         }
 
         $resource = static::routedResource();
@@ -1586,7 +1586,7 @@ abstract class RelationManager
 
     public static function isLazyLoaded(): bool
     {
-        return static::$isLazyLoaded ?? false;
+        return static::$isLazyLoaded ?? true;
     }
 
     public static function isReadOnly(): bool

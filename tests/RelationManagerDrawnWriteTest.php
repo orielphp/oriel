@@ -76,6 +76,9 @@ class DwProjectResource extends Resource
 
 class DwTasksRelationManager extends RelationManager
 {
+    // Drawn with the page, so the first response's rows can be read.
+    protected static ?bool $isLazyLoaded = false;
+
     protected static string $relationship = 'tasks';
 
     protected static ?string $storeRequest = DwRequest::class;
