@@ -132,3 +132,34 @@ it('refuses a restore and a force delete for a record whose action is drawn hidd
     expect(RdwNote::withTrashed()->find(3)?->trashed())->toBeTrue()
         ->and(RdwNote::find(4))->not->toBeNull();
 });
+
+class RdwConcreteNoteResource extends RdwNoteResource
+{
+    protected static ?string $slug = 'rdw-concrete-notes';
+
+    public static function getPages(): array
+    {
+        return ['index' => RdwListNotes::class, 'edit' => RdwConcreteEditNote::class];
+    }
+}
+
+class RdwConcreteEditNote extends EditRecord
+{
+    // The header's delete names its record's own url, as a record page builds it from getRecord().
+    protected function getHeaderActions(): array
+    {
+        $record = $this->getRecord();
+
+        return [RdwConcreteNoteResource::deleteAction()->action(RdwConcreteNoteResource::routeUrl('destroy', ['record' => $record]))->hidden($record->getAttribute('title') === 'Locked')];
+    }
+}
+
+it('allows a destroy the record header draws at the record\'s own url though the list row draws it disabled', function (): void {
+    RdwConcreteNoteResource::routes();
+
+    $this->delete('/rdw-concrete-notes/5')->assertForbidden();
+    $this->delete('/rdw-concrete-notes/2')->assertRedirect();
+
+    expect(RdwNote::withTrashed()->find(2)?->trashed())->toBeTrue()
+        ->and(RdwNote::find(5))->not->toBeNull();
+});

@@ -216,7 +216,7 @@ class EditRecord extends Page
             }
         }
 
-        abort_if($resource::getTable()->refusesRowWrite($resource::rowRouteUrl($route), $request->method(), $record, $headerActions), 403);
+        abort_if($resource::getTable()->refusesRowWrite([$resource::rowRouteUrl($route), $resource::routeUrl($route, ['record' => $record])], $request->method(), $record, $headerActions), 403);
     }
 
     #[\Override]

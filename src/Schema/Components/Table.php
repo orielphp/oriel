@@ -2475,11 +2475,14 @@ final class Table extends Component implements DefersLoading
      * `$alsoDrawn` are actions drawn elsewhere for the record, a record page's header actions: the
      * write passes when any action targeting it, in either set, draws visible and enabled.
      *
+     * `$url` may list several spellings of the route, a row's template and a record page's own url.
+     *
+     * @param  string|list<string>  $url
      * @param  array<Component>  $alsoDrawn
      */
-    public function refusesRowWrite(string $url, string $method, mixed $record, array $alsoDrawn = []): bool
+    public function refusesRowWrite(string|array $url, string $method, mixed $record, array $alsoDrawn = []): bool
     {
-        return $this->refusesRow(static fn (Action $action): bool => $action->propValue('action') === $url && ($action->propValue('method') ?? 'post') === strtolower($method), $record, $alsoDrawn);
+        return $this->refusesRow(static fn (Action $action): bool => in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method), $record, $alsoDrawn);
     }
 
     /** The prefill read's twin: refused when every action prefilling from this path draws hidden or disabled for the row. */
