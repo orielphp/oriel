@@ -4,17 +4,26 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Session\CacheBasedSessionHandler;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
+use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
+use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Support\DeferredRegion;
 
 /**
  * A read that runs beside a write (a lazy region's follow-up beside a page submit) must not write
@@ -32,24 +41,25 @@ class SrrPage extends Page
 {
     protected function content(): array
     {
-        return [Region::make('lazy')->deferred()];
+        return [Region::make('lazy')];
     }
 
     protected function regions(): array
     {
-        return ['lazy' => function (): array {
+        return ['lazy' => DeferredRegion::make(function (): array {
             if (SrrStore::$duringRead !== null) {
                 (SrrStore::$duringRead)();
             }
 
             return [Text::make('Loaded')];
-        }];
+        })];
     }
 }
 
 beforeEach(function (): void {
     SrrStore::$duringRead = null;
     Route::middleware('web')->group(fn () => Page::route('srr', SrrPage::class));
+    Route::middleware(['web', SkipUnchangedSessionWrite::class])->get('srr-json', fn () => response()->json(['status' => session(Notification::FLASH_KEY)]));
 });
 
 /**
@@ -105,7 +115,7 @@ it('leaves a write that lands during a follow-up read in the store', function (s
         ->and(srrStored($id)['_flash']['old'])->toBe(['errors']);
 })->with(['file', 'array']);
 
-it('still writes a read that changed the session, and a read that found something flashed', function (): void {
+it('still writes a background read that changed the session, keeping what was flashed pending', function (): void {
     config()->set('session.driver', 'file');
     $id = srrEstablishedSession();
 
@@ -114,15 +124,146 @@ it('still writes a read that changed the session, and a read that found somethin
     srrRead($id);
     expect(srrStored($id))->toHaveKey('seen');
 
-    // A flash present when the read starts is aged by it, as every Laravel request does.
     $session = app('session')->driver();
+    $session->setId($id);
+    $session->start();
     $session->flash('status', 'Saved');
     $session->save();
-    SrrStore::$duringRead = null;
     srrRead($id);
-    srrRead($id);
-    expect(srrStored($id))->not->toHaveKey('status');
+
+    expect(srrStored($id))->toHaveKey('status')
+        ->and(srrStored($id)['_flash']['old'])->toBe(['status']);
 });
+
+/**
+ * Flashes what a failed submit or a non navigating write leaves for the visit after it, and saves
+ * it the way the write's own request ends: aged once, pending for the next request.
+ */
+function srrFlashPending(string $id): void
+{
+    $session = app('session')->driver();
+    $session->setId($id);
+    $session->start();
+    $session->flash('errors', (new ViewErrorBag)->put('default', new MessageBag(['title' => ['The title field is required.']])));
+    $session->flash(Notification::FLASH_KEY, [['title' => 'Saved']]);
+    $session->save();
+}
+
+/** @return array<string, string> */
+function srrPartialHeaders(string $only): array
+{
+    return [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => Inertia::getVersion(),
+        'X-Requested-With' => 'XMLHttpRequest',
+        'X-Inertia-Partial-Data' => $only,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ];
+}
+
+dataset('background reads', [
+    'a deferred region Inertia loads' => fn (string $id): TestResponse => test()->withCookie(config('session.cookie'), $id)->get('/srr', srrPartialHeaders(Page::REGIONS_PROP.'.lazy')),
+    'a scope reload the renderer marks' => fn (string $id): TestResponse => test()->withCookie(config('session.cookie'), $id)->get('/srr', [...srrPartialHeaders('envelope'), SkipUnchangedSessionWrite::BACKGROUND_HEADER => '1']),
+    'a JSON read' => fn (string $id): TestResponse => test()->withCookie(config('session.cookie'), $id)->get('/srr-json', ['X-Requested-With' => 'XMLHttpRequest']),
+]);
+
+it('neither delivers nor ages a flash pending when a background read loads', function (Closure $read): void {
+    config()->set('session.driver', 'file');
+    $id = srrEstablishedSession();
+    srrFlashPending($id);
+
+    $answer = $read($id)->assertOk();
+
+    expect($answer->json('props.oriel.notifications') ?? [])->toBe([])
+        ->and($answer->json('status'))->toBeNull()
+        ->and(srrStored($id))->toHaveKeys(['errors', Notification::FLASH_KEY]);
+
+    // Positive control: the visit the write redirects to delivers it, and ages it as Laravel does.
+    $visit = test()->withCookie(config('session.cookie'), $id)->get('/srr', srrPartialHeaders('envelope'))->assertOk();
+
+    expect($visit->json('props.oriel.notifications'))->toBe([['title' => 'Saved']])
+        ->and(srrStored($id))->not->toHaveKeys(['errors', Notification::FLASH_KEY]);
+})->with('background reads');
+
+it('never writes back a background read that ends after the visit that delivered the flash', function (): void {
+    config()->set('session.driver', 'file');
+    $id = srrEstablishedSession();
+    srrFlashPending($id);
+
+    // The redirected visit lands while the read runs: it delivers the errors and saves without them.
+    SrrStore::$duringRead = function () use ($id): void {
+        $handler = app('session')->driver()->getHandler();
+        $visited = unserialize($handler->read($id));
+        unset($visited['errors'], $visited[Notification::FLASH_KEY]);
+        $visited['_flash'] = ['old' => [], 'new' => []];
+        $visited['visited'] = true;
+        $handler->write($id, serialize($visited));
+    };
+
+    srrRead($id);
+
+    expect(srrStored($id))->toHaveKey('visited')
+        ->and(srrStored($id))->not->toHaveKey('errors');
+});
+
+it('saves a table state visit the reader made, so it extends the session', function (): void {
+    config()->set('session.driver', 'file');
+    $id = srrEstablishedSession();
+    $path = config('session.files').'/'.$id;
+    touch($path, time() - 3600);
+    clearstatcache();
+
+    test()->withCookie(config('session.cookie'), $id)->get('/srr', srrPartialHeaders('envelope'))->assertOk();
+    clearstatcache();
+
+    expect(filemtime($path))->toBeGreaterThan(time() - 60);
+});
+
+it('extends the stored session of a background read without rewriting it', function (string $driver): void {
+    config()->set('session.driver', $driver);
+
+    if ($driver === 'database') {
+        Schema::create('sessions', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity');
+        });
+    }
+
+    if ($driver === 'cache-array') {
+        Session::extend('cache-array', fn (): CacheBasedSessionHandler => new CacheBasedSessionHandler(Cache::store('array'), (int) config('session.lifetime')));
+    }
+
+    $id = srrEstablishedSession();
+    $lifetime = (int) config('session.lifetime');
+    $stored = srrStored($id);
+
+    // Most of the lifetime passes, a background read lands, and most of it passes again.
+    if ($driver === 'file') {
+        touch(config('session.files').'/'.$id, time() - ($lifetime - 1) * 60);
+    } elseif ($driver === 'database') {
+        DB::table('sessions')->where('id', $id)->update(['last_activity' => time() - ($lifetime - 1) * 60]);
+    } else {
+        test()->travel($lifetime - 1)->minutes();
+    }
+
+    clearstatcache();
+    srrRead($id);
+    clearstatcache();
+
+    if ($driver === 'file') {
+        expect(filemtime(config('session.files').'/'.$id))->toBeGreaterThan(time() - 60);
+    } elseif ($driver === 'database') {
+        expect(DB::table('sessions')->where('id', $id)->value('last_activity'))->toBeGreaterThan(time() - 60);
+    } else {
+        test()->travel($lifetime - 1)->minutes();
+    }
+
+    expect(srrStored($id))->toBe($stored);
+})->with(['file', 'database', 'cache-array']);
 
 class SrrItem extends Model
 {
@@ -160,7 +301,7 @@ class SrrItemResource extends Oriel\Oriel\Resources\Resource
     }
 }
 
-it('leaves a write that lands during a read on a resource page in the store', function (): void {
+it('leaves a write that lands during a scope reload on a resource page in the store', function (): void {
     Schema::create('srr_items', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
@@ -184,6 +325,7 @@ it('leaves a write that lands during a read on a resource page in the store', fu
         'X-Requested-With' => 'XMLHttpRequest',
         'X-Inertia-Partial-Data' => 'envelope',
         'X-Inertia-Partial-Component' => 'OrielPage',
+        SkipUnchangedSessionWrite::BACKGROUND_HEADER => '1',
     ])->assertOk();
 
     expect(srrStored($id))->toHaveKey('errors');

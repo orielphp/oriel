@@ -334,6 +334,10 @@ abstract class Page
             ));
         }
 
+        if ($this->asksOnlyForDeferredRegions()) {
+            SkipUnchangedSessionWrite::holdFlash($request);
+        }
+
         return Inertia::render($component, [
             // A closure, not a built envelope: Inertia filters before it resolves, so an `only:
             // ['regions.tasks']` visit never builds content(), with no form, fill or query. This
@@ -1924,6 +1928,24 @@ abstract class Page
             && $this->pageComponent !== null
             && $this->requestInstance->header(Header::PARTIAL_COMPONENT) === $this->pageComponent
             && in_array('envelope', explode(',', $only), true);
+    }
+
+    /**
+     * Whether this request is Inertia loading deferred regions of the painted page and nothing
+     * else, a background read the reader did not ask for. A table's state visit inside such a
+     * region asks for the same key and is taken for one too.
+     */
+    private function asksOnlyForDeferredRegions(): bool
+    {
+        $only = $this->requestInstance?->header(Header::PARTIAL_ONLY);
+
+        if (! is_string($only) || ! $this->requestInstance->isMethod('GET') || $this->requestInstance->header(Header::PARTIAL_COMPONENT) !== $this->pageComponent) {
+            return false;
+        }
+
+        $deferred = array_map(static fn (string $name): string => self::REGIONS_PROP.'.'.$name, array_keys($this->deferredRegionTriggers()));
+
+        return array_diff(explode(',', $only), $deferred) === [];
     }
 
     /** @return array<string, (callable(): array<Component>)|DeferredRegion> */

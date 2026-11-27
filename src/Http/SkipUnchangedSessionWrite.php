@@ -6,57 +6,123 @@ namespace Oriel\Oriel\Http;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Session\CacheBasedSessionHandler;
+use Illuminate\Session\DatabaseSessionHandler;
+use Illuminate\Session\FileSessionHandler;
 use Illuminate\Session\Store;
+use Illuminate\Support\Facades\DB;
+use Inertia\Support\Header;
 use SessionHandlerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Laravel saves the whole session when a request ends, so a read that loaded it before a
- * concurrent write (a page submit flashing its validation errors) and ended after would write the
- * old copy back over it. A read on a page's routes that changed nothing, in a session that already
- * existed and held nothing flashed, has nothing to save, so its save is dropped (ADR-0163
- * amendment). A request that changed the session, or found a flash it must age, saves as before.
+ * Keeps a background read neutral to the session (ADR-0163 amendment 3). Laravel saves the whole
+ * session when a request ends and ages its flash on that save, so a read nobody asked for (a
+ * deferred region, a lazy widget, a scope reload, a poll, a JSON read) loading beside a write
+ * either wrote its old copy back over the write or aged the write's flash before the page visit
+ * that shows it arrived. A background read is held off the flash for its whole run: nothing
+ * flashed is in its answer, and the flash stays pending for the next visit. If it changed nothing
+ * its save is dropped and the stored session's lifetime extended without rewriting it; if it
+ * wrote, it saves with the held flash put back. Every other request saves as Laravel's does.
  */
 final class SkipUnchangedSessionWrite
 {
+    /** Sent by the renderer on the reads it starts on its own: scope reloads, polls, region refreshes. */
+    public const string BACKGROUND_HEADER = 'X-Oriel-Background';
+
+    private const string GUARDED = 'oriel.session_guarded';
+
+    private const string HELD = 'oriel.session_held';
+
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->hasSession() || ! self::storesNoUrl($request)) {
+        if (! $request->hasSession()) {
             return $next($request);
         }
 
-        $session = $request->session();
-        $loaded = $session->all();
-        $response = $next($request);
+        $request->attributes->set(self::GUARDED, true);
 
-        if ($session instanceof Store
-            && $session->all() === $loaded
+        if ($request->isMethod('GET') && $request->ajax() && (! $request->hasHeader(Header::INERTIA) || $request->hasHeader(self::BACKGROUND_HEADER))) {
+            self::holdFlash($request);
+        }
+
+        $response = $next($request);
+        /** @var array{keys: list<string>, values: array<string, mixed>, loaded: array<string, mixed>}|null $held */
+        $held = $request->attributes->get(self::HELD);
+        $session = $request->session();
+
+        if ($held === null || ! $session instanceof Store) {
+            return $response;
+        }
+
+        if ($session->all() === $held['loaded']
             && $request->cookies->get($session->getName()) === $session->getId()
-            && array_diff(array_keys($loaded), ['_token', '_flash']) !== []
-            && $session->get('_flash.old', []) === []
-            && $session->get('_flash.new', []) === []) {
-            $session->setHandler(self::skippingNextWrite($session, $session->getHandler()));
+            && array_diff(array_keys($held['loaded']), ['_token', '_flash']) !== []) {
+            $session->setHandler(self::touchingNextWrite($session, $session->getHandler()));
+        } else {
+            self::restoreFlash($session, $held);
         }
 
         return $response;
     }
 
     /**
-     * StartSession stores the URL of a full GET visit after this middleware returns, a write this
-     * comparison cannot see, so only requests it never stores one for qualify: a partial reload,
-     * a non-Inertia XHR and a POST.
+     * Takes the flash out of a background read's session until it ends. `Page` calls it for an
+     * Inertia partial asking only for deferred regions, which only Inertia's own loaders send. A
+     * route without this middleware keeps its flash, since nothing would put it back.
      */
-    private static function storesNoUrl(Request $request): bool
+    public static function holdFlash(Request $request): void
     {
-        if (! $request->isMethod('GET')) {
-            return true;
+        if ($request->attributes->get(self::GUARDED) !== true || $request->attributes->has(self::HELD) || ! ($session = $request->session()) instanceof Store) {
+            return;
         }
 
-        return $request->ajax() && ($request->hasHeader('X-Inertia-Partial-Component') || ! $request->hasHeader('X-Inertia'));
+        $keys = self::flashedKeys($session, 'old', 'new');
+        $values = [];
+
+        foreach ($keys as $key) {
+            if ($session->has($key)) {
+                $values[$key] = $session->get($key);
+            }
+        }
+
+        $session->forget($keys);
+        $session->put('_flash', ['old' => [], 'new' => []]);
+        $request->attributes->set(self::HELD, ['keys' => $keys, 'values' => $values, 'loaded' => $session->all()]);
     }
 
-    /** Drops the one save at the end of this request and puts the real handler back. */
-    private static function skippingNextWrite(Store $session, SessionHandlerInterface $handler): SessionHandlerInterface
+    /**
+     * The read wrote, so it saves; the held flash goes back as new, so the save's ageing leaves it
+     * pending for the next visit as the read found it.
+     *
+     * @param  array{keys: list<string>, values: array<string, mixed>}  $held
+     */
+    private static function restoreFlash(Store $session, array $held): void
+    {
+        foreach ($held['values'] as $key => $value) {
+            if (! $session->has($key)) {
+                $session->put($key, $value);
+            }
+        }
+
+        $session->put('_flash.new', array_values(array_unique([...$held['keys'], ...self::flashedKeys($session, 'new')])));
+    }
+
+    /** @return list<string> */
+    private static function flashedKeys(Store $session, string ...$ages): array
+    {
+        $keys = [];
+
+        foreach ($ages as $age) {
+            $listed = $session->get('_flash.'.$age, []);
+            $keys = [...$keys, ...array_filter(is_array($listed) ? $listed : [], is_string(...))];
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /** Swaps the one save at the end of this request for a touch of the stored session, then puts the real handler back. */
+    private static function touchingNextWrite(Store $session, SessionHandlerInterface $handler): SessionHandlerInterface
     {
         return new readonly class($session, $handler) implements SessionHandlerInterface
         {
@@ -66,6 +132,19 @@ final class SkipUnchangedSessionWrite
             public function write(string $id, string $data): bool
             {
                 $this->session->setHandler($this->handler);
+                $path = config()->string('session.files').'/'.$id;
+                $connection = config('session.connection');
+
+                // Each extends the lifetime its driver checks on read without touching the payload.
+                // The cookie driver cannot (its payload is the cookie), nor a cache below Laravel 13.
+                match (true) {
+                    $this->handler instanceof FileSessionHandler => is_file($path) && touch($path),
+                    $this->handler instanceof DatabaseSessionHandler => DB::connection(is_string($connection) ? $connection : null)
+                        ->table(config()->string('session.table'))->where('id', $id)->update(['last_activity' => time()]),
+                    // Cache::touch() arrived in Laravel 13; the floor is 12.
+                    $this->handler instanceof CacheBasedSessionHandler && method_exists($this->handler->getCache(), 'touch') => $this->handler->getCache()->touch($id, config()->integer('session.lifetime') * 60), // @phpstan-ignore function.alreadyNarrowedType
+                    default => null,
+                };
 
                 return true;
             }
