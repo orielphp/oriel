@@ -2268,7 +2268,7 @@ function fixtureBuilders(): array
         ),
 
         // A lazy band of stats draws one skeleton per stat on the band's own columns, so its
-        // placeholder holds the band's box at every breakpoint (ADR-0163 amendment 5).
+        // placeholder holds the band's box at every breakpoint (ADR-0163 amendment 8).
         'pages/page-with-lazy-widget-band.json' => fn (): Envelope => Envelope::make(
             Grid::make(2)->schema([
                 Region::make('widgets-header-0')->columnSpanFull()->placeholderFor(Grid::make(['md' => 2, 'xl' => 4])->columnSpanFull()->schema([
