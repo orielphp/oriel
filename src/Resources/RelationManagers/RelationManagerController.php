@@ -155,6 +155,8 @@ final class RelationManagerController
         $record = $manager::resolveRecord($parent, $this->childKey($request));
 
         abort_unless($manager::canView($parent, $record), 404);
+        // The modal prefilling from this read is drawn hidden or disabled for the row (ADR-0163).
+        abort_if($manager::getDeclaredTable($parent)->refusesRowPrefill($request->decodedPath(), $this->childKey($request), $record), 403);
 
         $data = [...$record->attributesToArray(), ...$manager::relationshipForm(Operation::Edit, $parent)->model($record::class)->relationshipState($record)];
 

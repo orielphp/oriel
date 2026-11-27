@@ -135,6 +135,11 @@ it('refuses an update for a row whose edit action is drawn disabled, and saves a
     expect(DwTask::pluck('title', 'id')->only([1, 2])->all())->toBe([1 => 'Renamed', 2 => 'Locked']);
 });
 
+it('refuses the prefill read for a row whose edit action is drawn disabled, and answers an enabled one (ADR-0163)', function (): void {
+    $this->getJson('/dw-projects/1/tasks/2')->assertForbidden();
+    $this->getJson('/dw-projects/1/tasks/1')->assertOk()->assertJson(['title' => 'Open']);
+});
+
 it('refuses a delete for a row whose delete action is hidden for it, or whose group is', function (): void {
     $this->delete('/dw-projects/1/tasks/3')->assertForbidden();
     $this->delete('/dw-projects/1/tasks/4')->assertForbidden();

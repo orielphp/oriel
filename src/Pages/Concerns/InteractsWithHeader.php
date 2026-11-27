@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Pages\Concerns;
 
+use Illuminate\Http\Request;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
@@ -44,6 +45,21 @@ trait InteractsWithHeader
     protected function getHeaderActions(): array
     {
         return [];
+    }
+
+    /**
+     * The header actions this request's page draws, for a write route that also serves them to ask
+     * whether one draws for the record (ADR-0163).
+     *
+     * @internal
+     *
+     * @return array<Action|ActionGroup>
+     */
+    public function headerActionsFor(Request $request): array
+    {
+        $this->bindRequest($request);
+
+        return $this->withPageRecord($this->getHeaderActions());
     }
 
     /**
@@ -108,7 +124,21 @@ trait InteractsWithHeader
             Text::make($subheading)->color('gray')->size('lg'),
         ]);
 
-        // As in v5, a record page hands its actions the page's record.
+        $actions = self::visibleOnly($this->withPageRecord($actions));
+
+        // The actions stay one row below `sm`, and grow(false) keeps them at their own width
+        // beside the title from it.
+        return $actions === [] ? $title : Flex::make([$title, Flex::make($actions)->grow(false)])->from('sm');
+    }
+
+    /**
+     * As in v5, a record page hands its actions the page's record.
+     *
+     * @param  array<Action|ActionGroup>  $actions
+     * @return array<Action|ActionGroup>
+     */
+    private function withPageRecord(array $actions): array
+    {
         if (method_exists($this, 'getRecord')) {
             $record = $this->getRecord();
 
@@ -117,11 +147,7 @@ trait InteractsWithHeader
             }
         }
 
-        $actions = self::visibleOnly($actions);
-
-        // The actions stay one row below `sm`, and grow(false) keeps them at their own width
-        // beside the title from it.
-        return $actions === [] ? $title : Flex::make([$title, Flex::make($actions)->grow(false)])->from('sm');
+        return $actions;
     }
 
     /**

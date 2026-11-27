@@ -2471,21 +2471,42 @@ final class Table extends Component implements DefersLoading
      * Whether the row actions that send to this url with this method all refuse the record: hidden
      * or disabled for it, or inside a group hidden for it, as v5's mountAction() refuses them. A
      * url no row action sends to answers false, leaving its route to the policy (ADR-0162).
+     *
+     * `$alsoDrawn` are actions drawn elsewhere for the record, a record page's header actions: the
+     * write passes when any action targeting it, in either set, draws visible and enabled.
+     *
+     * @param  array<Component>  $alsoDrawn
      */
-    public function refusesRowWrite(string $url, string $method, mixed $record): bool
+    public function refusesRowWrite(string $url, string $method, mixed $record, array $alsoDrawn = []): bool
+    {
+        return $this->refusesRow(static fn (Action $action): bool => $action->propValue('action') === $url && ($action->propValue('method') ?? 'post') === strtolower($method), $record, $alsoDrawn);
+    }
+
+    /** The prefill read's twin: refused when every action prefilling from this path draws hidden or disabled for the row. */
+    public function refusesRowPrefill(string $path, string $key, mixed $record): bool
+    {
+        return $this->refusesRow(static fn (Action $action): bool => $action->prefillsFrom($path, $key), $record);
+    }
+
+    /**
+     * @param  Closure(Action): bool  $targets
+     * @param  array<Component>  $alsoDrawn
+     */
+    private function refusesRow(Closure $targets, mixed $record, array $alsoDrawn = []): bool
     {
         $allowed = [];
-        $walk = static function (array $actions, bool $drawn) use (&$walk, &$allowed, $url, $method, $record): void {
+        $walk = static function (array $actions, bool $drawn) use (&$walk, &$allowed, $targets, $record): void {
             foreach ($actions as $action) {
                 if ($action instanceof ActionGroup) {
                     $walk($action->componentChildren(), $drawn && $action->isVisible() && $action->isVisibleForRecord($record));
-                } elseif ($action instanceof Action && $action->propValue('action') === $url && ($action->propValue('method') ?? 'post') === strtolower($method)) {
+                } elseif ($action instanceof Action && $targets($action)) {
                     $allowed[] = $drawn && $action->isVisible() && $action->isVisibleForRecord($record) && ! $action->isDisabledForRecord($record);
                 }
             }
         };
 
         $walk($this->recordActions, true);
+        $walk($alsoDrawn, true);
 
         return $allowed !== [] && ! in_array(true, $allowed, true);
     }

@@ -121,6 +121,7 @@ class EditRecord extends Page
         $record = $this->resolveRouteRecord($resource, $request);
 
         $resource::authorizeWrite('delete', $record);
+        $this->refuseUndrawn($resource, $record, 'destroy', $request);
 
         $record->delete();
 
@@ -156,6 +157,7 @@ class EditRecord extends Page
         abort_unless(SoftDeleteState::isTrashed($record), 404);
 
         $resource::authorizeWrite('restore', $record);
+        $this->refuseUndrawn($resource, $record, 'restore', $request);
 
         SoftDeleteState::restore($record);
 
@@ -183,6 +185,7 @@ class EditRecord extends Page
         abort_unless(SoftDeleteState::isTrashed($record), 404);
 
         $resource::authorizeWrite('forceDelete', $record);
+        $this->refuseUndrawn($resource, $record, 'forceDelete', $request);
 
         $record->forceDelete();
 
@@ -192,6 +195,28 @@ class EditRecord extends Page
             ->send();
 
         return redirect()->to($resource::getUrl('index'));
+    }
+
+    /**
+     * A forged write to a record whose action is drawn hidden or disabled for it is refused, as the
+     * manager routes are (ADR-0162): these routes serve the list table's row actions and the record
+     * pages' header actions, so the write passes when any action targeting it, in either, draws.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    private function refuseUndrawn(string $resource, Model $record, string $route, Request $request): void
+    {
+        $headerActions = [];
+
+        foreach (array_intersect_key($resource::getPages(), ['edit' => true, 'view' => true]) as $class) {
+            $page = app($class);
+
+            if ($page instanceof self || $page instanceof ViewRecord) {
+                array_push($headerActions, ...$page->headerActionsFor($request));
+            }
+        }
+
+        abort_if($resource::getTable()->refusesRowWrite($resource::rowRouteUrl($route), $request->method(), $record, $headerActions), 403);
     }
 
     #[\Override]

@@ -203,7 +203,7 @@ Write routes ask the related model's policy before they write, after the parent 
 
 The parent and the child resolve through the parent first, so a row outside the relation never reaches the policy. `update` and `destroy` answer 404 for it, and `detach` and `dissociate` redirect without changing anything.
 
-A row route also honours what the row draws. When the manager's table has a row action that sends to the route, an update, delete, detach, dissociate, restore or force delete is refused with a 403 for a row on which every such action is hidden or disabled, by its own `hidden()`, `visible()` or `disabled()` closure or by a group hidden for the row. A route no row action sends to is left to the policy.
+A row route also honours what the row draws. When the manager's table has a row action that sends to the route, an update, delete, detach, dissociate, restore or force delete is refused with a 403 for a row on which every such action is hidden or disabled, by its own `hidden()`, `visible()` or `disabled()` closure or by a group hidden for the row. The prefill read an edit modal fetches its row from is refused the same way when every row action prefilling from it is hidden or disabled for the row. A route no row action sends to is left to the policy.
 
 A bulk route asks its `Any` ability once and never asks about each selected record. To refuse one record inside a bulk delete, scope the manager's table so the record is not selectable.
 
