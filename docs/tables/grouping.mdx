@@ -130,6 +130,8 @@ Table::make('projects')
 ```
 
 
+A column cast to an enum that implements `HasLabel` titles each group with the case's label, while the group key stays the stored value, as in Filament.
+
 `getTitleFromRecordUsing()` replaces the value part of the title. It receives the record and the group key. It suits a value that reads badly as stored, such as a boolean.
 
 ```php

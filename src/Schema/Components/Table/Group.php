@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayLabel;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Support\DateDisplayFormat;
+use Oriel\Oriel\Support\Contracts\HasLabel;
 
 /**
  * One way a table may be grouped. Titles can come from closures, which cannot travel, so the
@@ -219,7 +220,14 @@ final class Group
     {
         $title = $this->getTitleFromRecordUsing !== null
             ? $this->evaluate($this->getTitleFromRecordUsing, ['record' => $record, 'key' => $key])
-            : $this->defaultTitle($key);
+            : Arr::get($record, $this->getColumn());
+
+        // An enum case titles its group with its label, as v5's resolveTitle() does.
+        $title = match (true) {
+            $title instanceof HasLabel => $title->getLabel(),
+            $this->getTitleFromRecordUsing === null => $this->defaultTitle($key),
+            default => $title,
+        };
 
         $title = is_scalar($title) ? (string) $title : '';
 

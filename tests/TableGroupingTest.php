@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Columns\Layout\Stack;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
+use Oriel\Oriel\Support\Contracts\HasLabel;
 
 /**
  * Record grouping. A real model on in-memory sqlite wherever the claim is about SQL, because the
@@ -656,4 +657,41 @@ describe('Group::date() (ADR-0094)', function (): void {
 
         expect(array_column($props['groups'], 'key'))->toBe(['active', 'archived']);
     });
+});
+
+enum GroupedRowStatus: string implements HasLabel
+{
+    case Active = 'active';
+    case Archived = 'archived';
+
+    public function getLabel(): string
+    {
+        return $this === self::Active ? 'In stock' : 'Retired';
+    }
+}
+
+class EnumGroupedRow extends GroupedRow
+{
+    protected $casts = ['status' => GroupedRowStatus::class];
+}
+
+it('titles a group over an enum cast with the case label, keyed by the stored value, as v5 does', function () {
+    $props = groupedProps(
+        Table::make('rows')->query(EnumGroupedRow::query())->columns([TextColumn::make('status')])
+            ->groups([Group::make('status'), Group::make('by-closure')->column('status')->getTitleFromRecordUsing(fn (EnumGroupedRow $record): GroupedRowStatus => $record->status)])
+            ->defaultGroup('status'),
+    );
+
+    expect($props['groups'])->toBe([
+        ['key' => 'active', 'title' => 'Status: In stock', 'count' => 3],
+        ['key' => 'archived', 'title' => 'Status: Retired', 'count' => 2],
+    ]);
+
+    $byClosure = groupedProps(
+        Table::make('rows')->query(EnumGroupedRow::query())->columns([TextColumn::make('status')])
+            ->groups([Group::make('by-closure')->column('status')->titlePrefixedWithLabel(false)->getTitleFromRecordUsing(fn (EnumGroupedRow $record): GroupedRowStatus => $record->status)])
+            ->defaultGroup('by-closure'),
+    );
+
+    expect(array_column($byClosure['groups'], 'title'))->toBe(['In stock', 'Retired']);
 });
