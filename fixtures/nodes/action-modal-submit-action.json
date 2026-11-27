@@ -26,7 +26,8 @@
         {
             "type": "text-input",
             "props": {
-                "name": "title"
+                "name": "title",
+                "label": "Title"
             }
         }
     ]

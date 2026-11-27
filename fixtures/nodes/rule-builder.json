@@ -16,7 +16,8 @@
                                 "type": "text-input",
                                 "props": {
                                     "name": "text",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Text"
                                 }
                             }
                         ]
@@ -30,7 +31,8 @@
                                 "type": "text-input",
                                 "props": {
                                     "name": "text",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Text"
                                 }
                             }
                         ]
@@ -44,7 +46,8 @@
                                 "type": "text-input",
                                 "props": {
                                     "name": "text",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Text"
                                 }
                             }
                         ]
@@ -58,7 +61,8 @@
                                 "type": "text-input",
                                 "props": {
                                     "name": "text",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Text"
                                 }
                             }
                         ]
@@ -79,7 +83,8 @@
                                 "props": {
                                     "name": "number",
                                     "placeholder": "0",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Number"
                                 }
                             }
                         ]
@@ -94,7 +99,8 @@
                                 "props": {
                                     "name": "number",
                                     "placeholder": "0",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Number"
                                 }
                             }
                         ]
@@ -109,7 +115,8 @@
                                 "props": {
                                     "name": "number",
                                     "placeholder": "0",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Number"
                                 }
                             }
                         ]
@@ -135,7 +142,8 @@
                                 "props": {
                                     "name": "number",
                                     "placeholder": "0",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Number"
                                 }
                             },
                             {
@@ -164,7 +172,8 @@
                                             "label": "Min"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Aggregate"
                                 }
                             }
                         ]
@@ -179,7 +188,8 @@
                                 "props": {
                                     "name": "number",
                                     "placeholder": "0",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Number"
                                 }
                             },
                             {
@@ -208,7 +218,8 @@
                                             "label": "Min"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Aggregate"
                                 }
                             }
                         ]
@@ -223,7 +234,8 @@
                                 "props": {
                                     "name": "number",
                                     "placeholder": "0",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Number"
                                 }
                             },
                             {
@@ -252,7 +264,8 @@
                                             "label": "Min"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Aggregate"
                                 }
                             }
                         ]
@@ -283,7 +296,8 @@
                                 "type": "date-picker",
                                 "props": {
                                     "name": "date",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Date"
                                 }
                             }
                         ]
@@ -391,7 +405,8 @@
                                             "label": "Next decade"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Preset"
                                 }
                             }
                         ]
@@ -415,7 +430,8 @@
                                             "label": "Future"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Tense"
                                 }
                             },
                             {
@@ -423,7 +439,8 @@
                                 "props": {
                                     "name": "value",
                                     "placeholder": "1",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Value"
                                 }
                             },
                             {
@@ -452,7 +469,8 @@
                                             "label": "Years"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Unit"
                                 }
                             }
                         ]
@@ -466,7 +484,8 @@
                                 "type": "date-picker",
                                 "props": {
                                     "name": "date",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Date"
                                 }
                             }
                         ]
@@ -574,7 +593,8 @@
                                             "label": "Next decade"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Preset"
                                 }
                             }
                         ]
@@ -598,7 +618,8 @@
                                             "label": "Future"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Tense"
                                 }
                             },
                             {
@@ -606,7 +627,8 @@
                                 "props": {
                                     "name": "value",
                                     "placeholder": "1",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Value"
                                 }
                             },
                             {
@@ -635,7 +657,8 @@
                                             "label": "Years"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Unit"
                                 }
                             }
                         ]
@@ -649,7 +672,8 @@
                                 "type": "date-picker",
                                 "props": {
                                     "name": "date",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Date"
                                 }
                             }
                         ]
@@ -713,7 +737,8 @@
                                             "label": "December"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Month"
                                 }
                             }
                         ]
@@ -727,7 +752,8 @@
                                 "type": "text-input",
                                 "props": {
                                     "name": "year",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Year"
                                 }
                             }
                         ]
@@ -762,7 +788,8 @@
                                             "label": "Active"
                                         }
                                     ],
-                                    "required": true
+                                    "required": true,
+                                    "label": "Value"
                                 }
                             }
                         ]
@@ -783,7 +810,8 @@
                                 "props": {
                                     "name": "count",
                                     "placeholder": "1",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Count"
                                 }
                             }
                         ]
@@ -798,7 +826,8 @@
                                 "props": {
                                     "name": "count",
                                     "placeholder": "1",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Count"
                                 }
                             }
                         ]
@@ -813,7 +842,8 @@
                                 "props": {
                                     "name": "count",
                                     "placeholder": "1",
-                                    "required": true
+                                    "required": true,
+                                    "label": "Count"
                                 }
                             }
                         ]
@@ -845,6 +875,7 @@
             "maxRulesReached": "This query builder allows at most 10 rules.",
             "incompleteRules": ":count incomplete rules are not applied.",
             "incompleteRule": "Incomplete"
-        }
+        },
+        "label": "Rules"
     }
 }
