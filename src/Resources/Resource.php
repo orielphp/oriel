@@ -68,6 +68,9 @@ abstract class Resource
 
     protected static ?string $pluralModelLabel = null;
 
+    /** v5's opt out of the title case model label in the navigation, breadcrumbs and record crumbs. */
+    protected static bool $hasTitleCaseModelLabel = true;
+
     protected static ?string $recordTitleAttribute = null;
 
     /** @var class-string<FormRequest>|null */
@@ -606,7 +609,7 @@ abstract class Resource
     /** What v5 names the resource in its navigation and its breadcrumb: "Projects". */
     public static function getTitleCasePluralModelLabel(): string
     {
-        return self::titleCase(static::getPluralModelLabel());
+        return static::hasTitleCaseModelLabel() ? self::titleCase(static::getPluralModelLabel()) : static::getPluralModelLabel();
     }
 
     /** v5's rename of the resource crumb, on its own pages and its nested children's. */
@@ -620,11 +623,21 @@ abstract class Resource
     /** What v5 names an ancestor's record crumb when the ancestor has no record title. */
     public static function getTitleCaseModelLabel(): string
     {
-        return self::titleCase(static::getModelLabel());
+        return static::hasTitleCaseModelLabel() ? self::titleCase(static::getModelLabel()) : static::getModelLabel();
     }
 
-    // Str::ucwords() is not in Laravel 12.0, the floor; this is its body.
-    private static function titleCase(string $label): string
+    public static function titleCaseModelLabel(bool $condition = true): void
+    {
+        static::$hasTitleCaseModelLabel = $condition;
+    }
+
+    public static function hasTitleCaseModelLabel(): bool
+    {
+        return static::$hasTitleCaseModelLabel;
+    }
+
+    /** @internal Str::ucwords() is not in Laravel 12.0, the floor; this is its body. */
+    public static function titleCase(string $label): string
     {
         return (string) preg_replace_callback('/(^|\s)(\p{Ll})/u', static fn (array $match): string => $match[1].mb_strtoupper($match[2]), $label);
     }

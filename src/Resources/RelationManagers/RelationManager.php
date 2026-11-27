@@ -1664,10 +1664,10 @@ abstract class RelationManager
         };
     }
 
-    /** v5's bulk headings name the records in title case ("Delete selected Tasks"). */
+    /** v5's bulk headings name the records in title case ("Delete selected Tasks"), as its create, attach and associate headings name one. */
     private static function titleCasePluralModelLabel(): string
     {
-        return Str::ucwords(static::getPluralModelLabel());
+        return Resource::titleCase(static::getPluralModelLabel());
     }
 
     /** The declared title, else the relationship's headline. */
@@ -1767,7 +1767,7 @@ abstract class RelationManager
 
         $action = Action::make(static::chrome('resources.attach', ['label' => static::getModelLabel()]))
             ->action(static::getUrl($resource, 'attach', $parent))
-            ->modalHeading(static::chrome('resources.attach_title', ['label' => static::getModelLabel()]))
+            ->modalHeading(static::chrome('resources.attach_title', ['label' => Resource::titleCase(static::getModelLabel())]))
             ->modalSubmitActionLabel(static::chrome('resources.attach_submit'))
             ->schema([static::recordSelect($resource, $parent, $multiple), ...$pivotFields]);
 
@@ -1840,7 +1840,7 @@ abstract class RelationManager
 
         $action = Action::make(static::chrome('resources.associate', ['label' => static::getModelLabel()]))
             ->action(static::getUrl($resource, 'associate', $parent))
-            ->modalHeading(static::chrome('resources.associate_title', ['label' => static::getModelLabel()]))
+            ->modalHeading(static::chrome('resources.associate_title', ['label' => Resource::titleCase(static::getModelLabel())]))
             ->modalSubmitActionLabel(static::chrome('resources.associate_submit'))
             ->schema([static::recordSelect($resource, $parent, $multiple)]);
 
@@ -1893,7 +1893,7 @@ abstract class RelationManager
         $action = Action::make(static::chrome('resources.create', ['label' => static::getModelLabel()]))
             ->key('create')
             ->action(static::getUrl($resource, 'store', $parent))
-            ->modalHeading(static::chrome('resources.create_title', ['label' => static::getModelLabel()]))
+            ->modalHeading(static::chrome('resources.create_title', ['label' => Resource::titleCase(static::getModelLabel())]))
             ->modalSubmitActionLabel(static::chrome('resources.create_submit'))
             ->schema(self::modalSchema(Operation::Create, $parent, 'createAction()'));
 

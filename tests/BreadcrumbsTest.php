@@ -365,3 +365,15 @@ it('answers getBreadcrumb() under v5\'s names, falling back as v5 does', functio
         ->and(new BcCrumbPage()->getBreadcrumb())->toBe('Settings')
         ->and(new BcPlainPage()->getBreadcrumb())->toBeNull();
 });
+
+class BcLowerProjectResource extends BcProjectResource
+{
+    protected static bool $hasTitleCaseModelLabel = false;
+}
+
+it('keeps the model label as written under v5\'s hasTitleCaseModelLabel opt out', function (): void {
+    expect(BcLowerProjectResource::getBreadcrumb())->toBe('bc projects')
+        ->and(BcLowerProjectResource::getTitleCaseModelLabel())->toBe('bc project')
+        ->and(BcLowerProjectResource::hasTitleCaseModelLabel())->toBeFalse()
+        ->and(BcProjectResource::hasTitleCaseModelLabel())->toBeTrue();
+});

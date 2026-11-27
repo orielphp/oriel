@@ -160,8 +160,12 @@ it('lets the author table() override the declared heading, as v5 lets table() ov
 it('words the attach and associate actions by the model label', function (): void {
     $node = LbLabelledManager::associateAction(LbProjectResource::class, LbProject::find(1))->toNode();
 
-    expect(json_encode($node))->toContain('Associate work item')
-        ->and(json_encode(LbPlainManager::associateAction(LbProjectResource::class, LbProject::find(1))->toNode()))->toContain('Associate task');
+    expect(json_encode($node))->toContain('Associate Work Item')
+        ->and(json_encode(LbPlainManager::associateAction(LbProjectResource::class, LbProject::find(1))->toNode()))->toContain('Associate Task');
+});
+
+it('heads the associate modal with the title case model label, as v5 does', function (): void {
+    expect(LbLabelledManager::associateAction(LbProjectResource::class, LbProject::find(1))->toNode()['props']['modal']->heading)->toBe('Associate Work Item');
 });
 
 it('counts a bulk delete in the declared noun, singular for one and plural for many', function (): void {

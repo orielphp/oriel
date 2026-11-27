@@ -468,7 +468,8 @@ it('builds the create action from form() under the create operation, worded by t
     expect($node['props']['label'])->toBe('New task')
         ->and($node['props']['action'])->toBe('/r3a-projects/1/tasks')
         ->and($node['props'])->not->toHaveKey('method')
-        ->and($node['props']['modal']['heading'])->toBe('Create task')
+        // v5's CreateAction heads its modal with getTitleCaseModelLabel().
+        ->and($node['props']['modal']['heading'])->toBe('Create Task')
         ->and($node['props']['modal']['submitLabel'])->toBe('Create')
         ->and(r3aFieldNames($node))->toBe(['name', 'code'])
         ->and($node['children'][0]['props']['placeholder'])->toBe('Apollo');
