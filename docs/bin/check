@@ -5,4 +5,4 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 "${PHP_BINARY:-php8.5}" vendor/bin/pest tests/DocsSiteTest.php tests/DocsSnippetsTest.php
-(cd docs && npx --yes mint@4.2.1059 validate && npx --yes mint@4.2.1059 broken-links)
+(cd docs && npx --yes mint@4.3.96 validate && npx --yes mint@4.3.96 broken-links)
