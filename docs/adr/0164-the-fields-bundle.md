@@ -86,3 +86,7 @@ The demo's forms, tables and infolists use field members Oriel lacked: a number 
 **Divergences.** None.
 
 **Tests.** Red first: core `FieldsBundleTest` "draws state() and default() where no record is lent" (failed: the no record refusal), beside "still refuses an entry that reads an attribute with no record".
+
+## Amendment 1 (2026-11-27): the clear button's place and twelve flowing columns
+
+Adopting the bundle in the playground found two departures from v5. The select's clear button was drawn beside the control as an outline button, so every single select holding a value lost that button's width from its row; v5 draws a small cross inside the control before the chevron (`support/resources/css/components/input/select.css`, `.fi-select-input-value-remove-btn`, `absolute end-8`). The renderer now draws it inside the control, and the value keeps room for it. And CSS column flow drew at most four columns per breakpoint, so the demo's `columns(5)` from `lg` fell back to one column with no error; the renderer's table now runs to twelve per breakpoint, as Grid's does, for the checkbox list and the unordered list alike. Member 6's last divergence no longer holds. Tests: renderer `select-placeholder.test.ts` "draws the clear inside the control" and `form-field-wave.test.ts` "flows more than four columns per breakpoint", both red first; the playground's `OrielCreateOptionTest` measures a select against its field.
