@@ -2289,8 +2289,9 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The label a ModalTableSelect writes into its field on a pick, so the collapsed field reads
-     * right without a round trip. The picker sets it; no other table carries `_label`.
+     * A row's name as `_label`: what a ModalTableSelect writes into its field on a pick, so the
+     * collapsed field reads right without a round trip, and on a resource's list the record title
+     * that names a row link whose cell is blank.
      *
      * @internal
      */

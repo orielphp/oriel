@@ -189,7 +189,7 @@ The form's submit button reads `Create` on the create page and `Save changes` on
 
 ## Naming a record
 
-`$recordTitleAttribute` names the attribute that identifies a record. `getRecordTitle()` returns its value, and falls back to the model label when there is no record, no attribute, or nothing readable in the attribute.
+`$recordTitleAttribute` names the attribute that identifies a record. `getRecordTitle()` returns its value, and falls back to the model label when there is no record, no attribute, or nothing readable in the attribute. The list page also names each row's link by it, which a screen reader announces when the row's linked cells are all blank.
 
 ```php
 use Oriel\Oriel\Resources\Resource;

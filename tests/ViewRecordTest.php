@@ -213,6 +213,18 @@ it('links list rows to the view page when the resource registers one', function 
     expect($table['props']['rows'][0]['_url'])->toBe("/view-test-widgets/{$widget->id}");
 });
 
+it('names each linked list row by its record title, so a row whose cells are all blank still names its link', function () {
+    ViewTestWidget::create(['name' => 'Ada']);
+
+    $table = viewFindNode(
+        viewPage('/view-test-widgets')['props']['envelope']['schema'],
+        'table',
+    );
+
+    // v5's getRecordTitle(): the title attribute, else the model label.
+    expect($table['props']['rows'][0]['_label'])->toBe(ViewTestWidgetResource::getRecordTitle(ViewTestWidget::query()->first()));
+});
+
 it('still links list rows to the edit page when the resource registers no view page', function () {
     $widget = ViewTestWidget::create(['name' => 'Ada']);
 
