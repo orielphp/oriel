@@ -162,7 +162,7 @@ trait InteractsWithHeader
 
         foreach ($widgets as $index => $widget) {
             if ($widget->isLazyLoaded() && ! $this->redrawsEnvelope()) {
-                $widgets[$index] = Region::make(self::widgetRegionName($band, $index))->spanLike($widget);
+                $widgets[$index] = Region::make(self::widgetRegionName($band, $index))->spanLike($widget)->placeholderFor($widget);
             }
         }
 

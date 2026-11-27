@@ -83,6 +83,23 @@ final class Region extends Component
     }
 
     /**
+     * @internal A lazy widget's placeholder takes the drawn shape of the widget it stands for, so
+     * nothing below it moves when it fills; v5's keeps the widget's box at `$placeholderHeight`.
+     */
+    public function placeholderFor(Component $widget): static
+    {
+        return $this->prop(self::SKELETON_PROP, array_filter([
+            'shape' => match (true) {
+                $widget instanceof Stat => 'stat',
+                $widget instanceof Chart => 'chart',
+                default => 'card',
+            },
+            'height' => $widget->getPlaceholderHeight(),
+            'lines' => $widget instanceof Stat ? ($widget->hasDescription() ? 3 : 2) : null,
+        ], static fn (mixed $value): bool => $value !== null));
+    }
+
+    /**
      * For the page's guards: an undeclared placeholder and an unplaced declaration are both
      * refused.
      */

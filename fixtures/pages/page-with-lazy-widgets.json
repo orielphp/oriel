@@ -1,0 +1,43 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "grid",
+        "props": {
+            "columns": 3
+        },
+        "children": [
+            {
+                "type": "region",
+                "props": {
+                    "name": "widgets-header-0",
+                    "skeleton": {
+                        "shape": "stat",
+                        "lines": 3
+                    },
+                    "deferred": "load"
+                }
+            },
+            {
+                "type": "region",
+                "props": {
+                    "name": "widgets-header-1",
+                    "skeleton": {
+                        "shape": "chart"
+                    },
+                    "deferred": "load"
+                }
+            },
+            {
+                "type": "region",
+                "props": {
+                    "name": "widgets-header-2",
+                    "skeleton": {
+                        "shape": "card",
+                        "height": "20rem"
+                    },
+                    "deferred": "load"
+                }
+            }
+        ]
+    }
+}

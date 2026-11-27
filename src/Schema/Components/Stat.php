@@ -109,6 +109,12 @@ final class Stat extends Component
         return $this;
     }
 
+    /** @internal Whether a description line is declared, read without resolving it. */
+    public function hasDescription(): bool
+    {
+        return $this->description !== null;
+    }
+
     /**
      * Drawn by Chart.js with an `aria-hidden` canvas, as in v5, since the label and value carry the
      * information. An empty list is refused.

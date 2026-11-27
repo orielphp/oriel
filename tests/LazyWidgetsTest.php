@@ -97,3 +97,37 @@ it('redraws the widgets with the envelope on a partial that asks for it, so a ta
         ->and($bands[3]['children'][0]['type'])->toBe('table')
         ->and(LazyWidgetsPage::$revenueQueries)->toBe(1);
 });
+
+it('draws each lazy widget\'s placeholder in the shape of the widget it stands for', function (): void {
+    $body = invokePage(new LazyWidgetShapesPage, inertiaRequest());
+    $header = $body['props']['envelope']['schema']['children'][1]['children'];
+
+    expect(array_map(fn (array $region): array => $region['props']['skeleton'], $header))->toBe([
+        ['shape' => 'stat', 'lines' => 2],
+        ['shape' => 'stat', 'lines' => 3],
+        ['shape' => 'chart'],
+        ['shape' => 'stat', 'lines' => 2],
+        ['shape' => 'card', 'height' => '20rem'],
+    ]);
+});
+
+class LazyWidgetShapesPage extends Page
+{
+    use InteractsWithHeader;
+
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            Stat::make('Orders', 12),
+            Stat::make('Revenue', 3)->description('Up 3%'),
+            Chart::make('Orders per month')->labels(['Jan'])->dataset('Orders', [3]),
+            Stat::make('Broken', fn (): string => throw new RuntimeException('Down')),
+            Table::make('recent')->columns([TextColumn::make('number')])->records([])->placeholderHeight('20rem'),
+        ];
+    }
+
+    protected function content(): array
+    {
+        return $this->withHeader([Text::make('Body')]);
+    }
+}

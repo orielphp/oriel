@@ -63,6 +63,8 @@ abstract class Component
 
     private bool $isLazyLoaded = true;
 
+    private ?string $placeholderHeight = null;
+
     /** @var array<string, mixed> */
     private array $propDefaults = [];
 
@@ -425,6 +427,23 @@ abstract class Component
     public function isLazyLoaded(): bool
     {
         return $this->isLazyLoaded;
+    }
+
+    /**
+     * v5's `$placeholderHeight`: the height of this widget's placeholder while it loads lazily,
+     * for a widget whose drawn height its kind does not predict. Read only there.
+     */
+    public function placeholderHeight(?string $height): static
+    {
+        $this->placeholderHeight = $height;
+
+        return $this;
+    }
+
+    /** @internal */
+    public function getPlaceholderHeight(): ?string
+    {
+        return $this->placeholderHeight;
     }
 
     public function isVisible(): bool

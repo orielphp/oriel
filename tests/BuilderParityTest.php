@@ -2243,6 +2243,18 @@ function fixtureBuilders(): array
             ['live' => DeferTrigger::Load, 'cards' => DeferTrigger::Visible],
         ),
 
+        // A page's lazy header widgets (ADR-0163 amendment): each placeholder carries the drawn
+        // shape of the widget it stands for, and a height only when the widget declares one.
+        'pages/page-with-lazy-widgets.json' => fn (): Envelope => Envelope::make(
+            Grid::make(3)->schema([
+                Region::make('widgets-header-0')->placeholderFor(Stat::make('Revenue', 3)->description('Up 3%')),
+                Region::make('widgets-header-1')->placeholderFor(Chart::make('Orders')),
+                Region::make('widgets-header-2')->placeholderFor(Text::make('Recent')->placeholderHeight('20rem')),
+            ]),
+            ['widgets-header-0', 'widgets-header-1', 'widgets-header-2'],
+            ['widgets-header-0' => DeferTrigger::Load, 'widgets-header-1' => DeferTrigger::Load, 'widgets-header-2' => DeferTrigger::Load],
+        ),
+
         // A dashboard is a Page holding a Grid, with no widget container node. The polling half
         // cannot appear in a page fixture, since a poll is refused outside a region and region
         // payloads are a sibling prop; the region placeholder is what a fixture can pin, and the
