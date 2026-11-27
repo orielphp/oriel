@@ -25,7 +25,10 @@ import { parseArgs } from 'node:util';
 
 const docs = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const playground = resolve(process.env.ORIEL_PLAYGROUND ?? join(docs, '../../oriel-playground'));
-const php = process.env.PHP_BINARY ?? 'php8.5';
+// A shim such as Flock's `php` replaces PHP_INI_SCAN_DIR with its own directories, which dropped the
+// frozen clock's prepend; so the tool runs the real binary with the shim's php.ini and an ini
+// directory of its own: the shim's files minus any prepend or instrumentation, plus the clock.
+const [php, phpIni, phpScanned] = JSON.parse(execFileSync(process.env.PHP_BINARY ?? 'php', ['-r', 'echo json_encode([PHP_BINARY, php_ini_loaded_file(), php_ini_scanned_files()]);'], { encoding: 'utf8' }));
 const port = Number(process.env.ORIEL_SHOTS_PORT ?? 8799);
 const base = `http://127.0.0.1:${port}`;
 const padding = 24;
@@ -2142,7 +2145,24 @@ async function main() {
 
     writeFileSync(prepend, `<?php\nrequire ${JSON.stringify(join(playground, 'vendor/autoload.php'))};\nCarbon\\Carbon::setTestNow('${frozenServerTime}');\nCarbon\\CarbonImmutable::setTestNow('${frozenServerTime}');\n`);
     mkdirSync(iniDirectory);
-    writeFileSync(join(iniDirectory, 'freeze-clock.ini'), `auto_prepend_file=${prepend}\n`);
+
+    for (const [index, file] of String(phpScanned || '').split(',').map((line) => line.trim()).filter(Boolean).entries()) {
+        const text = readFileSync(file, 'utf8');
+
+        if (!/auto_prepend_file|pcov|xdebug|opentelemetry/i.test(text)) {
+            writeFileSync(join(iniDirectory, `00-${index}.ini`), text);
+        }
+    }
+
+    writeFileSync(join(iniDirectory, '90-freeze-clock.ini'), `auto_prepend_file=${prepend}\n`);
+    const phpEnv = { PHP_INI_SCAN_DIR: iniDirectory, ...(phpIni ? { PHPRC: phpIni } : {}) };
+
+    // Self check: the server's PHP is 8.5 and loads the clock's prepend, or every relative date drifts.
+    const [loaded, version] = JSON.parse(execFileSync(php, ['-r', 'echo json_encode([ini_get("auto_prepend_file"), PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION]);'], { env: { ...process.env, ...phpEnv }, encoding: 'utf8' }));
+
+    if (loaded !== prepend || version !== '8.5') {
+        throw new Error(`The frozen clock is not applied: PHP ${version} loads auto_prepend_file "${loaded}", expected PHP 8.5 loading "${prepend}". Set PHP_BINARY to a PHP 8.5.`);
+    }
 
     // Seeded files (product images) land in a scratch storage directory, not the playground's, and
     // the served app reads that directory too.
@@ -2157,7 +2177,7 @@ async function main() {
 
         execFileSync(php, ['artisan', 'migrate:fresh', '--seed', '--force'], {
             cwd: playground,
-            env: { ...process.env, DB_DATABASE: copy, PHP_INI_SCAN_DIR: `:${iniDirectory}`, LARAVEL_STORAGE_PATH: storage },
+            env: { ...process.env, ...phpEnv, DB_DATABASE: copy, LARAVEL_STORAGE_PATH: storage },
             stdio: ['ignore', 'ignore', 'inherit'],
         });
     } else {
@@ -2169,7 +2189,7 @@ async function main() {
         cwd: playground,
         // The browser checks cookie expiry against the real clock, so cookies stamped from the
         // frozen one need a lifetime that outlasts the gap, or the session and CSRF token drop.
-        env: { ...process.env, DB_DATABASE: copy, APP_URL: base, PHP_INI_SCAN_DIR: `:${iniDirectory}`, SESSION_LIFETIME: '5256000', ...(options.seed ? { LARAVEL_STORAGE_PATH: storage } : {}) },
+        env: { ...process.env, ...phpEnv, DB_DATABASE: copy, APP_URL: base, SESSION_LIFETIME: '5256000', ...(options.seed ? { LARAVEL_STORAGE_PATH: storage } : {}) },
         stdio: ['ignore', 'ignore', 'inherit'],
     });
 
