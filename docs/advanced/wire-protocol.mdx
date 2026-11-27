@@ -108,7 +108,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `state` | re-evaluation payload, chain entry | The posted form state. |
 | `updated` | re-evaluation payload | The field that just changed. |
 | `X-Oriel-Loaded` | request header | The deferred nodes the renderer has loaded. |
-| `X-Oriel-Background` | request header | Marks a read the renderer starts on its own (a scope reload, a poll, a region refresh), which the server keeps neutral to the session. |
+| `X-Oriel-Background` | request header | Sent by the renderer on every Inertia visit: `1` on a read nobody asked for (Inertia's own deferred and visible loads, a scope reload, a poll, a region refresh), which the server keeps neutral to the session, and `0` on the reader's own visits. |
 | `_oriel/reactive` | URL path segment | The page's re-evaluation endpoint. |
 | `_oriel/options` | URL path segment | The page's options endpoint, which answers an async select or filter's search. |
 | `_oriel/columns` | URL path segment | The page's columns endpoint, which a table's persisted column state is posted to. |

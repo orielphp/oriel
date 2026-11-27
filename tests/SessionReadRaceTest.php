@@ -167,7 +167,8 @@ function srrPartialHeaders(string $only): array
 }
 
 dataset('background reads', [
-    'a deferred region Inertia loads' => fn (string $id): TestResponse => test()->withCookie(config('session.cookie'), $id)->get('/srr', srrPartialHeaders(Page::REGIONS_PROP.'.lazy')),
+    'a deferred region the renderer marks' => fn (string $id): TestResponse => test()->withCookie(config('session.cookie'), $id)->get('/srr', [...srrPartialHeaders(Page::REGIONS_PROP.'.lazy'), SkipUnchangedSessionWrite::BACKGROUND_HEADER => '1']),
+    'a deferred region a client that marks nothing loads' => fn (string $id): TestResponse => test()->withCookie(config('session.cookie'), $id)->get('/srr', srrPartialHeaders(Page::REGIONS_PROP.'.lazy')),
     'a scope reload the renderer marks' => fn (string $id): TestResponse => test()->withCookie(config('session.cookie'), $id)->get('/srr', [...srrPartialHeaders('envelope'), SkipUnchangedSessionWrite::BACKGROUND_HEADER => '1']),
     'a JSON read' => fn (string $id): TestResponse => test()->withCookie(config('session.cookie'), $id)->get('/srr-json', ['X-Requested-With' => 'XMLHttpRequest']),
 ]);
@@ -210,6 +211,20 @@ it('never writes back a background read that ends after the visit that delivered
     expect(srrStored($id))->toHaveKey('visited')
         ->and(srrStored($id))->not->toHaveKey('errors');
 });
+
+it('delivers and ages a pending flash on a reader visit the renderer marks as its own, even inside a deferred region', function (string $only): void {
+    config()->set('session.driver', 'file');
+    $id = srrEstablishedSession();
+    srrFlashPending($id);
+
+    $visit = test()->withCookie(config('session.cookie'), $id)->get('/srr', [...srrPartialHeaders($only), SkipUnchangedSessionWrite::BACKGROUND_HEADER => '0'])->assertOk();
+
+    expect($visit->json('props.oriel.notifications'))->toBe([['title' => 'Saved']])
+        ->and(srrStored($id))->not->toHaveKeys(['errors', Notification::FLASH_KEY]);
+})->with([
+    'a table state visit inside the deferred region' => Page::REGIONS_PROP.'.lazy',
+    'a table state visit on the envelope' => 'envelope',
+]);
 
 it('saves a table state visit the reader made, so it extends the session', function (): void {
     config()->set('session.driver', 'file');

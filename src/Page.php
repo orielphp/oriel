@@ -1932,14 +1932,15 @@ abstract class Page
 
     /**
      * Whether this request is Inertia loading deferred regions of the painted page and nothing
-     * else, a background read the reader did not ask for. A table's state visit inside such a
-     * region asks for the same key and is taken for one too.
+     * else, a background read the reader did not ask for. Only for a client that marks none of its
+     * visits: the renderer says which reads are background, and a table's state visit inside such
+     * a region, which asks for the same key, is guessed as one only without that mark.
      */
     private function asksOnlyForDeferredRegions(): bool
     {
         $only = $this->requestInstance?->header(Header::PARTIAL_ONLY);
 
-        if (! is_string($only) || ! $this->requestInstance->isMethod('GET') || $this->requestInstance->header(Header::PARTIAL_COMPONENT) !== $this->pageComponent) {
+        if (! is_string($only) || $this->requestInstance->hasHeader(SkipUnchangedSessionWrite::BACKGROUND_HEADER) || ! $this->requestInstance->isMethod('GET') || $this->requestInstance->header(Header::PARTIAL_COMPONENT) !== $this->pageComponent) {
             return false;
         }
 

@@ -28,7 +28,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class SkipUnchangedSessionWrite
 {
-    /** Sent by the renderer on the reads it starts on its own: scope reloads, polls, region refreshes. */
+    /**
+     * Sent by the renderer on every Inertia visit: `1` on the reads nobody asked for (Inertia's own
+     * deferred and visible loads, follow-ups, polls, region refreshes), `0` on the reader's own.
+     */
     public const string BACKGROUND_HEADER = 'X-Oriel-Background';
 
     private const string GUARDED = 'oriel.session_guarded';
@@ -43,7 +46,7 @@ final class SkipUnchangedSessionWrite
 
         $request->attributes->set(self::GUARDED, true);
 
-        if ($request->isMethod('GET') && $request->ajax() && (! $request->hasHeader(Header::INERTIA) || $request->hasHeader(self::BACKGROUND_HEADER))) {
+        if ($request->isMethod('GET') && $request->ajax() && (! $request->hasHeader(Header::INERTIA) || $request->header(self::BACKGROUND_HEADER) === '1')) {
             self::holdFlash($request);
         }
 
@@ -69,8 +72,8 @@ final class SkipUnchangedSessionWrite
 
     /**
      * Takes the flash out of a background read's session until it ends. `Page` calls it for an
-     * Inertia partial asking only for deferred regions, which only Inertia's own loaders send. A
-     * route without this middleware keeps its flash, since nothing would put it back.
+     * unmarked Inertia partial asking only for deferred regions, from a client that does not mark
+     * its reads. A route without this middleware keeps its flash, since nothing would put it back.
      */
     public static function holdFlash(Request $request): void
     {
