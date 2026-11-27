@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Http\FormRequest;
+use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
@@ -12,6 +16,7 @@ use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\RestoreBulkAction;
+use Oriel\Oriel\Schema\Components\Table;
 
 /*
  * v5's confirmation defaults (ADR-0163 member 1): a confirmation is headed by its action's label,
@@ -75,4 +80,43 @@ it('heads the bulk presets with their label, submits with the verb and draws the
     'delete' => [fn () => DeleteBulkAction::make()->action('/invoices'), 'Delete selected', 'Delete', 'trash-2'],
     'force delete' => [fn () => ForceDeleteBulkAction::make()->action('/invoices'), 'Force delete selected', 'Delete', 'trash-2'],
     'restore' => [fn () => RestoreBulkAction::make()->action('/invoices'), 'Restore selected', 'Restore', 'undo-2'],
+]);
+
+class ConfirmationDefaultsRequest extends FormRequest {}
+
+class ConfirmationDefaultsInvoiceResource extends Resource
+{
+    protected static ?string $updateRequest = ConfirmationDefaultsRequest::class;
+
+    protected static ?string $model = ConfirmationDefaultsInvoice::class;
+
+    protected static ?string $slug = 'cd-invoices';
+
+    protected static ?string $recordTitleAttribute = 'number';
+
+    public static function table(Table $table): Table
+    {
+        return $table;
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ConfirmationDefaultsListInvoices::class, 'edit' => ConfirmationDefaultsEditInvoice::class];
+    }
+}
+
+class ConfirmationDefaultsListInvoices extends ListRecords {}
+
+class ConfirmationDefaultsEditInvoice extends EditRecord {}
+
+it('heads a resource preset with the record title, asked per row', function (string $factory, string $heading): void {
+    ConfirmationDefaultsInvoiceResource::routes();
+
+    $action = ConfirmationDefaultsInvoiceResource::$factory()->record((new ConfirmationDefaultsInvoice)->forceFill(['number' => 'INV-7']));
+
+    expect(confirmationModal($action)['heading'])->toBe($heading);
+})->with([
+    'delete' => ['deleteAction', 'Delete INV-7'],
+    'restore' => ['restoreAction', 'Restore INV-7'],
+    'force delete' => ['forceDeleteAction', 'Force delete INV-7'],
 ]);
