@@ -48,7 +48,7 @@ Stat::make('Tasks done', 37)
 
 ## Coloring a tile
 
-`color()` colors the value. `icon()` puts a separate icon in the tile's top corner, and `iconColor()` colors it. The icon takes the tile's color when you set no icon color. `descriptionColor()` colors only the supporting line, so the three can differ. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
+`color()` colors the supporting line and the sparkline, as in Filament; the value keeps the text color. `descriptionColor()` colors only the supporting line and `chartColor()` only the sparkline, each over `color()`. `icon()` puts a separate icon in the tile's top corner, and `iconColor()` colors it; the tile's color does not reach it. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -73,7 +73,6 @@ use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Enums\FontWeight;
 
 Stat::make('Overdue', 6)
-    ->color('danger')
     ->weight(FontWeight::Bold)
 ```
 
@@ -93,8 +92,8 @@ Stat::make('Tasks done', Task::query()->where('done', true)->count())
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/widgets/stats/chart.png" alt="Stat tile with a green value and a sparkline beneath it" />
-  <img className="hidden dark:block" src="/images/widgets/stats/chart-dark.png" alt="Stat tile with a green value and a sparkline beneath it" />
+  <img className="block dark:hidden" src="/images/widgets/stats/chart.png" alt="Stat tile with a green supporting line and a sparkline beneath it" />
+  <img className="hidden dark:block" src="/images/widgets/stats/chart-dark.png" alt="Stat tile with a green supporting line and a sparkline beneath it" />
 </Frame>
 
 Pass `null` to omit the sparkline. An empty list throws, and so does a list that holds anything other than numbers. The sparkline is decorative and hidden from screen readers, since the label and the value already carry the information.
@@ -166,11 +165,11 @@ You may re-read a stat's value on a timer using `pollingInterval()`. It takes a 
 - `value(string|int|float|Closure|null $value)` The number or string shown.
 - `description(string|Closure|null $description)` A supporting line under the value.
 - `descriptionIcon(string|Closure|null $icon, IconPosition|string|null $position = null)` An icon beside the supporting line, after the text by default.
-- `descriptionColor(string|Closure|null $color)` Color of the supporting line.
+- `descriptionColor(string|Closure|null $color)` Color of the supporting line. Defaults to the tile's color.
 - `icon(string|Closure|null $icon)` An icon in the tile's top corner.
-- `iconColor(string|Closure|null $color)` Color of that icon. Defaults to the tile's color.
+- `iconColor(string|Closure|null $color)` Color of that icon.
 - `iconPosition()` Refused: the tile's icon always sits in the top corner, and only `descriptionIcon()` takes a position. Filament's `Stat` has no `iconPosition()` either, so calling it throws.
-- `color(string|Closure|null $color)` Color of the value.
+- `color(string|Closure|null $color)` Color of the supporting line and the sparkline, as in Filament. The value is not tinted.
 - `badge(bool|Closure $condition = true)` Wraps the value in a bordered chip.
 - `weight(FontWeight|string|null $weight)` Font weight of the value.
 - `size(TextSize|string|null $size)` Text size of the value.
