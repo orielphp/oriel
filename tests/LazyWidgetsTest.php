@@ -112,6 +112,19 @@ it('draws each lazy widget\'s placeholder in the shape of the widget it stands f
     ]);
 });
 
+it('draws one skeleton per widget of a band, laid out by the band\'s own grid', function (): void {
+    $body = invokePage(new LazyWidgetsPage, inertiaRequest());
+    $header = $body['props']['envelope']['schema']['children'][1]['children'];
+
+    // One card for the two stats would hold a quarter of their height once they stack on a phone.
+    expect($header[0]['props']['skeleton'])->toBe([
+        // The grid's columns ride as the grid's own wire value, absent at its default of 2.
+        'shape' => 'grid',
+        'items' => [['shape' => 'stat', 'lines' => 2], ['shape' => 'stat', 'lines' => 2]],
+    ])
+        ->and(LazyWidgetsPage::$revenueQueries)->toBe(0);
+});
+
 it('keeps a band\'s other widgets when one of its shared request\'s widgets throws', function (): void {
     $body = invokePage(new LazyWidgetShapesPage, regionPartialRequest(['regions.widgets-header-0', 'regions.widgets-header-3']));
 

@@ -1,0 +1,40 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "grid",
+        "children": [
+            {
+                "type": "region",
+                "props": {
+                    "name": "widgets-header-0",
+                    "columnSpan": {
+                        "default": "full"
+                    },
+                    "skeleton": {
+                        "shape": "grid",
+                        "columns": {
+                            "md": 2,
+                            "xl": 4
+                        },
+                        "items": [
+                            {
+                                "shape": "stat",
+                                "lines": 3
+                            },
+                            {
+                                "shape": "stat",
+                                "lines": 2
+                            },
+                            {
+                                "shape": "stat",
+                                "lines": 2,
+                                "chart": true
+                            }
+                        ]
+                    },
+                    "deferred": "load"
+                }
+            }
+        ]
+    }
+}

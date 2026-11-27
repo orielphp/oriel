@@ -2267,6 +2267,21 @@ function fixtureBuilders(): array
             ['widgets-header-0' => DeferTrigger::Load, 'widgets-header-1' => DeferTrigger::Load, 'widgets-header-2' => DeferTrigger::Load],
         ),
 
+        // A lazy band of stats draws one skeleton per stat on the band's own columns, so its
+        // placeholder holds the band's box at every breakpoint (ADR-0163 amendment 5).
+        'pages/page-with-lazy-widget-band.json' => fn (): Envelope => Envelope::make(
+            Grid::make(2)->schema([
+                Region::make('widgets-header-0')->columnSpanFull()->placeholderFor(Grid::make(['md' => 2, 'xl' => 4])->columnSpanFull()->schema([
+                    Stat::make('Tenure', '4 yrs')->description('120 active'),
+                    Stat::make('Turnover', '8%'),
+                    Stat::make('Capacity', 12)->chart([1, 2, 3]),
+                    Stat::make('Contractors', '9%')->visible(false),
+                ])),
+            ]),
+            ['widgets-header-0'],
+            ['widgets-header-0' => DeferTrigger::Load],
+        ),
+
         // A dashboard is a Page holding a Grid, with no widget container node. The polling half
         // cannot appear in a page fixture, since a poll is refused outside a region and region
         // payloads are a sibling prop; the region placeholder is what a fixture can pin, and the

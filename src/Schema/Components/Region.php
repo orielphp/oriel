@@ -84,11 +84,27 @@ final class Region extends Component
 
     /**
      * @internal A lazy widget's placeholder takes the drawn shape of the widget it stands for, so
-     * nothing below it moves when it fills; v5's keeps the widget's box at `$placeholderHeight`.
+     * nothing below it moves when it fills; v5's keeps the widget's box at `$placeholderHeight`. A
+     * grid of widgets (a band of stats) draws one skeleton per member laid out by the same columns,
+     * so it holds the band's box at every breakpoint.
      */
     public function placeholderFor(Component $widget): static
     {
-        return $this->prop(self::SKELETON_PROP, array_filter([
+        return $this->prop(self::SKELETON_PROP, self::skeletonOf($widget));
+    }
+
+    /** @return array<string, mixed> */
+    private static function skeletonOf(Component $widget): array
+    {
+        if ($widget instanceof Grid) {
+            return array_filter([
+                'shape' => 'grid',
+                'columns' => $widget->resolveProps()['columns'] ?? null,
+                'items' => array_map(self::skeletonOf(...), array_values(array_filter($widget->componentChildren(), static fn (Component $child): bool => $child->isVisible()))),
+            ], static fn (mixed $value): bool => $value !== null);
+        }
+
+        return array_filter([
             'shape' => match (true) {
                 $widget instanceof Stat => 'stat',
                 $widget instanceof Chart => 'chart',
@@ -97,7 +113,7 @@ final class Region extends Component
             'height' => $widget->getPlaceholderHeight(),
             'lines' => $widget instanceof Stat ? ($widget->hasDescription() ? 3 : 2) : null,
             'chart' => $widget instanceof Stat && $widget->hasChart() ? true : null,
-        ], static fn (mixed $value): bool => $value !== null));
+        ], static fn (mixed $value): bool => $value !== null);
     }
 
     /**
