@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
 use Illuminate\Session\CacheBasedSessionHandler;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,9 @@ use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
+use Inertia\Middleware as InertiaMiddleware;
+use Inertia\Ssr\Gateway;
+use Inertia\Ssr\HttpGateway;
 use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
@@ -381,3 +385,33 @@ it('ages a pending flash on a write that claims to be a background read, as Lara
 
     expect(srrStored($id))->not->toHaveKeys(['errors', Notification::FLASH_KEY]);
 });
+
+/** An application's Inertia middleware, which resolves the shared errors before the route runs. */
+class SrrInertiaMiddleware extends InertiaMiddleware
+{
+    #[Override]
+    public function version(Request $request): ?string
+    {
+        return null;
+    }
+}
+
+it('answers a background read with no pending errors under an application\'s Inertia middleware', function (array $headers): void {
+    config()->set('session.driver', 'file');
+    app()->bind(Gateway::class, HttpGateway::class);
+    Route::middleware(['web', SrrInertiaMiddleware::class])->group(fn () => Page::route('srr-app', SrrPage::class));
+    $id = srrEstablishedSession();
+    srrFlashPending($id);
+
+    $answer = test()->withCookie(config('session.cookie'), $id)->get('/srr-app', $headers)->assertOk();
+
+    expect((array) $answer->json('props.errors'))->toBe([]);
+
+    // Positive control: the visit the write redirects to carries them.
+    $visit = test()->withCookie(config('session.cookie'), $id)->get('/srr-app', srrPartialHeaders('envelope'))->assertOk();
+
+    expect($visit->json('props.errors.title'))->toBe('The title field is required.');
+})->with([
+    'a deferred region Inertia loads' => [fn (): array => srrPartialHeaders(Page::REGIONS_PROP.'.lazy')],
+    'a scope reload the renderer marks' => [fn (): array => [...srrPartialHeaders('envelope'), SkipUnchangedSessionWrite::BACKGROUND_HEADER => '1']],
+]);

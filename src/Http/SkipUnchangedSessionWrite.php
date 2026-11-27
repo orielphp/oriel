@@ -11,6 +11,7 @@ use Illuminate\Session\DatabaseSessionHandler;
 use Illuminate\Session\FileSessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Support\Header;
 use SessionHandlerInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -88,6 +89,11 @@ final class SkipUnchangedSessionWrite
 
         $session->forget($keys);
         $session->put('_flash', ['old' => [], 'new' => []]);
+
+        // Inertia's middleware resolved the errors before this route ran; resolved now, they are none.
+        if (Inertia::getShared('errors') !== null) {
+            Inertia::share('errors', Inertia::always((object) []));
+        }
         $request->attributes->set(self::HELD, ['keys' => $keys, 'values' => $values, 'loaded' => $session->all()]);
     }
 
