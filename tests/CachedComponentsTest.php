@@ -105,3 +105,33 @@ it('rebuilds the cache with optimize and deletes it with optimize:clear', functi
     expect(ServiceProvider::$optimizeCommands)->toHaveKey('oriel', 'oriel:cache-components')
         ->and(ServiceProvider::$optimizeClearCommands)->toHaveKey('oriel', 'oriel:clear-cached-components');
 });
+
+it('serves what optimize cached until optimize runs again, and scans once optimize:clear has run', function (): void {
+    $directory = $this->cachePath.'/resources';
+    File::ensureDirectoryExists($directory);
+    config()->set('oriel.search.path', $directory);
+    config()->set('oriel.search.namespace', 'OrielCcLater');
+    $onlyOriel = ['--except' => 'config,cache,compiled,events,routes,views'];
+
+    Artisan::call('optimize', ['--except' => 'config,events,routes,views']);
+    ccForget();
+
+    File::put($directory.'/LaterResource.php', '<?php namespace OrielCcLater; class LaterResource extends \Oriel\Oriel\Tests\Fixtures\SearchResources\DiscoveredGadgetResource {}');
+    require_once $directory.'/LaterResource.php';
+    Page::route('cc-later', CcReportsPage::class);
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(SearchRegistry::resources())->toBe([])
+        ->and(ccPageUrls())->not->toContain('/cc-later');
+
+    Artisan::call('optimize', ['--except' => 'config,events,routes,views']);
+    ccForget();
+
+    expect(SearchRegistry::resources())->toBe(['OrielCcLater\\LaterResource'])
+        ->and(ccPageUrls())->toContain('/cc-later');
+
+    Artisan::call('optimize:clear', $onlyOriel);
+    ccForget();
+
+    expect(file_exists($this->cachePath.'/components.php'))->toBeFalse();
+});
