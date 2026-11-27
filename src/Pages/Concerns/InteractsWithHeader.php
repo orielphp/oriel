@@ -194,7 +194,7 @@ trait InteractsWithHeader
     /** @return list<Component> */
     private function bandWidgets(string $band): array
     {
-        return self::visibleOnly($band === 'header' ? $this->getHeaderWidgets() : $this->getFooterWidgets());
+        return $this->oncePerRequest('widgets-'.$band, fn (): array => self::visibleOnly($band === 'header' ? $this->getHeaderWidgets() : $this->getFooterWidgets()));
     }
 
     private static function widgetRegionName(string $band, int $index): string

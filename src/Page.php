@@ -44,6 +44,7 @@ use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use WeakMap;
 
 /**
  * An invokable, single-action controller owning the ceremony a screen otherwise repeats: build the
@@ -64,6 +65,9 @@ abstract class Page
     protected static ?string $title = null;
 
     private ?Request $requestInstance = null;
+
+    /** @var WeakMap<Request, array<string, mixed>>|null */
+    private ?WeakMap $builtThisRequest = null;
 
     /** The Inertia component this page renders, which is what a partial reload names. */
     private ?string $pageComponent = null;
@@ -2236,6 +2240,36 @@ abstract class Page
         if (method_exists($this, 'mountHasFilters')) {
             $this->mountHasFilters();
         }
+    }
+
+    /**
+     * An author hook's result, built once for the request in hand and again for the next one: a
+     * route keeps its page instance, so nothing outlives the request it was built for. Without a
+     * request (a test building the envelope directly) it builds every time.
+     *
+     * @internal
+     *
+     * @template T
+     *
+     * @param  callable(): T  $build
+     * @return T
+     */
+    protected function oncePerRequest(string $key, callable $build): mixed
+    {
+        if ($this->requestInstance === null) {
+            return $build();
+        }
+
+        $this->builtThisRequest ??= new WeakMap;
+        $built = $this->builtThisRequest[$this->requestInstance] ?? [];
+
+        if (! array_key_exists($key, $built)) {
+            $built[$key] = $build();
+            $this->builtThisRequest[$this->requestInstance] = $built;
+        }
+
+        /** @var T */
+        return $built[$key];
     }
 
     /** For a page's own route method, so what it asks of the page can read the request. */

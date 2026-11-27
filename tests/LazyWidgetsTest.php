@@ -141,3 +141,86 @@ class LazyWidgetShapesPage extends Page
         return $this->withHeader([Text::make('Body')]);
     }
 }
+
+/*
+ * An author hook builds its components once per request, however many paths of the request read
+ * them, and again on the next request (the page instance a route caches outlives the request).
+ */
+class CountedHooksPage extends Page
+{
+    use InteractsWithHeader;
+
+    /** @var array<string, int> */
+    public static array $calls = [];
+
+    public static string $value = 'A';
+
+    protected function getHeaderActions(): array
+    {
+        self::$calls['headerActions'] = (self::$calls['headerActions'] ?? 0) + 1;
+
+        return [];
+    }
+
+    protected function getHeaderWidgets(): array
+    {
+        self::$calls['headerWidgets'] = (self::$calls['headerWidgets'] ?? 0) + 1;
+
+        return [Stat::make('Revenue', self::$value), Stat::make('Eager', 1)->lazyLoaded(false)];
+    }
+
+    protected function getFooterWidgets(): array
+    {
+        self::$calls['footerWidgets'] = (self::$calls['footerWidgets'] ?? 0) + 1;
+
+        return [Stat::make('Orders', 12)];
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        self::$calls['breadcrumbs'] = (self::$calls['breadcrumbs'] ?? 0) + 1;
+
+        return [];
+    }
+
+    protected function content(): array
+    {
+        self::$calls['content'] = (self::$calls['content'] ?? 0) + 1;
+
+        return $this->withHeader([Text::make('Body')]);
+    }
+}
+
+beforeEach(function (): void {
+    CountedHooksPage::$calls = [];
+    CountedHooksPage::$value = 'A';
+});
+
+it('evaluates each author hook once on a first paint', function (): void {
+    invokePage(new CountedHooksPage, inertiaRequest());
+
+    expect(CountedHooksPage::$calls)->toEqual(['content' => 1, 'headerActions' => 1, 'headerWidgets' => 1, 'footerWidgets' => 1, 'breadcrumbs' => 1]);
+});
+
+it('evaluates a band once on its deferred request', function (): void {
+    $body = invokePage(new CountedHooksPage, regionPartialRequest(['regions.widgets-header-0', 'regions.widgets-footer-0']));
+
+    expect($body['props']['regions']['widgets-header-0'][0]['props']['value'])->toBe('A')
+        ->and(CountedHooksPage::$calls)->toBe(['headerWidgets' => 1, 'footerWidgets' => 1]);
+});
+
+it('evaluates each hook once when a partial redraws the envelope', function (): void {
+    invokePage(new CountedHooksPage, regionPartialRequest(['envelope']));
+
+    expect(CountedHooksPage::$calls)->toEqual(['content' => 1, 'headerActions' => 1, 'headerWidgets' => 1, 'footerWidgets' => 1]);
+});
+
+it('builds the widgets afresh on the next request to the same page instance', function (): void {
+    $page = new CountedHooksPage;
+    invokePage($page, regionPartialRequest(['regions.widgets-header-0']));
+    CountedHooksPage::$value = 'B';
+    $body = invokePage($page, regionPartialRequest(['regions.widgets-header-0']));
+
+    expect($body['props']['regions']['widgets-header-0'][0]['props']['value'])->toBe('B')
+        ->and(CountedHooksPage::$calls['headerWidgets'])->toBe(2);
+});
