@@ -28,6 +28,7 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
+use Oriel\Oriel\Search\OrielSearch;
 
 /**
  * A read that runs beside a write (a lazy region's follow-up beside a page submit) must not write
@@ -415,3 +416,15 @@ it('answers a background read with no pending errors under an application\'s Ine
     'a deferred region Inertia loads' => [fn (): array => srrPartialHeaders(Page::REGIONS_PROP.'.lazy')],
     'a scope reload the renderer marks' => [fn (): array => [...srrPartialHeaders('envelope'), SkipUnchangedSessionWrite::BACKGROUND_HEADER => '1']],
 ]);
+
+it('keeps a flash pending when a global search runs', function (): void {
+    config()->set('session.driver', 'file');
+    config()->set('oriel.search.resources', []);
+    Route::middleware('web')->group(fn () => OrielSearch::routes());
+    $id = srrEstablishedSession();
+    srrFlashPending($id);
+
+    test()->withCookie(config('session.cookie'), $id)->get('/oriel/search?search=a', ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'])->assertOk();
+
+    expect(srrStored($id))->toHaveKeys(['errors', Notification::FLASH_KEY]);
+});
