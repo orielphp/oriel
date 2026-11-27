@@ -232,3 +232,18 @@ it('loads a column\'s relationship on a relation scoped query, as a relation man
     expect(array_column($rows, 'author.company.name'))->toBe(['Acme', 'Acme'])
         ->and($reads)->toBe(1);
 });
+
+it('loads no relationship for a hidden column, as v5 loads only its visible columns\' (positive control: the shown one)', function (): void {
+    [, $hidden] = elDraw(elPosts()->columns([TextColumn::make('title'), TextColumn::make('author.name')->hidden()]), 'el_authors');
+    [, $shown] = elDraw(elPosts()->columns([TextColumn::make('title'), TextColumn::make('author.name')->hidden(false)]), 'el_authors');
+
+    expect($hidden)->toBe(0)
+        ->and($shown)->toBe(1);
+});
+
+it('loads a toggled hidden column\'s relationship, since its cells ride the page for the reader\'s client side toggle', function (): void {
+    [$rows, $reads] = elDraw(elPosts()->columns([TextColumn::make('title'), TextColumn::make('author.name')->toggleable(isToggledHiddenByDefault: true)]), 'el_authors');
+
+    expect($rows[0]['author.name'])->toBe('Mo')
+        ->and($reads)->toBe(1);
+});
