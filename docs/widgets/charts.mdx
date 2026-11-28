@@ -115,7 +115,7 @@ Chart::make('Projects')
 
 ### Passing options to one series
 
-The fourth argument of `dataset()` takes Chart.js dataset options for that series alone. It is how you draw a mixed chart, an area chart or one with a second axis. The options sit under the keys `dataset()` sets itself, so `label` and `data` always win. A `backgroundColor` of your own replaces the fill, as one color or a list with one per value, and outlines the series too unless you give a `borderColor`. Without either, a slice chart's slices are parted by the card's color, as in Filament. The axis a series names goes in the chart's own `options()`.
+The fourth argument of `dataset()` takes Chart.js dataset options for that series alone. It is how you draw a mixed chart, an area chart or one with a second axis. The options sit under the keys `dataset()` sets itself, so `label` and `data` always win. A `backgroundColor` of your own replaces the fill, as one color or a list with one per value. As in Filament, a bar series is then outlined in that fill darkened by 20 percent and a scatter series in the fill itself, unless you give a `borderColor`; any other series keeps its series color as its outline, so a translucent area fill leaves its line clearly drawn. A line or scatter series fills its points with its outline. A slice chart's slices are parted by the card's color. The axis a series names goes in the chart's own `options()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;

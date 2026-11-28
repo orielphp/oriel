@@ -31,6 +31,8 @@ The Filament demo's Shop dashboard filters every widget from one live form, and 
 
 **Tests.** Red first: core `WidgetNodesTest` "draws a bar chart whose every series is empty with no labels" (threw before the change), renderer `tests/chart-dataset-options.test.ts` "a dataset's outline" and "the legend" (6 failed before the change).
 
+**Amendment (2026-11-28, outlines as v5).** The outline divergences above are reversed: an area fill is translucent, so a line drawn in it was almost invisible (the Shop dashboard's "Orders Year-over-Year" and "Customer Growth"). The renderer now follows v5's `normalizeDatasets()` for every type. A series' own `borderColor` wins. Otherwise a bar series with its own `backgroundColor` is outlined in that fill darkened by 20 percent and hovers darkened by 30 (Chart.js' own `color().darken()`, the helper v5 calls), a scatter series with its own `backgroundColor` is outlined in it, and every other series is outlined in its series colour (the `color` argument of `dataset()` or the palette), where v5 uses its single theme colour; slices stay parted by the card colour. A line or scatter series fills its points with its outline unless it names `pointBackgroundColor`. BREAKING for a line, radar or bubble series that set only `backgroundColor`: its outline moves from that fill to the series colour. Not aligned: v5 darkens a slice chart's legend swatch outline. Tests: renderer `tests/chart-dataset-options.test.ts` "outlines a %s series given only a backgroundColor as v5 does" (line, radar and bubble red before the change), "darkens each of a bar series' own fills", "fills a %s series' points with its outline".
+
 ## Member 3: the stat sparkline
 
 **Where v5 does the work (`widgets/resources/views/stats-overview-widget/stat.blade.php`, `resources/js/components/stats-overview/stat/chart.js`, `resources/css/stats-overview-widget.css`).** `$chartColor = $getChartColor() ?? 'gray'`, and `getChartColor()` is `chartColor ?? color`, so an uncoloured stat's sparkline is gray. The line is the colour's 500 shade (gray 400) and the fill below it its 50 shade (`color-400/10` in dark), a light tint. The line plots with Chart.js' own scale.
@@ -74,7 +76,7 @@ Each choice nothing settled, defaulted to v5's shape unless noted, for the maint
 - `Form::live()` and `Form::statePath()` are refused on any form that is not a GET form (narrower than v5's schema methods, which also apply to a Livewire form).
 - `HasFiltersAction` and `FilterAction` are not built.
 - Lazy widgets stay opt in (member 4).
-- The legend sits below every chart; a bar series' default outline is its fill, not v5's darkened fill.
+- The legend sits below every chart; a bar series' default outline is its fill, not v5's darkened fill (reversed by member 2's amendment of 2026-11-28).
 - The table repeater stacks at v5's `@xl` container width, reversing ADR-0064.
 
 **Amendment (2026-11-27, ADR-0163).** Member 4 is built: widgets in a page's bands are lazy by default, as v5's.
