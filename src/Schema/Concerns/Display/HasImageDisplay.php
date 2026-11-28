@@ -34,6 +34,8 @@ trait HasImageDisplay
 
     protected bool|Closure $circular = false;
 
+    protected bool|Closure $square = false;
+
     protected int|string|Closure|null $imageWidth = null;
 
     protected int|string|Closure|null $imageHeight = null;
@@ -77,6 +79,14 @@ trait HasImageDisplay
         return $this;
     }
 
+    /** v5's: with no width set, the width is the height, as on a circular image. */
+    public function square(bool|Closure $condition = true): static
+    {
+        $this->square = $condition;
+
+        return $this;
+    }
+
     /**
      * The image's drawn size as a CSS length (`int | string | Closure`, an int becoming `"{n}px"`),
      * setting width and height together, as in v5. Unset, a column draws `2.5rem`, or `2rem` when
@@ -105,6 +115,12 @@ trait HasImageDisplay
         $this->imageHeight = $height instanceof Closure ? $height : self::imageLengthOrNull($height);
 
         return $this;
+    }
+
+    #[\Deprecated('Use imageHeight().')]
+    public function height(int|string|Closure|null $height): static
+    {
+        return $this->imageHeight($height);
     }
 
     #[\Deprecated('Use imageSize().')]
@@ -306,6 +322,10 @@ trait HasImageDisplay
 
         if ((bool) $this->evaluate($this->circular)) {
             $props['circular'] = true;
+        }
+
+        if ((bool) $this->evaluate($this->square)) {
+            $props['square'] = true;
         }
 
         $props += $this->imageSizeProps();

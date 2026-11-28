@@ -52,9 +52,17 @@ ImageColumn::make('avatar')
     ->circular()
 ```
 
-`imageWidth()` and `imageHeight()` set one side. A lone width keeps the default height, and a lone height leaves the width automatic, so a wide image keeps its proportions, except on a circular image, where the width follows the height.
+`imageWidth()` and `imageHeight()` set one side. A lone width keeps the default height, and a lone height leaves the width automatic, so a wide image keeps its proportions, except on a circular image, where the width follows the height. `square()` makes the width follow the height on an image that keeps its rounded corners, as Filament's does.
 
-A value that is not a length throws. The old tokens `sm`, `md` and `lg` are refused too; use `24`, `36` and `48` instead. `size()` still works as an alias for `imageSize()` and is deprecated.
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('logo')
+    ->imageHeight(48)
+    ->square()
+```
+
+A value that is not a length throws. The old tokens `sm`, `md` and `lg` are refused too; use `24`, `36` and `48` instead. `size()` still works as an alias for `imageSize()` and `height()` as one for `imageHeight()`, and both are deprecated. Filament's column has no `width()`, so neither does Oriel's.
 
 ## Reading from a disk
 

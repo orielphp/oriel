@@ -62,7 +62,7 @@ The icon's accessible text is `Yes` or `No` in boolean mode, and the value itsel
 
 ## Showing an image
 
-`ImageEntry` draws the image whose URL the attribute holds. `circular()` clips it to a circle, and `imageSize()` sets its width and height together, as an integer for pixels or a CSS length with a unit such as `'2.5rem'`. `imageWidth()` and `imageHeight()` set one side each. Without a size the image is `8rem` high (`2.5rem` stacked) with its own aspect ratio, or `8rem` square when circular, as in Filament. `size()` is the deprecated name for `imageSize()`.
+`ImageEntry` draws the image whose URL the attribute holds. `circular()` clips it to a circle, and `imageSize()` sets its width and height together, as an integer for pixels or a CSS length with a unit such as `'2.5rem'`. `imageWidth()` and `imageHeight()` set one side each. Without a size the image is `8rem` high (`2.5rem` stacked) with its own aspect ratio, or `8rem` square when circular or `square()`, as in Filament. `size()` is the deprecated name for `imageSize()`, and `height()` for `imageHeight()`.
 
 ```php
 use Oriel\Oriel\Schema\Entries\ImageEntry;

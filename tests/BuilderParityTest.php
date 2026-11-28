@@ -1648,6 +1648,10 @@ function fixtureBuilders(): array
         'nodes/table-column-groups.json' => fn (): Component => columnGroupsOrdersTable(),
         'nodes/table-column-bags.json' => fn (): Component => columnBagsTable(),
         'nodes/table-image-bags.json' => fn (): Component => imageBagsTable(),
+        // v5's square(): a set height becomes the width too.
+        'nodes/table-image-square.json' => fn (): Component => Table::make('brands')
+            ->columns([ImageColumn::make('logo')->label('Logo')->square()->imageHeight(48)])
+            ->records([['_key' => '1', 'logo' => '/a/logo.png']]),
         // An action group's trigger bag: the root group's button and a nested group's submenu
         // trigger, each its own, with the actions inside carrying none. The calendar trigger's bag,
         // beside the wrapper bag it must not merge with.
