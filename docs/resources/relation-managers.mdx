@@ -165,7 +165,7 @@ A manager can sit on the pages of a [nested resource](/resources/nested)'s child
 
 ### Redirecting after a write
 
-A write redirects to the owner's edit page, because that is where a placed manager usually lives, or back to the [related records page](/resources/sub-navigation#a-page-for-a-relationship) it was sent from. Override `getRedirectUrl()` when the manager sits on another page, such as a user whose owned projects are shown on a page of their own.
+A write redirects back to the page it was sent from when that is the owner's view page, edit page or [related records page](/resources/sub-navigation#a-page-for-a-relationship), keeping its query, and to the owner's edit page otherwise. Override `getRedirectUrl()` when the manager sits on another page, such as a user whose owned projects are shown on a page of their own.
 
 ```php app/Resources/RelationManagers/OwnedProjectsRelationManager.php
 use Illuminate\Database\Eloquent\Model;
@@ -664,7 +664,7 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `public static function mutateFormDataBeforeSave(array $data): array` Changes the data before a row is saved.
 - `public static function handleRecordCreation(Model $parent, array $data): Model` Creates the row through the relationship.
 - `public static function handleRecordUpdate(Model $record, array $data): Model` Updates the row.
-- `public static function getRedirectUrl(string $resource, Model $parent): string` Where a write lands. Defaults to the owner's edit page, or the related records page the write was sent from.
+- `public static function getRedirectUrl(string $resource, Model $parent): string` Where a write lands. Defaults to the owner's view, edit or related records page the write was sent from, else the owner's edit page.
 
 ### Routes and actions
 

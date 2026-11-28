@@ -29,7 +29,9 @@ use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\AuthorizeResourceAccess;
 use Oriel\Oriel\Resources\OmittedRoutes;
+use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;
+use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Routing\RouteShadowing;
@@ -1565,8 +1567,9 @@ abstract class RelationManager
     }
 
     /**
-     * Where a mutation lands: back on the owner's related records page drawing this manager when
-     * it was sent from there, as v5's actions stay on their page; the owner's edit page otherwise. Only the path of the previous url is read, so the redirect stays
+     * Where a mutation lands: back on the owner's view, edit or related records page drawing this
+     * manager when it was sent from there, as v5's actions stay on their page; the owner's edit
+     * page otherwise. Only the path of the previous url is read, so the redirect stays
      * on this application's own url for that page, with the previous query kept.
      *
      * @param  class-string<resource>  $resource
@@ -1579,7 +1582,11 @@ abstract class RelationManager
         $path = '/'.ltrim((string) parse_url($previous, PHP_URL_PATH), '/');
 
         foreach ($resource::getPages() as $name => $page) {
-            if (! is_subclass_of($page, ManageRelatedRecords::class) || $page::getRelationManager() !== static::class) {
+            $draws = is_subclass_of($page, ManageRelatedRecords::class)
+                ? $page::getRelationManager() === static::class
+                : is_subclass_of($page, ViewRecord::class) || is_subclass_of($page, EditRecord::class);
+
+            if (! $draws) {
                 continue;
             }
 

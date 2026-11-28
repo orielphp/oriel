@@ -275,12 +275,13 @@ it('writes through the manager\'s routes, scoped to the owning record', function
         ->and(RsnComment::find(2))->not->toBeNull();
 });
 
-it('lands a manager\'s write back on the related records page it was sent from, the edit page otherwise, as v5\'s stay on their page', function (string $from, string $lands): void {
+it('lands a manager\'s write back on the related records, view or edit page it was sent from, the edit page otherwise, as v5\'s stay on their page', function (string $from, string $lands): void {
     $this->post('/rsn-posts/1/comments', ['title' => 'Added'], ['Referer' => $from])->assertRedirect($lands);
 })->with([
     'the related records page, keeping its query' => ['http://localhost/rsn-posts/1/comments?page=2', 'http://localhost/rsn-posts/1/comments?page=2'],
-    'the view page, as before' => ['http://localhost/rsn-posts/1', 'http://localhost/rsn-posts/1/edit'],
-    'the edit page' => ['http://localhost/rsn-posts/1/edit', 'http://localhost/rsn-posts/1/edit'],
+    'the view page, keeping its query' => ['http://localhost/rsn-posts/1?rsn-comments_page=2', 'http://localhost/rsn-posts/1?rsn-comments_page=2'],
+    'the edit page, keeping its query' => ['http://localhost/rsn-posts/1/edit?rsn-comments_page=2', 'http://localhost/rsn-posts/1/edit?rsn-comments_page=2'],
+    'the list page' => ['http://localhost/rsn-posts', 'http://localhost/rsn-posts/1/edit'],
     'another record\'s page' => ['http://localhost/rsn-posts/2/comments', 'http://localhost/rsn-posts/1/edit'],
     'another host' => ['https://elsewhere.test/rsn-posts/1/comments', 'http://localhost/rsn-posts/1/comments'],
     'no referer' => ['', 'http://localhost/rsn-posts/1/edit'],
