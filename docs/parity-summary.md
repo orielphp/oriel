@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_276 rows: 184 full, 11 partial, 1 missing, 22 rejected, 32 settled, 26 oriel-only._
+_276 rows: 185 full, 11 partial, 1 missing, 20 rejected, 33 settled, 26 oriel-only._
 
 ## How to read the numbers
 
@@ -78,13 +78,13 @@ _49 rows: 28 full, 2 partial, 1 missing, 1 rejected, 11 settled, 6 oriel-only._
 
 ## Notifications
 
-_13 rows: 9 full, 0 partial, 0 missing, 3 rejected, 0 settled, 1 oriel-only._
+_13 rows: 10 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
-**Whole.** Flash and toast covering persistence, icons, a predictable id that updates its toast in place, interactive actions, close by id from PHP, placement on screen, and database notifications over Laravel's own table with a documented reader.
+**Whole.** Flash and toast covering persistence, icons, a predictable id that updates its toast in place, interactive actions, close by id from PHP, placement on screen, and database notifications over Laravel's own table with a documented reader and the shell's bell and slide over (ADR-0169).
 
 **Gap.** None on the rows.
 
-**Refused.** The bell (the shell offers a slot for one), actions replayed from a stored payload, and broadcast over websockets.
+**Refused.** Actions replayed from a stored payload, and broadcast over websockets.
 
 ## Infolists / entries
 
@@ -98,13 +98,13 @@ _17 rows: 11 full, 0 partial, 0 missing, 1 rejected, 1 settled, 4 oriel-only._
 
 ## Pages and panels
 
-_31 rows: 16 full, 3 partial, 0 missing, 6 rejected, 3 settled, 3 oriel-only._
+_31 rows: 16 full, 3 partial, 0 missing, 5 rejected, 4 settled, 3 oriel-only._
 
 **Whole.** The Page primitive with v5's `canAccess()` asked on every endpoint, Resources building List/Create/View/Edit from one class with v5's header and widget hooks (opt in on any Page), RelationManagers with pivot data, the associate family and create, edit and delete factories over `form()`, Oriel's own actions left out where the route's policy would refuse, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, application-owned node and field types, and breadcrumbs in v5's shape with its `$breadcrumb` rename. Widget lazy loading and chart chrome is `settled`. Record sub navigation in v5's three positions and the related records page (ADR-0167).
 
 **Gap.** Three `partial` rows: dashboard filters, on `HasFiltersAction` and its `FilterAction` slide over; RelationManagers, on a parked tail (a replicate route, a manager tab component, `$relatedResource`, `RelationManager::getTabs()` and the attach form's table picker), with HasManyThrough refused; and nested resources, on the child's index URL from a parent's relation page and `$relatedResource`. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell, `OrielShell`, draws with its badges and their tooltips, with the builder, parent items, clusters and top navigation refused and right to left not supported by the shell.
 
-**Refused.** The largest refusal cluster, six rows: the Panel builder, the user menu and plugins, multi tenancy, framework owned authorization, the Blade page escape hatch, and a CSP nonce for scripts Oriel never renders. Each rests on the Panel decision or on the application owning its own wiring.
+**Refused.** The largest refusal cluster, five rows: the Panel builder, multi tenancy, framework owned authorization, the Blade page escape hatch, and a CSP nonce for scripts Oriel never renders. Each rests on the Panel decision or on the application owning its own wiring.
 
 ## API idioms (make / configureUsing / closures)
 

@@ -311,3 +311,27 @@ Every Inertia visit refreshes a shared prop, so marking notifications as read up
 - `downloads(array $downloads)` Attaches `label` and `url` pairs, which are stored in the payload.
 
 Every other builder method is on [the notifications overview](/notifications/overview#method-reference).
+
+## The bell in the shell
+
+`OrielShell` draws Filament v5's bell and slide over when you share the signed in reader's notifications and register the panel's routes, inside your authenticated web group.
+
+```php
+use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Notifications\DatabaseNotifications;
+
+Route::middleware(['web', 'auth'])->group(function () {
+    DatabaseNotifications::routes();
+});
+```
+
+```php
+use Oriel\Oriel\Notifications\DatabaseNotifications;
+
+public function share(Request $request): array
+{
+    return [...parent::share($request), ...DatabaseNotifications::share()];
+}
+```
+
+The bell shows the unread count. Its panel lists the newest fifty of the reader's Oriel notifications, with Mark all as read, Clear, and a close button on each, which deletes it, as v5's does. With none it says "No notifications" and "Please check again later.". The prop is polled every 30 seconds, as v5 polls; pass another interval (`DatabaseNotifications::share('60s')`) or `null` to poll never. A guest gets no bell, and every route acts only on the signed in reader's own rows.

@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
+use Oriel\Oriel\Notifications\DatabaseNotifications;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Text;
+
+/*
+ * v5's database notifications slide over for the shell: the signed in reader's stored rows as one
+ * shared prop, and mark all as read, clear and close one, each scoped to that reader's rows.
+ */
+
+class DnpUser extends User
+{
+    use Notifiable;
+
+    protected $table = 'dnp_users';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class DnpPage extends Page
+{
+    protected function content(): array
+    {
+        return [Text::make('Home')];
+    }
+}
+
+beforeEach(function (): void {
+    Schema::create('dnp_users', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Schema::create('notifications', function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('type');
+        $table->morphs('notifiable');
+        $table->text('data');
+        $table->timestamp('read_at')->nullable();
+        $table->timestamps();
+    });
+
+    $this->ada = DnpUser::create(['name' => 'Ada']);
+    $this->grace = DnpUser::create(['name' => 'Grace']);
+
+    Notification::make()->title('Order created')->body('OR-1')->success()->sendToDatabase($this->ada);
+    Notification::make()->title('Backup done')->sendToDatabase($this->ada);
+    Notification::make()->title('For Grace')->sendToDatabase($this->grace);
+    $this->ada->notifications()->create(['id' => (string) str()->uuid(), 'type' => 'App\\Mail', 'data' => ['title' => 'Receipt']]);
+
+    Inertia::share(DatabaseNotifications::share());
+    DatabaseNotifications::routes();
+    Page::route('dnp', DnpPage::class);
+});
+
+afterEach(fn () => Schema::dropIfExists('notifications'));
+
+const DNP_INERTIA = ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'];
+
+it('shares the reader\'s own Oriel notifications, newest first, with the unread count, v5\'s polling and the panel\'s urls', function (): void {
+    $shared = $this->actingAs($this->ada)->get('/dnp', DNP_INERTIA)->assertOk()->json('props.'.DatabaseNotifications::PROP);
+
+    expect($shared['unread'])->toBe(2)
+        ->and(array_column($shared['notifications'], 'title'))->toEqualCanonicalizing(['Order created', 'Backup done'])
+        ->and($shared['notifications'][0])->toHaveKeys(['id', 'title', 'unread', 'date'])
+        ->and($shared['polling'])->toBe('30s')
+        ->and($shared['urls'])->toBe(['markAllAsRead' => '/oriel/notifications/mark-all-as-read', 'clear' => '/oriel/notifications', 'close' => '/oriel/notifications/{id}']);
+});
+
+it('shares nothing to a guest', function (): void {
+    expect($this->get('/dnp', DNP_INERTIA)->assertOk()->json('props.'.DatabaseNotifications::PROP))->toBeNull();
+});
+
+it('marks all the reader\'s own as read, and no one else\'s', function (): void {
+    $this->actingAs($this->ada)->post('/oriel/notifications/mark-all-as-read')->assertRedirect();
+
+    expect(Notification::storedFor($this->ada)->whereNull('read_at')->count())->toBe(0)
+        ->and(Notification::storedFor($this->grace)->whereNull('read_at')->count())->toBe(1)
+        ->and($this->ada->notifications()->where('type', 'App\\Mail')->whereNull('read_at')->count())->toBe(1);
+});
+
+it('clears the reader\'s own Oriel rows, and closes one, never another reader\'s', function (): void {
+    $theirs = Notification::storedFor($this->grace)->firstOrFail()->getKey();
+
+    $this->actingAs($this->ada)->delete('/oriel/notifications/'.$theirs)->assertNotFound();
+
+    $mine = Notification::storedFor($this->ada)->firstOrFail()->getKey();
+    $this->actingAs($this->ada)->delete('/oriel/notifications/'.$mine)->assertRedirect();
+
+    expect(Notification::storedFor($this->ada)->count())->toBe(1);
+
+    $this->actingAs($this->ada)->delete('/oriel/notifications')->assertRedirect();
+
+    expect(Notification::storedFor($this->ada)->count())->toBe(0)
+        ->and(Notification::storedFor($this->grace)->count())->toBe(1)
+        ->and($this->ada->notifications()->count())->toBe(1);
+});
+
+it('refuses every write to a guest', function (): void {
+    $this->post('/oriel/notifications/mark-all-as-read')->assertForbidden();
+    $this->delete('/oriel/notifications')->assertForbidden();
+
+    expect(Notification::storedFor($this->ada)->count())->toBe(2);
+});
+
+it('refuses a write without a CSRF token once the middleware really runs, and accepts the token', function (): void {
+    Route::middleware('web')->group(fn () => DatabaseNotifications::routes('web/oriel/notifications'));
+
+    $middleware = class_exists(PreventRequestForgery::class) ? PreventRequestForgery::class : ValidateCsrfToken::class;
+    app()->bind($middleware, fn ($app) => $middleware === PreventRequestForgery::class
+        ? new class($app, $app['encrypter']) extends PreventRequestForgery
+        {
+            protected function runningUnitTests(): bool
+            {
+                return false;
+            }
+        }
+        : new class($app, $app['encrypter']) extends ValidateCsrfToken
+        {
+            protected function runningUnitTests(): bool
+            {
+                return false;
+            }
+        });
+
+    $this->actingAs($this->ada)->delete('/web/oriel/notifications')->assertStatus(419);
+    expect(Notification::storedFor($this->ada)->count())->toBe(2);
+
+    $this->startSession();
+    $encrypter = app('encrypter');
+    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false))
+        ->delete('/web/oriel/notifications')->assertRedirect();
+
+    expect(Notification::storedFor($this->ada)->count())->toBe(0);
+});

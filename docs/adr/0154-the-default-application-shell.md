@@ -517,3 +517,7 @@ The three items the stage 3 amendment left open are closed.
 - The axe exception. Narrowed as recommended, per the ADR-0009 amendment (0aaec95b) and playground f4b6992: the original partially obscured entry now covers only nodes outside the sidebar, and a second entry covers only shell navigation whose box crosses the top or bottom of the sidebar's scroll box when the scan ends. Playground 88d8af6 asserts the page recorder's place facts in `OrielShellTest` (every excused item outside the box, a visible item inside it), so a recorder that matched too much now fails the suite; horizontal overflow no longer counts as scrolled out.
 
 Still not covered: the playground mounts only the `inset` variant, so no browser test covers `sidebar`, whose rail clips its last icon at the footer edge when the navigation scrolls.
+
+## Amendment 2026-11-28: user menu, three way theme and the bell
+
+The two state theme button becomes v5's light, dark and system choice, a `user` prop draws v5's user menu, and the `bell` slot defaults to the database notifications slide over when `DatabaseNotifications::share()` is in the shared props (ADR-0169). The slots still replace both.
