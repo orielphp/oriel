@@ -45,8 +45,10 @@ class ListRecords extends Page
         // View before edit, as in v5, each only for a reader that page would let in. An explicit
         // recordUrl() always wins over this default, and a url wins over the default record action.
         $table->defaultRecordUrl(static fn (Model $record): ?string => $resource::getRecordPageUrl($record))->defaultRecordAction();
-        // A row whose cells are all blank still names its link: by the record's title, as v5 names a record.
-        $table->recordLabelUsing(static fn (Model $record): string => $resource::getRecordTitle($record));
+        // A row whose cells are all blank still names its link: by the resource's record title, unless the table names its own.
+        if (! $table->hasCustomRecordTitle() && $table->getRecordTitleAttribute() === null) {
+            $table->recordTitle(static fn (Model $record): string => $resource::getRecordTitle($record));
+        }
 
         return $this->withHeader([$table], $actions);
     }

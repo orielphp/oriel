@@ -636,12 +636,12 @@ abstract class RelationManager
                 $table->tabs($tabs)->defaultTab($manager->getDefaultActiveTab());
             }
 
-            // A row link over a blank cell is named as v5 names the record: its title attribute, else the model label.
-            $table->recordLabelUsing(static function (Model $record): string {
-                $title = static::$recordTitleAttribute === null || static::$recordTitleAttribute === '' ? null : $record->getAttribute(static::$recordTitleAttribute);
+            // As v5's makeTable(), before the manager's own table(): a row is titled by the title attribute, else the model label.
+            $table->modelLabel(static::getModelLabel());
 
-                return is_scalar($title) && $title !== '' ? (string) $title : static::getModelLabel();
-            });
+            if (static::$recordTitleAttribute !== null && static::$recordTitleAttribute !== '') {
+                $table->recordTitleAttribute(static::$recordTitleAttribute);
+            }
 
             $table = $manager->table($table)->defaultRecordAction();
         } finally {

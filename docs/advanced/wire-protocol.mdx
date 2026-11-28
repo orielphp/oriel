@@ -78,7 +78,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `_actionUrls` | table row | The urls of the row actions whose `url()` closure reads the record, resolved for this record, by action key. |
 | `_actionProps` | table row | The label, icon, tooltip, color and disabled flag of the row actions whose closures read the record, resolved for this record, by action key. |
 | `_recordAction` | table row | The key of the row action a click on the row fires, from `recordAction()`. |
-| `_label` | table row | The row's record label, when `recordLabelUsing()` is set. |
+| `_label` | table row | The record's title, which names a row link drawn over a blank cell: on a row with a record url, or on every row when the table names a title (`recordTitle()`, `recordTitleAttribute()`), and in a ModalTableSelect the option label its pick writes. |
 | `envelope` | page prop | The built envelope. |
 | `title` | page prop | The page title. |
 | `regions` | page prop | Declared regions, addressed as `regions.<name>`. |

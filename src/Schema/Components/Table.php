@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Columns\Column;
@@ -46,6 +45,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordAction;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordClasses;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordKey;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSavedViews;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSelection;
@@ -131,6 +131,7 @@ final class Table extends Component implements DefersLoading
     use HasRecordActions;
     use HasRecordClasses;
     use HasRecordKey;
+    use HasRecords;
     use HasRecordUrl;
     use HasSavedViews;
     use HasSelection;
@@ -2290,9 +2291,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * A row's name as `_label`: what a ModalTableSelect writes into its field on a pick, so the
-     * collapsed field reads right without a round trip, and on a resource's list the record title
-     * that names a row link whose cell is blank.
+     * A row's name as `_label` for a ModalTableSelect: what it writes into its field on a pick, so
+     * the collapsed field reads right without a round trip. Elsewhere `_label` is the record title.
      *
      * @internal
      */
@@ -2326,10 +2326,10 @@ final class Table extends Component implements DefersLoading
      */
     private function withRecordLabel(array $row, Model $record): array
     {
-        // A row link over a blank cell still needs a name: without a label closure, the model label, v5's last fallback for a record's title.
+        // A row link over a blank cell is named by the record's title, which a table that names one sends for every row.
         $label = match (true) {
             $this->recordLabelUsing !== null => ($this->recordLabelUsing)($record),
-            isset($row['_url']) => Str::of(class_basename($record))->headline()->lower()->toString(),
+            isset($row['_url']) || $this->hasCustomRecordTitle() || $this->getRecordTitleAttribute() !== null => $this->getRecordTitle($record),
             default => null,
         };
 

@@ -147,6 +147,15 @@ class TasksRelationManager extends RelationManager
     }
 }
 
+/** A manager whose own table() titles its rows, over the title attribute the manager declares. */
+class TitledTasksRelationManager extends TasksRelationManager
+{
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->recordTitle(fn (Model $record): string => "Task {$record->getAttribute('title')}");
+    }
+}
+
 /**
  * A picker narrowed by modifyPickerQuery(). The scope excludes Gamma, so the read path and the
  * write path can be asked the same question separately.
@@ -513,6 +522,14 @@ it('names each row by its title attribute, so a row link over a blank cell still
     $rows = TasksRelationManager::getTable(RmProject::find(1))->toNode()['props']['rows'];
 
     expect(array_column($rows, '_label'))->toBe(['Ours']);
+});
+
+it('lets a manager\'s own table() name its rows, over its title attribute', function () {
+    app()->instance('request', new Request);
+
+    $rows = TitledTasksRelationManager::getTable(RmProject::find(1))->toNode()['props']['rows'];
+
+    expect(array_column($rows, '_label'))->toBe(['Task Ours']);
 });
 
 it('creates through the relation so a payload cannot reparent the child', function () {

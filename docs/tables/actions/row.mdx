@@ -204,6 +204,24 @@ The link goes on the first column that can hold one. A column is skipped when it
 
 Row actions and a record url coexist. Clicking an action button, including opening a menu, fires the action and never navigates the row. The same holds for an editable cell.
 
+### Naming the record a row links to
+
+A row whose linked cell is blank still needs a name for its link, and the table gives it the record's title. `recordTitleAttribute()` names the attribute that holds it, and `recordTitle()` takes a string or a closure that receives the record and returns it, as in Filament. The closure comes first, then the attribute, then the model label, which is the model's class in words unless `modelLabel()` sets one. A title that is an enum reads through its label, else its value. Without either, every row of a plain table is named by the model label alone, so a table with a record url should name its title.
+
+```php
+use App\Models\Product;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('products')
+    ->query(Product::query())
+    ->columns([TextColumn::make('name')])
+    ->recordUrl(fn (Product $record): string => route('products.edit', $record))
+    ->recordTitleAttribute('name')
+```
+
+A resource's list names its rows by the resource's record title unless its table names its own, and a relation manager sets its `$recordTitleAttribute` and model label on its table before its `table()` runs, so `table()` may replace them. The title applies to a table fed by `query()`.
+
 ## Opening a row action from the row
 
 `recordAction()` makes a click anywhere in the row fire one of its row actions, named by its key, as clicking that action's own button would. It suits a table whose records open in a modal rather than on a page of their own. A closure receives the record and returns a key, or `null` to leave that row unclickable.
@@ -360,5 +378,9 @@ Table::make('labels')
 
 - `recordUrl(Closure|string|null $url, Closure|bool|null $shouldOpenInNewTab = null)` Makes each row navigate to a url, which may carry `{key}`.
 - `openRecordUrlInNewTab(Closure|bool $condition = true)` Opens the record url in a new tab.
+- `recordTitle(Closure|string|null $title)` Names each record, for the row link's name.
+- `recordTitleAttribute(Closure|string|null $attribute)` Names the attribute that holds each record's title.
+- `modelLabel(Closure|string|null $label)` Sets the model label a record without a title is named by.
+- `getRecordTitle(Model $record)`, `getRecordTitleAttribute()` and `hasCustomRecordTitle()` read them back.
 
 Selection and toolbar actions are on [the bulk actions page](/tables/actions/bulk#method-reference).

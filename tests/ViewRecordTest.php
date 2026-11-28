@@ -98,6 +98,35 @@ class ViewTestEditOnlyResource extends Resource
     }
 }
 
+/** A resource whose table names its own record title, which wins over the resource's. */
+class ViewTestTitledResource extends Resource
+{
+    protected static ?string $model = ViewTestWidget::class;
+
+    protected static ?string $slug = 'titled-widgets';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $storeRequest = ViewTestStoreRequest::class;
+
+    protected static ?string $updateRequest = ViewTestStoreRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(ViewTestWidget::query())->columns([TextColumn::make('name')])->recordTitleAttribute('status');
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class, 'edit' => EditRecord::class];
+    }
+}
+
 /** An index-only resource stays legal, view page or not. */
 class ViewTestIndexOnlyResource extends Resource
 {
@@ -132,6 +161,7 @@ beforeEach(function () {
     ViewTestWidgetResource::routes();
     ViewTestEditOnlyResource::routes();
     ViewTestIndexOnlyResource::routes();
+    ViewTestTitledResource::routes();
 });
 
 afterEach(function () {
@@ -223,6 +253,15 @@ it('names each linked list row by its record title, so a row whose cells are all
 
     // v5's getRecordTitle(): the title attribute, else the model label.
     expect($table['props']['rows'][0]['_label'])->toBe(ViewTestWidgetResource::getRecordTitle(ViewTestWidget::query()->first()));
+});
+
+it('names a list row by the table\'s own record title over the resource\'s', function () {
+    ViewTestWidget::create(['name' => 'Ada']);
+
+    $row = viewFindNode(viewPage('/titled-widgets')['props']['envelope']['schema'], 'table')['props']['rows'][0];
+
+    expect($row)->toHaveKey('_url')
+        ->and($row['_label'])->toBe('active');
 });
 
 it('still links list rows to the edit page when the resource registers no view page', function () {
