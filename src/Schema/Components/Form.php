@@ -1115,6 +1115,15 @@ final class Form extends Component
         $field->rememberOldState($old);
         $field->callAfterStateUpdated($state);
 
+        // v5's callAfterStateUpdated() bubbles to the parent component (schemas HasState.php), so
+        // an item field's change also runs its repeater's or builder's hooks, after its own.
+        $owner = $field->propValue('name') === $updated && ($item = self::itemPath($updated)) !== null ? $this->fieldNamed($item['owner']) : null;
+
+        if ($owner instanceof Repeater || $owner instanceof Builder) {
+            $owner->rememberOldState($old);
+            $owner->callAfterStateUpdated($state);
+        }
+
         $this->applyWrittenState($state);
     }
 

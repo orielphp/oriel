@@ -276,6 +276,8 @@ To read a field outside the item, start the path with `/` or pass `isAbsolute: t
 
 A form filled from a record paints each row in its correct shape on the first render, before any request. A row the reader has just added shows its short shape until its first reaction, because adding a row happens in the browser with no request. Choosing the value that reveals a field is that first reaction, so the reveal arrives with the choice.
 
+When a live field inside an item changes, its own `afterStateUpdated()` runs and then the repeater's (or the builder's), with the repeater's whole state, as Filament's does. A repeater hook that sums its lines therefore follows every line edit as well as each added or deleted row.
+
 A closure `default()` on a field read by another closure on the first render has nothing to read, because evaluating that default needs the state in the first place. Use a literal default for a field a condition depends on.
 
 ## Understanding how a form re-renders
