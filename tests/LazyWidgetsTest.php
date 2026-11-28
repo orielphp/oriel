@@ -43,6 +43,7 @@ class LazyWidgetsPage extends Page
         return [
             Table::make('latest-orders')->heading('Latest orders')->columns([TextColumn::make('number')])->records([['_key' => '1', 'number' => 'OR-1']]),
             Stat::make('Eager', 1)->lazyLoaded(false),
+            Table::make('flagged-orders')->queryStringIdentifier('flagged')->columns([TextColumn::make('number')])->records([['_key' => '2', 'number' => 'OR-2']]),
         ];
     }
 
@@ -86,6 +87,18 @@ it('answers the deferred request with the widget it stands for', function (): vo
     expect($body['props']['regions']['widgets-header-0'][0]['type'])->toBe('grid')
         ->and($body['props']['regions']['widgets-header-0'][0]['children'][0]['props']['value'])->toBe('$1,200')
         ->and(LazyWidgetsPage::$revenueQueries)->toBe(1);
+});
+
+it('answers a lazy table widget\'s region under its table\'s state identity, its own identifier or else the region\'s name', function (): void {
+    $footer = invokePage(new LazyWidgetsPage, inertiaRequest())['props']['envelope']['schema']['children'][3]['children'];
+
+    expect(array_map(fn (array $node): ?string => $node['props']['name'] ?? null, $footer))->toBe(['widgets-footer-0', null, 'flagged']);
+
+    $body = invokePage(new LazyWidgetsPage, regionPartialRequest(['regions.widgets-footer-0', 'regions.flagged']));
+
+    expect($body['props']['regions']['widgets-footer-0'][0]['props'])->toMatchArray(['queryStringIdentifier' => 'widgets-footer-0'])
+        ->and($body['props']['regions']['flagged'][0]['props'])->toMatchArray(['queryStringIdentifier' => 'flagged'])
+        ->and(array_column($body['props']['regions']['flagged'][0]['props']['rows'], 'number'))->toBe(['OR-2']);
 });
 
 it('redraws the widgets with the envelope on a partial that asks for it, so a table visit moves them', function (): void {

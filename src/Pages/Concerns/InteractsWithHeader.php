@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
@@ -173,7 +174,7 @@ trait InteractsWithHeader
 
         foreach ($widgets as $index => $widget) {
             if ($widget->isLazyLoaded() && ! $this->redrawsEnvelope()) {
-                $widgets[$index] = Region::make(self::widgetRegionName($band, $index))->spanLike($widget)->placeholderFor($widget)->band('widgets-'.$band);
+                $widgets[$index] = Region::make(self::widgetRegionName($band, $index, $widget))->spanLike($widget)->placeholderFor($widget)->band('widgets-'.$band);
             }
         }
 
@@ -195,7 +196,7 @@ trait InteractsWithHeader
         foreach (['header', 'footer'] as $band) {
             foreach ($this->bandWidgets($band) as $index => $widget) {
                 if ($widget->isLazyLoaded() && ! $this->redrawsEnvelope()) {
-                    $regions[self::widgetRegionName($band, $index)] = DeferredRegion::make(fn (): array => [$this->bandWidgets($band)[$index]])->whenVisible();
+                    $regions[self::widgetRegionName($band, $index, $widget)] = DeferredRegion::make(fn (): array => [$this->bandWidgets($band)[$index]])->whenVisible();
                 }
             }
         }
@@ -203,15 +204,31 @@ trait InteractsWithHeader
         return $regions;
     }
 
-    /** @return list<Component> */
+    /**
+     * A lazy table widget without a state identity takes its region's name as one, since a region
+     * reloads by name and its table's state must nest under the same name.
+     *
+     * @return list<Component>
+     */
     private function bandWidgets(string $band): array
     {
-        return $this->oncePerRequest('widgets-'.$band, fn (): array => self::visibleOnly($band === 'header' ? $this->getHeaderWidgets() : $this->getFooterWidgets()));
+        return $this->oncePerRequest('widgets-'.$band, function () use ($band): array {
+            $widgets = self::visibleOnly($band === 'header' ? $this->getHeaderWidgets() : $this->getFooterWidgets());
+
+            foreach ($widgets as $index => $widget) {
+                if ($widget instanceof Table && $widget->isLazyLoaded() && $widget->getQueryStringIdentifier() === null) {
+                    $widget->queryStringIdentifier(self::widgetRegionName($band, $index, $widget));
+                }
+            }
+
+            return $widgets;
+        });
     }
 
-    private static function widgetRegionName(string $band, int $index): string
+    /** A table widget's region is named by its table's state identity, any other by its place. */
+    private static function widgetRegionName(string $band, int $index, Component $widget): string
     {
-        return "widgets-{$band}-{$index}";
+        return $widget instanceof Table ? ($widget->getQueryStringIdentifier() ?? "widgets-{$band}-{$index}") : "widgets-{$band}-{$index}";
     }
 
     /**
