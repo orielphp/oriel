@@ -61,6 +61,8 @@ The field that drives the condition needs `live()`. Without it, nothing tells th
 
 `$get` reads the form's current values. It resolves by the parameter name `$get` or by the `Get` type hint, so `fn ($get)` and `fn (Get $get)` are the same closure. An unknown path returns `null`.
 
+A posted value arrives as a string, so `$get` also reads typed, with Filament's names and casts: `$get->string('name')`, `$get->integer('quantity')`, `$get->float('price')`, `$get->boolean('active')`, `$get->array('tags')`, `$get->date('starts_at')` (Carbon) and `$get->enum('status', Status::class)` (a backing value read as its case, `null` when no case matches). Pass `isNullable: true` to read a blank value as `null` instead of the cast empty value, and `isAbsolute: true` as you would to `$get()`. `$get->filled('name')` and `$get->blank('name')` answer as Laravel's `filled()` and `blank()` do.
+
 A hidden field is not on the page: it is not in the HTML, it holds no value and it does not submit. A condition can still read a hidden field's value through `$get`, so one hidden field may depend on another.
 
 `visible()` and `hidden()` also work on layout components. A hidden section hides every field inside it.
