@@ -114,12 +114,20 @@ trait HasGlobalSearch
     }
 
     /**
-     * The view page when the reader may view the record, else the edit page when they may update
-     * it, else null. A null URL drops the result, as in v5.
+     * v5's order: the view page when the reader may view the record, else the edit page when they
+     * may update it, else the list with the row's view or edit action opened for it
+     * (`?tableAction=` and `?tableActionRecord=`), else null. A null URL drops the result.
      */
     public static function getGlobalSearchResultUrl(Model $record): ?string
     {
-        return static::getRecordPageUrl($record);
+        $key = $record->getKey();
+
+        return static::getRecordPageUrl($record) ?? match (true) {
+            ! is_scalar($key) => null,
+            PolicyCheck::allows('view', $record) => static::getUrl('index', ['tableAction' => 'view', 'tableActionRecord' => $key]),
+            static::canWrite('update', $record) => static::getUrl('index', ['tableAction' => 'edit', 'tableActionRecord' => $key]),
+            default => null,
+        };
     }
 
     /**

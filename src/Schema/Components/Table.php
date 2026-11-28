@@ -359,6 +359,10 @@ final class Table extends Component implements DefersLoading
             $props['rows'] = $state['rows'];
         }
 
+        if (! $this->isWithheld() && ($mounted = $this->mountedRecordActionProp(request())) !== null) {
+            $props['mountedRecordAction'] = $mounted;
+        }
+
         // Keyed by column, so hiding or reordering a column moves its summary client side.
         if ($state['summaries'] !== []) {
             $props['summaries'] = $state['summaries'];
@@ -2525,6 +2529,38 @@ final class Table extends Component implements DefersLoading
     public function refusesRowWrite(string|array $url, string $method, mixed $record, array $alsoDrawn = []): bool
     {
         return $this->refusesRow(static fn (Action $action): bool => in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method), $record, $alsoDrawn);
+    }
+
+    /**
+     * v5's `?tableAction=` and `?tableActionRecord=` (`InteractsWithActions::$defaultTableAction`):
+     * a row action with a modal opened for a record from the address, as a global search result
+     * links to it. The page's own table only (no query string identifier). Nothing for an unknown
+     * action, a record the table does not return, an action hidden or disabled for it, or one with
+     * no modal, which a crafted link would otherwise run, as v5 refuses.
+     *
+     * @return array{action: string, row: array<string, mixed>}|null
+     */
+    private function mountedRecordActionProp(Request $request): ?array
+    {
+        $key = $request->query('tableAction');
+        $recordKey = $request->query('tableActionRecord');
+
+        if (! is_string($key) || ! is_string($recordKey) || $this->getQueryStringIdentifier() !== null) {
+            return null;
+        }
+
+        $action = $this->findRecordAction($key);
+        $record = $action === null ? null : $this->findRecord($recordKey, $request);
+
+        if ($action === null || $record === null || ! $action->isVisible() || ! $action->isVisibleForRecord($record) || ! $action->groupsAllow($record) || $action->isDisabledForRecord($record)) {
+            return null;
+        }
+
+        if ($action->componentChildren() === [] && $action->slotComponents() === []) {
+            return null;
+        }
+
+        return ['action' => $key, 'row' => $this->serializeModelRow($record)];
     }
 
     /**

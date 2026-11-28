@@ -121,7 +121,7 @@ class ProjectResource extends Resource
 
 A row action hides per record when its closure names `$record`. See [row actions](/tables/actions/row) for the per record rules. `PolicyCheck::allows()` asks a policy alone, without the parent check a nested resource adds or your `authorizeMutation()` override.
 
-Links follow the same checks. A list row, a global search result and a record breadcrumb link to the view page when the reader may view the record, else to the edit page when they may update it, else nowhere, the create page's redirect goes to that link for the new record, else to the list, and the edit page's redirect stays on the edit page while the reader may still update the saved record, else goes to that link, else to the list. `getRecordPageUrl()` answers the same question for your own links.
+Links follow the same checks. A list row, a global search result and a record breadcrumb link to the view page when the reader may view the record, else to the edit page when they may update it, else nowhere (a global search result then links to the list with the row's view or edit action open, as v5's does), the create page's redirect goes to that link for the new record, else to the list, and the edit page's redirect stays on the edit page while the reader may still update the saved record, else goes to that link, else to the list. `getRecordPageUrl()` answers the same question for your own links.
 
 Hiding is cosmetic. The route still checks the policy, so a hidden button never makes a refused request safe or unsafe.
 

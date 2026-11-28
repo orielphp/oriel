@@ -146,3 +146,7 @@ D2's keybinding default (`:53`) and the Rejected entry "A default cmd+k" (`:124`
 Answered 2026-11-25 (ADR-0154 S1): the shell's Cmd or Ctrl plus K opens the search from anywhere, a field included, except when the focused field itself used the key, which the event shows by arriving default prevented (the markdown editor's link command). It does not yield to every editable field as Cmd or Ctrl plus B does. The same rule holds for a bare `OrielGlobalSearch` with key bindings of its own.
 
 Corrected 2026-11-25 after ADR-0154's stage 2: the width member drafted above as "a results panel width prop" was built as `resultsMinWidth`, a CSS length applied as the panel's minimum width; the paragraph above now names it.
+
+## Amendment 2026-11-28: the list fallback
+
+`getGlobalSearchResultUrl()` now takes v5's whole order: after the view and edit pages, the list with the row's view or edit action opened from the address (ADR-0168), so a resource without record pages is no longer left out of the results.
