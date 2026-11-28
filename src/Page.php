@@ -10,6 +10,7 @@ use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route as RouteFacade;
@@ -52,7 +53,7 @@ use WeakMap;
  * flat sibling list and binds the class to a route (`Route::get('/users', UsersPage::class)`);
  * Laravel owns middleware and authorization on that route.
  */
-abstract class Page
+abstract class Page implements HasMiddleware
 {
     use HasNavigation;
     use ResolvesChrome;
@@ -253,6 +254,18 @@ abstract class Page
         $routes->middleware(SkipUnchangedSessionWrite::class);
 
         return $name === null ? $routes : $routes->name($name);
+    }
+
+    /**
+     * Laravel's controller middleware: every route bound to a page keeps a background read off the
+     * session's flash, a plain `Route::get()` included. An override merges `parent::middleware()`.
+     *
+     * @return list<string>
+     */
+    #[\Override]
+    public static function middleware(): array
+    {
+        return [SkipUnchangedSessionWrite::class];
     }
 
     /**

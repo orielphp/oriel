@@ -471,3 +471,18 @@ it('keeps a flash pending when a global search runs', function (): void {
 
     expect(srrStored($id))->toHaveKeys(['errors', Notification::FLASH_KEY]);
 });
+
+it('holds the flash for a page registered with a plain Route::get, as Page::route() does', function (): void {
+    Route::middleware('web')->get('srr-plain', SrrPage::class);
+    config()->set('session.driver', 'file');
+    $id = srrEstablishedSession();
+    srrFlashPending($id);
+
+    test()->withCookie(config('session.cookie'), $id)->get('/srr-plain', [...srrPartialHeaders(Page::REGIONS_PROP.'.lazy'), SkipUnchangedSessionWrite::BACKGROUND_HEADER => '1'])->assertOk();
+
+    expect(srrStored($id))->toHaveKeys(['errors', Notification::FLASH_KEY]);
+
+    $visit = test()->withCookie(config('session.cookie'), $id)->get('/srr-plain', srrPartialHeaders('envelope'))->assertOk();
+
+    expect($visit->json('props.oriel.notifications'))->toBe([['title' => 'Saved']]);
+});
