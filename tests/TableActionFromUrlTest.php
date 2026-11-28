@@ -10,6 +10,7 @@ use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -56,6 +57,7 @@ class TafDepartmentResource extends Resource
         return $table->query(TafDepartment::query()->where('archived', false))->columns([TextColumn::make('name')])->recordActions([
             ViewAction::make()->schema([TextEntry::make('name')])->hidden(fn (TafDepartment $record): bool => $record->name === 'Secret'),
             Action::make('Ping')->key('ping')->action('/ping')->requiresConfirmation(),
+            Action::make('Rename')->key('rename')->action('/rename')->schema([TextInput::make('name')])->disabled(fn (TafDepartment $record): bool => $record->name === 'Sales'),
         ]);
     }
 
@@ -106,6 +108,8 @@ function tafTableProps(mixed $test, string $query): array
 }
 
 it('opens a row action\'s modal for the record the address names', function (): void {
+    expect(tafTableProps($this, '?tableAction=rename&tableActionRecord=2')['mountedRecordAction']['action'])->toBe('rename');
+
     $mounted = tafTableProps($this, '?tableAction=view&tableActionRecord=1')['mountedRecordAction'];
 
     expect($mounted['action'])->toBe('view')
@@ -122,6 +126,11 @@ it('opens nothing for a missing record, one the table leaves out, an action hidd
     'unknown action' => '?tableAction=delete&tableActionRecord=1',
     'confirmation without a modal' => '?tableAction=ping&tableActionRecord=1',
     'no record' => '?tableAction=view',
+    'disabled for the record' => '?tableAction=rename&tableActionRecord=1',
+    'an array for the action' => '?tableAction[]=view&tableActionRecord=1',
+    'an array for the record' => '?tableAction=view&tableActionRecord[]=1',
+    'a very long record key' => '?tableAction=view&tableActionRecord='.str_repeat('9', 5000),
+    'a very long action name' => '?tableAction='.str_repeat('v', 5000).'&tableActionRecord=1',
 ]);
 
 it('links a global search result of a resource without record pages to the list with its view modal open', function (): void {
