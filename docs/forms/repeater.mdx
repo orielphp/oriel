@@ -103,6 +103,24 @@ Repeater::make('members')
 
 On a plain list these flags are controls only. On a [relationship repeater](#saving-to-a-relationship) the server enforces them as well.
 
+## Reacting to added and deleted items
+
+A repeater's `afterStateUpdated()` runs when the reader adds, deletes, clones or reorders an item, as Filament v5's does, so it can set another field: here a total that follows the lines.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+
+Repeater::make('lines')
+    ->schema([TextInput::make('amount')->numeric()])
+    ->afterStateUpdated(function (?array $state, Set $set): void {
+        $set('total', number_format(collect($state ?? [])->sum(fn (array $line): float => (float) ($line['amount'] ?? 0)), 2));
+    });
+```
+
+Each of those changes sends the form's reactive round trip naming the repeater. Typing inside an item does not, unless the repeater or that field is `live()`.
+
 ## Customising the add button
 
 `addActionLabel()` changes the text of the add button. `addActionAlignment()` places it at `start` (the default), `center` or `end`, as a string or the `Alignment` enum. `left` and `right` are accepted as `start` and `end`, and other alignments throw.

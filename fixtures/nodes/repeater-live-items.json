@@ -1,0 +1,46 @@
+{
+    "type": "repeater",
+    "props": {
+        "name": "items",
+        "label": "Line items",
+        "liveItems": true,
+        "addActionLabel": "Add item",
+        "translations": {
+            "remove": "Remove item :position",
+            "add_first": "No items yet.",
+            "item_position": "Item :position",
+            "removed_item": "Row :position was removed after it failed validation.",
+            "reorder": "Reorder item :position"
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "repeater-item",
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "items.*.title",
+                            "label": "Title"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "items.0.title",
+                        "label": "Title"
+                    }
+                }
+            ]
+        }
+    ]
+}

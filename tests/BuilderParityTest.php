@@ -874,6 +874,7 @@ function fixtureBuilders(): array
 
             return $field;
         },
+        'nodes/repeater-live-items.json' => fn (): Component => Repeater::make('items')->label('Line items')->schema([TextInput::make('title')->label('Title')])->afterStateUpdated(fn () => null),
         'nodes/repeater.json' => function (): Component {
             $field = Repeater::make('items')
                 ->label('Line items')

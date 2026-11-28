@@ -356,6 +356,13 @@ abstract class Field extends Component
             $props['extraInputAttributes'] = (object) $input;
         }
 
+        // v5's repeater and builder actions are server round trips that run the field's
+        // afterStateUpdated() (`Repeater::getAddAction()` to `getReorderAction()`): here the reader
+        // adds, deletes, clones and reorders in the browser, which then sends the field's own pass.
+        if (($this instanceof Repeater || $this instanceof Builder) && $this->afterStateUpdated !== [] && ($props['live'] ?? false) !== true) {
+            $props['liveItems'] = true;
+        }
+
         if (($props['live'] ?? false) !== true) {
             unset($props['liveOnBlur'], $props['liveDebounce']);
 
