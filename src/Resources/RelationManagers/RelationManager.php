@@ -29,6 +29,7 @@ use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\AuthorizeResourceAccess;
 use Oriel\Oriel\Resources\OmittedRoutes;
+use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Routing\RouteShadowing;
@@ -1564,14 +1565,34 @@ abstract class RelationManager
     }
 
     /**
-     * Where a mutation lands. The parent's edit page, because that is where the
-     * relation table the author placed actually lives.
+     * Where a mutation lands: back on the owner's related records page drawing this manager when
+     * it was sent from there, as v5's actions stay on their page; the owner's edit page otherwise. Only the path of the previous url is read, so the redirect stays
+     * on this application's own url for that page, with the previous query kept.
      *
      * @param  class-string<resource>  $resource
      */
     public static function getRedirectUrl(string $resource, Model $parent): string
     {
-        return $resource::getUrl('edit', self::ownerParameters($resource, $parent));
+        $parameters = self::ownerParameters($resource, $parent);
+        $edit = $resource::getUrl('edit', $parameters);
+        $previous = (string) request()->headers->get('referer', '');
+        $path = '/'.ltrim((string) parse_url($previous, PHP_URL_PATH), '/');
+
+        foreach ($resource::getPages() as $name => $page) {
+            if (! is_subclass_of($page, ManageRelatedRecords::class) || $page::getRelationManager() !== static::class) {
+                continue;
+            }
+
+            $url = $resource::getUrl($name, $parameters);
+
+            if ($path === '/'.ltrim((string) parse_url($url, PHP_URL_PATH), '/')) {
+                $query = parse_url($previous, PHP_URL_QUERY);
+
+                return is_string($query) && $query !== '' ? $url.'?'.$query : $url;
+            }
+        }
+
+        return $edit;
     }
 
     /**

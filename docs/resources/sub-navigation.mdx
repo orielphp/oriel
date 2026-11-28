@@ -33,7 +33,7 @@ Each page is listed with its navigation label and icon: "View" with an eye and "
 
 ## A page for a relationship
 
-`ManageRelatedRecords` gives a relationship a page under the record, `/posts/{record}/comments`, titled "Manage {record title} Comments". It draws a relation manager's table, so the manager's form, infolist and actions work as they do below a record, posting to the manager's routes, which are scoped to the record.
+`ManageRelatedRecords` gives a relationship a page under the record, `/posts/{record}/comments`, titled "Manage {record title} Comments". It draws a relation manager's table, so the manager's form, infolist and actions work as they do below a record, posting to the manager's routes, which are scoped to the record. A write lands back on the page.
 
 ```php
 use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;

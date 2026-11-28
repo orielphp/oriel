@@ -24,3 +24,7 @@ Status: accepted and built (2026-11-28). The maintainer's decision: "If filament
 ## Tests
 
 Core `tests/RecordSubNavigationTest.php` (8): the three items at Start with the current one marked on edit and on view, Top and End, an item the policy refuses absent beside its positive control, no node on a resource declaring none, the related page's title, crumbs, rows of the owner only and its create action posting to the owner's manager route, 404 for a missing owner, 403 under a refusing `viewAny`, and a write through the manager scoped to the owner. `BuilderParityTest` reproduces the three fixtures. Renderer `tests/sub-navigation.test.ts` (5): each position from its fixture, the named nav, the links, the content, the single `aria-current`. Owed browser proofs: the painted layout per position at desktop and phone width, keyboard order, and an axe scan in light and dark.
+
+## Amendment 2026-11-28: a write lands back on the page
+
+The integrator's browser flow found the related records page's writes landing on the owner's edit page, as every manager write did, so editing a comment on a post's Comments page left the page. `RelationManager::getRedirectUrl()` now returns the related records page drawing that manager when the write's previous url is that page, keeping its query and reading only the path, so the redirect stays on the application's own url; every other write lands where it did (`tests/RecordSubNavigationTest.php`, red first). A manager below a view page still lands on the edit page, a difference from v5 left as it was (reported, not aligned).
