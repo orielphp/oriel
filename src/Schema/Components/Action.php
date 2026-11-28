@@ -643,6 +643,22 @@ class Action extends Component
         return $this;
     }
 
+    /** On a stored notification, closing deletes it, as v5's panel does (ADR-0169 amendment). */
+    public function close(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('close', $condition, false);
+    }
+
+    public function markAsRead(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('markAsRead', $condition, false);
+    }
+
+    public function markAsUnread(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('markAsUnread', $condition, false);
+    }
+
     public function link(): static
     {
         $this->variant = 'link';

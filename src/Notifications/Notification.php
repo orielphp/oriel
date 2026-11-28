@@ -47,6 +47,9 @@ final class Notification
      */
     public const string FORMAT = 'oriel';
 
+    /** What a stored action may carry: a url, the three panel writes, and trigger chrome. */
+    private const array STORED_ACTION_PROPS = ['label', 'url', 'urlInNewTab', 'close', 'markAsRead', 'markAsUnread', 'color', 'disabled', 'variant', 'icon', 'iconPosition', 'size', 'tooltip', 'outlined', 'badge', 'badgeColor'];
+
     /** @var list<string> */
     public const array STATUSES = ['success', 'warning', 'danger', 'info'];
 
@@ -280,18 +283,20 @@ final class Notification
      * id in `data` would give two answers. The duration is forced persistent, since a stored
      * notification never auto-dismisses. `format` is stamped so a reader can scope to Oriel's rows.
      *
-     * Actions are refused rather than stored: the reader is a Table whose record actions are
-     * declared on the table, so stored actions would be bytes nothing reads.
+     * Actions are stored as the nodes the shell's panel draws (ADR-0169 amendment): a url, v5's
+     * close, markAsRead and markAsUnread, and trigger chrome. The url is resolved here, by the
+     * server, and never read from a request. An action that posts, confirms or opens a modal is
+     * refused, since the panel draws it on whatever page the reader is on.
      *
      * @return array<string, mixed>
      */
     public function getDatabaseMessage(): array
     {
-        if ($this->actions !== []) {
-            throw new InvalidArgumentException('A database notification cannot carry actions: the documented reader is a Table, whose actions are declared on the table rather than read from a stored payload. Declare the action on the reader instead.');
-        }
-
         $payload = $this->basePayload();
+
+        if ($this->actions !== []) {
+            $payload['actions'] = array_map(self::storedActionNode(...), $this->actions);
+        }
 
         if ($this->downloads !== []) {
             $payload['downloads'] = $this->downloads;
@@ -302,6 +307,23 @@ final class Notification
         unset($payload['id'], $payload['duration']);
 
         return [...$payload, 'duration' => self::PERSISTENT, 'format' => self::FORMAT];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function storedActionNode(Action $action): array
+    {
+        $node = $action->toNotificationNode();
+        /** @var array<string, mixed> $props */
+        $props = $node['props'] ?? [];
+        $foreign = array_diff(array_keys($node), ['type', 'props', 'key']) !== [] ? ['children'] : array_keys(array_diff_key($props, array_flip(self::STORED_ACTION_PROPS)));
+
+        if ($foreign !== []) {
+            throw new InvalidArgumentException(sprintf('A stored notification action navigates with url() or closes, marks as read or marks as unread; "%s" also carries %s, which the panel cannot run on whatever page the reader is on.', is_string($props['label'] ?? null) ? $props['label'] : 'action', implode(', ', $foreign)));
+        }
+
+        return $node;
     }
 
     /**
@@ -360,6 +382,14 @@ final class Notification
         }
 
         $payload = $this->basePayload();
+
+        foreach ($this->actions as $action) {
+            $props = $action->toNode()['props'] ?? [];
+
+            if (is_array($props) && array_intersect_key($props, ['markAsRead' => true, 'markAsUnread' => true]) !== []) {
+                throw new InvalidArgumentException('markAsRead() and markAsUnread() belong to a notification stored with sendToDatabase(): only a stored notification has a read state.');
+            }
+        }
 
         if ($actions !== []) {
             // An action the author did not style renders as a link on a toast, as in v5.

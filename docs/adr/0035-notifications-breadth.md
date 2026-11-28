@@ -278,3 +278,8 @@ A host that has published the package translations should publish the new key. A
 ## Amended by ADR-0145 (2026-10-19)
 
 `Notification::status()` is public and validated against the four names the toaster draws, and `send()` returns the notification.
+
+
+## Amendment (2026-11-28): stored actions built
+
+The refusal of actions on a database notification is reversed by ADR-0169 amendment 1. Its ground, that the composed table reader cannot render them, no longer holds once the shell's panel draws each stored row; actions that navigate, close, or mark as read or unread are stored and drawn there.

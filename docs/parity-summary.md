@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_276 rows: 185 full, 11 partial, 1 missing, 20 rejected, 33 settled, 26 oriel-only._
+_276 rows: 186 full, 11 partial, 1 missing, 19 rejected, 33 settled, 26 oriel-only._
 
 ## How to read the numbers
 
@@ -78,13 +78,13 @@ _49 rows: 28 full, 2 partial, 1 missing, 1 rejected, 11 settled, 6 oriel-only._
 
 ## Notifications
 
-_13 rows: 10 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
+_13 rows: 11 full, 0 partial, 0 missing, 1 rejected, 0 settled, 1 oriel-only._
 
-**Whole.** Flash and toast covering persistence, icons, a predictable id that updates its toast in place, interactive actions, close by id from PHP, placement on screen, and database notifications over Laravel's own table with a documented reader and the shell's bell and slide over (ADR-0169).
+**Whole.** Flash and toast covering persistence, icons, a predictable id that updates its toast in place, interactive actions, close by id from PHP, placement on screen, and database notifications over Laravel's own table with a documented reader and the shell's bell and slide over with each stored notification's actions (ADR-0169 and its amendment 1).
 
 **Gap.** None on the rows.
 
-**Refused.** Actions replayed from a stored payload, and broadcast over websockets.
+**Refused.** Broadcast over websockets.
 
 ## Infolists / entries
 

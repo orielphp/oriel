@@ -56,7 +56,25 @@ The `data` column holds the same payload a toast carries, with three differences
 
 The row's own uuid is the notification's id. The `format` key lets you tell Oriel's rows from everything else in the table, which also holds mail receipts and other packages' notifications. Laravel fills the rest of the row: `type` is `Oriel\Oriel\Notifications\DatabaseNotification`, and `read_at` starts null.
 
-A database notification cannot carry actions, and `sendToDatabase()` throws if it does. Declare the action on the reader table instead.
+A database notification can carry actions, as in Filament v5. The shell's panel draws them under the notification. A stored action navigates with `url()`, and may also close the notification (`close()`, which deletes it), mark it as read (`markAsRead()`) or mark it as unread (`markAsUnread()`); when it does both, the write runs first and the visit follows. The url is resolved when the notification is sent and stored with it. An action that posts with `action()`, asks for confirmation or opens a modal is refused, because the panel draws it on whatever page the reader is on. A table reader does not draw stored actions; declare its actions on the table.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Action;
+
+$recipient = User::query()->findOrFail($id);
+
+Notification::make()
+    ->title('New order')
+    ->body('Ada Lovelace ordered 3 products.')
+    ->actions([
+        Action::make('View')->url('/shop/orders/1/edit')->markAsRead(),
+    ])
+    ->sendToDatabase($recipient);
+```
+
+`markAsRead()` and `markAsUnread()` belong to stored notifications: a toast refuses them, since it has no read state.
 
 `downloads()` is the one exception that is stored as data. It takes a list of `label` and `url` pairs, which a reader draws as links.
 
@@ -299,7 +317,7 @@ Every Inertia visit refreshes a shared prop, so marking notifications as read up
 ## Limits of database notifications
 
 - There is no `sendToBroadcast()`. Use Laravel's own broadcast channel if you need pushed notifications.
-- A stored notification cannot carry actions. Declare actions on the reader table.
+- A stored action navigates, closes, or marks its notification as read or unread. It cannot post, confirm or open a modal, and only the shell's panel draws it.
 - The reader does not poll. It shows what was there when the page rendered, and refreshes when the reader navigates or reloads.
 
 ## Method reference
@@ -334,4 +352,4 @@ public function share(Request $request): array
 }
 ```
 
-The bell shows the unread count. Its panel lists the newest fifty of the reader's Oriel notifications, with Mark all as read, Clear, and a close button on each, which deletes it, as v5's does. With none it says "No notifications" and "Please check again later.". The prop is polled every 30 seconds, as v5 polls; pass another interval (`DatabaseNotifications::share('60s')`) or `null` to poll never. A guest gets no bell, and every route acts only on the signed in reader's own rows.
+The bell shows the unread count. Its panel lists the newest fifty of the reader's Oriel notifications, with Mark all as read, Clear, a close button on each, which deletes it, as v5's does, and each notification's stored actions. With none it says "No notifications" and "Please check again later.". The prop is polled every 30 seconds, as v5 polls; pass another interval (`DatabaseNotifications::share('60s')`) or `null` to poll never. A guest gets no bell, and every route acts only on the signed in reader's own rows. `routes()` registers five: mark all as read, clear, close one, and mark one as read or as unread, which a stored action reaches.

@@ -113,15 +113,36 @@ it('leaves the toast payload alone, so the same notification can still be flashe
         ->toBe(['id' => 'chosen-id', 'title' => 'Saved', 'duration' => 3000]);
 });
 
-it('refuses a database notification that carries actions', function () {
-    $notification = Notification::make()
-        ->title('Deleted')
-        ->actions([Action::make('Undo')->action('/undo')]);
+it('stores a url action and v5\'s close, markAsRead and markAsUnread flags as the panel draws them', function () {
+    $message = Notification::make()
+        ->title('New order')
+        ->actions([
+            Action::make('View')->url('/shop/orders/1')->markAsRead(),
+            Action::make('Hide')->close(),
+        ])
+        ->getDatabaseMessage();
+
+    expect($message['actions'])->toBe([
+        ['type' => 'action', 'props' => ['label' => 'View', 'url' => '/shop/orders/1', 'markAsRead' => true, 'variant' => 'link']],
+        ['type' => 'action', 'props' => ['label' => 'Hide', 'close' => true, 'variant' => 'link']],
+    ])->and(Action::make('Unread')->markAsUnread()->toNotificationNode()['props'])->toMatchArray(['markAsUnread' => true]);
+});
+
+it('refuses a stored action that posts, confirms or opens a modal, since the panel draws it on any page', function (Action $action) {
+    $notification = Notification::make()->title('Deleted')->actions([$action]);
 
     expect(fn () => $notification->getDatabaseMessage())
-        ->toThrow(InvalidArgumentException::class, 'cannot carry actions')
+        ->toThrow(InvalidArgumentException::class, 'A stored notification action')
         ->and(fn () => $notification->sendToDatabase(NotifiableRecipient::create(['name' => 'Ada'])))
-        ->toThrow(InvalidArgumentException::class, 'cannot carry actions');
+        ->toThrow(InvalidArgumentException::class, 'A stored notification action');
+})->with([
+    'posts' => fn () => Action::make('Undo')->action('/undo'),
+    'confirms' => fn () => Action::make('View')->url('/x')->requiresConfirmation(),
+]);
+
+it('refuses markAsRead() and markAsUnread() on a toast, which has no read state', function () {
+    expect(fn () => Notification::make()->title('Saved')->actions([Action::make('Read')->markAsRead()])->toArray())
+        ->toThrow(InvalidArgumentException::class, 'only a stored notification');
 });
 
 it('wraps the payload in a Laravel notification bound to the database channel', function () {

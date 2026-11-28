@@ -14,6 +14,7 @@ use Inertia\Inertia;
 use Oriel\Oriel\Notifications\DatabaseNotifications;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Text;
 
 /*
@@ -57,7 +58,7 @@ beforeEach(function (): void {
     $this->ada = DnpUser::create(['name' => 'Ada']);
     $this->grace = DnpUser::create(['name' => 'Grace']);
 
-    Notification::make()->title('Order created')->body('OR-1')->success()->sendToDatabase($this->ada);
+    Notification::make()->title('Order created')->body('OR-1')->success()->actions([Action::make('View')->url('/shop/orders/1')->markAsRead()])->sendToDatabase($this->ada);
     Notification::make()->title('Backup done')->sendToDatabase($this->ada);
     Notification::make()->title('For Grace')->sendToDatabase($this->grace);
     $this->ada->notifications()->create(['id' => (string) str()->uuid(), 'type' => 'App\\Mail', 'data' => ['title' => 'Receipt']]);
@@ -78,7 +79,15 @@ it('shares the reader\'s own Oriel notifications, newest first, with the unread 
         ->and(array_column($shared['notifications'], 'title'))->toEqualCanonicalizing(['Order created', 'Backup done'])
         ->and($shared['notifications'][0])->toHaveKeys(['id', 'title', 'unread', 'date'])
         ->and($shared['polling'])->toBe('30s')
-        ->and($shared['urls'])->toBe(['markAllAsRead' => '/oriel/notifications/mark-all-as-read', 'clear' => '/oriel/notifications', 'close' => '/oriel/notifications/{id}']);
+        ->and(collect($shared['notifications'])->firstWhere('title', 'Order created')['actions'])->toBe([['type' => 'action', 'props' => ['label' => 'View', 'url' => '/shop/orders/1', 'markAsRead' => true, 'variant' => 'link']]])
+        ->and(collect($shared['notifications'])->firstWhere('title', 'Backup done'))->not->toHaveKey('actions')
+        ->and($shared['urls'])->toBe([
+            'markAllAsRead' => '/oriel/notifications/mark-all-as-read',
+            'clear' => '/oriel/notifications',
+            'close' => '/oriel/notifications/{id}',
+            'markAsRead' => '/oriel/notifications/{id}/mark-as-read',
+            'markAsUnread' => '/oriel/notifications/{id}/mark-as-unread',
+        ]);
 });
 
 it('shares nothing to a guest', function (): void {
@@ -110,9 +119,30 @@ it('clears the reader\'s own Oriel rows, and closes one, never another reader\'s
         ->and($this->ada->notifications()->count())->toBe(1);
 });
 
+it('marks one of the reader\'s own as read and as unread again, never another reader\'s', function (): void {
+    $theirs = Notification::storedFor($this->grace)->firstOrFail()->getKey();
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$theirs.'/mark-as-read')->assertNotFound();
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$theirs.'/mark-as-unread')->assertNotFound();
+    expect(Notification::storedFor($this->grace)->whereNull('read_at')->count())->toBe(1);
+
+    $mail = $this->ada->notifications()->where('type', 'App\\Mail')->firstOrFail()->getKey();
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mail.'/mark-as-read')->assertNotFound();
+
+    $mine = Notification::storedFor($this->ada)->firstOrFail()->getKey();
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/mark-as-read')->assertRedirect();
+    expect(Notification::storedFor($this->ada)->whereKey($mine)->value('read_at'))->not->toBeNull()
+        ->and(Notification::storedFor($this->ada)->whereNull('read_at')->count())->toBe(1);
+
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/mark-as-unread')->assertRedirect();
+    expect(Notification::storedFor($this->ada)->whereNull('read_at')->count())->toBe(2);
+});
+
 it('refuses every write to a guest', function (): void {
     $this->post('/oriel/notifications/mark-all-as-read')->assertForbidden();
     $this->delete('/oriel/notifications')->assertForbidden();
+    $mine = Notification::storedFor($this->ada)->firstOrFail()->getKey();
+    $this->post('/oriel/notifications/'.$mine.'/mark-as-read')->assertForbidden();
+    $this->post('/oriel/notifications/'.$mine.'/mark-as-unread')->assertForbidden();
 
     expect(Notification::storedFor($this->ada)->count())->toBe(2);
 });
@@ -140,10 +170,17 @@ it('refuses a write without a CSRF token once the middleware really runs, and ac
     $this->actingAs($this->ada)->delete('/web/oriel/notifications')->assertStatus(419);
     expect(Notification::storedFor($this->ada)->count())->toBe(2);
 
+    $mine = Notification::storedFor($this->ada)->firstOrFail()->getKey();
+    $this->actingAs($this->ada)->post('/web/oriel/notifications/'.$mine.'/mark-as-read')->assertStatus(419);
+    $this->actingAs($this->ada)->post('/web/oriel/notifications/'.$mine.'/mark-as-unread')->assertStatus(419);
+    expect(Notification::storedFor($this->ada)->whereNull('read_at')->count())->toBe(2);
+
     $this->startSession();
     $encrypter = app('encrypter');
-    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false))
-        ->delete('/web/oriel/notifications')->assertRedirect();
+    $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false));
+    $this->post('/web/oriel/notifications/'.$mine.'/mark-as-read')->assertRedirect();
+    expect(Notification::storedFor($this->ada)->whereNull('read_at')->count())->toBe(1);
+    $this->delete('/web/oriel/notifications')->assertRedirect();
 
     expect(Notification::storedFor($this->ada)->count())->toBe(0);
 });
