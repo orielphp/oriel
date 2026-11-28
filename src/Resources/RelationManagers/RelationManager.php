@@ -636,6 +636,13 @@ abstract class RelationManager
                 $table->tabs($tabs)->defaultTab($manager->getDefaultActiveTab());
             }
 
+            // A row link over a blank cell is named as v5 names the record: its title attribute, else the model label.
+            $table->recordLabelUsing(static function (Model $record): string {
+                $title = static::$recordTitleAttribute === null || static::$recordTitleAttribute === '' ? null : $record->getAttribute(static::$recordTitleAttribute);
+
+                return is_scalar($title) && $title !== '' ? (string) $title : static::getModelLabel();
+            });
+
             $table = $manager->table($table)->defaultRecordAction();
         } finally {
             self::$drawingReadOnly = false;

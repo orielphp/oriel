@@ -507,6 +507,14 @@ it('scopes the table query to the parent relation', function () {
     expect(array_column($rows, 'title'))->toBe(['Ours']);
 });
 
+it('names each row by its title attribute, so a row link over a blank cell still has a name', function () {
+    app()->instance('request', new Request);
+
+    $rows = TasksRelationManager::getTable(RmProject::find(1))->toNode()['props']['rows'];
+
+    expect(array_column($rows, '_label'))->toBe(['Ours']);
+});
+
 it('creates through the relation so a payload cannot reparent the child', function () {
     $apollo = RmProject::find(1);
 

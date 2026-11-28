@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Columns\Column;
@@ -2325,11 +2326,12 @@ final class Table extends Component implements DefersLoading
      */
     private function withRecordLabel(array $row, Model $record): array
     {
-        if ($this->recordLabelUsing === null) {
-            return $row;
-        }
-
-        $label = ($this->recordLabelUsing)($record);
+        // A row link over a blank cell still needs a name: without a label closure, the model label, v5's last fallback for a record's title.
+        $label = match (true) {
+            $this->recordLabelUsing !== null => ($this->recordLabelUsing)($record),
+            isset($row['_url']) => Str::of(class_basename($record))->headline()->lower()->toString(),
+            default => null,
+        };
 
         if (is_string($label)) {
             $row['_label'] = $label;

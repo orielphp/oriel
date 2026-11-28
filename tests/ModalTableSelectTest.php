@@ -299,7 +299,8 @@ it('strips the shared table\'s actions, record url and saved views, and caps it 
 
     expect($plain)->toHaveKeys(['recordActions', 'headerActions', 'savedViews'])
         ->and(array_column($plain['rows'], '_url'))->not->toBe([])
-        ->and(array_column($plain['rows'], '_label'))->toBe([]);
+        // A linked row is named by the model label, v5's last fallback for a record's title.
+        ->and(array_column($plain['rows'], '_label'))->toBe(['mts category', 'mts category', 'mts category']);
 });
 
 it('labels the current value on the server, and omits the label for a value nothing resolves', function (): void {
