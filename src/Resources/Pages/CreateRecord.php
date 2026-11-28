@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Resources\Pages;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
+use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
@@ -21,13 +22,16 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * "Create" submit label, which a submitLabel() call in form() overrides). store() resolves the
  * app's $storeRequest through the container, which runs authorization and validation as
  * controller-method injection does, so a failure takes Laravel's ordinary redirect back with the
- * error bag. The Resource's hooks run around the validated data; success flashes the "Created"
- * notification and redirects as v5 does: to the new record's view page when the reader may view it,
+ * error bag. v5's lifecycle hooks the page declares (beforeFill, afterFill, beforeValidate,
+ * afterValidate, beforeCreate, afterCreate) run in v5's order around the page's mutator and handler,
+ * which default to the Resource's; halt() in a hook stops the rest. Success sends
+ * getCreatedNotification() and redirects as v5 does: to the new record's view page when the reader may view it,
  * else its edit page when they may update it, else the list. Override getRedirectUrl() on a
  * subclassed page to change that.
  */
 class CreateRecord extends Page
 {
+    use CanCallHooks;
     use InteractsWithHeader;
     use InteractsWithResource;
 
@@ -41,6 +45,8 @@ class CreateRecord extends Page
     {
         $resource = $this->resource($this->request());
 
+        $this->callHook('beforeFill');
+
         $form = $resource::authorForm(
             Form::make($resource::routeUrl('store'))
                 ->operation(Operation::Create)
@@ -50,6 +56,8 @@ class CreateRecord extends Page
         );
 
         $resource::prepareForm($form);
+
+        $this->callHook('afterFill');
 
         return $this->withHeader([$form]);
     }
@@ -73,33 +81,42 @@ class CreateRecord extends Page
             return Precognition::answer($request, static fn (): mixed => app($resource::getStoreRequest()));
         }
 
-        /** @var FormRequest $formRequest */
-        $formRequest = app($resource::getStoreRequest());
-
-        /** @var array<string, mixed> $data */
-        $data = $formRequest->validated();
-
         // A container bound to a relation is saved after the record, through the relation, and its
-        // state is not the record's own, as in v5. The declaration the page
-        // rendered decides.
+        // state is not the record's own, as in v5. The declaration the page rendered decides.
         $form = $resource::authorForm(Form::make($resource::routeUrl('store'))->operation(Operation::Create))->model($resource::getModel());
+        $record = null;
 
-        // A forged repeater claim is refused before any hook runs; the transaction rolls back a
-        // later refusal.
-        $form->validateRelationshipClaims(null, $data);
+        // v5's create(): the hooks, the mutator and the handler in one transaction, a halt keeping
+        // what ran unless it rolls back.
+        $completed = ActionLifecycle::run(null, new ($resource::getModel())()->getConnection(), function (array $named) use ($form, &$record): void {
+            /** @var array<string, mixed> $validated */
+            $validated = $named['data'];
+            $data = $this->mutateFormDataBeforeCreate($form->withoutRelationships($validated));
+            $this->callHook('beforeCreate');
+            $record = $this->handleRecordCreation($data);
+            $form->saveRelationships($record, $validated);
+            $this->callHook('afterCreate');
+        }, function () use ($resource, $form): array {
+            $this->callHook('beforeValidate');
 
-        $record = new ($resource::getModel())()->getConnection()->transaction(static function () use ($resource, $form, $data): Model {
-            $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
+            /** @var FormRequest $formRequest */
+            $formRequest = app($resource::getStoreRequest());
 
-            $form->saveRelationships($record, $data);
+            /** @var array<string, mixed> $data */
+            $data = $formRequest->validated();
 
-            return $record;
+            // A forged repeater claim is refused before the write; the transaction rolls it back.
+            $form->validateRelationshipClaims(null, $data);
+            $this->callHook('afterValidate');
+
+            return $data;
         });
 
-        Notification::make()
-            ->title($this->chrome('resources.created'))
-            ->success()
-            ->send();
+        if (! $completed || ! $record instanceof Model) {
+            return back();
+        }
+
+        $this->getCreatedNotification()?->send();
 
         // v5's createAnother(): the record is saved and the reader starts the next one.
         if ($request->boolean(Form::ANOTHER_KEY) && $this->canCreateAnother()) {
@@ -127,6 +144,36 @@ class CreateRecord extends Page
         return static::$title ?? $this->chrome('resources.create_title', [
             'label' => $this->resource($this->request())::getTitleCaseModelLabel(),
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        return $this->resource(request())::mutateFormDataBeforeCreate($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function handleRecordCreation(array $data): Model
+    {
+        return $this->resource(request())::handleRecordCreation($data);
+    }
+
+    /** v5's: none when the title is blank. */
+    protected function getCreatedNotification(): ?Notification
+    {
+        $title = $this->getCreatedNotificationTitle();
+
+        return $title === null || $title === '' ? null : Notification::make()->success()->title($title);
+    }
+
+    protected function getCreatedNotificationTitle(): ?string
+    {
+        return $this->chrome('resources.created');
     }
 
     /**

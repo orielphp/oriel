@@ -26,13 +26,16 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * {record} route parameter through the resource's resolveRecord() (findOrFail, so a missing record
  * 404s like implicit binding). The authored form() arrives pre-configured with the update action,
  * the put method and a "Save changes" submit label, then fill() maps the record's
- * attributesToArray() (through mutateFormDataBeforeFill) onto the fields by name. update() mirrors
- * store() with the save-side hooks, flashes "Saved" and redirects as v5 does: back to the edit page
+ * attributesToArray() (through mutateFormDataBeforeFill) onto the fields by name, between v5's
+ * beforeFill and afterFill. update() mirrors store() with v5's save order (beforeValidate,
+ * afterValidate, beforeSave, the mutator, the handler, afterSave), sends getSavedNotification() and
+ * redirects as v5 does: back to the edit page
  * while the reader may still update the record, else its view page, else the list. destroy()
  * deletes and redirects to the list with "Deleted".
  */
 class EditRecord extends Page
 {
+    use CanCallHooks;
     use InteractsWithHeader;
     use InteractsWithRecord;
     use InteractsWithResource;
@@ -55,8 +58,10 @@ class EditRecord extends Page
                 ->cancelUrl($resource::routeUrl('index')),
         );
 
-        $form->fill($resource::mutateFormDataBeforeFill($record->attributesToArray()));
+        $this->callHook('beforeFill');
+        $form->fill($this->mutateFormDataBeforeFill($record->attributesToArray()));
         $form->model($resource::getModel())->fillRelationships($record);
+        $this->callHook('afterFill');
 
         // Model context and async option URLs, after fill so the filled value takes part in
         // resolving the edit value.
@@ -101,33 +106,40 @@ class EditRecord extends Page
             return Precognition::answer($request, static fn (): mixed => app($resource::getUpdateRequest()));
         }
 
-        /** @var FormRequest $formRequest */
-        $formRequest = app($resource::getUpdateRequest());
-
-        /** @var array<string, mixed> $data */
-        $data = $formRequest->validated();
-
         // A container bound to a relation is saved after the record, through the relation, and its
-        // state is not the record's own, as in v5. The declaration the page
-        // rendered decides.
+        // state is not the record's own, as in v5. The declaration the page rendered decides.
         $form = $resource::authorForm(Form::make($resource::routeUrl('update', ['record' => $record]))->operation(Operation::Edit)->record($record))->model($resource::getModel());
 
-        // A forged repeater claim is refused before any hook runs; the transaction rolls back a
-        // later refusal.
-        $form->validateRelationshipClaims($record, $data);
-
-        $record = $record->getConnection()->transaction(static function () use ($resource, $form, $record, $data): Model {
-            $record = $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($form->withoutRelationships($data)));
-
+        // v5's save(): the hooks, the mutator and the handler in one transaction, a halt keeping
+        // what ran unless it rolls back.
+        $completed = ActionLifecycle::run(null, $record->getConnection(), function (array $named) use ($form, &$record): void {
+            /** @var array<string, mixed> $data */
+            $data = $named['data'];
+            $record = $this->handleRecordUpdate($record, $this->mutateFormDataBeforeSave($form->withoutRelationships($data)));
             $form->saveRelationships($record, $data);
+            $this->callHook('afterSave');
+        }, function () use ($resource, $form, $record): array {
+            $this->callHook('beforeValidate');
 
-            return $record;
+            /** @var FormRequest $formRequest */
+            $formRequest = app($resource::getUpdateRequest());
+
+            /** @var array<string, mixed> $data */
+            $data = $formRequest->validated();
+
+            // A forged repeater claim is refused before the write; the transaction rolls it back.
+            $form->validateRelationshipClaims($record, $data);
+            $this->callHook('afterValidate');
+            $this->callHook('beforeSave');
+
+            return $data;
         });
 
-        Notification::make()
-            ->title($this->chrome('resources.saved'))
-            ->success()
-            ->send();
+        if (! $completed) {
+            return back();
+        }
+
+        $this->getSavedNotification()?->send();
 
         return redirect()->to($this->getRedirectUrl($resource, $record));
     }
@@ -268,6 +280,45 @@ class EditRecord extends Page
         return static::$title ?? $this->chrome('resources.edit_title', [
             'label' => $this->getRecordTitle(),
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        return $this->resource(request())::mutateFormDataBeforeFill($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        return $this->resource(request())::mutateFormDataBeforeSave($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        return $this->resource(request())::handleRecordUpdate($record, $data);
+    }
+
+    /** v5's: none when the title is blank. */
+    protected function getSavedNotification(): ?Notification
+    {
+        $title = $this->getSavedNotificationTitle();
+
+        return $title === null || $title === '' ? null : Notification::make()->success()->title($title);
+    }
+
+    protected function getSavedNotificationTitle(): ?string
+    {
+        return $this->chrome('resources.saved');
     }
 
     /**

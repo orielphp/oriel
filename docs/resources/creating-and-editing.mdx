@@ -169,18 +169,44 @@ A `live()` field validates on blur through Precognition against the same store o
 
 ## Lifecycle hooks
 
-The create and update handlers wrap your data in static methods on the resource. Override the ones you need.
+The create and update handlers run Filament v5's page hooks. A hook is a method you declare on your page class, called by name when it exists. The mutators and handlers are page methods too, and by default they call the static methods of the same name on the resource, so you override either.
 
 On the Create page the order is:
 
-1. The form request validates the submission.
-2. The form checks every relationship repeater row's record key against the relation.
-3. `mutateFormDataBeforeCreate(array $data): array` receives the validated data.
-4. `handleRecordCreation(array $data): Model` creates the record.
-5. The form saves its relationship fields and containers through the new record, judging which ones the reader could see as the page drew them, with no record.
-6. Oriel flashes the notification and redirects.
+1. `beforeValidate()`.
+2. The form request validates the submission, and the form checks every relationship repeater row's record key against the relation.
+3. `afterValidate()`.
+4. `mutateFormDataBeforeCreate(array $data): array` receives the validated data.
+5. `beforeCreate()`.
+6. `handleRecordCreation(array $data): Model` creates the record.
+7. The form saves its relationship fields and containers through the new record, judging which ones the reader could see as the page drew them, with no record.
+8. `afterCreate()`.
+9. `getCreatedNotification()` is sent, unless it returns null, and Oriel redirects to `getRedirectUrl()`.
 
-On the Edit page it is the same, with `mutateFormDataBeforeSave(array $data): array` and `handleRecordUpdate(Model $record, array $data): Model`, and step 5 judges against the saved record. A validation failure never reaches the hooks, and neither does a repeater row claiming another record's item: step 2 refuses it. Step 2 judges a create against no record, as the page was drawn, so a `handleRecordCreation()` that upserts or returns an existing record cannot claim that record's rows: a page that upserts must edit the record instead, or override the create page's `store()`. Steps 3 to 5 run in one database transaction, so a relationship write that fails after the hooks ran leaves the record unsaved. Work the rollback cannot undo, such as moving a file or queueing a job, belongs in `DB::afterCommit()`.
+On the Edit page the order is `beforeValidate()`, the validation, `afterValidate()`, `beforeSave()`, `mutateFormDataBeforeSave(array $data): array`, `handleRecordUpdate(Model $record, array $data): Model`, the relationship saves judged against the saved record, `afterSave()`, then `getSavedNotification()`. Drawing the Edit page runs `beforeFill()`, `mutateFormDataBeforeFill(array $data): array` and `afterFill()`; the Create page runs `beforeFill()` and `afterFill()` around its defaults. Change only a notification's title with `getCreatedNotificationTitle()` or `getSavedNotificationTitle()`; a blank title sends none.
+
+```php
+namespace App\Resources\ProjectResource\Pages;
+
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\Pages\CreateRecord;
+
+class CreateProject extends CreateRecord
+{
+    protected function beforeCreate(): void
+    {
+        if (! auth()->user()->canCreateProjects()) {
+            Notification::make()->title('Your plan is full')->warning()->send();
+
+            $this->halt();
+        }
+    }
+}
+```
+
+`halt()` stops the rest: no later hook, no notification and no redirect. The reader goes back to the form with what they typed. What ran before it is committed, unless you call `halt(true)`, which rolls it back.
+
+Steps 1 to 8 run in one database transaction, so a relationship write that fails after the hooks ran leaves the record unsaved. Work the rollback cannot undo, such as moving a file or queueing a job, belongs in `DB::afterCommit()`. A validation failure never reaches `afterValidate()`, and a repeater row claiming another record's item is refused at step 2. Step 2 judges a create against no record, as the page was drawn, so a `handleRecordCreation()` that upserts or returns an existing record cannot claim that record's rows: a page that upserts must edit the record instead, or override the create page's `store()`.
 
 ### Mutating the data
 
@@ -213,7 +239,7 @@ A section or other layout container bound with `relationship()` holds another re
 
 ### Running code after a save
 
-There is no separate after-save hook. Override `handleRecordCreation()` or `handleRecordUpdate()`, call the parent method to persist the record, then act on the record it returns.
+Declare `afterCreate()` or `afterSave()` on the page, or override `handleRecordCreation()` or `handleRecordUpdate()`, call the parent method to persist the record, then act on the record it returns.
 
 ```php
 namespace App\Resources;
