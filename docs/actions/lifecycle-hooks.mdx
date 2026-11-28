@@ -9,6 +9,7 @@ The hooks run wherever Oriel runs the action itself:
 
 - a resource's `deleteAction()`, `restoreAction()` and `forceDeleteAction()`, in the list table's rows and in a record page's header;
 - a relation manager's `createAction()`, `editAction()`, `deleteAction()`, `restoreAction()`, `forceDeleteAction()` and its three bulk presets;
+- a relation manager's `attachAction()`, `detachAction()`, `detachBulkAction()`, `associateAction()`, `dissociateAction()` and `dissociateBulkAction()`;
 - an `action()` closure that writes form state through `$set` (only `before()` and `after()`, since nothing is validated).
 
 An action that posts to your own route runs none of them: the route is the action, so its first and last lines are where `before()` and `after()` would go.

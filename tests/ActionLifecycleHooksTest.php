@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
@@ -44,6 +45,21 @@ class AlhProject extends Model
     {
         return $this->hasMany(AlhTask::class, 'project_id');
     }
+
+    /** @return BelongsToMany<AlhTag, $this> */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(AlhTag::class, 'alh_project_tag', 'project_id', 'tag_id');
+    }
+}
+
+class AlhTag extends Model
+{
+    protected $table = 'alh_tags';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
 }
 
 class AlhTask extends Model
@@ -149,17 +165,43 @@ class AlhTasksRelationManager extends RelationManager
         $owner = $this->getOwnerRecord();
 
         return $table->columns([TextColumn::make('title')])
-            ->headerActions([AlhHooks::hooked(static::createAction(AlhProjectResource::class, $owner))])
             ->recordActions([
                 AlhHooks::hooked(static::editAction(AlhProjectResource::class, $owner)),
                 AlhHooks::hooked(static::deleteAction(AlhProjectResource::class, $owner)),
+                AlhHooks::hooked(static::dissociateAction(AlhProjectResource::class, $owner)),
             ])
-            ->toolbarActions([AlhHooks::hooked(static::deleteBulkAction(AlhProjectResource::class, $owner))]);
+            ->headerActions([
+                AlhHooks::hooked(static::createAction(AlhProjectResource::class, $owner)),
+                AlhHooks::hooked(static::associateAction(AlhProjectResource::class, $owner)),
+            ])
+            ->toolbarActions([
+                AlhHooks::hooked(static::deleteBulkAction(AlhProjectResource::class, $owner)),
+                AlhHooks::hooked(static::dissociateBulkAction(AlhProjectResource::class, $owner)),
+            ]);
     }
 
     public function form(Form $form): Form
     {
         return $form->schema([TextInput::make('title')]);
+    }
+}
+
+class AlhTagsRelationManager extends RelationManager
+{
+    protected static ?bool $isLazyLoaded = false;
+
+    protected static string $relationship = 'tags';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public function table(Table $table): Table
+    {
+        $owner = $this->getOwnerRecord();
+
+        return $table->columns([TextColumn::make('name')])
+            ->headerActions([AlhHooks::hooked(static::attachAction(AlhProjectResource::class, $owner))])
+            ->recordActions([AlhHooks::hooked(static::detachAction(AlhProjectResource::class, $owner))])
+            ->toolbarActions([AlhHooks::hooked(static::detachBulkAction(AlhProjectResource::class, $owner))]);
     }
 }
 
@@ -210,10 +252,21 @@ beforeEach(function (): void {
     });
 
     AlhProject::insert([['id' => 1, 'name' => 'Apollo'], ['id' => 2, 'name' => 'Gemini']]);
+    Schema::create('alh_tags', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Schema::create('alh_project_tag', function (Blueprint $table): void {
+        $table->foreignId('project_id');
+        $table->foreignId('tag_id');
+    });
+
     AlhTask::insert([['id' => 1, 'project_id' => 1, 'title' => 'Open'], ['id' => 2, 'project_id' => 1, 'title' => 'Second']]);
+    AlhTag::insert([['id' => 1, 'name' => 'Red'], ['id' => 2, 'name' => 'Blue']]);
 
     AlhProjectResource::routes();
     AlhTasksRelationManager::routes(AlhProjectResource::class);
+    AlhTagsRelationManager::routes(AlhProjectResource::class, except: ['store', 'update']);
     Page::route('alh', AlhFormPage::class);
 });
 
@@ -332,4 +385,38 @@ it('runs before() and after() around a closure that writes form state, and a hal
 
     expect($call()['props'])->not->toHaveKey('reactiveWrites')
         ->and(AlhHooks::$log)->toBe(['before']);
+});
+
+it('runs the associate, dissociate and bulk dissociate presets\' hooks, and a halt keeps the link as it was', function (): void {
+    AlhTask::insert(['id' => 3, 'project_id' => null, 'title' => 'Loose']);
+
+    $this->post('/alh-projects/1/tasks/associate', ['recordId' => '3'])->assertRedirect();
+    $this->delete('/alh-projects/1/tasks/1/dissociate')->assertRedirect();
+    $this->post('/alh-projects/1/tasks/bulk-dissociate', ['mode' => 'explicit', 'records' => ['2']])->assertRedirect();
+
+    expect(AlhHooks::$log)->toBe(['beforeFormValidated', 'afterFormValidated:', 'before:', 'after:', 'before#1', 'after#1', 'before*1', 'after*1'])
+        ->and(AlhTask::where('project_id', 1)->pluck('id')->all())->toBe([3]);
+
+    AlhHooks::$log = [];
+    AlhHooks::$on['before'] = static fn (Action $action) => $action->halt();
+    $this->delete('/alh-projects/1/tasks/3/dissociate')->assertRedirect();
+
+    expect(AlhTask::where('project_id', 1)->pluck('id')->all())->toBe([3]);
+});
+
+it('runs the attach, detach and bulk detach presets\' hooks, and a halt keeps the link as it was', function (): void {
+    $this->post('/alh-projects/1/tags/attach', ['recordId' => '1'])->assertRedirect();
+    $this->post('/alh-projects/1/tags/attach', ['recordId' => '2'])->assertRedirect();
+    $this->delete('/alh-projects/1/tags/1/detach')->assertRedirect();
+
+    expect(AlhHooks::$log)->toBe(['beforeFormValidated', 'afterFormValidated:', 'before:', 'after:', 'beforeFormValidated', 'afterFormValidated:', 'before:', 'after:', 'before#1', 'after#1'])
+        ->and(AlhProject::find(1)?->tags()->pluck('alh_tags.id')->all())->toBe([2]);
+
+    AlhHooks::$log = [];
+    AlhHooks::$on['before'] = static fn (Action $action) => $action->halt();
+    $this->post('/alh-projects/1/tags/bulk-detach', ['mode' => 'explicit', 'records' => ['2']])->assertRedirect();
+    $this->post('/alh-projects/1/tags/attach', ['recordId' => '1'])->assertRedirect();
+
+    expect(AlhHooks::$log)->toBe(['before*1', 'beforeFormValidated', 'afterFormValidated:', 'before:'])
+        ->and(AlhProject::find(1)?->tags()->pluck('alh_tags.id')->all())->toBe([2]);
 });

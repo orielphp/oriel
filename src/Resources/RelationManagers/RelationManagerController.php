@@ -304,21 +304,28 @@ final class RelationManagerController
             });
         }
 
-        $request->validate(['recordId' => ['required']]);
+        $completed = ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'attach', $request), $relation->getRelated()->getConnection(), function (array $named) use ($manager, $relation, $request): void {
+            /** @var array<string, mixed> $validated */
+            $validated = $named['data'];
+            $manager::handleAttach($relation, $this->recordKeys($request), Arr::only($validated, $manager::getEditablePivotColumns($relation)));
+        }, static function () use ($manager, $request): array {
+            $request->validate(['recordId' => ['required']]);
 
-        $pivotData = [];
+            if (($attachRequest = $manager::getAttachRequest()) === null) {
+                return [];
+            }
 
-        if (($attachRequest = $manager::getAttachRequest()) !== null) {
             /** @var FormRequest $formRequest */
             $formRequest = app($attachRequest);
 
-            /** @var array<string, mixed> $validated */
-            $validated = $formRequest->validated();
+            /** @var array<string, mixed> */
+            return $formRequest->validated();
+        });
 
-            $pivotData = Arr::only($validated, $manager::getEditablePivotColumns($relation));
+        if (! $completed) {
+            return back();
         }
 
-        $manager::handleAttach($relation, $this->recordKeys($request), $pivotData);
         $manager::sendAttachedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -335,7 +342,12 @@ final class RelationManagerController
         $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the detach route');
 
-        $manager::handleDetach($relation, $this->memberKeys($manager, $resource, $parent, 'detach', $request));
+        $keys = $this->memberKeys($manager, $resource, $parent, 'detach', $request);
+
+        if (! $this->runLinkWrite($manager, $resource, $parent, 'detach', $request, $keys, static fn (): int => $manager::handleDetach($relation, $keys))) {
+            return back();
+        }
+
         $manager::sendDetachedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -354,7 +366,13 @@ final class RelationManagerController
 
         $keys = $this->selectedKeys($request, $table);
 
-        $detached = $manager::handleDetach($relation, $keys);
+        $detached = 0;
+
+        if (! $this->runBulkLinkWrite($manager, $resource, $parent, 'bulkDetach', $request, $keys, static function () use (&$detached, $manager, $relation, $keys): void {
+            $detached = $manager::handleDetach($relation, $keys);
+        })) {
+            return back();
+        }
 
         $table->reconcileSelection($request);
 
@@ -372,9 +390,12 @@ final class RelationManagerController
 
         $manager::authorizeMutation($parent, 'associate');
 
-        $request->validate(['recordId' => ['required']]);
+        $completed = ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'associate', $request), $relation->getRelated()->getConnection(), fn (): array => $manager::handleAssociate($relation, $this->recordKeys($request)), static fn (): array => $request->validate(['recordId' => ['required']]));
 
-        $manager::handleAssociate($relation, $this->recordKeys($request));
+        if (! $completed) {
+            return back();
+        }
+
         $manager::sendAssociatedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -387,7 +408,12 @@ final class RelationManagerController
         $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getForeignKeyRelationship($parent, 'the dissociate route');
 
-        $manager::handleDissociate($relation, $this->memberKeys($manager, $resource, $parent, 'dissociate', $request));
+        $keys = $this->memberKeys($manager, $resource, $parent, 'dissociate', $request);
+
+        if (! $this->runLinkWrite($manager, $resource, $parent, 'dissociate', $request, $keys, static fn (): int => $manager::handleDissociate($relation, $keys))) {
+            return back();
+        }
+
         $manager::sendDissociatedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -406,7 +432,13 @@ final class RelationManagerController
 
         $keys = $this->selectedKeys($request, $table);
 
-        $dissociated = $manager::handleDissociate($relation, $keys, bulk: true);
+        $dissociated = 0;
+
+        if (! $this->runBulkLinkWrite($manager, $resource, $parent, 'bulkDissociate', $request, $keys, static function () use (&$dissociated, $manager, $relation, $keys): void {
+            $dissociated = $manager::handleDissociate($relation, $keys, bulk: true);
+        })) {
+            return back();
+        }
 
         $table->reconcileSelection($request);
 
@@ -843,6 +875,32 @@ final class RelationManagerController
     private function drawnAction(string $manager, string $resource, Model $parent, string $route, Request $request, ?Model $record = null): ?Action
     {
         return $manager::getDeclaredTable($parent)->drawnActionFor($manager::getUrl($resource, $route, $parent), $request->method(), $record);
+    }
+
+    /**
+     * A detach or dissociate of one row through the lifecycle of the action drawn for it.
+     *
+     * @param  class-string<RelationManager>  $manager
+     * @param  class-string<resource>  $resource
+     * @param  list<string>  $keys  what memberKeys() resolved: none for a row that is gone
+     */
+    private function runLinkWrite(string $manager, string $resource, Model $parent, string $route, Request $request, array $keys, Closure $write): bool
+    {
+        $record = $keys === [] ? null : $manager::resolveRecord($parent, $keys[0]);
+
+        return ActionLifecycle::run($record === null ? null : $this->drawnAction($manager, $resource, $parent, $route, $request, $record), $manager::getRelationship($parent)->getRelated()->getConnection(), $write, named: $record === null ? [] : ['record' => $record]);
+    }
+
+    /**
+     * A bulk detach or dissociate through the lifecycle of the bulk action drawn for it.
+     *
+     * @param  class-string<RelationManager>  $manager
+     * @param  class-string<resource>  $resource
+     * @param  list<string>  $keys
+     */
+    private function runBulkLinkWrite(string $manager, string $resource, Model $parent, string $route, Request $request, array $keys, Closure $write): bool
+    {
+        return ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, $route, $request), $manager::getRelationship($parent)->getRelated()->getConnection(), $write, named: ['records' => $keys === [] ? new EloquentCollection : $manager::resolveRecords($parent, $keys)]);
     }
 
     private function childKey(Request $request): string
