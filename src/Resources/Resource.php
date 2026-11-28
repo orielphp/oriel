@@ -27,9 +27,11 @@ use Oriel\Oriel\Http\CreateOptionController;
 use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Navigation\Concerns\HasNavigation;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Routing\RouteShadowing;
 use Oriel\Oriel\Schema\Components\DeleteAction;
@@ -111,9 +113,6 @@ abstract class Resource
 
     /** The mutation routes routes() can leave unbound. */
     public const array OPTIONAL_ROUTES = ['destroy', 'restore', 'forceDelete'];
-
-    /** The page names getUrl() resolves; store/update/destroy are mutation routes, not pages. */
-    private const array PAGE_NAMES = ['index', 'create', 'view', 'edit'];
 
     /**
      * The one authored form, serving Create and Edit: the page hands in a Form with its action,
@@ -649,6 +648,26 @@ abstract class Resource
         return static::$navigationLabel ?? static::getTitleCasePluralModelLabel();
     }
 
+    /** Where the record pages draw their sub navigation, v5's static. */
+    protected static ?SubNavigationPosition $subNavigationPosition = null;
+
+    public static function getSubNavigationPosition(): SubNavigationPosition
+    {
+        return static::$subNavigationPosition ?? SubNavigationPosition::Start;
+    }
+
+    /**
+     * v5's record sub navigation: the record pages drawn beside each other on every record page
+     * they list, usually `$page->generateNavigationItems([ViewX::class, EditX::class, ...])`. None
+     * by default.
+     *
+     * @return list<array{label: string, url: string, icon?: string, active?: true}>
+     */
+    public static function getRecordSubNavigation(Page $page): array
+    {
+        return [];
+    }
+
     /**
      * @return class-string<FormRequest>
      */
@@ -676,7 +695,9 @@ abstract class Resource
      * resource that edits in modals keeps only 'index', and routes() registers neither the omitted
      * pages nor their mutation routes. 'index' is required.
      *
-     * @return array{index?: class-string<ListRecords>, create?: class-string<CreateRecord>, view?: class-string<ViewRecord>, edit?: class-string<EditRecord>}
+     * A ManageRelatedRecords page is declared under a name of its own, beside these.
+     *
+     * @return array<string, class-string<Page>>
      */
     public static function getPages(): array
     {
@@ -887,6 +908,17 @@ abstract class Resource
                 }
             }
 
+            // A related records page sits under the record at its manager's slug, where the
+            // manager's own routes are.
+            foreach ($pages as $name => $page) {
+                if (is_subclass_of($page, ManageRelatedRecords::class)) {
+                    $segment = $page::getRelativeRouteSegment();
+
+                    Route::get("/{record}/{$segment}", $page)->name("{$slug}.{$name}")->defaults('resource', $resource);
+                    Route::post("/{record}/{$segment}/".Page::REACTIVE_SEGMENT, $page)->defaults('resource', $resource);
+                }
+            }
+
             // Registered last: its path is a bare {record}, so it would otherwise swallow the
             // literal segments above, /create resolving as a record keyed "create" and
             // /options/{field} never reached.
@@ -911,7 +943,7 @@ abstract class Resource
     {
         // Validated against the pages this resource declares, so a suppressed page fails here with
         // the known list rather than as a RouteNotFoundException in route().
-        $pages = array_values(array_intersect(self::PAGE_NAMES, array_keys(static::getPages())));
+        $pages = array_keys(static::getPages());
 
         if (! in_array($page, $pages, true)) {
             throw new InvalidArgumentException(sprintf(

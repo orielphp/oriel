@@ -2186,6 +2186,69 @@ abstract class Page
         return Str::headline($stem === '' ? $name : $stem);
     }
 
+    /**
+     * v5's `generateNavigationItems()`: the given pages as sub navigation items, each the reader may
+     * open, this page marked active. A record page's resource returns them from
+     * `getRecordSubNavigation()`, with the record the page shows.
+     *
+     * @param  list<class-string<Page>>  $components
+     * @return list<array{label: string, url: string, icon?: string, active?: true}>
+     */
+    public function generateNavigationItems(array $components): array
+    {
+        $parameters = $this->getSubNavigationParameters();
+        $items = [];
+
+        foreach ($components as $component) {
+            $url = $component::getSubNavigationUrl($parameters);
+
+            if ($url === null) {
+                continue;
+            }
+
+            $item = ['label' => $component::getNavigationLabel(), 'url' => $url];
+
+            if (($icon = $component::getNavigationIcon()) !== null) {
+                $item['icon'] = $icon;
+            }
+
+            if ($component === static::class) {
+                $item['active'] = true;
+            }
+
+            $items[] = $item;
+        }
+
+        return $items;
+    }
+
+    /**
+     * Where a sub navigation item for this page leads, or null when the reader may not open it or
+     * it is kept out of navigation. A plain page leads to its own route.
+     *
+     * @param  array<string, mixed>  $parameters
+     */
+    public static function getSubNavigationUrl(array $parameters = []): ?string
+    {
+        if (! static::shouldRegisterNavigation() || ! static::canAccess()) {
+            return null;
+        }
+
+        $route = collect(RouteFacade::getRoutes()->getRoutes())->first(static fn (Route $route): bool => in_array('GET', $route->methods(), true) && $route->getActionName() === static::class.'@__invoke');
+
+        return $route === null || $route->parameterNames() !== [] ? null : '/'.ltrim($route->uri(), '/');
+    }
+
+    /**
+     * What a sub navigation item's url is built from; a record page's record.
+     *
+     * @return array<string, mixed>
+     */
+    public function getSubNavigationParameters(): array
+    {
+        return [];
+    }
+
     /** This page's own crumb, as v5's `$breadcrumb`: it renames the crumb, not the trail. */
     protected static ?string $breadcrumb = null;
 

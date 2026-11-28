@@ -17,6 +17,7 @@ use Oriel\Oriel\Exports\Models\Export;
 use Oriel\Oriel\Imports\ImportColumn;
 use Oriel\Oriel\Imports\Importer;
 use Oriel\Oriel\Imports\Models\Import;
+use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
 use Oriel\Oriel\RichContent\TextColor;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
@@ -96,6 +97,7 @@ use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Components\SubNavigation;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -148,6 +150,12 @@ use Oriel\Oriel\Tests\Fixtures\FixtureProject;
 use Oriel\Oriel\Tests\Fixtures\FixtureProjectsTable;
 use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Phiki\Grammar\Grammar;
+
+const SUB_NAVIGATION_ITEMS = [
+    ['label' => 'View', 'url' => '/posts/1', 'icon' => 'eye'],
+    ['label' => 'Edit', 'url' => '/posts/1/edit', 'icon' => 'square-pen', 'active' => true],
+    ['label' => 'Comments', 'url' => '/posts/1/comments', 'icon' => 'layers'],
+];
 
 /**
  * The concrete application field behind `nodes/custom-field.json`. Not in `src/` because no
@@ -1112,6 +1120,9 @@ function fixtureBuilders(): array
             ]),
         // contained() is the one chrome member whose default is TRUE, so the
         // informative call is the false one and it rides its own fixture.
+        'nodes/sub-navigation.json' => fn (): Component => SubNavigation::make(SUB_NAVIGATION_ITEMS)->schema([Text::make("The page's content.")]),
+        'nodes/sub-navigation-top.json' => fn (): Component => SubNavigation::make(SUB_NAVIGATION_ITEMS, SubNavigationPosition::Top)->schema([Text::make("The page's content.")]),
+        'nodes/sub-navigation-end.json' => fn (): Component => SubNavigation::make(SUB_NAVIGATION_ITEMS, SubNavigationPosition::End)->schema([Text::make("The page's content.")]),
         'nodes/section-uncontained.json' => fn (): Component => Section::make('Delivery')
             ->contained(false)
             ->schema([

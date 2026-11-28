@@ -1,0 +1,33 @@
+{
+    "type": "sub-navigation",
+    "props": {
+        "items": [
+            {
+                "label": "View",
+                "url": "/posts/1",
+                "icon": "eye"
+            },
+            {
+                "label": "Edit",
+                "url": "/posts/1/edit",
+                "icon": "square-pen",
+                "active": true
+            },
+            {
+                "label": "Comments",
+                "url": "/posts/1/comments",
+                "icon": "layers"
+            }
+        ],
+        "position": "top",
+        "label": "Record pages"
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "The page's content."
+            }
+        }
+    ]
+}

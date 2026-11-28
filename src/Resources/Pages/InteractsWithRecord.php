@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\Pages;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Resources\Resource;
@@ -46,6 +47,36 @@ trait InteractsWithRecord
         return $resource::hasRecordTitle()
             ? $resource::getRecordTitle($this->getRecord())
             : $resource::getTitleCaseModelLabel();
+    }
+
+    /**
+     * @return array{record: Model, resource: class-string<resource>}
+     */
+    #[\Override]
+    public function getSubNavigationParameters(): array
+    {
+        return ['record' => $this->getRecord(), 'resource' => $this->resource($this->request())];
+    }
+
+    /**
+     * This record page's url for the record, when the resource declares it under a name and the
+     * reader may open it.
+     *
+     * @param  array<string, mixed>  $parameters
+     * @param  Closure(class-string<resource>, Model): bool  $allows
+     */
+    protected static function recordPageUrl(array $parameters, Closure $allows): ?string
+    {
+        $resource = $parameters['resource'] ?? null;
+        $record = $parameters['record'] ?? null;
+
+        if (! is_string($resource) || ! is_subclass_of($resource, Resource::class) || ! $record instanceof Model || ! static::shouldRegisterNavigation()) {
+            return null;
+        }
+
+        $name = array_search(static::class, $resource::getPages(), true);
+
+        return is_string($name) && $allows($resource, $record) ? $resource::routeUrl($name, ['record' => $record]) : null;
     }
 
     /**

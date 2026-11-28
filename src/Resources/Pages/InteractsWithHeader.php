@@ -7,6 +7,8 @@ namespace Oriel\Oriel\Resources\Pages;
 use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader as InteractsWithPageHeader;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\SubNavigation;
 
 /**
  * The page header of the four generic resource pages: any page's header hooks, plus `$heading`
@@ -51,7 +53,7 @@ trait InteractsWithHeader
     public function getBreadcrumbs(): array
     {
         $resource = $this->resource($this->request());
-        $record = $this instanceof EditRecord || $this instanceof ViewRecord ? $this->getRecord() : null;
+        $record = $this instanceof EditRecord || $this instanceof ViewRecord || $this instanceof ManageRelatedRecords ? $this->getRecord() : null;
 
         return [
             ...self::ancestorBreadcrumbs($resource),
@@ -60,6 +62,25 @@ trait InteractsWithHeader
             ...($record !== null && $resource::hasRecordTitle() ? self::recordBreadcrumb($resource, $record, $resource::getRecordTitle($record)) : []),
             $this->getBreadcrumb(),
         ];
+    }
+
+    /**
+     * A record page draws the resource's record sub navigation around its content, where the
+     * resource places it (v5's `getRecordSubNavigation()` and `$subNavigationPosition`).
+     *
+     * @param  array<Component>  $content
+     * @return array<Component>
+     */
+    protected function withSubNavigation(array $content): array
+    {
+        if (! $this instanceof EditRecord && ! $this instanceof ViewRecord && ! $this instanceof ManageRelatedRecords) {
+            return $content;
+        }
+
+        $resource = $this->resource($this->request());
+        $items = $resource::getRecordSubNavigation($this);
+
+        return $items === [] ? $content : [SubNavigation::make($items, $resource::getSubNavigationPosition())->schema($content)];
     }
 
     /** The page's `$breadcrumb`, else v5's "List", "Create", "Edit" or "View". */

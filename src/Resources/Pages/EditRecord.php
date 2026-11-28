@@ -65,6 +65,22 @@ class EditRecord extends Page
         return $this->withHeader([$form]);
     }
 
+    #[\Override]
+    protected static ?string $navigationIcon = 'square-pen';
+
+    #[\Override]
+    public static function getNavigationLabel(): string
+    {
+        return static::$navigationLabel ?? self::chrome('resources.edit');
+    }
+
+    /** As v5's, for a reader who may update the record. */
+    #[\Override]
+    public static function getSubNavigationUrl(array $parameters = []): ?string
+    {
+        return static::recordPageUrl($parameters, static fn (string $resource, Model $record): bool => $resource::canWrite('update', $record));
+    }
+
     /** v5's `update` on the record, through the hook the update route asks. */
     #[\Override]
     protected function authorizeAccess(): void

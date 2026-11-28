@@ -162,6 +162,7 @@
                     "resources/viewing",
                     "resources/authorization-and-tenancy",
                     "resources/nested",
+                    "resources/sub-navigation",
                     {
                         "group": "Relation managers",
                         "pages": [

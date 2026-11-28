@@ -77,3 +77,7 @@ D1's rule that a resource registered under a custom path must restate the prefix
 ## Amended by ADR-0154 (2026-11-25)
 
 D7 (`docs/adr/0139-nested-resources.md:59`) grounds a nested child's `getSubheading()` default on "since Oriel draws no breadcrumb". That ground no longer holds: the resource pages now derive a trail that names every parent, and the default shell draws it. The default stays (ADR-0154 Q15 (a)), on the new ground that a host drawing its own chrome may show no trail, and the heading area still names whose records these are. The decision text above stays as written.
+
+## Amendment 2026-11-28: sub navigation built
+
+The refusal of sub navigation as panel chrome is lifted: record sub navigation and the related records page are built under v5's names (ADR-0167), at the maintainer's decision to build all three positions.

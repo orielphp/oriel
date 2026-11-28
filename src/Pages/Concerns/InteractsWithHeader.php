@@ -105,12 +105,23 @@ trait InteractsWithHeader
      */
     protected function withHeader(array $body, ?array $headerActions = null): array
     {
-        return array_values(array_filter([
+        return array_values([
             $this->header($headerActions ?? $this->getHeaderActions()),
-            $this->widgets('header', $this->getHeaderWidgetsColumns()),
-            ...$body,
-            $this->widgets('footer', $this->getFooterWidgetsColumns()),
-        ]));
+            ...$this->withSubNavigation(array_filter([
+                $this->widgets('header', $this->getHeaderWidgetsColumns()),
+                ...$body,
+                $this->widgets('footer', $this->getFooterWidgetsColumns()),
+            ])),
+        ]);
+    }
+
+    /**
+     * @param  array<Component>  $content
+     * @return array<Component>
+     */
+    protected function withSubNavigation(array $content): array
+    {
+        return $content;
     }
 
     /** @param  array<Action|ActionGroup>  $actions */

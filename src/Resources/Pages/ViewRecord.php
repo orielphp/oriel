@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\Pages;
 
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -42,6 +43,22 @@ class ViewRecord extends Page
     protected function authorizeAccess(): void
     {
         PolicyCheck::authorize('view', $this->getRecord());
+    }
+
+    #[\Override]
+    protected static ?string $navigationIcon = 'eye';
+
+    #[\Override]
+    public static function getNavigationLabel(): string
+    {
+        return static::$navigationLabel ?? self::chrome('resources.view');
+    }
+
+    /** As v5's, for a reader who may view the record. */
+    #[\Override]
+    public static function getSubNavigationUrl(array $parameters = []): ?string
+    {
+        return static::recordPageUrl($parameters, static fn (string $resource, Model $record): bool => PolicyCheck::allows('view', $record));
     }
 
     /**
