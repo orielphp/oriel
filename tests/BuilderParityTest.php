@@ -1535,6 +1535,8 @@ function fixtureBuilders(): array
                 ]),
             ]),
         'nodes/table.json' => fn (): Component => membersTable(),
+        // v5's ?tableAction=&tableActionRecord=: the row the address names, with the action to open (ADR-0168).
+        'nodes/table-mounted-record-action.json' => fn (): Component => mountedRecordActionTable(),
         // The two modes that skip the count. The cursor one is mid-set, so it pins both cursors on
         // the page key.
         'nodes/table-pagination-simple.json' => fn (): Component => paginationModeTable(PaginationMode::Simple),
@@ -3728,6 +3730,25 @@ function paginationModeTable(PaginationMode $mode, array $query = []): Table
         ->paginationPageOptions([2, 5])
         ->defaultPaginationPageOption(2)
         ->paginationMode($mode);
+}
+
+/** A list whose address names a row's View modal, so the table answers that row. */
+function mountedRecordActionTable(): Table
+{
+    Schema::dropIfExists('fixture_projects');
+    Schema::create('fixture_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    FixtureProject::insert([['id' => 1, 'name' => 'Apollo'], ['id' => 2, 'name' => 'Gemini']]);
+
+    app()->instance('request', Request::create('/projects', 'GET', ['tableAction' => 'view', 'tableActionRecord' => '2']));
+
+    return Table::make('projects')
+        ->query(FixtureProject::query())
+        ->columns([TextColumn::make('name')->label('Name')])
+        ->recordActions([Action::make('View')->key('view')->modalContent([Text::make('Project details')])]);
 }
 
 /**

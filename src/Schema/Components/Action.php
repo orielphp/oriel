@@ -582,6 +582,12 @@ class Action extends Component
         throw new InvalidArgumentException('hiddenLabel() is not supported on an action. For an icon-only button call icon() and iconButton(): the icon is drawn alone and the label stays the accessible name.');
     }
 
+    /** v5's name, read by the address that opens a row action (ADR-0168). */
+    public function isConfirmationRequired(): bool
+    {
+        return $this->requiresConfirmation;
+    }
+
     public function requiresConfirmation(bool $condition = true): static
     {
         if ($condition && $this->hasForm) {

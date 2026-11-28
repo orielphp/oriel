@@ -389,6 +389,8 @@ Selection and toolbar actions are on [the bulk actions page](/tables/actions/bul
 
 A list page opens a row action's modal for one record when its address names them, with Filament v5's parameters: `/departments?tableAction=view&tableActionRecord=7` opens the `view` action for record 7. Closing the modal takes the two parameters out of the address without reloading the page.
 
-Nothing opens when the record is not one the table shows, when the action is hidden or disabled for it, or when the action has no modal of its own (a confirmation, or an action that only posts), so a link cannot run an action without the reader. An action that reads its record before its modal opens, as `ViewAction` does, opens once that read answers. Only the page's own table reads the parameters, not a relation manager's.
+Nothing opens when the record is not one the table shows, when the action is hidden or disabled for it, or when the action has neither a modal nor a confirmation (an action that only posts), so a link cannot run an action without the reader. A confirmation opens its dialog, and the action runs only when the reader confirms.
+
+`tableActionArguments` is read as Filament reads it, `?tableActionArguments[color]=red`, but only as a check: every argument it names must be one the action declares with `arguments()`, with the same value, or nothing opens. A link cannot hand an action a value its author did not offer. An action that reads its record before its modal opens, as `ViewAction` does, opens once that read answers. Only the page's own table reads the parameters, not a relation manager's.
 
 A global search result of a resource without a view or edit page links here: to the `view` action when the reader may view the record, else to the `edit` action when they may update it.

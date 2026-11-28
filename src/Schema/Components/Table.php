@@ -2536,7 +2536,7 @@ final class Table extends Component implements DefersLoading
      * a row action with a modal opened for a record from the address, as a global search result
      * links to it. The page's own table only (no query string identifier). Nothing for an unknown
      * action, a record the table does not return, an action hidden or disabled for it, or one with
-     * no modal, which a crafted link would otherwise run, as v5 refuses.
+     * no modal or confirmation, which a crafted link would otherwise run, as v5 refuses.
      *
      * @return array{action: string, row: array<string, mixed>}|null
      */
@@ -2556,7 +2556,16 @@ final class Table extends Component implements DefersLoading
             return null;
         }
 
-        if ($action->componentChildren() === [] && $action->slotComponents() === []) {
+        if ($action->componentChildren() === [] && $action->slotComponents() === [] && ! $action->isConfirmationRequired()) {
+            return null;
+        }
+
+        // v5 mounts with the link's arguments as given; here each must be one the author declared,
+        // with its value, so a link cannot hand the action a value its author did not offer.
+        $arguments = $request->query('tableActionArguments');
+        $declared = $action->getArguments();
+
+        if ($arguments !== null && (! is_array($arguments) || array_any($arguments, static fn (mixed $value, int|string $name): bool => ! is_scalar($declared[$name] ?? null) || (string) $declared[$name] !== $value))) {
             return null;
         }
 

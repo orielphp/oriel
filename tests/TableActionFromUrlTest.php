@@ -57,6 +57,7 @@ class TafDepartmentResource extends Resource
         return $table->query(TafDepartment::query()->where('archived', false))->columns([TextColumn::make('name')])->recordActions([
             ViewAction::make()->schema([TextEntry::make('name')])->hidden(fn (TafDepartment $record): bool => $record->name === 'Secret'),
             Action::make('Ping')->key('ping')->action('/ping')->requiresConfirmation(),
+            Action::make('Tag')->key('tag')->action('/tag')->arguments(['color' => 'red'])->requiresConfirmation(),
             Action::make('Rename')->key('rename')->action('/rename')->schema([TextInput::make('name')])->disabled(fn (TafDepartment $record): bool => $record->name === 'Sales'),
         ]);
     }
@@ -117,6 +118,15 @@ it('opens a row action\'s modal for the record the address names', function (): 
         ->and($mounted['row']['name'])->toBe('Sales');
 });
 
+it('opens a confirmation from the address, as v5 mounts its modal', function (): void {
+    expect(tafTableProps($this, '?tableAction=ping&tableActionRecord=1')['mountedRecordAction']['action'])->toBe('ping');
+});
+
+it('reads tableActionArguments only as the arguments the action\'s author declared, never a value the reader chose', function (): void {
+    expect(tafTableProps($this, '?tableAction=tag&tableActionRecord=1&tableActionArguments[color]=red')['mountedRecordAction']['action'])->toBe('tag')
+        ->and(tafTableProps($this, '?tableAction=tag&tableActionRecord=1')['mountedRecordAction']['action'])->toBe('tag');
+});
+
 it('opens nothing for a missing record, one the table leaves out, an action hidden for it, an unknown action or one with no modal', function (string $query): void {
     expect(tafTableProps($this, $query))->not->toHaveKey('mountedRecordAction');
 })->with([
@@ -124,7 +134,10 @@ it('opens nothing for a missing record, one the table leaves out, an action hidd
     'outside the table query' => '?tableAction=view&tableActionRecord=3',
     'hidden for the record' => '?tableAction=view&tableActionRecord=2',
     'unknown action' => '?tableAction=delete&tableActionRecord=1',
-    'confirmation without a modal' => '?tableAction=ping&tableActionRecord=1',
+    'arguments the action does not declare' => '?tableAction=ping&tableActionRecord=1&tableActionArguments[color]=red',
+    'an argument the action declares with another value' => '?tableAction=tag&tableActionRecord=1&tableActionArguments[color]=blue',
+    'an argument beside the declared one' => '?tableAction=tag&tableActionRecord=1&tableActionArguments[color]=red&tableActionArguments[size]=xl',
+    'arguments as a string' => '?tableAction=tag&tableActionRecord=1&tableActionArguments=red',
     'no record' => '?tableAction=view',
     'disabled for the record' => '?tableAction=rename&tableActionRecord=1',
     'an array for the action' => '?tableAction[]=view&tableActionRecord=1',

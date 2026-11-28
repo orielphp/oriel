@@ -1,0 +1,70 @@
+{
+    "type": "table",
+    "props": {
+        "id": "projects",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            }
+        ],
+        "recordActions": [
+            {
+                "type": "action",
+                "key": "view",
+                "props": {
+                    "label": "View"
+                },
+                "slots": {
+                    "modal-content": [
+                        {
+                            "type": "text",
+                            "props": {
+                                "content": "Project details"
+                            }
+                        }
+                    ]
+                }
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Apollo"
+            },
+            {
+                "_key": "2",
+                "name": "Gemini"
+            }
+        ],
+        "mountedRecordAction": {
+            "action": "view",
+            "row": {
+                "_key": "2",
+                "name": "Gemini"
+            }
+        },
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "actions": "Actions"
+        }
+    }
+}
