@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources\RelationManagers;
 
 use Closure;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,13 +19,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Actions\BulkProcessingReport;
 use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\SoftDeleteState;
+use Oriel\Oriel\Support\Exceptions\Cancel;
+use Oriel\Oriel\Support\Exceptions\Halt;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -52,21 +57,13 @@ final class RelationManagerController
             return Precognition::answer($request, static fn (): mixed => app($manager::getStoreRequest()));
         }
 
-        /** @var FormRequest $formRequest */
-        $formRequest = app($manager::getStoreRequest());
-
-        /** @var array<string, mixed> $data */
-        $data = $formRequest->validated();
-
         // A container bound to a relation is saved after the child, through the child's relation,
         // as v5's CreateAction saves its form's.
         $form = $manager::relationshipForm(Operation::Create, $parent)->model($manager::getRelationship($parent)->getRelated()::class);
 
-        // A forged repeater claim is refused before any hook runs; the transaction rolls back a
-        // later refusal.
-        $form->validateRelationshipClaims(null, $data);
-
-        $manager::getRelationship($parent)->getRelated()->getConnection()->transaction(static function () use ($manager, $parent, $form, $data): void {
+        $completed = ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'store', $request), $manager::getRelationship($parent)->getRelated()->getConnection(), static function (array $named) use ($manager, $parent, $form): void {
+            /** @var array<string, mixed> $data */
+            $data = $named['data'];
             $child = $manager::withOwner($parent, static function () use ($manager, $parent, $form, $data): Model {
                 $creating = $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data));
                 $relation = $manager::getRelationship($parent);
@@ -91,7 +88,24 @@ final class RelationManagerController
             $manager::assertReachableThroughOwner($parent, $child);
 
             $form->saveRelationships($child, $data);
+        }, static function () use ($manager, $form): array {
+            /** @var FormRequest $formRequest */
+            $formRequest = app($manager::getStoreRequest());
+
+            /** @var array<string, mixed> $data */
+            $data = $formRequest->validated();
+
+            // A forged repeater claim is refused before the write; the transaction rolls back a
+            // later refusal.
+            $form->validateRelationshipClaims(null, $data);
+
+            return $data;
         });
+
+        if (! $completed) {
+            return back();
+        }
+
         $manager::sendCreatedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -158,6 +172,17 @@ final class RelationManagerController
         // The modal prefilling from this read is drawn hidden or disabled for the row (ADR-0163).
         abort_if($manager::getDeclaredTable($parent)->refusesRowPrefill($request->decodedPath(), $this->childKey($request), $record), 403);
 
+        // The edit preset's fill hooks run around the read that fills its modal. v5 declines to
+        // open on a halt or a cancel there; the read answers 409, which the modal shows as its
+        // fetch failure.
+        $filling = $manager::getDeclaredTable($parent)->drawnActionFor($manager::getUrl($resource, 'update', $parent), 'put', $record);
+
+        try {
+            $filling?->callBeforeFormFilled(['record' => $record]);
+        } catch (Halt|Cancel) {
+            abort(409);
+        }
+
         $data = [...$record->attributesToArray(), ...$manager::relationshipForm(Operation::Edit, $parent)->model($record::class)->relationshipState($record)];
 
         // The pivot's own attributes merged flat, which is what an edit form's field names
@@ -176,6 +201,12 @@ final class RelationManagerController
         }
 
         $keys = $manager::getDeclaredTable($parent)->prefillStateKeys($request->decodedPath(), $this->childKey($request));
+
+        try {
+            $filling?->callAfterFormFilled(['record' => $record]);
+        } catch (Halt|Cancel) {
+            abort(409);
+        }
 
         return $keys === null ? $data : Arr::only($data, $keys);
     }
@@ -196,17 +227,11 @@ final class RelationManagerController
             return Precognition::answer($request, static fn (): mixed => app($manager::getUpdateRequest()));
         }
 
-        /** @var FormRequest $formRequest */
-        $formRequest = app($manager::getUpdateRequest());
-
-        /** @var array<string, mixed> $validated */
-        $validated = $formRequest->validated();
         $form = $manager::relationshipForm(Operation::Edit, $parent)->model($manager::getRelationship($parent)->getRelated()::class);
-        // A forged repeater claim is refused before any hook runs; the transaction rolls back a
-        // later refusal.
-        $form->validateRelationshipClaims($record, $validated);
 
-        $manager::getRelationship($parent)->getRelated()->getConnection()->transaction(static function () use ($manager, $parent, $form, $validated, $record): void {
+        $completed = ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'update', $request, $record), $manager::getRelationship($parent)->getRelated()->getConnection(), static function (array $named) use ($manager, $parent, $form, $record): void {
+            /** @var array<string, mixed> $validated */
+            $validated = $named['data'];
             $record = $manager::withOwner($parent, static function () use ($manager, $parent, $form, $validated, $record): Model {
                 $data = $manager::mutateFormDataBeforeSave($form->withoutRelationships($validated));
 
@@ -228,7 +253,24 @@ final class RelationManagerController
             $manager::assertReachableThroughOwner($parent, $record);
 
             $form->saveRelationships($record, $validated);
-        });
+        }, static function () use ($manager, $form, $record): array {
+            /** @var FormRequest $formRequest */
+            $formRequest = app($manager::getUpdateRequest());
+
+            /** @var array<string, mixed> $validated */
+            $validated = $formRequest->validated();
+
+            // A forged repeater claim is refused before the write; the transaction rolls back a
+            // later refusal.
+            $form->validateRelationshipClaims($record, $validated);
+
+            return $validated;
+        }, ['record' => $record]);
+
+        if (! $completed) {
+            return back();
+        }
+
         $manager::sendSavedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -446,7 +488,10 @@ final class RelationManagerController
         $manager::authorizeMutation($parent, 'delete', $record);
         $this->refuseUndrawn($manager, $resource, $parent, $record, 'destroy', $request);
 
-        $record->delete();
+        if (! ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'destroy', $request, $record), $record->getConnection(), static fn (): ?bool => $record->delete(), named: ['record' => $record])) {
+            return back();
+        }
+
         $manager::sendDeletedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -473,14 +518,22 @@ final class RelationManagerController
         $this->refuseDuplicateKeys($manager, $relation, 'bulk delete');
 
         $keys = $this->selectedKeys($request, $table);
+        $deleted = 0;
 
         // A through relation's query joins the intermediate table, which a DELETE cannot carry, so
         // its keys are resolved through the owner first.
-        $deleted = match (true) {
-            $keys === [] => 0,
-            $relation instanceof HasOneOrManyThrough => $relation->getRelated()->newQuery()->whereKey($manager::resolveRecords($parent, $keys)->map(static fn (Model $record): mixed => $record->getKey())->all())->delete(),
-            default => $relation->whereKey($keys)->delete(),
-        };
+        $action = $this->drawnAction($manager, $resource, $parent, 'bulkDestroy', $request);
+        $completed = ActionLifecycle::run($action, $relation->getRelated()->getConnection(), static function () use (&$deleted, $keys, $relation, $manager, $parent): void {
+            $deleted = match (true) {
+                $keys === [] => 0,
+                $relation instanceof HasOneOrManyThrough => $relation->getRelated()->newQuery()->whereKey($manager::resolveRecords($parent, $keys)->map(static fn (Model $record): mixed => $record->getKey())->all())->delete(),
+                default => $relation->whereKey($keys)->delete(),
+            };
+        }, named: $action === null ? [] : ['records' => $keys === [] ? new EloquentCollection : $manager::resolveRecords($parent, $keys)]);
+
+        if (! $completed) {
+            return back();
+        }
 
         // After the delete, never before: reconciliation resolves against the state the action
         // left, so running it first would hand back the rows just removed. Without it every
@@ -511,7 +564,10 @@ final class RelationManagerController
         $manager::authorizeMutation($parent, 'restore', $record);
         $this->refuseUndrawn($manager, $resource, $parent, $record, 'restore', $request);
 
-        SoftDeleteState::restore($record);
+        if (! ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'restore', $request, $record), $record->getConnection(), static fn (): bool => SoftDeleteState::restore($record), named: ['record' => $record])) {
+            return back();
+        }
+
         $manager::sendRestoredNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -530,7 +586,10 @@ final class RelationManagerController
         $manager::authorizeMutation($parent, 'forceDelete', $record);
         $this->refuseUndrawn($manager, $resource, $parent, $record, 'forceDelete', $request);
 
-        $record->forceDelete();
+        if (! ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'forceDelete', $request, $record), $record->getConnection(), static fn (): ?bool => $record->forceDelete(), named: ['record' => $record])) {
+            return back();
+        }
+
         $manager::sendForceDeletedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -570,15 +629,22 @@ final class RelationManagerController
         $table = $manager::getTable($parent);
         $keys = $this->selectedKeys($request, $table);
 
-        $records = $keys === [] ? [] : $manager::resolveRecords($parent, $keys)->keyBy->getKey()->all();
+        $resolved = $keys === [] ? new EloquentCollection : $manager::resolveRecords($parent, $keys);
+        $records = $resolved->keyBy->getKey()->all();
         $report = BulkProcessingReport::for(count($keys));
 
-        foreach ($keys as $key) {
-            $record = $records[(string) $key] ?? null;
+        $completed = ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, $ability === 'restoreAny' ? 'bulkRestore' : 'bulkForceDelete', $request), $relation->getRelated()->getConnection(), static function () use ($keys, $records, $operation, $report): void {
+            foreach ($keys as $key) {
+                $record = $records[(string) $key] ?? null;
 
-            if ($record === null || ! $operation($record)) {
-                $report->reportFailure();
+                if ($record === null || ! $operation($record)) {
+                    $report->reportFailure();
+                }
             }
+        }, named: ['records' => $resolved]);
+
+        if (! $completed) {
+            return back();
         }
 
         $table->reconcileSelection($request);
@@ -766,6 +832,17 @@ final class RelationManagerController
     private function refuseUndrawn(string $manager, string $resource, Model $parent, Model $record, string $route, Request $request): void
     {
         abort_if($manager::getDeclaredTable($parent)->refusesRowWrite($manager::getUrl($resource, $route, $parent), $request->method(), $record), 403);
+    }
+
+    /**
+     * The action the manager's table draws for this route, whose lifecycle hooks the write runs.
+     *
+     * @param  class-string<RelationManager>  $manager
+     * @param  class-string<resource>  $resource
+     */
+    private function drawnAction(string $manager, string $resource, Model $parent, string $route, Request $request, ?Model $record = null): ?Action
+    {
+        return $manager::getDeclaredTable($parent)->drawnActionFor($manager::getUrl($resource, $route, $parent), $request->method(), $record);
     }
 
     private function childKey(Request $request): string

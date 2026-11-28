@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Actions;
+
+use Closure;
+use Illuminate\Database\ConnectionInterface;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Support\Exceptions\Cancel;
+use Oriel\Oriel\Support\Exceptions\Halt;
+use Throwable;
+
+/**
+ * v5's call order around a write Oriel runs (`InteractsWithActions::callMountedAction()`):
+ * beforeFormValidated, the validation, afterFormValidated, before, the write, after, all in one
+ * transaction. A Halt or a Cancel stops the rest and commits what ran unless it asked to roll
+ * back; any other throwable rolls back. Authorization runs before this, in the handler.
+ */
+final class ActionLifecycle
+{
+    /**
+     * The flash a halt leaves, shared as `oriel.halted`: the form modal that submitted stays open
+     * instead of closing on the success branch.
+     */
+    public const string HALTED_FLASH_KEY = 'oriel::halted';
+
+    /**
+     * Returns false when a hook halted or cancelled, so the handler skips its success notification
+     * and redirect, as v5 does.
+     *
+     * @param  Closure(): array<string, mixed>|null  $validate  the validation, returning the data
+     * @param  Closure(array<string, mixed>): mixed  $write  receives the named values, `data` included; its return is unused
+     * @param  array<string, mixed>  $named  what the hooks are injected with (`record`, `records`)
+     */
+    public static function run(?Action $action, ConnectionInterface $connection, Closure $write, ?Closure $validate = null, array $named = []): bool
+    {
+        $connection->beginTransaction();
+
+        try {
+            if ($validate !== null) {
+                $action?->callBeforeFormValidated($named);
+                $named['data'] = $validate();
+                $action?->callAfterFormValidated($named);
+            }
+
+            $action?->callBefore($named);
+            $write($named);
+            $action?->callAfter($named);
+        } catch (Halt|Cancel $exception) {
+            $exception->shouldRollbackDatabaseTransaction() ? $connection->rollBack() : $connection->commit();
+
+            if ($exception instanceof Halt) {
+                session()->flash(self::HALTED_FLASH_KEY, true);
+            }
+
+            return false;
+        } catch (Throwable $exception) {
+            $connection->rollBack();
+
+            throw $exception;
+        }
+
+        $connection->commit();
+
+        return true;
+    }
+
+    /** Whether the response being built follows a halt. */
+    public static function halted(): bool
+    {
+        return session()->get(self::HALTED_FLASH_KEY) === true;
+    }
+}

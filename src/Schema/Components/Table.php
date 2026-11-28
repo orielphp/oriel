@@ -2527,6 +2527,38 @@ final class Table extends Component implements DefersLoading
         return $this->refusesRow(static fn (Action $action): bool => in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method), $record, $alsoDrawn);
     }
 
+    /**
+     * The action drawn visible and enabled that sends to this url with this method, among the row
+     * actions (for `$record`), the header and toolbar actions and `$alsoDrawn`: the one whose
+     * lifecycle hooks a route Oriel owns runs. Null when none draws.
+     *
+     * @param  string|list<string>  $url
+     * @param  array<Component>  $alsoDrawn
+     */
+    public function drawnActionFor(string|array $url, string $method, mixed $record = null, array $alsoDrawn = []): ?Action
+    {
+        $found = null;
+        $walk = static function (array $actions, bool $forRow) use (&$walk, &$found, $url, $method, $record): void {
+            foreach ($actions as $action) {
+                if ($found !== null || ! ($action instanceof Action || $action instanceof ActionGroup) || ! $action->isVisible() || ($forRow && ! $action->isVisibleForRecord($record))) {
+                    continue;
+                }
+
+                if ($action instanceof ActionGroup) {
+                    $walk($action->componentChildren(), $forRow);
+                } elseif (in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method) && ! ($forRow ? $action->isDisabledForRecord($record) : $action->isDisabled())) {
+                    $found = $action;
+                }
+            }
+        };
+
+        $walk($this->recordActions, true);
+        $walk($alsoDrawn, $record !== null);
+        $walk([...$this->headerActions, ...$this->toolbarActions], false);
+
+        return $found;
+    }
+
     /** The prefill read's twin: refused when every action prefilling from this path draws hidden or disabled for the row. */
     public function refusesRowPrefill(string $path, string $key, mixed $record): bool
     {

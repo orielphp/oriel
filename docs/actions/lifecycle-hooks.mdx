@@ -1,0 +1,63 @@
+---
+title: "Lifecycle hooks"
+description: "Run code before and after an action Oriel runs for you, check something and stop it with halt() or cancel(), as Filament v5's actions do."
+---
+
+An action has six lifecycle hooks under Filament v5's names: `beforeFormFilled()`, `afterFormFilled()`, `beforeFormValidated()`, `afterFormValidated()`, `before()` and `after()`. Each takes a closure, and any of them may stop the action with `$action->halt()` or `$action->cancel()`.
+
+The hooks run wherever Oriel runs the action itself:
+
+- a resource's `deleteAction()`, `restoreAction()` and `forceDeleteAction()`, in the list table's rows and in a record page's header;
+- a relation manager's `createAction()`, `editAction()`, `deleteAction()`, `restoreAction()`, `forceDeleteAction()` and its three bulk presets;
+- an `action()` closure that writes form state through `$set` (only `before()` and `after()`, since nothing is validated).
+
+An action that posts to your own route runs none of them: the route is the action, so its first and last lines are where `before()` and `after()` would go.
+
+```php
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+
+DeleteAction::make()
+    ->action('/projects/{record}')
+    ->before(function (Action $action, $record): void {
+        if ($record->tasks()->exists()) {
+            Notification::make()->title('Archive the tasks first')->danger()->send();
+
+            $action->halt();
+        }
+    })
+    ->after(fn ($record) => logger()->info('Project deleted', ['id' => $record->getKey()]));
+```
+
+## Order
+
+With a form, the order is v5's: `beforeFormValidated()`, the form request validates, `afterFormValidated()`, `before()`, the write, `after()`, then the success notification and the redirect. Without a form it is `before()`, the write and `after()`. A validation failure stops after `beforeFormValidated()`. The fill pair runs around the read that fills an edit modal.
+
+Authorization runs first: a policy that refuses answers 403 before any hook runs, and an action drawn hidden or disabled for the record is refused the same way.
+
+Each hook is injected with `$action`, the validated `$data` (from `afterFormValidated()` on), the `$record` of a row or record action and the `$records` of a bulk action, by name or by type.
+
+## Stopping an action
+
+`halt()` stops the action where it is: nothing after it runs, there is no success notification and no redirect, and a form modal stays open with what the reader typed. `cancel()` stops it the same way and closes the modal. A notification sent before either one is shown.
+
+The hooks, the validation and the write run in one database transaction. A halt or a cancel keeps what ran before it, as v5 does; pass `true` to roll it back.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Approve')
+    ->action('/approvals/{record}')
+    ->after(function (Action $action, $record): void {
+        if ($record->fresh()->needsSecondApproval()) {
+            $action->halt(shouldRollBackDatabaseTransaction: true);
+        }
+    });
+```
+
+## Differences from Filament
+
+- A confirmation modal closes when the reader confirms, before the request is sent, so `halt()` there leaves the page as it was with your notification, where v5 keeps the confirmation open.
+- A halt or a cancel in a fill hook answers the read 409, which the modal shows as its loading failure, where v5 does not open the modal.
+- v5's `ActionCalling` and `ActionCalled` events are not dispatched.

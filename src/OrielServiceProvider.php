@@ -8,6 +8,7 @@ use Faker\Generator;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Translation\Loader;
 use Inertia\Inertia;
+use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Commands\CacheComponentsCommand;
 use Oriel\Oriel\Commands\ClearCachedComponentsCommand;
 use Oriel\Oriel\Effects\Effect;
@@ -124,6 +125,8 @@ class OrielServiceProvider extends PackageServiceProvider
         Inertia::share('oriel', Inertia::always(fn (): array => [
             'notifications' => Notification::flashed(),
             'effects' => Effect::flashed(),
+            // Only after a halt: the form modal that submitted stays open.
+            ...(ActionLifecycle::halted() ? ['halted' => true] : []),
             // A created option concerns one field and an effect concerns the page, so it rides its
             // own key. The edited counterpart rides a separate key rather than a mode on this one,
             // because appending a pair and replacing one are different instructions.

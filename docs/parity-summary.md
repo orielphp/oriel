@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_274 rows: 182 full, 10 partial, 1 missing, 23 rejected, 32 settled, 26 oriel-only._
+_274 rows: 182 full, 11 partial, 1 missing, 22 rejected, 32 settled, 26 oriel-only._
 
 ## How to read the numbers
 
@@ -58,13 +58,13 @@ _21 rows: 18 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
 ## Actions and modals
 
-_31 rows: 20 full, 2 partial, 0 missing, 1 rejected, 7 settled, 1 oriel-only._
+_31 rows: 20 full, 3 partial, 0 missing, 0 rejected, 7 settled, 1 oriel-only._
 
 **Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; trigger icons, icon buttons, tooltips and sizes on actions and group triggers, a button group drawn inline as v5's segmented run, slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** The modal icon has no default: v5's confirmation triangle and the delete, restore, detach and dissociate presets' glyphs are not applied. ViewAction has no fallback to the form drawn disabled when no infolist is declared (ADR-0160).
+**Gap.** The modal icon has no default: v5's confirmation triangle and the delete, restore, detach and dissociate presets' glyphs are not applied. ViewAction has no fallback to the form drawn disabled when no infolist is declared (ADR-0160). Action lifecycle hooks run where Oriel runs the action, not around an application's own route (ADR-0166).
 
-**Refused.** Action lifecycle hooks. Seven rows are `settled`: nested action parent data (a nested action reads, validates and fills its parent modal and takes its record as v5 hands it; a round trip needing a row beyond the nearest outer one answers nothing, and one defect is filed), the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (a `Flex` whose children default to `grow(false)`, with `fullWidth()`, and the hide-when-empty and label members left out), and Import/Export (the export picker's select-all links are server closures).
+**Refused.** Nothing outright. Seven rows are `settled`: nested action parent data (a nested action reads, validates and fills its parent modal and takes its record as v5 hands it; a round trip needing a row beyond the nearest outer one answers nothing, and one defect is filed), the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (a `Flex` whose children default to `grow(false)`, with `fullWidth()`, and the hide-when-empty and label members left out), and Import/Export (the export picker's select-all links are server closures).
 
 ## Forms: fields
 

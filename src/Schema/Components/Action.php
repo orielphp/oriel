@@ -24,6 +24,7 @@ use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Concerns\HasArguments;
 use Oriel\Oriel\Schema\Concerns\HasGroupedIcon;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Concerns\HasLifecycleHooks;
 use Oriel\Oriel\Schema\Concerns\HasParentActions;
 use Oriel\Oriel\Schema\Concerns\HasTableIcon;
 use Oriel\Oriel\Schema\Concerns\HasTriggerChrome;
@@ -34,6 +35,8 @@ use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
+use Oriel\Oriel\Support\Exceptions\Cancel;
+use Oriel\Oriel\Support\Exceptions\Halt;
 use Throwable;
 
 /**
@@ -50,6 +53,7 @@ class Action extends Component
     use HasArguments;
     use HasGroupedIcon;
     use HasLabel;
+    use HasLifecycleHooks;
     use HasParentActions;
     use HasTableIcon;
     use HasTriggerChrome;
@@ -213,7 +217,13 @@ class Action extends Component
      */
     public function callWritingState(array $named = []): void
     {
-        $this->evaluate($this->writesState, $named);
+        try {
+            $this->callBefore($named);
+            $this->evaluate($this->writesState, $named);
+            $this->callAfter($named);
+        } catch (Halt|Cancel) {
+            // What the closures wrote before stopping stands, as v5's component state does.
+        }
     }
 
     #[\Override]

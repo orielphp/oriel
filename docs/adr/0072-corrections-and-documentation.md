@@ -108,3 +108,7 @@ Twelve rows re-verified against current v5 and corrected where a fresh read move
 The sixth election is closed.
 
 Design rationale for what this record executes: the rejection re-examination (`../parity-reexamination.md`) and the sixth election (`README.md`).
+
+## Amendment 2026-11-28: the action lifecycle hooks re-examined
+
+D3 placed the recipe for the refused action lifecycle hooks beside the actions. Re-examined at the maintainer's request, the refusal's ground (the handler is the action) holds only where the application writes the handler; where Oriel runs the action (its resource and relation manager presets, a closure writing form state) it fails, and the six hooks with `halt()` and `cancel()` are built there (ADR-0166). The recipe for an application route stays: its first and last lines are its hooks.

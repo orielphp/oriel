@@ -8,11 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\SoftDeleteState;
@@ -123,7 +125,9 @@ class EditRecord extends Page
         $resource::authorizeWrite('delete', $record);
         $this->refuseUndrawn($resource, $record, 'destroy', $request);
 
-        $record->delete();
+        if (! ActionLifecycle::run($this->drawnAction($resource, $record, 'destroy', $request), $record->getConnection(), static fn (): ?bool => $record->delete(), named: ['record' => $record])) {
+            return back();
+        }
 
         Notification::make()
             ->title($this->chrome('resources.deleted'))
@@ -159,7 +163,9 @@ class EditRecord extends Page
         $resource::authorizeWrite('restore', $record);
         $this->refuseUndrawn($resource, $record, 'restore', $request);
 
-        SoftDeleteState::restore($record);
+        if (! ActionLifecycle::run($this->drawnAction($resource, $record, 'restore', $request), $record->getConnection(), static fn (): bool => SoftDeleteState::restore($record), named: ['record' => $record])) {
+            return back();
+        }
 
         Notification::make()
             ->title($this->chrome('resources.restored'))
@@ -187,7 +193,9 @@ class EditRecord extends Page
         $resource::authorizeWrite('forceDelete', $record);
         $this->refuseUndrawn($resource, $record, 'forceDelete', $request);
 
-        $record->forceDelete();
+        if (! ActionLifecycle::run($this->drawnAction($resource, $record, 'forceDelete', $request), $record->getConnection(), static fn (): ?bool => $record->forceDelete(), named: ['record' => $record])) {
+            return back();
+        }
 
         Notification::make()
             ->title($this->chrome('resources.force_deleted'))
@@ -206,6 +214,25 @@ class EditRecord extends Page
      */
     private function refuseUndrawn(string $resource, Model $record, string $route, Request $request): void
     {
+        abort_if($resource::getTable()->refusesRowWrite([$resource::rowRouteUrl($route), $resource::routeUrl($route, ['record' => $record])], $request->method(), $record, $this->recordHeaderActions($resource, $request)), 403);
+    }
+
+    /**
+     * The row or header action that draws for this write, whose lifecycle hooks it runs.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    private function drawnAction(string $resource, Model $record, string $route, Request $request): ?Action
+    {
+        return $resource::getTable()->drawnActionFor([$resource::rowRouteUrl($route), $resource::routeUrl($route, ['record' => $record])], $request->method(), $record, $this->recordHeaderActions($resource, $request));
+    }
+
+    /**
+     * @param  class-string<resource>  $resource
+     * @return array<Component>
+     */
+    private function recordHeaderActions(string $resource, Request $request): array
+    {
         $headerActions = [];
 
         foreach (array_intersect_key($resource::getPages(), ['edit' => true, 'view' => true]) as $class) {
@@ -216,7 +243,7 @@ class EditRecord extends Page
             }
         }
 
-        abort_if($resource::getTable()->refusesRowWrite([$resource::rowRouteUrl($route), $resource::routeUrl($route, ['record' => $record])], $request->method(), $record, $headerActions), 403);
+        return $headerActions;
     }
 
     #[\Override]
