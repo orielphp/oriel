@@ -291,7 +291,7 @@ The uploaded file is capped at 12 MB. Change the cap with `oriel.imports.max_fil
 
 ## Telling the reader when the import finishes
 
-A queued import tells its reader with a [database notification](/notifications/database). It is a success when every row imported, a warning when some rows failed and a danger when all did. When rows failed, the notification's stored `downloads` hold a signed link to the failed rows. A synchronous import flashes the same notification as a toast with a download button.
+A queued import tells its reader with a [database notification](/notifications/database). It is a success when every row imported, a warning when some rows failed and a danger when all did. When rows failed, the notification carries v5's button to download them, opening the signed link in a new tab and marking the notification read in the shell's panel, and stores the same link as `downloads` for a table of notifications. A synchronous import flashes the same notification as a toast with a download button.
 
 Only the reader who uploaded the file can download its failed rows, the same model and not only the same id, unless an `ImportPolicy` with a `view()` method says otherwise.
 

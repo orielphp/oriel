@@ -73,9 +73,12 @@ class ImportCompletion
             $label = trans_choice('oriel::imports.notifications.completed.download_failed_rows_csv', $failed, ['count' => Number::format($failed)]);
             $url = URL::signedRoute(OrielImports::FAILED_ROWS_ROUTE, ['authGuard' => $this->authGuard, 'import' => $this->import->id], absolute: false);
 
+            $action = Action::make($label)->url($url)->color('danger')->openUrlInNewTab();
+
+            // Stored, it also marks the notification read in the shell's panel, as v5's does (ADR-0169).
             $synchronous
-                ? $notification->actions([Action::make($label)->url($url)->color('danger')->openUrlInNewTab()])
-                : $notification->downloads([['label' => $label, 'url' => $url]]);
+                ? $notification->actions([$action])
+                : $notification->actions([$action->markAsRead()])->downloads([['label' => $label, 'url' => $url]]);
         }
 
         $notification = $importer::modifyCompletedNotification($synchronous ? $notification->persistent() : $notification, $this->import);

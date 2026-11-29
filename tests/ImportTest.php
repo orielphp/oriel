@@ -890,6 +890,7 @@ it('notifies a queued import\'s uploader through the database, the failed rows l
     expect(Notification::flashed())->toBe([])
         ->and($data)->toContain('"downloads"')
         ->and($data)->toContain('failed-rows')
+        ->and(json_decode((string) $data, true)['actions'][0]['props'])->toMatchArray(['color' => 'danger', 'urlInNewTab' => true, 'markAsRead' => true])
         ->and($data)->toContain('1 members imported.');
 });
 

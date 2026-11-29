@@ -413,7 +413,7 @@ it('downloads for its own reader only, through the signed link, in either format
     $this->get($csv)->assertUnauthorized();
 });
 
-it('notifies a queued export\'s reader through the database, its download links stored as data', function (): void {
+it('notifies a queued export\'s reader through the database, its download links stored as actions and as data', function (): void {
     $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()]);
     $export = Export::query()->sole();
 
@@ -424,7 +424,8 @@ it('notifies a queued export\'s reader through the database, its download links 
 
     expect($row->notifiable_id)->toBe($this->reader->id)
         ->and($data['title'])->toBe('Export completed')
-        ->and($data)->not->toHaveKey('actions')
+        // v5's getDownloadNotificationAction(): a stored url action opening a new tab and marking the notification read.
+        ->and($data['actions'])->toBe([['type' => 'action', 'props' => ['label' => 'Download .csv', 'url' => $data['downloads'][0]['url'], 'urlInNewTab' => true, 'markAsRead' => true, 'variant' => 'link']]])
         ->and($data['downloads'][0]['label'])->toBe('Download .csv')
         ->and($data['downloads'][0]['url'])->toContain('signature=');
 

@@ -14,6 +14,7 @@ use Oriel\Oriel\Exports\Enums\ExportFormat;
 use Oriel\Oriel\Exports\Exporter;
 use Oriel\Oriel\Exports\Models\Export;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Action;
 
 /**
  * The last job: marks the export complete and notifies its reader, with a download link per
@@ -73,12 +74,15 @@ class ExportCompletion implements ShouldQueue
             default => $notification->danger(),
         };
 
-        // A toast carries buttons; a stored notification carries the same files as data, since a
-        // stored one carries no actions.
+        // A toast carries the buttons. A stored notification carries v5's buttons, marking it read,
+        // for the shell's panel (ADR-0169), and the same files as data for a table reader.
         if ($failed < $this->export->total_rows) {
+            $actions = array_map(fn (ExportFormat $format) => $format->getDownloadNotificationAction($this->export, $this->authGuard), $this->formats);
+
             $synchronous
-                ? $notification->actions(array_map(fn (ExportFormat $format) => $format->getDownloadNotificationAction($this->export, $this->authGuard), $this->formats))
-                : $notification->downloads(array_map(fn (ExportFormat $format): array => ['label' => $format->getDownloadLabel(), 'url' => $format->getDownloadUrl($this->export, $this->authGuard)], $this->formats));
+                ? $notification->actions($actions)
+                : $notification->actions(array_map(static fn (Action $action): Action => $action->markAsRead(), $actions))
+                    ->downloads(array_map(fn (ExportFormat $format): array => ['label' => $format->getDownloadLabel(), 'url' => $format->getDownloadUrl($this->export, $this->authGuard)], $this->formats));
         }
 
         $notification = $this->exporter::modifyCompletedNotification($synchronous ? $notification->persistent() : $notification, $this->export);

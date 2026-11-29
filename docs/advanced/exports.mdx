@@ -260,7 +260,7 @@ OrielExports::routes();
 
 ## Delivering the files
 
-A queued export tells its reader with a [database notification](/notifications/database) whose stored `downloads` hold a signed link per file, and a table of notifications shows them as links. A synchronous export flashes the same notification as a toast with a download button per file.
+A queued export tells its reader with a [database notification](/notifications/database) with a download button per file, as in Filament v5: each opens its signed link in a new tab and marks the notification read in the shell's panel. The same links are also stored as `downloads`, which a table of notifications shows as links. A synchronous export flashes the same notification as a toast with a download button per file.
 
 Only the reader who made the export can download it, the same model and not only the same id, unless an `ExportPolicy` with a `view()` method says otherwise. The signed link carries no expiry because it does not authorize the download: the request must still come from a signed in reader who passes that check every time.
 
