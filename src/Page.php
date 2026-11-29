@@ -857,6 +857,7 @@ abstract class Page implements HasMiddleware
         self::lendAlong(self::afterNearestTable($ancestors), $row);
 
         abort_unless(self::visibleAlongChain($action, $ancestors, $row), 404);
+        abort_if(self::openerDisabled($ancestors, $row), 404);
 
         self::inheritRecord($action, $ancestors, $row);
 
@@ -1387,6 +1388,20 @@ abstract class Page implements HasMiddleware
 
         return $row === null
             || array_all(self::rowLevel([...self::afterNearestTable($ancestors), $action]), static fn (Action|ActionGroup $component): bool => $component->isVisibleForRecord($row));
+    }
+
+    /**
+     * Whether an action around this one is disabled: v5 refuses to mount a disabled action, so
+     * nothing its modal draws can be mounted or called. A row action is asked for its row.
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private static function openerDisabled(array $ancestors, ?Model $row): bool
+    {
+        $rowLevel = $row === null ? [] : self::rowLevel(self::afterNearestTable($ancestors));
+
+        return array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Action
+            && ($row !== null && in_array($ancestor, $rowLevel, true) ? $ancestor->isDisabledForRecord($row) : $ancestor->isDisabled()));
     }
 
     /**

@@ -112,6 +112,7 @@ function aclTable(): Table
                 ->successRedirectUrl(static fn (AclProject $record): string => '/acl/projects/'.$record->getKey())
                 ->action(static function (): void {}),
             Action::make('Notes')->key('notes')
+                ->disabled(static fn (AclProject $record): bool => $record->name === 'Locked')
                 ->schema([TextInput::make('note')->required()])
                 ->extraModalFooterActions([
                     Action::make('Draft')->key('draft')->action(static function (AclProject $record): void {
@@ -169,6 +170,11 @@ class AclPage extends Page
                 AclLog::$log[] = 'off-ran';
             }),
             Action::make('Route')->key('route')->action('/acl/own-route'),
+            Action::make('Shut')->key('shut')->disabled()->requiresConfirmation()->extraModalFooterActions([
+                Action::make('Inner')->key('inner')->action(static function (): void {
+                    AclLog::$log[] = 'inner-ran';
+                }),
+            ])->action(static function (): void {}),
             aclTable(),
             Region::make('side'),
         ];
@@ -405,6 +411,8 @@ it('refuses, as a missing action, every call it must not run, and never runs the
     'a route action named as a call' => ['route'],
     'a row action without its record' => ['archive'],
     'a header action given a record' => ['ping/1'],
+    'a modal footer action of a disabled opener' => ['inner'],
+    'a row modal footer action of an opener disabled for the record' => ['draft/2'],
 ]);
 
 it('runs a row action the record allows, the positive control of the refusals', function (): void {
