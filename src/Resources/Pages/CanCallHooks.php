@@ -20,6 +20,21 @@ trait CanCallHooks
         }
     }
 
+    /**
+     * Runs a fill step, answering whether it completed. A halt() in it stops the rest of the fill
+     * and the page still draws, where v5 lets the Halt escape mount() as an error page.
+     */
+    protected function fillStep(callable $step): bool
+    {
+        try {
+            $step();
+        } catch (Halt) {
+            return false;
+        }
+
+        return true;
+    }
+
     /** Commits what ran unless asked to roll back; the reader stays on the form, as typed. */
     protected function halt(bool $shouldRollbackDatabaseTransaction = false): never
     {

@@ -27,7 +27,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * 404s like implicit binding). The authored form() arrives pre-configured with the update action,
  * the put method and a "Save changes" submit label, then fill() maps the record's
  * attributesToArray() (through mutateFormDataBeforeFill) onto the fields by name, between v5's
- * beforeFill and afterFill. update() mirrors store() with v5's save order (beforeValidate,
+ * beforeFill and afterFill, which run on the page's own visit alone. update() mirrors store() with v5's save order (beforeValidate,
  * afterValidate, beforeSave, the mutator, the handler, afterSave), sends getSavedNotification() and
  * redirects as v5 does: back to the edit page
  * while the reader may still update the record, else its view page, else the list. destroy()
@@ -58,10 +58,19 @@ class EditRecord extends Page
                 ->cancelUrl($resource::routeUrl('index')),
         );
 
-        $this->callHook('beforeFill');
-        $form->fill($this->mutateFormDataBeforeFill($record->attributesToArray()));
+        // v5 fills once, on mount; a re-evaluation rebuilds the form from the record and then the
+        // posted state, with no hook.
+        if ($this->isPageVisit()) {
+            $this->fillStep(function () use ($form, $record): void {
+                $this->callHook('beforeFill');
+                $form->fill($this->mutateFormDataBeforeFill($record->attributesToArray()));
+                $this->callHook('afterFill');
+            });
+        } else {
+            $form->fill($record->attributesToArray());
+        }
+
         $form->model($resource::getModel())->fillRelationships($record);
-        $this->callHook('afterFill');
 
         // Model context and async option URLs, after fill so the filled value takes part in
         // resolving the edit value.

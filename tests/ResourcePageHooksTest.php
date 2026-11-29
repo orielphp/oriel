@@ -8,14 +8,18 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 
 /*
  * v5's create and edit pages (`filament/src/Resources/Pages/CreateRecord.php` create() and
@@ -131,6 +135,12 @@ class RphEdit extends EditRecord
 {
     use RphLogs;
 
+    /** A modal that re-evaluates, so the page answers an action scope request. */
+    protected function getHeaderActions(): array
+    {
+        return [Action::make('Note')->key('note')->action('/rph-note')->schema([TextInput::make('reason')->visible(static fn (Get $get): bool => $get('reason') !== 'hide')])];
+    }
+
     protected function beforeSave(): void
     {
         $this->hook('beforeSave');
@@ -180,7 +190,11 @@ class RphPostResource extends Resource
 
     public static function form(Form $form): Form
     {
-        return $form->schema([TextInput::make('title')]);
+        return $form->schema([
+            TextInput::make('title')->live(),
+            TextInput::make('subtitle')->visible(static fn (Get $get): bool => $get('title') !== 'hide'),
+            Select::make('tag')->searchable()->getSearchResultsUsing(static fn (string $search): array => ['news' => 'News']),
+        ]);
     }
 
     public static function table(Table $table): Table
@@ -290,3 +304,90 @@ it('stops a save at halt() the same way', function (): void {
 
     expect($post->fresh()->title)->toBe('Old')->and(rphToasts())->toBe([]);
 });
+
+/**
+ * @param  array<mixed>  $tree
+ * @return array<string, mixed>|null
+ */
+function rphNode(array $tree, string $type): ?array
+{
+    if (($tree['type'] ?? null) === $type) {
+        return $tree;
+    }
+
+    foreach ($tree as $value) {
+        if (is_array($value) && ($found = rphNode($value, $type)) !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}
+
+/** @param  array<string, mixed>  $payload */
+function rphReevaluate(mixed $test, string $uri, string $prop, array $payload): mixed
+{
+    return $test->post($uri.'/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => $prop,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.$prop);
+}
+
+it('runs the fill hooks on the page visit alone, as v5 runs them once on mount', function (): void {
+    $post = RphPost::create(['title' => 'Old']);
+    $uri = '/rph-posts/'.$post->id.'/edit';
+
+    $envelope = $this->get($uri, ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
+    $form = rphNode($envelope, 'form');
+    $visit = RphEdit::$log;
+    RphEdit::$log = [];
+
+    // Each positive control proves the request rebuilt the page's content.
+    $formScope = rphReevaluate($this, $uri, Page::FORM_SCOPE_PROP, ['state' => ['title' => 'Typed'], 'updated' => 'title', Page::REACTIVE_FORM_KEY => $form['props']['action']]);
+    $reactive = RphEdit::$log;
+    RphEdit::$log = [];
+
+    $actionScope = rphReevaluate($this, $uri, Page::ACTION_SCOPE_PROP, ['state' => [], 'updated' => null, Page::REACTIVE_ACTION_KEY => 'note']);
+    $modal = RphEdit::$log;
+    RphEdit::$log = [];
+
+    $optionsUrl = rphNode($form, 'select')['props']['optionsUrl'];
+    $options = $this->getJson($optionsUrl.'?search=n')->assertOk()->json();
+    $search = RphEdit::$log;
+
+    $this->get('/rph-posts/create', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
+    $createVisit = RphCreate::$log;
+    RphCreate::$log = [];
+    rphReevaluate($this, '/rph-posts/create', Page::FORM_SCOPE_PROP, ['state' => ['title' => 'Typed'], 'updated' => 'title', Page::REACTIVE_FORM_KEY => '/rph-posts']);
+
+    expect($visit)->toBe(['beforeFill', 'mutateFormDataBeforeFill', 'afterFill'])
+        ->and($formScope)->not->toBeNull()
+        ->and($reactive)->toBe([])
+        ->and($actionScope)->not->toBeNull()
+        ->and($modal)->toBe([])
+        ->and($options)->toBe([['value' => 'news', 'label' => 'News']])
+        ->and($search)->toBe([])
+        ->and($createVisit)->toBe(['beforeFill', 'afterFill'])
+        ->and(RphCreate::$log)->toBe([]);
+});
+
+it('stops the fill at halt() on the page visit and still draws the page, where v5 lets the halt escape mount()', function (string $hook, bool $filled): void {
+    $post = RphPost::create(['title' => 'Old']);
+    RphEdit::$haltIn = $hook;
+
+    $page = $this->get('/rph-posts/'.$post->id.'/edit', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->getContent();
+
+    expect(end(RphEdit::$log))->toBe($hook)
+        ->and(str_contains($page, 'Filled Old'))->toBe($filled)
+        ->and($page)->toContain('"title"');
+
+    RphCreate::$haltIn = $hook;
+    $this->get('/rph-posts/create', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
+
+    expect(RphCreate::$log)->toBe($hook === 'beforeFill' ? ['beforeFill'] : ['beforeFill', 'afterFill']);
+})->with([
+    'in beforeFill, before the record fills the form' => ['beforeFill', false],
+    'in afterFill, once it has' => ['afterFill', true],
+]);

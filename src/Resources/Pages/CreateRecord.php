@@ -48,7 +48,8 @@ class CreateRecord extends Page
     {
         $resource = $this->resource($this->request());
 
-        $this->callHook('beforeFill');
+        // v5 fills once, on mount, never on a re-evaluation.
+        $fills = $this->isPageVisit() && $this->fillStep(fn () => $this->callHook('beforeFill'));
 
         $form = $resource::authorForm(
             Form::make($resource::routeUrl('store'))
@@ -60,7 +61,9 @@ class CreateRecord extends Page
 
         $resource::prepareForm($form);
 
-        $this->callHook('afterFill');
+        if ($fills) {
+            $this->fillStep(fn () => $this->callHook('afterFill'));
+        }
 
         return $this->withHeader([$form]);
     }

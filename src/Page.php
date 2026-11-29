@@ -67,6 +67,8 @@ abstract class Page implements HasMiddleware
 
     private ?Request $requestInstance = null;
 
+    private bool $visiting = false;
+
     /** @var WeakMap<Request, array<string, mixed>>|null */
     private ?WeakMap $builtThisRequest = null;
 
@@ -291,6 +293,7 @@ abstract class Page implements HasMiddleware
         abort_unless(static::canAccess(), 403);
 
         $this->requestInstance = $request;
+        $this->visiting = $request->isMethod('GET');
 
         $this->authorizeAccess();
 
@@ -2349,6 +2352,16 @@ abstract class Page implements HasMiddleware
     }
 
     /** For a page's own route method, so what it asks of the page can read the request. */
+    /**
+     * Whether this request is the page's own GET, a visit or a partial reload of it: the request
+     * v5's mount() answers. A re-evaluation, a modal's scope and the endpoints rebuild the content
+     * too, and are false.
+     */
+    protected function isPageVisit(): bool
+    {
+        return $this->visiting;
+    }
+
     protected function bindRequest(Request $request): void
     {
         $this->requestInstance = $request;
