@@ -1140,6 +1140,21 @@ class Action extends Component
     }
 
     /**
+     * These arguments sealed to the request this action makes, or null for one that makes no POST:
+     * the arguments a link opened it with (ADR-0168 amendment 3).
+     *
+     * @internal
+     *
+     * @param  array<array-key, mixed>  $arguments
+     */
+    public function sealArguments(array $arguments): ?string
+    {
+        $target = $this->argumentsTarget();
+
+        return $target === null ? null : SealedArguments::seal($target, $arguments, $this->reactiveScopeLabel());
+    }
+
+    /**
      * The request an action's arguments are sealed to, or null for one that makes no POST.
      *
      * @internal

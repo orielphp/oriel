@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Oriel\Oriel\Actions\SealedArguments;
+use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -58,6 +61,9 @@ class TafDepartmentResource extends Resource
             ViewAction::make()->schema([TextEntry::make('name')])->hidden(fn (TafDepartment $record): bool => $record->name === 'Secret'),
             Action::make('Ping')->key('ping')->action('/ping')->requiresConfirmation(),
             Action::make('Tag')->key('tag')->action('/tag')->arguments(['color' => 'red'])->requiresConfirmation(),
+            Action::make('Grade')->key('grade')->requiresConfirmation()->action(static function (TafDepartment $record, array $arguments): void {
+                $record->update(Validator::make($arguments, ['grade' => ['required', 'in:A,B,C']])->validate());
+            }),
             Action::make('Rename')->key('rename')->action('/rename')->schema([TextInput::make('name')])->disabled(fn (TafDepartment $record): bool => $record->name === 'Sales'),
         ]);
     }
@@ -76,6 +82,7 @@ beforeEach(function (): void {
         $table->id();
         $table->string('name');
         $table->boolean('archived')->default(false);
+        $table->string('grade')->nullable();
     });
 
     TafDepartment::insert([
@@ -122,9 +129,34 @@ it('opens a confirmation from the address, as v5 mounts its modal', function ():
     expect(tafTableProps($this, '?tableAction=ping&tableActionRecord=1')['mountedRecordAction']['action'])->toBe('ping');
 });
 
-it('reads tableActionArguments only as the arguments the action\'s author declared, never a value the reader chose', function (): void {
-    expect(tafTableProps($this, '?tableAction=tag&tableActionRecord=1&tableActionArguments[color]=red')['mountedRecordAction']['action'])->toBe('tag')
-        ->and(tafTableProps($this, '?tableAction=tag&tableActionRecord=1')['mountedRecordAction']['action'])->toBe('tag');
+// ADR-0168 amendment 3: the link's values reach the action as v5 mounts them, merged over the declared ones.
+it('hands the link\'s tableActionArguments to the action, merged over the declared ones and sealed to its request', function (): void {
+    $mounted = tafTableProps($this, '?tableAction=tag&tableActionRecord=1&tableActionArguments[color]=blue&tableActionArguments[size]=xl')['mountedRecordAction'];
+
+    expect($mounted['action'])->toBe('tag')
+        ->and(SealedArguments::open('post /tag', $mounted['arguments']))->toBe(['color' => 'blue', 'size' => 'xl']);
+
+    $plain = tafTableProps($this, '?tableAction=ping&tableActionRecord=1&tableActionArguments[color]=red')['mountedRecordAction'];
+
+    expect(SealedArguments::open('post /ping', $plain['arguments']))->toBe(['color' => 'red'])
+        // The table's own node keeps the declared arguments for every other row.
+        ->and(SealedArguments::open('post /tag', tafTableProps($this, '?tableAction=tag&tableActionRecord=1&tableActionArguments[color]=blue')['recordActions'][2]['props']['arguments']))->toBe(['color' => 'red'])
+        ->and(tafTableProps($this, '?tableAction=tag&tableActionRecord=1')['mountedRecordAction'])->not->toHaveKey('arguments');
+});
+
+it('runs a closure with the link\'s hostile value, which the closure validates', function (): void {
+    $mounted = tafTableProps($this, '?tableAction=grade&tableActionRecord=1&tableActionArguments[grade]=%3Cscript%3E')['mountedRecordAction'];
+
+    $this->post('/taf-departments/'.Page::CALL_SEGMENT.'/grade/1', [SealedArguments::REQUEST_KEY => $mounted['arguments']])
+        ->assertSessionHasErrors('grade');
+
+    expect(TafDepartment::query()->find(1)?->grade)->toBeNull();
+
+    $mounted = tafTableProps($this, '?tableAction=grade&tableActionRecord=1&tableActionArguments[grade]=A')['mountedRecordAction'];
+
+    $this->post('/taf-departments/'.Page::CALL_SEGMENT.'/grade/1', [SealedArguments::REQUEST_KEY => $mounted['arguments']])->assertRedirect();
+
+    expect(TafDepartment::query()->find(1)?->grade)->toBe('A');
 });
 
 it('opens nothing for a missing record, one the table leaves out, an action hidden for it, an unknown action or one with no modal', function (string $query): void {
@@ -134,10 +166,8 @@ it('opens nothing for a missing record, one the table leaves out, an action hidd
     'outside the table query' => '?tableAction=view&tableActionRecord=3',
     'hidden for the record' => '?tableAction=view&tableActionRecord=2',
     'unknown action' => '?tableAction=delete&tableActionRecord=1',
-    'arguments the action does not declare' => '?tableAction=ping&tableActionRecord=1&tableActionArguments[color]=red',
-    'an argument the action declares with another value' => '?tableAction=tag&tableActionRecord=1&tableActionArguments[color]=blue',
-    'an argument beside the declared one' => '?tableAction=tag&tableActionRecord=1&tableActionArguments[color]=red&tableActionArguments[size]=xl',
     'arguments as a string' => '?tableAction=tag&tableActionRecord=1&tableActionArguments=red',
+    'arguments without names' => '?tableAction=tag&tableActionRecord=1&tableActionArguments[]=red',
     'no record' => '?tableAction=view',
     'disabled for the record' => '?tableAction=rename&tableActionRecord=1',
     'an array for the action' => '?tableAction[]=view&tableActionRecord=1',

@@ -2560,16 +2560,18 @@ final class Table extends Component implements DefersLoading
             return null;
         }
 
-        // v5 mounts with the link's arguments as given; here each must be one the author declared,
-        // with its value, so a link cannot hand the action a value its author did not offer.
+        // v5 mounts with the link's arguments as given, merged over the declared ones (ADR-0168
+        // amendment 3); sealed to the action's request, so the reader cannot change them after.
         $arguments = $request->query('tableActionArguments');
-        $declared = $action->getArguments();
 
-        if ($arguments !== null && (! is_array($arguments) || array_any($arguments, static fn (mixed $value, int|string $name): bool => ! is_scalar($declared[$name] ?? null) || (string) $declared[$name] !== $value))) {
+        // Arguments are a map of names to values; a link sending anything else opens nothing.
+        if ($arguments !== null && (! is_array($arguments) || array_any(array_keys($arguments), static fn (int|string $name): bool => is_int($name)))) {
             return null;
         }
 
-        return ['action' => $key, 'row' => $this->serializeModelRow($record)];
+        $sealed = is_array($arguments) && $arguments !== [] ? $action->sealArguments([...$action->getArguments(), ...$arguments]) : null;
+
+        return ['action' => $key, 'row' => $this->serializeModelRow($record), ...($sealed === null ? [] : ['arguments' => $sealed])];
     }
 
     /**
