@@ -2351,7 +2351,6 @@ abstract class Page implements HasMiddleware
         return $built[$key];
     }
 
-    /** For a page's own route method, so what it asks of the page can read the request. */
     /**
      * Whether this request is the page's own GET, a visit or a partial reload of it: the request
      * v5's mount() answers. A re-evaluation, a modal's scope and the endpoints rebuild the content
@@ -2362,6 +2361,7 @@ abstract class Page implements HasMiddleware
         return $this->visiting;
     }
 
+    /** For a page's own route method, so what it asks of the page can read the request. */
     protected function bindRequest(Request $request): void
     {
         $this->requestInstance = $request;
