@@ -93,7 +93,10 @@ final class DatabaseNotifications
 
     private static function markOne(Request $request, string $notification, ?Carbon $readAt): RedirectResponse
     {
-        abort_unless(Notification::storedFor(self::reader($request))->whereKey($notification)->update(['read_at' => $readAt]) > 0, 404);
+        // Existence, not the update's count: MySQL counts only rows the update changed, so marking an unread row unread would 404.
+        $row = Notification::storedFor(self::reader($request))->whereKey($notification);
+        abort_unless($row->exists(), 404);
+        $row->update(['read_at' => $readAt]);
 
         return back();
     }

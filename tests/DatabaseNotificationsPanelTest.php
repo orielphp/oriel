@@ -137,6 +137,16 @@ it('marks one of the reader\'s own as read and as unread again, never another re
     expect(Notification::storedFor($this->ada)->whereNull('read_at')->count())->toBe(2);
 });
 
+it('marks one as read or unread again when it already is, as v5\'s update does', function (): void {
+    $mine = Notification::storedFor($this->ada)->firstOrFail()->getKey();
+
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/mark-as-unread')->assertRedirect();
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/mark-as-read')->assertRedirect();
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/mark-as-read')->assertRedirect();
+
+    expect(Notification::storedFor($this->ada)->whereKey($mine)->value('read_at'))->not->toBeNull();
+});
+
 it('refuses every write to a guest', function (): void {
     $this->post('/oriel/notifications/mark-all-as-read')->assertForbidden();
     $this->delete('/oriel/notifications')->assertForbidden();
