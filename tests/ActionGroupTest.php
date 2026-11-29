@@ -238,3 +238,15 @@ it('omits the record actions prop when every record action is hidden', function 
 
     expect($node['props'])->not->toHaveKey('recordActions');
 });
+
+it('carries an explicit primary on a grouped item, which v5 tints, and still omits it outside a menu', function () {
+    $items = ActionGroup::make([
+        Action::make('Feature')->action('/feature')->color('primary'),
+        Action::make('Plain')->action('/plain'),
+    ])->toNode()['children'];
+
+    expect($items[0]['props']['color'] ?? null)->toBe('primary')
+        ->and($items[1]['props'])->not->toHaveKey('color')
+        ->and(Action::make('Feature')->action('/feature')->color('primary')->toNode()['props'])->not->toHaveKey('color')
+        ->and(ActionGroup::make([Action::make('Feature')->action('/feature')->color('primary')])->buttonGroup()->toNode()['children'][0]['props'])->not->toHaveKey('color');
+});

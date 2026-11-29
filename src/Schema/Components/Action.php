@@ -145,6 +145,9 @@ class Action extends Component
 
     private bool $drawnInNotification = false;
 
+    /** An explicit color('primary'), which a menu item draws where v5's gray default would not. */
+    private bool $primaryDeclared = false;
+
     private ?Model $record = null;
 
     private ?ActionGroup $group = null;
@@ -477,6 +480,8 @@ class Action extends Component
 
     public function color(string|Closure $color): static
     {
+        $this->primaryDeclared = $color === 'primary';
+
         return $this->propUnlessResolved('color', $color, 'primary');
     }
 
@@ -1629,6 +1634,10 @@ class Action extends Component
 
         if (! $this->drawnInNotification && array_intersect_key($props, ['event' => true, 'postToUrl' => true]) !== []) {
             throw new InvalidArgumentException(sprintf('The action "%s" calls dispatch() or postToUrl(), which a stored notification\'s panel runs. On a page, fire a browser event with Effect::event() or post with action(\'/url\').', $this->reactiveScopeLabel()));
+        }
+
+        if ($this->primaryDeclared && $this->menu?->drawsMenu() === true && ! array_key_exists('color', $props)) {
+            $props['color'] = 'primary';
         }
 
         foreach (['url', 'action'] as $key) {

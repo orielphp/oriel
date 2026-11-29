@@ -28,7 +28,7 @@ ActionGroup::make([
   <img className="hidden dark:block" src="/images/actions/groups/menu-dark.png" alt="Open More actions menu listing Send test notification and a Danger zone submenu" />
 </Frame>
 
-`ActionGroup::make()` takes the actions to collect, and each entry keeps the whole [action](/actions/overview) vocabulary: `url()`, `action()`, `color()`, `disabled()`, `requiresConfirmation()` and the rest behave inside the menu as they do on a standalone button. A group holds only actions and other groups, and an empty group throws an `InvalidArgumentException`. A group works anywhere an action does: in a page, a layout, a table's header, or its [row actions](/tables/actions/row#grouping-row-actions) and [bulk actions](/tables/actions/bulk).
+`ActionGroup::make()` takes the actions to collect, and each entry keeps the whole [action](/actions/overview) vocabulary: `url()`, `action()`, `color()`, `disabled()`, `requiresConfirmation()` and the rest behave inside the menu as they do on a standalone button. In the menu, an item with no color draws in the menu's own text color, as Filament v5's gray item does, and an item whose `color()` is set, `primary` included, is tinted by it. A group holds only actions and other groups, and an empty group throws an `InvalidArgumentException`. A group works anywhere an action does: in a page, a layout, a table's header, or its [row actions](/tables/actions/row#grouping-row-actions) and [bulk actions](/tables/actions/bulk).
 
 A confirming action inside the menu opens its dialog after the menu closes, so the dialog is never trapped in a menu that has already dismissed. Cancelling sends nothing.
 
