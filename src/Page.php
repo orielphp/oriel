@@ -890,7 +890,9 @@ abstract class Page implements HasMiddleware
         }
 
         if ($request->isAttemptingPrecognition()) {
-            return Precognition::answer($request, $validate ?? static fn (): array => []);
+            $form = $action->modalSchemaForm();
+
+            return Precognition::answer($request, static fn (): array => Validator::make($request->all(), $request->filterPrecognitiveRules($form->getValidationRules($request)), $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate());
         }
 
         $completed = ActionLifecycle::run(

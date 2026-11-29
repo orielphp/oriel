@@ -607,5 +607,11 @@ it('answers a Precognition request with the modal form\'s validation and runs no
         ->assertStatus(422)
         ->assertHeader('Precognition', 'true');
 
+    // Only the fields the reader asked about, as a live check sends them.
+    $this->post('/acl/'.Page::CALL_SEGMENT.'/rename', ['name' => '', 'count' => 'x'], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'count'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['count'])
+        ->assertJsonMissingValidationErrors(['name']);
+
     expect(AclLog::$log)->toBe([]);
 });
