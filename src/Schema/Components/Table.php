@@ -216,6 +216,10 @@ final class Table extends Component implements DefersLoading
     #[\Override]
     protected function resolveProps(): array
     {
+        if ($this->query !== null) {
+            $this->headDeleteBulkActions($this->query->getModel()::class);
+        }
+
         $this->prepareForSerialization();
 
         $state = match (true) {
