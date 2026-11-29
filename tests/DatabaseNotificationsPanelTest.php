@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
@@ -143,6 +145,19 @@ it('marks one as read or unread again when it already is, as v5\'s update does',
     $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/mark-as-unread')->assertRedirect();
     $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/mark-as-read')->assertRedirect();
     $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/mark-as-read')->assertRedirect();
+
+    expect(Notification::storedFor($this->ada)->whereKey($mine)->value('read_at'))->not->toBeNull();
+});
+
+it('marks one as read under an application that makes dates immutable', function (): void {
+    Date::use(CarbonImmutable::class);
+    $mine = Notification::storedFor($this->ada)->firstOrFail()->getKey();
+
+    try {
+        $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/mark-as-read')->assertRedirect();
+    } finally {
+        Date::useDefault();
+    }
 
     expect(Notification::storedFor($this->ada)->whereKey($mine)->value('read_at'))->not->toBeNull();
 });

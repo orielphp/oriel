@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Notifications;
 
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -91,7 +92,7 @@ final class DatabaseNotifications
         return self::markOne($request, $notification, null);
     }
 
-    private static function markOne(Request $request, string $notification, ?Carbon $readAt): RedirectResponse
+    private static function markOne(Request $request, string $notification, ?CarbonInterface $readAt): RedirectResponse
     {
         // Existence, not the update's count: MySQL counts only rows the update changed, so marking an unread row unread would 404.
         $row = Notification::storedFor(self::reader($request))->whereKey($notification);
