@@ -142,6 +142,7 @@
                     "actions/groups",
                     "actions/multi-step-and-nested",
                     "actions/effects",
+                    "actions/closures",
                     "actions/lifecycle-hooks",
                     "actions/prebuilt"
                 ]

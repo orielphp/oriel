@@ -34,11 +34,17 @@ function arwProps(Action|ActionGroup $component): array
     return $component->toNode()['props'] ?? [];
 }
 
-it('refuses a url() or action() closure that resolves to anything but a url', function (string $setter): void {
-    expect(fn () => Action::make('Delete')->{$setter}(fn (): bool => true)->toNode())
-        ->toThrow(InvalidArgumentException::class, "The {$setter}() closure of the action \"Delete\" resolved to bool")
-        ->and(arwProps(Action::make('Delete')->{$setter}(fn (): string => '/posts/1'))[$setter])->toBe('/posts/1');
-})->with(['url', 'action']);
+it('refuses a url() closure that resolves to anything but a url', function (): void {
+    expect(fn () => Action::make('Delete')->url(fn (): bool => true)->toNode())
+        ->toThrow(InvalidArgumentException::class, 'The url() closure of the action "Delete" resolved to bool')
+        ->and(arwProps(Action::make('Delete')->url(fn (): string => '/posts/1'))['url'])->toBe('/posts/1');
+});
+
+// ADR-0170: an action() closure declaring no string return is v5's handler, run on the page's call route.
+it('takes an action() closure declaring a string return as the url, and any other as the handler', function (): void {
+    expect(arwProps(Action::make('Delete')->action(fn (): string => '/posts/1'))['action'])->toBe('/posts/1')
+        ->and(Action::make('Delete')->action(fn (): bool => true)->hasCallback())->toBeTrue();
+});
 
 it('lets a preset\'s own confirmation give way to a schema(), and keeps an author\'s', function (): void {
     $form = arwProps(DeleteAction::make()->action('/posts/{key}')->schema([TextInput::make('reason')]));

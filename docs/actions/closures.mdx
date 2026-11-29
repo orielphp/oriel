@@ -1,0 +1,88 @@
+---
+title: "Running an action's code"
+sidebarTitle: "Action code"
+description: "Write an action's code as a closure, as in Filament v5, and Oriel runs it on the page's own route: authorization, the record, the form's validation, the lifecycle hooks, notifications and the redirect."
+---
+
+An action's code can be a closure passed to `action()`, as in Filament v5. Oriel runs it on a route it registers for the page, so you write no route of your own.
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Archive')
+    ->requiresConfirmation()
+    ->action(function (Model $record): void {
+        $record->update(['archived' => true]);
+    })
+    ->successNotificationTitle('Archived')
+```
+
+The closure runs on a page registered with `Page::route()` or on a resource's pages (`Resource::routes()` registers the route for each page). The action sits in the page's content or in a declared region: a page header, a record page's header, a table's row, bulk, header, toolbar and empty state actions, an action group, a modal's footer, an infolist. An action posting to a route you own (`action('/url')`) keeps working as before.
+
+## What the closure receives
+
+Parameters are resolved by name and by type, as Filament v5 resolves them:
+
+- `$record` (or any parameter typed as your model or `Model`): the row of a row action, or the page's record on a record page;
+- `$records` (or a parameter typed `Collection`): a bulk action's selection, as the table resolves it, explicit or all matching;
+- `$data`: the modal form's data, validated by the form's own rules and cut to its fields;
+- `$arguments`: the action's arguments;
+- `$action`: the action itself, for `halt()`, `cancel()`, `success()` and `failure()`;
+- `$page`: the page the action is drawn on. Oriel has no Livewire component, so `$livewire` is not offered.
+
+## What runs first
+
+Before the closure, in Filament v5's order:
+
+1. the page's own authorization (`canAccess()`, and on a resource page its ability, such as `update` on the edit page);
+2. the action, found again from the page's own definition by its key: the request names only the action, the row and the region;
+3. the row, through the table's own query, so its scopes, a relation manager's owner and soft deletes apply;
+4. every component around the action visible, and the action visible and enabled for that row. A hidden or disabled action answers as a missing one (404);
+5. the lifecycle hooks and the form's validation in one transaction: `beforeFormValidated()`, the validation, `afterFormValidated()`, `before()`, the closure, `after()`. See [Lifecycle hooks](/actions/lifecycle-hooks).
+
+## Notifications and the redirect
+
+After the closure, Oriel sends the success notification and redirects back, or to `successRedirectUrl()`. When the closure calls `$action->failure()`, the failure notification and `failureRedirectUrl()` follow instead.
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Publish')
+    ->action(function (Model $record, Action $action): void {
+        if (! $record->publish()) {
+            $action->failure();
+        }
+    })
+    ->successNotificationTitle('Published')
+    ->failureNotificationTitle('The post could not be published')
+    ->successRedirectUrl(fn (Model $record): string => "/posts/{$record->getKey()}")
+```
+
+A notification sends only when it has a title. `successNotification(null)` turns it off, and a closure receives the built `$notification` to change or replace.
+
+## Bulk actions
+
+A bulk action's closure receives the selection. `authorizeIndividualRecords()` leaves out the records a Gate ability, or a closure answering per `$record`, refuses; a selection it thinned counts as a failure.
+
+```php
+use Illuminate\Database\Eloquent\Collection;
+use Oriel\Oriel\Schema\Components\BulkAction;
+
+BulkAction::make('Close')
+    ->authorizeIndividualRecords('update')
+    ->action(function (Collection $records): void {
+        $records->each->update(['status' => 'closed']);
+    })
+```
+
+On a table fed by `records()` or a data source, `$records` holds the selected keys.
+
+## Limits
+
+- A closure action inside a form, a repeater item's action, a column's cell action and an action of a table drawn inside a row's modal are not routed, and drawing one throws, naming why. An `action()` closure asking for `$get` or `$set` writes the form's state instead (see [Sections](/schemas/section)).
+- A closure that declares a `string` return is still read as the url `action()` posts to.
+- Two closure actions of one scope (the page's content or one region) need distinct keys. An action without a `key()` takes one from its label.
+- The route is a POST under the page's url, so it passes through the page's middleware, CSRF protection included.

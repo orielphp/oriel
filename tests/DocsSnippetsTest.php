@@ -77,6 +77,9 @@ use PHPUnit\Framework\ExpectationFailedException;
 function docSnippetSkips(): array
 {
     return [
+        'actions/closures.mdx#72e4037a29' => 'missing-context:page-call-route',
+        'actions/closures.mdx#3f01263a0c' => 'missing-context:page-call-route',
+        'actions/closures.mdx#db5cfadb21' => 'missing-context:page-call-route',
         'tables/columns/editable.mdx#13970c0eb7' => 'missing-context:model-relationship',
         'tables/columns/editable.mdx#929a8e28b2' => 'missing-context:model-relationship',
         'tables/columns/editable.mdx#9300be1381' => 'missing-context:model-relationship',
@@ -132,6 +135,7 @@ function docSnippetSkipExpectations(): array
         ]],
         'missing-context:constraint-unbound' => ['class' => LogicException::class, 'contains' => 'before it was bound to a model'],
         'missing-context:table-configuration' => ['class' => LogicException::class, 'contains' => 'needs tableConfiguration()'],
+        'missing-context:page-call-route' => ['class' => LogicException::class, 'contains' => 'and nothing routed it there'],
         'missing-context:enum-not-found' => ['class' => InvalidArgumentException::class, 'contains' => 'is not an enum'],
     ];
 }

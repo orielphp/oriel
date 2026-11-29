@@ -8,6 +8,7 @@ use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -58,6 +59,24 @@ trait ResolvesSelection
         return $this->withinSelectionCap(
             $this->survivingKeys($this->envelopeKeys($request, 'records'), $request, $withinFilters),
         );
+    }
+
+    /**
+     * The selection as v5's `$records`: the models of selectedKeys() through the table's own query,
+     * or, for a table with no query (records() or a data source), the selected keys themselves.
+     *
+     * @return Collection<int, string>|EloquentCollection<array-key, Model>
+     */
+    public function selectedRecords(Request $request): Collection
+    {
+        $keys = $this->selectedKeys($request);
+        $query = $this->getQuery(isResolvingRecord: true);
+
+        if ($query === null) {
+            return new Collection($keys);
+        }
+
+        return $keys === [] ? $query->getModel()->newCollection() : $this->constrainToRowKeys($query->clone(), $keys)->get();
     }
 
     /**

@@ -107,6 +107,11 @@ final class Notification
         return $this;
     }
 
+    public function getTitle(): ?string
+    {
+        return $this->title;
+    }
+
     public function body(?string $body): self
     {
         $this->body = $body;

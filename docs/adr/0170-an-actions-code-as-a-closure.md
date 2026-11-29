@@ -1,0 +1,45 @@
+# ADR-0170: An action's code as a closure, run by Oriel
+
+Date: 2026-11-29
+Status: accepted and built (2026-11-29). The maintainer decided on 2026-11-28 that Oriel also accepts an action's code as a closure and runs it itself ("Yes, add closures"). Amends ADR-0008 (closures become POST endpoints), ADR-0166 (hooks only where Oriel runs the action) and the parity rows that refused `authorizeIndividualRecords()` and the automatic success and failure notification on the ground that the action is the application's route.
+
+## Where v5 does the work (read at 5.9.0, `vendor/filament/actions/src`)
+
+- `Concerns/HasAction.php`: `action(Closure|string|null)` holds the handler; `Action::call()` (`Action.php:681-692`) evaluates it with the named parameters.
+- `Concerns/InteractsWithActions.php:276-400` `callMountedAction()`: merge the call's arguments, refuse a disabled action, authorization, rate limit, `beginDatabaseTransaction()`, `callBeforeFormValidated()`, the schema's `getState()` (validation) with `callAfterFormValidated()` and `callBefore()` in its after-validate callback, `call()`, `callAfter()`, then by `getStatus()` (`Action.php:709-734`) `sendSuccessNotification()` and `dispatchSuccessRedirect()`, or `sendFailureNotification()` and `dispatchFailureRedirect()`; `Halt` commits or rolls back and keeps the modal, `Cancel` closes it, a `ValidationException` rolls back.
+- `Action.php:566-603` resolves by name `arguments`, `data`, `livewire`, `model`, `record`, `records` (and `selectedRecords`, the individually authorized selection), `table`, `schema`, `component`, and by type the record's class or `Model`, `Builder` (the selection query) and `Collection` (the selection).
+- `Concerns/CanNotify.php` (`successNotification()`, `successNotificationTitle()`, `failureNotification()`, `failureNotificationTitle()`, `failureNotificationBody()`; a notification sends only with a title), `Concerns/CanRedirect.php` (`successRedirectUrl()`, `failureRedirectUrl()`), `Concerns/CanBeAuthorized.php:252-285` (`authorizeIndividualRecords()`, a Gate ability or a closure per record), `Concerns/InteractsWithSelectedRecords.php:77` (the filtered selection, counted for the status).
+- A table's row action resolves its record through the table (`HasRecordAction`, `resolveTableRecord()`), so a key outside the query does not mount.
+
+## Oriel's seam (rule 10)
+
+Oriel already finds an action again from the page's own definition: the modal re-evaluation (`Page::actionScope()`) walks the scope, takes the action by key, resolves its row through the nearest table's `findRecord()`, asks every component around it and the action itself visible and enabled for that row (`visibleAlongChain()`, `inheritRecord()`), and refuses a hidden one as a missing one. The call reuses that walk, so the seam is Oriel's and no new client state is needed: the renderer already posts an action's `action` url, substitutes `{key}` per row, sends the bulk selection envelope, the sealed arguments and the modal's form data, and keeps a form modal open after a halt.
+
+## Decision
+
+1. **The closure.** `Action::action(Closure)` holds v5's handler unless the closure asks for `$get` or `$set` (ADR-0159, it writes form state) or declares a `string` return (the url resolver Oriel had). The later `action()` call replaces the earlier, as v5's one handler does; `url()` beside a closure is refused as `url()` beside a url is. `hasCallback()`, `call()`, `success()`, `failure()`, `getStatus()` (`Oriel\Oriel\Actions\ActionStatus`), the `CanNotify` and `CanRedirect` members above and `authorizeIndividualRecords(string|Closure|null)` join `Action`.
+2. **The route.** `Page::route()` and `Resource::routes()` register `POST {page}/_oriel/call/{orielAction}/{orielRecord?}` (`Page::CALL_SEGMENT`) for every page, answered by `Page::callMountedAction()`, under the page's middleware, without `HandlePrecognitiveRequests` (it answers Precognition itself, as Oriel's write routes do). `PageRoutes` gains the sixth route (named `{name}.oriel-call`).
+3. **Drawing.** As the page prepares a scope (content, a region, a modal's answer), every action holding a closure that the page can route gets `action: "{page}/_oriel/call/{key}"`, plus `/{key}` for an action naming its row (a row action and what its modal draws) and `?region={name}` for a region. Two such actions of one scope sharing a key are refused. An action the page cannot route (inside a form, a repeater item, a column, a table inside a row's modal, or on a page registered without `Page::route()` or a resource) refuses to serialize, naming why. No wire member and no fixture is added: the node carries an ordinary `action` url.
+4. **The order.** `canAccess()` (403), `authorizeAccess()` (a resource page's ability, 403), the action found by key in the scope the region names, the row through the nearest table's own query (scopes, an owner's relation, soft deletes as the table shows them), every component around it visible and the action visible and enabled for that row and reader: anything else answers 404 and runs nothing. Then `ActionLifecycle::run()` (ADR-0166): `beforeFormValidated()`, the modal form validated by its own rules and cut to its fields, `afterFormValidated()`, `before()`, the closure, `after()`, in one transaction; a halt or cancel answers `back()` as there. Then the success or failure notification and redirect by `getStatus()`, else `back()`.
+5. **Injection.** `record` (also by the model's type or `Model`), `records` (by `Collection`), `data`, `arguments` (the sealed arguments the request carries, opened against the drawn url, else the declared ones), `action`, and `page`, the Page, in place of `$livewire`.
+6. **Bulk.** A `BulkAction` or an action with `accessSelectedRecords()` receives `$records` from `Table::selectedRecords()`: `selectedKeys()` (explicit or all matching, ADR-0022) loaded through the table's own query, or the keys on a table with no query. `authorizeIndividualRecords()` filters it and a thinned selection is a failure, as v5 counts it.
+7. **The route form.** `action('/url')` and an application's own route are unchanged.
+
+## Places (1c)
+
+Covered and tested: a table row action, a bulk action, a table header and toolbar action (the walk is `Table::actionSearchChildren()`), a page header action, a record page's header action (the page's record), an action inside an action group, a relation manager's row action on `ManageRelatedRecords` (owner scoped by the page's url and the manager's query), an action in a row modal's footer, an action in a declared region. An infolist's actions are reached by the same walk (not separately tested). Not routed, refused loudly: an action inside a page form (a section's header action there; `Form::actionSearchChildren()` hides the form's subtree from page walks, as for modal re-evaluation), a repeater item's action, a column's cell action, an action of a table drawn inside a row's modal (the call url cannot name the outer row).
+
+## Divergences
+
+- `$livewire` is `$page`; `table`, `schema`, `component`, `selectedRecordsQuery` and the `Builder` injection are not offered.
+- `authorizeIndividualRecords()` takes a Gate ability or a closure; v5's `true` (the panel's default resolver) and the authorization messages in the failure notification are not offered.
+- A row action resolves its record through the table's query without the reader's search and filters (the call carries none), as v5's `resolveTableRecord()` applies the filters only.
+- Rate limiting, `ActionCalling` and `ActionCalled` are not part of this record.
+
+## BREAKING
+
+An `action()` closure that does not ask for `$get` or `$set` and does not declare a `string` return was asked for a url while the page drew; it is now the handler. A closure returning the url keeps working once it declares `: string`.
+
+## Tests
+
+Core `tests/ActionCallTest.php` (34, 32 red before the change; the string return case passed before, as its positive control, and the sealed arguments and Precognition cases were added after): the drawn urls, header, row (by type and name), group, modal footer, region, resource list, record page header with its ability, manager owner scoping, the refusals (a record outside the query or missing, hidden or disabled for the record, hidden or disabled, unknown key, a route action, a missing or extra record segment, a refusing page), validation before the hooks, the hooks' order with cast and cut data, halt and cancel, failure notification and redirect, successRedirectUrl with the record, a disabled and a customised notification, bulk explicit and all matching, `authorizeIndividualRecords()`, the build refusals, the string return, the replacing `action()`, CSRF with the middleware running (the class the installed Laravel runs), forged sealed arguments, Precognition. `tests/ApiReviewActionsTest.php` splits its `action()` refusal case for the elected change; `tests/ListPageViewAnyTest.php` places the new routes. Browser proof is owed to the playground (rule 3): a click on a closure row action runs it and draws its toast; a modal form's validation error stays in the modal; a halt keeps the modal open.

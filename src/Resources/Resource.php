@@ -844,6 +844,7 @@ abstract class Resource
         Route::prefix($prefix ?? static::getRoutePrefix())->middleware([AuthorizeResourceAccess::class, SkipUnchangedSessionWrite::class])->group(static function () use ($slug, $index, $pages, $resource, $except): void {
             Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
             Route::post('/'.Page::REACTIVE_SEGMENT, $index)->defaults('resource', $resource);
+            Page::callRoute('', $index)->defaults('resource', $resource);
             Route::post('/'.Page::COLUMNS_SEGMENT.'/{'.Page::COLUMNS_TABLE.'}/{'.Page::COLUMNS_REGION.'?}', [$index, 'persistColumns'])->name("{$slug}.columns")->defaults('resource', $resource);
             Route::get('/'.Page::TAB_BADGES_SEGMENT.'/{'.Page::COLUMNS_TABLE.'}/{'.Page::COLUMNS_REGION.'?}', [$index, 'tabBadges'])->name("{$slug}.tab-badges")->defaults('resource', $resource);
 
@@ -878,12 +879,14 @@ abstract class Resource
             if (isset($pages['create'])) {
                 Route::get('/create', $pages['create'])->name("{$slug}.create")->defaults('resource', $resource);
                 Route::post('/create/'.Page::REACTIVE_SEGMENT, $pages['create'])->defaults('resource', $resource);
+                Page::callRoute('/create', $pages['create'])->defaults('resource', $resource);
                 Route::post('/', [$pages['create'], 'store'])->name("{$slug}.store")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
             }
 
             if (isset($pages['edit'])) {
                 Route::get('/{record}/edit', $pages['edit'])->name("{$slug}.edit")->defaults('resource', $resource);
                 Route::post('/{record}/edit/'.Page::REACTIVE_SEGMENT, $pages['edit'])->defaults('resource', $resource);
+                Page::callRoute('/{record}/edit', $pages['edit'])->defaults('resource', $resource);
                 Route::put('/{record}', [$pages['edit'], 'update'])->name("{$slug}.update")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
                 if (! in_array('destroy', $except, true)) {
                     Route::delete('/{record}', [$pages['edit'], 'destroy'])->name("{$slug}.destroy")->defaults('resource', $resource);
@@ -916,6 +919,7 @@ abstract class Resource
 
                     Route::get("/{record}/{$segment}", $page)->name("{$slug}.{$name}")->defaults('resource', $resource);
                     Route::post("/{record}/{$segment}/".Page::REACTIVE_SEGMENT, $page)->defaults('resource', $resource);
+                    Page::callRoute("/{record}/{$segment}", $page)->defaults('resource', $resource);
                 }
             }
 
@@ -925,6 +929,7 @@ abstract class Resource
             if (isset($pages['view'])) {
                 Route::get('/{record}', $pages['view'])->name("{$slug}.view")->defaults('resource', $resource);
                 Route::post('/{record}/'.Page::REACTIVE_SEGMENT, $pages['view'])->defaults('resource', $resource);
+                Page::callRoute('/{record}', $pages['view'])->defaults('resource', $resource);
             }
         });
 

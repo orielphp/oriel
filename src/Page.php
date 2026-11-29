@@ -13,7 +13,9 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route as RouteFacade;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -22,13 +24,18 @@ use Inertia\Rescuable;
 use Inertia\Response;
 use Inertia\Support\Header;
 use LogicException;
+use Oriel\Oriel\Actions\ActionLifecycle;
+use Oriel\Oriel\Actions\ActionStatus;
 use Oriel\Oriel\Actions\MountedAction;
+use Oriel\Oriel\Actions\SealedArguments;
+use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Navigation\Concerns\HasNavigation;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
@@ -42,6 +49,7 @@ use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -77,6 +85,8 @@ abstract class Page implements HasMiddleware
 
     /** Whether this page's options endpoint is routed, asked once per request. */
     private ?bool $optionsRouted = null;
+
+    private ?bool $callRouted = null;
 
     /**
      * Reserved: `extraProps()` may not use it, because a region is addressed by the dotted path
@@ -130,6 +140,19 @@ abstract class Page implements HasMiddleware
     public const string TAB_BADGES_SEGMENT = '_oriel/tab-badges';
 
     public const string COLUMNS_REGION = self::OPTIONS_REGION;
+
+    /**
+     * The path segment a page's call route hangs off: a POST running an action's action() closure,
+     * by the action's key, then the row's key for an action that names its row (ADR-0170).
+     */
+    public const string CALL_SEGMENT = '_oriel/call';
+
+    public const string CALL_ACTION = 'orielAction';
+
+    public const string CALL_RECORD = 'orielRecord';
+
+    /** The query string member naming the declared region a called action is drawn in. */
+    public const string CALL_REGION = 'region';
 
     /**
      * Route parameter names no page URI is likely to hold: the page's own parameters sit beside
@@ -251,11 +274,24 @@ abstract class Page implements HasMiddleware
             RouteFacade::get($base.'/'.self::OPTIONS_SEGMENT.'/{'.self::OPTIONS_FIELD.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'searchOptions']),
             RouteFacade::post($base.'/'.self::COLUMNS_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::COLUMNS_REGION.'?}', [$page, 'persistColumns']),
             RouteFacade::get($base.'/'.self::TAB_BADGES_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::COLUMNS_REGION.'?}', [$page, 'tabBadges']),
+            self::callRoute($base, $page),
         );
 
         $routes->middleware(SkipUnchangedSessionWrite::class);
 
         return $name === null ? $routes : $routes->name($name);
+    }
+
+    /**
+     * The POST an action's action() closure runs on. It answers Precognition itself, as Oriel's own
+     * write routes do.
+     *
+     * @param  class-string<Page>  $page
+     */
+    public static function callRoute(string $base, string $page): Route
+    {
+        return RouteFacade::post($base.'/'.self::CALL_SEGMENT.'/{'.self::CALL_ACTION.'}/{'.self::CALL_RECORD.'?}', [$page, 'callMountedAction'])
+            ->withoutMiddleware(HandlePrecognitiveRequests::class);
     }
 
     /**
@@ -388,6 +424,7 @@ abstract class Page implements HasMiddleware
 
         $this->prepareReactiveForms($content);
         $this->prepareOptionsRoute($content, region: null);
+        $this->prepareActionCalls($content, region: null);
         $this->prepareColumnPersistence($content, region: null);
         $this->prepareTabBadges($content, region: null);
         $this->prepareDeferredNodes($content, inDeferredRegion: false);
@@ -645,7 +682,7 @@ abstract class Page implements HasMiddleware
      */
     private static function pageUrl(Request $request): string
     {
-        return preg_replace('#/'.preg_quote(self::REACTIVE_SEGMENT, '#').'$#', '', $request->url()) ?? $request->url();
+        return preg_replace('#/('.preg_quote(self::REACTIVE_SEGMENT, '#').'|'.preg_quote(self::CALL_SEGMENT, '#').'/.*)$#', '', $request->url()) ?? $request->url();
     }
 
     /**
@@ -699,6 +736,187 @@ abstract class Page implements HasMiddleware
                 $owned[$name] = true;
             }
         }
+    }
+
+    /**
+     * Points every action of this scope whose action() closure the page runs at its call route
+     * (ADR-0170): the key, then a `{key}` the table fills for an action naming its row, then the
+     * region. Only when the route is routed to this page; otherwise each such action refuses to
+     * serialize. Two such actions of one scope sharing a key are refused, as the route finds one
+     * by key.
+     *
+     * @param  array<Component>  $components
+     */
+    private function prepareActionCalls(array $components, ?string $region): void
+    {
+        $request = $this->requestInstance;
+
+        if ($request === null) {
+            return;
+        }
+
+        $host = $request->getSchemeAndHttpHost();
+        $base = Str::after(self::pageUrl($request), $host).'/'.self::CALL_SEGMENT.'/';
+        $this->callRouted ??= self::matchRoute(Request::create($host.$base.'action', 'POST'))?->getActionName() === static::class.'@callMountedAction';
+
+        if (! $this->callRouted) {
+            return;
+        }
+
+        $seen = [];
+
+        foreach (self::callableActions($components) as [$action]) {
+            $key = $action->requireCallKey();
+
+            if (isset($seen[$key]) && $seen[$key] !== $action) {
+                throw new LogicException(sprintf('Two actions running an action() closure share the key "%s" in one scope (the page\'s content or one region). The call route finds the action by key, so give one another key().', $key));
+            }
+
+            $seen[$key] = $action;
+
+            $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').($region === null ? '' : '?'.self::CALL_REGION.'='.rawurlencode($region)));
+        }
+    }
+
+    /**
+     * Every action holding an action() closure the page can route, with the components around it,
+     * by the walk the modal re-evaluation uses.
+     *
+     * @param  array<Component>  $components
+     * @param  list<Component>  $ancestors
+     * @return list<array{0: Action, 1: list<Component>}>
+     */
+    private static function callableActions(array $components, array $ancestors = []): array
+    {
+        $found = [];
+
+        foreach ($components as $component) {
+            if ($component instanceof Action && $component->hasCallback() && $component->callIsRoutable()) {
+                $found[] = [$component, $ancestors];
+            }
+
+            foreach (self::callableActions($component->actionSearchChildren(), [...$ancestors, $component]) as $path) {
+                $found[] = $path;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * v5's `callMountedAction()` for an action Oriel runs (ADR-0170). The client names the action by
+     * key, its row by key and its region; everything else is the page's own definition. In order:
+     * the page's own authorization, the action found in the scope, the row through the table's
+     * query, every component around the action visible and the action visible and enabled for that
+     * row and reader (otherwise it answers as a missing one, 404), then ActionLifecycle: the hooks,
+     * the modal form's validation and the closure in one transaction, then the success or failure
+     * notification and redirect.
+     */
+    public function callMountedAction(Request $request): SymfonyResponse
+    {
+        abort_unless(static::canAccess(), 403);
+
+        $this->requestInstance = $request;
+        $this->visiting = false;
+
+        $this->authorizeAccess();
+        $this->mountFilters();
+
+        $key = $request->route(self::CALL_ACTION);
+        $recordKey = $request->route(self::CALL_RECORD);
+        $region = $request->query(self::CALL_REGION);
+
+        abort_unless(is_string($key) && ($region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions()))), 404);
+
+        $components = $region === null ? $this->content() : $this->regionComponents($region);
+
+        $this->prepareReactiveForms($components);
+        $this->prepareOptionsRoute($components, $region);
+        $this->prepareActionCalls($components, $region);
+
+        $found = array_find(self::callableActions($components), static fn (array $pair): bool => $pair[0]->requireCallKey() === $key);
+
+        abort_if($found === null, 404);
+
+        [$action, $ancestors] = $found;
+
+        self::lendPinnedRecords($ancestors);
+
+        abort_if(self::readsBeyondOuterRow($ancestors), 404);
+
+        $row = null;
+
+        if ($action->callNamesRecord()) {
+            $row = $this->rowRecord($ancestors, $recordKey);
+
+            abort_if($row === null, 404);
+        } else {
+            abort_if($recordKey !== null, 404);
+        }
+
+        self::lendAlong(self::afterNearestTable($ancestors), $row);
+
+        abort_unless(self::visibleAlongChain($action, $ancestors, $row), 404);
+
+        self::inheritRecord($action, $ancestors, $row);
+
+        abort_if(! $action->isVisible() || $action->isDisabled() || ($row !== null && $action->isDisabledForRecord($row)), 404);
+
+        $named = [
+            'page' => $this,
+            'arguments' => $request->has(SealedArguments::REQUEST_KEY) ? $action->argumentsFromRequest($request) : $action->getArguments(),
+        ];
+
+        $record = $action->getRecord();
+
+        if ($action instanceof BulkAction || $action->accessesSelectedRecords()) {
+            $table = array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Table);
+
+            abort_unless($table instanceof Table, 404);
+
+            $named['records'] = $table->selectedRecords($request)->filter($action->authorizesIndividualRecord(...));
+        }
+
+        $validate = null;
+
+        if ($action->opensFormModal()) {
+            $form = $action->modalSchemaForm();
+            $validate = static function () use ($form, $request): array {
+                /** @var array<string, mixed> $data */
+                $data = $form->castNumericState(Validator::make($request->all(), $form->getValidationRules($request), $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate());
+
+                return $data;
+            };
+        }
+
+        if ($request->isAttemptingPrecognition()) {
+            return Precognition::answer($request, $validate ?? static fn (): array => []);
+        }
+
+        $completed = ActionLifecycle::run(
+            $action,
+            $record?->getConnection() ?? DB::connection(),
+            static function (array $values) use ($action, &$named): void {
+                $named = $values;
+                $action->call($values);
+            },
+            $validate,
+            $named,
+        );
+
+        if (! $completed) {
+            return back();
+        }
+
+        if ($action->getStatus() === ActionStatus::Failure) {
+            $action->sendFailureNotification($named);
+            $url = $action->resolveFailureRedirectUrl($named);
+        } else {
+            $action->sendSuccessNotification($named);
+            $url = $action->resolveSuccessRedirectUrl($named);
+        }
+
+        return $url === null ? back() : redirect()->to($url);
     }
 
     /**
@@ -1063,6 +1281,7 @@ abstract class Page implements HasMiddleware
 
         $this->prepareReactiveForms($components);
         $this->prepareOptionsRoute($components, $region);
+        $this->prepareActionCalls($components, $region);
 
         $found = array_find($this->reactiveModalActions($components), static fn (array $pair): bool => $pair[0]->reactiveScopeKey() === $key);
 
@@ -2069,6 +2288,7 @@ abstract class Page implements HasMiddleware
         // components, and before serialization because serialization reads the wiring.
         $this->prepareReactiveForms($checked);
         $this->prepareOptionsRoute($checked, $name);
+        $this->prepareActionCalls($checked, $name);
         $this->prepareColumnPersistence($checked, $name);
         $this->prepareTabBadges($checked, $name);
         $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);

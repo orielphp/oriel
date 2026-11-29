@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Actions\ActionStatus;
 use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
@@ -18,7 +21,9 @@ use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Concerns\CanBeMounted;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
+use Oriel\Oriel\Schema\Concerns\CanNotify;
 use Oriel\Oriel\Schema\Concerns\CanOpenModal;
+use Oriel\Oriel\Schema\Concerns\CanRedirect;
 use Oriel\Oriel\Schema\Concerns\CanReevaluateModal;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Concerns\HasArguments;
@@ -37,6 +42,8 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Oriel\Oriel\Support\Exceptions\Cancel;
 use Oriel\Oriel\Support\Exceptions\Halt;
+use ReflectionFunction;
+use ReflectionNamedType;
 use Throwable;
 
 /**
@@ -47,7 +54,9 @@ class Action extends Component
 {
     use CanBeMounted;
     use CanDeselectRecordsAfterCompletion;
+    use CanNotify;
     use CanOpenModal;
+    use CanRedirect;
     use CanReevaluateModal;
     use FindsSelectFields;
     use HasArguments;
@@ -76,6 +85,17 @@ class Action extends Component
 
     /** An action() closure asking for `$get` or `$set`: it writes form state on click. */
     private ?Closure $writesState = null;
+
+    /** v5's action() closure, run by the page's call route (ADR-0170). */
+    private ?Closure $callback = null;
+
+    private ?ActionStatus $status = null;
+
+    private string|Closure|null $authorizeIndividualRecords = null;
+
+    private ?int $totalSelectedRecordsCount = null;
+
+    private int $successfulSelectedRecordsCount = 0;
 
     /** Set by fillForm(): the prefill must resolve to data, never to a url. */
     private bool $prefillIsData = false;
@@ -167,6 +187,10 @@ class Action extends Component
     {
         $this->guardExclusive('action');
 
+        if ($this->callback !== null) {
+            throw new InvalidArgumentException('An action declares either url() or action(), never both.');
+        }
+
         if ($this->hasForm) {
             throw new InvalidArgumentException('An action with a modal form submits through action(), so it cannot also navigate with url().');
         }
@@ -183,12 +207,17 @@ class Action extends Component
     }
 
     /**
-     * Posts to this url; with schema(), the modal form submits here. Mutually exclusive with
-     * url().
+     * Posts to this url; with schema(), the modal form submits here. A closure is v5's handler,
+     * which the page runs on its call route (ADR-0170), unless it asks for `$get` or `$set` (it
+     * writes form state, ADR-0159) or declares a `string` return (it resolves the url). The later
+     * call replaces the earlier, as v5's one handler does. Mutually exclusive with url().
      */
     public function action(string|Closure $url): static
     {
         $this->guardExclusive('url');
+        $this->writesState = null;
+        $this->callback = null;
+        $this->forgetProp('action');
 
         // v5's action() closure that writes the form around it: run on the click's reactive pass,
         // never asked for a url.
@@ -198,9 +227,133 @@ class Action extends Component
             return $this;
         }
 
-        $this->writesState = null;
+        if ($url instanceof Closure && ! self::resolvesUrl($url)) {
+            $this->callback = $url;
+
+            return $this;
+        }
 
         return $this->prop('action', $url);
+    }
+
+    private static function resolvesUrl(Closure $closure): bool
+    {
+        $type = new ReflectionFunction($closure)->getReturnType();
+
+        return $type instanceof ReflectionNamedType && $type->getName() === 'string';
+    }
+
+    /** Whether the page runs this action's action() closure on its call route. */
+    public function hasCallback(): bool
+    {
+        return $this->callback !== null;
+    }
+
+    /**
+     * Points the click at the page's call route. Public because the caller is the Page.
+     *
+     * @internal
+     */
+    public function routeCallTo(string $url): static
+    {
+        return $this->prop('action', $url);
+    }
+
+    /**
+     * Whether a call names its row: a row action, or an action its modal draws.
+     *
+     * @internal
+     */
+    public function callNamesRecord(): bool
+    {
+        return $this->placeholderScope === PlaceholderScope::Row;
+    }
+
+    /**
+     * Whether the page can route this action's call: not a repeater item's action, which the form
+     * answers, nor one in a table drawn inside a row's modal, whose outer row the url cannot name.
+     *
+     * @internal
+     */
+    public function callIsRoutable(): bool
+    {
+        return $this->placeholderScope !== PlaceholderScope::Item && ! $this->tableInRowModal;
+    }
+
+    /** @internal */
+    public function requireCallKey(): string
+    {
+        return $this->deriveKey() ?? throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, which names it by key, and it has no key() or literal label. Give it one: ->key(\'%s\').', $this->reactiveScopeLabel(), Str::slug($this->reactiveScopeLabel())));
+    }
+
+    /**
+     * Runs the action() closure, as v5's call() does. The page passes `record`, `records`, `data`,
+     * `arguments` and `page`; `action` is this action.
+     *
+     * @param  array<string, mixed>  $named
+     */
+    public function call(array $named = []): mixed
+    {
+        return $this->evaluate($this->callback, ['action' => $this, ...$named]);
+    }
+
+    /** v5's: the call succeeded, whatever the selection says. */
+    public function success(): void
+    {
+        $this->status = ActionStatus::Success;
+    }
+
+    /** v5's: the call failed, so the failure notification and redirect follow. */
+    public function failure(): void
+    {
+        $this->status = ActionStatus::Failure;
+    }
+
+    /** v5's: as set, else a failure when individual authorization dropped part of the selection. */
+    public function getStatus(): ActionStatus
+    {
+        if ($this->status !== null) {
+            return $this->status;
+        }
+
+        return $this->totalSelectedRecordsCount === null || $this->successfulSelectedRecordsCount === $this->totalSelectedRecordsCount
+            ? ActionStatus::Success
+            : ActionStatus::Failure;
+    }
+
+    /**
+     * v5's per record check on a selection: a Gate ability every record is inspected against, or a
+     * closure receiving `$record` that answers a bool or an authorization Response. Records it
+     * refuses are left out of `$records`.
+     */
+    public function authorizeIndividualRecords(string|Closure|null $callback): static
+    {
+        $this->authorizeIndividualRecords = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Whether the selection leaves a record in, counting toward v5's status: a selection this check
+     * thinned is a failure.
+     *
+     * @internal
+     */
+    public function authorizesIndividualRecord(mixed $record): bool
+    {
+        if ($this->authorizeIndividualRecords === null) {
+            return true;
+        }
+
+        $answer = is_string($this->authorizeIndividualRecords)
+            ? Gate::inspect($this->authorizeIndividualRecords, [$record])
+            : $this->evaluate($this->authorizeIndividualRecords, ['record' => $record]);
+        $allowed = $answer instanceof Response ? $answer->allowed() : (bool) $answer;
+
+        $this->totalSelectedRecordsCount = ($this->totalSelectedRecordsCount ?? 0) + 1;
+        $this->successfulSelectedRecordsCount += (int) $allowed;
+
+        return $allowed;
     }
 
     /** Whether this action's click runs a closure that writes the enclosing form's state. */
@@ -272,7 +425,7 @@ class Action extends Component
         }
 
         foreach (['url', 'action'] as $conflicting) {
-            if ($this->hasProp($conflicting)) {
+            if ($this->hasProp($conflicting) || $this->callback !== null) {
                 throw new InvalidArgumentException('An action that saves its form has no url of its own: the endpoint is the form\'s, declared by Form::saveUsing().');
             }
         }
@@ -1408,6 +1561,10 @@ class Action extends Component
     #[\Override]
     protected function resolveProps(): array
     {
+        if ($this->callback !== null && ! $this->hasProp('action')) {
+            throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, and nothing routed it there. Oriel routes it on a page registered with Page::route() or a resource\'s routes(), drawn in the page\'s content or a declared region, outside a form, a repeater item, a column and a table inside a row\'s modal. Draw it there, or post to a route of your own with action(\'/url\').', $this->reactiveScopeLabel()));
+        }
+
         $props = parent::resolveProps();
 
         foreach (['url', 'action'] as $key) {

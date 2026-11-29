@@ -57,7 +57,7 @@ A renderer ignores what it does not recognise, and for a few names that silence 
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 52 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 53 names.
 
 Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the nine table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`), since the cell would overwrite the row's own value.
 
@@ -113,6 +113,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `_oriel/options` | URL path segment | The page's options endpoint, which answers an async select or filter's search. |
 | `_oriel/columns` | URL path segment | The page's columns endpoint, which a table's persisted column state is posted to. |
 | `_oriel/tab-badges` | URL path segment | The page's tab badges endpoint, which a table's lazy loaded tab badges are asked at. |
+| `_oriel/call` | URL path segment | The page's call route, which an action whose `action()` is a closure posts to, by the action's key and the row's key. |
 | `__key` | repeater item state | The item's record key. |
 | `data` | builder item state | A block's own fields, beside its `type`. |
 

@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_276 rows: 186 full, 11 partial, 1 missing, 19 rejected, 33 settled, 26 oriel-only._
+_276 rows: 188 full, 11 partial, 1 missing, 18 rejected, 32 settled, 26 oriel-only._
 
 ## How to read the numbers
 
@@ -48,23 +48,23 @@ _33 rows: 22 full, 1 partial, 0 missing, 3 rejected, 2 settled, 5 oriel-only._
 
 ## Tables: actions and selection
 
-_21 rows: 18 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
+_21 rows: 18 full, 1 partial, 0 missing, 1 rejected, 0 settled, 1 oriel-only._
 
 **Whole.** Row, bulk and header actions, a row click firing a row action, selection with per row predicates, limits and select all matching, bulk form modals and prefill carrying the selection, submenus, and record action placement. Selection reconciliation after a bulk action goes past v5 rather than matching it.
 
-**Gap.** None on the rows.
+**Gap.** Per record authorization runs for an action whose closure Oriel runs (ADR-0170), without v5's `true` default resolver and refusal messages.
 
-**Refused.** Per record authorization and chunked processing, both of which v5 performs inside an action pipeline Oriel does not run.
+**Refused.** Chunked processing.
 
 ## Actions and modals
 
-_31 rows: 20 full, 3 partial, 0 missing, 0 rejected, 7 settled, 1 oriel-only._
+_31 rows: 22 full, 2 partial, 0 missing, 0 rejected, 6 settled, 1 oriel-only._
 
-**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; trigger icons, icon buttons, tooltips and sizes on actions and group triggers, a button group drawn inline as v5's segmented run, slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
+**Whole.** The common path is near drop in. An action's closure runs on the page's own call route with v5's lifecycle hooks, notifications and redirect (ADR-0170), or posts to the application's route; prefill is inline or a GET; trigger icons, icon buttons, tooltips and sizes on actions and group triggers, a button group drawn inline as v5's segmented run, slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** The modal icon has no default: v5's confirmation triangle and the delete, restore, detach and dissociate presets' glyphs are not applied. ViewAction has no fallback to the form drawn disabled when no infolist is declared (ADR-0160). Action lifecycle hooks run where Oriel runs the action, not around an application's own route (ADR-0166).
+**Gap.** The modal icon has no default: v5's confirmation triangle and the delete, restore, detach and dissociate presets' glyphs are not applied. ViewAction has no fallback to the form drawn disabled when no infolist is declared (ADR-0160).
 
-**Refused.** Nothing outright. Seven rows are `settled`: nested action parent data (a nested action reads, validates and fills its parent modal and takes its record as v5 hands it; a round trip needing a row beyond the nearest outer one answers nothing, and one defect is filed), the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (a `Flex` whose children default to `grow(false)`, with `fullWidth()`, and the hide-when-empty and label members left out), and Import/Export (the export picker's select-all links are server closures).
+**Refused.** Nothing outright. Six rows are `settled`: nested action parent data (a nested action reads, validates and fills its parent modal and takes its record as v5 hands it; a round trip needing a row beyond the nearest outer one answers nothing, and one defect is filed), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (a `Flex` whose children default to `grow(false)`, with `fullWidth()`, and the hide-when-empty and label members left out), and Import/Export (the export picker's select-all links are server closures).
 
 ## Forms: fields
 
