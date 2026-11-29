@@ -317,7 +317,7 @@ Do not write `file` or `mimes` on the field's key. The submitted value is a stri
 
 ## Showing errors in hidden tabs
 
-A failed submit never leaves an error out of sight. When a form has tabs, the first tab that contains an error opens and every tab with an error is marked, so a second failure is visible immediately. A collapsed section that contains an error expands.
+A failed submit never leaves an error out of sight. When a form has tabs, the first tab that contains an error opens and every tab with an error is marked, so a second failure is visible immediately. A collapsed section that contains an error expands. Then the first field showing an error is scrolled into view, as Filament v5 does, without moving focus.
 
 Compound field errors count too: a failure keyed `skills.1` reveals the tab holding the `skills` field. The tab is revealed when the set of failing fields changes, which means a submit or a live result, so a tab you switch to afterwards stays open. The marker is an icon with text that assistive technology announces, never color alone.
 
