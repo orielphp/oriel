@@ -52,6 +52,23 @@ TextInput::make('email')
 
 Affix text is read out with the field. Affix icons are decorative and hidden from assistive technology, since the label already names the field.
 
+### Adding an action beside the field
+
+You may put a button on either side of the field using `prefixAction()` and `suffixAction()` (or several with `prefixActions()` and `suffixActions()`), as in Filament v5. Any action works there. An `action()` closure that asks for `$set` or `$get` runs on the form's reactive pass, like a section header action that writes form state, and also receives the field as `$component` and its value as `$state`. What it sets reaches the form as a live field's update does, including a disabled or hidden field, since `$set` writes the state at its path as v5's does. The prefix actions draw first in the row and the suffix actions last. The same methods work on every field that takes a prefix: the select, the date and time pickers, the color picker and the tags input.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+
+TextInput::make('cost')
+    ->prefix('$')
+    ->suffixAction(
+        Action::make('Copy to price')
+            ->action(fn (Set $set, ?string $state) => $set('price', $state)),
+    )
+```
+
 ## Setting the input type
 
 By default, the field is a plain text input. You may set the browser's input type using `inputType()`, with `text`, `number`, `email`, `url`, `tel` or `password`. `inputMode()` asks touch keyboards for a layout, and `step()` sets the increment of a number input.

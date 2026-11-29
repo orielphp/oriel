@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
+use Oriel\Oriel\Schema\Components\Action;
 
 /**
  * Hint text and an optional icon at the trailing edge of the label row. The hint is props (Oriel
  * has no Icon node); afterLabel() still takes any node. `hintIconTooltip()` is refused because
- * the tooltip is hintIcon()'s second argument, and `hintActions()` because the after-label slot
- * already takes an Action.
+ * the tooltip is hintIcon()'s second argument. `hintAction()` adds to the after-label slot, as v5's
+ * setUpHint() does (ADR-0081 amendment of 2026-11-29).
  */
 trait HasHint
 {
@@ -33,5 +34,16 @@ trait HasHint
     public function hintColor(string|Closure|null $color): static
     {
         return $this->prop('hintColor', $color);
+    }
+
+    public function hintAction(Action $action): static
+    {
+        return $this->hintActions([$action]);
+    }
+
+    /** @param  list<Action>  $actions */
+    public function hintActions(array $actions): static
+    {
+        return $this->slot('after-label', [...$this->slotContents('after-label'), ...$actions]);
     }
 }

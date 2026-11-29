@@ -32,6 +32,7 @@ use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
+use SplObjectStorage;
 
 final class Form extends Component
 {
@@ -1149,21 +1150,30 @@ final class Form extends Component
         }
 
         $drawn = [];
-        $walk = function (array $components) use (&$walk, &$drawn): void {
+        $owners = new SplObjectStorage;
+        $walk = function (array $components, ?Field $owner = null) use (&$walk, &$drawn, $owners): void {
             foreach ($components as $component) {
                 if ($component instanceof Form || ! $component->isVisible()) {
                     continue;
                 }
 
                 $drawn[] = $component;
-                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+
+                if ($owner !== null) {
+                    $owners[$component] = $owner;
+                }
+
+                $walk($component->componentChildren());
+                $walk($component->slotComponents(), $component instanceof Field ? $component : null);
             }
         };
         $walk([...$this->componentChildren(), ...$this->slotComponents()]);
 
         foreach ($drawn as $component) {
             if ($component instanceof Action && $component->writesState() && $component->deriveKey() === $key && ! $component->isDisabled()) {
-                $component->callWritingState();
+                // A field's own action (an affix or a hint) gets the field and its state, as v5's schema component action does.
+                $owner = $owners[$component] ?? null;
+                $component->callWritingState($owner instanceof Field ? ['component' => $owner, 'schemaComponent' => $owner, 'state' => $state->get((string) $owner->stateName()), 'schemaComponentState' => $state->get((string) $owner->stateName())] : []);
                 $this->applyWrittenState($state);
 
                 return;

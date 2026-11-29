@@ -65,6 +65,18 @@ final class Hidden extends Field
     }
 
     #[\Override]
+    public function hintAction(mixed ...$arguments): never
+    {
+        $this->refuseChrome(__FUNCTION__);
+    }
+
+    #[\Override]
+    public function hintActions(mixed ...$arguments): never
+    {
+        $this->refuseChrome(__FUNCTION__);
+    }
+
+    #[\Override]
     public function hintColor(mixed ...$arguments): never
     {
         $this->refuseChrome(__FUNCTION__);

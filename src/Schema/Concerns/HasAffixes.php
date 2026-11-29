@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
+use Oriel\Oriel\Schema\Components\Action;
 
 /**
  * Text and icons on the leading and trailing edges of a value. v5 uses it on `TextInput`,
@@ -12,9 +13,10 @@ use Closure;
  * `TextEntry`, form fields and an infolist entry alike, so it lives under `Schema/Concerns/`
  * rather than with the fields.
  *
- * Not an affix: `prefixAction()` and `suffixAction()` put a real `<button>` in the slot, an
- * Action with its own dispatch, authorization and modal, which Oriel models as an Action node.
- * They are refused here.
+ * `prefixAction()` and `suffixAction()` put Action nodes in the field's `prefix-actions` and
+ * `suffix-actions` slots, drawn beside the affixes; a closure asking for `$set` or `$get` runs on
+ * the form's reactive pass with the field as `$component` and its `$state` (ADR-0060 amendment of
+ * 2026-11-29).
  *
  * Refused: `inlinePrefix()` and `inlineSuffix()`, which choose between two CSS compositions.
  * Oriel draws one, so the setter would be a flag with one live state.
@@ -32,6 +34,28 @@ trait HasAffixes
     protected string|Closure|null $prefixIconColor = null;
 
     protected string|Closure|null $suffixIconColor = null;
+
+    public function prefixAction(Action $action): static
+    {
+        return $this->prefixActions([$action]);
+    }
+
+    /** @param  list<Action>  $actions */
+    public function prefixActions(array $actions): static
+    {
+        return $this->slot('prefix-actions', [...$this->slotContents('prefix-actions'), ...$actions]);
+    }
+
+    public function suffixAction(Action $action): static
+    {
+        return $this->suffixActions([$action]);
+    }
+
+    /** @param  list<Action>  $actions */
+    public function suffixActions(array $actions): static
+    {
+        return $this->slot('suffix-actions', [...$this->slotContents('suffix-actions'), ...$actions]);
+    }
 
     /** Static text on the leading edge, such as a currency symbol. */
     public function prefix(string|Closure|null $label): static

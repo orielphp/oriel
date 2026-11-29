@@ -1109,6 +1109,16 @@ abstract class Component
     }
 
     /**
+     * One named slot's components, so a setter can add to it rather than replace it.
+     *
+     * @return list<Component>
+     */
+    protected function slotContents(string $name): array
+    {
+        return $this->slots[$name] ?? [];
+    }
+
+    /**
      * The named-slot components, flattened. See componentChildren().
      *
      * @return list<Component>

@@ -170,6 +170,20 @@ TextInput::make('budget')
 
 The second argument to `hintIcon()` is the icon's tooltip and its accessible name. Without it, the icon is decorative and hidden from assistive technology. Icon names come from the renderer's icon registry.
 
+You may add a button beside the hint using `hintAction()`, or several using `hintActions()`. They join the field's `afterLabel()` content, so calling `afterLabel()` afterwards replaces them. As with an affix action, a closure asking for `$set` or `$get` runs on the form's reactive pass with the field as `$component`:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+
+TextInput::make('slug')
+    ->hintAction(
+        Action::make('Generate')
+            ->action(fn (Set $set, ?string $state) => $set('slug', str($state ?? '')->slug()->toString())),
+    )
+```
+
 ## Adding extra content
 
 You may place schema components, such as badges, text or actions, at ten positions around a field. The example above uses `afterLabel()` and `belowContent()`.
@@ -311,6 +325,7 @@ The label, required marker, hint and label positions stay in the label column. H
 - `helperText(string|Closure $helperText)` Guidance below the control.
 - `hint(string|Closure $hint)` Qualifier opposite the label.
 - `hintIcon(string|Closure $icon, string|Closure|null $tooltip = null)` Icon beside the hint, with its tooltip and accessible name.
+- `hintAction(Action $action)`, `hintActions(array $actions)` Buttons beside the hint, added to the after-label content.
 - `hintColor(string|Closure|null $color)` Color of the hint.
 - `required(bool|Closure $condition = true)` Asterisk on the label; `required` or `nullable` under composition.
 - `rule(mixed $rule, bool|Closure $condition = true)` Add one validation rule.
