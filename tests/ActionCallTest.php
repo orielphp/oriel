@@ -27,9 +27,11 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\ReplicateAction;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -236,6 +238,8 @@ class AclProjectResource extends Resource
             Action::make('Bump')->key('bump')->action(static function (AclProject $record): void {
                 AclLog::$log[] = ['bump', $record->getKey()];
             }),
+            EditAction::make()->schema([TextInput::make('name')]),
+            ReplicateAction::make(),
         ]);
     }
 
@@ -280,6 +284,7 @@ class AclTasksRelationManager extends RelationManager
             Action::make('Done')->key('done')->action(static function (AclTask $record): void {
                 AclLog::$log[] = ['done', $record->getKey()];
             }),
+            EditAction::make()->schema([TextInput::make('title')]),
         ]);
     }
 
@@ -298,6 +303,8 @@ class AclProjectPolicy
 {
     public static bool $update = true;
 
+    public static bool $replicate = true;
+
     public function viewAny(mixed $user): bool
     {
         return true;
@@ -313,9 +320,24 @@ class AclProjectPolicy
         return self::$update;
     }
 
+    public function replicate(mixed $user, AclProject $project): bool
+    {
+        return self::$replicate;
+    }
+
     public function close(mixed $user, AclProject $project): bool
     {
         return $project->name !== 'Apollo';
+    }
+}
+
+class AclTaskPolicy
+{
+    public static bool $update = true;
+
+    public function update(mixed $user, AclTask $task): bool
+    {
+        return self::$update;
     }
 }
 
@@ -341,6 +363,8 @@ beforeEach(function (): void {
     AclLog::$log = [];
     AclLog::$canAccess = true;
     AclProjectPolicy::$update = true;
+    AclProjectPolicy::$replicate = true;
+    AclTaskPolicy::$update = true;
 
     Schema::create('acl_projects', function (Blueprint $table): void {
         $table->id();
@@ -362,6 +386,7 @@ beforeEach(function (): void {
     AclTask::insert([['id' => 10, 'project_id' => 1, 'title' => 'Mine'], ['id' => 20, 'project_id' => 4, 'title' => 'Theirs']]);
 
     Gate::policy(AclProject::class, AclProjectPolicy::class);
+    Gate::policy(AclTask::class, AclTaskPolicy::class);
 
     Page::route('acl', AclPage::class);
     Page::route('acl-form', AclFormPage::class);
@@ -622,4 +647,36 @@ it('answers a Precognition request with the modal form\'s validation and runs no
         ->assertJsonMissingValidationErrors(['name']);
 
     expect(AclLog::$log)->toBe([]);
+});
+
+// v5's getDefaultActionAuthorizationResponse(): on a resource page a preset asks its ability, as Oriel's write routes do (ADR-0124).
+it('asks a resource page\'s ability before a preset\'s closure writes, and the manager\'s for its child', function (): void {
+    $this->actingAs(new User);
+
+    AclProjectPolicy::$update = false;
+    AclProjectPolicy::$replicate = false;
+    $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/edit/4', ['name' => 'Hacked'])->assertForbidden();
+    $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/replicate/4')->assertForbidden();
+
+    expect(AclProject::query()->find(4)?->name)->toBe('Gemini')->and(AclProject::query()->count())->toBe(4);
+
+    AclProjectPolicy::$update = true;
+    AclTaskPolicy::$update = false;
+    $this->post('/acl-projects/1/tasks/'.Page::CALL_SEGMENT.'/edit/10', ['title' => 'Hacked'])->assertForbidden();
+
+    AclTaskPolicy::$update = true;
+    AclProjectPolicy::$update = false;
+    $this->post('/acl-projects/1/tasks/'.Page::CALL_SEGMENT.'/edit/10', ['title' => 'Hacked'])->assertForbidden();
+
+    expect(AclTask::query()->find(10)?->title)->toBe('Mine');
+
+    AclProjectPolicy::$update = true;
+    AclProjectPolicy::$replicate = true;
+    $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/edit/4', ['name' => 'Renamed'])->assertRedirect();
+    $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/replicate/4')->assertRedirect();
+    $this->post('/acl-projects/1/tasks/'.Page::CALL_SEGMENT.'/edit/10', ['title' => 'Renamed'])->assertRedirect();
+
+    expect(AclProject::query()->find(4)?->name)->toBe('Renamed')
+        ->and(AclProject::query()->count())->toBe(5)
+        ->and(AclTask::query()->find(10)?->title)->toBe('Renamed');
 });

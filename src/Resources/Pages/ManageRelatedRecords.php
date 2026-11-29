@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use RuntimeException;
 
 /**
@@ -51,6 +52,33 @@ class ManageRelatedRecords extends Page
     protected function authorizeAccess(): void
     {
         abort_unless(static::getRelationManager()::canViewAny($this->getRecord()), 403);
+    }
+
+    /**
+     * A preset on a child writes as the manager's own routes do: the owner's `update`, then the
+     * manager's check. On the owner it asks the resource, as the other record pages do.
+     */
+    #[\Override]
+    protected function authorizeCall(Action $action): void
+    {
+        $ability = self::presetAbility($action);
+        $record = $action->getRecord();
+        $resource = $this->resource($this->request());
+
+        if ($ability === null) {
+            return;
+        }
+
+        if ($record === null || $record === $this->getRecord()) {
+            $resource::authorizeWrite($ability, $record);
+
+            return;
+        }
+
+        abort_if(static::getRelationManager()::isReadOnly(), 403);
+
+        $resource::authorizeWrite('update', $this->getRecord());
+        static::getRelationManager()::authorizeMutation($this->getRecord(), $ability, $record);
     }
 
     /** As v5's, for a reader the related model's `viewAny` allows. */

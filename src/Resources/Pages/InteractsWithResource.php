@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources\Pages;
 
 use Illuminate\Http\Request;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\EditAction;
+use Oriel\Oriel\Schema\Components\ReplicateAction;
 use RuntimeException;
 
 /**
@@ -35,5 +39,36 @@ trait InteractsWithResource
         $resource::enterParentBoundary();
 
         return $resource;
+    }
+
+    /**
+     * v5's `getDefaultActionAuthorizationResponse()` for the presets whose closure Oriel runs: an
+     * EditAction asks `update` and a ReplicateAction `replicate`, through the resource's write
+     * check for its own record and through the record's policy for another model's.
+     */
+    #[\Override]
+    protected function authorizeCall(Action $action): void
+    {
+        $ability = self::presetAbility($action);
+
+        if ($ability === null) {
+            return;
+        }
+
+        $resource = $this->resource($this->request());
+        $record = $action->getRecord();
+
+        $record === null || is_a($record, $resource::getModel())
+            ? $resource::authorizeWrite($ability, $record)
+            : PolicyCheck::authorize($ability, $record);
+    }
+
+    protected static function presetAbility(Action $action): ?string
+    {
+        return match (true) {
+            $action instanceof EditAction => 'update',
+            $action instanceof ReplicateAction => 'replicate',
+            default => null,
+        };
     }
 }

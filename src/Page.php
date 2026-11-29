@@ -324,6 +324,12 @@ abstract class Page implements HasMiddleware
      */
     protected function authorizeAccess(): void {}
 
+    /**
+     * Asked once the called action holds its record, before anything runs: a resource page asks a
+     * preset's ability here, as v5's `getDefaultActionAuthorizationResponse()` does (ADR-0170).
+     */
+    protected function authorizeCall(Action $action): void {}
+
     public function __invoke(Request $request): Response
     {
         abort_unless(static::canAccess(), 403);
@@ -862,6 +868,8 @@ abstract class Page implements HasMiddleware
         self::inheritRecord($action, $ancestors, $row);
 
         abort_if(! $action->isVisible() || $action->isDisabled() || ($row !== null && $action->isDisabledForRecord($row)), 404);
+
+        $this->authorizeCall($action);
 
         $named = [
             'page' => $this,

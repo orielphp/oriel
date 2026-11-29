@@ -38,8 +38,9 @@ Before the closure, in Filament v5's order:
 1. the page's own authorization (`canAccess()`, and on a resource page its ability, such as `update` on the edit page);
 2. the action, found again from the page's own definition by its key: the request names only the action, the row and the region;
 3. the row, through the table's own query, so its scopes, a relation manager's owner and soft deletes apply;
-4. every component around the action visible, and the action visible and enabled for that row. A hidden or disabled action answers as a missing one (404);
-5. the lifecycle hooks and the form's validation in one transaction: `beforeFormValidated()`, the validation, `afterFormValidated()`, `before()`, the closure, `after()`. See [Lifecycle hooks](/actions/lifecycle-hooks).
+4. every component around the action visible, the action that opened its modal enabled, and the action visible and enabled for that row. A hidden or disabled action answers as a missing one (404);
+5. on a resource page, the ability Filament asks of a prebuilt action: `update` for `EditAction` and `replicate` for `ReplicateAction`, through the resource (or, on a relation manager's page, the owner's `update` and then the manager's check). A refusal answers 403;
+6. the lifecycle hooks and the form's validation in one transaction: `beforeFormValidated()`, the validation, `afterFormValidated()`, `before()`, the closure, `after()`. See [Lifecycle hooks](/actions/lifecycle-hooks).
 
 ## Notifications and the redirect
 
