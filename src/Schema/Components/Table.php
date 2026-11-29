@@ -2568,8 +2568,9 @@ final class Table extends Component implements DefersLoading
         // amendment 3); sealed to the action's request, so the reader cannot change them after.
         $arguments = $request->query('tableActionArguments');
 
-        // Arguments are a map of names to values; a link sending anything else opens nothing.
-        if ($arguments !== null && (! is_array($arguments) || array_any(array_keys($arguments), static fn (int|string $name): bool => is_int($name)))) {
+        // Arguments are a map of names to values the wire can carry; a link sending anything else
+        // (a list, a scalar, bytes that are not UTF-8) opens nothing.
+        if ($arguments !== null && (! is_array($arguments) || array_any(array_keys($arguments), static fn (int|string $name): bool => is_int($name)) || json_encode($arguments) === false)) {
             return null;
         }
 

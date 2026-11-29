@@ -168,6 +168,7 @@ it('opens nothing for a missing record, one the table leaves out, an action hidd
     'unknown action' => '?tableAction=delete&tableActionRecord=1',
     'arguments as a string' => '?tableAction=tag&tableActionRecord=1&tableActionArguments=red',
     'arguments without names' => '?tableAction=tag&tableActionRecord=1&tableActionArguments[]=red',
+    'arguments that are not UTF-8' => '?tableAction=tag&tableActionRecord=1&tableActionArguments[color]=%FF',
     'no record' => '?tableAction=view',
     'disabled for the record' => '?tableAction=rename&tableActionRecord=1',
     'an array for the action' => '?tableAction[]=view&tableActionRecord=1',
