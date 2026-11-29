@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Actions\ActionStatus;
 use Oriel\Oriel\Actions\SealedArguments;
+use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -141,6 +142,8 @@ class Action extends Component
 
     /** Set by the page as it answers this action's own round trip, its record resolved. */
     private bool $answering = false;
+
+    private bool $drawnInNotification = false;
 
     private ?Model $record = null;
 
@@ -828,6 +831,26 @@ class Action extends Component
         return $this->propUnlessResolved('markAsUnread', $condition, false);
     }
 
+    /**
+     * v5's `dispatch()` on a stored notification's action: the panel fires a browser event on
+     * `window`, as `Effect::event()` does, with `$data` as its detail (ADR-0169 amendment 3).
+     *
+     * @param  array<array-key, mixed>  $data
+     */
+    public function dispatch(string $event, array $data = []): static
+    {
+        Effect::assertValidEventName($event);
+        $this->prop('event', $event);
+
+        return $data === [] ? $this->forgetProp('eventData') : $this->prop('eventData', $data);
+    }
+
+    /** v5's `postToUrl()`: a stored notification's action posts to its same origin url() (ADR-0169 amendment 3). */
+    public function postToUrl(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('postToUrl', $condition, false);
+    }
+
     public function link(): static
     {
         $this->variant = 'link';
@@ -924,7 +947,13 @@ class Action extends Component
      */
     public function toNotificationNode(): array
     {
-        $node = $this->toNode();
+        $this->drawnInNotification = true;
+
+        try {
+            $node = $this->toNode();
+        } finally {
+            $this->drawnInNotification = false;
+        }
 
         /** @var array<string, mixed> $props */
         $props = $node['props'] ?? [];
@@ -1591,6 +1620,10 @@ class Action extends Component
         }
 
         $props = parent::resolveProps();
+
+        if (! $this->drawnInNotification && array_intersect_key($props, ['event' => true, 'postToUrl' => true]) !== []) {
+            throw new InvalidArgumentException(sprintf('The action "%s" calls dispatch() or postToUrl(), which a stored notification\'s panel runs. On a page, fire a browser event with Effect::event() or post with action(\'/url\').', $this->reactiveScopeLabel()));
+        }
 
         foreach (['url', 'action'] as $key) {
             if (array_key_exists($key, $props) && ! is_string($props[$key])) {

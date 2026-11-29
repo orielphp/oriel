@@ -140,6 +140,46 @@ it('refuses a stored action that posts, confirms or opens a modal, since the pan
     'confirms' => fn () => Action::make('View')->url('/x')->requiresConfirmation(),
 ]);
 
+it('stores v5\'s dispatch() as a browser event and postToUrl() as a post to its same origin url', function () {
+    $message = Notification::make()
+        ->title('Export ready')
+        ->actions([
+            Action::make('Show')->dispatch('export-ready', ['id' => 7])->markAsRead(),
+            Action::make('Retry')->url('/exports/7/retry')->postToUrl(),
+        ])
+        ->getDatabaseMessage();
+
+    expect($message['actions'])->toBe([
+        ['type' => 'action', 'props' => ['label' => 'Show', 'event' => 'export-ready', 'eventData' => ['id' => 7], 'markAsRead' => true, 'variant' => 'link']],
+        ['type' => 'action', 'props' => ['label' => 'Retry', 'url' => '/exports/7/retry', 'postToUrl' => true, 'variant' => 'link']],
+    ])->and(Action::make('Ping')->dispatch('ping')->toNotificationNode()['props'])->toBe(['label' => 'Ping', 'event' => 'ping', 'variant' => 'link'])
+        ->and(Notification::make()->title('x')->actions([Action::make('Retry')->url(url('/exports/7'))->postToUrl()])->getDatabaseMessage()['actions'][0]['props']['url'])->toBe(url('/exports/7'));
+});
+
+it('refuses a stored post to another origin, a scheme, a bent path, a new tab or no url', function (Action $action) {
+    expect(fn () => Notification::make()->title('x')->actions([$action])->getDatabaseMessage())
+        ->toThrow(InvalidArgumentException::class, 'needs a url() on this application\'s own origin');
+})->with([
+    'another origin' => fn () => Action::make('Go')->url('https://evil.example/x')->postToUrl(),
+    'protocol relative' => fn () => Action::make('Go')->url('//evil.example/x')->postToUrl(),
+    'backslash' => fn () => Action::make('Go')->url('/\\evil.example/x')->postToUrl(),
+    'tab' => fn () => Action::make('Go')->url("/\t/evil.example/x")->postToUrl(),
+    'javascript' => fn () => Action::make('Go')->url('javascript:alert(1)')->postToUrl(),
+    'new tab' => fn () => Action::make('Go')->url('/x')->openUrlInNewTab()->postToUrl(),
+    'no url' => fn () => Action::make('Go')->postToUrl(),
+]);
+
+it('refuses an event name that could shadow a native one, as Effect::event() does', function () {
+    expect(fn () => Action::make('Go')->dispatch('1 click'))->toThrow(InvalidArgumentException::class, 'must start with a letter');
+});
+
+it('refuses dispatch() and postToUrl() on a toast and on a page, where nothing runs them', function () {
+    expect(fn () => Notification::make()->title('Saved')->actions([Action::make('Show')->dispatch('shown')])->toArray())
+        ->toThrow(InvalidArgumentException::class, 'whose panel runs them')
+        ->and(fn () => Action::make('Show')->dispatch('shown')->toNode())->toThrow(InvalidArgumentException::class, 'which a stored notification\'s panel runs')
+        ->and(fn () => Action::make('Go')->url('/x')->postToUrl()->toNode())->toThrow(InvalidArgumentException::class, 'which a stored notification\'s panel runs');
+});
+
 it('refuses markAsRead() and markAsUnread() on a toast, which has no read state', function () {
     expect(fn () => Notification::make()->title('Saved')->actions([Action::make('Read')->markAsRead()])->toArray())
         ->toThrow(InvalidArgumentException::class, 'only a stored notification');

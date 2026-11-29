@@ -47,8 +47,8 @@ final class Notification
      */
     public const string FORMAT = 'oriel';
 
-    /** What a stored action may carry: a url, the three panel writes, and trigger chrome. */
-    private const array STORED_ACTION_PROPS = ['label', 'url', 'urlInNewTab', 'close', 'markAsRead', 'markAsUnread', 'color', 'disabled', 'variant', 'icon', 'iconPosition', 'size', 'tooltip', 'outlined', 'badge', 'badgeColor'];
+    /** What a stored action may carry: a url, the three panel writes, a browser event, a post to its url, and trigger chrome. */
+    private const array STORED_ACTION_PROPS = ['label', 'url', 'urlInNewTab', 'close', 'markAsRead', 'markAsUnread', 'event', 'eventData', 'postToUrl', 'color', 'disabled', 'variant', 'icon', 'iconPosition', 'size', 'tooltip', 'outlined', 'badge', 'badgeColor'];
 
     /** @var list<string> */
     public const array STATUSES = ['success', 'warning', 'danger', 'info'];
@@ -325,10 +325,43 @@ final class Notification
         $foreign = array_diff(array_keys($node), ['type', 'props', 'key']) !== [] ? ['children'] : array_keys(array_diff_key($props, array_flip(self::STORED_ACTION_PROPS)));
 
         if ($foreign !== []) {
-            throw new InvalidArgumentException(sprintf('A stored notification action navigates with url() or closes, marks as read or marks as unread; "%s" also carries %s, which the panel cannot run on whatever page the reader is on.', is_string($props['label'] ?? null) ? $props['label'] : 'action', implode(', ', $foreign)));
+            throw new InvalidArgumentException(sprintf('A stored notification action navigates with url(), posts to it with postToUrl(), fires a browser event with dispatch(), or closes, marks as read or marks as unread; "%s" also carries %s, which the panel cannot run on whatever page the reader is on.', is_string($props['label'] ?? null) ? $props['label'] : 'action', implode(', ', $foreign)));
+        }
+
+        if (($props['postToUrl'] ?? false) === true && (! is_string($props['url'] ?? null) || ($props['urlInNewTab'] ?? false) === true || ! self::isSameOriginUrl($props['url'], url('/')))) {
+            throw new InvalidArgumentException('A stored notification action that posts with postToUrl() needs a url() on this application\'s own origin, opened in the same tab: the panel posts it with the reader\'s CSRF token.');
         }
 
         return $node;
+    }
+
+    /**
+     * A path on this origin, or an http(s) url on `$origin` (`scheme://host[:port]`). A backslash
+     * or a control character fails, since a browser drops or bends them (`/\\evil` is `//evil`).
+     *
+     * @internal
+     */
+    public static function isSameOriginUrl(string $url, string $origin): bool
+    {
+        if (preg_match('/[\\\\\x00-\x20\x7f]/', $url) === 1) {
+            return false;
+        }
+
+        if (str_starts_with($url, '/')) {
+            return ! str_starts_with($url, '//');
+        }
+
+        $parts = parse_url($url);
+        $root = parse_url($origin);
+
+        $scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
+
+        return is_array($parts) && is_array($root)
+            && in_array($scheme, ['http', 'https'], true)
+            && $scheme === strtolower($root['scheme'] ?? '')
+            && strtolower($parts['host'] ?? '') === strtolower($root['host'] ?? '')
+            && ($parts['port'] ?? null) === ($root['port'] ?? null)
+            && ! isset($parts['user']);
     }
 
     /**
@@ -389,10 +422,14 @@ final class Notification
         $payload = $this->basePayload();
 
         foreach ($this->actions as $action) {
-            $props = $action->toNode()['props'] ?? [];
+            $props = $action->toNotificationNode()['props'] ?? [];
 
             if (is_array($props) && array_intersect_key($props, ['markAsRead' => true, 'markAsUnread' => true]) !== []) {
                 throw new InvalidArgumentException('markAsRead() and markAsUnread() belong to a notification stored with sendToDatabase(): only a stored notification has a read state.');
+            }
+
+            if (is_array($props) && array_intersect_key($props, ['event' => true, 'postToUrl' => true]) !== []) {
+                throw new InvalidArgumentException('dispatch() and postToUrl() belong to a notification stored with sendToDatabase(), whose panel runs them; a toast does not.');
             }
         }
 

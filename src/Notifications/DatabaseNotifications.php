@@ -56,6 +56,7 @@ final class DatabaseNotifications
             Route::delete('/{notification}', [self::class, 'close'])->name('close');
             Route::post('/{notification}/mark-as-read', [self::class, 'markAsRead'])->name('mark-as-read');
             Route::post('/{notification}/mark-as-unread', [self::class, 'markAsUnread'])->name('mark-as-unread');
+            Route::post('/{notification}/actions/{action}', [self::class, 'post'])->whereNumber('action')->name('post');
         });
     }
 
@@ -92,6 +93,30 @@ final class DatabaseNotifications
         return self::markOne($request, $notification, null);
     }
 
+    /**
+     * v5's `postToUrl()` on a stored action: the url is read from the reader's own row, never from
+     * the request, and must still be on this origin. A 307 keeps the method, the body and the CSRF
+     * header, so the target route authorizes the reader's own request. The action's close or read
+     * write runs first, as v5's click handler runs before its form submits (ADR-0169 amendment 3).
+     */
+    public function post(Request $request, string $notification, int $action): RedirectResponse
+    {
+        $row = Notification::storedFor(self::reader($request))->whereKey($notification)->first();
+        $props = $row === null ? null : data_get($row->getAttribute('data'), "actions.{$action}.props");
+        $url = is_array($props) ? ($props['url'] ?? null) : null;
+
+        abort_unless($row !== null && is_array($props) && ($props['postToUrl'] ?? false) === true && is_string($url) && Notification::isSameOriginUrl($url, $request->getSchemeAndHttpHost()), 404);
+
+        match (true) {
+            ($props['close'] ?? false) === true => $row->delete(),
+            ($props['markAsRead'] ?? false) === true => $row->update(['read_at' => now()]),
+            ($props['markAsUnread'] ?? false) === true => $row->update(['read_at' => null]),
+            default => null,
+        };
+
+        return redirect()->to($url, 307);
+    }
+
     private static function markOne(Request $request, string $notification, ?CarbonInterface $readAt): RedirectResponse
     {
         // Existence, not the update's count: MySQL counts only rows the update changed, so marking an unread row unread would 404.
@@ -100,6 +125,33 @@ final class DatabaseNotifications
         $row->update(['read_at' => $readAt]);
 
         return back();
+    }
+
+    /**
+     * The stored actions the panel may follow: a link on http(s) or a path, a post on this origin.
+     * The server wrote them when the notification was sent; a row changed since is read again here.
+     *
+     * @return array{actions?: list<mixed>}
+     */
+    private static function followableActions(mixed $actions): array
+    {
+        if (! is_array($actions)) {
+            return [];
+        }
+
+        $origin = request()->getSchemeAndHttpHost();
+        $kept = array_values(array_filter($actions, static function (mixed $node) use ($origin): bool {
+            $props = is_array($node) ? ($node['props'] ?? []) : null;
+            $url = is_array($props) ? ($props['url'] ?? null) : null;
+
+            return is_array($props) && match (true) {
+                ($props['postToUrl'] ?? false) === true => is_string($url) && Notification::isSameOriginUrl($url, $origin),
+                $url === null => true,
+                default => is_string($url) && (Notification::isSameOriginUrl($url, $origin) || preg_match('/^https?:\/\/[^\\\\\x00-\x20\x7f]*$/i', $url) === 1),
+            };
+        }));
+
+        return $kept === [] ? [] : ['actions' => $kept];
     }
 
     private static function reader(Request $request): Model
@@ -125,7 +177,8 @@ final class DatabaseNotifications
 
             return [
                 'id' => is_scalar($key) ? (string) $key : '',
-                ...(is_array($data) ? array_intersect_key($data, array_flip(['title', 'body', 'status', 'icon', 'iconColor', 'actions'])) : []),
+                ...(is_array($data) ? array_intersect_key($data, array_flip(['title', 'body', 'status', 'icon', 'iconColor'])) : []),
+                ...self::followableActions(is_array($data) ? ($data['actions'] ?? null) : null),
                 ...($row->getAttribute('read_at') === null ? ['unread' => true] : []),
                 'date' => $created instanceof \DateTimeInterface ? Carbon::instance($created)->diffForHumans() : '',
             ];
@@ -141,6 +194,7 @@ final class DatabaseNotifications
                 'close' => route('oriel.notifications.clear', absolute: false).'/{id}',
                 'markAsRead' => route('oriel.notifications.clear', absolute: false).'/{id}/mark-as-read',
                 'markAsUnread' => route('oriel.notifications.clear', absolute: false).'/{id}/mark-as-unread',
+                'post' => route('oriel.notifications.clear', absolute: false).'/{id}/actions/{action}',
             ],
         ];
     }

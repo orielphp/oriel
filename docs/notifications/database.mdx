@@ -56,7 +56,7 @@ The `data` column holds the same payload a toast carries, with three differences
 
 The row's own uuid is the notification's id. The `format` key lets you tell Oriel's rows from everything else in the table, which also holds mail receipts and other packages' notifications. Laravel fills the rest of the row: `type` is `Oriel\Oriel\Notifications\DatabaseNotification`, and `read_at` starts null.
 
-A database notification can carry actions, as in Filament v5. The shell's panel draws them under the notification. A stored action navigates with `url()`, and may also close the notification (`close()`, which deletes it), mark it as read (`markAsRead()`) or mark it as unread (`markAsUnread()`); when it does both, the write runs first and the visit follows. A visit in the same tab closes the panel, as v5's page change does. The url is resolved when the notification is sent and stored with it. An action that posts with `action()`, asks for confirmation or opens a modal is refused, because the panel draws it on whatever page the reader is on. A table reader does not draw stored actions; declare its actions on the table.
+A database notification can carry actions, as in Filament v5. The shell's panel draws them under the notification. A stored action navigates with `url()`, and may also close the notification (`close()`, which deletes it), mark it as read (`markAsRead()`) or mark it as unread (`markAsUnread()`); when it does both, the write runs first and the visit follows. A visit in the same tab closes the panel, as v5's page change does. The url is resolved when the notification is sent and stored with it. A stored action may also fire a browser event with v5's `dispatch('name', $data)`, which the panel raises on `window` with `$data` as the event's `detail`, as the `event` effect does, or post to its url with v5's `postToUrl()`. A post's url must be on the application's own origin and open in the same tab. The panel posts to `oriel/notifications/{notification}/actions/{index}`, which reads the url from the reader's own stored row (another reader's row answers 404, a guest 403), runs the action's close or read write, and forwards the reader's request there with a 307, so the target route sees the reader's own POST and CSRF token. The panel's share drops a stored link whose url is not http(s) or a path, and a post whose url left the origin, so a row edited in the database cannot send the reader elsewhere. An action that posts with `action()`, asks for confirmation or opens a modal is refused, because the panel draws it on whatever page the reader is on. A table reader does not draw stored actions; declare its actions on the table.
 
 ```php
 use App\Models\User;
@@ -72,9 +72,17 @@ Notification::make()
         Action::make('View')->url('/shop/orders/1/edit')->markAsRead(),
     ])
     ->sendToDatabase($recipient);
+
+Notification::make()
+    ->title('Export failed')
+    ->actions([
+        Action::make('Retry')->url('/exports/7/retry')->postToUrl()->markAsRead(),
+        Action::make('Details')->dispatch('export-details', ['export' => 7]),
+    ])
+    ->sendToDatabase($recipient);
 ```
 
-`markAsRead()` and `markAsUnread()` belong to stored notifications: a toast refuses them, since it has no read state.
+`markAsRead()`, `markAsUnread()`, `dispatch()` and `postToUrl()` belong to stored notifications: a toast refuses them, and a page action refuses `dispatch()` and `postToUrl()` (use `Effect::event()` and `action('/url')` there). v5's `dispatchSelf()` and `dispatchTo()` name a Livewire component, which Oriel does not have.
 
 `downloads()` is the one exception that is stored as data. It takes a list of `label` and `url` pairs, which a reader draws as links.
 

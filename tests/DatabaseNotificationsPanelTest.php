@@ -89,6 +89,7 @@ it('shares the reader\'s own Oriel notifications, newest first, with the unread 
             'close' => '/oriel/notifications/{id}',
             'markAsRead' => '/oriel/notifications/{id}/mark-as-read',
             'markAsUnread' => '/oriel/notifications/{id}/mark-as-unread',
+            'post' => '/oriel/notifications/{id}/actions/{action}',
         ]);
 });
 
@@ -198,14 +199,86 @@ it('refuses a write without a CSRF token once the middleware really runs, and ac
     $mine = Notification::storedFor($this->ada)->firstOrFail()->getKey();
     $this->actingAs($this->ada)->post('/web/oriel/notifications/'.$mine.'/mark-as-read')->assertStatus(419);
     $this->actingAs($this->ada)->post('/web/oriel/notifications/'.$mine.'/mark-as-unread')->assertStatus(419);
+    $this->actingAs($this->ada)->post('/web/oriel/notifications/'.$mine.'/actions/0')->assertStatus(419);
     expect(Notification::storedFor($this->ada)->whereNull('read_at')->count())->toBe(2);
 
     $this->startSession();
     $encrypter = app('encrypter');
     $this->withHeader('X-XSRF-TOKEN', $encrypter->encrypt(CookieValuePrefix::create('XSRF-TOKEN', $encrypter->getKey()).session()->token(), false));
     $this->post('/web/oriel/notifications/'.$mine.'/mark-as-read')->assertRedirect();
+    $retry = dnpStoreRetry($this->ada);
+    $this->post('/web/oriel/notifications/'.$retry.'/actions/1')->assertStatus(307);
+    Notification::storedFor($this->ada)->whereKey($retry)->delete();
     expect(Notification::storedFor($this->ada)->whereNull('read_at')->count())->toBe(1);
     $this->delete('/web/oriel/notifications')->assertRedirect();
 
     expect(Notification::storedFor($this->ada)->count())->toBe(0);
 });
+
+function dnpStoreRetry(DnpUser $user, array $extra = []): string
+{
+    Notification::make()->title('Export failed')->actions([
+        Action::make('View')->url('/exports/7'),
+        Action::make('Retry')->url('/exports/7/retry')->postToUrl()->markAsRead(),
+    ])->sendToDatabase($user);
+
+    return (string) Notification::storedFor($user)->where('data->title', 'Export failed')->firstOrFail()->getKey();
+}
+
+it('shares a stored event and a stored post as they were sent', function (): void {
+    dnpStoreRetry($this->ada);
+    Notification::make()->title('Export shown')->actions([Action::make('Show')->dispatch('export-shown', ['id' => 7])])->sendToDatabase($this->ada);
+
+    $items = collect($this->actingAs($this->ada)->get('/dnp', DNP_INERTIA)->json('props.'.DatabaseNotifications::PROP.'.notifications'));
+
+    expect(array_column($items->firstWhere('title', 'Export failed')['actions'], 'props'))->toBe([
+        ['label' => 'View', 'url' => '/exports/7', 'variant' => 'link'],
+        ['label' => 'Retry', 'url' => '/exports/7/retry', 'postToUrl' => true, 'markAsRead' => true, 'variant' => 'link'],
+    ])->and(array_column($items->firstWhere('title', 'Export shown')['actions'], 'props'))->toBe([
+        ['label' => 'Show', 'event' => 'export-shown', 'eventData' => ['id' => 7], 'variant' => 'link'],
+    ]);
+});
+
+it('forwards the reader\'s post to the url stored on their own row, keeping the method, after its markAsRead', function (): void {
+    $mine = dnpStoreRetry($this->ada);
+
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/actions/1', ['url' => 'https://evil.example'])
+        ->assertStatus(307)
+        ->assertHeader('Location', url('/exports/7/retry'));
+
+    expect(Notification::storedFor($this->ada)->whereKey($mine)->value('read_at'))->not->toBeNull();
+});
+
+it('answers 404 for another reader\'s row, an action that does not post, or one past the end, and 403 to a guest', function (): void {
+    $theirs = dnpStoreRetry($this->grace);
+    $mine = dnpStoreRetry($this->ada);
+
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$theirs.'/actions/1')->assertNotFound();
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/actions/0')->assertNotFound();
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/actions/9')->assertNotFound();
+    auth()->logout();
+    $this->post('/oriel/notifications/'.$mine.'/actions/1')->assertForbidden();
+
+    expect(Notification::storedFor($this->grace)->whereNotNull('read_at')->count())->toBe(0);
+});
+
+it('follows no stored post tampered to another origin or a script scheme, and shares a stored link only on http(s) or a path', function (string $url, bool $linkKept): void {
+    $mine = dnpStoreRetry($this->ada);
+    $row = Notification::storedFor($this->ada)->whereKey($mine)->firstOrFail();
+    $data = $row->data;
+    $data['actions'][0]['props']['url'] = $url;
+    $data['actions'][1]['props']['url'] = $url;
+    $row->forceFill(['data' => $data])->save();
+
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/actions/1')->assertNotFound();
+
+    $item = collect($this->actingAs($this->ada)->get('/dnp', DNP_INERTIA)->json('props.'.DatabaseNotifications::PROP.'.notifications'))->firstWhere('title', 'Export failed');
+    expect(array_column(array_column($item['actions'] ?? [], 'props'), 'label'))->toBe($linkKept ? ['View'] : [])
+        ->and(Notification::storedFor($this->ada)->whereKey($mine)->value('read_at'))->toBeNull();
+})->with([
+    'another origin' => ['https://evil.example/exports', true],
+    'javascript' => ['javascript:alert(document.cookie)', false],
+    'javascript with a tab' => ["java\tscript:alert(1)", false],
+    'data' => ['data:text/html,<script>alert(1)</script>', false],
+    'bent path' => ['/\\evil.example', false],
+]);
