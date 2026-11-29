@@ -454,7 +454,7 @@ Nested data works, so a form holding a repeater can be prefilled whole. A field 
 
 A later `prefill()` replaces an earlier one, so an action prefills from an array or from a url, not both. Data that depends on the clicked row or on a table selection cannot be an array, because the table describes the action once before the reader chooses. Use the url form for those.
 
-`fillForm()` is the data form alone: an array, or a closure that returns one. A closure that returns a url throws, since fetching is `prefill()`'s.
+`fillForm()` is the data form alone: an array, or a closure that returns one. A closure that returns a url throws, since fetching is `prefill()`'s. Only the values of the modal's own fields reach the page, as Filament fills only its schema, so `fn (Model $record): array => $record->attributesToArray()` sends no other column.
 
 On a row action, a `fillForm()` closure that asks for `$record` (or type hints the model) is answered per row, as in v5: the table draws the modal without its fields, and the round trip that names the clicked row fills each field from the data the closure returns for that record. The table must be served by a Page, as for any row modal that reads its record.
 

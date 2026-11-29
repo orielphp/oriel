@@ -161,3 +161,12 @@ it('edits the row in its modal, filled from the record, and says Saved', functio
     expect($this->apollo->fresh()?->getAttribute('name'))->toBe('Gemini')
         ->and(session(Notification::FLASH_KEY)[0]['title'] ?? null)->toBe('Saved');
 });
+
+// v5 fills a modal's schema, which keeps only its own fields' state, so no other attribute reaches the page.
+it('draws only its fields\' values from the record, never the record\'s other attributes', function (): void {
+    $record = new EaProject(['name' => 'Apollo', 'secret' => 'kept back']);
+    $node = EditAction::make()->record($record)->schema([TextInput::make('name')])->routeCallTo('/ea/edit')->toNode();
+
+    expect(json_encode($node))->not->toContain('kept back')
+        ->and(data_get($node, 'props.modal.prefill'))->toBe(['name' => 'Apollo']);
+});

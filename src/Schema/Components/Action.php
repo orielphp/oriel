@@ -1831,6 +1831,11 @@ class Action extends Component
             throw new InvalidArgumentException(sprintf('The fillForm() closure of the action "%s" resolved to %s. fillForm() takes the data itself; to fetch it from a url, use prefill().', $this->reactiveScopeLabel(), get_debug_type($prefill)));
         }
 
+        // v5 fills the schema, which keeps only its fields' state: no other value rides the node.
+        if ($this->prefillIsData && is_array($prefill) && $this->hasForm) {
+            $prefill = array_intersect_key($prefill, array_flip($this->modalFieldNames()));
+        }
+
         return match (true) {
             $prefill === true,
             is_string($prefill) && $prefill !== '',
@@ -1842,6 +1847,24 @@ class Action extends Component
     private function fillFormReadsRecord(): bool
     {
         return $this->prefillIsData && $this->prefill instanceof Closure && self::asksForRecord($this->prefill);
+    }
+
+    /** @return list<string> the first segment of every field's name in the modal */
+    private function modalFieldNames(): array
+    {
+        $names = [];
+
+        foreach ($this->componentChildren() as $child) {
+            foreach ($child->subtreeComponents() as $field) {
+                $name = $field->propValue('name');
+
+                if ($field instanceof Field && is_string($name)) {
+                    $names[] = Str::before($name, '.');
+                }
+            }
+        }
+
+        return $names;
     }
 
     private function fillFieldsFrom(mixed $data): void
