@@ -102,7 +102,8 @@ final class DatabaseNotifications
     public function post(Request $request, string $notification, int $action): RedirectResponse
     {
         $row = Notification::storedFor(self::reader($request))->whereKey($notification)->first();
-        $props = $row === null ? null : data_get($row->getAttribute('data'), "actions.{$action}.props");
+        // The panel counts the actions it was shared, so the route counts the same list.
+        $props = $row === null ? null : data_get(self::followableActions(data_get($row->getAttribute('data'), 'actions')), "actions.{$action}.props");
         $url = is_array($props) ? ($props['url'] ?? null) : null;
 
         abort_unless($row !== null && is_array($props) && ($props['postToUrl'] ?? false) === true && is_string($url) && Notification::isSameOriginUrl($url, $request->getSchemeAndHttpHost()), 404);

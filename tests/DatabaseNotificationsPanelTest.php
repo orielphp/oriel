@@ -282,3 +282,21 @@ it('follows no stored post tampered to another origin or a script scheme, and sh
     'data' => ['data:text/html,<script>alert(1)</script>', false],
     'bent path' => ['/\\evil.example', false],
 ]);
+
+// The panel names an action by its place among the actions it was shown, so the route counts the same list.
+it('posts the action the panel showed at that place, when a stored link before it is not shared', function (): void {
+    $mine = dnpStoreRetry($this->ada);
+    $row = Notification::storedFor($this->ada)->whereKey($mine)->firstOrFail();
+    $data = $row->data;
+    $data['actions'][0]['props']['url'] = 'mailto:ops@example.com';
+    $data['actions'][2] = $data['actions'][1];
+    $data['actions'][2]['props']['url'] = '/exports/8/cancel';
+    $row->forceFill(['data' => $data])->save();
+
+    $item = collect($this->actingAs($this->ada)->get('/dnp', DNP_INERTIA)->json('props.'.DatabaseNotifications::PROP.'.notifications'))->firstWhere('title', 'Export failed');
+
+    expect(array_column(array_column($item['actions'] ?? [], 'props'), 'url'))->toBe(['/exports/7/retry', '/exports/8/cancel']);
+
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/actions/0')->assertStatus(307)->assertHeader('Location', url('/exports/7/retry'));
+    $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/actions/1')->assertStatus(307)->assertHeader('Location', url('/exports/8/cancel'));
+});
