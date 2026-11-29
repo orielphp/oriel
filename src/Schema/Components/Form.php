@@ -894,15 +894,22 @@ final class Form extends Component
             $this->record = $context['record'];
         }
 
+        if ($this->modelClass === null && is_string($context['model'] ?? null) && is_a($context['model'], Model::class, true)) {
+            $this->modelClass = $context['model'];
+        }
+
         return $this;
     }
 
     /**
      * Put on the request by a resource page's save handler before its FormRequest resolves.
      */
-    public static function shareRequestContext(Request $request, Operation $operation, ?Model $record): void
+    /**
+     * @param  class-string<Model>|null  $model  what `$model` resolves to with no record, as a create form's resource or relationship gives it
+     */
+    public static function shareRequestContext(Request $request, Operation $operation, ?Model $record, ?string $model = null): void
     {
-        $request->attributes->set(self::REQUEST_CONTEXT, ['operation' => $operation, 'record' => $record]);
+        $request->attributes->set(self::REQUEST_CONTEXT, ['operation' => $operation, 'record' => $record, 'model' => $model]);
     }
 
     /**

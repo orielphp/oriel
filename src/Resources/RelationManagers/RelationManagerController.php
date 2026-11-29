@@ -51,7 +51,7 @@ final class RelationManagerController
 
         $manager::authorizeMutation($parent, 'create');
 
-        Form::shareRequestContext($request, Operation::Create, null);
+        Form::shareRequestContext($request, Operation::Create, null, $manager::getRelationship($parent)->getRelated()::class);
 
         if ($request->isAttemptingPrecognition()) {
             return Precognition::answer($request, static fn (): mixed => app($manager::getStoreRequest()));

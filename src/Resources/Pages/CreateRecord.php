@@ -81,7 +81,7 @@ class CreateRecord extends Page
 
         $resource::authorizeWrite('create');
 
-        Form::shareRequestContext($request, Operation::Create, null);
+        Form::shareRequestContext($request, Operation::Create, null, $resource::getModel());
 
         if ($request->isAttemptingPrecognition()) {
             return Precognition::answer($request, static fn (): mixed => app($resource::getStoreRequest()));

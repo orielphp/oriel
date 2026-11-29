@@ -6,8 +6,10 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use BackedEnum;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Fields\BooleanField;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -35,6 +37,8 @@ trait CanBeValidated
     private string|Closure|null $validationAttribute = null;
 
     private bool|Closure|null $dehydrated = null;
+
+    private bool|Closure $shouldUniqueValidationIgnoreRecordByDefault = true;
 
     /**
      * The asterisk, and the source of the `required` rule under composition. A closure resolves
@@ -147,6 +151,55 @@ trait CanBeValidated
                 $fail($message ?? 'validation.distinct')->translate();
             }
         }, $condition);
+    }
+
+    /**
+     * v5's `unique()`: Laravel's `Rule::unique()` on `$table` (a table or a model class, the form's
+     * model by default) and `$column` (the field's name by default), ignoring the form's record
+     * unless `$ignoreRecord` is false, or `$ignorable` when given. `$modifyRuleUsing` receives
+     * `$rule` and may return a replacement. With no table and no model the rule is left out, as in
+     * v5 (ADR-0073 amendment 2026-11-29).
+     */
+    public function unique(string|Closure|null $table = null, string|Closure|null $column = null, Model|Closure|null $ignorable = null, ?bool $ignoreRecord = null, ?Closure $modifyRuleUsing = null): static
+    {
+        return $this->rule(static function (Field $component, ?string $model, ?Model $record) use ($table, $column, $ignorable, $ignoreRecord, $modifyRuleUsing): mixed {
+            $table = $component->evaluate($table) ?? $model;
+
+            if (! is_string($table) || $table === '') {
+                return null;
+            }
+
+            // An item or relation container field is named by its path; v5's getName() is the last segment.
+            $column = $component->evaluate($column) ?? Str::afterLast($component->stateName() ?? '', '.');
+            $ignoreRecord ??= $component->shouldUniqueValidationIgnoreRecordByDefault();
+            $ignorable = $ignoreRecord && $ignorable === null ? $record : $component->evaluate($ignorable);
+
+            // Laravel resolves a model class only when it is namespaced; resolved here for every model.
+            if (is_a($table, Model::class, true)) {
+                $instance = new $table;
+                $table = ($instance->getConnectionName() === null ? '' : $instance->getConnectionName().'.').$instance->getTable();
+            }
+
+            $rule = Rule::unique($table, is_string($column) && $column !== '' ? $column : 'NULL');
+
+            if ($ignorable instanceof Model) {
+                $rule->ignore($ignorable->getOriginal($ignorable->getKeyName()), $ignorable->getQualifiedKeyName());
+            }
+
+            return $modifyRuleUsing === null ? $rule : ($component->evaluate($modifyRuleUsing, ['rule' => $rule]) ?? $rule);
+        });
+    }
+
+    public function uniqueValidationIgnoresRecordByDefault(bool|Closure $condition = true): static
+    {
+        $this->shouldUniqueValidationIgnoreRecordByDefault = $condition;
+
+        return $this;
+    }
+
+    public function shouldUniqueValidationIgnoreRecordByDefault(): bool
+    {
+        return $this->evaluate($this->shouldUniqueValidationIgnoreRecordByDefault, $this->evaluationBag()) === true;
     }
 
     /**
