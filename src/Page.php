@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Facades\Validator;
@@ -770,6 +771,9 @@ abstract class Page implements HasMiddleware
         }
 
         $seen = [];
+        // The reader's query string rides each call, so the row is found under the filters and search the reader sees (a trashed row among them). A link's tableAction members name what it opened, not the table's state.
+        $query = [...Arr::except($request->query(), [self::CALL_REGION, 'tableAction', 'tableActionRecord', 'tableActionArguments']), ...($region === null ? [] : [self::CALL_REGION => $region])];
+        $suffix = $query === [] ? '' : '?'.Arr::query($query);
 
         foreach (self::callableActions($components) as [$action]) {
             $key = $action->requireCallKey();
@@ -780,7 +784,7 @@ abstract class Page implements HasMiddleware
 
             $seen[$key] = $action;
 
-            $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').($region === null ? '' : '?'.self::CALL_REGION.'='.rawurlencode($region)));
+            $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').$suffix);
         }
     }
 

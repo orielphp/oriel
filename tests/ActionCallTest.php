@@ -418,6 +418,15 @@ it('draws a closure action posting to the page\'s call route, the row\'s with th
         ->and(aclFind($envelope, 'route')['props']['action'])->toBe('/acl/own-route');
 });
 
+it('carries the reader\'s query string on each drawn call url, so the row the reader sees under a filter is the one found', function (): void {
+    $envelope = $this->get('/acl?search=Ap&filter[status][values][0]=a&filter[status][values][1]=b&tableAction=archive&tableActionRecord=1&tableActionArguments[x]=1', ACL_INERTIA)->assertOk()->json('props.envelope');
+    $query = '?search=Ap&filter%5Bstatus%5D%5Bvalues%5D%5B0%5D=a&filter%5Bstatus%5D%5Bvalues%5D%5B1%5D=b';
+
+    expect(aclFind($envelope, 'archive')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/archive/{key}'.$query)
+        ->and(aclFind($envelope, 'ping')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/ping'.$query)
+        ->and(aclFind($this->get('/acl?search=Ap', ACL_INERTIA)->json('props.envelope'), 'route')['props']['action'])->toBe('/acl/own-route');
+});
+
 it('runs a header action\'s closure with its declared arguments and the page, then says so', function (): void {
     $this->from('/acl')->post('/acl/'.Page::CALL_SEGMENT.'/ping')->assertRedirect('/acl');
 
