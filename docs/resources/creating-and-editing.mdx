@@ -183,7 +183,7 @@ On the Create page the order is:
 8. `afterCreate()`.
 9. `getCreatedNotification()` is sent, unless it returns null, and Oriel redirects to `getRedirectUrl()`.
 
-On the Edit page the order is `beforeValidate()`, the validation, `afterValidate()`, `beforeSave()`, `mutateFormDataBeforeSave(array $data): array`, `handleRecordUpdate(Model $record, array $data): Model`, the relationship saves judged against the saved record, `afterSave()`, then `getSavedNotification()`. Drawing the Edit page runs `beforeFill()`, `mutateFormDataBeforeFill(array $data): array` and `afterFill()`; the Create page runs `beforeFill()` and `afterFill()` around its defaults. As in Filament, these run once, when the reader visits the page, and never on a reactive re-evaluation or a modal's request; a `halt()` in one of them stops the rest of the fill and the page still draws. Change only a notification's title with `getCreatedNotificationTitle()` or `getSavedNotificationTitle()`; a blank title sends none.
+On the Edit page the order is `beforeValidate()`, the validation, `afterValidate()`, `beforeSave()`, the relationship saves judged against the record, `mutateFormDataBeforeSave(array $data): array`, `handleRecordUpdate(Model $record, array $data): Model`, `afterSave()`, then `getSavedNotification()`. Drawing the Edit page runs `beforeFill()`, `mutateFormDataBeforeFill(array $data): array` and `afterFill()`; the Create page runs `beforeFill()` and `afterFill()` around its defaults. As in Filament, these run once, when the reader visits the page, and never on a reactive re-evaluation or a modal's request; a `halt()` in one of them stops the rest of the fill and the page still draws. Change only a notification's title with `getCreatedNotificationTitle()` or `getSavedNotificationTitle()`; a blank title sends none.
 
 ```php
 namespace App\Resources\ProjectResource\Pages;
@@ -235,7 +235,7 @@ class ProjectResource extends Resource
 }
 ```
 
-A section or other layout container bound with `relationship()` holds another record's fields. Its state is not in `$data`, and it saves through the relationship after the record is saved.
+A section or other layout container bound with `relationship()` holds another record's fields. Its state is not in `$data`. It saves through the relationship after the record is created on the Create page, and on the Edit page after `beforeSave()` and before `mutateFormDataBeforeSave()` and the update, as in Filament.
 
 ### Running code after a save
 

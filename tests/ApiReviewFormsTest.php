@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
 use Oriel\Oriel\Http\SchemaFormRequest;
+use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -561,13 +562,20 @@ class ArfDrawnProjectResource extends ArfProjectResource
         return $form->schema([TextInput::make('name')->required(), self::$tune === null ? $tasks : (self::$tune)($tasks)]);
     }
 
-    public static function mutateFormDataBeforeSave(array $data): array
+    public static function getPages(): array
     {
-        if (self::$mutate !== null) {
-            (self::$mutate)();
-        }
+        return [...parent::getPages(), 'edit' => ArfDrawnEdit::class];
+    }
+}
 
-        return $data;
+/** A beforeSave() hook runs before v5's save of the relationships, so a claim it moves is judged there. */
+class ArfDrawnEdit extends EditRecord
+{
+    protected function beforeSave(): void
+    {
+        if (ArfDrawnProjectResource::$mutate !== null) {
+            (ArfDrawnProjectResource::$mutate)();
+        }
     }
 }
 

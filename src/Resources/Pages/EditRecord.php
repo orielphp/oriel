@@ -124,8 +124,9 @@ class EditRecord extends Page
         $completed = ActionLifecycle::run(null, $record->getConnection(), function (array $named) use ($form, &$record): void {
             /** @var array<string, mixed> $data */
             $data = $named['data'];
-            $record = $this->handleRecordUpdate($record, $this->mutateFormDataBeforeSave($form->withoutRelationships($data)));
+            // v5 saves the relationships in getState()'s afterValidate step, after beforeSave and before the mutator.
             $form->saveRelationships($record, $data);
+            $record = $this->handleRecordUpdate($record, $this->mutateFormDataBeforeSave($form->withoutRelationships($data)));
             $this->callHook('afterSave');
         }, function () use ($resource, $form, $record): array {
             $this->callHook('beforeValidate');
