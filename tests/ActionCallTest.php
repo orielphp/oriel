@@ -172,6 +172,17 @@ class AclPage extends Page
                 AclLog::$log[] = 'off-ran';
             }),
             Action::make('Route')->key('route')->action('/acl/own-route'),
+            Action::make('Veiled')->key('veiled')->hidden()->requiresConfirmation()->extraModalFooterActions([
+                Action::make('Veiled inner')->key('veiled-inner')->action(static function (): void {
+                    AclLog::$log[] = 'veiled-inner-ran';
+                }),
+            ])->action(static function (): void {}),
+            ActionGroup::make([Action::make('Tucked')->key('tucked')->action(static function (): void {
+                AclLog::$log[] = 'tucked-ran';
+            })])->hidden(),
+            Section::make('Covered')->hidden()->schema([Action::make('Covered inner')->key('covered')->action(static function (): void {
+                AclLog::$log[] = 'covered-ran';
+            })]),
             Action::make('Shut')->key('shut')->disabled()->requiresConfirmation()->extraModalFooterActions([
                 Action::make('Inner')->key('inner')->action(static function (): void {
                     AclLog::$log[] = 'inner-ran';
@@ -437,6 +448,9 @@ it('refuses, as a missing action, every call it must not run, and never runs the
     'a row action without its record' => ['archive'],
     'a header action given a record' => ['ping/1'],
     'a modal footer action of a disabled opener' => ['inner'],
+    'a modal footer action of a hidden opener' => ['veiled-inner'],
+    'an action in a hidden group' => ['tucked'],
+    'an action in a hidden section' => ['covered'],
     'a row modal footer action of an opener disabled for the record' => ['draft/2'],
 ]);
 

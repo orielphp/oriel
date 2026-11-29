@@ -41,9 +41,10 @@ class RplPage extends Page
             Table::make('orders')->query(RplOrder::query())->columns([TextColumn::make('number')])->recordActions([
                 ReplicateAction::make()
                     ->excludeAttributes(['number'])
-                    ->mutateRecordDataUsing(static fn (array $data): array => [...$data, 'number' => 'COPY-'.$data['total']])
+                    ->mutateRecordDataUsing(static fn (array $data): array => [...$data, 'total' => $data['total'].'.00'])
                     ->beforeReplicaSaved(static function (Model $replica, RplOrder $record): void {
-                        RplLog::$log[] = ['before', $replica->exists, $record->getKey()];
+                        RplLog::$log[] = ['before', $replica->exists, $record->getKey(), $replica->getAttribute('number')];
+                        $replica->setAttribute('number', 'COPY-'.$record->getAttribute('total'));
                     })
                     ->afterReplicaSaved(static function (Model $replica): void {
                         RplLog::$log[] = ['after', $replica->exists];
@@ -91,8 +92,8 @@ beforeEach(function (): void {
 it('copies the record itself with the excluded attributes left out and the mutated data, around its hooks', function (): void {
     $this->post('/rpl/'.Page::CALL_SEGMENT.'/replicate/1')->assertRedirect('/rpl/orders/2');
 
-    expect(RplOrder::query()->find(2)?->only(['number', 'total']))->toBe(['number' => 'COPY-25', 'total' => '25'])
-        ->and(RplLog::$log)->toBe([['before', false, 1], ['after', true]])
+    expect(RplOrder::query()->find(2)?->only(['number', 'total']))->toBe(['number' => 'COPY-25', 'total' => '25.00'])
+        ->and(RplLog::$log)->toBe([['before', false, 1, null], ['after', true]])
         ->and(array_column(Notification::flashed(), 'title'))->toBe(['Replicated']);
 });
 
