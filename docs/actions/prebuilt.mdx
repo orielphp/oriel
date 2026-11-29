@@ -135,7 +135,32 @@ Table::make('comments')
     ])
 ```
 
-The table must be fed by `query()` and drawn by a page, which fetches the row as the modal opens. A relation manager builds one over its `infolist()` with `viewAction()`.
+The table must be fed by `query()` and drawn by a page, which fetches the row as the modal opens. A relation manager builds one over its `infolist()` with `viewAction()`. On a resource's list page, a `ViewAction` with no `schema()` opens the resource's view page when it has one, as in Filament v5.
+
+## Editing a record
+
+`EditAction` is Filament v5's edit preset: labelled Edit, primary, with the pencil icon. On a resource's list page, a bare `EditAction` opens the resource's edit page when it has one. Given a `schema()`, it opens a modal form filled from the record, and its submit updates the record on the page's call route and says Saved. Its key is `edit`.
+
+```php
+use App\Models\Comment;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\EditAction;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('comments')
+    ->query(Comment::query())
+    ->columns([
+        TextColumn::make('title'),
+    ])
+    ->recordActions([
+        EditAction::make()->schema([
+            TextInput::make('title')->required(),
+        ]),
+    ])
+```
+
+`fillForm()`, `action()` or `url()` replace the defaults.
 
 ## Copying a record
 
@@ -287,7 +312,8 @@ Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so eac
 - `RestoreAction::make()` Label Restore, `gray`, `put` method, confirms, shown only on deleted records.
 - `ForceDeleteAction::make()` Label Force delete, `danger`, `delete` method, confirms, shown only on deleted records.
 - `ReplicateAction::make()` Label Replicate, copies the record on the page's call route, no confirmation. `excludeAttributes()`, `mutateRecordDataUsing()`, `beforeReplicaSaved()`, `afterReplicaSaved()`, `getReplica()`.
-- `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control.
+- `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control; with no schema on a resource list, the view page.
+- `EditAction::make()` Label Edit, primary, the pencil icon; with `schema()` a modal form filled from the record that updates it and says Saved; with no schema on a resource list, the edit page.
 - `tableIcon(string|Closure|null $icon)` The icon an action draws in a table when it sets no `icon()`. Any action takes it.
 - `groupedIcon(string|Closure|null $icon)` The icon an action draws in an action group's menu when it sets no `icon()`. Any action takes it.
 

@@ -10,7 +10,8 @@ use Oriel\Oriel\Schema\Component;
 /**
  * v5's ViewAction: a read only modal over the record, with no submit and a Close control. Its
  * schema() is drawn as an infolist over the record (entries, as v5's schema() takes), which a row
- * fetches on the modal's mount pass, as a formless modal that mounts does.
+ * fetches on the modal's mount pass, as a formless modal that mounts does. Without a schema, a
+ * resource list points it at the view page, as v5's `getDefaultActionUrl()` does.
  */
 class ViewAction extends Action
 {
@@ -25,9 +26,7 @@ class ViewAction extends Action
             ->key(self::KEY)
             ->tableIcon('eye')
             ->groupedIcon('eye')
-            ->color('gray')
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel(self::chrome('modals.close'));
+            ->color('gray');
     }
 
     /**
@@ -40,6 +39,9 @@ class ViewAction extends Action
     public function schema(array $components): static
     {
         // The row's record reaches a formless modal on its mount pass, so the modal mounts.
-        return $this->modalContent([Infolist::make()->schema($components)])->mountUsing(static function (Model $record): void {});
+        return $this->modalContent([Infolist::make()->schema($components)])
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel(self::chrome('modals.close'))
+            ->mountUsing(static function (Model $record): void {});
     }
 }

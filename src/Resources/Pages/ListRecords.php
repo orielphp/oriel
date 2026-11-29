@@ -11,8 +11,10 @@ use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
+use Oriel\Oriel\Schema\Components\ViewAction;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -45,6 +47,15 @@ class ListRecords extends Page
         // View before edit, as in v5, each only for a reader that page would let in. An explicit
         // recordUrl() always wins over this default, and a url wins over the default record action.
         $table->defaultRecordUrl(static fn (Model $record): ?string => $resource::getRecordPageUrl($record))->defaultRecordAction();
+
+        // v5's getDefaultActionUrl(): an EditAction or ViewAction with no url and no modal opens the resource's page.
+        foreach ([EditAction::KEY => [EditAction::class, 'edit'], ViewAction::KEY => [ViewAction::class, 'view']] as $key => [$class, $page]) {
+            $action = $table->findRecordAction($key);
+
+            if ($action instanceof $class && $resource::hasPage($page) && ! $action->hasUrl() && ! $action->opensModal() && ! $action->hasCallback() && ! $action->postsToRoute()) {
+                $action->url(static fn (Model $record): string => $resource::getUrl($page, ['record' => $record]));
+            }
+        }
         // A row whose cells are all blank still names its link: by the resource's record title, unless the table names its own.
         if (! $table->hasCustomRecordTitle() && $table->getRecordTitleAttribute() === null) {
             $table->recordTitle(static fn (Model $record): string => $resource::getRecordTitle($record));

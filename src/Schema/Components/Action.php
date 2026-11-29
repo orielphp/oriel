@@ -697,6 +697,12 @@ class Action extends Component
         return $this->hasProp('url');
     }
 
+    /** Whether action() names a route to post to. */
+    public function postsToRoute(): bool
+    {
+        return $this->hasProp('action');
+    }
+
     /** @internal */
     public function urlForRecord(mixed $record): string
     {
