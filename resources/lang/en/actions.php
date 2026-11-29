@@ -16,6 +16,7 @@ return [
     'force_delete_selected' => 'Force delete selected',
     'delete' => 'Delete',
     'replicate' => 'Replicate',
+    'replicated' => 'Replicated',
     'view' => 'View',
     'delete_selected' => 'Delete selected',
     // The record presets' confirmation headings, v5's, with the record's model label.

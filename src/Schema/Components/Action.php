@@ -770,6 +770,16 @@ class Action extends Component
     }
 
     /**
+     * Whether prefill() or fillForm() was declared, for a preset filling its form by default.
+     *
+     * @internal
+     */
+    public function declaresPrefill(): bool
+    {
+        return $this->prefill !== null;
+    }
+
+    /**
      * prefill() with data only, an array or a closure returning one, which rides the node. Null
      * clears it.
      *

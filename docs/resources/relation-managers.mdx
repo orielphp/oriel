@@ -636,7 +636,7 @@ The manager's routes and policy checks still apply to its actions, and a write r
 
 - A manager's rows cannot link to a nested resource's pages through a related resource declaration. Add a row action with a `url()` instead.
 - A manager draws one relation inside a section or tab of a page. There is no page dedicated to a single relation.
-- There is no replicate route, no tab with a badge count and no modal table picker for attaching. The attach picker is a searchable select.
+- There is no replicate factory among the manager's presets (`ReplicateAction::make()` in its table copies on the page's call route), no tab with a badge count and no modal table picker for attaching. The attach picker is a searchable select.
 - A manager cannot contain another manager.
 
 ## Reference

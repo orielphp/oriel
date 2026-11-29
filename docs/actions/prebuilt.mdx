@@ -139,33 +139,27 @@ The table must be fed by `query()` and drawn by a page, which fetches the row as
 
 ## Copying a record
 
-`ReplicateAction` posts to your route without asking for confirmation. Oriel does not copy anything itself: the route you point it at makes the copy, and nothing about the copy (which attributes to skip, what to rename) lives on the action.
+`ReplicateAction` copies the record itself, as Filament's does: Oriel runs its code on the page's call route (see [Running an action's code](/actions/closures)), replicates the record without the attributes you exclude, saves the copy and sends "Replicated". It asks for no confirmation.
 
 ```php
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Schema\Components\ReplicateAction;
 
-ReplicateAction::make()->action('/projects/{key}/replicate')
+ReplicateAction::make()
+    ->excludeAttributes(['number'])
+    ->mutateRecordDataUsing(fn (array $data): array => [...$data, 'number' => 'ORD-'.random_int(1000, 9999)])
+    ->beforeReplicaSaved(function (Model $replica): void {
+        $replica->status = 'new';
+    })
+    ->successRedirectUrl(fn (Model $replica): string => "/orders/{$replica->getKey()}/edit")
 ```
 
-```php app/Http/Controllers/ProjectReplicateController.php
-use App\Models\Project;
-use Illuminate\Http\RedirectResponse;
-use Oriel\Oriel\Notifications\Notification;
+- `excludeAttributes()` leaves columns out of the copy (Eloquent's `replicate()`), and out of the form's fill.
+- `mutateRecordDataUsing()` receives the record's attributes as `$data` and returns what the copy is filled with, through the model's `fill()`, so only fillable attributes take.
+- With a `schema()`, the modal form is filled from the record (less the excluded attributes, through `mutateRecordDataUsing()`), and the copy is filled with the validated form data instead.
+- `beforeReplicaSaved()` runs before the copy is saved, `afterReplicaSaved()` (an alias of `after()`) after; both, and `successRedirectUrl()`, receive the copy as `$replica`.
 
-public function __invoke(Project $project): RedirectResponse
-{
-    $copy = $project->replicate();
-    $copy->name = $project->name.' (copy)';
-    $copy->save();
-
-    Notification::make()
-        ->title('Project replicated')
-        ->success()
-        ->send();
-
-    return back();
-}
-```
+`action('/projects/{key}/replicate')` posts to a route of yours instead, which then makes the copy.
 
 ## Changing a preset
 
@@ -292,7 +286,7 @@ Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so eac
 - `DeleteAction::make()` Label Delete, `danger`, `delete` method, confirms, hidden on deleted records.
 - `RestoreAction::make()` Label Restore, `gray`, `put` method, confirms, shown only on deleted records.
 - `ForceDeleteAction::make()` Label Force delete, `danger`, `delete` method, confirms, shown only on deleted records.
-- `ReplicateAction::make()` Label Replicate, `post` method, no confirmation.
+- `ReplicateAction::make()` Label Replicate, copies the record on the page's call route, no confirmation. `excludeAttributes()`, `mutateRecordDataUsing()`, `beforeReplicaSaved()`, `afterReplicaSaved()`, `getReplica()`.
 - `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control.
 - `tableIcon(string|Closure|null $icon)` The icon an action draws in a table when it sets no `icon()`. Any action takes it.
 - `groupedIcon(string|Closure|null $icon)` The icon an action draws in an action group's menu when it sets no `icon()`. Any action takes it.
