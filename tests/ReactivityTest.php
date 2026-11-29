@@ -430,6 +430,30 @@ it('routes a $set cascade on an item path to the template field that declares it
     expect($fired)->toBeTrue();
 });
 
+it('bubbles a $set cascade on an item path to its repeater\'s hooks after the item field\'s, as v5\'s callAfterStateUpdated() does', function () {
+    $fired = [];
+
+    $form = Form::make('/store')->schema([
+        TextInput::make('trigger')->live()->afterStateUpdated(
+            fn (Set $set) => $set('items.0.detail', 'x', shouldCallUpdatedHooks: true)
+        ),
+        Repeater::make('items')->schema([
+            TextInput::make('detail')->afterStateUpdated(function () use (&$fired): void {
+                $fired[] = 'detail';
+            }),
+        ])->afterStateUpdated(function () use (&$fired): void {
+            $fired[] = 'items';
+        }),
+        TextInput::make('plain')->afterStateUpdated(function () use (&$fired): void {
+            $fired[] = 'plain';
+        }),
+    ]);
+
+    reactiveNode($form, ['trigger' => 'y', 'items' => [['detail' => '']]], 'trigger');
+
+    expect($fired)->toBe(['detail', 'items']);
+});
+
 it('emits live per keystroke for a bare live(), matching v5', function () {
     expect(TextInput::make('a')->live()->toNode()['props'])
         ->toBe(['name' => 'a', 'label' => 'A', 'live' => true]);

@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Utilities;
 
 use Closure;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\StatePath;
 
@@ -37,6 +38,12 @@ final readonly class Set
 
         if ($shouldCallUpdatedHooks) {
             ($this->fieldAt)($resolved)?->callAfterStateUpdated($this->state);
+
+            // v5's callAfterStateUpdated() bubbles to the parent component: an item field's
+            // repeater or builder runs its hooks after the field's.
+            if (preg_match('/^(.+?)\.\d+\./', $resolved, $match) === 1 && ($owner = ($this->fieldAt)($match[1])) instanceof OwnsSubtreeState) {
+                $owner->callAfterStateUpdated($this->state);
+            }
         }
 
         return $value;

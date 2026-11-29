@@ -128,7 +128,7 @@ TextInput::make('currency')
 
 The closure may receive `$state` (the new value), `$old` (the previous one), `$get`, `$set`, `$operation`, `$record` and `$component`. Hooks add up: calling `afterStateUpdated()` twice registers two hooks, and passing `null` clears them.
 
-`$set` takes the field's path and the new value, and `$set('currency', null)` clears the field. It does not run the written field's own `afterStateUpdated()` hooks, which stops two fields that compute each other from looping. Pass `shouldCallUpdatedHooks: true`, as in `$set('currency', 'GBP', shouldCallUpdatedHooks: true)`, to ask for the cascade.
+`$set` takes the field's path and the new value, and `$set('currency', null)` clears the field. It does not run the written field's own `afterStateUpdated()` hooks, which stops two fields that compute each other from looping. Pass `shouldCallUpdatedHooks: true`, as in `$set('currency', 'GBP', shouldCallUpdatedHooks: true)`, to ask for the cascade. A cascade into a repeater or builder item also runs the repeater's or builder's own hooks after the item field's, as Filament v5 bubbles them.
 
 <Warning>
 The values a hook receives through `$state`, `$old` and `$get` are posted by the browser, so they are reader controlled input, like any request parameter. Oriel does not act on them itself. A hook that resolves a posted id into a query must scope that query, as a controller would: `auth()->user()->projects()->find($state)`, never `Project::find($state)`.
