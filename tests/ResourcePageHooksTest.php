@@ -98,9 +98,13 @@ class RphCreate extends CreateRecord
         $this->hook('beforeCreate');
     }
 
+    /** The created record, read as v5's afterCreate() reads it. */
+    public static ?string $created = null;
+
     protected function afterCreate(): void
     {
         $this->hook('afterCreate');
+        self::$created = $this->record?->getAttribute('title');
     }
 
     protected function mutateFormDataBeforeCreate(array $data): array
@@ -216,7 +220,8 @@ it('creates in v5\'s order: validate hooks, the mutator, beforeCreate, the handl
 
     expect(RphCreate::$log)->toBe(['beforeValidate', 'afterValidate', 'mutateFormDataBeforeCreate', 'beforeCreate', 'handleRecordCreation', 'afterCreate'])
         ->and(RphPost::query()->value('title'))->toBe('HELLO')
-        ->and(rphToasts())->toBe(['Made']);
+        ->and(rphToasts())->toBe(['Made'])
+        ->and(RphCreate::$created)->toBe('HELLO');
 });
 
 it('sends no created notification when its title is blank, as v5\'s getCreatedNotification() does', function (): void {

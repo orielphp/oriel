@@ -239,7 +239,7 @@ A section or other layout container bound with `relationship()` holds another re
 
 ### Running code after a save
 
-Declare `afterCreate()` or `afterSave()` on the page, or override `handleRecordCreation()` or `handleRecordUpdate()`, call the parent method to persist the record, then act on the record it returns.
+Declare `afterCreate()` or `afterSave()` on the page, where the saved record is `$this->record` on the Create page (v5's public property, set once `handleRecordCreation()` returns) and `$this->getRecord()` on the Edit page, or override `handleRecordCreation()` or `handleRecordUpdate()`, call the parent method to persist the record, then act on the record it returns.
 
 ```php
 namespace App\Resources;

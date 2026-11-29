@@ -37,6 +37,9 @@ class CreateRecord extends Page
 
     protected static bool $canCreateAnother = true;
 
+    /** v5's: the record handleRecordCreation() returned, for afterCreate() and later to read. */
+    public ?Model $record = null;
+
     /**
      * @return array<Component>
      */
@@ -84,17 +87,17 @@ class CreateRecord extends Page
         // A container bound to a relation is saved after the record, through the relation, and its
         // state is not the record's own, as in v5. The declaration the page rendered decides.
         $form = $resource::authorForm(Form::make($resource::routeUrl('store'))->operation(Operation::Create))->model($resource::getModel());
-        $record = null;
+        $this->record = null;
 
         // v5's create(): the hooks, the mutator and the handler in one transaction, a halt keeping
         // what ran unless it rolls back.
-        $completed = ActionLifecycle::run(null, new ($resource::getModel())()->getConnection(), function (array $named) use ($form, &$record): void {
+        $completed = ActionLifecycle::run(null, new ($resource::getModel())()->getConnection(), function (array $named) use ($form): void {
             /** @var array<string, mixed> $validated */
             $validated = $named['data'];
             $data = $this->mutateFormDataBeforeCreate($form->withoutRelationships($validated));
             $this->callHook('beforeCreate');
-            $record = $this->handleRecordCreation($data);
-            $form->saveRelationships($record, $validated);
+            $this->record = $this->handleRecordCreation($data);
+            $form->saveRelationships($this->record, $validated);
             $this->callHook('afterCreate');
         }, function () use ($resource, $form): array {
             $this->callHook('beforeValidate');
@@ -111,6 +114,8 @@ class CreateRecord extends Page
 
             return $data;
         });
+
+        $record = $this->record;
 
         if (! $completed || ! $record instanceof Model) {
             return back();
