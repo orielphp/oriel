@@ -229,3 +229,10 @@ it('writes only the form\'s fields on a modal create and edit, refusing a column
 
     expect(MrsBrand::query()->orderBy('id')->get(['id', 'name', 'owner'])->toArray())->toBe([['id' => 1, 'name' => 'Acme Corp', 'owner' => null], ['id' => 2, 'name' => 'Globex', 'owner' => null]]);
 });
+
+it('draws no resource breadcrumb on a ManageRecords page, as v5\'s hasResourceBreadcrumbs() answers false', function (): void {
+    MrsPagedResource::routes();
+
+    expect($this->get('/mrs-brands', MRS_INERTIA)->assertOk()->json('props.'.Page::BREADCRUMBS_PROP))->toBe([])
+        ->and($this->get('/mrs-paged', MRS_INERTIA)->assertOk()->json('props.'.Page::BREADCRUMBS_PROP))->not->toBe([]);
+});
