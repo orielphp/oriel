@@ -8,6 +8,7 @@ use BackedEnum;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
@@ -215,6 +216,36 @@ trait CanBeValidated
 
                 if ($query instanceof Builder && $query->exists()) {
                     $fail($component->getValidationMessages()['unique'] ?? 'validation.unique')->translate();
+                }
+            };
+        });
+    }
+
+    /**
+     * v5's `scopedExists()`: the value must be held by a row of `$model` (the form's model by
+     * default) in `$column` (the field's name by default), asked through the model's own query so
+     * its global scopes apply, soft deleted rows included as v5 counts them. `$modifyQueryUsing`
+     * receives `$query` and may return a replacement. With no model the rule is left out, as in v5.
+     */
+    public function scopedExists(string|Closure|null $model = null, string|Closure|null $column = null, ?Closure $modifyQueryUsing = null): static
+    {
+        $declared = $model;
+
+        return $this->rule(static function (Field $component, ?string $model) use ($declared, $column, $modifyQueryUsing): ?Closure {
+            $class = $component->evaluate($declared) ?? $model;
+
+            if (! is_string($class) || ! is_a($class, Model::class, true)) {
+                return null;
+            }
+
+            $column = self::ruleColumn($component, $column);
+
+            return static function (string $attribute, mixed $value, Closure $fail) use ($component, $class, $column, $modifyQueryUsing): void {
+                $query = $class::query()->where($column, $value)->withoutGlobalScope(SoftDeletingScope::class);
+                $query = $modifyQueryUsing === null ? $query : ($component->evaluate($modifyQueryUsing, ['query' => $query]) ?? $query);
+
+                if ($query instanceof Builder && ! $query->exists()) {
+                    $fail($component->getValidationMessages()['exists'] ?? 'validation.exists')->translate();
                 }
             };
         });

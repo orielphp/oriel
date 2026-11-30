@@ -259,3 +259,18 @@ it('takes v5\'s arguments: model, column, ignorable, ignoreRecord and modifyQuer
         ->and(fesPasses(Form::make()->schema([TextInput::make('name')->exists()]), ['name' => 'Nowhere']))->toBeTrue()
         ->and(fesPasses(Form::make()->model(FesProject::class)->schema([TextInput::make('name')->exists()]), ['name' => 'Nowhere']))->toBeFalse();
 });
+
+// v5's scopedExists() (forms/src/Components/Concerns/CanBeValidated.php:203-227): the model's own query, soft deleted rows counted, modifyQueryUsing applied.
+it('asks scopedExists() through the model\'s own query, its global scope applied, the form\'s model by default', function (): void {
+    $form = fn (TextInput $field): Form => Form::make()->model(FesProject::class)->schema([$field]);
+
+    expect(fesPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Gemini']))->toBeTrue()
+        ->and(fesPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Nowhere']))->toBeFalse()
+        ->and(fesPasses($form(TextInput::make('label')->scopedExists(FesProject::class, 'name')), ['label' => 'Apollo']))->toBeTrue()
+        ->and(fesPasses($form(TextInput::make('name')->scopedExists(modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'a'))), ['name' => 'Gemini']))->toBeFalse()
+        ->and(fesPasses(Form::make()->schema([TextInput::make('name')->scopedExists()]), ['name' => 'Nowhere']))->toBeTrue();
+
+    FesProject::$team = 'a';
+
+    expect(fesPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Gemini']))->toBeFalse();
+});
