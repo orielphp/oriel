@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
@@ -274,3 +275,29 @@ it('asks scopedExists() through the model\'s own query, its global scope applied
 
     expect(fesPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Gemini']))->toBeFalse();
 });
+
+it('counts a soft deleted row for scopedExists(), as v5 lifts the soft deleting scope', function (): void {
+    Schema::create('fes_trashables', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->softDeletes();
+    });
+    FesTrashable::query()->create(['name' => 'Binned'])->delete();
+
+    $passes = fesPasses(Form::make()->model(FesTrashable::class)->schema([TextInput::make('name')->scopedExists()]), ['name' => 'Binned']);
+    $positive = fesPasses(Form::make()->model(FesTrashable::class)->schema([TextInput::make('name')->scopedExists()]), ['name' => 'Nowhere']);
+    Schema::drop('fes_trashables');
+
+    expect($passes)->toBeTrue()->and($positive)->toBeFalse();
+});
+
+class FesTrashable extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'fes_trashables';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
