@@ -869,7 +869,16 @@ abstract class Page implements HasMiddleware
                     }
                 }
 
-                $walk($component instanceof Table ? [...$component->actionSearchChildren(), ...$component->columnActions()] : $component->actionSearchChildren(), $component instanceof Table ? $component : $table);
+                // A page form's component actions are routed too (callableActions()), so they are asked as well.
+                if ($component instanceof Form) {
+                    $component->applyReactiveContext(ReactiveContext::recordOnly($component->getRecord(), $component->getOperation()));
+                }
+
+                $walk(match (true) {
+                    $component instanceof Table => [...$component->actionSearchChildren(), ...$component->columnActions()],
+                    $component instanceof Form => $component->callSearchChildren(),
+                    default => $component->actionSearchChildren(),
+                }, $component instanceof Table ? $component : $table);
             }
         };
 

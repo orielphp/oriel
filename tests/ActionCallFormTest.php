@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Actions;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
@@ -67,6 +69,23 @@ class AcfPage extends Page
     }
 }
 
+class AcfDenyingPage extends Page
+{
+    public function getDefaultActionAuthorizationResponse(Action $action): ?Response
+    {
+        return Response::deny('No.');
+    }
+
+    protected function content(): array
+    {
+        return [
+            Form::make('/acf-deny/save')->record(AcfThing::query()->find(1))->schema([
+                Section::make('Main')->headerActions([DeleteAction::make()])->schema([TextInput::make('name')]),
+            ]),
+        ];
+    }
+}
+
 beforeEach(function (): void {
     AcfLog::$log = [];
 
@@ -105,3 +124,11 @@ it('answers 404 and runs nothing for an action of a hidden or disabled component
 
     expect(AcfLog::$log)->toBe([]);
 })->with(['gone', 'typed', 'off', 'missing']);
+
+it('asks the page\'s default authorization of a preset in a page form, refusing its call with 403', function (): void {
+    Page::route('acf-deny', AcfDenyingPage::class);
+
+    $this->post('/acf-deny/_oriel/call/delete')->assertForbidden();
+
+    expect(AcfThing::query()->count())->toBe(1);
+});
