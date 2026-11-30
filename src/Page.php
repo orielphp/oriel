@@ -178,6 +178,15 @@ abstract class Page implements HasMiddleware
     public const string CALL_TABLE = 'table';
 
     /**
+     * The query member naming, as a JSON list, the key of every row a call's path passes through
+     * outside the nearest table: the rows whose modals draw a table holding the action.
+     */
+    public const string CALL_OUTER = 'outer';
+
+    /** What the renderer fills with that list in a call url, as it fills a row's `{key}`. */
+    public const string OUTER_PLACEHOLDER = '{outer}';
+
+    /**
      * Route parameter names no page URI is likely to hold: the page's own parameters sit beside
      * them.
      */
@@ -826,7 +835,7 @@ abstract class Page implements HasMiddleware
 
         $seen = [];
         // The reader's query string rides each call, so the row is found under the filters and search the reader sees (a trashed row among them). A link's tableAction members name what it opened, not the table's state.
-        $query = Arr::except($request->query(), [self::CALL_REGION, self::CALL_BULK, self::CALL_TABLE, 'tableAction', 'tableActionRecord', 'tableActionArguments']);
+        $query = Arr::except($request->query(), [self::CALL_REGION, self::CALL_BULK, self::CALL_TABLE, self::CALL_OUTER, 'tableAction', 'tableActionRecord', 'tableActionArguments']);
         $regionQuery = $region === null ? [] : [self::CALL_REGION => $region];
         $callable = self::callableActions($components);
 
@@ -849,9 +858,12 @@ abstract class Page implements HasMiddleware
                 $kind === self::CALL_TABLE && isset($seen['page'][$key]) => [self::CALL_TABLE => '1'],
                 default => [],
             };
-            $actionQuery = [...$query, ...$marker, ...$regionQuery];
+            $actionQuery = Arr::query([...$query, ...$marker, ...$regionQuery]);
+            // Raw, as `{key}` is: the renderer fills it.
+            $outer = self::outerRowPath($ancestors) === [] ? '' : self::CALL_OUTER.'='.self::OUTER_PLACEHOLDER;
+            $actionQuery = implode('&', array_filter([$actionQuery, $outer], static fn (string $part): bool => $part !== ''));
 
-            $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').($actionQuery === [] ? '' : '?'.Arr::query($actionQuery)));
+            $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').($actionQuery === '' ? '' : '?'.$actionQuery));
         }
     }
 
@@ -1006,7 +1018,7 @@ abstract class Page implements HasMiddleware
 
         self::lendPinnedRecords($ancestors);
 
-        abort_if(self::readsBeyondOuterRow($ancestors), 404);
+        abort_unless($this->outerRowsAnswer($ancestors, $request->query(self::CALL_OUTER)), 404);
 
         $row = null;
 
@@ -1039,7 +1051,7 @@ abstract class Page implements HasMiddleware
 
         if ($rateLimit !== null) {
             // v5 keys the limit by the component, the mounted action and the reader's address.
-            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $kind ?? '', $region ?? '', $recordKey ?? '', $request->ip() ?? '']));
+            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $kind ?? '', $region ?? '', $recordKey ?? '', (string) json_encode($request->query(self::CALL_OUTER)), $request->ip() ?? '']));
 
             if (RateLimiter::tooManyAttempts($limiterKey, $rateLimit)) {
                 $action->sendRateLimitedNotification(RateLimiter::availableIn($limiterKey));
@@ -1824,6 +1836,76 @@ abstract class Page implements HasMiddleware
         }
 
         self::lendAlong($segment, $record);
+
+        return true;
+    }
+
+    /**
+     * The tables outside the nearest one whose row an action's path passes through, each with the
+     * components from it to the next table, that table included: the rows a call names, outermost
+     * first, in its CALL_OUTER list (v5 resolves each mounted parent's record in turn,
+     * InteractsWithActions::resolveActions()).
+     *
+     * @param  list<Component>  $ancestors
+     * @return list<array{0: Table, 1: list<Component>}>
+     */
+    private static function outerRowPath(array $ancestors): array
+    {
+        $tables = array_keys(array_filter($ancestors, static fn (Component $component): bool => $component instanceof Table));
+        $found = [];
+
+        foreach (array_slice($tables, 0, -1) as $position => $index) {
+            $table = $ancestors[$index];
+            $segment = array_slice($ancestors, $index + 1, $tables[$position + 1] - $index);
+            $opener = array_last(self::rowLevel($segment));
+
+            if ($table instanceof Table && $opener instanceof Action && $opener->callNamesRecord()) {
+                $found[] = [$table, $segment];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * For a call from a table inside a row's modal: whether the posted list names, outermost first,
+     * one row for every table on the path, each found through its own table's query with the rows
+     * further out lent and its opener visible and enabled (its authorization among them) for it.
+     * Each row is lent to what its modal draws on the way in.
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private function outerRowsAnswer(array $ancestors, mixed $posted): bool
+    {
+        $path = self::outerRowPath($ancestors);
+
+        // Ignored where no row's modal holds the call: the reader's own query string rides every call.
+        if ($path === []) {
+            return true;
+        }
+
+        $keys = is_string($posted) ? json_decode($posted, true) : null;
+
+        if (! is_array($keys) || ! array_is_list($keys) || count($keys) !== count($path) || $this->requestInstance === null) {
+            return false;
+        }
+
+        foreach ($path as $position => [$table, $segment]) {
+            $key = $keys[$position];
+            $record = is_string($key) && $key !== '' ? $table->findRecord($key, $this->requestInstance) : null;
+
+            if ($record === null) {
+                return false;
+            }
+
+            foreach (self::rowLevel($segment) as $opener) {
+                if (! $opener->isVisibleForRecord($record) || ($opener instanceof Action && $opener->isDisabledForRecord($record))) {
+                    return false;
+                }
+            }
+
+            self::lendAlong($segment, $record);
+        }
 
         return true;
     }

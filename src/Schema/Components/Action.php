@@ -168,6 +168,8 @@ class Action extends Component
      */
     private bool $tableInRowModal = false;
 
+    private ?string $routedCall = null;
+
     /** Set by the page as it answers this action's own round trip, its record resolved. */
     private bool $answering = false;
 
@@ -389,6 +391,7 @@ class Action extends Component
     {
         // The call route is a POST; a preset's DELETE or PUT names its own route's verb.
         $this->forgetProp('method');
+        $this->routedCall = $url;
 
         return $this->prop('action', $url);
     }
@@ -405,13 +408,13 @@ class Action extends Component
 
     /**
      * Whether the page can route this action's call: not a repeater item's action, which the form
-     * answers, nor one in a table drawn inside a row's modal, whose outer row the url cannot name.
+     * answers.
      *
      * @internal
      */
     public function callIsRoutable(): bool
     {
-        return $this->placeholderScope !== PlaceholderScope::Item && ! $this->tableInRowModal;
+        return $this->placeholderScope !== PlaceholderScope::Item;
     }
 
     /** @internal */
@@ -1950,7 +1953,10 @@ class Action extends Component
             return;
         }
 
-        foreach ([$props['url'] ?? null, $props['action'] ?? null, $chrome['prefill'] ?? null] as $value) {
+        // The page's own call url, whose placeholders the page put there.
+        $action = ($props['action'] ?? null) === $this->routedCall ? null : $props['action'] ?? null;
+
+        foreach ([$props['url'] ?? null, $action, $chrome['prefill'] ?? null] as $value) {
             if (is_string($value)) {
                 $this->placeholderScope->assert($value);
             }
@@ -2071,7 +2077,7 @@ class Action extends Component
     protected function resolveProps(): array
     {
         if ($this->callback !== null && ! $this->callbackIsDefault && ! $this->hasProp('action')) {
-            throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, and nothing routed it there. Oriel routes it on a page registered with Page::route() or a resource\'s routes(), drawn in the page\'s content or a declared region, outside a repeater item and a table inside a row\'s modal. Draw it there, or post to a route of your own with action(\'/url\').', $this->reactiveScopeLabel()));
+            throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, and nothing routed it there. Oriel routes it on a page registered with Page::route() or a resource\'s routes(), drawn in the page\'s content or a declared region, outside a repeater item. Draw it there, or post to a route of your own with action(\'/url\').', $this->reactiveScopeLabel()));
         }
 
         $props = parent::resolveProps();
