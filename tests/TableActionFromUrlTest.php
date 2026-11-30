@@ -71,6 +71,7 @@ class TafDepartmentResource extends Resource
                 ->hidden(static fn (array $arguments): bool => $arguments['qty'] === '9')
                 ->schema([TextInput::make('note')]),
             Action::make('Rename')->key('rename')->action('/rename')->schema([TextInput::make('name')])->disabled(fn (TafDepartment $record): bool => $record->name === 'Sales'),
+            ViewAction::make('Peek')->key('peek')->arguments(['tab' => 'main'])->modalHeading(static fn (array $arguments): string => 'Peek '.$arguments['tab'])->schema([TextEntry::make('name')]),
         ]);
     }
 
@@ -215,3 +216,20 @@ it('draws the linked modal with the link\'s arguments in its heading, descriptio
         // The action's visibility is asked with the link's arguments too, as v5 mounts it before it asks.
         ->and(tafTableProps($this, '?tableAction=ship&tableActionRecord=1&tableActionArguments[qty]=9'))->not->toHaveKey('mountedRecordAction');
 });
+
+// v5 mounts the linked action with the link's arguments (InteractsWithActions.php:622-623), so a mount pass reads them as the opening did.
+it('hands the link\'s arguments to the linked action\'s mount pass, and to no other row\'s', function (string $query, string $heading): void {
+    $answer = $this->post('/taf-departments/'.Page::REACTIVE_SEGMENT.$query, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'peek', Page::REACTIVE_RECORD_KEY => '1', Page::REACTIVE_MOUNTING_KEY => true]], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect($answer['props']['modal']['heading'] ?? null)->toBe($heading);
+})->with([
+    'linked' => ['?tableAction=peek&tableActionRecord=1&tableActionArguments[tab]=notes', 'Peek notes'],
+    'not linked' => ['', 'Peek main'],
+    'another record linked' => ['?tableAction=peek&tableActionRecord=2&tableActionArguments[tab]=notes', 'Peek main'],
+    'another action linked' => ['?tableAction=view&tableActionRecord=1&tableActionArguments[tab]=notes', 'Peek main'],
+]);

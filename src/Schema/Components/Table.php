@@ -2560,11 +2560,9 @@ final class Table extends Component implements DefersLoading
 
         // v5 mounts with the link's arguments as given, merged over the declared ones (ADR-0168
         // amendment 3); sealed to the action's request, so the reader cannot change them after.
-        $arguments = $request->query('tableActionArguments');
+        $arguments = self::linkArguments($request);
 
-        // Arguments are a map of names to values the wire can carry; a link sending anything else
-        // (a list, a scalar, bytes that are not UTF-8) opens nothing.
-        if ($arguments !== null && (! is_array($arguments) || array_any(array_keys($arguments), static fn (int|string $name): bool => is_int($name)) || json_encode($arguments) === false)) {
+        if ($arguments === false) {
             return null;
         }
 
@@ -2591,6 +2589,46 @@ final class Table extends Component implements DefersLoading
         } finally {
             $action->arguments($declared);
         }
+    }
+
+    /**
+     * The address's `tableActionArguments`: null when it names none, false when they are not a map
+     * of names to values the wire can carry (a list, a scalar, bytes that are not UTF-8).
+     *
+     * @return array<string, mixed>|false|null
+     */
+    private static function linkArguments(Request $request): array|false|null
+    {
+        $arguments = $request->query('tableActionArguments');
+
+        if ($arguments !== null && (! is_array($arguments) || array_any(array_keys($arguments), static fn (int|string $name): bool => is_int($name)) || json_encode($arguments) === false)) {
+            return false;
+        }
+
+        /** @var array<string, mixed>|null $arguments */
+        return $arguments;
+    }
+
+    /**
+     * The link's arguments when the address opened this row action for this record, for its mount
+     * pass to read as the opening did (v5 mounts the action with them, `InteractsWithActions.php:
+     * 622-623`); none otherwise.
+     *
+     * @internal
+     *
+     * @return array<string, mixed>
+     */
+    public function linkedArgumentsFor(Action $action, Model $record, Request $request): array
+    {
+        $arguments = self::linkArguments($request);
+
+        $key = $action->keyValue();
+
+        if (! is_array($arguments) || $key === null || $this->getQueryStringIdentifier() !== null || $request->query('tableAction') !== $key || $request->query('tableActionRecord') !== $this->resolveRowKey($record) || $this->findRecordAction($key) !== $action) {
+            return [];
+        }
+
+        return $arguments;
     }
 
     /**

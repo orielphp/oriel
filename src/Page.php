@@ -1544,6 +1544,13 @@ abstract class Page implements HasMiddleware
 
         self::inheritRecord($action, $ancestors, $row);
 
+        // The link that opened it hands its arguments to its mount pass too, as v5 merges them before anything is asked.
+        $table = array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Table);
+
+        if ($row !== null && $table instanceof Table && $this->requestInstance !== null && ($linked = $table->linkedArgumentsFor($action, $row, $this->requestInstance)) !== []) {
+            $action->mergeArguments($linked);
+        }
+
         $action->answering();
 
         // Asked once its record is bound: a nested action's visible() reads the record its
