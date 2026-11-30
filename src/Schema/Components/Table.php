@@ -1098,6 +1098,26 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
+     * v5's `resolveTableRecord()` for a table whose rows are arrays: the static row under the key,
+     * or the row the records() closure returns under it for the reader's state. Null on a query
+     * table, or for a key no row carries.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findArrayRecord(string $key, Request $request): ?array
+    {
+        $items = match (true) {
+            $this->records !== null => $this->records,
+            $this->dataSource !== null => $this->dataSourceItems($this->resolveDataSource($request)['result']),
+            default => [],
+        };
+
+        $row = $this->keyedDataSourceRows($items)[$key] ?? null;
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
      * The actions a click on a column's value fires, which the page's walk does not reach.
      *
      * @internal

@@ -1068,19 +1068,22 @@ abstract class Page implements HasMiddleware
         $row = null;
 
         if ($action->callNamesRecord()) {
-            $row = $this->rowRecord($ancestors, $recordKey);
+            $row = $this->rowRecord($ancestors, $recordKey) ?? $this->arrayRow($ancestors, $recordKey);
 
             abort_if($row === null, 404);
         } else {
             abort_if($recordKey !== null, 404);
         }
 
-        self::lendAlong(self::afterNearestTable($ancestors), $row);
+        // A records() table's row is its array, handed to the closures as `$record`, as v5's custom data table does.
+        $model = $row instanceof Model ? $row : null;
+
+        self::lendAlong(self::afterNearestTable($ancestors), $model);
 
         abort_unless(self::visibleAlongChain($action, $chain, $row), 404);
         abort_if(self::openerDisabled($ancestors, $row), 404);
 
-        self::inheritRecord($action, $ancestors, $row);
+        self::inheritRecord($action, $ancestors, $model);
 
         abort_if(($inForm ? $action->isHiddenWithoutState() : ! $action->isVisible()) || $action->isDisabled() || ($row !== null && $action->isDisabledForRecord($row)), 404);
 
@@ -1113,6 +1116,10 @@ abstract class Page implements HasMiddleware
         ];
 
         $record = $action->getRecord();
+
+        if (is_array($row)) {
+            $named['record'] = $row;
+        }
 
         if ($action instanceof BulkAction || $action->accessesSelectedRecords()) {
             $table = array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Table);
@@ -1682,8 +1689,9 @@ abstract class Page implements HasMiddleware
      * outer row.
      *
      * @param  list<Component>  $ancestors
+     * @param  Model|array<string, mixed>|null  $row
      */
-    private static function visibleAlongChain(Action $action, array $ancestors, ?Model $row): bool
+    private static function visibleAlongChain(Action $action, array $ancestors, Model|array|null $row): bool
     {
         if (! array_all($ancestors, static fn (Component $component): bool => $component->isVisible())) {
             return false;
@@ -1698,8 +1706,9 @@ abstract class Page implements HasMiddleware
      * nothing its modal draws can be mounted or called. A row action is asked for its row.
      *
      * @param  list<Component>  $ancestors
+     * @param  Model|array<string, mixed>|null  $row
      */
-    private static function openerDisabled(array $ancestors, ?Model $row): bool
+    private static function openerDisabled(array $ancestors, Model|array|null $row): bool
     {
         $rowLevel = $row === null ? [] : self::rowLevel(self::afterNearestTable($ancestors));
 
@@ -2066,6 +2075,22 @@ abstract class Page implements HasMiddleware
     private static function holdsAction(array $ancestors): bool
     {
         return array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Action);
+    }
+
+    /**
+     * The array row a records() table draws under the key, for the call route.
+     *
+     * @param  list<Component>  $ancestors
+     * @return array<string, mixed>|null
+     */
+    private function arrayRow(array $ancestors, mixed $key): ?array
+    {
+        if (! is_string($key) || $key === '' || $this->requestInstance === null) {
+            return null;
+        }
+
+        return array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Table)
+            ?->findArrayRecord($key, $this->requestInstance);
     }
 
     /**
