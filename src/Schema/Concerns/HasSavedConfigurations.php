@@ -27,8 +27,6 @@ use Oriel\Oriel\Schema\Configurations\BaseSavedConfiguration;
  */
 trait HasSavedConfigurations
 {
-    use EvaluatesClosures;
-
     /** @var list<string> */
     private const CONFIGURATION_METHODS = ['post', 'put', 'patch'];
 
@@ -38,6 +36,13 @@ trait HasSavedConfigurations
     private ?Closure $authorizeSavedConfigurationsCallback = null;
 
     private bool $savedConfigurationAuthorizationWaived = false;
+
+    /**
+     * The host's own, so a closure here gets the bag the host's other closures get.
+     *
+     * @param  array<string, mixed>  $named
+     */
+    abstract protected function evaluate(mixed $value, array $named = []): mixed;
 
     /**
      * Registers the configurations the application loaded from its own storage. A duplicate key

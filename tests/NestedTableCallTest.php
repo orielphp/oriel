@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
@@ -53,7 +54,7 @@ function ntcInner(string $prefix, int $level, array $deeper = []): Table
         ->columns([TextColumn::make('name')])
         ->recordActions([ntcAction($prefix.'row'), ...$deeper])
         ->headerActions([ntcAction($prefix.'head')])
-        ->toolbarActions([BulkAction::make(ucfirst($prefix).'bulk')->key($prefix.'bulk')->action(static function (iterable $records) use ($prefix): void {
+        ->toolbarActions([ntcAction($prefix.'tool'), BulkAction::make(ucfirst($prefix).'bulk')->key($prefix.'bulk')->action(static function (iterable $records) use ($prefix): void {
             foreach ($records as $record) {
                 NtcLog::$log[] = $prefix.'bulk:'.$record->getAttribute('name');
             }
@@ -70,6 +71,7 @@ class NtcNestedPage extends Page
                 ->schema([TextInput::make('note')])
                 ->action(static fn (): null => null)
                 ->hidden(fn (NtcThing $record): bool => $record->getAttribute('name') === 'hidden')
+                ->disabled(fn (NtcThing $record): bool => $record->getAttribute('name') === 'disabled')
                 ->authorize(fn (NtcThing $record): bool => $record->getAttribute('name') !== 'refused')
                 ->modalContent([
                     // Asked of the outer row it is lent, on the way to the inner table.
@@ -88,6 +90,7 @@ beforeEach(function (): void {
         $table->id();
         $table->string('name');
         $table->unsignedTinyInteger('level');
+        $table->unsignedInteger('parent_id')->nullable();
         $table->softDeletes();
     });
 
@@ -100,10 +103,12 @@ beforeEach(function (): void {
         ['id' => 6, 'name' => 'trashed', 'level' => 0],
         ['id' => 8, 'name' => 'refused', 'level' => 0],
         ['id' => 11, 'name' => 'sectionless', 'level' => 0],
+        ['id' => 10, 'name' => 'disabled', 'level' => 0],
     ]);
     NtcThing::query()->whereKey([4, 6])->delete();
 
     Page::route('ntc', NtcNestedPage::class);
+    Page::route('ntco', NtcOwnedPage::class);
 });
 
 afterEach(fn () => Schema::dropIfExists('ntc_things'));
@@ -122,6 +127,7 @@ it('answers 404 to every action of a table inside a row modal called without its
 })->with([
     'inner row' => ['onerow/3', []],
     'inner header' => ['onehead', []],
+    'inner toolbar' => ['onetool', []],
     'inner bulk' => ['onebulk?bulk=1', ['mode' => 'explicit', 'records' => ['3']]],
     'deeper opener' => ['deeper/3', []],
     'depth two row' => ['tworow/5', []],
@@ -136,6 +142,7 @@ it('runs every action of a table inside a row modal for the outer rows its opene
 })->with([
     'inner row' => ['onerow/3', ['1'], [], 'onerow:a1'],
     'inner header' => ['onehead', ['1'], [], 'onehead'],
+    'inner toolbar' => ['onetool', ['1'], [], 'onetool'],
     'inner bulk' => ['onebulk?bulk=1', ['1'], ['mode' => 'explicit', 'records' => ['3']], 'onebulk:a1'],
     'depth two row' => ['tworow/5', ['1', '3'], [], 'tworow:a1x'],
     'depth two header' => ['twohead', ['1', '3'], [], 'twohead'],
@@ -150,6 +157,9 @@ it('answers 404 for an outer row its opener is hidden, refused or trashed for, a
     'opener hidden for the outer row, row' => ['onerow/3', ['2'], []],
     'opener hidden for the outer row, bulk' => ['onebulk?bulk=1', ['2'], ['mode' => 'explicit', 'records' => ['3']]],
     'opener refused for the outer row' => ['onehead', ['8'], []],
+    'opener disabled for the outer row' => ['onehead', ['10'], []],
+    'opener disabled for the outer row, toolbar' => ['onetool', ['10'], []],
+    'depth two, chain swapped' => ['tworow/5', ['3', '1'], []],
     'section around the inner table hidden for the outer row' => ['onehead', ['11'], []],
     'trashed outer row' => ['onehead', ['6'], []],
     'trashed inner row' => ['onerow/4', ['1'], []],
@@ -183,4 +193,40 @@ it('points every action of a table inside a row modal at the call route with its
         ->and($json)->toContain('"'.$call.'/twohead?'.$outer.'"')
         // The outer row action's own url names no outer row.
         ->and(json_encode($this->get('/ntc', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->json(), JSON_UNESCAPED_SLASHES))->toContain('"'.$call.'/open/{key}"');
+});
+
+/** An inner table scoped to its owner, the outer row it is lent: another owner's rows are out of its query. */
+class NtcOwnedPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('outer')->query(NtcThing::query()->where('level', 0))->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Open')->key('open')->modalContent([
+                Table::make('owned')
+                    ->query(NtcThing::query()->where('level', 1))
+                    ->modifyQueryUsing(static fn (Builder $query, ?NtcThing $record = null): Builder => $query->where('parent_id', $record?->getKey()))
+                    ->columns([TextColumn::make('name')])
+                    ->recordActions([ntcAction('ownedrow')])
+                    ->toolbarActions([BulkAction::make('Ownedbulk')->key('ownedbulk')->action(static function (iterable $records): void {
+                        foreach ($records as $record) {
+                            NtcLog::$log[] = 'ownedbulk:'.$record->getAttribute('name');
+                        }
+                    })]),
+            ]),
+        ])];
+    }
+}
+
+it('finds an inner row through its owner\'s query, so another owner\'s rows answer 404 and a selection runs only the owner\'s', function (): void {
+    NtcThing::query()->whereKey(3)->update(['parent_id' => 1]);
+    NtcThing::insert([['id' => 9, 'name' => 'b', 'level' => 0, 'parent_id' => null], ['id' => 7, 'name' => 'b1', 'level' => 1, 'parent_id' => 9]]);
+    $call = '/ntco/'.Page::CALL_SEGMENT.'/';
+    $outer = static fn (string $key): string => Page::CALL_OUTER.'='.rawurlencode((string) json_encode([$key]));
+
+    expect($this->post($call.'ownedrow/7?'.$outer('1'))->status())->toBe(404)
+        ->and(NtcLog::$log)->toBe([])
+        ->and($this->post($call.'ownedrow/3?'.$outer('1'))->status())->toBe(302)
+        ->and($this->post($call.'ownedbulk?bulk=1&'.$outer('1'), ['mode' => 'explicit', 'records' => ['3', '7']])->status())->toBe(302)
+        ->and($this->post($call.'ownedbulk?bulk=1&'.$outer('9'), ['mode' => 'all'])->status())->toBe(302)
+        ->and(NtcLog::$log)->toBe(['ownedrow:a1', 'ownedbulk:a1', 'ownedbulk:b1']);
 });
