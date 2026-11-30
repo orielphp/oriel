@@ -34,10 +34,12 @@ use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\ReplicateAction;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /*
  * ADR-0170: an action's code as a closure, run by Oriel on the page's own call route. The action is
@@ -1055,4 +1057,41 @@ it('says how many a bulk preset could not process, as v5\'s partial failure titl
 it('keeps a preset an author pointed at a route of their own on that route', function (): void {
     expect(DeleteAction::make()->action('/projects/{key}')->hasCallback())->toBeFalse()
         ->and(DeleteAction::make()->toNode()['props'])->not->toHaveKey('action');
+});
+
+class AclPlacesPage extends Page
+{
+    protected function content(): array
+    {
+        $log = static fn (string $entry): Closure => static function () use ($entry): void {
+            AclLog::$log[] = $entry;
+        };
+
+        return [
+            Table::make('places')->query(AclProject::query())->columns([TextColumn::make('name')])
+                ->headerActions([Action::make('Head')->key('head')->action($log('head'))])
+                ->toolbarActions([Action::make('Tool')->key('tool')->action($log('tool'))]),
+            Table::make('empty')->queryStringIdentifier('empty')->query(AclProject::query()->whereRaw('1 = 0'))->columns([TextColumn::make('name')])
+                ->emptyStateActions([Action::make('Start')->key('start')->action($log('start'))]),
+            Infolist::make()->record(AclProject::query()->find(4))->schema([
+                Section::make('About')->headerActions([Action::make('Note')->key('note')->action(static function (AclProject $record): void {
+                    AclLog::$log[] = ['note', $record->getKey()];
+                })])->schema([TextEntry::make('name')]),
+            ]),
+        ];
+    }
+}
+
+// The places ADR-0170 reached by the page's walk without a test of their own.
+it('runs a table header, toolbar and empty state action and an infolist\'s action on the call route', function (): void {
+    Page::route('acl-places', AclPlacesPage::class);
+
+    $envelope = $this->get('/acl-places', ACL_INERTIA)->assertOk()->json('props.envelope');
+
+    foreach (['head', 'tool', 'start', 'note'] as $key) {
+        expect(aclFind($envelope, $key)['props']['action'] ?? null)->toBe('/acl-places/'.Page::CALL_SEGMENT.'/'.$key);
+        $this->post('/acl-places/'.Page::CALL_SEGMENT.'/'.$key)->assertRedirect();
+    }
+
+    expect(AclLog::$log)->toBe(['head', 'tool', 'start', ['note', 4]]);
 });

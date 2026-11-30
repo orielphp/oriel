@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -80,6 +81,9 @@ final class Infolist extends Component
 
         foreach ($this->subtreeComponents() as $component) {
             if ($component instanceof Entry) {
+                $component->record($this->record);
+            } elseif ($component instanceof Action && $this->record instanceof Model && $component->getRecord() === null) {
+                // v5's schema component action reads its schema's record, so its call holds it too.
                 $component->record($this->record);
             }
         }
