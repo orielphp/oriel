@@ -64,6 +64,12 @@ class TafDepartmentResource extends Resource
             Action::make('Grade')->key('grade')->requiresConfirmation()->action(static function (TafDepartment $record, array $arguments): void {
                 $record->update(Validator::make($arguments, ['grade' => ['required', 'in:A,B,C']])->validate());
             }),
+            Action::make('Ship')->key('ship')->action('/ship')->arguments(['qty' => '1'])
+                ->modalHeading(static fn (array $arguments): string => 'Ship '.$arguments['qty'])
+                ->modalDescription(static fn (TafDepartment $record, array $arguments): string => $record->name.' x'.$arguments['qty'])
+                ->fillForm(static fn (array $arguments): array => ['note' => 'qty '.$arguments['qty']])
+                ->hidden(static fn (array $arguments): bool => $arguments['qty'] === '9')
+                ->schema([TextInput::make('note')]),
             Action::make('Rename')->key('rename')->action('/rename')->schema([TextInput::make('name')])->disabled(fn (TafDepartment $record): bool => $record->name === 'Sales'),
         ]);
     }
@@ -187,4 +193,25 @@ it('links a global search result of a resource without record pages to the list 
     TafDepartmentPolicy::$update = false;
 
     expect(TafDepartmentResource::getGlobalSearchResultUrl(TafDepartment::find(1)))->toBeNull();
+});
+
+// The modal's own closures read the merged arguments where a link opens it (ADR-0168 amendment 3, as v5 mounts with them).
+it('draws the linked modal with the link\'s arguments in its heading, description, fill and visibility closures', function (): void {
+    $mounted = tafTableProps($this, '?tableAction=ship&tableActionRecord=1&tableActionArguments[qty]=5')['mountedRecordAction'];
+    $node = $mounted['node'];
+
+    expect($node['key'])->toBe('ship')
+        ->and($node['props']['modal']['heading'])->toBe('Ship 5')
+        ->and($node['props']['modal']['description'])->toBe('Sales x5')
+        ->and(json_encode($node))->toContain('qty 5')
+        ->and($node['props']['arguments'])->toBe($mounted['arguments']);
+
+    $list = tafTableProps($this, '?tableAction=ship&tableActionRecord=1&tableActionArguments[qty]=5');
+    $row = array_values(array_filter($list['recordActions'], static fn (array $action): bool => ($action['key'] ?? null) === 'ship'))[0];
+
+    // Every other row keeps the declared arguments, and a link without arguments sends no node.
+    expect($row['props']['modal']['heading'])->toBe('Ship 1')
+        ->and(tafTableProps($this, '?tableAction=ship&tableActionRecord=1')['mountedRecordAction'])->not->toHaveKey('node')
+        // The action's visibility is asked with the link's arguments too, as v5 mounts it before it asks.
+        ->and(tafTableProps($this, '?tableAction=ship&tableActionRecord=1&tableActionArguments[qty]=9'))->not->toHaveKey('mountedRecordAction');
 });

@@ -2554,11 +2554,7 @@ final class Table extends Component implements DefersLoading
         $action = $this->findRecordAction($key);
         $record = $action === null ? null : $this->findRecord($recordKey, $request);
 
-        if ($action === null || $record === null || ! $action->isVisible() || ! $action->isVisibleForRecord($record) || ! $action->groupsAllow($record) || $action->isDisabledForRecord($record)) {
-            return null;
-        }
-
-        if ($action->componentChildren() === [] && $action->slotComponents() === [] && ! $action->isConfirmationRequired()) {
+        if ($action === null || $record === null) {
             return null;
         }
 
@@ -2572,9 +2568,46 @@ final class Table extends Component implements DefersLoading
             return null;
         }
 
-        $sealed = is_array($arguments) && $arguments !== [] ? $action->sealArguments([...$action->getArguments(), ...$arguments]) : null;
+        $linked = is_array($arguments) && $arguments !== [];
+        $declared = $action->hasArguments() ? $action->getArguments() : null;
 
-        return ['action' => $key, 'row' => $this->serializeModelRow($record), ...($sealed === null ? [] : ['arguments' => $sealed])];
+        // v5 merges them before it asks anything of the mounted action, so its own closures read them.
+        if ($linked) {
+            $action->mergeArguments($arguments);
+        }
+
+        try {
+            if (! $action->isVisible() || ! $action->isVisibleForRecord($record) || ! $action->groupsAllow($record) || $action->isDisabledForRecord($record)) {
+                return null;
+            }
+
+            if ($action->componentChildren() === [] && $action->slotComponents() === [] && ! $action->isConfirmationRequired()) {
+                return null;
+            }
+
+            $sealed = $linked ? $action->sealArguments($action->getArguments()) : null;
+
+            return ['action' => $key, 'row' => $this->serializeModelRow($record), ...($sealed === null ? [] : ['arguments' => $sealed, 'node' => $this->mountedActionNode($action, $record)])];
+        } finally {
+            $action->arguments($declared);
+        }
+    }
+
+    /**
+     * The linked action drawn for its record with the link's arguments, so its heading, description
+     * and fill read them as v5's mounted action does; every other row keeps the table's node.
+     *
+     * @return array<string, mixed>
+     */
+    private function mountedActionNode(Action $action, Model $record): array
+    {
+        $action->record($record);
+
+        try {
+            return $action->toNode();
+        } finally {
+            $action->record(null);
+        }
     }
 
     /**
