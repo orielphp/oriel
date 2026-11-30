@@ -68,7 +68,7 @@ Route::middleware('web')->group(function () {
 
 The page asks the related model's `viewAny` policy and answers 403 when it refuses. Its breadcrumbs are the resource, the record and the relationship's title. `PostResource::getUrl('comments', ['record' => $post])` links to it.
 
-The page can also be written as v5's own: declare `$relationship`, `table()`, `form()` and `infolist()` on the page and name no manager. Its table is the record's relation, so a row action finds only the record's children (another record's child is a 404). Its actions run on the page's call route: `CreateAction` saves through the relation, `CreateAction` and `EditAction` draw `form()` when they declare no schema of their own, `ViewAction` draws `infolist()`, and `DeleteAction` and `DeleteBulkAction` delete. No manager routes are registered.
+The page can also be written as v5's own: declare `$relationship`, `table()`, `form()` and `infolist()` on the page and name no manager. Its table is the record's relation, so a row action finds only the record's children (another record's child is a 404). Its actions run on the page's call route: `CreateAction` saves through the relation, `CreateAction` and `EditAction` draw `form()` when they declare no schema of their own, `ViewAction` draws `infolist()`, and `DeleteAction` and `DeleteBulkAction` delete. No manager routes are registered; a searchable relationship select in `form()` searches on the page's own options route.
 
 ```php
 use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;

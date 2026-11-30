@@ -175,9 +175,9 @@ abstract class Page implements HasMiddleware
      * Route parameter names no page URI is likely to hold: the page's own parameters sit beside
      * them.
      */
-    private const string OPTIONS_FIELD = 'orielField';
+    public const string OPTIONS_FIELD = 'orielField';
 
-    private const string OPTIONS_REGION = 'orielRegion';
+    public const string OPTIONS_REGION = 'orielRegion';
 
     /**
      * The reserved prop a modal's re-evaluation is answered under: the one action the payload

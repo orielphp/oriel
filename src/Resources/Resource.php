@@ -920,6 +920,8 @@ abstract class Resource
                     Route::get("/{record}/{$segment}", $page)->name("{$slug}.{$name}")->defaults('resource', $resource);
                     Route::post("/{record}/{$segment}/".Page::REACTIVE_SEGMENT, $page)->defaults('resource', $resource);
                     Page::callRoute("/{record}/{$segment}", $page)->defaults('resource', $resource);
+                    // v5's own form of the page owns its form, so it answers that form's async selects itself.
+                    Route::get("/{record}/{$segment}/".Page::OPTIONS_SEGMENT.'/{'.Page::OPTIONS_FIELD.'}/{'.Page::OPTIONS_REGION.'?}', [$page, 'searchOptions'])->defaults('resource', $resource);
                 }
             }
 
