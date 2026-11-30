@@ -3,7 +3,7 @@ title: "Prebuilt actions"
 description: "Ready made actions for deleting, restoring, force deleting and replicating records, and their bulk counterparts, with the label, color, method and confirmation already set."
 ---
 
-A prebuilt action is an ordinary action with its label, color, request method and confirmation already chosen. You supply the route it posts to, and the route does the work. The soft delete presets also hide themselves on rows where they make no sense, so a table offers exactly one of delete, restore and force delete per record.
+A prebuilt action is an ordinary action with its label, color, request method and confirmation already chosen. As in Filament v5, the delete, force delete and restore actions and their bulk twins also carry their own work: on a page registered with `Page::route()` or a resource's pages, `DeleteAction::make()` with nothing else deletes the row on the page's call route and says "Deleted", and `DeleteBulkAction::make()` deletes each selected record, saying "Deleted", or "Deleted 1 of 2" when some could not be (see [Running an action's code](/actions/closures)). `using()` replaces that work. `action('/url')` points one at a route of yours instead, and the route does the work. The soft delete presets also hide themselves on rows where they make no sense, so a table offers exactly one of delete, restore and force delete per record.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -292,7 +292,7 @@ A deleted record also 404s when a route resolves it, which is what Restore and F
 
 A prebuilt action draws a button and nothing more, so hiding or showing one does not protect the route behind it. Authorize in the route.
 
-A resource registers the endpoints these actions point at, and they ask the model's policy before writing: `delete` for `DELETE /{slug}/{record}`, `restore` for `PUT /{slug}/{record}/restore` and `forceDelete` for `DELETE /{slug}/{record}/force`. A model with no policy allows the request. On a resource page, an `EditAction` or `ReplicateAction` running its own closure asks `update` or `replicate` before it writes, as in Filament; the button is still drawn for a reader the policy refuses, so give it a `visible()` closure that asks the same ability. Routes you write yourself, including every bulk route, are not checked, so call your policy there. For a bulk route, check the ability on each record in the selection.
+A resource registers the endpoints these actions point at, and they ask the model's policy before writing: `delete` for `DELETE /{slug}/{record}`, `restore` for `PUT /{slug}/{record}/restore` and `forceDelete` for `DELETE /{slug}/{record}/force`. A model with no policy allows the request. On a resource page, every prebuilt action asks its ability before it is drawn and again before it writes, as in Filament (`update` for `EditAction`, `delete`, `replicate`, `forceDelete`, `restore`, and `deleteAny`, `forceDeleteAny`, `restoreAny` for the bulk twins), and is hidden, row by row, for a reader the policy refuses. Routes you write yourself, including every bulk route, are not checked, so call your policy there. For a bulk route, check the ability on each record in the selection.
 
 <Warning>
 Oriel never runs your policies over a selection. Filter the records a user may not act on out of the selection before you process it, and count them as failures in the report.

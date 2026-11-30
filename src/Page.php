@@ -978,7 +978,9 @@ abstract class Page implements HasMiddleware
 
             abort_unless($table instanceof Table, 404);
 
-            $named['records'] = $table->selectedRecords($request)->filter($action->authorizesIndividualRecord(...));
+            $selected = $table->selectedRecords($request);
+            $action->countSelectedRecords($selected->count());
+            $named['records'] = $selected->filter($action->authorizesIndividualRecord(...));
         }
 
         $validate = null;

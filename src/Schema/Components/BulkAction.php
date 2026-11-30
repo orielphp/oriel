@@ -5,12 +5,56 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Throwable;
 
 /** Posts the selected row keys to action() in the request body; url() is refused. */
 class BulkAction extends Action
 {
+    /**
+     * A bulk preset's own work, as v5's delete, force delete and restore bulk actions do it: each
+     * selected record written in turn through `process()`, a record the write refuses or throws on
+     * reported as a failure (the first exception reported), and v5's titles: the success one, else
+     * ":count of :total" when part succeeded, else the failure one.
+     *
+     * @param  Closure(Model): mixed  $write
+     */
+    protected function eachSelectedRecord(Closure $write, string $title, string $partialTitle, string $noneTitle): static
+    {
+        return $this->successNotificationTitle(self::chrome($title))
+            ->failureNotificationTitle(static fn (int $successCount, int $totalCount): string => $successCount > 0
+                ? self::chrome($partialTitle, ['count' => (string) $successCount, 'total' => (string) $totalCount])
+                : self::chrome($noneTitle))
+            ->defaultAction(static function (BulkAction $action, Collection $records) use ($write): void {
+                $action->process(static function (BulkAction $action, Collection $records) use ($write): void {
+                    $reported = false;
+
+                    foreach ($records as $record) {
+                        // A records() table's row is no model these presets can write.
+                        if (! $record instanceof Model) {
+                            $action->reportBulkProcessingFailure();
+
+                            continue;
+                        }
+
+                        try {
+                            $write($record) || $action->reportBulkProcessingFailure();
+                        } catch (Throwable $exception) {
+                            $action->reportBulkProcessingFailure();
+
+                            if (! $reported) {
+                                report($exception);
+                                $reported = true;
+                            }
+                        }
+                    }
+                }, ['action' => $action, 'records' => $records]);
+            });
+    }
+
     /** Rejected rather than left to render a link that silently ignores the selection. */
     #[\Override]
     public function url(string|Closure $url): static

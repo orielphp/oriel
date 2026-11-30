@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Schema\Support\SoftDeleteState;
 
 /**
@@ -29,6 +30,7 @@ class ForceDeleteAction extends Action
             ->requiresConfirmation()
             ->modalHeading(self::recordConfirmationHeading('actions.force_delete_title', 'actions.force_delete'))
             ->modalSubmitActionLabel(self::chrome('actions.delete'))
+            ->recordWrite(static fn (Model $record): ?bool => $record->forceDelete(), 'actions.deleted')
             ->modalIcon('trash-2')
             ->visible(SoftDeleteState::isTrashed(...));
     }

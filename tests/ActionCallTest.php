@@ -29,6 +29,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -1006,4 +1007,52 @@ it('hands a records() table\'s bulk closure the selected rows, as v5 does', func
         ['mark', [['_key' => 'b', 'name' => 'Bea']]],
         ['flag', [['_key' => 'y', 'name' => 'Yan'], ['_key' => 'x', 'name' => 'Xia']]],
     ]);
+});
+
+class AclPresetsPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Table::make('presets')->query(AclProject::query())->columns([TextColumn::make('name')])
+                ->recordActions([DeleteAction::make()])
+                ->toolbarActions([DeleteBulkAction::make()]),
+        ];
+    }
+}
+
+// v5's presets carry their own closures (`actions/src/DeleteAction.php:52-60`, `DeleteBulkAction.php:81-114`), so they work on any table with a model.
+it('runs DeleteAction and DeleteBulkAction on a plain page\'s table with their own closures and v5\'s notifications', function (): void {
+    Page::route('acl-presets', AclPresetsPage::class);
+
+    $envelope = $this->get('/acl-presets', ACL_INERTIA)->assertOk()->json('props.envelope');
+
+    expect(aclFind($envelope, 'delete')['props']['action'] ?? null)->toBe('/acl-presets/'.Page::CALL_SEGMENT.'/delete/{key}')
+        ->and(aclFind($envelope, 'delete')['props'])->not->toHaveKey('method')
+        ->and(aclFind($envelope, 'deleteBulk')['props']['action'] ?? null)->toBe('/acl-presets/'.Page::CALL_SEGMENT.'/deleteBulk?bulk=1');
+
+    $this->post('/acl-presets/'.Page::CALL_SEGMENT.'/delete/2')->assertRedirect();
+    expect(array_column(Notification::flashed(), 'title'))->toBe(['Deleted']);
+
+    $this->flushSession();
+    $this->post('/acl-presets/'.Page::CALL_SEGMENT.'/deleteBulk?bulk=1', ['records' => ['1', '4']])->assertRedirect();
+    expect(array_column(Notification::flashed(), 'title'))->toBe(['Deleted'])
+        ->and(AclProject::query()->pluck('id')->all())->toBe([3]);
+});
+
+it('says how many a bulk preset could not process, as v5\'s partial failure title does', function (): void {
+    Page::route('acl-presets', AclPresetsPage::class);
+    AclProject::deleting(static fn (AclProject $project): bool => $project->name !== 'Apollo');
+
+    $this->post('/acl-presets/'.Page::CALL_SEGMENT.'/deleteBulk?bulk=1', ['records' => ['1', '4']])->assertRedirect();
+
+    $flashed = Notification::flashed();
+    expect($flashed[0]['title'] ?? null)->toBe('Deleted 1 of 2')
+        ->and($flashed[0]['status'])->toBe('warning')
+        ->and(AclProject::query()->pluck('id')->all())->toBe([1, 2, 3]);
+});
+
+it('keeps a preset an author pointed at a route of their own on that route', function (): void {
+    expect(DeleteAction::make()->action('/projects/{key}')->hasCallback())->toBeFalse()
+        ->and(DeleteAction::make()->toNode()['props'])->not->toHaveKey('action');
 });

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Illuminate\Database\Eloquent\Model;
+
 /**
  * No per-record visibility: a bulk action is drawn once per table. The endpoint is the author's;
  * BulkProcessingReport turns per-record outcomes into the notification.
@@ -26,6 +28,7 @@ class ForceDeleteBulkAction extends BulkAction
             ->color('danger')
             ->requiresConfirmation()
             ->modalSubmitActionLabel(self::chrome('actions.delete'))
+            ->eachSelectedRecord(static fn (Model $record): ?bool => $record->forceDelete(), 'actions.deleted', 'actions.deleted_partial', 'actions.deleted_none')
             ->modalIcon('trash-2');
     }
 }

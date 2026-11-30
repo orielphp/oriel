@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Illuminate\Database\Eloquent\Model;
+
 /**
  * No per-record visibility: a bulk action is drawn once per table. The endpoint is the author's;
  * BulkProcessingReport turns per-record outcomes into the notification.
@@ -26,6 +28,7 @@ class RestoreBulkAction extends BulkAction
             ->color('gray')
             ->requiresConfirmation()
             ->modalSubmitActionLabel(self::chrome('actions.restore'))
+            ->eachSelectedRecord(static fn (Model $record): bool => method_exists($record, 'restore') && (bool) $record->restore(), 'actions.restored', 'actions.restored_partial', 'actions.restored_none')
             ->modalIcon('undo-2');
     }
 }

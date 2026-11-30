@@ -33,5 +33,12 @@ return [
     'item_malformed' => 'This request did not name an item of the list it came from.',
     'item_not_addable' => 'This list takes no new items, so this action cannot add one.',
     'item_not_deletable' => 'This list keeps its items, so this action cannot remove one.',
+    // The presets' own notifications when Oriel runs them (ADR-0170), v5's words.
+    'deleted' => 'Deleted',
+    'deleted_partial' => 'Deleted :count of :total',
+    'deleted_none' => 'Failed to delete',
+    'restored' => 'Restored',
+    'restored_partial' => 'Restored :count of :total',
+    'restored_none' => 'Failed to restore',
     'arguments_refused' => 'This request carried arguments the page did not issue for this action.',
 ];

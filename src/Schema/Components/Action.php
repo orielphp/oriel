@@ -94,6 +94,9 @@ class Action extends Component
     /** v5's action() closure, run by the page's call route (ADR-0170). */
     private ?Closure $callback = null;
 
+    /** A preset's own closure: drawn without a url where no page routes it, as before it had one. */
+    private bool $callbackIsDefault = false;
+
     private ?ActionStatus $status = null;
 
     private bool|string|UnitEnum|Closure|null $authorizeIndividualRecords = null;
@@ -242,6 +245,7 @@ class Action extends Component
         $this->guardExclusive('url');
         $this->writesState = null;
         $this->callback = null;
+        $this->callbackIsDefault = false;
         $this->forgetProp('action');
 
         // v5's action() closure that writes the form around it: run on the click's reactive pass,
@@ -268,6 +272,32 @@ class Action extends Component
         return $type instanceof ReflectionNamedType && $type->getName() === 'string';
     }
 
+    /**
+     * A record preset's own work, as v5's delete, force delete and restore do it: the write through
+     * `process()`, a falsy answer a failure.
+     *
+     * @param  Closure(Model): mixed  $write
+     */
+    protected function recordWrite(Closure $write, string $title): static
+    {
+        return $this->successNotificationTitle(self::chrome($title))
+            ->defaultAction(static function (Action $action, Model $record) use ($write): void {
+                $action->process(static fn (Model $record): mixed => $write($record), ['record' => $record]) ? $action->success() : $action->failure();
+            });
+    }
+
+    /**
+     * A preset's own work, v5's default `action()` closure: the page runs it on its call route,
+     * and where none routes it the preset draws as it did without one. `action()` replaces it.
+     */
+    protected function defaultAction(Closure $callback): static
+    {
+        $this->action($callback);
+        $this->callbackIsDefault = true;
+
+        return $this;
+    }
+
     /** Whether the page runs this action's action() closure on its call route. */
     public function hasCallback(): bool
     {
@@ -281,6 +311,9 @@ class Action extends Component
      */
     public function routeCallTo(string $url): static
     {
+        // The call route is a POST; a preset's DELETE or PUT names its own route's verb.
+        $this->forgetProp('method');
+
         return $this->prop('action', $url);
     }
 
@@ -360,6 +393,41 @@ class Action extends Component
         return $this;
     }
 
+    /**
+     * Counts the selection the call hands `$records`, each counted a success until refused or
+     * reported. Public because the caller is the Page.
+     *
+     * @internal
+     */
+    public function countSelectedRecords(int $count): void
+    {
+        $this->totalSelectedRecordsCount = $count;
+        $this->successfulSelectedRecordsCount = $count;
+    }
+
+    /** v5's: one selected record could not be processed, so the call is a failure. */
+    public function reportBulkProcessingFailure(): void
+    {
+        $this->successfulSelectedRecordsCount--;
+    }
+
+    /**
+     * v5's `getFailureNotificationNamedInjections()` counts, for a title closure.
+     *
+     * @return array<string, mixed>
+     */
+    protected function failureNotificationNamed(): array
+    {
+        $total = $this->totalSelectedRecordsCount ?? 0;
+
+        return [
+            'successCount' => $this->successfulSelectedRecordsCount,
+            'failureCount' => $total - $this->successfulSelectedRecordsCount,
+            'totalCount' => $total,
+            'isAll' => $this->successfulSelectedRecordsCount === 0,
+        ];
+    }
+
     /** v5's: the body line for refusals carrying no message, given `$count` and `$total`. */
     public function missingBulkAuthorizationFailureNotificationMessage(string|Closure|null $message): static
     {
@@ -396,8 +464,9 @@ class Action extends Component
 
         $response = $this->individualRecordAuthorizationResponse($record);
 
-        $this->totalSelectedRecordsCount = ($this->totalSelectedRecordsCount ?? 0) + 1;
-        $this->successfulSelectedRecordsCount += (int) $response->allowed();
+        if ($response->denied()) {
+            $this->successfulSelectedRecordsCount--;
+        }
 
         if ($response->denied()) {
             $message = $response->message();
@@ -1822,7 +1891,7 @@ class Action extends Component
     #[\Override]
     protected function resolveProps(): array
     {
-        if ($this->callback !== null && ! $this->hasProp('action')) {
+        if ($this->callback !== null && ! $this->callbackIsDefault && ! $this->hasProp('action')) {
             throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, and nothing routed it there. Oriel routes it on a page registered with Page::route() or a resource\'s routes(), drawn in the page\'s content or a declared region, outside a form, a repeater item, a column and a table inside a row\'s modal. Draw it there, or post to a route of your own with action(\'/url\').', $this->reactiveScopeLabel()));
         }
 

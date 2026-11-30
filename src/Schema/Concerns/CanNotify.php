@@ -98,13 +98,25 @@ trait CanNotify
             return $this;
         }
 
+        $named = [...$this->failureNotificationNamed(), ...$named];
         $title = $this->evaluate($this->failureNotificationTitle, $named);
         $body = $this->evaluate($this->failureNotificationBody, $named) ?? $this->defaultFailureNotificationBody();
-        $notification = Notification::make()->danger()->persistent()
+        // v5's: a warning when part of the selection succeeded, else danger.
+        $notification = (($named['successCount'] ?? 0) > 0 ? Notification::make()->warning() : Notification::make()->danger())->persistent()
             ->title(is_string($title) ? $title : null)
             ->body(is_string($body) ? $body : null);
 
         return $this->sendNotification($this->failureNotification, $notification, $named);
+    }
+
+    /**
+     * What a failure title or body closure receives beside the call's own values.
+     *
+     * @return array<string, mixed>
+     */
+    protected function failureNotificationNamed(): array
+    {
+        return [];
     }
 
     /** The body a failure notification carries when none is declared. */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Schema\Support\SoftDeleteState;
 
 /**
@@ -31,6 +32,7 @@ class RestoreAction extends Action
             ->requiresConfirmation()
             ->modalHeading(self::recordConfirmationHeading('actions.restore_title', 'actions.restore'))
             ->modalSubmitActionLabel(self::chrome('actions.restore'))
+            ->recordWrite(static fn (Model $record): bool => method_exists($record, 'restore') && (bool) $record->restore(), 'actions.restored')
             ->modalIcon('undo-2')
             // Only a trashed record, asked per row and against a record page's own.
             ->visible(SoftDeleteState::isTrashed(...));
