@@ -163,3 +163,18 @@ it('runs a closure-made affix action on the reactive pass', function (): void {
 it('refuses a closure that returns something other than an action', function (): void {
     expect(fn () => TextInput::make('x')->suffixAction(fn (): string => 'nope')->toNode())->toThrow(InvalidArgumentException::class, 'Return an action, a list of actions, or null');
 });
+
+it('resolves a closure-made affix action again with the state a reactive pass sends', function (): void {
+    Page::route('faa-closures', FaaClosurePage::class);
+
+    $form = $this->post('/faa-closures/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'closures', 'state' => ['unit' => 'lb', 'note' => '', 'lines' => [['qty' => '7']]], 'updated' => 'unit']], [
+        ...FAA_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
+    ])->assertOk()->json('props.'.Page::FORM_SCOPE_PROP);
+
+    $labels = static fn (?array $field): array => array_map(static fn (array $action): string => $action['props']['label'], $field['slots']['suffix-actions'] ?? []);
+
+    expect($labels(faaField($form, 'unit')))->toBe(['Per lb'])
+        ->and($labels(faaField($form, 'lines.0.qty')))->toBe(['Qty 7']);
+});
