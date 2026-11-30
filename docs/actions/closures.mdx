@@ -44,7 +44,7 @@ Before the closure, in Filament v5's order:
 
 ## Authorization
 
-As in Filament v5, `authorize()` takes a Gate ability (the action's record is passed first), a list of them, or a closure answering a bool or an authorization `Response`; `authorizeAny()` passes when one ability does. A refused action is hidden, on a table row by row, and its call answers 403.
+As in Filament v5, `authorize()` takes a Gate ability (the action's record is passed first, else its model class: `model()`, else the class of the table that draws it), a list of them, or a closure answering a bool or an authorization `Response`; `authorizeAny()` passes when one ability does. A refused action is hidden, on a table row by row, and its call answers 403.
 
 ```php
 use Illuminate\Auth\Access\Response;
