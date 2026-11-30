@@ -170,6 +170,7 @@ beforeEach(function (): void {
     Schema::create('mrs_brands', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
+        $table->string('owner')->nullable();
     });
 
     MrsBrand::insert([['id' => 1, 'name' => 'Acme']]);
@@ -220,4 +221,11 @@ it('sends a list\'s CreateAction to the create page where the resource declares 
 
     expect($create['props']['url'] ?? null)->toBe('/mrs-paged/create')
         ->and($create)->not->toHaveKey('children');
+});
+
+it('writes only the form\'s fields on a modal create and edit, refusing a column outside the form', function (): void {
+    $this->post('/mrs-brands/'.Page::CALL_SEGMENT.'/create', ['name' => 'Globex', 'owner' => 'intruder', 'id' => 99])->assertRedirect();
+    $this->post('/mrs-brands/'.Page::CALL_SEGMENT.'/edit/1', ['name' => 'Acme Corp', 'owner' => 'intruder'])->assertRedirect();
+
+    expect(MrsBrand::query()->orderBy('id')->get(['id', 'name', 'owner'])->toArray())->toBe([['id' => 1, 'name' => 'Acme Corp', 'owner' => null], ['id' => 2, 'name' => 'Globex', 'owner' => null]]);
 });
