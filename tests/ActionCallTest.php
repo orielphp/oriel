@@ -1125,6 +1125,32 @@ it('runs a column\'s cell action on its row, refusing a row outside the query or
     expect(AclLog::$log)->toBe([['open-cell', 4]]);
 });
 
+class AclCellPresetPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Table::make('cells')->query(AclProject::query())->columns([
+                TextColumn::make('name')->action(EditAction::make()->schema([TextInput::make('name')])),
+            ]),
+        ];
+    }
+
+    public function getDefaultActionAuthorizationResponse(Action $action): ?AuthResponse
+    {
+        return $action instanceof EditAction ? AuthResponse::deny('No edits') : null;
+    }
+}
+
+// v5 caches a column's action among its table's actions (`tables/src/Table/Concerns/HasActions.php:55-74`), so the page's default authorization reaches it as any table action's.
+it('asks the page\'s default authorization of a column\'s preset cell action', function (): void {
+    Page::route('acl-cell-preset', AclCellPresetPage::class);
+
+    $this->post('/acl-cell-preset/'.Page::CALL_SEGMENT.'/edit/1', ['name' => 'Changed'])->assertForbidden();
+
+    expect(AclProject::query()->find(1)?->name)->toBe('Apollo');
+});
+
 // v5's parseAuthorizationArguments() (actions/src/Concerns/CanBeAuthorized.php:80-89) puts the record first, else getModel().
 it('passes the model class to authorize() on an action holding no record, its own model() or its table\'s', function (): void {
     Gate::define('acl-create', static fn (?User $user, string $model): bool => $model === AclProject::class);
