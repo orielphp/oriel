@@ -1552,7 +1552,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($column->cellState($record, fn (): mixed => $this->resolveArrayState($record, $key)), $record);
         }
 
-        return $this->withRecordAction($this->withActionProps($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record), $record, $rowKey), $record), $record);
+        return $this->withRecordAction($this->withRecordActionState($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record, $rowKey), $record);
     }
 
     /**
@@ -1595,153 +1595,70 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The keys of the row actions this row hides. A row key, because row actions serialize once per
-     * table, like `_selectable`. Only a row that hides something carries it. Keys, not labels or
-     * positions: a label is translatable and non-unique, and a position breaks inside a group;
-     * pushRecordActions() proved them unique.
+     * The row's `_hiddenActions`, `_actionUrls` and `_actionProps`, each carried only when not
+     * empty, from one walk of the row actions, so each action's visibility (its closures and its
+     * authorization) is asked once per row, as v5 asks it once as it draws the row's action.
+     *
+     * Hidden actions are named by key, not label or position: a label is translatable and
+     * non-unique, and a position breaks inside a group; pushRecordActions() proved them unique. A
+     * group hidden for the row is named alone; a group that stays names the members it loses, as
+     * v5's group asks each entry's visibility as it draws it. A `{key}` a url carries is filled
+     * here, since the row key is in hand.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function withHiddenActions(array $row, mixed $record): array
+    private function withRecordActionState(array $row, mixed $record, string $rowKey): array
     {
-        $hidden = $this->hiddenActionKeys($this->recordActions, $record);
+        $state = ['_hiddenActions' => [], '_actionUrls' => [], '_actionProps' => []];
+        $this->walkRecordActions($this->recordActions, $record, $rowKey, true, $state);
 
-        if ($hidden !== []) {
-            $row['_hiddenActions'] = $hidden;
-        }
-
-        return $row;
+        return [...$row, ...array_filter($state, static fn (array $value): bool => $value !== [])];
     }
 
     /**
-     * A group hidden for the row is named alone, its members with it; a group that stays names the
-     * members it loses, as v5's group asks each entry's visibility as it draws it.
-     *
      * @param  array<Action|ActionGroup|Component>  $actions
-     * @return list<string>
+     * @param  array{_hiddenActions: list<string>, _actionUrls: array<string, string>, _actionProps: array<string, array<string, string|true|array<string, string>>>}  $state
      */
-    private function hiddenActionKeys(array $actions, mixed $record): array
+    private function walkRecordActions(array $actions, mixed $record, string $rowKey, bool $namesHidden, array &$state): void
     {
-        $hidden = [];
-
         foreach ($actions as $action) {
-            if (! ($action instanceof Action || $action instanceof ActionGroup) || ! $action->hasRecordVisibility() || ! $action->isVisible()) {
+            if (! ($action instanceof Action || $action instanceof ActionGroup) || ! $action->isVisible()) {
                 continue;
             }
 
-            if (! $action->isVisibleForRecord($record)) {
-                $key = $action->keyValue();
+            // Only an action whose visibility reads the row is named hidden, nor are its members.
+            $namesItsHidden = $namesHidden && $action->hasRecordVisibility();
+            $key = $action->keyValue();
 
-                if ($key !== null) {
-                    $hidden[] = $key;
+            if (! $action->isVisibleForRecord($record)) {
+                if ($namesItsHidden && $key !== null) {
+                    $state['_hiddenActions'][] = $key;
                 }
 
                 continue;
             }
 
             if ($action instanceof ActionGroup) {
-                array_push($hidden, ...$this->hiddenActionKeys($action->componentChildren(), $record));
-            }
-        }
-
-        return $hidden;
-    }
-
-    /**
-     * The urls of the row actions that resolve theirs per row, by key, leaving out an action the
-     * row hides. Only a row that resolves one carries it. A `{key}` the url carries is filled here,
-     * since the row key is in hand.
-     *
-     * @param  array<string, mixed>  $row
-     * @return array<string, mixed>
-     */
-    private function withActionUrls(array $row, mixed $record, string $rowKey): array
-    {
-        $urls = $this->recordActionUrls($this->recordActions, $record, $rowKey);
-
-        if ($urls !== []) {
-            $row['_actionUrls'] = $urls;
-        }
-
-        return $row;
-    }
-
-    /**
-     * @param  array<Action|ActionGroup|Component>  $actions
-     * @return array<string, string>
-     */
-    private function recordActionUrls(array $actions, mixed $record, string $rowKey): array
-    {
-        $urls = [];
-
-        foreach ($actions as $action) {
-            if (! ($action instanceof Action || $action instanceof ActionGroup) || ! $action->isVisible() || ! $action->isVisibleForRecord($record)) {
-                continue;
-            }
-
-            if ($action instanceof ActionGroup) {
-                $urls = [...$urls, ...$this->recordActionUrls($action->componentChildren(), $record, $rowKey)];
+                $this->walkRecordActions($action->componentChildren(), $record, $rowKey, $namesItsHidden, $state);
 
                 continue;
             }
 
-            $key = $action->keyValue();
-
-            if ($action->resolvesUrlPerRow() && $key !== null) {
-                $urls[$key] = str_replace('{key}', self::encodeRowKey($rowKey), $action->urlForRecord($record));
-            }
-        }
-
-        return $urls;
-    }
-
-    /**
-     * The chrome of the row actions that resolve theirs from the record, by key, past the
-     * defaults, leaving out an action the row hides. Only a row that resolves some carries it.
-     *
-     * @param  array<string, mixed>  $row
-     * @return array<string, mixed>
-     */
-    private function withActionProps(array $row, mixed $record): array
-    {
-        $props = $this->recordActionProps($this->recordActions, $record);
-
-        if ($props !== []) {
-            $row['_actionProps'] = $props;
-        }
-
-        return $row;
-    }
-
-    /**
-     * @param  array<Action|ActionGroup|Component>  $actions
-     * @return array<string, array<string, string|true|array<string, string>>>
-     */
-    private function recordActionProps(array $actions, mixed $record): array
-    {
-        $props = [];
-
-        foreach ($actions as $action) {
-            if (! ($action instanceof Action || $action instanceof ActionGroup) || ! $action->isVisible() || ! $action->isVisibleForRecord($record)) {
+            if ($key === null) {
                 continue;
             }
 
-            if ($action instanceof ActionGroup) {
-                $props = [...$props, ...$this->recordActionProps($action->componentChildren(), $record)];
-
-                continue;
+            if ($action->resolvesUrlPerRow()) {
+                $state['_actionUrls'][$key] = str_replace('{key}', self::encodeRowKey($rowKey), $action->urlForRecord($record));
             }
 
-            $key = $action->keyValue();
-            $chrome = $key !== null && $action->resolvesChromePerRow() ? $action->chromeForRecord($record) : [];
+            $chrome = $action->resolvesChromePerRow() ? $action->chromeForRecord($record) : [];
 
             if ($chrome !== []) {
-                $props[(string) $key] = $chrome;
+                $state['_actionProps'][(string) $key] = $chrome;
             }
         }
-
-        return $props;
     }
 
     /**
@@ -2325,7 +2242,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($column->cellState($model, fn (): mixed => $this->resolveRecordState($model, $key)), $model);
         }
 
-        return $this->withRecordLabel($this->withRecordAction($this->withActionProps($this->withActionUrls($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model, $rowKey), $model), $model), $model);
+        return $this->withRecordLabel($this->withRecordAction($this->withRecordActionState($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model, $rowKey), $model), $model);
     }
 
     /**

@@ -324,6 +324,9 @@ class AclProjectPolicy
     /** A project the policy refuses `update` and `replicate` alone, for the per row proofs. */
     public static ?string $refuse = null;
 
+    /** @var list<string> each `update` and `replicate` asked, as "ability:key" */
+    public static array $asked = [];
+
     public function viewAny(mixed $user): bool
     {
         return true;
@@ -336,11 +339,15 @@ class AclProjectPolicy
 
     public function update(mixed $user, AclProject $project): bool
     {
+        self::$asked[] = 'update:'.$project->getKey();
+
         return self::$update && $project->name !== self::$refuse;
     }
 
     public function replicate(mixed $user, AclProject $project): bool
     {
+        self::$asked[] = 'replicate:'.$project->getKey();
+
         return self::$replicate && $project->name !== self::$refuse;
     }
 
@@ -392,6 +399,7 @@ beforeEach(function (): void {
     AclProjectPolicy::$update = true;
     AclProjectPolicy::$replicate = true;
     AclProjectPolicy::$refuse = null;
+    AclProjectPolicy::$asked = [];
     AclTaskPolicy::$update = true;
 
     Schema::create('acl_projects', function (Blueprint $table): void {
@@ -865,6 +873,26 @@ it('hides a resource page\'s preset on each row the policy refuses, and still re
     $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/edit/1', ['name' => 'Renamed'])->assertRedirect();
 
     expect(AclProject::query()->pluck('name', 'id')->all())->toMatchArray([1 => 'Renamed', 4 => 'Gemini']);
+});
+
+// v5 asks a row action's authorization as it draws that row's action, once.
+it('asks each row preset\'s ability once per drawn row', function (): void {
+    $this->actingAs(new User);
+
+    $rows = $this->get('/acl-projects', ACL_INERTIA)->assertOk()->json('props.envelope.schema.children.1.props.rows');
+    $counts = array_count_values(AclProjectPolicy::$asked);
+    ksort($counts);
+    $expected = [];
+
+    foreach ($rows as $row) {
+        // The row's link to the edit page, then the two EditActions, ask update; the ReplicateAction replicate.
+        $expected['update:'.$row['_key']] = 3;
+        $expected['replicate:'.$row['_key']] = 1;
+    }
+
+    ksort($expected);
+
+    expect($rows)->toHaveCount(4)->and($counts)->toBe($expected);
 });
 
 it('hides a record page\'s preset header action the policy refuses for the page\'s record', function (): void {
