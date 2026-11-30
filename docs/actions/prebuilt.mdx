@@ -180,7 +180,7 @@ CreateAction::make()
 
 ## Copying a record
 
-`ReplicateAction` copies the record itself, as Filament's does: Oriel runs its code on the page's call route (see [Running an action's code](/actions/closures)), replicates the record without the attributes you exclude, saves the copy and sends "Replicated". It asks for no confirmation.
+`ReplicateAction` copies the record itself, as Filament's does: Oriel runs its code on the page's call route (see [Running an action's code](/actions/closures)), replicates the record without the attributes you exclude, saves the copy and sends "Replicated". It asks for no confirmation; once you give it `requiresConfirmation()` or a `schema()`, its modal is headed "Replicate" and the record's title, as Filament's is.
 
 ```php
 use Illuminate\Database\Eloquent\Model;

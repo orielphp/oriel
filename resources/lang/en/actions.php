@@ -22,6 +22,7 @@ return [
     // The record presets' confirmation headings, v5's, with the record's model label.
     'delete_title' => 'Delete :label',
     'force_delete_title' => 'Force delete :label',
+    'replicate_title' => 'Replicate :label',
     'restore_title' => 'Restore :label',
     'force_delete_selected_title' => 'Force delete selected :label',
     'restore_selected_title' => 'Restore selected :label',

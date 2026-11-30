@@ -127,3 +127,24 @@ it('keeps posting to an application\'s route when given one', function (): void 
 
     expect($node['props']['action'])->toBe('/orders/{key}/replicate');
 });
+
+// v5's ReplicateAction heads its modal "Replicate :label" with getRecordTitle() and submits with "Replicate" (ReplicateAction.php setUp).
+it('heads its modal with the record title and submits with Replicate, as v5 does', function (): void {
+    Page::route('rpl-titled', RplTitledPage::class);
+
+    $rows = $this->get('/rpl-titled', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope.schema.children.0.props.rows');
+
+    expect($rows[0]['_actionProps']['replicate']['modal']['heading'] ?? null)->toBe('Replicate ORD-1')
+        ->and(json_decode((string) json_encode(ReplicateAction::make()->action('/r/{key}')->requiresConfirmation()->toNode()), true)['props']['modal']['submitLabel'] ?? null)->toBe('Replicate');
+});
+
+class RplTitledPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Table::make('orders')->query(RplOrder::query())->recordTitleAttribute('number')->columns([TextColumn::make('number')])
+                ->recordActions([ReplicateAction::make()->requiresConfirmation()]),
+        ];
+    }
+}

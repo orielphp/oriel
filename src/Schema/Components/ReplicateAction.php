@@ -51,6 +51,21 @@ class ReplicateAction extends Action
             });
     }
 
+    /** v5 heads the modal "Replicate :label" by the record title and submits with "Replicate", once there is a modal. */
+    #[\Override]
+    public function requiresConfirmation(bool $condition = true): static
+    {
+        parent::requiresConfirmation($condition);
+
+        return $condition ? $this->headModal() : $this;
+    }
+
+    private function headModal(): static
+    {
+        return $this->modalHeading(self::recordConfirmationHeading('actions.replicate_title', 'actions.replicate'))
+            ->modalSubmitActionLabel(self::chrome('actions.replicate'));
+    }
+
     /** @param  array<string, mixed>  $data */
     private function replicate(Model $record, array $data): void
     {
@@ -84,17 +99,21 @@ class ReplicateAction extends Action
         return $mutated;
     }
 
-    /** Its modal form is filled from the record, unless the author fills it. */
+    /** Its modal form is filled from the record, unless the author fills it, and headed as v5 heads it. */
     #[\Override]
     public function schema(array $components): static
     {
         parent::schema($components);
 
-        if ($components !== [] && ! $this->declaresPrefill()) {
+        if ($components === []) {
+            return $this;
+        }
+
+        if (! $this->declaresPrefill()) {
             $this->fillForm(fn (Model $record): array => $this->recordData($record));
         }
 
-        return $this;
+        return $this->headModal();
     }
 
     public function beforeReplicaSaved(?Closure $callback): static
