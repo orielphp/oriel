@@ -41,7 +41,9 @@ use RuntimeException;
 class ManageRelatedRecords extends Page
 {
     use InteractsWithHeader;
-    use InteractsWithRecord;
+    use InteractsWithRecord {
+        getDefaultActionSuccessRedirectUrl as recordDefaultActionSuccessRedirectUrl;
+    }
     use InteractsWithResource {
         getDefaultActionAuthorizationResponse as resourceActionAuthorizationResponse;
     }
@@ -218,6 +220,13 @@ class ManageRelatedRecords extends Page
             $resource::authorizeWrite('update', $owner);
             $this->authorizeRelated($ability, $record);
         });
+    }
+
+    /** v5's (`ManageRelatedRecords.php:248-255`): an action on the related records stays on the page. */
+    #[\Override]
+    public function getDefaultActionSuccessRedirectUrl(Action $action): ?string
+    {
+        return $action->getRecord() === $this->getRecord() ? $this->recordDefaultActionSuccessRedirectUrl($action) : null;
     }
 
     /** v5's: a bulk preset asks each related record's own ability. */

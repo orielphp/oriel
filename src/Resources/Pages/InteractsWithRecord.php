@@ -8,6 +8,9 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use RuntimeException;
 use WeakMap;
 
@@ -47,6 +50,14 @@ trait InteractsWithRecord
         return $resource::hasRecordTitle()
             ? $resource::getRecordTitle($this->getRecord())
             : $resource::getTitleCaseModelLabel();
+    }
+
+    /** v5's (`Resources/Pages/Concerns/InteractsWithRecord.php:161-167`): a delete of the record leaves for the list. */
+    public function getDefaultActionSuccessRedirectUrl(Action $action): ?string
+    {
+        return $action instanceof DeleteAction || $action instanceof ForceDeleteAction
+            ? $this->resource($this->request())::getUrl('index')
+            : null;
     }
 
     /**

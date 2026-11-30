@@ -363,6 +363,16 @@ abstract class Page implements HasMiddleware
     }
 
     /**
+     * v5's (`InteractsWithActions.php:958`): where an action this page calls sends the reader after
+     * it succeeds, when it names no `successRedirectUrl()`. Null stays on the page; a record page
+     * sends a delete of its record to the list.
+     */
+    public function getDefaultActionSuccessRedirectUrl(Action $action): ?string
+    {
+        return null;
+    }
+
+    /**
      * v5's: the per record check `authorizeIndividualRecords(true)` asks, receiving `$record`. None
      * by default; a resource's pages ask `delete`, `forceDelete` or `restore` for the bulk presets.
      *
@@ -1096,7 +1106,7 @@ abstract class Page implements HasMiddleware
             $url = $action->resolveFailureRedirectUrl($named);
         } else {
             $action->sendSuccessNotification($named);
-            $url = $action->resolveSuccessRedirectUrl($named);
+            $url = $action->resolveSuccessRedirectUrl($named) ?? $this->getDefaultActionSuccessRedirectUrl($action);
         }
 
         return $url === null ? back() : redirect()->to($url);
