@@ -466,8 +466,8 @@ abstract class Page implements HasMiddleware
         $content = $this->content();
 
         $this->prepareReactiveForms($content);
-        $this->prepareOptionsRoute($content, region: null);
         $this->prepareActionCalls($content, region: null);
+        $this->prepareOptionsRoute($content, region: null);
         $this->prepareColumnPersistence($content, region: null);
         $this->prepareTabBadges($content, region: null);
         $this->prepareDeferredNodes($content, inDeferredRegion: false);
@@ -838,9 +838,12 @@ abstract class Page implements HasMiddleware
     {
         $answers = new ReflectionMethod($this, 'getDefaultActionAuthorizationResponse')->getDeclaringClass()->getName() !== self::class;
 
-        $walk = function (array $components) use (&$walk, $answers): void {
+        $walk = function (array $components, ?Table $table = null) use (&$walk, $answers): void {
             foreach ($components as $component) {
                 if ($component instanceof Action) {
+                    // v5's getModel() falls back to the table's model (InteractsWithRecord.php:268-272).
+                    $model = $table?->getQuery()?->getModel();
+                    $component->tableModel($model === null ? null : $model::class);
                     $component->defaultIndividualRecordAuthorizationUsing($this->getDefaultActionIndividualRecordAuthorizationResponseResolver(...));
 
                     if ($answers && array_any(self::AUTHORIZED_PRESETS, static fn (string $preset): bool => $component instanceof $preset)) {
@@ -848,7 +851,7 @@ abstract class Page implements HasMiddleware
                     }
                 }
 
-                $walk($component->actionSearchChildren());
+                $walk($component instanceof Table ? [...$component->actionSearchChildren(), ...$component->columnActions()] : $component->actionSearchChildren(), $component instanceof Table ? $component : $table);
             }
         };
 
@@ -920,8 +923,8 @@ abstract class Page implements HasMiddleware
         $components = $region === null ? $this->content() : $this->regionComponents($region);
 
         $this->prepareReactiveForms($components);
-        $this->prepareOptionsRoute($components, $region);
         $this->prepareActionCalls($components, $region);
+        $this->prepareOptionsRoute($components, $region);
 
         $bulk = $request->query(self::CALL_BULK) === '1';
         $found = array_find(self::callableActions($components), static fn (array $pair): bool => $pair[0]->requireCallKey() === $key && ($pair[0] instanceof BulkAction) === $bulk);
@@ -1409,8 +1412,8 @@ abstract class Page implements HasMiddleware
         $components = $region === null ? $this->content() : $this->regionComponents($region);
 
         $this->prepareReactiveForms($components);
-        $this->prepareOptionsRoute($components, $region);
         $this->prepareActionCalls($components, $region);
+        $this->prepareOptionsRoute($components, $region);
 
         $found = array_find($this->reactiveModalActions($components), static fn (array $pair): bool => $pair[0]->reactiveScopeKey() === $key);
 
@@ -1920,8 +1923,8 @@ abstract class Page implements HasMiddleware
         $components = $region === null ? $this->content() : $this->regionComponents($region);
 
         $this->prepareReactiveForms($components);
-        $this->prepareOptionsRoute($components, $region);
         $this->prepareActionCalls($components, $region);
+        $this->prepareOptionsRoute($components, $region);
         $this->prepareColumnPersistence($components, $region);
         $this->prepareTabBadges($components, $region);
         $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);
@@ -2480,8 +2483,8 @@ abstract class Page implements HasMiddleware
         // in any region threw on its first `$get()`. After the element check so it gets real
         // components, and before serialization because serialization reads the wiring.
         $this->prepareReactiveForms($checked);
-        $this->prepareOptionsRoute($checked, $name);
         $this->prepareActionCalls($checked, $name);
+        $this->prepareOptionsRoute($checked, $name);
         $this->prepareColumnPersistence($checked, $name);
         $this->prepareTabBadges($checked, $name);
         $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);

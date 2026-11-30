@@ -28,9 +28,6 @@ class CreateAction extends Action
 
     private ?Closure $getRelationshipUsing = null;
 
-    /** @var class-string<Model>|Closure|null */
-    private string|Closure|null $model = null;
-
     private ?string $modelLabel = null;
 
     #[\Override]
@@ -73,27 +70,13 @@ class CreateAction extends Action
         return $relationship instanceof Relation ? $relationship : null;
     }
 
-    /** @param  class-string<Model>|Closure|null  $model */
-    public function model(string|Closure|null $model): static
-    {
-        $this->model = $model;
-
-        return $this;
-    }
-
     /** @return class-string<Model>|null */
+    #[\Override]
     public function getModel(): ?string
     {
-        $model = $this->evaluate($this->model);
-
-        if (is_string($model)) {
-            /** @var class-string<Model> $model */
-            return $model;
-        }
-
         $related = $this->getRelationship()?->getRelated();
 
-        return $related === null ? null : $related::class;
+        return $this->getCustomModel() ?? ($related === null ? parent::getModel() : $related::class);
     }
 
     public function modelLabel(?string $label): static

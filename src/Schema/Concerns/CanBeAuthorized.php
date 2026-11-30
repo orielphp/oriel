@@ -124,8 +124,9 @@ trait CanBeAuthorized
             };
         }
 
-        $record = $this->getRecord();
-        $arguments = $record === null ? $this->authorization['arguments'] : [$record, ...$this->authorization['arguments']];
+        // v5's parseAuthorizationArguments(): the record first, else the model class.
+        $subject = $this->getRecord() ?? $this->getModel();
+        $arguments = $subject === null ? $this->authorization['arguments'] : [$subject, ...$this->authorization['arguments']];
 
         foreach ($this->authorization['abilities'] as $ability) {
             $response = Gate::inspect($ability, $arguments);

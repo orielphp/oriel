@@ -178,6 +178,12 @@ class Action extends Component
 
     private ?Model $record = null;
 
+    /** @var class-string<Model>|Closure|null */
+    private string|Closure|null $model = null;
+
+    /** @var class-string<Model>|null the model of the table that draws this action, lent by the page */
+    private ?string $tableModel = null;
+
     private ?ActionGroup $group = null;
 
     /** The group whose menu draws this action, set by the group. */
@@ -1044,6 +1050,51 @@ class Action extends Component
         }
 
         return $url;
+    }
+
+    /**
+     * v5's `model()` (`InteractsWithRecord`): the model class the action works on.
+     *
+     * @param  class-string<Model>|Closure|null  $model
+     */
+    public function model(string|Closure|null $model): static
+    {
+        $this->model = $model;
+
+        return $this;
+    }
+
+    /** @return class-string<Model>|null */
+    public function getCustomModel(): ?string
+    {
+        $model = $this->evaluate($this->model);
+
+        /** @var class-string<Model>|null */
+        return is_string($model) && is_a($model, Model::class, true) ? $model : null;
+    }
+
+    /**
+     * v5's `getModel()`: the action's own, else its table's, else its record's class.
+     *
+     * @return class-string<Model>|null
+     */
+    public function getModel(): ?string
+    {
+        return $this->getCustomModel() ?? $this->tableModel ?? ($this->record === null ? null : $this->record::class);
+    }
+
+    /**
+     * Lends the model of the table that draws this action. Public because the caller is the Page.
+     *
+     * @internal
+     *
+     * @param  class-string<Model>|null  $model
+     */
+    public function tableModel(?string $model): static
+    {
+        $this->tableModel = $model;
+
+        return $this;
     }
 
     /** Whether a click navigates, as v5's getUrl() answers. */

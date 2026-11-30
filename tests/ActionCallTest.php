@@ -1124,3 +1124,31 @@ it('runs a column\'s cell action on its row, refusing a row outside the query or
 
     expect(AclLog::$log)->toBe([['open-cell', 4]]);
 });
+
+// v5's parseAuthorizationArguments() (actions/src/Concerns/CanBeAuthorized.php:80-89) puts the record first, else getModel().
+it('passes the model class to authorize() on an action holding no record, its own model() or its table\'s', function (): void {
+    Gate::define('acl-create', static fn (?User $user, string $model): bool => $model === AclProject::class);
+
+    expect(Action::make('Make')->model(AclProject::class)->authorize('acl-create')->isAuthorized())->toBeTrue()
+        ->and(Action::make('Make')->authorize('acl-create')->tableModel(AclProject::class)->isAuthorized())->toBeTrue()
+        ->and(Action::make('Make')->model(AclTask::class)->authorize('acl-create')->isAuthorized())->toBeFalse();
+
+    Page::route('acl-made', AclMadePage::class);
+
+    $this->post('/acl-made/'.Page::CALL_SEGMENT.'/make')->assertRedirect();
+
+    expect(AclLog::$log)->toBe(['made']);
+});
+
+class AclMadePage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Table::make('made')->query(AclProject::query())->columns([TextColumn::make('name')])
+                ->headerActions([Action::make('Make')->key('make')->authorize('acl-create')->action(static function (): void {
+                    AclLog::$log[] = 'made';
+                })]),
+        ];
+    }
+}
