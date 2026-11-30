@@ -519,11 +519,21 @@ class RijFormlessRowPage extends Page
     }
 }
 
-it('refuses a row modal with no form whose content reads the record, which has nothing to fetch it with', function (): void {
+it('withholds a row modal with no form whose content reads the record, and draws it on its mount pass', function (): void {
     Page::route('rij-formless', RijFormlessRowPage::class);
-    $this->withoutExceptionHandling();
+    $apollo = RijProject::create(['name' => 'Apollo']);
 
-    expect(fn () => $this->get('/rij-formless', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'schema()');
+    $envelope = json_encode($this->get('/rij-formless', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), JSON_THROW_ON_ERROR);
+    $scope = $this->post('/rij-formless/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'view', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    // Drawn once for every row with nothing of a row's; a modal reading no record rides the node.
+    expect($envelope)->not->toContain('Viewing')->toContain('Row help')
+        ->and(json_encode($scope, JSON_THROW_ON_ERROR))->toContain('Viewing Apollo');
 });
 
 it('hands $record to every closure a component evaluates, its affixes included', function (): void {

@@ -57,8 +57,8 @@ trait CanReevaluateModal
             throw new InvalidArgumentException('A reactive modal needs the URL its state posts to for re-evaluation.');
         }
 
-        if (! $this->hasForm && $this->mountUsing === null) {
-            throw new InvalidArgumentException('reactive() wires a modal form or a mount pass, and this action declares neither schema() nor mountUsing().');
+        if (! $this->hasForm && $this->mountUsing === null && ! $this->rowModalReadsRecord()) {
+            throw new InvalidArgumentException('reactive() wires a modal form or a mount pass, and this action declares neither schema() nor mountUsing(), nor draws its row in a modal with no form.');
         }
 
         return $this->prop('reactive', $url);
@@ -121,7 +121,7 @@ trait CanReevaluateModal
     {
         // A confirmation or a content modal has nothing to re-evaluate but its mount.
         if (! $this->hasForm) {
-            return $this->mountUsing !== null;
+            return $this->mountUsing !== null || $this->rowModalReadsRecord();
         }
 
         return $this->rowModalReadsRecord() || $this->reevaluatesOtherwise();
@@ -153,7 +153,8 @@ trait CanReevaluateModal
      */
     public function rowModalReadsRecord(): bool
     {
-        if ($this->placeholderScope !== PlaceholderScope::Row || (! $this->hasForm && $this->mountUsing === null)) {
+        // A table's own formless row action whose content or footer reads the row is answered on a mount pass, as a mounter's is.
+        if ($this->placeholderScope !== PlaceholderScope::Row || (! $this->hasForm && $this->mountUsing === null && ! ($this->isMarkedPerRow() && $this->modalDrawsRecord()))) {
             return false;
         }
 

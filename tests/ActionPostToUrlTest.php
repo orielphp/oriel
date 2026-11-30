@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\SealedArguments;
+use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
@@ -81,6 +82,33 @@ it('posts to a {key} template, inside a group, and from a modal footer as action
         ->and($actions[2]['children'][0]['type'])->toBe('text-input')
         ->and($actions[2]['slots']['modal-footer-actions'][0]['props']['action'])->toBe('/things/{key}/draft');
 });
+
+class PostToUrlFooterPage extends Page
+{
+    protected function content(): array
+    {
+        return [postToUrlTable([
+            Action::make('Notes')->key('notes')->url('/things/{key}/notes')->postToUrl()->schema([TextInput::make('note')])
+                ->extraModalFooterActions([Action::make('Draft')->key('draft')->url(fn (PostToUrlThing $record): string => '/things/'.$record->slug.'/draft')->postToUrl()]),
+            Action::make('Erase')->key('erase')->url('/things/{key}/erase')->postToUrl()->requiresConfirmation()
+                ->extraModalFooterActions([Action::make('Keep')->key('keep')->url(fn (PostToUrlThing $record): string => '/things/'.$record->slug.'/keep')->postToUrl()]),
+        ])];
+    }
+}
+
+it('posts a row modal\'s footer action to the url its closure resolves for the row the modal opens on', function (string $owner, string $footer): void {
+    Page::route('ptu-footer', PostToUrlFooterPage::class);
+    $beta = PostToUrlThing::query()->where('slug', 'beta')->firstOrFail();
+
+    $answer = $this->post('/ptu-footer/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => $owner, Page::REACTIVE_RECORD_KEY => (string) $beta->getKey()]], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect($answer['slots']['modal-footer-actions'][0]['props']['action'])->toBe('/things/beta/'.$footer);
+})->with([['notes', 'draft'], ['erase', 'keep']]);
 
 it('posts a confirmation, a bulk action and a page action to their url', function (): void {
     $node = postToUrlTable(

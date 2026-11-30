@@ -1628,7 +1628,7 @@ class Action extends Component
     {
         return [
             'record' => PlaceholderScope::KEY_PLACEHOLDER,
-            ...($this->hasMountUsing() ? ['opensAfterMount' => true] : []),
+            ...($this->hasMountUsing() || ! $this->hasForm ? ['opensAfterMount' => true] : []),
             ...($this->hasForm || $this->requiresConfirmation ? [] : ['formless' => true]),
         ];
     }
