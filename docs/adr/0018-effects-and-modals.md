@@ -183,3 +183,7 @@ Nothing on the wire or the protocol moves: the closing marker is client side sta
 ## Amended by ADR-0145 (2026-10-19)
 
 The claim that the name `fillForm()` would carry a false promise of inline data no longer holds: `fillForm(array|Closure|null)` ships as a data only prefill beside `prefill()`, and refuses a closure that resolves to a url or a bool.
+
+## Amendment (2026-11-30): the default modal width is v5's 4xl, BREAKING
+
+The renderer drew an action's modal with no `modalWidth()` at `lg`, and a slide-over at `md`. v5's `getModalWidth()` (`actions/src/Concerns/CanOpenModal.php:662-673`) answers the action's own width, else `md` for a confirmation, else `4xl`, a slide-over included. No ADR recorded `lg` as chosen, so the renderer's default is aligned to `4xl` for a dialog and a slide-over (renderer `src/lib/modalWidth.ts`, test `tests/modal-width-default.test.ts`, red before the change). A confirmation is drawn in its own alert dialog and is not affected. BREAKING: every form and content modal without `modalWidth()` is now wider; pass `modalWidth('lg')` to keep the old width.
