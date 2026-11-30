@@ -825,7 +825,7 @@ abstract class Page implements HasMiddleware
         // the endpoint is not routed to runs no condition early.
         $host = $request->getSchemeAndHttpHost();
         $base = Str::after(self::pageUrl($request), $host).'/'.self::OPTIONS_SEGMENT.'/';
-        $this->optionsRouted ??= self::matchRoute(Request::create($host.$base.'field', 'GET'))?->getActionName() === static::class.'@searchOptions';
+        $this->optionsRouted ??= self::routesTo(Request::create($host.$base.'field', 'GET'), static::class.'@searchOptions');
 
         if (! $this->optionsRouted) {
             return;
@@ -876,7 +876,7 @@ abstract class Page implements HasMiddleware
 
         $host = $request->getSchemeAndHttpHost();
         $base = Str::after(self::pageUrl($request), $host).'/'.self::CALL_SEGMENT.'/';
-        $this->callRouted ??= self::matchRoute(Request::create($host.$base.'action', 'POST'))?->getActionName() === static::class.'@callMountedAction';
+        $this->callRouted ??= self::routesTo(Request::create($host.$base.'action', 'POST'), static::class.'@callMountedAction');
 
         if (! $this->callRouted) {
             return;
@@ -1206,7 +1206,7 @@ abstract class Page implements HasMiddleware
         $host = $request->getSchemeAndHttpHost();
         $base = Str::after(self::pageUrl($request), $host).'/'.self::COLUMNS_SEGMENT.'/';
 
-        if (self::matchRoute(Request::create($host.$base.'table', 'POST'))?->getActionName() !== static::class.'@persistColumns') {
+        if (! self::routesTo(Request::create($host.$base.'table', 'POST'), static::class.'@persistColumns')) {
             return;
         }
 
@@ -1248,7 +1248,7 @@ abstract class Page implements HasMiddleware
         $host = $request->getSchemeAndHttpHost();
         $base = Str::after(self::pageUrl($request), $host).'/'.self::TAB_BADGES_SEGMENT.'/';
 
-        if (self::matchRoute(Request::create($host.$base.'table', 'GET'))?->getActionName() !== static::class.'@tabBadges') {
+        if (! self::routesTo(Request::create($host.$base.'table', 'GET'), static::class.'@tabBadges')) {
             return;
         }
 
@@ -2498,6 +2498,16 @@ abstract class Page implements HasMiddleware
         }
 
         return self::matchRoute(Request::create(is_string($host) ? $url : $request->getSchemeAndHttpHost().'/'.ltrim($url, '/'), $method));
+    }
+
+    /**
+     * Whether the probe dispatches to the controller action. A page with no route to that action
+     * answers from the route table's action index, without matching the probe against every route.
+     */
+    private static function routesTo(Request $probe, string $action): bool
+    {
+        return RouteFacade::getRoutes()->getByAction($action) instanceof Route
+            && self::matchRoute($probe)?->getActionName() === $action;
     }
 
     /**
