@@ -900,6 +900,11 @@ class Action extends Component
         if ($this->postsToUrlPerRow()) {
             $url = $this->evaluate($this->propValue('action'), ['record' => $record]);
             $chrome['action'] = $this->assertPostableUrl(is_string($url) ? $url : throw new InvalidArgumentException(sprintf('The url() closure of the action "%s" resolved to %s, where a url is posted to.', $this->reactiveScopeLabel(), get_debug_type($url))));
+
+            // Sealed to this row's own url, which the handler rebuilds from the row it holds.
+            if ($this->getArguments() !== []) {
+                $chrome['arguments'] = SealedArguments::seal('post '.$chrome['action'], $this->getArguments(), $this->reactiveScopeLabel());
+            }
         }
 
         foreach (['label' => $this->propValue('label'), 'color' => $this->propValue('color'), 'disabled' => $this->propValue('disabled'), 'icon' => $this->icon, 'tooltip' => $this->tooltip] as $name => $value) {
@@ -1648,7 +1653,7 @@ class Action extends Component
      */
     public function argumentsTarget(): ?string
     {
-        // Each row posts to its own url, which carries what the route needs.
+        // Each row posts to its own url, its arguments sealed to it there (chromeForRecord()).
         if ($this->postsToUrlPerRow()) {
             return null;
         }

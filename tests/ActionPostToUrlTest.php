@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
@@ -103,4 +106,18 @@ it('runs every action() closure as the handler, a string return included', funct
     $action = Action::make('Go')->action(fn (): string => '/go');
 
     expect($action->hasCallback())->toBeTrue()->and($action->postsToRoute())->toBeFalse();
+});
+
+it('seals a per row postToUrl() action\'s arguments to each row\'s own url, opened by the handler holding that row', function (): void {
+    $make = fn (): Action => Action::make('Archive')->url(fn (PostToUrlThing $record): string => '/things/'.$record->slug.'/archive')->postToUrl()->arguments(['reason' => 'tidy']);
+    $node = postToUrlTable([$make()])->toNode();
+
+    $beta = $node['props']['rows'][1]['_actionProps']['archive'];
+    $alpha = $node['props']['rows'][0]['_actionProps']['archive'];
+    $request = fn (string $seal): Request => Request::create('/things/beta/archive', 'POST', [SealedArguments::REQUEST_KEY => $seal]);
+
+    expect($beta['arguments'])->toBeString()
+        ->and($make()->record(PostToUrlThing::query()->where('slug', 'beta')->firstOrFail())->argumentsFromRequest($request($beta['arguments'])))->toBe(['reason' => 'tidy'])
+        // Another row's seal names another url.
+        ->and(fn () => $make()->record(PostToUrlThing::query()->where('slug', 'beta')->firstOrFail())->argumentsFromRequest($request($alpha['arguments'])))->toThrow(ValidationException::class);
 });
