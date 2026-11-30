@@ -1,0 +1,36 @@
+{
+    "type": "text-input",
+    "props": {
+        "name": "sku",
+        "label": "Sku"
+    },
+    "slots": {
+        "prefix-actions": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Scan",
+                    "url": "/scanner"
+                }
+            }
+        ],
+        "suffix-actions": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Copy",
+                    "url": "/copy"
+                }
+            }
+        ],
+        "after-label": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Help",
+                    "url": "/help/sku"
+                }
+            }
+        ]
+    }
+}

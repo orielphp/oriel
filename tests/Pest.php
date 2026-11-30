@@ -147,9 +147,14 @@ function validationErrors(ValidationResult $result): string
 /**
  * @return array<string, mixed>
  */
-function builtOutput(Component|Envelope $built): array
+/** @param  Component|Envelope|array<string, mixed>  $built  an array is a node serialized for a notification */
+function builtOutput(Component|Envelope|array $built): array
 {
-    return $built instanceof Envelope ? $built->toArray() : $built->toNode();
+    return match (true) {
+        $built instanceof Envelope => $built->toArray(),
+        $built instanceof Component => $built->toNode(),
+        default => $built,
+    };
 }
 
 /**

@@ -258,7 +258,7 @@ function recordUrlMethodsTable(): Table
  * One builder per fixture, keyed by path relative to fixtures/.
  * The coverage guard below fails when a fixture has no entry here.
  *
- * @return array<string, Closure(): (Component|Envelope)>
+ * @return array<string, Closure(): (Component|Envelope|array<string, mixed>)>
  */
 function fixtureBuilders(): array
 {
@@ -1794,6 +1794,18 @@ function fixtureBuilders(): array
         'nodes/action-chrome.json' => fn (): Component => chromedActionGroup(),
         // buttonGroup(): the group as an inline segmented run, with no trigger chrome of its own.
         'nodes/action-button-group.json' => fn (): Component => buttonGroupActionGroup(),
+        // A field's own actions in its prefix, suffix and after-label slots (ADR-0060 amendments).
+        'nodes/text-input-affix-actions.json' => fn (): Component => TextInput::make('sku')
+            ->prefixAction(Action::make('Scan')->url('/scanner'))
+            ->suffixAction(Action::make('Copy')->url('/copy'))
+            ->hintAction(Action::make('Help')->url('/help/sku')),
+        // An explicit primary on a menu item, which a grouped item draws where v5's gray default would not.
+        'nodes/action-group-primary-item.json' => fn (): Component => ActionGroup::make([
+            Action::make('Feature')->action('/feature')->color('primary'),
+            Action::make('Archive')->action('/archive'),
+        ]),
+        // A notification's action that fires a browser event and posts to its same origin url (ADR-0169 amendments 3 and 5).
+        'nodes/notification-action-event-post.json' => fn (): array => Action::make('Retry')->dispatch('export-retried', ['id' => 7])->url('/exports/7/retry')->postToUrl()->toNotificationNode(),
         // The modal chrome, all seven members on one action: the shape of the modal chrome block,
         // which no other fixture carries past the three presentation flags.
         'nodes/action-modal-chrome.json' => fn (): Component => chromeTailAction(),

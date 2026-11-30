@@ -1,0 +1,25 @@
+{
+    "type": "action-group",
+    "props": {
+        "translations": {
+            "openMenu": "Open menu"
+        }
+    },
+    "children": [
+        {
+            "type": "action",
+            "props": {
+                "label": "Feature",
+                "action": "/feature",
+                "color": "primary"
+            }
+        },
+        {
+            "type": "action",
+            "props": {
+                "label": "Archive",
+                "action": "/archive"
+            }
+        }
+    ]
+}

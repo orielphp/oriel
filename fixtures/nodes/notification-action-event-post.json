@@ -1,0 +1,13 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Retry",
+        "event": "export-retried",
+        "eventData": {
+            "id": 7
+        },
+        "url": "/exports/7/retry",
+        "postToUrl": true,
+        "variant": "link"
+    }
+}
