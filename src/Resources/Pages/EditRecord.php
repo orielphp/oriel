@@ -210,7 +210,8 @@ class EditRecord extends Page
             ->success()
             ->send();
 
-        return redirect()->to($resource::getUrl('index'));
+        // v5's restore names no redirect: the list row and the record page each stay where they are.
+        return back();
     }
 
     /**

@@ -183,3 +183,11 @@ it('keeps the reader on a related records page after its table deletes a row, an
 
     $this->from('/rpar-notes/1/lines')->post('/rpar-notes/1/lines/'.Page::CALL_SEGMENT.'/delete')->assertRedirect('/rpar-notes');
 });
+
+it('keeps the reader on the page the resource\'s restore route was posted from, as v5\'s restore sends nowhere', function (): void {
+    $this->from('/rpar-notes/2/edit')->put('/rpar-notes/2/restore')->assertRedirect('/rpar-notes/2/edit');
+
+    RparNote::query()->whereKey(2)->firstOrFail()->delete();
+
+    $this->from('/rpar-notes')->put('/rpar-notes/2/restore')->assertRedirect('/rpar-notes');
+});
