@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
-use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
@@ -38,17 +37,14 @@ trait HasToolbarActions
     }
 
     /** Makes the table selectable. Detected on the builders, so no modal schema serializes. */
-    /**
-     * @param  class-string<Model>  $model
-     * @param  list<Component>|null  $actions
-     */
-    private function headDeleteBulkActions(string $model, ?array $actions = null): void
+    /** @param  list<Component>|null  $actions */
+    private function headDeleteBulkActions(string $modelLabel, ?array $actions = null): void
     {
         foreach ($actions ?? $this->toolbarActions as $action) {
             if ($action instanceof DeleteBulkAction) {
-                $action->headForModel($model);
+                $action->headForModelLabel($modelLabel);
             } elseif ($action instanceof ActionGroup) {
-                $this->headDeleteBulkActions($model, $action->componentChildren());
+                $this->headDeleteBulkActions($modelLabel, $action->componentChildren());
             }
         }
     }

@@ -133,3 +133,11 @@ it('heads a bare DeleteBulkAction with its table\'s plural model label, as v5\'s
         // An author's heading wins.
         ->and($heading(DeleteBulkAction::make()->action('/invoices')->modalHeading('Purge')))->toBe('Purge');
 });
+
+it('heads a bare DeleteBulkAction on a records() table with v5\'s default "records", and with the table\'s own model label when it names one', function (): void {
+    $heading = fn (Table $table): ?string => collect(json_decode(json_encode($table->toNode(), JSON_THROW_ON_ERROR), true)['props']['toolbarActions'] ?? [])->first()['props']['modal']['heading'] ?? null;
+    $records = fn (): Table => Table::make('rows')->records([['id' => 1, 'name' => 'One']])->columns([TextColumn::make('name')])->toolbarActions([DeleteBulkAction::make()->action('/rows')]);
+
+    expect($heading($records()))->toBe('Delete selected Records')
+        ->and($heading($records()->modelLabel('order item')))->toBe('Delete selected Order Items');
+});

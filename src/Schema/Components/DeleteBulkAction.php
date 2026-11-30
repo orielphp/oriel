@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Oriel\Oriel\Resources\Resource;
 
 /**
  * No per-record visibility: a bulk action is drawn once per table. The endpoint is the author's;
@@ -45,17 +46,15 @@ class DeleteBulkAction extends BulkAction
     }
 
     /**
-     * v5 heads it "Delete selected :label" with `getTitleCasePluralModelLabel()`; the table that
-     * draws it names its model, unless the author headed it.
+     * v5 heads it "Delete selected :label" with `getTitleCasePluralModelLabel()`, the table's model
+     * label pluralized; the table that draws it names that label, unless the author headed it.
      *
      * @internal
-     *
-     * @param  class-string<Model>  $model
      */
-    public function headForModel(string $model): void
+    public function headForModelLabel(string $label): void
     {
         if (! $this->headingDeclared) {
-            parent::modalHeading(self::chrome('resources.delete_selected_title', ['label' => Str::of(class_basename($model))->headline()->plural()->toString()]));
+            parent::modalHeading(self::chrome('resources.delete_selected_title', ['label' => Resource::titleCase(Str::plural($label))]));
         }
     }
 }

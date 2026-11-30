@@ -75,6 +75,18 @@ trait HasRecords
         return is_string($attribute) ? $attribute : null;
     }
 
+    /** v5's `getModelLabel()`: set, else the query's model as words, else "record" for a table with none. */
+    private function tableModelLabel(): string
+    {
+        $label = $this->evaluate($this->modelLabel);
+
+        return match (true) {
+            is_string($label) && $label !== '' => $label,
+            $this->query !== null => Str::of(class_basename($this->query->getModel()))->headline()->lower()->toString(),
+            default => Str::lower($this->chrome('resources.record')),
+        };
+    }
+
     /** Set, else the record's class as words, as v5's get_model_label() derives it. */
     private function modelLabelFor(Model $record): string
     {
