@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
@@ -98,6 +99,7 @@ trait InteractsWithResource
     protected static function presetAbility(Action $action): ?string
     {
         return match (true) {
+            $action instanceof CreateAction => 'create',
             $action instanceof EditAction => 'update',
             $action instanceof ViewAction => 'view',
             $action instanceof DeleteAction => 'delete',

@@ -40,6 +40,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
@@ -343,7 +344,7 @@ abstract class Page implements HasMiddleware
     /**
      * The presets v5's resource pages authorize by default (`Resources\Pages\Page::getDefaultActionAuthorizationResponse()`).
      */
-    private const array AUTHORIZED_PRESETS = [EditAction::class, ViewAction::class, DeleteAction::class, ReplicateAction::class, ForceDeleteAction::class, RestoreAction::class, DeleteBulkAction::class, ForceDeleteBulkAction::class, RestoreBulkAction::class];
+    private const array AUTHORIZED_PRESETS = [CreateAction::class, EditAction::class, ViewAction::class, DeleteAction::class, ReplicateAction::class, ForceDeleteAction::class, RestoreAction::class, DeleteBulkAction::class, ForceDeleteBulkAction::class, RestoreBulkAction::class];
 
     /**
      * v5's: the authorization a preset with no `authorize()` of its own asks, holding its record. A

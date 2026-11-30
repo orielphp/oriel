@@ -68,4 +68,49 @@ Route::middleware('web')->group(function () {
 
 The page asks the related model's `viewAny` policy and answers 403 when it refuses. Its breadcrumbs are the resource, the record and the relationship's title. `PostResource::getUrl('comments', ['record' => $post])` links to it.
 
-Unlike v5, the page names a relation manager instead of declaring the relationship, table and form itself, so one manager can serve both a record's edit page and its own page.
+The page can also be written as v5's own: declare `$relationship`, `table()`, `form()` and `infolist()` on the page and name no manager. Its table is the record's relation, so a row action finds only the record's children (another record's child is a 404). Its actions run on the page's call route: `CreateAction` saves through the relation, `CreateAction` and `EditAction` draw `form()` when they declare no schema of their own, `ViewAction` draws `infolist()`, and `DeleteAction` and `DeleteBulkAction` delete. No manager routes are registered.
+
+```php
+use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\CreateAction;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\ViewAction;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+class ManagePostComments extends ManageRelatedRecords
+{
+    protected static string $relationship = 'comments';
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('title')->required(),
+        ]);
+    }
+
+    public function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([
+            TextEntry::make('title'),
+        ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->columns([TextColumn::make('title')])
+            ->headerActions([CreateAction::make()])
+            ->recordActions([ViewAction::make(), EditAction::make(), DeleteAction::make()])
+            ->toolbarActions([DeleteBulkAction::make()]);
+    }
+}
+```
+
+In both forms a write asks the record's `update` policy first, then the related model's own ability (`create`, `update`, `delete`, `deleteAny` and the rest), and an action the reader may not use is hidden, row by row, and answers 403. `$relationshipTitle` names the relationship where its words do not.

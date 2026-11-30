@@ -162,6 +162,22 @@ Table::make('comments')
 
 `fillForm()`, `action()` or `url()` replace the defaults.
 
+## Creating a record
+
+`CreateAction` is Filament v5's create preset: labelled "New :label" after its model, with a plus icon in a menu. It opens a modal of its `schema()`, and its submit fills a new record of its `model()` and saves it on the page's call route, through its `relationship()` when it has one, then says Created. A second submit, "Create & create another", keeps the modal open for the next; `createAnother(false)` hides it. On a related records page it saves through the record's relation and draws the page's `form()` by default. Its key is `create`.
+
+```php
+use App\Models\Comment;
+use Oriel\Oriel\Schema\Components\CreateAction;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+CreateAction::make()
+    ->model(Comment::class)
+    ->schema([
+        TextInput::make('title')->required(),
+    ])
+```
+
 ## Copying a record
 
 `ReplicateAction` copies the record itself, as Filament's does: Oriel runs its code on the page's call route (see [Running an action's code](/actions/closures)), replicates the record without the attributes you exclude, saves the copy and sends "Replicated". It asks for no confirmation.
@@ -292,7 +308,7 @@ A deleted record also 404s when a route resolves it, which is what Restore and F
 
 A prebuilt action draws a button and nothing more, so hiding or showing one does not protect the route behind it. Authorize in the route.
 
-A resource registers the endpoints these actions point at, and they ask the model's policy before writing: `delete` for `DELETE /{slug}/{record}`, `restore` for `PUT /{slug}/{record}/restore` and `forceDelete` for `DELETE /{slug}/{record}/force`. A model with no policy allows the request. On a resource page, every prebuilt action asks its ability before it is drawn and again before it writes, as in Filament (`update` for `EditAction`, `delete`, `replicate`, `forceDelete`, `restore`, and `deleteAny`, `forceDeleteAny`, `restoreAny` for the bulk twins), and is hidden, row by row, for a reader the policy refuses. Routes you write yourself, including every bulk route, are not checked, so call your policy there. For a bulk route, check the ability on each record in the selection.
+A resource registers the endpoints these actions point at, and they ask the model's policy before writing: `delete` for `DELETE /{slug}/{record}`, `restore` for `PUT /{slug}/{record}/restore` and `forceDelete` for `DELETE /{slug}/{record}/force`. A model with no policy allows the request. On a resource page, every prebuilt action asks its ability before it is drawn and again before it writes, as in Filament (`create` for `CreateAction`, `update` for `EditAction`, `delete`, `replicate`, `forceDelete`, `restore`, and `deleteAny`, `forceDeleteAny`, `restoreAny` for the bulk twins), and is hidden, row by row, for a reader the policy refuses. Routes you write yourself, including every bulk route, are not checked, so call your policy there. For a bulk route, check the ability on each record in the selection.
 
 <Warning>
 Oriel never runs your policies over a selection. Filter the records a user may not act on out of the selection before you process it, and count them as failures in the report.
@@ -313,6 +329,7 @@ Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so eac
 - `ForceDeleteAction::make()` Label Force delete, `danger`, `delete` method, confirms, shown only on deleted records.
 - `ReplicateAction::make()` Label Replicate, copies the record on the page's call route, no confirmation. `excludeAttributes()`, `mutateRecordDataUsing()`, `beforeReplicaSaved()`, `afterReplicaSaved()`, `getReplica()`.
 - `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control; with no schema on a resource list, the view page.
+- `CreateAction::make()` Label "New :label", a modal of its schema that creates a record of its model on the page's call route, through its relationship when it has one, and says Created. `model()`, `relationship()`, `modelLabel()`, `createAnother()`.
 - `EditAction::make()` Label Edit, primary, the pencil icon; with `schema()` a modal form filled from the record that updates it and says Saved; with no schema on a resource list, the edit page.
 - `tableIcon(string|Closure|null $icon)` The icon an action draws in a table when it sets no `icon()`. Any action takes it.
 - `groupedIcon(string|Closure|null $icon)` The icon an action draws in an action group's menu when it sets no `icon()`. Any action takes it.
