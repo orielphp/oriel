@@ -184,6 +184,9 @@ class Action extends Component
     /** @var class-string<Model>|null the model of the table that draws this action, lent by the page */
     private ?string $tableModel = null;
 
+    /** The table that draws this action, lent by the page for its record title; not a closure, which readsRecord() would count. */
+    private ?Table $titleTable = null;
+
     private ?ActionGroup $group = null;
 
     /** The group whose menu draws this action, set by the group. */
@@ -196,14 +199,36 @@ class Action extends Component
     private bool $claimedBySubmitParent = false;
 
     /**
-     * A record preset's confirmation heading, v5's "{verb} :label" with the record's model label (as
-     * v5's getRecordTitle() falls back to it), else the preset's own label while no record is known.
+     * A record preset's confirmation heading, v5's "{verb} :label" with `getRecordTitle()`, else the
+     * preset's own label while no record is known.
      */
     protected static function recordConfirmationHeading(string $key, string $fallback): Closure
     {
-        return static fn (mixed $record = null): string => $record instanceof Model
-            ? self::chrome($key, ['label' => Str::of(class_basename($record))->headline()->lower()->toString()])
+        return static fn (Action $action, mixed $record = null): string => $record instanceof Model
+            ? self::chrome($key, ['label' => $action->getRecordTitle($record)])
             : self::chrome($fallback);
+    }
+
+    /**
+     * v5's `getRecordTitle()` (`InteractsWithRecord.php:153-179`): the table's title for the record
+     * (its `recordTitle()` or `recordTitleAttribute()`), else the model's label in words.
+     */
+    public function getRecordTitle(Model $record): string
+    {
+        return $this->titleTable?->getRecordTitle($record) ?? Str::of(class_basename($record))->headline()->lower()->toString();
+    }
+
+    /**
+     * Lends the table that draws this action, for its record title. Public because the caller is
+     * the Page.
+     *
+     * @internal
+     */
+    public function titleTable(?Table $table): static
+    {
+        $this->titleTable = $table;
+
+        return $this;
     }
 
     #[\Override]

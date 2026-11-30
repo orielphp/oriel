@@ -844,6 +844,7 @@ abstract class Page implements HasMiddleware
                     // v5's getModel() falls back to the table's model (InteractsWithRecord.php:268-272).
                     $model = $table?->getQuery()?->getModel();
                     $component->tableModel($model === null ? null : $model::class);
+                    $component->titleTable($table);
                     $component->defaultIndividualRecordAuthorizationUsing($this->getDefaultActionIndividualRecordAuthorizationResponseResolver(...));
 
                     if ($answers && array_any(self::AUTHORIZED_PRESETS, static fn (string $preset): bool => $component instanceof $preset)) {

@@ -1178,3 +1178,24 @@ class AclMadePage extends Page
         ];
     }
 }
+
+class AclTitledPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Table::make('titled')->query(AclProject::query()->where('archived', false))->recordTitleAttribute('name')->columns([TextColumn::make('name')])
+                ->recordActions([EditAction::make()->schema([TextInput::make('name')]), DeleteAction::make()]),
+        ];
+    }
+}
+
+// v5's EditAction and DeleteAction head their modal with getRecordTitle() (EditAction.php:34, DeleteAction.php:26), the table's title before the model label (InteractsWithRecord.php:153-179).
+it('heads a bare preset\'s modal with the table\'s record title', function (): void {
+    Page::route('acl-titled', AclTitledPage::class);
+
+    $rows = $this->get('/acl-titled', ACL_INERTIA)->assertOk()->json('props.envelope.schema.children.0.props.rows');
+
+    expect($rows[0]['_actionProps']['edit']['modal']['heading'] ?? null)->toBe('Edit Apollo')
+        ->and($rows[0]['_actionProps']['delete']['modal']['heading'] ?? null)->toBe('Delete Apollo');
+});
