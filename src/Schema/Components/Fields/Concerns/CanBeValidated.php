@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use BackedEnum;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -163,24 +164,15 @@ trait CanBeValidated
     public function unique(string|Closure|null $table = null, string|Closure|null $column = null, Model|Closure|null $ignorable = null, ?bool $ignoreRecord = null, ?Closure $modifyRuleUsing = null): static
     {
         return $this->rule(static function (Field $component, ?string $model, ?Model $record) use ($table, $column, $ignorable, $ignoreRecord, $modifyRuleUsing): mixed {
-            $table = $component->evaluate($table) ?? $model;
+            $table = self::ruleTable($component->evaluate($table) ?? $model);
 
-            if (! is_string($table) || $table === '') {
+            if ($table === null) {
                 return null;
             }
 
-            // An item or relation container field is named by its path; v5's getName() is the last segment.
-            $column = $component->evaluate($column) ?? Str::afterLast($component->stateName() ?? '', '.');
             $ignoreRecord ??= $component->shouldUniqueValidationIgnoreRecordByDefault();
             $ignorable = $ignoreRecord && $ignorable === null ? $record : $component->evaluate($ignorable);
-
-            // Laravel resolves a model class only when it is namespaced; resolved here for every model.
-            if (is_a($table, Model::class, true)) {
-                $instance = new $table;
-                $table = ($instance->getConnectionName() === null ? '' : $instance->getConnectionName().'.').$instance->getTable();
-            }
-
-            $rule = Rule::unique($table, is_string($column) && $column !== '' ? $column : 'NULL');
+            $rule = Rule::unique($table, self::ruleColumn($component, $column));
 
             if ($ignorable instanceof Model) {
                 $rule->ignore($ignorable->getOriginal($ignorable->getKeyName()), $ignorable->getQualifiedKeyName());
@@ -188,6 +180,89 @@ trait CanBeValidated
 
             return $modifyRuleUsing === null ? $rule : ($component->evaluate($modifyRuleUsing, ['rule' => $rule]) ?? $rule);
         });
+    }
+
+    /**
+     * v5's `scopedUnique()`: the value must not be held by another row of `$model` (the form's
+     * model by default) in `$column` (the field's name by default), asked through the model's own
+     * query so its global scopes apply. The form's record is ignored unless `$ignoreRecord` is
+     * false, or `$ignorable` when given. `$modifyQueryUsing` receives `$query` and may return a
+     * replacement. With no model the rule is left out, as in v5.
+     */
+    public function scopedUnique(string|Closure|null $model = null, string|Closure|null $column = null, Model|Closure|null $ignorable = null, ?bool $ignoreRecord = null, ?Closure $modifyQueryUsing = null): static
+    {
+        $declared = $model;
+
+        return $this->rule(static function (Field $component, ?string $model, ?Model $record) use ($declared, $column, $ignorable, $ignoreRecord, $modifyQueryUsing): ?Closure {
+            $class = $component->evaluate($declared) ?? $model;
+
+            if (! is_string($class) || ! is_a($class, Model::class, true)) {
+                return null;
+            }
+
+            $column = self::ruleColumn($component, $column);
+            $ignoreRecord ??= $component->shouldUniqueValidationIgnoreRecordByDefault();
+            $ignorable = $ignoreRecord && $ignorable === null ? $record : $component->evaluate($ignorable);
+
+            return static function (string $attribute, mixed $value, Closure $fail) use ($component, $class, $column, $ignorable, $modifyQueryUsing): void {
+                $query = $class::query()->where($column, $value);
+
+                if ($ignorable instanceof Model) {
+                    $query->whereKeyNot($ignorable->getKey());
+                }
+
+                $query = $modifyQueryUsing === null ? $query : ($component->evaluate($modifyQueryUsing, ['query' => $query]) ?? $query);
+
+                if ($query instanceof Builder && $query->exists()) {
+                    $fail($component->getValidationMessages()['unique'] ?? 'validation.unique')->translate();
+                }
+            };
+        });
+    }
+
+    /**
+     * v5's `exists()`: Laravel's `Rule::exists()` on `$table` (a table or a model class, the form's
+     * model by default) and `$column` (the field's name by default). `$modifyRuleUsing` receives
+     * `$rule` and may return a replacement. With no table and no model the rule is left out, as in
+     * v5.
+     */
+    public function exists(string|Closure|null $table = null, string|Closure|null $column = null, ?Closure $modifyRuleUsing = null): static
+    {
+        return $this->rule(static function (Field $component, ?string $model) use ($table, $column, $modifyRuleUsing): mixed {
+            $table = self::ruleTable($component->evaluate($table) ?? $model);
+
+            if ($table === null) {
+                return null;
+            }
+
+            $rule = Rule::exists($table, self::ruleColumn($component, $column));
+
+            return $modifyRuleUsing === null ? $rule : ($component->evaluate($modifyRuleUsing, ['rule' => $rule]) ?? $rule);
+        });
+    }
+
+    /** A table name, or a model class resolved to its connection and table, as Laravel resolves only a namespaced one. */
+    private static function ruleTable(mixed $table): ?string
+    {
+        if (! is_string($table) || $table === '') {
+            return null;
+        }
+
+        if (! is_a($table, Model::class, true)) {
+            return $table;
+        }
+
+        $instance = new $table;
+
+        return ($instance->getConnectionName() === null ? '' : $instance->getConnectionName().'.').$instance->getTable();
+    }
+
+    /** The column a database rule reads: declared, else the field's own name (an item field's last segment, v5's getName()). */
+    private static function ruleColumn(Field $component, string|Closure|null $column): string
+    {
+        $column = $component->evaluate($column) ?? Str::afterLast($component->stateName() ?? '', '.');
+
+        return is_string($column) && $column !== '' ? $column : 'NULL';
     }
 
     public function uniqueValidationIgnoresRecordByDefault(bool|Closure $condition = true): static
