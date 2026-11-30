@@ -24,6 +24,8 @@ trait HasRecords
 
     private string|Closure|null $modelLabel = null;
 
+    private string|Closure|null $pluralModelLabel = null;
+
     public function recordTitle(string|Closure|null $title): static
     {
         $this->recordTitle = $title;
@@ -41,6 +43,13 @@ trait HasRecords
     public function modelLabel(string|Closure|null $label): static
     {
         $this->modelLabel = $label;
+
+        return $this;
+    }
+
+    public function pluralModelLabel(string|Closure|null $label): static
+    {
+        $this->pluralModelLabel = $label;
 
         return $this;
     }
@@ -85,6 +94,14 @@ trait HasRecords
             $this->query !== null => Str::of(class_basename($this->query->getModel()))->headline()->lower()->toString(),
             default => Str::lower($this->chrome('resources.record')),
         };
+    }
+
+    /** v5's `getPluralModelLabel()`: set, else the model label made plural. */
+    private function tablePluralModelLabel(): string
+    {
+        $label = $this->evaluate($this->pluralModelLabel);
+
+        return is_string($label) && $label !== '' ? $label : Str::plural($this->tableModelLabel());
     }
 
     /** Set, else the record's class as words, as v5's get_model_label() derives it. */

@@ -12,6 +12,7 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -73,6 +74,13 @@ class LbProjectResource extends Resource
     {
         return $table->query(LbProject::query())->columns([TextColumn::make('name')]);
     }
+}
+
+class LbLabelledResource extends LbProjectResource
+{
+    protected static ?string $modelLabel = 'venture';
+
+    protected static ?string $slug = 'lb-ventures';
 }
 
 class LbPlainManager extends RelationManager
@@ -145,12 +153,32 @@ it('draws the declared title as the heading and the plural label in the empty st
         ->and($props['emptyStateHeading'])->toBe('No work items');
 });
 
-it('draws the relationship headline as the heading where no title is declared, and no noun in the empty state', function (): void {
+// v5 names an empty table by its plural model label, "No :model" (HasEmptyState.php:114-119), and a manager's table carries the manager's labels (RelationManager.php:310-311), declared or derived.
+it('draws the relationship headline as the heading where no title is declared, and the derived noun in the empty state', function (): void {
     LbTask::query()->delete();
     $props = LbPlainManager::getTable(LbProject::find(1))->toNode()['props'];
 
     expect($props['heading'])->toBe('Tasks')
-        ->and($props['emptyStateHeading'] ?? 'No records')->toBe('No records');
+        ->and($props['emptyStateHeading'])->toBe('No tasks');
+});
+
+// v5's Resource::configureTable() gives the list table the resource's labels (Resource.php:76-77), and a bare table derives them from its query's model, else "record" (HasRecords.php:154-183).
+it('names an empty resource table and a bare query table by their model, and a table without one by records', function (): void {
+    LbProject::query()->delete();
+
+    expect(LbProjectResource::getTable()->toNode()['props']['emptyStateHeading'])->toBe('No lb projects')
+        ->and(LbLabelledResource::getTable()->toNode()['props']['emptyStateHeading'])->toBe('No ventures')
+        ->and(Table::make('t')->query(LbTask::query()->whereRaw('1 = 0'))->columns([TextColumn::make('title')])->toNode()['props']['emptyStateHeading'])->toBe('No lb tasks')
+        ->and(Table::make('t')->records([])->columns([TextColumn::make('title')])->toNode()['props']['emptyStateHeading'])->toBe('No records')
+        ->and(Table::make('t')->records([])->columns([TextColumn::make('title')])->pluralModelLabel('people')->toNode()['props']['emptyStateHeading'])->toBe('No people');
+});
+
+// v5's Table::setUp() describes the empty state "Create a :model to get started." only when the table has a `create` action.
+it('describes an empty table with a create action as v5 does, and leaves one without it undescribed', function (): void {
+    $table = fn (array $header): array => Table::make('t')->query(LbTask::query()->whereRaw('1 = 0'))->columns([TextColumn::make('title')])->headerActions($header)->toNode()['props'];
+
+    expect($table([Action::make('New task')->key('create')->action('/t')])['emptyStateDescription'] ?? null)->toBe('Create a lb task to get started.')
+        ->and($table([Action::make('Import')->action('/t')]))->not->toHaveKey('emptyStateDescription');
 });
 
 it('lets the author table() override the declared heading, as v5 lets table() override', function (): void {

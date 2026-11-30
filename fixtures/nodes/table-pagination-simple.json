@@ -27,7 +27,7 @@
             ],
             "hasMorePages": true
         },
-        "emptyStateHeading": "No records",
+        "emptyStateHeading": "No fixture projects",
         "translations": {
             "perPage": "Rows per page",
             "perPageAll": "All",

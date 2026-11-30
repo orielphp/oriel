@@ -39,7 +39,7 @@
                                 "selectable": true,
                                 "maxSelectableRecords": 1,
                                 "keepSelectionWhenFiltered": true,
-                                "emptyStateHeading": "No records",
+                                "emptyStateHeading": "No fixture projects",
                                 "translations": {
                                     "perPage": "Rows per page",
                                     "perPageAll": "All",

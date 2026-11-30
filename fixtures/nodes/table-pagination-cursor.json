@@ -27,7 +27,7 @@
             "previousCursor": "eyJmaXh0dXJlX3Byb2plY3RzLmlkIjozLCJfcG9pbnRzVG9OZXh0SXRlbXMiOmZhbHNlfQ",
             "nextCursor": "eyJmaXh0dXJlX3Byb2plY3RzLmlkIjo0LCJfcG9pbnRzVG9OZXh0SXRlbXMiOnRydWV9"
         },
-        "emptyStateHeading": "No records",
+        "emptyStateHeading": "No fixture projects",
         "translations": {
             "perPage": "Rows per page",
             "perPageAll": "All",

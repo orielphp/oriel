@@ -25,7 +25,6 @@ return [
     'force_deleted' => 'Deleted permanently',
     'bulk_deleted' => 'Deleted :count records',
     'bulk_deleted_noun' => 'Deleted :count :noun',
-    'empty_noun' => 'No :plural',
     // Three titles rather than two, as v5 does: a partial outcome that does not say how partial is
     // barely better than a bare success.
     'bulk_processed' => 'Processed :count records',

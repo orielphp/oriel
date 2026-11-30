@@ -174,7 +174,7 @@ You may pass the enum to `headerActionsPosition()` on its own as well. `HeaderAc
 
 ## Writing the empty state
 
-A table with no rows shows an empty state. `emptyStateHeading()` sets its heading and `emptyStateDescription()` the line beneath it.
+A table with no rows shows an empty state. `emptyStateHeading()` sets its heading and `emptyStateDescription()` the line beneath it. Left unset, the heading names the table's model in the plural, "No projects" for a table over `Project::query()` and "No records" for one with no model, as Filament's does; `modelLabel()` and `pluralModelLabel()` choose the noun, and a resource's or a relation manager's table takes its own labels. A table with a `create` action is described "Create a project to get started." unless you set the line yourself.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -330,6 +330,7 @@ A table can carry actions as well as columns. A [row action](/tables/actions/row
 ### Empty state
 
 - `emptyStateHeading(Closure|string $heading)` Sets the empty state's heading.
+- `modelLabel(Closure|string|null $label)` and `pluralModelLabel(Closure|string|null $label)` Name the table's records, for the empty state and the record titles.
 - `emptyStateDescription(Closure|string $description)` Sets the line beneath the empty state's heading.
 - `emptyStateIcon(Closure|string $icon)` Names the icon above the empty state's heading.
 - `emptyStateActions(array $actions)` Sets the actions under the empty state's description.

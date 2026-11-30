@@ -164,7 +164,7 @@ it('withholds a deferred table on a full response and runs none of its query', f
         ->and($props['search']['value'])->toBe('ORD')
         ->and($props['columns'][0]['key'])->toBe('reference')
         ->and($props['translations']['loading'])->toBe('Loading...')
-        ->and($props['emptyStateHeading'])->toBe('No records');
+        ->and($props['emptyStateHeading'])->toBe('No defer loading orders');
 });
 
 it('fills a deferred table on a partial whose loaded set names it', function (): void {

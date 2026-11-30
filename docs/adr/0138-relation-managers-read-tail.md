@@ -44,3 +44,8 @@ Core: `RelationManagerStaticOwnerTest` (6), `RelationManagerReadGateTest` (12), 
 ## Amended by ADR-0147 (2026-10-20)
 
 The remainder at line 38 loses button side authorization, built by ADR-0147 D28. The rest of the list stands.
+
+## Amendment (2026-11-30): every table names its empty state by its model
+
+BREAKING. D4's "declared nothing, nothing changes" kept an undeclared manager's empty state at "No records", and a resource's list table and a bare query table drew it too. v5 heads every empty table "No :model" with the table's plural model label (`HasEmptyState::getEmptyStateHeading()`, 5.9.0), which a resource gives its list table (`Resource.php:76-77`), a manager its table (`RelationManager.php:310-311`), and a bare table derives from its query's model, else "records" (`HasRecords.php:154-183`); and its `Table::setUp()` describes the empty state "Create a :model to get started." when the table has a `create` action. Nothing recorded the difference as chosen; it was caution, and the maintainer's standing preference takes v5's behaviour there. Aligned: `Table` gains v5's `pluralModelLabel()`, its default heading is `tables.empty_heading` ("No :model") over that label, a resource and a manager set both labels on their table before the author's `table()` (as v5 does), and a table holding an action keyed `create` is described by default; an author's `emptyStateHeading()` or `emptyStateDescription()` wins as before. `resources.empty_noun` is gone. Fixtures: eight query backed tables now read "No fixture projects". Tests: core `tests/RelationManagerLabelsTest.php` (an undeclared manager, a resource, a labelled resource, a bare query table, a records table, a declared plural, the description with and without a create action), red before the change.
+

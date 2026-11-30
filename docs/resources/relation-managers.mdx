@@ -491,7 +491,7 @@ class WorkItemsRelationManager extends RelationManager
 ```
 
 - `$title` is the table's heading. With none declared it is the relationship name as a headline, so `workItems` heads the table "Work Items". A `heading()` you set in `table()` wins, and `heading(null)` there draws no heading.
-- `$pluralModelLabel` names the empty state ("No work items") and the bulk notifications ("Deleted 2 work items", singular for one). Without a declared label the notifications count "records".
+- `$pluralModelLabel` names the empty state ("No work items") and the bulk notifications ("Deleted 2 work items", singular for one). Without a declared label the empty state names the model label made plural ("No tasks") and the notifications count "records".
 - `$modelLabel` words the create, edit, attach and associate actions ("New work item", "Edit work item"). The create, attach and associate modal headings, and the bulk headings, name it in title case ("Create Work Item", "Delete selected Work Items"), as Filament does. It defaults to the lowercased headline of the relationship's singular, such as "work item".
 - `$recordLabel` is deprecated. It still words the actions when `$modelLabel` is not declared, but never the empty state or the notifications, so declare `$modelLabel` instead.
 

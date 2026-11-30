@@ -210,6 +210,17 @@ final class Table extends Component implements DefersLoading
         return $this->loadsWhenVisible ? DeferTrigger::Visible : DeferTrigger::Load;
     }
 
+    private function hasCreateAction(): bool
+    {
+        foreach ([...$this->headerActions, ...$this->emptyStateActions, ...$this->toolbarActions, ...$this->recordActions] as $action) {
+            if ($action instanceof Action && $action->reactiveScopeKey() === CreateAction::KEY) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -405,11 +416,12 @@ final class Table extends Component implements DefersLoading
             $props['pagination'] = $state['pagination'];
         }
 
-        // The heading is always present, the author's or the localized default.
+        // The heading is always present, the author's or v5's "No :model".
         $emptyStateHeading = $this->evaluate($this->emptyStateHeading);
-        $props['emptyStateHeading'] = $emptyStateHeading ?? $this->chrome('tables.empty_heading');
+        $props['emptyStateHeading'] = $emptyStateHeading ?? $this->chrome('tables.empty_heading', ['model' => $this->tablePluralModelLabel()]);
 
-        $emptyStateDescription = $this->evaluate($this->emptyStateDescription);
+        // v5's Table::setUp(): "Create a :model to get started." when the table has a `create` action.
+        $emptyStateDescription = $this->evaluate($this->emptyStateDescription) ?? ($this->hasCreateAction() ? $this->chrome('tables.empty_description', ['model' => $this->tableModelLabel()]) : null);
 
         if ($emptyStateDescription !== null) {
             $props['emptyStateDescription'] = $emptyStateDescription;

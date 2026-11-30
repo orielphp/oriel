@@ -165,7 +165,7 @@ abstract class Resource
      */
     public static function getTable(?Model $parent = null): Table
     {
-        $table = static::table(Table::make(static::getSlug()))
+        $table = static::table(Table::make(static::getSlug())->modelLabel(static::getModelLabel())->pluralModelLabel(static::getPluralModelLabel()))
             ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver(parent: $parent))
             ->exportUrlUsing(static fn (string $action): string => static::routeUrl('export', ['action' => $action], $parent))
             ->importUrlUsing(static fn (string $action): string => static::routeUrl('import', ['action' => $action], $parent));

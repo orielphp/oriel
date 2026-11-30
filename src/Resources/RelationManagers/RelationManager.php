@@ -625,10 +625,6 @@ abstract class RelationManager
 
         $table->heading(static::getTitle());
 
-        if (static::$pluralModelLabel !== null) {
-            $table->emptyStateHeading(static::chrome('resources.empty_noun', ['plural' => static::getPluralModelLabel()]));
-        }
-
         self::$drawingReadOnly = $readOnly;
 
         try {
@@ -640,7 +636,7 @@ abstract class RelationManager
             }
 
             // As v5's makeTable(), before the manager's own table(): a row is titled by the title attribute, else the model label.
-            $table->modelLabel(static::getModelLabel());
+            $table->modelLabel(static::getModelLabel())->pluralModelLabel(static::getPluralModelLabel());
 
             if (static::$recordTitleAttribute !== null && static::$recordTitleAttribute !== '') {
                 $table->recordTitleAttribute(static::$recordTitleAttribute);
