@@ -523,7 +523,11 @@ it('withholds a row modal with no form whose content reads the record, and draws
     Page::route('rij-formless', RijFormlessRowPage::class);
     $apollo = RijProject::create(['name' => 'Apollo']);
 
-    $envelope = json_encode($this->get('/rij-formless', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), JSON_THROW_ON_ERROR);
+    $tree = rijEnvelope($this, '/rij-formless');
+    $envelope = json_encode($tree, JSON_THROW_ON_ERROR);
+    // The client opens it once the mount pass answers, as it opens a mounter's.
+    expect(rijFind($tree, 'label', 'View')['props'] ?? [])->toMatchArray(['record' => '{key}', 'formless' => true, 'opensAfterMount' => true])
+        ->and(rijFind($tree, 'label', 'Help')['props'] ?? [])->not->toHaveKey('opensAfterMount');
     $scope = $this->post('/rij-formless/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'view', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]], [
         'X-Inertia' => 'true',
         'X-Inertia-Version' => '1',
