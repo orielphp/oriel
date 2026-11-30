@@ -2153,7 +2153,7 @@ class Action extends Component
                 $name = $field->propValue('name');
 
                 if ($field instanceof Field && is_string($name) && array_key_exists($name, $data)) {
-                    $field->fillDefault($data[$name]);
+                    $field->fillDefault(self::enumsAsValues($data[$name]));
                 }
             }
         }

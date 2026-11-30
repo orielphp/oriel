@@ -10,6 +10,8 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
@@ -94,4 +96,44 @@ it('withholds a row modal whose fillForm() reads the record, and answers its row
     ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
 
     expect(array_column(array_column($answer['children'], 'props'), 'default', 'name'))->toBe(['price' => '299.00', 'qty' => '41']);
+});
+
+enum FfrStatus: string
+{
+    case Active = 'active';
+    case OnHold = 'on_hold';
+}
+
+class FfrEnumPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('products')->query(FfrProduct::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Change status')
+                ->key('change-status')
+                ->action('/ffr/{key}/status')
+                ->fillForm(fn (FfrProduct $record): array => ['status' => FfrStatus::OnHold, 'tags' => [FfrStatus::Active, FfrStatus::OnHold], 'name' => $record->getAttribute('name')])
+                ->schema([ToggleButtons::make('status')->options(FfrStatus::class), ToggleButtons::make('tags')->options(FfrStatus::class)->multiple(), TextInput::make('name')]),
+        ])];
+    }
+}
+
+it('fills a field from an enum the fillForm() closure hands it, as v5 fills its state', function (): void {
+    Page::route('ffr-enum', FfrEnumPage::class);
+    $alpha = FfrProduct::create(['name' => 'Alpha', 'price' => '12.00', 'qty' => 3]);
+
+    $answer = $this->post('/ffr-enum/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'change-status', Page::REACTIVE_RECORD_KEY => (string) $alpha->getKey()]], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect(array_column(array_column($answer['children'], 'props'), 'default', 'name'))->toBe(['status' => 'on_hold', 'tags' => ['active', 'on_hold'], 'name' => 'Alpha']);
+});
+
+it('fills a form from an enum, as a record\'s cast attribute fills it', function (): void {
+    $node = Form::make()->schema([ToggleButtons::make('status')->options(FfrStatus::class)])->fill(['status' => FfrStatus::Active])->toNode();
+
+    expect($node['children'][0]['props']['default'] ?? null)->toBe('active');
 });

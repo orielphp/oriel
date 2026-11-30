@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema;
 
+use BackedEnum;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -1273,6 +1274,16 @@ abstract class Component
      * is Form.
      */
     protected function fillDefault(mixed $value): void {}
+
+    /** A filled enum, as v5's state holds it, reaches the field as the value its options are keyed by. */
+    protected static function enumsAsValues(mixed $value): mixed
+    {
+        return match (true) {
+            $value instanceof BackedEnum => $value->value,
+            is_array($value) => array_map(self::enumsAsValues(...), $value),
+            default => $value,
+        };
+    }
 
     /**
      * What a `$set` of null writes: the field holds nothing, so it serializes no default. A fill

@@ -160,7 +160,7 @@ final class Form extends Component
      */
     public function fill(array $state): static
     {
-        $state = array_filter($state, static fn (mixed $value): bool => $value !== null);
+        $state = array_map(self::enumsAsValues(...), array_filter($state, static fn (mixed $value): bool => $value !== null));
 
         if ($state === []) {
             return $this;
