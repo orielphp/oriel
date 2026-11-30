@@ -762,6 +762,44 @@ it('keeps a row action and a bulk action sharing a key apart by the kind the dra
     expect(AclLog::$log)->toBe([['row', 4], ['bulk', [1, 4]]]);
 });
 
+class AclSharedKeyPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Action::make('Archive all')->key('archive')->action(static function (): void {
+                AclLog::$log[] = 'page';
+            }),
+            Table::make('shared')->query(AclProject::query())->columns([TextColumn::make('name')])
+                ->recordActions([Action::make('Archive')->key('archive')->action(static function (AclProject $record): void {
+                    AclLog::$log[] = ['row', $record->getKey()];
+                })]),
+        ];
+    }
+}
+
+// v5 resolves a page's own action (`resolveAction()`) apart from its table's (`resolveTableAction()`, actions/src/Concerns/InteractsWithActions.php:697-713), so they may share a name.
+it('keeps a page action and a table action sharing a key apart, the table\'s url marked', function (): void {
+    Page::route('acl-shared', AclSharedKeyPage::class);
+
+    $envelope = $this->get('/acl-shared', ACL_INERTIA)->assertOk()->json('props.envelope');
+    $urls = [];
+    array_walk_recursive($envelope, static function (mixed $value, string|int $key) use (&$urls): void {
+        if ($key === 'action' && is_string($value)) {
+            $urls[] = $value;
+        }
+    });
+
+    expect($urls)->toBe(['/acl-shared/'.Page::CALL_SEGMENT.'/archive', '/acl-shared/'.Page::CALL_SEGMENT.'/archive/{key}?table=1']);
+
+    $this->post('/acl-shared/'.Page::CALL_SEGMENT.'/archive')->assertRedirect();
+    $this->post('/acl-shared/'.Page::CALL_SEGMENT.'/archive/4?table=1')->assertRedirect();
+    $this->post('/acl-shared/'.Page::CALL_SEGMENT.'/archive/4')->assertNotFound();
+    $this->post('/acl-shared/'.Page::CALL_SEGMENT.'/archive?table=1')->assertNotFound();
+
+    expect(AclLog::$log)->toBe(['page', ['row', 4]]);
+});
+
 it('still refuses two actions of one kind sharing a key', function (): void {
     Page::route('acl-kinds', AclKindsPage::class);
     AclKindsPage::$twoBulk = true;

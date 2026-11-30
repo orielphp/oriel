@@ -172,6 +172,12 @@ abstract class Page implements HasMiddleware
     public const string CALL_BULK = 'bulk';
 
     /**
+     * The query string member marking a called action as a table's, drawn only where a page action
+     * shares its key: v5 resolves a page's own actions apart from its table's.
+     */
+    public const string CALL_TABLE = 'table';
+
+    /**
      * Route parameter names no page URI is likely to hold: the page's own parameters sit beside
      * them.
      */
@@ -810,19 +816,30 @@ abstract class Page implements HasMiddleware
 
         $seen = [];
         // The reader's query string rides each call, so the row is found under the filters and search the reader sees (a trashed row among them). A link's tableAction members name what it opened, not the table's state.
-        $query = Arr::except($request->query(), [self::CALL_REGION, self::CALL_BULK, 'tableAction', 'tableActionRecord', 'tableActionArguments']);
+        $query = Arr::except($request->query(), [self::CALL_REGION, self::CALL_BULK, self::CALL_TABLE, 'tableAction', 'tableActionRecord', 'tableActionArguments']);
         $regionQuery = $region === null ? [] : [self::CALL_REGION => $region];
+        $callable = self::callableActions($components);
 
-        foreach (self::callableActions($components) as [$action]) {
+        foreach ($callable as [$action, $ancestors]) {
             $key = $action->requireCallKey();
-            $bulk = $action instanceof BulkAction;
+            $kind = self::callKind($action, $ancestors);
 
-            if (isset($seen[$bulk][$key]) && $seen[$bulk][$key] !== $action) {
-                throw new LogicException(sprintf('Two %s running an action() closure share the key "%s" in one scope (the page\'s content or one region). The call route finds the action by key, so give one another key().', $bulk ? 'bulk actions' : 'actions', $key));
+            if (isset($seen[$kind][$key]) && $seen[$kind][$key] !== $action) {
+                throw new LogicException(sprintf('Two %s running an action() closure share the key "%s" in one scope (the page\'s content or one region). The call route finds the action by key, so give one another key().', $kind === self::CALL_BULK ? 'bulk actions' : ($kind === self::CALL_TABLE ? 'table actions' : 'actions'), $key));
             }
 
-            $seen[$bulk][$key] = $action;
-            $actionQuery = [...$query, ...($bulk ? [self::CALL_BULK => '1'] : []), ...$regionQuery];
+            $seen[$kind][$key] = $action;
+        }
+
+        foreach ($callable as [$action, $ancestors]) {
+            $key = $action->requireCallKey();
+            $kind = self::callKind($action, $ancestors);
+            $marker = match (true) {
+                $kind === self::CALL_BULK => [self::CALL_BULK => '1'],
+                $kind === self::CALL_TABLE && isset($seen['page'][$key]) => [self::CALL_TABLE => '1'],
+                default => [],
+            };
+            $actionQuery = [...$query, ...$marker, ...$regionQuery];
 
             $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').($actionQuery === [] ? '' : '?'.Arr::query($actionQuery)));
         }
@@ -897,6 +914,21 @@ abstract class Page implements HasMiddleware
     }
 
     /**
+     * The key space a callable action belongs to, as v5 keeps them: a table's bulk actions, its
+     * other actions (a cell's included), and the page's own.
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private static function callKind(Action $action, array $ancestors): string
+    {
+        return match (true) {
+            $action instanceof BulkAction => self::CALL_BULK,
+            array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Table) => self::CALL_TABLE,
+            default => 'page',
+        };
+    }
+
+    /**
      * v5's `callMountedAction()` for an action Oriel runs (ADR-0170). The client names the action by
      * key, its row by key and its region; everything else is the page's own definition. In order:
      * the page's own authorization, the action found in the scope, the row through the table's
@@ -927,8 +959,17 @@ abstract class Page implements HasMiddleware
         $this->prepareActionCalls($components, $region);
         $this->prepareOptionsRoute($components, $region);
 
+        $callable = array_values(array_filter(self::callableActions($components), static fn (array $pair): bool => $pair[0]->requireCallKey() === $key));
+        $kinds = array_map(static fn (array $pair): string => self::callKind($pair[0], $pair[1]), $callable);
         $bulk = $request->query(self::CALL_BULK) === '1';
-        $found = array_find(self::callableActions($components), static fn (array $pair): bool => $pair[0]->requireCallKey() === $key && ($pair[0] instanceof BulkAction) === $bulk);
+        // Unmarked, a page action first, else a table's: the table's url is marked only where a page action shares its key.
+        $kind = match (true) {
+            $bulk => self::CALL_BULK,
+            $request->query(self::CALL_TABLE) === '1' => in_array('page', $kinds, true) ? self::CALL_TABLE : null,
+            default => in_array('page', $kinds, true) ? 'page' : self::CALL_TABLE,
+        };
+        $index = array_search($kind, $kinds, true);
+        $found = $index === false ? null : $callable[$index];
 
         abort_if($found === null, 404);
 
@@ -979,7 +1020,7 @@ abstract class Page implements HasMiddleware
 
         if ($rateLimit !== null) {
             // v5 keys the limit by the component, the mounted action and the reader's address.
-            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $bulk ? 'bulk' : '', $region ?? '', $recordKey ?? '', $request->ip() ?? '']));
+            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $kind ?? '', $region ?? '', $recordKey ?? '', $request->ip() ?? '']));
 
             if (RateLimiter::tooManyAttempts($limiterKey, $rateLimit)) {
                 $action->sendRateLimitedNotification(RateLimiter::availableIn($limiterKey));
