@@ -787,7 +787,7 @@ class Action extends Component
 
     /**
      * The chrome this row's record resolves, past the defaults a renderer assumes: label always,
-     * color unless primary, disabled only when true, icon and tooltip only when set.
+     * color unless primary outside a menu, disabled only when true, icon and tooltip only when set.
      *
      * @internal
      *
@@ -812,7 +812,7 @@ class Action extends Component
                 continue;
             }
 
-            if ($resolved === null || $resolved === '' || ($name === 'color' && $resolved === 'primary')) {
+            if ($resolved === null || $resolved === '' || ($name === 'color' && $resolved === 'primary' && $this->menu?->drawsMenu() !== true)) {
                 continue;
             }
 
@@ -1901,7 +1901,7 @@ class Action extends Component
             throw new InvalidArgumentException(sprintf('The action "%s" calls dispatch() or postToUrl(), which only a notification runs. On a page, fire a browser event with Effect::event() or post with action(\'/url\').', $this->reactiveScopeLabel()));
         }
 
-        if ($this->declaredColor !== null && $this->menu?->drawsMenu() === true && ! array_key_exists('color', $props) && $this->evaluate($this->declaredColor, $this->evaluationBag()) === 'primary') {
+        if ($this->declaredColor !== null && $this->menu?->drawsMenu() === true && ! array_key_exists('color', $props) && ! $this->leftForRowChrome($this->declaredColor) && $this->evaluate($this->declaredColor, $this->evaluationBag()) === 'primary') {
             $props['color'] = 'primary';
         }
 

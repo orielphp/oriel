@@ -177,3 +177,20 @@ it('resolves modal heading, description and submit label closures per row, under
         ->and($node['props']['rows'][0]['_actionProps'])->toBe(['cancel' => ['modal' => ['heading' => 'Cancel OR-1']]])
         ->and($node['props']['rows'][1]['_actionProps'])->toBe(['cancel' => ['modal' => ['heading' => 'Cancel OR-2', 'description' => 'It has shipped.']]]);
 });
+
+it('resolves a grouped row action\'s record-typed color() closure per row only, a resolved primary tinting that row', function () {
+    $node = recordChromeTable([
+        ActionGroup::make([
+            Action::make('Toggle')
+                ->key('toggle')
+                ->color(fn (RecordChromeOrder $record): string => $record->shipped ? 'primary' : 'danger')
+                ->action('/orders/{key}/toggle'),
+        ])->key('more'),
+    ])->toNode();
+
+    $rows = $node['props']['rows'];
+
+    expect($node['props']['recordActions'][0]['children'][0]['props'])->not->toHaveKey('color')
+        ->and($rows[0]['_actionProps'])->toBe(['toggle' => ['color' => 'danger']])
+        ->and($rows[1]['_actionProps'])->toBe(['toggle' => ['color' => 'primary']]);
+});
