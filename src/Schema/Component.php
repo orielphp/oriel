@@ -75,6 +75,17 @@ abstract class Component
     private array $slots = [];
 
     /**
+     * Per slot, v5's `Action|Closure` entries in declared order, for a slot holding a closure: each
+     * closure resolves once, with this component's injections, when the slot is first read.
+     *
+     * @var array<string, list<Component|Closure>>
+     */
+    private array $slotEntries = [];
+
+    /** @var array<string, true> */
+    private array $resolvedSlotEntries = [];
+
+    /**
      * The component whose schema() or slot() holds this one, for what a container cascades down.
      */
     private ?Component $container = null;
@@ -135,6 +146,15 @@ abstract class Component
             ),
             $this->slots,
         );
+
+        $this->slotEntries = array_map(static fn (array $entries): array => array_map(static fn (Component|Closure $entry): Component|Closure => $entry instanceof Component ? clone $entry : $entry, $entries), $this->slotEntries);
+
+        // A copy resolves its own closures, with its own state (a repeater item's).
+        foreach (array_keys($this->resolvedSlotEntries) as $name) {
+            $this->slots[$name] = [];
+        }
+
+        $this->resolvedSlotEntries = [];
 
         $this->adopt([...$this->children, ...array_merge(...array_values($this->slots) ?: [[]])], rebind: true);
     }
@@ -625,6 +645,13 @@ abstract class Component
 
         foreach ($components as $component) {
             $component->reactiveContext = $context;
+
+            // A slot closure resolved under the earlier context resolves again under this one.
+            foreach (array_keys($component->resolvedSlotEntries) as $name) {
+                $component->slots[$name] = [];
+            }
+
+            $component->resolvedSlotEntries = [];
         }
 
         // A relation container's fields belong to the related record, as v5 gives its child schema
@@ -716,7 +743,7 @@ abstract class Component
     public function needsReactivity(): bool
     {
         return array_any(
-            [$this->visibleCondition, $this->hiddenCondition, ...array_values($this->props)],
+            [$this->visibleCondition, $this->hiddenCondition, ...array_values($this->props), ...array_merge(...array_values($this->slotEntries) ?: [[]])],
             static fn (mixed $value): bool => $value instanceof Closure && self::readsState($value),
         );
     }
@@ -1115,7 +1142,81 @@ abstract class Component
      */
     protected function slotContents(string $name): array
     {
+        $this->resolveSlotEntries($name);
+
         return $this->slots[$name] ?? [];
+    }
+
+    /**
+     * Appends to a slot as v5's `prefixActions()` and `hintActions()` do: a closure among the entries
+     * returns an action, a list of them or null, evaluated with this component's injections when
+     * the slot is first read.
+     *
+     * @param  array<Component|Closure>  $entries
+     */
+    protected function appendSlotEntries(string $name, array $entries): static
+    {
+        if (! isset($this->slotEntries[$name]) && array_all($entries, static fn (mixed $entry): bool => $entry instanceof Component)) {
+            /** @var list<Component> $entries */
+            return $this->slot($name, [...$this->slotContents($name), ...$entries]);
+        }
+
+        $this->slotEntries[$name] = [...($this->slotEntries[$name] ?? $this->slots[$name] ?? []), ...array_values($entries)];
+        unset($this->resolvedSlotEntries[$name]);
+
+        return $this->slot($name, []);
+    }
+
+    /**
+     * The named-slot components with every slot closure resolved, for a walk over what is drawn.
+     *
+     * @return list<Component>
+     */
+    protected function drawnSlotComponents(): array
+    {
+        $this->resolveSlotEntries();
+
+        return $this->slotComponents();
+    }
+
+    /**
+     * Resolves the slots holding a closure, once per context. A walk that runs before the form's
+     * state is known (`$tentative`) leaves a closure that reads it for a later read.
+     */
+    private function resolveSlotEntries(?string $only = null, bool $tentative = false): void
+    {
+        foreach ($this->slotEntries as $name => $entries) {
+            if (($only !== null && $name !== $only) || isset($this->resolvedSlotEntries[$name])) {
+                continue;
+            }
+
+            $resolved = [];
+
+            try {
+                foreach ($entries as $entry) {
+                    foreach (Arr::wrap($entry instanceof Closure ? $this->evaluate($entry, $this->evaluationBag()) : $entry) as $component) {
+                        $resolved[] = $component instanceof Component ? $component : throw new InvalidArgumentException(sprintf('A closure given to the "%s" slot of %s returned %s. Return an action, a list of actions, or null.', $name, static::class, get_debug_type($component)));
+                    }
+                }
+            } catch (LogicException $exception) {
+                if ($tentative && $this->reactiveContext?->state->isAvailable() !== true) {
+                    continue;
+                }
+
+                throw $exception;
+            }
+
+            $this->resolvedSlotEntries[$name] = true;
+            $this->slots[$name] = $resolved;
+            $this->adopt($resolved);
+
+            // Drawn after the form pushed its context, so it receives the field's.
+            if ($this->reactiveContext !== null) {
+                foreach ($resolved as $component) {
+                    $component->applyReactiveContext($this->reactiveContext);
+                }
+            }
+        }
     }
 
     /**
@@ -1137,6 +1238,8 @@ abstract class Component
      */
     public function actionSearchChildren(): array
     {
+        $this->resolveSlotEntries(tentative: true);
+
         return [...$this->componentChildren(), ...$this->slotComponents()];
     }
 
@@ -1343,6 +1446,8 @@ abstract class Component
         }
 
         $cascaded = $this->cascadesInlineLabel() ? $inlineLabel : null;
+
+        $this->resolveSlotEntries();
 
         $slots = array_filter(
             array_map(fn (array $components): array => self::toNodes($components, $ancestors, $cascaded), $this->slots),

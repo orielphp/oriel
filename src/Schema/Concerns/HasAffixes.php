@@ -35,26 +35,27 @@ trait HasAffixes
 
     protected string|Closure|null $suffixIconColor = null;
 
-    public function prefixAction(Action $action): static
+    /** v5's: an action, or a closure returning one, evaluated with the field's injections. */
+    public function prefixAction(Action|Closure $action): static
     {
         return $this->prefixActions([$action]);
     }
 
-    /** @param  list<Action>  $actions */
+    /** @param  array<Action|Closure>  $actions */
     public function prefixActions(array $actions): static
     {
-        return $this->slot('prefix-actions', [...$this->slotContents('prefix-actions'), ...$actions]);
+        return $this->appendSlotEntries('prefix-actions', $actions);
     }
 
-    public function suffixAction(Action $action): static
+    public function suffixAction(Action|Closure $action): static
     {
         return $this->suffixActions([$action]);
     }
 
-    /** @param  list<Action>  $actions */
+    /** @param  array<Action|Closure>  $actions */
     public function suffixActions(array $actions): static
     {
-        return $this->slot('suffix-actions', [...$this->slotContents('suffix-actions'), ...$actions]);
+        return $this->appendSlotEntries('suffix-actions', $actions);
     }
 
     /** Static text on the leading edge, such as a currency symbol. */

@@ -36,14 +36,15 @@ trait HasHint
         return $this->prop('hintColor', $color);
     }
 
-    public function hintAction(Action $action): static
+    /** v5's: an action, or a closure returning one, evaluated with the field's injections. */
+    public function hintAction(Action|Closure $action): static
     {
         return $this->hintActions([$action]);
     }
 
-    /** @param  list<Action>  $actions */
+    /** @param  array<Action|Closure>  $actions */
     public function hintActions(array $actions): static
     {
-        return $this->slot('after-label', [...$this->slotContents('after-label'), ...$actions]);
+        return $this->appendSlotEntries('after-label', $actions);
     }
 }

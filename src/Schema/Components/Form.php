@@ -1164,7 +1164,7 @@ final class Form extends Component
                 }
 
                 $walk($component->componentChildren());
-                $walk($component->slotComponents(), $component instanceof Field ? $component : null);
+                $walk($component->drawnSlotComponents(), $component instanceof Field ? $component : null);
             }
         };
         $walk([...$this->componentChildren(), ...$this->slotComponents()]);

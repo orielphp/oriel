@@ -6,6 +6,7 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
@@ -41,6 +42,23 @@ class FaaPage extends Page
                     Action::make('Fill hidden')->key('fill-hidden')->action(fn (Set $set) => [$set('locked', 'L'), $set('secret', 'S')]),
                 ]),
                 TextInput::make('gone')->hidden()->suffixAction(Action::make('Never')->key('never')->action(fn (Set $set) => $set('price', 'never'))),
+            ]),
+        ];
+    }
+}
+
+class FaaClosurePage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Form::make('/faa/closures')->key('closures')->fill(['unit' => 'kg', 'note' => '', 'lines' => [['qty' => '2'], ['qty' => '5']]])->schema([
+                TextInput::make('unit')->suffixAction(fn (Get $get): Action => Action::make('Per '.$get('unit'))->key('per-unit')->action(fn (Set $set) => $set('note', 'per')))
+                    ->prefixActions([fn (): ?Action => null, Action::make('Plain')->key('plain')->url('/x'), fn (Field $component): Action => Action::make('From '.$component->stateName())->key('from-name')->url('/y')]),
+                TextInput::make('note')->hintActions([fn (): array => [Action::make('One')->key('one')->url('/1'), Action::make('Two')->key('two')->url('/2')]]),
+                Repeater::make('lines')->schema([
+                    TextInput::make('qty')->suffixAction(fn (Get $get): Action => Action::make('Qty '.$get('qty'))->key('qty')->url('/q')),
+                ]),
             ]),
         ];
     }
@@ -113,4 +131,35 @@ it('runs nothing for the action of a hidden field', function () use ($state): vo
 
 it('refuses a hint action on a Hidden field, which draws no label row', function (): void {
     expect(fn () => Hidden::make('token')->hintAction(Action::make('Go')->url('/x')))->toThrow(InvalidArgumentException::class);
+});
+
+it('takes v5\'s Closure for an affix or hint action and a list holding closures, evaluated with the field\'s injections, null left out, order kept', function (): void {
+    Page::route('faa-closures', FaaClosurePage::class);
+
+    $envelope = $this->get('/faa-closures', FAA_INERTIA)->assertOk()->json('props.envelope');
+    $labels = static fn (?array $field, string $slot): array => array_map(static fn (array $action): string => $action['props']['label'], $field['slots'][$slot] ?? []);
+
+    expect($labels(faaField($envelope, 'unit'), 'suffix-actions'))->toBe(['Per kg'])
+        ->and($labels(faaField($envelope, 'unit'), 'prefix-actions'))->toBe(['Plain', 'From unit'])
+        ->and($labels(faaField($envelope, 'note'), 'after-label'))->toBe(['One', 'Two'])
+        ->and(faaField($envelope, 'unit')['slots']['suffix-actions'][0]['props']['writesState'])->toBe('per-unit');
+
+    expect($labels(faaField($envelope, 'lines.0.qty'), 'suffix-actions'))->toBe(['Qty 2'])
+        ->and($labels(faaField($envelope, 'lines.1.qty'), 'suffix-actions'))->toBe(['Qty 5']);
+});
+
+it('runs a closure-made affix action on the reactive pass', function (): void {
+    Page::route('faa-closures', FaaClosurePage::class);
+
+    $form = $this->post('/faa-closures/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'closures', 'state' => ['unit' => 'kg', 'note' => '', 'lines' => []], 'updated' => null, Page::REACTIVE_CALL_KEY => ['action' => 'per-unit']]], [
+        ...FAA_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
+    ])->assertOk()->json('props.'.Page::FORM_SCOPE_PROP);
+
+    expect($form['props']['reactiveWrites'])->toBe(['note']);
+});
+
+it('refuses a closure that returns something other than an action', function (): void {
+    expect(fn () => TextInput::make('x')->suffixAction(fn (): string => 'nope')->toNode())->toThrow(InvalidArgumentException::class, 'Return an action, a list of actions, or null');
 });
