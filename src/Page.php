@@ -988,14 +988,10 @@ abstract class Page implements HasMiddleware
         }
 
         $validate = null;
-        // A relationship select resolves against the table's model, as when the table draws it, or the record's.
-        $nearestTable = array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Table);
-        $tableQuery = $nearestTable instanceof Table ? $nearestTable->getQuery() : null;
-        $model = $tableQuery !== null ? $tableQuery->getModel()::class : ($record === null ? null : $record::class);
-        $modalForm = static fn (): Form => $model === null ? $action->modalSchemaForm() : $action->modalSchemaForm()->model($model);
+        self::resolveModalSelects($action, $ancestors);
 
         if ($action->opensFormModal()) {
-            $form = $modalForm();
+            $form = $action->modalSchemaForm();
             $validate = static function () use ($form, $request): array {
                 /** @var array<string, mixed> $data */
                 $data = $form->castNumericState(Validator::make($request->all(), $form->getValidationRules($request), $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate());
@@ -1005,7 +1001,7 @@ abstract class Page implements HasMiddleware
         }
 
         if ($request->isAttemptingPrecognition()) {
-            $form = $modalForm();
+            $form = $action->modalSchemaForm();
 
             return Precognition::answer($request, static fn (): array => Validator::make($request->all(), $request->filterPrecognitiveRules($form->getValidationRules($request)), $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate());
         }
@@ -1459,8 +1455,27 @@ abstract class Page implements HasMiddleware
         }
 
         $opening = $payload[self::REACTIVE_OPENING_KEY] ?? [];
+        self::resolveModalSelects($action, $ancestors);
 
         return $action->mountedActions($chain, is_array($opening) ? array_values(array_filter($opening, 'is_string')) : [])->toNode();
+    }
+
+    /**
+     * An action's modal answered alone, on its mount pass or its call, gives its relationship
+     * selects the model the nearest table gives them when it draws the action, or the record's.
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private static function resolveModalSelects(Action $action, array $ancestors): void
+    {
+        $table = array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Table);
+        $query = $table instanceof Table ? $table->getQuery() : null;
+        $record = $action->getRecord();
+        $model = $query !== null ? $query->getModel()::class : ($record === null ? null : $record::class);
+
+        if ($model !== null) {
+            $action->modalSchemaForm()->model($model);
+        }
     }
 
     /**

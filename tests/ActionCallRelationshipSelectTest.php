@@ -53,6 +53,9 @@ class AcrPage extends Page
             ->recordActions([
                 Action::make('Assign')->key('assign')->schema([$owner()])
                     ->action(static fn (AcrItem $record, array $data) => $record->update($data)),
+                Action::make('Reassign')->key('reassign')->schema([$owner()->searchable()])
+                    ->fillForm(static fn (AcrItem $record): array => ['owner_id' => $record->getAttribute('owner_id')])
+                    ->action(static fn (AcrItem $record, array $data) => $record->update($data)),
             ])
             ->toolbarActions([
                 BulkAction::make('Assign')->key('assign')->schema([$owner()])
@@ -93,4 +96,15 @@ it('validates a bulk action\'s relationship select against the table\'s model an
     $this->post('/acr/'.Page::CALL_SEGMENT.'/assign?bulk=1', ['mode' => 'all', 'owner_id' => 2])->assertRedirect();
 
     expect(AcrItem::query()->pluck('owner_id', 'id')->all())->toBe([1 => 2, 2 => 2]);
+});
+
+it('opens a row modal that reads its record with its relationship select resolved against the table\'s model', function (): void {
+    $answer = $this->post('/acr/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'reassign', Page::REACTIVE_RECORD_KEY => '2']], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect($answer['children'][0]['props'])->toMatchArray(['name' => 'owner_id', 'default' => 1, 'selectedOptions' => [['value' => 1, 'label' => 'Ada']]]);
 });
