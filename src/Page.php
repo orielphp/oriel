@@ -871,7 +871,10 @@ abstract class Page implements HasMiddleware
                 $found[] = [$component, $ancestors];
             }
 
-            foreach (self::callableActions($component->actionSearchChildren(), [...$ancestors, $component]) as $path) {
+            // A column's cell action is the table's, as v5 caches it among the table's actions.
+            $children = $component instanceof Table ? [...$component->actionSearchChildren(), ...$component->columnActions()] : $component->actionSearchChildren();
+
+            foreach (self::callableActions($children, [...$ancestors, $component]) as $path) {
                 $found[] = $path;
             }
         }

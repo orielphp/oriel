@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
@@ -63,6 +64,11 @@ trait HasDisplayInteraction
         }
 
         $action->placeholderScope($scope);
+
+        // A column's cell action is a row's, asked per row as a row action is (ADR-0170).
+        if ($this instanceof Column) {
+            $action->askedPerRow();
+        }
 
         $this->action = $action;
 

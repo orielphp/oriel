@@ -18,7 +18,7 @@ Action::make('Archive')
     ->successNotificationTitle('Archived')
 ```
 
-The closure runs on a page registered with `Page::route()` or on a resource's pages (`Resource::routes()` registers the route for each page). The action sits in the page's content or in a declared region: a page header, a record page's header, a table's row, bulk, header, toolbar and empty state actions, an action group, a modal's footer, an infolist. An action posting to a route you own (`action('/url')`) keeps working as before.
+The closure runs on a page registered with `Page::route()` or on a resource's pages (`Resource::routes()` registers the route for each page). The action sits in the page's content or in a declared region: a page header, a record page's header, a table's row, bulk, header, toolbar and empty state actions, a column's cell action, an action group, a modal's footer, an infolist. An action posting to a route you own (`action('/url')`) keeps working as before.
 
 ## What the closure receives
 
@@ -106,7 +106,7 @@ On a table fed by `records()`, `$records` holds the selected rows, as in Filamen
 
 ## Limits
 
-- A closure action inside a form, a repeater item's action, a column's cell action and an action of a table drawn inside a row's modal are not routed, and drawing one throws, naming why. An `action()` closure asking for `$get` or `$set` writes the form's state instead (see [Sections](/schemas/section)).
+- A closure action inside a form, a repeater item's action and an action of a table drawn inside a row's modal are not routed, and drawing one throws, naming why. A column's cell action is routed as a row action is. An `action()` closure asking for `$get` or `$set` writes the form's state instead (see [Sections](/schemas/section)).
 - A closure that declares a `string` return is still read as the url `action()` posts to.
 - Two closure actions of one kind in one scope (the page's content or one region) need distinct keys. A table's bulk actions are their own kind, as in Filament v5, so a row action and a bulk action may share a key (`approve` and a bulk `approve`); the bulk action's url carries `?bulk=1`. An action without a `key()` takes one from its label.
 - The route is a POST under the page's url, so it passes through the page's middleware, CSRF protection included.

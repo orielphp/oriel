@@ -1095,3 +1095,34 @@ it('runs a table header, toolbar and empty state action and an infolist\'s actio
 
     expect(AclLog::$log)->toBe(['head', 'tool', 'start', ['note', 4]]);
 });
+
+class AclCellPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Table::make('cells')->query(AclProject::query()->where('archived', false))->columns([
+                TextColumn::make('name')->action(Action::make('Open cell')->key('open-cell')
+                    ->hidden(static fn (AclProject $record): bool => $record->name === 'Locked')
+                    ->action(static function (AclProject $record): void {
+                        AclLog::$log[] = ['open-cell', $record->getKey()];
+                    })),
+            ]),
+        ];
+    }
+}
+
+// v5 caches a column's action among the table's actions (`tables/src/Table/Concerns/HasActions.php:55-74`) and mounts it under the table context with the row's key, as a row action.
+it('runs a column\'s cell action on its row, refusing a row outside the query or one it is hidden for', function (): void {
+    Page::route('acl-cell', AclCellPage::class);
+
+    $envelope = $this->get('/acl-cell', ACL_INERTIA)->assertOk()->json('props.envelope');
+
+    expect(aclFind($envelope, 'open-cell')['props']['action'] ?? null)->toBe('/acl-cell/'.Page::CALL_SEGMENT.'/open-cell/{key}');
+
+    $this->post('/acl-cell/'.Page::CALL_SEGMENT.'/open-cell/3')->assertNotFound();
+    $this->post('/acl-cell/'.Page::CALL_SEGMENT.'/open-cell/2')->assertNotFound();
+    $this->post('/acl-cell/'.Page::CALL_SEGMENT.'/open-cell/4')->assertRedirect();
+
+    expect(AclLog::$log)->toBe([['open-cell', 4]]);
+});
