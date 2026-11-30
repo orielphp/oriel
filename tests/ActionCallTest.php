@@ -626,9 +626,9 @@ it('refuses a closure action where Oriel cannot route it, naming why', function 
     'on a page registered without Page::route()' => ['/acl-unrouted'],
 ]);
 
-it('keeps a closure declaring a string return as the url resolver it was', function (): void {
+it('posts to a url()->postToUrl() closure, where a string returning action() closure is now the handler', function (): void {
     $node = Table::make('t')->records(fn (): array => [])->columns([TextColumn::make('name')])
-        ->recordActions([Action::make('Go')->key('go')->action(fn (): string => '/go/{key}')])->toNode();
+        ->recordActions([Action::make('Go')->key('go')->url(fn (): string => '/go/{key}')->postToUrl()])->toNode();
 
     expect(aclFind($node, 'go')['props']['action'])->toBe('/go/{key}');
 });

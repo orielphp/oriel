@@ -42,7 +42,7 @@ it('refuses a url() closure that resolves to anything but a url', function (): v
 
 // ADR-0170: an action() closure declaring no string return is v5's handler, run on the page's call route.
 it('takes an action() closure declaring a string return as the url, and any other as the handler', function (): void {
-    expect(arwProps(Action::make('Delete')->action(fn (): string => '/posts/1'))['action'])->toBe('/posts/1')
+    expect(arwProps(Action::make('Delete')->url(fn (): string => '/posts/1')->postToUrl())['action'])->toBe('/posts/1')
         ->and(Action::make('Delete')->action(fn (): bool => true)->hasCallback())->toBeTrue();
 });
 

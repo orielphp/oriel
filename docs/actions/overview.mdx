@@ -56,7 +56,22 @@ Action::make('Send test notification')
 
 Pass a path for an endpoint in your own app, which is what `route(..., absolute: false)` returns. A path keeps the same schema working in every environment, with no host to break behind a proxy. Keep a full url for a `url()` link to another site.
 
-A closure passed to `url()` or `action()` returns the url. It runs while the page is drawn, not on click, so a closure that returns anything but a string throws an `InvalidArgumentException`. The work belongs in the route the url names.
+A closure passed to `url()` returns the url. It runs while the page is drawn, not on click, so a closure that returns anything but a string throws an `InvalidArgumentException`. A closure passed to `action()` is the action's code, which Oriel runs on click (see [Closures](/actions/closures)).
+
+## Posting to a url
+
+`postToUrl()` makes the click post to the `url()` instead of navigating, as in Filament v5. The post carries the reader's CSRF token, so the url must be on this application's own origin and open in the same tab; another origin, a scheme or `openUrlInNewTab()` throws. A confirmation or a modal form posts to the same url, as `action('/url')` posts. On a row, `{key}` in the url names the row, and a `url()` closure reading `$record` resolves for each row, as a navigating `url()` does.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Archive drafts')
+    ->requiresConfirmation()
+    ->url('/posts/archive-drafts')
+    ->postToUrl()
+```
+
+The post is always a `POST`, so `postToUrl()` refuses `method()`. Use `action('/url')` with `method()` for another verb.
 
 ## Setting the request method
 

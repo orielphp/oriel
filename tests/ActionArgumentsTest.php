@@ -239,23 +239,23 @@ it('refuses arguments it cannot seal, by name', function (Closure $build, string
 })->with([
     'an object' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments(['post' => new stdClass]), 'not an object'],
     'a list, not a map' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments([7]), 'a key that is not a name'],
-    'a url drawn from them' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete/'.$arguments['post'])->arguments(['post' => 7]), 'draws its action() url from $arguments'],
+    'a url drawn from them' => [fn () => Action::make('Delete')->key('delete')->url(fn (array $arguments): string => '/aa/delete/'.$arguments['post'])->postToUrl()->arguments(['post' => 7]), 'draws the url it posts to from $arguments'],
 ]);
 
 // The page measures the url its handler would rebuild, with no arguments, against the one it
 // seals, rather than reading a parameter's NAME: a closure can reach the arguments off the
 // action or `$component`.
 it('refuses a url read from the arguments however the closure reaches them', function (Closure $build): void {
-    expect(fn () => $build()->toNode())->toThrow(LogicException::class, 'draws its action() url from $arguments');
+    expect(fn () => $build()->toNode())->toThrow(LogicException::class, 'draws the url it posts to from $arguments');
 })->with([
-    'off the action' => [fn () => Action::make('Delete')->key('delete')->action(fn (Action $action): string => '/aa/delete/'.$action->getArguments()['post'])->arguments(['post' => 7])],
-    'off $component' => [fn () => Action::make('Delete')->key('delete')->action(fn (Component $component): string => '/aa/delete/'.($component instanceof Action ? $component->getArguments()['post'] : ''))->arguments(['post' => 7])],
+    'off the action' => [fn () => Action::make('Delete')->key('delete')->url(fn (Action $action): string => '/aa/delete/'.$action->getArguments()['post'])->postToUrl()->arguments(['post' => 7])],
+    'off $component' => [fn () => Action::make('Delete')->key('delete')->url(fn (Component $component): string => '/aa/delete/'.($component instanceof Action ? $component->getArguments()['post'] : ''))->postToUrl()->arguments(['post' => 7])],
     'through use' => [function (): Action {
         $delete = Action::make('Delete')->key('delete')->arguments(['post' => 7]);
 
-        return $delete->action(fn (): string => '/aa/delete/'.$delete->getArguments()['post']);
+        return $delete->url(fn (): string => '/aa/delete/'.$delete->getArguments()['post'])->postToUrl();
     }],
-    'defaulting without them' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete/'.($arguments['post'] ?? 'all'))->arguments(['post' => 7])],
+    'defaulting without them' => [fn () => Action::make('Delete')->key('delete')->url(fn (array $arguments): string => '/aa/delete/'.($arguments['post'] ?? 'all'))->postToUrl()->arguments(['post' => 7])],
 ]);
 
 it('seals a url closure that reaches the action or asks for the arguments but draws the same url', function (Closure $build): void {
@@ -265,8 +265,8 @@ it('seals a url closure that reaches the action or asks for the arguments but dr
         ->and(SealedArguments::open($action->requireArgumentsTarget(), aaProps($action)['arguments']))->toBe(['post' => 7]);
 })->with([
     // A closure that reads only its record, which a name-based check wrongly refused.
-    'the action and its record' => [fn () => Action::make('Delete')->key('delete')->record(null)->action(fn (Action $action, ?Model $record): string => '/aa/delete/'.($record?->getKey() ?? 'none'))->arguments(['post' => 7])],
-    'the arguments, unused' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete')->arguments(['post' => 7])],
+    'the action and its record' => [fn () => Action::make('Delete')->key('delete')->record(null)->url(fn (Action $action, ?Model $record): string => '/aa/delete/'.($record?->getKey() ?? 'none'))->postToUrl()->arguments(['post' => 7])],
+    'the arguments, unused' => [fn () => Action::make('Delete')->key('delete')->url(fn (array $arguments): string => '/aa/delete')->postToUrl()->arguments(['post' => 7])],
 ]);
 
 it('makes v5\'s second submit: a gray button drawing its own arguments over its parent\'s, sealed to the parent', function (): void {

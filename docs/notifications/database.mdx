@@ -82,7 +82,7 @@ Notification::make()
     ->sendToDatabase($recipient);
 ```
 
-`markAsRead()` and `markAsUnread()` belong to stored notifications: a toast refuses them. `dispatch()` and `postToUrl()` work on a toast too, posting the url directly with the same origin check; a page action refuses both (use `Effect::event()` and `action('/url')` there). v5's `dispatchSelf()` and `dispatchTo()` name a Livewire component, which Oriel does not have: listen for the window event in your own script instead.
+`markAsRead()` and `markAsUnread()` belong to stored notifications: a toast refuses them. `dispatch()` and `postToUrl()` work on a toast too, posting the url directly with the same origin check; a page action refuses `dispatch()` (use `Effect::event()` there) and posts with `postToUrl()` as its [route form](/actions/overview#posting-to-a-url) does. v5's `dispatchSelf()` and `dispatchTo()` name a Livewire component, which Oriel does not have: listen for the window event in your own script instead.
 
 `downloads()` is the one exception that is stored as data. It takes a list of `label` and `url` pairs, which a reader draws as links.
 

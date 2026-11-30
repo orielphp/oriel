@@ -15,6 +15,7 @@ use LogicException;
 use Oriel\Oriel\Actions\ActionStatus;
 use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Effects\Effect;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -45,8 +46,6 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Oriel\Oriel\Support\Exceptions\Cancel;
 use Oriel\Oriel\Support\Exceptions\Halt;
-use ReflectionFunction;
-use ReflectionNamedType;
 use Throwable;
 use UnitEnum;
 
@@ -90,6 +89,9 @@ class Action extends Component
 
     /** An action() closure asking for `$get` or `$set`: it writes form state on click. */
     private ?Closure $writesState = null;
+
+    /** v5's `postToUrl()`: the url() is posted to, drawn as the route form's `action`. */
+    private bool $postsToUrl = false;
 
     /** v5's action() closure, run by the page's call route (ADR-0170). */
     private ?Closure $callback = null;
@@ -210,9 +212,13 @@ class Action extends Component
         return $action;
     }
 
-    /** Mutually exclusive with action() and with a modal form. */
+    /** Mutually exclusive with action() and, unless it posts with postToUrl(), with a modal form. */
     public function url(string|Closure $url): static
     {
+        if ($this->postsToUrl) {
+            return $this->postTo($url);
+        }
+
         $this->guardExclusive('action');
 
         if ($this->callback !== null) {
@@ -235,14 +241,52 @@ class Action extends Component
     }
 
     /**
+     * v5's `postToUrl()`: the click posts to the url() with the reader's CSRF token instead of
+     * navigating, so a confirmation or a modal form posts there as `action('/url')` does. The url
+     * stays on this application's origin; a closure reading `$record` resolves per row.
+     */
+    public function postToUrl(bool $condition = true): static
+    {
+        if ($condition === $this->postsToUrl) {
+            return $this;
+        }
+
+        $url = $this->propValue($condition ? 'url' : 'action');
+        $this->forgetProp($condition ? 'url' : 'action');
+        $this->postsToUrl = $condition;
+
+        return is_string($url) || $url instanceof Closure ? $this->url($url) : $this;
+    }
+
+    private function postTo(string|Closure $url): static
+    {
+        $this->guardExclusive('url');
+
+        if ($this->callback !== null) {
+            throw new InvalidArgumentException('An action declares either url() or action(), never both.');
+        }
+
+        $this->refuseMethodBesideUrl();
+
+        return $this->prop('action', $url);
+    }
+
+    /** @internal */
+    public function postsToUrl(): bool
+    {
+        return $this->postsToUrl;
+    }
+
+    /**
      * Posts to this url; with schema(), the modal form submits here. A closure is v5's handler,
      * which the page runs on its call route (ADR-0170), unless it asks for `$get` or `$set` (it
-     * writes form state, ADR-0159) or declares a `string` return (it resolves the url). The later
-     * call replaces the earlier, as v5's one handler does. Mutually exclusive with url().
+     * writes form state, ADR-0159). A url to post to is url()->postToUrl(). The later call
+     * replaces the earlier, as v5's one handler does. Mutually exclusive with url().
      */
     public function action(string|Closure $url): static
     {
         $this->guardExclusive('url');
+        $this->postsToUrl = false;
         $this->writesState = null;
         $this->callback = null;
         $this->callbackIsDefault = false;
@@ -256,20 +300,13 @@ class Action extends Component
             return $this;
         }
 
-        if ($url instanceof Closure && ! self::resolvesUrl($url)) {
+        if ($url instanceof Closure) {
             $this->callback = $url;
 
             return $this;
         }
 
         return $this->prop('action', $url);
-    }
-
-    private static function resolvesUrl(Closure $closure): bool
-    {
-        $type = new ReflectionFunction($closure)->getReturnType();
-
-        return $type instanceof ReflectionNamedType && $type->getName() === 'string';
     }
 
     /**
@@ -675,6 +712,10 @@ class Action extends Component
         if ($this->methodDeclared && $this->hasProp('url')) {
             throw new InvalidArgumentException('An action with url() navigates with GET, so method() would reach nothing. Drop method(), or post through action() instead.');
         }
+
+        if ($this->methodDeclared && $this->postsToUrl) {
+            throw new InvalidArgumentException('An action with postToUrl() posts its url as a form does, so method() would reach nothing. Drop method(), or send another verb through action(\'/url\') instead.');
+        }
     }
 
     public function color(string|Closure $color): static
@@ -781,7 +822,8 @@ class Action extends Component
     /** @internal */
     public function resolvesChromePerRow(): bool
     {
-        return ($this->authorizationLeftForRow() && $this->hasAuthorizationTooltip())
+        return $this->postsToUrlPerRow()
+            || ($this->authorizationLeftForRow() && $this->hasAuthorizationTooltip())
             || array_any([$this->propValue('label'), $this->propValue('color'), $this->propValue('disabled'), $this->icon, $this->tooltip, ...$this->modal], $this->leftForRowChrome(...));
     }
 
@@ -796,6 +838,11 @@ class Action extends Component
     public function chromeForRecord(mixed $record): array
     {
         $chrome = [];
+
+        if ($this->postsToUrlPerRow()) {
+            $url = $this->evaluate($this->propValue('action'), ['record' => $record]);
+            $chrome['action'] = $this->assertPostableUrl(is_string($url) ? $url : throw new InvalidArgumentException(sprintf('The url() closure of the action "%s" resolved to %s, where a url is posted to.', $this->reactiveScopeLabel(), get_debug_type($url))));
+        }
 
         foreach (['label' => $this->propValue('label'), 'color' => $this->propValue('color'), 'disabled' => $this->propValue('disabled'), 'icon' => $this->icon, 'tooltip' => $this->tooltip] as $name => $value) {
             if (! $this->leftForRowChrome($value)) {
@@ -960,6 +1007,25 @@ class Action extends Component
         return $this->asyncSelectNamed($this->answerableSelectsIn([$this]), $name);
     }
 
+    /** A row action posting with postToUrl() to a url its closure resolves from `$record`. */
+    private function postsToUrlPerRow(): bool
+    {
+        return $this->postsToUrl && $this->leftForRowChrome($this->propValue('action'));
+    }
+
+    /**
+     * v5's postToUrl() posts a form carrying the reader's CSRF token, so the url stays on this
+     * application's origin, as a notification's does (ADR-0169 amendment 3).
+     */
+    private function assertPostableUrl(string $url): string
+    {
+        if (! Notification::isSameOriginUrl($url, url('/'))) {
+            throw new InvalidArgumentException(sprintf('The action "%s" posts with postToUrl() to "%s", which is not on this application\'s own origin: the post carries the reader\'s CSRF token.', $this->reactiveScopeLabel(), $url));
+        }
+
+        return $url;
+    }
+
     /** Whether a click navigates, as v5's getUrl() answers. */
     public function hasUrl(): bool
     {
@@ -994,6 +1060,10 @@ class Action extends Component
 
         if ($this->resolvesUrlPerRow()) {
             unset($props['url']);
+        }
+
+        if ($this->postsToUrlPerRow()) {
+            unset($props['action']);
         }
 
         foreach (['label', 'color', 'disabled'] as $name) {
@@ -1118,12 +1188,6 @@ class Action extends Component
         $this->prop('event', $event);
 
         return $data === [] ? $this->forgetProp('eventData') : $this->prop('eventData', $data);
-    }
-
-    /** v5's `postToUrl()`: a notification's action, stored or a toast, posts to its same origin url() (ADR-0169 amendments 3 and 4). */
-    public function postToUrl(bool|Closure $condition = true): static
-    {
-        return $this->propUnlessResolved('postToUrl', $condition, false);
     }
 
     public function link(): static
@@ -1475,6 +1539,11 @@ class Action extends Component
      */
     public function argumentsTarget(): ?string
     {
+        // Each row posts to its own url, which carries what the route needs.
+        if ($this->postsToUrlPerRow()) {
+            return null;
+        }
+
         $url = $this->evaluate($this->propValue('action'));
         $method = $this->propValue('method');
         $method = is_string($method) ? $method : 'post';
@@ -1503,14 +1572,18 @@ class Action extends Component
             return $this->modalSubmitProps();
         }
 
+        if ($this->getArguments() === []) {
+            return [];
+        }
+
         $target = $this->argumentsTarget();
 
-        if ($this->getArguments() === [] || $target === null) {
+        if ($target === null) {
             return [];
         }
 
         if ($this->propValue('action') instanceof Closure && $this->argumentlessTarget() !== $target) {
-            throw new LogicException(sprintf('The action "%s" draws its action() url from $arguments (by name, off the action or $component, or through use), or draws a url that changes from one call to the next, and its arguments are sealed to that url, which its handler rebuilds without them. Keep the url independent of the arguments and the same on every call.', $this->reactiveScopeLabel()));
+            throw new LogicException(sprintf('The action "%s" draws the url it posts to from $arguments (by name, off the action or $component, or through use), or draws a url that changes from one call to the next, and its arguments are sealed to that url, which its handler rebuilds without them. Keep the url independent of the arguments and the same on every call.', $this->reactiveScopeLabel()));
         }
 
         return ['arguments' => SealedArguments::seal($target, $this->getArguments(), $this->reactiveScopeLabel())];
@@ -1897,8 +1970,25 @@ class Action extends Component
 
         $props = parent::resolveProps();
 
-        if (! $this->drawnInNotification && array_intersect_key($props, ['event' => true, 'postToUrl' => true]) !== []) {
-            throw new InvalidArgumentException(sprintf('The action "%s" calls dispatch() or postToUrl(), which only a notification runs. On a page, fire a browser event with Effect::event() or post with action(\'/url\').', $this->reactiveScopeLabel()));
+        if (! $this->drawnInNotification && array_key_exists('event', $props)) {
+            throw new InvalidArgumentException(sprintf('The action "%s" calls dispatch(), which only a notification runs. On a page, fire a browser event with Effect::event().', $this->reactiveScopeLabel()));
+        }
+
+        // A notification's button keeps v5's shape, the url flagged to post, which the
+        // notification checks; a page's is drawn as the route form's `action`.
+        if ($this->postsToUrl && $this->drawnInNotification) {
+            $props = array_key_exists('action', $props)
+                ? array_combine(array_map(static fn (string $key): string => $key === 'action' ? 'url' : $key, array_keys($props)), $props)
+                : $props;
+            $props = [...array_slice($props, 0, (int) array_search('url', array_keys($props), true) + 1), 'postToUrl' => true, ...$props];
+        } elseif ($this->postsToUrl) {
+            if (array_key_exists('urlInNewTab', $props)) {
+                throw new InvalidArgumentException(sprintf('The action "%s" posts with postToUrl(), which posts in the same tab: drop openUrlInNewTab().', $this->reactiveScopeLabel()));
+            }
+
+            if (is_string($props['action'] ?? null)) {
+                $this->assertPostableUrl($props['action']);
+            }
         }
 
         if ($this->declaredColor !== null && $this->menu?->drawsMenu() === true && ! array_key_exists('color', $props) && ! $this->leftForRowChrome($this->declaredColor) && $this->evaluate($this->declaredColor, $this->evaluationBag()) === 'primary') {
@@ -1949,11 +2039,11 @@ class Action extends Component
         $this->refuseDeferredContainersInSchema();
         $this->refuseSaveTriggersInModal();
 
-        if ($this->hasForm && ! array_key_exists('action', $props)) {
+        if ($this->hasForm && ! array_key_exists('action', $props) && ! $this->postsToUrlPerRow()) {
             throw new InvalidArgumentException('An action with a modal form declares the action() it submits to.');
         }
 
-        if ($this->hasForm && is_string($props['action'])) {
+        if ($this->hasForm && is_string($props['action'] ?? null)) {
             $method = $props['method'] ?? 'post';
             $drawn = [...$this->componentChildren(), ...$this->slotComponents()];
 

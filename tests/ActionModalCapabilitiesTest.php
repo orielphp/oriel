@@ -152,7 +152,7 @@ it('scans a footer action for placeholders the way it scans a grouped one', func
 });
 
 it('forwards the registration scope into a footer action', function () {
-    $footer = Action::make('Save draft')->action(fn (): string => '/posts/{slug}/draft');
+    $footer = Action::make('Save draft')->url(fn (): string => '/posts/{slug}/draft')->postToUrl();
 
     $action = modalFormAction()->extraModalFooterActions([$footer])->placeholderScope(PlaceholderScope::Toolbar);
 

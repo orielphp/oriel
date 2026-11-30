@@ -57,9 +57,13 @@ class BulkAction extends Action
 
     /** Rejected rather than left to render a link that silently ignores the selection. */
     #[\Override]
-    public function url(string|Closure $url): static
+    protected function resolveProps(): array
     {
-        throw new InvalidArgumentException('A bulk action operates on a selection and cannot navigate with url(); post the selected keys through action().');
+        if ($this->hasProp('url')) {
+            throw new InvalidArgumentException('A bulk action operates on a selection and cannot navigate with url(); post the selected keys with url()->postToUrl() or through action().');
+        }
+
+        return parent::resolveProps();
     }
 
     /**

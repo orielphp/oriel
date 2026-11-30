@@ -173,7 +173,7 @@ it('refuses an event name that could shadow a native one, as Effect::event() doe
     expect(fn () => Action::make('Go')->dispatch('1 click'))->toThrow(InvalidArgumentException::class, 'must start with a letter');
 });
 
-it('draws v5\'s dispatch() and postToUrl() on a toast, as v5\'s toast renders the action, and refuses both on a page, where nothing runs them', function () {
+it('draws v5\'s dispatch() and postToUrl() on a toast, as v5\'s toast renders the action, refuses dispatch() on a page and posts there as the route form', function () {
     expect(Notification::make()->title('Saved')->actions([
         Action::make('Show')->dispatch('shown', ['id' => 7]),
         Action::make('Retry')->url('/exports/7/retry')->postToUrl(),
@@ -182,7 +182,7 @@ it('draws v5\'s dispatch() and postToUrl() on a toast, as v5\'s toast renders th
         ['type' => 'action', 'props' => ['label' => 'Retry', 'url' => '/exports/7/retry', 'postToUrl' => true, 'variant' => 'link']],
     ])
         ->and(fn () => Action::make('Show')->dispatch('shown')->toNode())->toThrow(InvalidArgumentException::class, 'which only a notification runs')
-        ->and(fn () => Action::make('Go')->url('/x')->postToUrl()->toNode())->toThrow(InvalidArgumentException::class, 'which only a notification runs');
+        ->and(Action::make('Go')->url('/x')->postToUrl()->toNode()['props'])->toBe(['label' => 'Go', 'action' => '/x']);
 });
 
 it('refuses a toast\'s post to another origin, a scheme, a bent path, a new tab or no url, as a stored one\'s', function (Action $action) {
