@@ -241,8 +241,8 @@ describe('translations', function (): void {
             ->and($keys(wholeUpload()->openable()))->toBe([...ORIGINAL_NINE, 'open'])
             ->and($keys(wholeUpload()->downloadable()))->toBe([...ORIGINAL_NINE, 'download'])
             ->and($keys(wholeUpload()->multiple()->reorderable()))->toBe([...ORIGINAL_NINE, 'move_up', 'move_down'])
-            ->and($keys(wholeUpload()->imageEditor()))->toContain('edit', 'editor_title', 'editor_failed', 'editor_svg_confirm')
-            ->and(count($keys(wholeUpload()->imageEditor())))->toBe(9 + 27)
+            ->and($keys(wholeUpload()->imageEditor()))->toContain('edit', 'editor_title', 'editor_failed', 'editor_svg_confirm', 'editor_reset')
+            ->and(count($keys(wholeUpload()->imageEditor())))->toBe(9 + 28)
             ->and(wholeProps(wholeUpload()->openable())['translations']['open'])->toBe('Open :name');
     });
 });

@@ -141,6 +141,7 @@ return [
     'file_upload_editor_width' => 'Width',
     'file_upload_editor_height' => 'Height',
     'file_upload_editor_rotation' => 'Rotation',
+    'file_upload_editor_reset' => 'Reset',
     'file_upload_editor_svg_confirm' => 'Saving an edited SVG turns it into a PNG. Continue?',
     'file_upload_editor_svg_disabled' => 'SVG files cannot be edited.',
     'file_upload_editor_failed' => 'That image could not be opened for editing.',

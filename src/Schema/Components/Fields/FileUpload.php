@@ -684,7 +684,7 @@ final class FileUpload extends Field
                 'editor_zoom_in', 'editor_zoom_out', 'editor_zoom_100', 'editor_move_left', 'editor_move_right',
                 'editor_move_up', 'editor_move_down', 'editor_rotate_left', 'editor_rotate_right',
                 'editor_flip_horizontal', 'editor_flip_vertical', 'editor_aspect_ratio', 'editor_no_fixed_ratio',
-                'editor_x', 'editor_y', 'editor_width', 'editor_height', 'editor_rotation',
+                'editor_x', 'editor_y', 'editor_width', 'editor_height', 'editor_rotation', 'editor_reset',
                 'editor_svg_confirm', 'editor_svg_disabled', 'editor_failed',
             ],
         ];

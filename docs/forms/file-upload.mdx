@@ -309,7 +309,7 @@ FileUpload::make('cover')
 
 ## Editing images in the browser
 
-`imageEditor()` adds an Edit button to each image. It opens a dialog that crops, rotates, flips and zooms the image, then uploads the result as a new file through the same endpoint, so the edited file is validated like any other.
+`imageEditor()` adds an Edit button to each image. It opens a dialog that crops, rotates, flips and zooms the image (Reset puts the image and the crop back as they opened), then uploads the result as a new file through the same endpoint, so the edited file is validated like any other.
 
 `imageEditorAspectRatioOptions()` lists the ratios the dialog offers, with `null` meaning no fixed ratio. The dialog offers a choice only when two or more ratios end up on the list, counting the ratio of an automatic crop. `imageEditorMode()` takes 1, 2 or 3, the cropper's view modes. `imageEditorEmptyFillColor()` fills any area the image does not cover, and takes a hex, `rgb()`, `hsl()` or lowercase named color. Together, `imageEditorViewportWidth()` and `imageEditorViewportHeight()` set the crop box's starting aspect ratio, and one alone does nothing. A resize target or crop ratio on the field takes precedence.
 
