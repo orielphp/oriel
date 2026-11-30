@@ -39,6 +39,10 @@ class ViewAction extends Action
     public function schema(array $components): static
     {
         // The row's record reaches a formless modal on its mount pass, so the modal mounts.
+        if (! $this->hasModalChrome('heading')) {
+            $this->modalHeading(self::recordConfirmationHeading('resources.view_title', 'actions.view'));
+        }
+
         return $this->modalContent([Infolist::make()->schema($components)])
             ->modalSubmitAction(false)
             ->modalCancelActionLabel(self::chrome('modals.close'))

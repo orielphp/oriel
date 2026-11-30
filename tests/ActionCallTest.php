@@ -39,6 +39,7 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\ReplicateAction;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /*
@@ -1223,17 +1224,18 @@ class AclTitledPage extends Page
     {
         return [
             Table::make('titled')->query(AclProject::query()->where('archived', false))->recordTitleAttribute('name')->columns([TextColumn::make('name')])
-                ->recordActions([EditAction::make()->schema([TextInput::make('name')]), DeleteAction::make()]),
+                ->recordActions([ViewAction::make()->schema([TextEntry::make('name')]), EditAction::make()->schema([TextInput::make('name')]), DeleteAction::make()]),
         ];
     }
 }
 
-// v5's EditAction and DeleteAction head their modal with getRecordTitle() (EditAction.php:34, DeleteAction.php:26), the table's title before the model label (InteractsWithRecord.php:153-179).
+// v5's ViewAction, EditAction and DeleteAction head their modal with getRecordTitle() (ViewAction.php:28, EditAction.php:34, DeleteAction.php:26), the table's title before the model label (InteractsWithRecord.php:153-179).
 it('heads a bare preset\'s modal with the table\'s record title', function (): void {
     Page::route('acl-titled', AclTitledPage::class);
 
     $rows = $this->get('/acl-titled', ACL_INERTIA)->assertOk()->json('props.envelope.schema.children.0.props.rows');
 
-    expect($rows[0]['_actionProps']['edit']['modal']['heading'] ?? null)->toBe('Edit Apollo')
+    expect($rows[0]['_actionProps']['view']['modal']['heading'] ?? null)->toBe('View Apollo')
+        ->and($rows[0]['_actionProps']['edit']['modal']['heading'] ?? null)->toBe('Edit Apollo')
         ->and($rows[0]['_actionProps']['delete']['modal']['heading'] ?? null)->toBe('Delete Apollo');
 });

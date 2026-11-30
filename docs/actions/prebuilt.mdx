@@ -113,7 +113,7 @@ A force delete cannot be undone. Keep the confirmation, and reword it with `moda
 
 ## Viewing a record
 
-`ViewAction` opens a read only modal over a record: the entries you pass to `schema()`, drawn against the row's record in a table and against the page's record in a record page's header, with a Close control and nothing to submit. Its key is `view`, so a table's `recordAction('view')` opens it from a row click.
+`ViewAction` opens a read only modal over a record: the entries you pass to `schema()`, drawn against the row's record in a table and against the page's record in a record page's header, with a Close control and nothing to submit. Its modal is headed "View" and the record's title, as the table names it, unless you set `modalHeading()`. Its key is `view`, so a table's `recordAction('view')` opens it from a row click.
 
 ```php
 use App\Models\Comment;
