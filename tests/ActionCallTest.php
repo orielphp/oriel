@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Access\Response as AuthResponse;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -72,6 +74,8 @@ final class AclLog
     public static array $log = [];
 
     public static bool $canAccess = true;
+
+    public static bool $admin = false;
 
     public static function hooked(Action $action): Action
     {
@@ -251,6 +255,13 @@ class AclProjectResource extends Resource
             }),
             EditAction::make()->schema([TextInput::make('name')]),
             ReplicateAction::make(),
+            EditAction::make()->key('edit-using')->schema([TextInput::make('name')])->using(static function (Model $record, array $data): void {
+                AclLog::$log[] = ['using', $record->getKey(), $data];
+            }),
+        ])->toolbarActions([
+            DeleteBulkAction::make()->key('sweep')->method('post')->authorizeIndividualRecords()->failureNotificationTitle('Partly swept')->action(static function (EloquentCollection $records): void {
+                AclLog::$log[] = ['sweep', array_values($records->modelKeys())];
+            }),
         ]);
     }
 
@@ -275,6 +286,7 @@ class AclEditProject extends EditRecord
             Action::make('Touch')->key('touch')->action(static function (AclProject $record): void {
                 AclLog::$log[] = ['touch', $record->getKey()];
             }),
+            ReplicateAction::make(),
         ];
     }
 }
@@ -316,6 +328,9 @@ class AclProjectPolicy
 
     public static bool $replicate = true;
 
+    /** A project the policy refuses `update` and `replicate` alone, for the per row proofs. */
+    public static ?string $refuse = null;
+
     public function viewAny(mixed $user): bool
     {
         return true;
@@ -328,12 +343,17 @@ class AclProjectPolicy
 
     public function update(mixed $user, AclProject $project): bool
     {
-        return self::$update;
+        return self::$update && $project->name !== self::$refuse;
     }
 
     public function replicate(mixed $user, AclProject $project): bool
     {
-        return self::$replicate;
+        return self::$replicate && $project->name !== self::$refuse;
+    }
+
+    public function delete(mixed $user, AclProject $project): AuthResponse
+    {
+        return $project->name === 'Apollo' ? AuthResponse::deny('Apollo stays') : AuthResponse::allow();
     }
 
     public function close(mixed $user, AclProject $project): bool
@@ -373,8 +393,12 @@ function aclFind(array $tree, string $key): ?array
 beforeEach(function (): void {
     AclLog::$log = [];
     AclLog::$canAccess = true;
+    AclLog::$admin = false;
+    Gate::define('acl-admin', static fn (?User $user = null): bool => AclLog::$admin);
+    Gate::define('acl-editor', static fn (?User $user = null): bool => false);
     AclProjectPolicy::$update = true;
     AclProjectPolicy::$replicate = true;
+    AclProjectPolicy::$refuse = null;
     AclTaskPolicy::$update = true;
 
     Schema::create('acl_projects', function (Blueprint $table): void {
@@ -754,4 +778,201 @@ it('still refuses two actions of one kind sharing a key', function (): void {
     $this->withoutExceptionHandling();
 
     expect(fn () => $this->get('/acl-kinds', ACL_INERTIA))->toThrow(LogicException::class, 'share the key "archive"');
+});
+
+/** @return array<string, array<string, mixed>> every table row drawn, by the row's key */
+function aclRows(array $envelope): array
+{
+    $rows = [];
+    $walk = static function (array $node) use (&$walk, &$rows): void {
+        foreach ($node['props']['rows'] ?? [] as $row) {
+            $rows[(string) $row['_key']] = $row;
+        }
+
+        foreach ($node as $value) {
+            if (is_array($value)) {
+                $walk($value);
+            }
+        }
+    };
+    $walk($envelope);
+
+    return $rows;
+}
+
+/** @return array<string, list<string>> each row's hidden action keys by the row's key */
+function aclHiddenByRow(array $envelope): array
+{
+    $hidden = [];
+
+    $walk = static function (array $node) use (&$walk, &$hidden): void {
+        foreach ($node['props']['rows'] ?? [] as $row) {
+            $hidden[(string) $row['_key']] = $row['_hiddenActions'] ?? [];
+        }
+
+        foreach ($node as $value) {
+            if (is_array($value)) {
+                $walk($value);
+            }
+        }
+    };
+    $walk($envelope);
+
+    return $hidden;
+}
+
+// v5's `Resources\Pages\Page::getDefaultActionAuthorizationResponse()` read by `CanBeAuthorized::isAuthorized()` and `CanBeHidden::resolveIsHiddenInGroup()`: a preset the policy refuses is hidden, per row.
+it('hides a resource page\'s preset on each row the policy refuses, and still refuses its call with 403', function (): void {
+    $this->actingAs(new User);
+    AclProjectPolicy::$refuse = 'Gemini';
+
+    $hidden = aclHiddenByRow($this->get('/acl-projects', ACL_INERTIA)->assertOk()->json('props.envelope'));
+
+    expect($hidden['4'] ?? null)->toBe(['edit', 'replicate', 'edit-using'])
+        // The positive control: a row the policy allows draws both.
+        ->and($hidden['1'] ?? [])->toBe([]);
+
+    $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/edit/4', ['name' => 'Hacked'])->assertForbidden();
+    $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/edit/1', ['name' => 'Renamed'])->assertRedirect();
+
+    expect(AclProject::query()->pluck('name', 'id')->all())->toMatchArray([1 => 'Renamed', 4 => 'Gemini']);
+});
+
+it('hides a record page\'s preset header action the policy refuses for the page\'s record', function (): void {
+    $this->actingAs(new User);
+
+    expect(aclFind($this->get('/acl-projects/4/edit', ACL_INERTIA)->json('props.envelope'), 'replicate'))->not->toBeNull();
+
+    AclProjectPolicy::$replicate = false;
+
+    expect(aclFind($this->get('/acl-projects/4/edit', ACL_INERTIA)->json('props.envelope'), 'replicate'))->toBeNull();
+});
+
+class AclAuthPage extends Page
+{
+    protected function content(): array
+    {
+        $log = static fn (string $entry): Closure => static function () use ($entry): void {
+            AclLog::$log[] = $entry;
+        };
+
+        return [
+            Action::make('Guarded')->key('guarded')->authorize('acl-admin')->action($log('guarded')),
+            Action::make('Either')->key('either')->authorizeAny(['acl-admin', 'acl-editor'])->action($log('either')),
+            Action::make('Tipped')->key('tipped')->authorize(static fn (): AuthResponse => AclLog::$admin ? AuthResponse::allow() : AuthResponse::deny('Admins only'))->authorizationTooltip()->action($log('tipped')),
+            Action::make('Told')->key('told')->authorize(static fn (): AuthResponse => AclLog::$admin ? AuthResponse::allow() : AuthResponse::deny('Admins only'))->authorizationNotification()->action($log('told')),
+            Action::make('Limited')->key('limited')->rateLimit(1)->action($log('limited')),
+            Table::make('auth')->query(AclProject::query())->columns([TextColumn::make('name')])->recordActions([
+                Action::make('Rename')->key('rename-row')->authorize('update')->action(static function (AclProject $record): void {
+                    AclLog::$log[] = ['rename-row', $record->getKey()];
+                }),
+                Action::make('Tip row')->key('tip-row')->authorize('update')->authorizationMessage('Not yours')->authorizationTooltip()->action(static function (): void {}),
+            ]),
+        ];
+    }
+}
+
+// v5's `CanBeAuthorized` (authorize(), authorizeAny(), authorizationTooltip(), authorizationNotification(), authorizationMessage()) and `CanBeRateLimited`, asked where v5's callMountedAction() asks them.
+it('hides an action its authorize() refuses and answers its call with 403, running nothing', function (): void {
+    Page::route('acl-auth', AclAuthPage::class);
+    AclLog::$admin = false;
+
+    $envelope = $this->get('/acl-auth', ACL_INERTIA)->assertOk()->json('props.envelope');
+
+    expect(aclFind($envelope, 'guarded'))->toBeNull()->and(aclFind($envelope, 'either'))->toBeNull();
+
+    $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/guarded')->assertForbidden();
+    $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/either')->assertForbidden();
+    expect(AclLog::$log)->toBe([]);
+
+    AclLog::$admin = true;
+
+    $envelope = $this->get('/acl-auth', ACL_INERTIA)->assertOk()->json('props.envelope');
+    expect(aclFind($envelope, 'guarded'))->not->toBeNull()->and(aclFind($envelope, 'either'))->not->toBeNull();
+
+    $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/guarded')->assertRedirect();
+    $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/either')->assertRedirect();
+    expect(AclLog::$log)->toBe(['guarded', 'either']);
+});
+
+it('draws a refused action under authorizationTooltip() disabled with the refusal as its tooltip, and refuses its call', function (): void {
+    Page::route('acl-auth', AclAuthPage::class);
+    AclLog::$admin = false;
+
+    $node = aclFind($this->get('/acl-auth', ACL_INERTIA)->json('props.envelope'), 'tipped');
+
+    expect($node['props']['disabled'] ?? null)->toBeTrue()->and($node['props']['tooltip'] ?? null)->toBe('Admins only');
+
+    $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/tipped')->assertForbidden();
+    expect(AclLog::$log)->toBe([]);
+
+    AclLog::$admin = true;
+    $node = aclFind($this->get('/acl-auth', ACL_INERTIA)->json('props.envelope'), 'tipped');
+    expect($node['props'])->not->toHaveKey('disabled')->and($node['props'])->not->toHaveKey('tooltip');
+});
+
+it('draws a refused action under authorizationNotification() enabled and answers its call with the refusal as a danger toast', function (): void {
+    Page::route('acl-auth', AclAuthPage::class);
+    AclLog::$admin = false;
+
+    expect(aclFind($this->get('/acl-auth', ACL_INERTIA)->json('props.envelope'), 'told')['props'])->not->toHaveKey('disabled');
+
+    $this->from('/acl-auth')->post('/acl-auth/'.Page::CALL_SEGMENT.'/told')->assertRedirect('/acl-auth');
+
+    $flashed = Notification::flashed();
+    expect(AclLog::$log)->toBe([])
+        ->and(array_column($flashed, 'title'))->toBe(['Admins only'])
+        ->and($flashed[0]['status'])->toBe('danger');
+});
+
+it('asks a row action\'s authorize() of each row, hiding it or drawing it disabled with its message per row', function (): void {
+    Page::route('acl-auth', AclAuthPage::class);
+    $this->actingAs(new User);
+    AclProjectPolicy::$refuse = 'Gemini';
+
+    $envelope = $this->get('/acl-auth', ACL_INERTIA)->assertOk()->json('props.envelope');
+    $rows = aclRows($envelope);
+
+    expect($rows['4']['_hiddenActions'] ?? [])->toBe(['rename-row'])
+        ->and($rows['1']['_hiddenActions'] ?? [])->toBe([])
+        ->and($rows['4']['_actionProps']['tip-row'] ?? null)->toBe(['disabled' => true, 'tooltip' => 'Not yours'])
+        ->and($rows['1']['_actionProps']['tip-row'] ?? null)->toBeNull();
+
+    $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/rename-row/4')->assertForbidden();
+    $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/rename-row/1')->assertRedirect();
+
+    expect(AclLog::$log)->toBe([['rename-row', 1]]);
+});
+
+it('limits an action\'s calls by rateLimit(), answering the next with v5\'s rate limited toast and running nothing', function (): void {
+    Page::route('acl-auth', AclAuthPage::class);
+
+    $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/limited')->assertRedirect();
+    $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/limited')->assertRedirect();
+
+    $flashed = Notification::flashed();
+    expect(AclLog::$log)->toBe(['limited'])
+        ->and($flashed[0]['title'] ?? null)->toBe('Too many attempts')
+        ->and($flashed[0]['body'] ?? null)->toStartWith('Please try again in ')
+        ->and($flashed[0]['status'])->toBe('danger');
+});
+
+it('leaves out of a bulk action\'s records those authorizeIndividualRecords(true) refuses, saying why in the failure notification', function (): void {
+    $this->actingAs(new User);
+
+    $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/sweep?bulk=1', ['records' => ['1', '4']])->assertRedirect();
+
+    $flashed = Notification::flashed();
+    expect(AclLog::$log)->toBe([['sweep', [4]]])
+        ->and($flashed[0]['title'] ?? null)->toBe('Partly swept')
+        ->and($flashed[0]['body'] ?? null)->toBe('Apollo stays');
+});
+
+it('runs using() in place of a preset\'s own work, as v5\'s process() does', function (): void {
+    $this->actingAs(new User);
+
+    $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/edit-using/4', ['name' => 'Kept'])->assertRedirect();
+
+    expect(AclLog::$log)->toBe([['using', 4, ['name' => 'Kept']]])
+        ->and(AclProject::query()->find(4)?->name)->toBe('Gemini');
 });

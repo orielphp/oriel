@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
+use Illuminate\Auth\Access\Response;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
@@ -27,6 +28,18 @@ trait CanNotify
     private string|Closure|null $failureNotificationTitle = null;
 
     private string|Closure|null $failureNotificationBody = null;
+
+    private Notification|Closure|null $unauthorizedNotification = null;
+
+    private bool $isUnauthorizedNotificationDisabled = false;
+
+    private string|Closure|null $unauthorizedNotificationTitle = null;
+
+    private Notification|Closure|null $rateLimitedNotification = null;
+
+    private bool $isRateLimitedNotificationDisabled = false;
+
+    private string|Closure|null $rateLimitedNotificationTitle = null;
 
     public function successNotification(Notification|Closure|null $notification): static
     {
@@ -86,12 +99,77 @@ trait CanNotify
         }
 
         $title = $this->evaluate($this->failureNotificationTitle, $named);
-        $body = $this->evaluate($this->failureNotificationBody, $named);
+        $body = $this->evaluate($this->failureNotificationBody, $named) ?? $this->defaultFailureNotificationBody();
         $notification = Notification::make()->danger()->persistent()
             ->title(is_string($title) ? $title : null)
             ->body(is_string($body) ? $body : null);
 
         return $this->sendNotification($this->failureNotification, $notification, $named);
+    }
+
+    /** The body a failure notification carries when none is declared. */
+    protected function defaultFailureNotificationBody(): ?string
+    {
+        return null;
+    }
+
+    public function unauthorizedNotification(Notification|Closure|null $notification): static
+    {
+        $this->unauthorizedNotification = $notification;
+        $this->isUnauthorizedNotificationDisabled = $notification === null;
+
+        return $this;
+    }
+
+    public function unauthorizedNotificationTitle(string|Closure|null $title): static
+    {
+        $this->unauthorizedNotificationTitle = $title;
+
+        return $this;
+    }
+
+    /** v5's: a persistent danger toast titled with the refusal's message, under authorizationNotification(). */
+    public function sendUnauthorizedNotification(Response $response): static
+    {
+        if ($this->isUnauthorizedNotificationDisabled) {
+            return $this;
+        }
+
+        $title = $this->evaluate($this->unauthorizedNotificationTitle, ['response' => $response]);
+        $notification = Notification::make()->danger()->persistent()->title(is_string($title) ? $title : $response->message());
+
+        return $this->sendNotification($this->unauthorizedNotification, $notification, ['response' => $response]);
+    }
+
+    public function rateLimitedNotification(Notification|Closure|null $notification): static
+    {
+        $this->rateLimitedNotification = $notification;
+        $this->isRateLimitedNotificationDisabled = $notification === null;
+
+        return $this;
+    }
+
+    public function rateLimitedNotificationTitle(string|Closure|null $title): static
+    {
+        $this->rateLimitedNotificationTitle = $title;
+
+        return $this;
+    }
+
+    /** v5's "Too many attempts" toast, given `$seconds` and `$minutes` until the next attempt. */
+    public function sendRateLimitedNotification(int $seconds): static
+    {
+        if ($this->isRateLimitedNotificationDisabled) {
+            return $this;
+        }
+
+        $named = ['seconds' => $seconds, 'minutes' => (int) ceil($seconds / 60)];
+        $title = $this->evaluate($this->rateLimitedNotificationTitle, $named);
+        $notification = Notification::make()->danger()
+            ->title(is_string($title) ? $title : self::chrome('notifications.throttled_title', $named))
+            ->body(self::chrome('notifications.throttled_body', $named));
+
+        return $this->sendNotification($this->rateLimitedNotification, $notification, $named);
     }
 
     /** @param  array<string, mixed>  $named */

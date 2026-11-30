@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel;
 
+use Closure;
+use Illuminate\Auth\Access\Response as AuthorizationResponse;
 use Illuminate\Contracts\Http\Kernel as KernelContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Kernel;
@@ -15,6 +17,7 @@ use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -37,9 +40,17 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\ReplicateAction;
+use Oriel\Oriel\Schema\Components\RestoreAction;
+use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\ViewAction;
@@ -52,6 +63,7 @@ use Oriel\Oriel\Schema\Support\DeferredRegion;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
+use ReflectionMethod;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use WeakMap;
@@ -329,10 +341,30 @@ abstract class Page implements HasMiddleware
     protected function authorizeAccess(): void {}
 
     /**
-     * Asked once the called action holds its record, before anything runs: a resource page asks a
-     * preset's ability here, as v5's `getDefaultActionAuthorizationResponse()` does (ADR-0170).
+     * The presets v5's resource pages authorize by default (`Resources\Pages\Page::getDefaultActionAuthorizationResponse()`).
      */
-    protected function authorizeCall(Action $action): void {}
+    private const array AUTHORIZED_PRESETS = [EditAction::class, ViewAction::class, DeleteAction::class, ReplicateAction::class, ForceDeleteAction::class, RestoreAction::class, DeleteBulkAction::class, ForceDeleteBulkAction::class, RestoreBulkAction::class];
+
+    /**
+     * v5's: the authorization a preset with no `authorize()` of its own asks, holding its record. A
+     * refusal hides it (per row on a table) and answers its call with 403. None by default; a
+     * resource's pages ask the resource's abilities (ADR-0170).
+     */
+    public function getDefaultActionAuthorizationResponse(Action $action): ?AuthorizationResponse
+    {
+        return null;
+    }
+
+    /**
+     * v5's: the per record check `authorizeIndividualRecords(true)` asks, receiving `$record`. None
+     * by default; a resource's pages ask `delete`, `forceDelete` or `restore` for the bulk presets.
+     *
+     * @return (Closure(Model): AuthorizationResponse)|null
+     */
+    public function getDefaultActionIndividualRecordAuthorizationResponseResolver(Action $action): ?Closure
+    {
+        return null;
+    }
 
     public function __invoke(Request $request): Response
     {
@@ -759,6 +791,8 @@ abstract class Page implements HasMiddleware
      */
     private function prepareActionCalls(array $components, ?string $region): void
     {
+        $this->prepareActionAuthorization($components);
+
         $request = $this->requestInstance;
 
         if ($request === null) {
@@ -791,6 +825,33 @@ abstract class Page implements HasMiddleware
 
             $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').($actionQuery === [] ? '' : '?'.Arr::query($actionQuery)));
         }
+    }
+
+    /**
+     * Binds getDefaultActionAuthorizationResponse() to every preset of this scope, where this page
+     * answers it, as v5's action asks its Livewire component.
+     *
+     * @param  array<Component>  $components
+     */
+    private function prepareActionAuthorization(array $components): void
+    {
+        $answers = new ReflectionMethod($this, 'getDefaultActionAuthorizationResponse')->getDeclaringClass()->getName() !== self::class;
+
+        $walk = function (array $components) use (&$walk, $answers): void {
+            foreach ($components as $component) {
+                if ($component instanceof Action) {
+                    $component->defaultIndividualRecordAuthorizationUsing($this->getDefaultActionIndividualRecordAuthorizationResponseResolver(...));
+
+                    if ($answers && array_any(self::AUTHORIZED_PRESETS, static fn (string $preset): bool => $component instanceof $preset)) {
+                        $component->defaultAuthorizationUsing($this->getDefaultActionAuthorizationResponse(...));
+                    }
+                }
+
+                $walk($component->actionSearchChildren());
+            }
+        };
+
+        $walk($components);
     }
 
     /**
@@ -856,6 +917,9 @@ abstract class Page implements HasMiddleware
 
         [$action, $ancestors] = $found;
 
+        // Authorization answers apart, with 403 or its notification, once the record is held.
+        $action->askAuthorizationApart();
+
         self::lendPinnedRecords($ancestors);
 
         abort_if(self::readsBeyondOuterRow($ancestors), 404);
@@ -879,7 +943,28 @@ abstract class Page implements HasMiddleware
 
         abort_if(! $action->isVisible() || $action->isDisabled() || ($row !== null && $action->isDisabledForRecord($row)), 404);
 
-        $this->authorizeCall($action);
+        if ($action->hasAuthorizationNotification() && ($refusal = $action->getAuthorizationResponseWithMessage())->denied()) {
+            $action->sendUnauthorizedNotification($refusal);
+
+            return back();
+        }
+
+        abort_unless($action->isAuthorized(), 403);
+
+        $rateLimit = $action->getRateLimit();
+
+        if ($rateLimit !== null) {
+            // v5 keys the limit by the component, the mounted action and the reader's address.
+            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $bulk ? 'bulk' : '', $region ?? '', $recordKey ?? '', $request->ip() ?? '']));
+
+            if (RateLimiter::tooManyAttempts($limiterKey, $rateLimit)) {
+                $action->sendRateLimitedNotification(RateLimiter::availableIn($limiterKey));
+
+                return back();
+            }
+
+            RateLimiter::hit($limiterKey);
+        }
 
         $named = [
             'page' => $this,

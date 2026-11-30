@@ -10,7 +10,7 @@ The recorded release posture (`adr/README.md`, *Release posture (2026-07-26)*) s
 
 So the 1.0 gap is exactly the `missing` plus `partial` rows, and before this page existed **57 of those 62 carried no size anywhere**. Five did, and three of the five were findable only by also reading the pool of filed-but-unbuilt items inside `adr/README.md`. Every election since the fifth has re-derived a slice of this by hand, one bundle at a time, and thrown the derivation away.
 
-_12 gap rows: 1 missing, 11 partial._
+_11 gap rows: 1 missing, 10 partial._
 
 This page is a PLAN, which is what separates it from [the short version](parity-summary.md). That page is a VIEW of what is true today and says so; this one carries bins, sizes and a proposed order, none of which belong in a mirror. Both are guarded, and against different things: `tests/ParitySummaryTest.php` checks the summary's COUNTS, and `tests/GapToOneTest.php` checks this page's SET.
 
@@ -304,7 +304,7 @@ The feature cell is verbatim from [the inventory](filament-parity.md), which is 
 
 | Row | Bin | Size | Tier | What the size rests on |
 | --- | --- | --- | --- | --- |
-| Per-record authorization in bulk action | BUILD | S | TAIL | **ENTERED 2026-11-29 (ADR-0170), `authorizeIndividualRecords()` built for a closure Oriel runs, and the row `partial` on its residue:** v5's `true` (a default resolver the panel supplies, here the resource's policy ability) and the authorization refusal messages gathered into the failure notification (S together). |
+~~| Per-record authorization in bulk action | BUILD | S | TAIL | **ENTERED 2026-11-29 (ADR-0170), `authorizeIndividualRecords()` built for a closure Oriel runs, and the row `partial` on its residue:** v5's `true` (a default resolver the panel supplies, here the resource's policy ability) and the authorization refusal messages gathered into the failure notification (S together). |~~ **CLOSED 2026-11-30 (ADR-0170 amendment): the row is `full` and has left this map.** `authorizeIndividualRecords(true)` asks the page's per record resolver and the refusals' messages fill the failure notification's body.
 ~~| Bulk selection and processing limits | BUILD | S-M | ANCHOR | **CLOSED 2026-09-23 (ADR-0098): the row is `full` and has left this map.** The coupling this cell defended held, and two of its facts did not. `selectGroupsOnly()` has seven readers in v5.8.4, every one in `index.blade.php` and every one a page checkbox or the select-all link (none in `table.js`, none on the server), so the flag does NOT hide the per-row checkboxes this cell said it hides: v5's row checkbox never reads it (`index.blade.php:2351`). And the THIRD envelope state was never v5's shape: once the group checkbox carried its whole group, the flag was view chrome after all, correctly coupled to the member that made it so. Its v5 docs sentence, that the flag prevents selecting across several groups, is enforced nowhere in v5 beyond removing those two controls, and was not reproduced. |~~
 
 **Residues.** The members that keep each `partial` row partial.

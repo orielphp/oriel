@@ -4,12 +4,23 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\Pages;
 
+use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\ReplicateAction;
+use Oriel\Oriel\Schema\Components\RestoreAction;
+use Oriel\Oriel\Schema\Components\RestoreBulkAction;
+use Oriel\Oriel\Schema\Components\ViewAction;
 use RuntimeException;
 
 /**
@@ -42,33 +53,73 @@ trait InteractsWithResource
     }
 
     /**
-     * v5's `getDefaultActionAuthorizationResponse()` for the presets whose closure Oriel runs: an
-     * EditAction asks `update` and a ReplicateAction `replicate`, through the resource's write
-     * check for its own record and through the record's policy for another model's.
+     * v5's `Resources\Pages\Page::getDefaultActionAuthorizationResponse()`: a preset asks the
+     * resource's ability for its record (`update` for EditAction, `view`, `delete`, `replicate`,
+     * `forceDelete`, `restore`, and the `*Any` abilities for the bulk forms), through the resource's
+     * write check for its own model and through the record's policy for another model's.
      */
-    #[\Override]
-    protected function authorizeCall(Action $action): void
+    public function getDefaultActionAuthorizationResponse(Action $action): ?Response
     {
         $ability = self::presetAbility($action);
 
         if ($ability === null) {
-            return;
+            return null;
         }
 
         $resource = $this->resource($this->request());
         $record = $action->getRecord();
 
-        $record === null || is_a($record, $resource::getModel())
-            ? $resource::authorizeWrite($ability, $record)
-            : PolicyCheck::authorize($ability, $record);
+        return self::authorizationResponse(static fn () => match (true) {
+            $record !== null && ! is_a($record, $resource::getModel()) => PolicyCheck::authorize($ability, $record),
+            $ability === 'view' => PolicyCheck::authorize('view', $record ?? $resource::getModel()),
+            default => $resource::authorizeWrite($ability, $record),
+        });
+    }
+
+    /** v5's: the bulk presets' `authorizeIndividualRecords(true)` asks each record's own ability. */
+    public function getDefaultActionIndividualRecordAuthorizationResponseResolver(Action $action): ?Closure
+    {
+        $ability = match (true) {
+            $action instanceof DeleteBulkAction => 'delete',
+            $action instanceof ForceDeleteBulkAction => 'forceDelete',
+            $action instanceof RestoreBulkAction => 'restore',
+            default => null,
+        };
+
+        if ($ability === null) {
+            return null;
+        }
+
+        $resource = $this->resource($this->request());
+
+        return static fn (Model $record): Response => self::authorizationResponse(static fn () => $resource::authorizeWrite($ability, $record));
     }
 
     protected static function presetAbility(Action $action): ?string
     {
         return match (true) {
             $action instanceof EditAction => 'update',
+            $action instanceof ViewAction => 'view',
+            $action instanceof DeleteAction => 'delete',
             $action instanceof ReplicateAction => 'replicate',
+            $action instanceof ForceDeleteAction => 'forceDelete',
+            $action instanceof RestoreAction => 'restore',
+            $action instanceof DeleteBulkAction => 'deleteAny',
+            $action instanceof ForceDeleteBulkAction => 'forceDeleteAny',
+            $action instanceof RestoreBulkAction => 'restoreAny',
             default => null,
         };
+    }
+
+    /** A check that throws, read as the Response v5's ability methods answer. */
+    protected static function authorizationResponse(Closure $authorize): Response
+    {
+        try {
+            $authorize();
+        } catch (AuthorizationException $exception) {
+            return Response::deny($exception->getMessage(), $exception->getCode());
+        }
+
+        return Response::allow();
     }
 }

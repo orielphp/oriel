@@ -17,4 +17,7 @@ return [
     // per-record authorization check does. A refusal needs saying because nothing else on the page
     // says it: the value simply goes back to what it was.
     'forbidden' => 'You are not allowed to make that change.',
+    // v5's rateLimit() toast (`filament-actions::notifications.throttled`), when an action Oriel runs is called too often.
+    'throttled_title' => 'Too many attempts',
+    'throttled_body' => 'Please try again in :seconds seconds.',
 ];

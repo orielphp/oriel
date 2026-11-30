@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use BackedEnum;
 use Closure;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,7 @@ use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Concerns\CanBeAuthorized;
 use Oriel\Oriel\Schema\Concerns\CanBeMounted;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
 use Oriel\Oriel\Schema\Concerns\CanNotify;
@@ -46,6 +48,7 @@ use Oriel\Oriel\Support\Exceptions\Halt;
 use ReflectionFunction;
 use ReflectionNamedType;
 use Throwable;
+use UnitEnum;
 
 /**
  * Navigates with url() or posts with action(). A confirmation or a schema() form opens a modal;
@@ -53,6 +56,7 @@ use Throwable;
  */
 class Action extends Component
 {
+    use CanBeAuthorized;
     use CanBeMounted;
     use CanDeselectRecordsAfterCompletion;
     use CanNotify;
@@ -92,7 +96,22 @@ class Action extends Component
 
     private ?ActionStatus $status = null;
 
-    private string|Closure|null $authorizeIndividualRecords = null;
+    private bool|string|UnitEnum|Closure|null $authorizeIndividualRecords = null;
+
+    /** The page's `getDefaultActionIndividualRecordAuthorizationResponseResolver()`, bound with the page's default authorization. */
+    private ?Closure $defaultIndividualRecordAuthorization = null;
+
+    /** @var list<string> the refusals' messages, one per distinct message, as v5 gathers them */
+    private array $bulkAuthorizationFailureMessages = [];
+
+    private int $bulkAuthorizationFailureWithoutMessageCount = 0;
+
+    private string|Closure|null $missingBulkAuthorizationFailureNotificationMessage = null;
+
+    private int|Closure|null $rateLimit = null;
+
+    /** v5's `using()` (`CanCustomizeProcess`): replaces a preset's own work. */
+    private ?Closure $using = null;
 
     private ?int $totalSelectedRecordsCount = null;
 
@@ -328,38 +347,149 @@ class Action extends Component
     }
 
     /**
-     * v5's per record check on a selection: a Gate ability every record is inspected against, or a
-     * closure receiving `$record` that answers a bool or an authorization Response. Records it
-     * refuses are left out of `$records`.
+     * v5's per record check on a selection: a Gate ability every record is inspected against, a
+     * closure receiving `$record` that answers a bool or an authorization Response, or `true` for
+     * the page's own per record check (a resource's `delete`, `forceDelete` or `restore` for the
+     * bulk presets). Records it refuses are left out of `$records`, and the failure notification's
+     * body gathers the refusals' messages.
      */
-    public function authorizeIndividualRecords(string|Closure|null $callback): static
+    public function authorizeIndividualRecords(bool|string|UnitEnum|Closure|null $callback = true): static
     {
         $this->authorizeIndividualRecords = $callback;
 
         return $this;
     }
 
+    /** v5's: the body line for refusals carrying no message, given `$count` and `$total`. */
+    public function missingBulkAuthorizationFailureNotificationMessage(string|Closure|null $message): static
+    {
+        $this->missingBulkAuthorizationFailureNotificationMessage = $message;
+
+        return $this;
+    }
+
+    /**
+     * Binds the page's per record resolver. Public because the caller is the Page.
+     *
+     * @internal
+     *
+     * @param  Closure(self): ?Closure  $resolver
+     */
+    public function defaultIndividualRecordAuthorizationUsing(Closure $resolver): static
+    {
+        $this->defaultIndividualRecordAuthorization = $resolver;
+
+        return $this;
+    }
+
     /**
      * Whether the selection leaves a record in, counting toward v5's status: a selection this check
-     * thinned is a failure.
+     * thinned is a failure. Each refusal's message is gathered once for the failure notification.
      *
      * @internal
      */
     public function authorizesIndividualRecord(mixed $record): bool
     {
-        if ($this->authorizeIndividualRecords === null) {
+        if ($this->authorizeIndividualRecords === null || $this->authorizeIndividualRecords === false) {
             return true;
         }
 
-        $answer = is_string($this->authorizeIndividualRecords)
-            ? Gate::inspect($this->authorizeIndividualRecords, [$record])
-            : $this->evaluate($this->authorizeIndividualRecords, ['record' => $record]);
-        $allowed = $answer instanceof Response ? $answer->allowed() : (bool) $answer;
+        $response = $this->individualRecordAuthorizationResponse($record);
 
         $this->totalSelectedRecordsCount = ($this->totalSelectedRecordsCount ?? 0) + 1;
-        $this->successfulSelectedRecordsCount += (int) $allowed;
+        $this->successfulSelectedRecordsCount += (int) $response->allowed();
 
-        return $allowed;
+        if ($response->denied()) {
+            $message = $response->message();
+
+            if (filled($message)) {
+                $this->bulkAuthorizationFailureMessages = array_values(array_unique([...$this->bulkAuthorizationFailureMessages, $message]));
+            } else {
+                $this->bulkAuthorizationFailureWithoutMessageCount++;
+            }
+        }
+
+        return $response->allowed();
+    }
+
+    private function individualRecordAuthorizationResponse(mixed $record): Response
+    {
+        $check = $this->authorizeIndividualRecords;
+
+        if (is_string($check) || $check instanceof UnitEnum) {
+            return Gate::inspect($check instanceof BackedEnum ? (string) $check->value : ($check instanceof UnitEnum ? $check->name : $check), [$record]);
+        }
+
+        $resolver = $check instanceof Closure || $this->defaultIndividualRecordAuthorization === null ? null : ($this->defaultIndividualRecordAuthorization)($this);
+
+        if ($check instanceof Closure) {
+            $answer = $this->evaluate($check, ['record' => $record]);
+        } elseif ($resolver instanceof Closure) {
+            $answer = $resolver($record);
+        } else {
+            throw new LogicException(sprintf('The action "%s" calls authorizeIndividualRecords(true), and its page offers no per record check for it. Pass a Gate ability or a closure.', $this->reactiveScopeLabel()));
+        }
+
+        return match (true) {
+            $answer instanceof Response => $answer,
+            (bool) $answer => Response::allow(),
+            default => Response::deny(),
+        };
+    }
+
+    /** v5's failure body: the gathered refusals, then the missing message line, one per line. */
+    protected function defaultFailureNotificationBody(): ?string
+    {
+        $messages = $this->bulkAuthorizationFailureMessages;
+
+        if ($this->bulkAuthorizationFailureWithoutMessageCount > 0) {
+            $missing = $this->evaluate($this->missingBulkAuthorizationFailureNotificationMessage, [
+                'count' => $this->bulkAuthorizationFailureWithoutMessageCount,
+                'failureCount' => $this->bulkAuthorizationFailureWithoutMessageCount,
+                'isAll' => $this->bulkAuthorizationFailureWithoutMessageCount === $this->totalSelectedRecordsCount,
+                'total' => $this->totalSelectedRecordsCount,
+                'totalCount' => $this->totalSelectedRecordsCount,
+            ]);
+
+            if (is_string($missing) && $missing !== '') {
+                $messages[] = $missing;
+            }
+        }
+
+        return $messages === [] ? null : implode("\n", $messages);
+    }
+
+    /** v5's `rateLimit()`: calls allowed per reader and action each minute, then the rate limited toast. */
+    public function rateLimit(int|Closure|null $maxAttempts): static
+    {
+        $this->rateLimit = $maxAttempts;
+
+        return $this;
+    }
+
+    public function getRateLimit(): ?int
+    {
+        $limit = $this->evaluate($this->rateLimit);
+
+        return is_int($limit) ? $limit : null;
+    }
+
+    /** v5's `using()`: replaces the work a preset does by default, receiving what its closure would. */
+    public function using(?Closure $using): static
+    {
+        $this->using = $using;
+
+        return $this;
+    }
+
+    /**
+     * v5's `process()`: runs `using()` if set, else the preset's default.
+     *
+     * @param  array<string, mixed>  $parameters
+     */
+    public function process(?Closure $default, array $parameters = []): mixed
+    {
+        return $this->evaluate($this->using ?? $default, $parameters);
     }
 
     /** Whether this action's click runs a closure that writes the enclosing form's state. */
@@ -504,7 +634,8 @@ class Action extends Component
     {
         $disabled = $this->propValue('disabled');
 
-        return ! ($disabled instanceof Closure && self::readsState($disabled)) && ! $this->leftForRowChrome($disabled) && (bool) $this->evaluate($disabled);
+        return (! ($disabled instanceof Closure && self::readsState($disabled)) && ! $this->leftForRowChrome($disabled) && (bool) $this->evaluate($disabled))
+            || (! $this->authorizationLeftForRow() && $this->isDisabledByAuthorization());
     }
 
     /** As isDisabled(), asked of a row's record, as v5 asks it of the action cloned for the row. */
@@ -512,7 +643,61 @@ class Action extends Component
     {
         $disabled = $this->propValue('disabled');
 
+        if ($this->authorizationLeftForRow() && $this->forRecord($record, $this->isDisabledByAuthorization(...))) {
+            return true;
+        }
+
         return $this->leftForRowChrome($disabled) ? (bool) $this->evaluate($disabled, ['record' => $record]) : $this->isDisabled();
+    }
+
+    /**
+     * Whether this row action's authorization reads its row: asked per row, as its visibility is.
+     *
+     * @internal
+     */
+    public function authorizationLeftForRow(): bool
+    {
+        return $this->isMarkedPerRow() && $this->record === null && $this->asksAuthorization();
+    }
+
+    /**
+     * Asks `$ask` as the action cloned for this row would answer it, as v5 binds the row's record.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $ask
+     * @return T
+     */
+    private function forRecord(mixed $record, Closure $ask): mixed
+    {
+        $held = $this->record;
+        $this->record = $record instanceof Model ? $record : null;
+
+        try {
+            return $ask();
+        } finally {
+            $this->record = $held;
+        }
+    }
+
+    #[\Override]
+    public function isVisibleWith(array $named): bool
+    {
+        return parent::isVisibleWith($named)
+            && ($this->authorizationAskedApart || $this->authorizationLeftForRow() || $this->isAuthorizedOrNotHiddenWhenUnauthorized());
+    }
+
+    #[\Override]
+    public function recordConditionsHold(mixed $record): bool
+    {
+        return parent::recordConditionsHold($record)
+            && ($this->authorizationAskedApart || ! $this->authorizationLeftForRow() || $this->forRecord($record, $this->isAuthorizedOrNotHiddenWhenUnauthorized(...)));
+    }
+
+    #[\Override]
+    public function visibilityReadsRecord(): bool
+    {
+        return parent::visibilityReadsRecord() || ($this->record === null && $this->asksAuthorization());
     }
 
     /**
@@ -527,7 +712,8 @@ class Action extends Component
     /** @internal */
     public function resolvesChromePerRow(): bool
     {
-        return array_any([$this->propValue('label'), $this->propValue('color'), $this->propValue('disabled'), $this->icon, $this->tooltip, ...$this->modal], $this->leftForRowChrome(...));
+        return ($this->authorizationLeftForRow() && $this->hasAuthorizationTooltip())
+            || array_any([$this->propValue('label'), $this->propValue('color'), $this->propValue('disabled'), $this->icon, $this->tooltip, ...$this->modal], $this->leftForRowChrome(...));
     }
 
     /**
@@ -566,6 +752,15 @@ class Action extends Component
             }
 
             $chrome[$name] = $resolved;
+        }
+
+        if ($this->authorizationLeftForRow() && $this->forRecord($record, $this->isDisabledByAuthorization(...))) {
+            $chrome['disabled'] = true;
+            $tooltip = $this->forRecord($record, $this->authorizationTooltipText(...));
+
+            if (is_string($tooltip) && $tooltip !== '') {
+                $chrome['tooltip'] = $tooltip;
+            }
         }
 
         // The modal's own text, merged over the node's `modal` by the renderer.
@@ -1410,7 +1605,8 @@ class Action extends Component
     {
         $disabled = $this->propValue('disabled');
 
-        return $this->isMarkedPerRow() && $disabled instanceof Closure && self::asksForRecord($disabled);
+        return ($this->isMarkedPerRow() && $disabled instanceof Closure && self::asksForRecord($disabled))
+            || ($this->authorizationLeftForRow() && $this->hasAuthorizationTooltip());
     }
 
     /**
@@ -1652,6 +1848,16 @@ class Action extends Component
             }
 
             $props['writesState'] = $this->requireReactiveScopeKey();
+        }
+
+        // v5 draws an action refused under authorizationTooltip() disabled, the refusal its tooltip.
+        if (! $this->authorizationLeftForRow() && $this->isDisabledByAuthorization()) {
+            $props['disabled'] = true;
+            $tooltip = $this->authorizationTooltipText();
+
+            if (is_string($tooltip) && $tooltip !== '') {
+                $props['tooltip'] = $tooltip;
+            }
         }
 
         foreach (['disabled', 'urlInNewTab'] as $flag) {

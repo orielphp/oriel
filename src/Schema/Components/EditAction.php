@@ -49,7 +49,7 @@ class EditAction extends Action
 
         if (! $this->hasCallback() && ! $this->hasProp('action')) {
             $this->action(static function (Model $record, EditAction $action, array $data): void {
-                $record->update($data);
+                $action->process(static fn (array $data, Model $record): bool => $record->update($data), ['data' => $data, 'record' => $record]);
                 $action->success();
             });
         }

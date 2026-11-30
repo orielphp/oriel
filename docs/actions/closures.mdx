@@ -39,8 +39,31 @@ Before the closure, in Filament v5's order:
 2. the action, found again from the page's own definition by its key: the request names only the action, the row and the region;
 3. the row, through the table's own query with the filters and search the reader sees (the drawn call url carries the page's query string), so its scopes, a relation manager's owner and soft deletes apply;
 4. every component around the action visible, the action that opened its modal enabled, and the action visible and enabled for that row. A hidden or disabled action answers as a missing one (404);
-5. on a resource page, the ability Filament asks of a prebuilt action: `update` for `EditAction` and `replicate` for `ReplicateAction`, through the resource (or, on a relation manager's page, the owner's `update` and then the manager's check). A refusal answers 403;
+5. the action's authorization (see below): a refusal answers 403, or with `authorizationNotification()` a danger toast; then `rateLimit()`, whose next call past the limit answers with a "Too many attempts" toast;
 6. the lifecycle hooks and the form's validation in one transaction: `beforeFormValidated()`, the validation, `afterFormValidated()`, `before()`, the closure, `after()`. See [Lifecycle hooks](/actions/lifecycle-hooks).
+
+## Authorization
+
+As in Filament v5, `authorize()` takes a Gate ability (the action's record is passed first), a list of them, or a closure answering a bool or an authorization `Response`; `authorizeAny()` passes when one ability does. A refused action is hidden, on a table row by row, and its call answers 403.
+
+```php
+use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Close books')
+    ->authorize(fn (): Response => Response::deny('Only finance closes the books'))
+    ->authorizationTooltip()
+    ->action(function (Model $record): void {
+        $record->update(['closed' => true]);
+    })
+```
+
+`authorizationTooltip()` draws a refused action disabled, with the refusal's message (or `authorizationMessage()`) as its tooltip. `authorizationNotification()` draws it enabled and answers its call with the message as a danger toast, running nothing.
+
+On a resource's pages the prebuilt actions ask the resource's abilities without an `authorize()` of their own, as Filament's resource pages do through `getDefaultActionAuthorizationResponse()`: `update` for `EditAction`, `view`, `delete`, `replicate`, `forceDelete` and `restore` for their actions, and `deleteAny`, `forceDeleteAny` and `restoreAny` for the bulk forms. On a relation manager's page a child asks the owner's `update` and the manager's check. A page of your own may override `getDefaultActionAuthorizationResponse()` to do the same.
+
+`rateLimit(5)` allows five calls a minute per reader, action and row.
 
 ## Notifications and the redirect
 
@@ -66,7 +89,7 @@ A notification sends only when it has a title. `successNotification(null)` turns
 
 ## Bulk actions
 
-A bulk action's closure receives the selection. `authorizeIndividualRecords()` leaves out the records a Gate ability, or a closure answering per `$record`, refuses; a selection it thinned counts as a failure.
+A bulk action's closure receives the selection. `authorizeIndividualRecords()` leaves out the records a Gate ability, or a closure answering per `$record`, refuses; with no argument it asks the page's own check (on a resource, `delete`, `forceDelete` or `restore` for the bulk presets). A selection it thinned counts as a failure, and the failure notification's body lists the refusals' messages.
 
 ```php
 use Illuminate\Database\Eloquent\Collection;

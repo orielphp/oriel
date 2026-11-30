@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\Pages;
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use RuntimeException;
 
 /**
@@ -22,7 +24,9 @@ class ManageRelatedRecords extends Page
 {
     use InteractsWithHeader;
     use InteractsWithRecord;
-    use InteractsWithResource;
+    use InteractsWithResource {
+        getDefaultActionAuthorizationResponse as resourceActionAuthorizationResponse;
+    }
 
     /** @var class-string<RelationManager> */
     protected static string $relationManager;
@@ -55,30 +59,42 @@ class ManageRelatedRecords extends Page
     }
 
     /**
-     * A preset on a child writes as the manager's own routes do: the owner's `update`, then the
-     * manager's check. On the owner it asks the resource, as the other record pages do.
+     * v5's `ManageRelatedRecords::getDefaultActionAuthorizationResponse()`: a preset on the
+     * manager's table asks as the manager's own routes do (the read only refusal, the owner's
+     * `update`, then the manager's check; `view` through its view check). On the owner it asks the
+     * resource, as the other record pages do.
      */
     #[\Override]
-    protected function authorizeCall(Action $action): void
+    public function getDefaultActionAuthorizationResponse(Action $action): ?Response
     {
         $ability = self::presetAbility($action);
         $record = $action->getRecord();
-        $resource = $this->resource($this->request());
 
         if ($ability === null) {
-            return;
+            return null;
         }
 
-        if ($record === null || $record === $this->getRecord()) {
-            $resource::authorizeWrite($ability, $record);
-
-            return;
+        if ($record === $this->getRecord() || ($record === null && ! $action instanceof BulkAction)) {
+            return $this->resourceActionAuthorizationResponse($action);
         }
 
-        abort_if(static::getRelationManager()::isReadOnly(), 403);
+        $manager = static::getRelationManager();
+        $owner = $this->getRecord();
 
-        $resource::authorizeWrite('update', $this->getRecord());
-        static::getRelationManager()::authorizeMutation($this->getRecord(), $ability, $record);
+        if ($ability === 'view') {
+            return $record !== null && $manager::canView($owner, $record) ? Response::allow() : Response::deny();
+        }
+
+        if ($manager::isReadOnly()) {
+            return Response::deny();
+        }
+
+        $resource = $this->resource($this->request());
+
+        return self::authorizationResponse(static function () use ($resource, $manager, $owner, $ability, $record): void {
+            $resource::authorizeWrite('update', $owner);
+            $manager::authorizeMutation($owner, $ability, $record);
+        });
     }
 
     /** As v5's, for a reader the related model's `viewAny` allows. */

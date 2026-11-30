@@ -44,7 +44,10 @@ class ReplicateAction extends Action
             ->groupedIcon('copy')
             ->successNotificationTitle(self::chrome('actions.replicated'))
             ->action(static function (Model $record, ReplicateAction $action, array $data = []): void {
-                $action->replicate($record, $data);
+                $action->process(static function (array $data, Model $record) use ($action): void {
+                    $action->replicate($record, $data);
+                }, ['data' => $data, 'record' => $record]);
+                $action->success();
             });
     }
 
@@ -60,8 +63,6 @@ class ReplicateAction extends Action
         $this->callBeforeReplicaSaved();
 
         $replica->save();
-
-        $this->success();
     }
 
     /** @return array<string, mixed> */

@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_276 rows: 189 full, 11 partial, 1 missing, 18 rejected, 31 settled, 26 oriel-only._
+_276 rows: 190 full, 10 partial, 1 missing, 18 rejected, 31 settled, 26 oriel-only._
 
 ## How to read the numbers
 
@@ -48,11 +48,11 @@ _33 rows: 22 full, 1 partial, 0 missing, 3 rejected, 2 settled, 5 oriel-only._
 
 ## Tables: actions and selection
 
-_21 rows: 18 full, 1 partial, 0 missing, 1 rejected, 0 settled, 1 oriel-only._
+_21 rows: 19 full, 0 partial, 0 missing, 1 rejected, 0 settled, 1 oriel-only._
 
 **Whole.** Row, bulk and header actions, a row click firing a row action, selection with per row predicates, limits and select all matching, bulk form modals and prefill carrying the selection, submenus, and record action placement. Selection reconciliation after a bulk action goes past v5 rather than matching it.
 
-**Gap.** Per record authorization runs for an action whose closure Oriel runs (ADR-0170), without v5's `true` default resolver and refusal messages.
+**Gap.** None. Per record authorization, v5's `true` default and its refusal messages included, runs for an action whose closure Oriel runs (ADR-0170).
 
 **Refused.** Chunked processing.
 
