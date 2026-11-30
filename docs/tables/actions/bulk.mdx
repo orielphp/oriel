@@ -247,7 +247,7 @@ Oriel never merges values for you. A key the endpoint omits leaves that field at
 
 ## Clearing the selection after an action
 
-`deselectRecordsAfterCompletion()` on a bulk action clears the selection once the action succeeds, for an action that makes its own selection stale. A validation failure or a server error leaves the selection intact so the reader can retry.
+`deselectRecordsAfterCompletion()` on a bulk action clears the selection once the action succeeds, for an action that makes its own selection stale. A validation failure or a server error leaves the selection intact so the reader can retry. `DeleteBulkAction`, `ForceDeleteBulkAction` and `RestoreBulkAction` set it by default, as in Filament v5; pass `false` to keep the selection.
 
 ## Handling the request
 

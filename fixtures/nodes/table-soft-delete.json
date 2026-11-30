@@ -98,7 +98,8 @@
                         "icon": "undo-2",
                         "description": "Are you sure you would like to do this?"
                     },
-                    "confirm": true
+                    "confirm": true,
+                    "deselectRecordsAfterCompletion": true
                 }
             }
         ],

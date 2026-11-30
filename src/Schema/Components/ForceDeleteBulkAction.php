@@ -27,6 +27,7 @@ class ForceDeleteBulkAction extends BulkAction
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
+            ->deselectRecordsAfterCompletion()
             ->modalSubmitActionLabel(self::chrome('actions.delete'))
             ->eachSelectedRecord(static fn (Model $record): ?bool => $record->forceDelete(), 'actions.deleted', 'actions.deleted_partial', 'actions.deleted_none')
             ->modalIcon('trash-2');

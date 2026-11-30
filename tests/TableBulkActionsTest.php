@@ -6,8 +6,11 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
+use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
@@ -180,3 +183,9 @@ it('lets a bulk action declare a reactive form, still refusing a field named lik
     ]))->toBeInstanceOf(BulkAction::class)
         ->and(fn () => BulkAction::make('Archive')->action('/a')->schema([TextInput::make('records')]))->toThrow(InvalidArgumentException::class, 'records');
 });
+
+it('deselects the records after completion on the three bulk presets, as v5 does', function (string $preset) {
+    // v5 DeleteBulkAction.php:118, ForceDeleteBulkAction.php:118, RestoreBulkAction.php:122
+    expect($preset::make()->action('/bulk')->toNode()['props']['deselectRecordsAfterCompletion'] ?? null)->toBeTrue()
+        ->and(BulkAction::make('Close')->action('/bulk')->toNode()['props'])->not->toHaveKey('deselectRecordsAfterCompletion');
+})->with([DeleteBulkAction::class, ForceDeleteBulkAction::class, RestoreBulkAction::class]);
