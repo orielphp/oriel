@@ -22,9 +22,11 @@ class BulkAction extends Action
      *
      * @param  Closure(Model): mixed  $write
      */
-    protected function eachSelectedRecord(Closure $write, string $title, string $partialTitle, string $noneTitle): static
+    protected function eachSelectedRecord(Closure $write, string $title, string $partialTitle, string $noneTitle, string $missingAuthorization, string $missingProcessing): static
     {
         return $this->successNotificationTitle(self::chrome($title))
+            ->missingBulkAuthorizationFailureNotificationMessage(static fn (int $failureCount): string => self::chrome($missingAuthorization, ['count' => (string) $failureCount]))
+            ->missingBulkProcessingFailureNotificationMessage(static fn (int $failureCount): string => self::chrome($missingProcessing, ['count' => (string) $failureCount]))
             ->failureNotificationTitle(static fn (int $successCount, int $totalCount): string => $successCount > 0
                 ? self::chrome($partialTitle, ['count' => (string) $successCount, 'total' => (string) $totalCount])
                 : self::chrome($noneTitle))

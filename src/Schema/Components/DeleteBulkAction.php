@@ -34,7 +34,7 @@ class DeleteBulkAction extends BulkAction
             ->requiresConfirmation()
             ->deselectRecordsAfterCompletion()
             ->modalSubmitActionLabel(self::chrome('actions.delete'))
-            ->eachSelectedRecord(static fn (Model $record): ?bool => $record->delete(), 'actions.deleted', 'actions.deleted_partial', 'actions.deleted_none')
+            ->eachSelectedRecord(static fn (Model $record): ?bool => $record->delete(), 'actions.deleted', 'actions.deleted_partial', 'actions.deleted_none', 'actions.delete_missing_authorization', 'actions.delete_missing_processing')
             ->modalIcon('trash-2');
     }
 

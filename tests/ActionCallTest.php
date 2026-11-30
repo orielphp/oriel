@@ -1004,7 +1004,7 @@ class AclPresetsPage extends Page
         return [
             Table::make('presets')->query(AclProject::query())->columns([TextColumn::make('name')])
                 ->recordActions([DeleteAction::make()])
-                ->toolbarActions([DeleteBulkAction::make()]),
+                ->toolbarActions([DeleteBulkAction::make(), DeleteBulkAction::make()->key('deleteMine')->authorizeIndividualRecords(static fn (AclProject $record): bool => $record->name !== 'Gemini')]),
         ];
     }
 }
@@ -1037,7 +1037,19 @@ it('says how many a bulk preset could not process, as v5\'s partial failure titl
     $flashed = Notification::flashed();
     expect($flashed[0]['title'] ?? null)->toBe('Deleted 1 of 2')
         ->and($flashed[0]['status'])->toBe('warning')
+        // v5's missingBulkProcessingFailureNotificationMessage() default (DeleteBulkAction.php:63-71).
+        ->and($flashed[0]['body'] ?? null)->toBe('1 could not be deleted.')
         ->and(AclProject::query()->pluck('id')->all())->toBe([1, 2, 3]);
+});
+
+it('says how many a bulk preset was refused, as v5\'s missingBulkAuthorizationFailureNotificationMessage() default does', function (): void {
+    Page::route('acl-presets', AclPresetsPage::class);
+
+    $this->post('/acl-presets/'.Page::CALL_SEGMENT.'/deleteMine?bulk=1', ['records' => ['1', '4']])->assertRedirect();
+
+    $flashed = Notification::flashed();
+    expect($flashed[0]['title'] ?? null)->toBe('Deleted 1 of 2')
+        ->and($flashed[0]['body'] ?? null)->toBe('You don\'t have permission to delete 1.');
 });
 
 it('keeps a preset an author pointed at a route of their own on that route', function (): void {

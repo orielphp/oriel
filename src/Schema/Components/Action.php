@@ -113,6 +113,10 @@ class Action extends Component
 
     private string|Closure|null $missingBulkAuthorizationFailureNotificationMessage = null;
 
+    private int $bulkProcessingFailureWithoutMessageCount = 0;
+
+    private string|Closure|null $missingBulkProcessingFailureNotificationMessage = null;
+
     private int|Closure|null $rateLimit = null;
 
     /** v5's `using()` (`CanCustomizeProcess`): replaces a preset's own work. */
@@ -445,6 +449,7 @@ class Action extends Component
     /** v5's: one selected record could not be processed, so the call is a failure. */
     public function reportBulkProcessingFailure(): void
     {
+        $this->bulkProcessingFailureWithoutMessageCount++;
         $this->successfulSelectedRecordsCount--;
     }
 
@@ -469,6 +474,14 @@ class Action extends Component
     public function missingBulkAuthorizationFailureNotificationMessage(string|Closure|null $message): static
     {
         $this->missingBulkAuthorizationFailureNotificationMessage = $message;
+
+        return $this;
+    }
+
+    /** v5's: the body line for processing failures carrying no message, given `$count` and `$total`. */
+    public function missingBulkProcessingFailureNotificationMessage(string|Closure|null $message): static
+    {
+        $this->missingBulkProcessingFailureNotificationMessage = $message;
 
         return $this;
     }
@@ -543,16 +556,23 @@ class Action extends Component
         };
     }
 
-    /** v5's failure body: the gathered refusals, then the missing message line, one per line. */
+    /**
+     * v5's failure body (`CanNotify::getFailureNotificationBody()`): the gathered refusals, the
+     * missing authorization line, then the missing processing line, one per line.
+     */
     protected function defaultFailureNotificationBody(): ?string
     {
         $messages = $this->bulkAuthorizationFailureMessages;
 
-        if ($this->bulkAuthorizationFailureWithoutMessageCount > 0) {
-            $missing = $this->evaluate($this->missingBulkAuthorizationFailureNotificationMessage, [
-                'count' => $this->bulkAuthorizationFailureWithoutMessageCount,
-                'failureCount' => $this->bulkAuthorizationFailureWithoutMessageCount,
-                'isAll' => $this->bulkAuthorizationFailureWithoutMessageCount === $this->totalSelectedRecordsCount,
+        foreach ([[$this->bulkAuthorizationFailureWithoutMessageCount, $this->missingBulkAuthorizationFailureNotificationMessage], [$this->bulkProcessingFailureWithoutMessageCount, $this->missingBulkProcessingFailureNotificationMessage]] as [$count, $message]) {
+            if ($count === 0) {
+                continue;
+            }
+
+            $missing = $this->evaluate($message, [
+                'count' => $count,
+                'failureCount' => $count,
+                'isAll' => $count === $this->totalSelectedRecordsCount,
                 'total' => $this->totalSelectedRecordsCount,
                 'totalCount' => $this->totalSelectedRecordsCount,
             ]);

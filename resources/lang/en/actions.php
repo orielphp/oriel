@@ -40,5 +40,9 @@ return [
     'restored' => 'Restored',
     'restored_partial' => 'Restored :count of :total',
     'restored_none' => 'Failed to restore',
+    'delete_missing_authorization' => 'You don\'t have permission to delete :count.',
+    'delete_missing_processing' => ':count could not be deleted.',
+    'restore_missing_authorization' => 'You don\'t have permission to restore :count.',
+    'restore_missing_processing' => ':count could not be restored.',
     'arguments_refused' => 'This request carried arguments the page did not issue for this action.',
 ];

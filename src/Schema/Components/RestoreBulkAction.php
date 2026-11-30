@@ -29,7 +29,7 @@ class RestoreBulkAction extends BulkAction
             ->requiresConfirmation()
             ->deselectRecordsAfterCompletion()
             ->modalSubmitActionLabel(self::chrome('actions.restore'))
-            ->eachSelectedRecord(static fn (Model $record): bool => method_exists($record, 'restore') && (bool) $record->restore(), 'actions.restored', 'actions.restored_partial', 'actions.restored_none')
+            ->eachSelectedRecord(static fn (Model $record): bool => method_exists($record, 'restore') && (bool) $record->restore(), 'actions.restored', 'actions.restored_partial', 'actions.restored_none', 'actions.restore_missing_authorization', 'actions.restore_missing_processing')
             ->modalIcon('undo-2');
     }
 }
