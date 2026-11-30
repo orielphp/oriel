@@ -12,6 +12,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -975,4 +976,34 @@ it('runs using() in place of a preset\'s own work, as v5\'s process() does', fun
 
     expect(AclLog::$log)->toBe([['using', 4, ['name' => 'Kept']]])
         ->and(AclProject::query()->find(4)?->name)->toBe('Gemini');
+});
+
+class AclRowsPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Table::make('static')->records([['_key' => 'a', 'name' => 'Ada'], ['_key' => 'b', 'name' => 'Bea']])->columns([TextColumn::make('name')])
+                ->toolbarActions([BulkAction::make('Mark')->key('mark')->action(static function (Collection $records): void {
+                    AclLog::$log[] = ['mark', $records->all()];
+                })]),
+            Table::make('closure')->records(static fn (): array => [['_key' => 'x', 'name' => 'Xia'], ['_key' => 'y', 'name' => 'Yan']])->columns([TextColumn::make('name')])
+                ->toolbarActions([BulkAction::make('Flag')->key('flag')->action(static function (Collection $records): void {
+                    AclLog::$log[] = ['flag', $records->all()];
+                })]),
+        ];
+    }
+}
+
+// v5's `getSelectedTableRecords()` on a table with no query (`HasBulkActions.php:241-253`): the rows themselves, not their keys.
+it('hands a records() table\'s bulk closure the selected rows, as v5 does', function (): void {
+    Page::route('acl-rows', AclRowsPage::class);
+
+    $this->post('/acl-rows/'.Page::CALL_SEGMENT.'/mark?bulk=1', ['records' => ['b']])->assertRedirect();
+    $this->post('/acl-rows/'.Page::CALL_SEGMENT.'/flag?bulk=1', ['records' => ['y', 'x']])->assertRedirect();
+
+    expect(AclLog::$log)->toBe([
+        ['mark', [['_key' => 'b', 'name' => 'Bea']]],
+        ['flag', [['_key' => 'y', 'name' => 'Yan'], ['_key' => 'x', 'name' => 'Xia']]],
+    ]);
 });

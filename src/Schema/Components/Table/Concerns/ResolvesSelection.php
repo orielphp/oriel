@@ -27,6 +27,9 @@ use Oriel\Oriel\Schema\Components\Table;
  */
 trait ResolvesSelection
 {
+    /** @var array<string, array<string, mixed>|Model>|null the rows a records() closure's selection resolved, by key */
+    private ?array $selectionRows = null;
+
     /**
      * Every selected `_key`, in both modes, gated by existence, search, filters and selectability.
      * All mode resolves through matchingKeys() (chunk over filteredQuery() for a large table).
@@ -63,9 +66,10 @@ trait ResolvesSelection
 
     /**
      * The selection as v5's `$records`: the models of selectedKeys() through the table's own query,
-     * or, for a table with no query (records() or a data source), the selected keys themselves.
+     * or, for a table with no query (records() or a data source), the selected rows themselves, as
+     * v5's `getSelectedTableRecords()` answers (`tables/src/Concerns/HasBulkActions.php:241-253`).
      *
-     * @return Collection<int, string>|EloquentCollection<array-key, Model>
+     * @return Collection<int, array<string, mixed>|Model>|EloquentCollection<array-key, Model>
      */
     public function selectedRecords(Request $request): Collection
     {
@@ -73,7 +77,17 @@ trait ResolvesSelection
         $query = $this->getQuery(isResolvingRecord: true);
 
         if ($query === null) {
-            return new Collection($keys);
+            $rows = $this->selectionRows ?? $this->staticRowsByKey();
+
+            $selected = [];
+
+            foreach ($keys as $key) {
+                if (isset($rows[$key])) {
+                    $selected[] = $rows[$key];
+                }
+            }
+
+            return new Collection($selected);
         }
 
         return $keys === [] ? $query->getModel()->newCollection() : $this->constrainToRowKeys($query->clone(), $keys)->get();
@@ -135,6 +149,23 @@ trait ResolvesSelection
         }
 
         return $keys;
+    }
+
+    /**
+     * A records() array's rows by `_key`, keyed as selectableRecordKeys() keys them.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function staticRowsByKey(): array
+    {
+        $rows = [];
+
+        foreach ($this->records ?? [] as $index => $record) {
+            $rawKey = $record['_key'] ?? $index;
+            $rows[is_scalar($rawKey) ? (string) $rawKey : (string) $index] = $record;
+        }
+
+        return $rows;
     }
 
     /**
@@ -265,6 +296,7 @@ trait ResolvesSelection
             );
         }
 
+        $this->selectionRows = $records;
         $selected = [];
 
         foreach ($records as $key => $record) {
