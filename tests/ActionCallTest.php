@@ -413,7 +413,7 @@ it('draws a closure action posting to the page\'s call route, the row\'s with th
     expect(aclFind($envelope, 'ping')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/ping')
         ->and(aclFind($envelope, 'archive')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/archive/{key}')
         ->and(aclFind($envelope, 'star')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/star/{key}')
-        ->and(aclFind($envelope, 'close')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/close')
+        ->and(aclFind($envelope, 'close')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/close?bulk=1')
         // The route form is untouched.
         ->and(aclFind($envelope, 'route')['props']['action'])->toBe('/acl/own-route');
 });
@@ -531,14 +531,14 @@ it('takes successRedirectUrl with the record, a disabled success notification an
 });
 
 it('hands a bulk action the selection the table resolves, explicit and all matching', function (): void {
-    $this->post('/acl/'.Page::CALL_SEGMENT.'/close', ['records' => ['1', '3', '4']])->assertRedirect();
-    $this->post('/acl/'.Page::CALL_SEGMENT.'/close', ['mode' => 'all', 'deselected' => ['2']])->assertRedirect();
+    $this->post('/acl/'.Page::CALL_SEGMENT.'/close?bulk=1', ['records' => ['1', '3', '4']])->assertRedirect();
+    $this->post('/acl/'.Page::CALL_SEGMENT.'/close?bulk=1', ['mode' => 'all', 'deselected' => ['2']])->assertRedirect();
 
     expect(AclLog::$log)->toBe([['close', [1, 4]], ['close', [1, 4]]]);
 });
 
 it('filters a bulk action\'s records by authorizeIndividualRecords(), as v5 does', function (): void {
-    $this->actingAs(new User)->post('/acl/'.Page::CALL_SEGMENT.'/close-mine', ['records' => ['1', '4']])->assertRedirect();
+    $this->actingAs(new User)->post('/acl/'.Page::CALL_SEGMENT.'/close-mine?bulk=1', ['records' => ['1', '4']])->assertRedirect();
 
     expect(AclLog::$log)->toBe([['close-mine', [4]]]);
 });
@@ -702,4 +702,56 @@ it('asks a resource page\'s ability before a preset\'s closure writes, and the m
     expect(AclProject::query()->find(4)?->name)->toBe('Renamed')
         ->and(AclProject::query()->count())->toBe(5)
         ->and(AclTask::query()->find(10)?->title)->toBe('Renamed');
+});
+
+class AclKindsPage extends Page
+{
+    public static bool $twoBulk = false;
+
+    protected function content(): array
+    {
+        return [
+            Table::make('kinds')->query(AclProject::query())->columns([TextColumn::make('name')])
+                ->recordActions([Action::make('Archive')->key('archive')->action(static function (AclProject $record): void {
+                    AclLog::$log[] = ['row', $record->getKey()];
+                })])
+                ->toolbarActions([
+                    BulkAction::make('Archive')->key('archive')->action(static function (EloquentCollection $records): void {
+                        AclLog::$log[] = ['bulk', $records->modelKeys()];
+                    }),
+                    ...(self::$twoBulk ? [BulkAction::make('Again')->key('archive')->action(static function (): void {})] : []),
+                ]),
+        ];
+    }
+}
+
+// v5 keeps a table's bulk actions apart from its other actions (`resolveTableAction()` asks `getBulkAction()` under the `bulk` context), so a row action and a bulk action may share a key.
+it('keeps a row action and a bulk action sharing a key apart by the kind the drawn url names', function (): void {
+    Page::route('acl-kinds', AclKindsPage::class);
+    AclKindsPage::$twoBulk = false;
+
+    $envelope = $this->get('/acl-kinds', ACL_INERTIA)->assertOk()->json('props.envelope');
+    $urls = [];
+    array_walk_recursive($envelope, static function (mixed $value, string|int $key) use (&$urls): void {
+        if ($key === 'action' && is_string($value)) {
+            $urls[] = $value;
+        }
+    });
+
+    expect($urls)->toBe(['/acl-kinds/'.Page::CALL_SEGMENT.'/archive/{key}', '/acl-kinds/'.Page::CALL_SEGMENT.'/archive?bulk=1']);
+
+    $this->post('/acl-kinds/'.Page::CALL_SEGMENT.'/archive/4')->assertRedirect();
+    $this->post('/acl-kinds/'.Page::CALL_SEGMENT.'/archive?bulk=1', ['records' => ['1', '4']])->assertRedirect();
+    $this->post('/acl-kinds/'.Page::CALL_SEGMENT.'/archive/4?bulk=1')->assertNotFound();
+    $this->post('/acl-kinds/'.Page::CALL_SEGMENT.'/archive', ['records' => ['1']])->assertNotFound();
+
+    expect(AclLog::$log)->toBe([['row', 4], ['bulk', [1, 4]]]);
+});
+
+it('still refuses two actions of one kind sharing a key', function (): void {
+    Page::route('acl-kinds', AclKindsPage::class);
+    AclKindsPage::$twoBulk = true;
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/acl-kinds', ACL_INERTIA))->toThrow(LogicException::class, 'share the key "archive"');
 });

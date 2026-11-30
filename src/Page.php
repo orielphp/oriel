@@ -155,6 +155,9 @@ abstract class Page implements HasMiddleware
     /** The query string member naming the declared region a called action is drawn in. */
     public const string CALL_REGION = 'region';
 
+    /** The query string member marking a called action as a table's bulk action, v5's `bulk` context: a table keeps its bulk actions' keys apart from its other actions'. */
+    public const string CALL_BULK = 'bulk';
+
     /**
      * Route parameter names no page URI is likely to hold: the page's own parameters sit beside
      * them.
@@ -772,19 +775,21 @@ abstract class Page implements HasMiddleware
 
         $seen = [];
         // The reader's query string rides each call, so the row is found under the filters and search the reader sees (a trashed row among them). A link's tableAction members name what it opened, not the table's state.
-        $query = [...Arr::except($request->query(), [self::CALL_REGION, 'tableAction', 'tableActionRecord', 'tableActionArguments']), ...($region === null ? [] : [self::CALL_REGION => $region])];
-        $suffix = $query === [] ? '' : '?'.Arr::query($query);
+        $query = Arr::except($request->query(), [self::CALL_REGION, self::CALL_BULK, 'tableAction', 'tableActionRecord', 'tableActionArguments']);
+        $regionQuery = $region === null ? [] : [self::CALL_REGION => $region];
 
         foreach (self::callableActions($components) as [$action]) {
             $key = $action->requireCallKey();
+            $bulk = $action instanceof BulkAction;
 
-            if (isset($seen[$key]) && $seen[$key] !== $action) {
-                throw new LogicException(sprintf('Two actions running an action() closure share the key "%s" in one scope (the page\'s content or one region). The call route finds the action by key, so give one another key().', $key));
+            if (isset($seen[$bulk][$key]) && $seen[$bulk][$key] !== $action) {
+                throw new LogicException(sprintf('Two %s running an action() closure share the key "%s" in one scope (the page\'s content or one region). The call route finds the action by key, so give one another key().', $bulk ? 'bulk actions' : 'actions', $key));
             }
 
-            $seen[$key] = $action;
+            $seen[$bulk][$key] = $action;
+            $actionQuery = [...$query, ...($bulk ? [self::CALL_BULK => '1'] : []), ...$regionQuery];
 
-            $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').$suffix);
+            $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').($actionQuery === [] ? '' : '?'.Arr::query($actionQuery)));
         }
     }
 
@@ -844,7 +849,8 @@ abstract class Page implements HasMiddleware
         $this->prepareOptionsRoute($components, $region);
         $this->prepareActionCalls($components, $region);
 
-        $found = array_find(self::callableActions($components), static fn (array $pair): bool => $pair[0]->requireCallKey() === $key);
+        $bulk = $request->query(self::CALL_BULK) === '1';
+        $found = array_find(self::callableActions($components), static fn (array $pair): bool => $pair[0]->requireCallKey() === $key && ($pair[0] instanceof BulkAction) === $bulk);
 
         abort_if($found === null, 404);
 

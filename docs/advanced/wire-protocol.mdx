@@ -113,7 +113,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `_oriel/options` | URL path segment | The page's options endpoint, which answers an async select or filter's search. |
 | `_oriel/columns` | URL path segment | The page's columns endpoint, which a table's persisted column state is posted to. |
 | `_oriel/tab-badges` | URL path segment | The page's tab badges endpoint, which a table's lazy loaded tab badges are asked at. |
-| `_oriel/call` | URL path segment | The page's call route, which an action whose `action()` is a closure posts to, by the action's key and the row's key. |
+| `_oriel/call` | URL path segment | The page's call route, which an action whose `action()` is a closure posts to, by the action's key and the row's key; a table's bulk action adds `?bulk=1`, its own key space. |
 | `__key` | repeater item state | The item's record key. |
 | `data` | builder item state | A block's own fields, beside its `type`. |
 

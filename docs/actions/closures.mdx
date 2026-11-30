@@ -85,5 +85,5 @@ On a table fed by `records()` or a data source, `$records` holds the selected ke
 
 - A closure action inside a form, a repeater item's action, a column's cell action and an action of a table drawn inside a row's modal are not routed, and drawing one throws, naming why. An `action()` closure asking for `$get` or `$set` writes the form's state instead (see [Sections](/schemas/section)).
 - A closure that declares a `string` return is still read as the url `action()` posts to.
-- Two closure actions of one scope (the page's content or one region) need distinct keys. An action without a `key()` takes one from its label.
+- Two closure actions of one kind in one scope (the page's content or one region) need distinct keys. A table's bulk actions are their own kind, as in Filament v5, so a row action and a bulk action may share a key (`approve` and a bulk `approve`); the bulk action's url carries `?bulk=1`. An action without a `key()` takes one from its label.
 - The route is a POST under the page's url, so it passes through the page's middleware, CSRF protection included.
