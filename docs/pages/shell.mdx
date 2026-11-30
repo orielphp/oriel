@@ -1,6 +1,6 @@
 ---
 title: "Application shell"
-description: "Mount OrielShell as your persistent layout for a collapsible sidebar of your resources and pages, breadcrumbs, global search, a theme toggle and slots for your user menu and bell."
+description: "Mount OrielShell as your persistent layout for a collapsible sidebar of your resources and pages, breadcrumbs, global search, a theme button and slots for your user menu and bell."
 ---
 
 `OrielShell` from `@orielphp/vue3` is a ready made layout for your Oriel pages: a sidebar listing your resources and pages, a header with the breadcrumb trail, global search, and the modal host and toaster mounted once. You mount it as your persistent layout and put the page in its default slot.
@@ -96,9 +96,11 @@ Cmd or Ctrl plus B collapses and expands the sidebar. While focus is in a field 
 
 Cmd or Ctrl plus K focuses the search field from anywhere, including from inside a field, and opens the collapsed sidebar or the phone sheet first. A field that already uses the chord keeps it: in the markdown editor it inserts a link. Pass your own `keyBindings` in `search` to use other chords, or `[]` to claim none. The hint at the end of the field shows the first binding; set `keyBindingSuffix` to `false` in `search` to hide it.
 
-## Adding a theme toggle
+## Adding a theme button
 
-Bind `v-model:appearance` to draw a light and dark toggle in the header. It takes `light`, `dark` or `system`, resolves `system` through the reader's color scheme, and switches to the other mode, so it emits only `light` or `dark`. Saving the choice and setting the `dark` class are your app's job, as the starter kit's `useAppearance` does. Without the binding the shell draws no toggle.
+Bind `v-model:appearance` to draw a theme button in the header, beside the bell. It takes `light`, `dark` or `system` and shows the current one as a sun, a moon or a monitor. Each press moves to the next mode, light to dark to system and back to light, and emits it. Its screen reader name says both, for example "Theme: Light, Enable dark theme", and a press is announced in a status region. Saving the choice and setting the `dark` class are your app's job, as the starter kit's `useAppearance` does. Without the binding the shell draws no theme button.
+
+`oriel.css` sets `color-scheme` to `dark` under the `dark` class and `light` otherwise, so scrollbars, native pickers and other browser drawn chrome follow the theme. A `color-scheme` rule of your own outside a cascade layer wins.
 
 ## Filling the slots
 
@@ -119,7 +121,7 @@ The shell draws no user menu and no notification bell, because both depend on yo
 ```
 
 - `user` sits at the bottom of the sidebar. It receives `collapsed`, true in the rail, and `isMobile`, true in the phone sheet. The sidebar draws no footer when the slot is empty.
-- `bell` sits at the end of the header, before the theme toggle. [Database notifications](/notifications/database#showing-an-unread-badge) shows how to share an unread count for it.
+- `bell` sits at the end of the header, before the theme button. [Database notifications](/notifications/database#showing-an-unread-badge) shows how to share an unread count for it.
 - `brand` replaces the contents of the brand row, which links to `home-url` (`/` by default). Without `brand-name` or this slot there is no brand row.
 - `search` replaces the search field. The shell then draws no rail or phone search button and listens for no search chord.
 - `breadcrumbs` replaces the trail in the header and receives `breadcrumbs`, the page's trail. On a phone the header shows the page's title instead.
@@ -174,8 +176,9 @@ The shell's own accessible names and chrome strings are English by default. Pass
 | `main` | Main | The sidebar's navigation landmark. |
 | `breadcrumb` | Breadcrumb | The breadcrumb landmark. |
 | `skipToContent` | Skip to content | The skip link, the first thing a keyboard reaches. |
-| `switchToDark` | Switch to dark theme | The theme toggle in light mode. |
-| `switchToLight` | Switch to light theme | The theme toggle in dark mode. |
+| `theme` | Theme | The theme button's name starts with it. |
+| `lightMode`, `darkMode`, `systemMode` | Light, Dark, System | The current mode in the theme button's name and in the announcement after a press. |
+| `light`, `dark`, `system` | Enable light theme, Enable dark theme, Enable system theme | What a press of the theme button does, ending its name. |
 | `closeSidebar` | Close sidebar | The close button in the phone sheet. |
 | `toggleSidebar` | Toggle Sidebar | The sidebar trigger in the header. |
 | `search` | Search | The rail and phone search buttons. |
@@ -241,7 +244,7 @@ Props:
 | `homeUrl` | `/` | Where the brand row links. |
 | `searchUrl` | none | The global search endpoint. Without it there is no search. |
 | `search` | `{}` | Passed to the search field: `label`, `placeholder`, `debounceMs`, `keyBindings` (`['meta+k', 'ctrl+k']` by default, `[]` for none) and `keyBindingSuffix` (`true` by default). |
-| `appearance` | none | `light`, `dark` or `system`, with `v-model:appearance`. Without it there is no theme toggle. |
+| `appearance` | none | `light`, `dark` or `system`, with `v-model:appearance`. Without it there is no theme button. |
 | `defaultOpen` | the cookie | Whether the sidebar starts expanded. Unset, the shell reads `sidebar_state` in the browser. |
 | `open` | none | The sidebar's state, with `v-model:open`. |
 | `navigation` | the `orielNavigation` prop | The groups the sidebar draws. |
@@ -250,7 +253,7 @@ Props:
 | `toaster` | `{}` | Passed to the toaster: `alignment` and `verticalAlignment`. |
 | `labels` | English | The shell's own strings, by key. |
 
-Events: `update:appearance` with `light` or `dark`, and `update:open` with a boolean.
+Events: `update:appearance` with `light`, `dark` or `system`, and `update:open` with a boolean.
 
 Slots: `default` (the page), `brand`, `search`, `user` (`collapsed`, `isMobile`), `header`, `breadcrumbs` (`breadcrumbs`) and `bell`.
 
