@@ -57,7 +57,7 @@ A renderer ignores what it does not recognise, and for a few names that silence 
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 53 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 54 names.
 
 Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the nine table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`), since the cell would overwrite the row's own value.
 
@@ -100,6 +100,7 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `region` | re-evaluation payload | The region a modal's action sits in. |
 | `record` | re-evaluation payload | The row a row action's modal was opened from. |
 | `outerRecord` | re-evaluation payload | The outer row, for a table inside another table's row modal. |
+| `outerRecords` | re-evaluation payload | Every outer row, outermost first, for a table one or more row modals down, as the call route's `outer` carries them. |
 | `parents` | re-evaluation payload | A nested modal's chain, nearest first. |
 | `opening` | re-evaluation payload | The fields that still hold what the renderer seeded. |
 | `mounting` | re-evaluation payload | Marks a nested action's mount pass. |

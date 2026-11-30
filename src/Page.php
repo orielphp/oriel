@@ -228,6 +228,12 @@ abstract class Page implements HasMiddleware
     public const string REACTIVE_OUTER_RECORD_KEY = 'outerRecord';
 
     /**
+     * Every outer row of a modal two or more row modals down, outermost first, as the call route's
+     * `outer` carries them.
+     */
+    public const string REACTIVE_OUTER_RECORDS_KEY = 'outerRecords';
+
+    /**
      * The payload member carrying a nested modal's chain, nearest first, each `{key, state}`: what
      * the reader has typed in the modals it is drawn inside. Only state is taken from it; the page
      * resolves the parents themselves from its own walk.
@@ -1551,7 +1557,14 @@ abstract class Page implements HasMiddleware
         // Records before any visibility read, as v5 orders it (lendPinnedRecords).
         self::lendPinnedRecords($ancestors);
 
-        if (self::readsBeyondOuterRow($ancestors)) {
+        // The chain names every outer row, so each is found and lent before the row inside it.
+        $chain = $payload[self::REACTIVE_OUTER_RECORDS_KEY] ?? null;
+
+        if ($chain !== null && ! $this->outerRowsAnswer($ancestors, is_array($chain) ? json_encode($chain) : null)) {
+            return null;
+        }
+
+        if ($chain === null && self::readsBeyondOuterRow($ancestors)) {
             return null;
         }
 
@@ -1560,7 +1573,7 @@ abstract class Page implements HasMiddleware
         if ($action->namesItsRow()) {
             $row = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
 
-            if ($row === null || ! $this->outerRowAnswers($ancestors, $payload[self::REACTIVE_OUTER_RECORD_KEY] ?? null)) {
+            if ($row === null || ($chain === null && ! $this->outerRowAnswers($ancestors, $payload[self::REACTIVE_OUTER_RECORD_KEY] ?? null))) {
                 return null;
             }
         }
