@@ -873,7 +873,11 @@ abstract class Page implements HasMiddleware
             }
 
             // A column's cell action is the table's, as v5 caches it among the table's actions.
-            $children = $component instanceof Table ? [...$component->actionSearchChildren(), ...$component->columnActions()] : $component->actionSearchChildren();
+            $children = match (true) {
+                $component instanceof Table => [...$component->actionSearchChildren(), ...$component->columnActions()],
+                $component instanceof Form => $component->callSearchChildren(),
+                default => $component->actionSearchChildren(),
+            };
 
             foreach (self::callableActions($children, [...$ancestors, $component]) as $path) {
                 $found[] = $path;
@@ -924,6 +928,13 @@ abstract class Page implements HasMiddleware
         // Authorization answers apart, with 403 or its notification, once the record is held.
         $action->askAuthorizationApart();
 
+        $inForm = array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form);
+
+        abort_unless(self::formAnswers($action, $ancestors), 404);
+
+        // What a form draws is asked by formAnswers(), without the state its conditions may read.
+        $chain = $inForm ? array_slice($ancestors, 0, (int) array_find_key($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form) + 1) : $ancestors;
+
         self::lendPinnedRecords($ancestors);
 
         abort_if(self::readsBeyondOuterRow($ancestors), 404);
@@ -940,12 +951,12 @@ abstract class Page implements HasMiddleware
 
         self::lendAlong(self::afterNearestTable($ancestors), $row);
 
-        abort_unless(self::visibleAlongChain($action, $ancestors, $row), 404);
+        abort_unless(self::visibleAlongChain($action, $chain, $row), 404);
         abort_if(self::openerDisabled($ancestors, $row), 404);
 
         self::inheritRecord($action, $ancestors, $row);
 
-        abort_if(! $action->isVisible() || $action->isDisabled() || ($row !== null && $action->isDisabledForRecord($row)), 404);
+        abort_if(($inForm ? $action->isHiddenWithoutState() : ! $action->isVisible()) || $action->isDisabled() || ($row !== null && $action->isDisabledForRecord($row)), 404);
 
         if ($action->hasAuthorizationNotification() && ($refusal = $action->getAuthorizationResponseWithMessage())->denied()) {
             $action->sendUnauthorizedNotification($refusal);
@@ -1479,6 +1490,36 @@ abstract class Page implements HasMiddleware
     }
 
     /**
+     * A page form's component action, called with no form state: the form's record and operation
+     * lent as a search lends them, every component from the form inward shown as the server can
+     * ask it without state (a condition reading `$get` is the reader's UI logic), and the action
+     * given the form's record, as v5's falls back to its schema's. True for an action in no form.
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private static function formAnswers(Action $action, array $ancestors): bool
+    {
+        $index = array_find_key($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form);
+        $form = $index === null ? null : $ancestors[$index];
+
+        if (! $form instanceof Form) {
+            return true;
+        }
+
+        $form->applyReactiveContext(ReactiveContext::recordOnly($form->getRecord(), $form->getOperation()));
+
+        if (array_any([...array_slice($ancestors, $index + 1), $action], static fn (Component $component): bool => $component->isHiddenWithoutState())) {
+            return false;
+        }
+
+        if ($action->getRecord() === null && $form->getRecord() !== null) {
+            $action->record($form->getRecord());
+        }
+
+        return true;
+    }
+
+    /**
      * v5 resolves every record in the chain before it asks any visibility, so the row an action
      * names is fetched first, and the outer row of a table inside a row's modal. A pinned opener
      * lends its record with no row named, whichever table's modal draws it.
@@ -1875,6 +1916,7 @@ abstract class Page implements HasMiddleware
 
         $this->prepareReactiveForms($components);
         $this->prepareOptionsRoute($components, $region);
+        $this->prepareActionCalls($components, $region);
         $this->prepareColumnPersistence($components, $region);
         $this->prepareTabBadges($components, $region);
         $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);

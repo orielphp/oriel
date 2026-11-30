@@ -937,6 +937,19 @@ final class Form extends Component
     }
 
     /**
+     * The call route's walk into a page form (ADR-0170 amendment of 2026-11-30), which runs a
+     * component action's closure without form state, unlike a reactive modal action.
+     *
+     * @internal
+     *
+     * @return list<Component>
+     */
+    public function callSearchChildren(): array
+    {
+        return parent::actionSearchChildren();
+    }
+
+    /**
      * Runs the reactive pass without serializing, for a modal that draws the same fields, so one
      * engine serves both. Returns the paths a `$set` wrote.
      *

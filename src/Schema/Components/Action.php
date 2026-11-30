@@ -1965,7 +1965,7 @@ class Action extends Component
     protected function resolveProps(): array
     {
         if ($this->callback !== null && ! $this->callbackIsDefault && ! $this->hasProp('action')) {
-            throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, and nothing routed it there. Oriel routes it on a page registered with Page::route() or a resource\'s routes(), drawn in the page\'s content or a declared region, outside a form, a repeater item, a column and a table inside a row\'s modal. Draw it there, or post to a route of your own with action(\'/url\').', $this->reactiveScopeLabel()));
+            throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, and nothing routed it there. Oriel routes it on a page registered with Page::route() or a resource\'s routes(), drawn in the page\'s content or a declared region, outside a repeater item and a table inside a row\'s modal. Draw it there, or post to a route of your own with action(\'/url\').', $this->reactiveScopeLabel()));
         }
 
         $props = parent::resolveProps();

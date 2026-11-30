@@ -209,18 +209,6 @@ class AclPage extends Page
     }
 }
 
-class AclFormPage extends Page
-{
-    protected function content(): array
-    {
-        return [
-            Form::make('/acl/save')->schema([
-                Section::make('S')->afterHeader([Action::make('Wipe')->key('wipe')->action(static function (): void {})])->schema([TextInput::make('a')]),
-            ]),
-        ];
-    }
-}
-
 class AclUnroutedPage extends Page
 {
     protected function content(): array
@@ -428,7 +416,6 @@ beforeEach(function (): void {
     Gate::policy(AclTask::class, AclTaskPolicy::class);
 
     Page::route('acl', AclPage::class);
-    Page::route('acl-form', AclFormPage::class);
     Route::get('acl-unrouted', AclUnroutedPage::class);
     AclProjectResource::routes();
     AclTasksRelationManager::routes(AclProjectResource::class);
@@ -622,7 +609,6 @@ it('refuses a closure action where Oriel cannot route it, naming why', function 
 
     expect(fn () => $this->get($url, ACL_INERTIA))->toThrow(LogicException::class, 'runs its action() closure on the page\'s call route');
 })->with([
-    'inside a form' => ['/acl-form'],
     'on a page registered without Page::route()' => ['/acl-unrouted'],
 ]);
 
