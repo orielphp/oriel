@@ -252,4 +252,6 @@ return [
     'rich_imageToolbar' => 'Image',
     'rich_imageAlt' => 'Alt text',
     'rich_imageWidth' => 'Width in pixels',
+    'text_input_show_password' => 'Show password',
+    'text_input_hide_password' => 'Hide password',
 ];

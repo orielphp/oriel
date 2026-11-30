@@ -5,6 +5,8 @@ declare(strict_types=1);
 return [
     'inertia' => [
         'page_component' => 'OrielPage',
+        // A SimplePage's component: the host draws it without the shell.
+        'simple_page_component' => 'OrielSimplePage',
     ],
 
     /*

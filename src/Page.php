@@ -423,13 +423,7 @@ abstract class Page implements HasMiddleware
 
         $this->mountFilters();
 
-        $component = config('oriel.inertia.page_component', 'OrielPage');
-
-        if (! is_string($component)) {
-            throw new RuntimeException('The "oriel.inertia.page_component" config value must be a string.');
-        }
-
-        $this->pageComponent = $component;
+        $this->pageComponent = $component = $this->inertiaComponent();
 
         $extra = $this->extraProps();
 
@@ -497,8 +491,37 @@ abstract class Page implements HasMiddleware
             self::ACTION_SCOPE_PROP => Inertia::optional(fn (): ?array => $this->actionScope()),
             // The page form's counterpart, optional for the same reason.
             self::FORM_SCOPE_PROP => Inertia::optional(fn (): ?array => $this->formScope()),
+            ...$this->layoutProps(),
             ...$extra,
         ]);
+    }
+
+    /** The Inertia component the host binds, and so the layout it draws the page in. */
+    protected function inertiaComponent(): string
+    {
+        return self::configuredComponent('page_component', 'OrielPage');
+    }
+
+    /** @internal */
+    protected static function configuredComponent(string $key, string $default): string
+    {
+        $component = config("oriel.inertia.{$key}", $default);
+
+        if (! is_string($component)) {
+            throw new RuntimeException(sprintf('The "oriel.inertia.%s" config value must be a string.', $key));
+        }
+
+        return $component;
+    }
+
+    /**
+     * Props a page layout reads beside the envelope (the simple page's heading).
+     *
+     * @return array<string, mixed>
+     */
+    protected function layoutProps(): array
+    {
+        return [];
     }
 
     /**

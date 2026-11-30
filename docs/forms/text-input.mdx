@@ -96,6 +96,19 @@ TextInput::make('email')
     ->required()
 ```
 
+### Revealing a password
+
+`revealable()` draws a button inside a `password()` input that shows and hides what was typed, labelled "Show password" and "Hide password" as v5's is. It needs `password()`: on any other input it throws.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('password')
+    ->password()
+    ->revealable()
+    ->required()
+```
+
 `numeric()` sets a number input with a decimal keyboard and adds the `numeric` rule. `integer()` sets a number input with a step of 1 and adds `integer`. When your form request composes its rules from the schema, the value [reaches `validated()` as a number](/forms/validation#receiving-numbers-as-numbers): a float from `numeric()`, an integer from `integer()`.
 
 ```php
@@ -191,6 +204,7 @@ On a Page, a live field whose form posts to a route without the `HandlePrecognit
 - `url(bool|Closure $condition = true)` URL input plus the `url` rule.
 - `tel(bool|Closure $condition = true)` Telephone input plus a phone character pattern.
 - `password(bool|Closure $condition = true)` Password input.
+- `revealable(bool|Closure $condition = true)` A show and hide button on a password input.
 - `numeric(bool|Closure $condition = true)` Number input plus the `numeric` rule; a composing request yields a float.
 - `integer(bool|Closure $condition = true)` Number input plus the `integer` rule; a composing request yields an integer.
 - `prefix(string|Closure|null $label)` Text before the field.

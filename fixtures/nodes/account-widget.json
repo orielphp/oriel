@@ -1,0 +1,11 @@
+{
+    "type": "account-widget",
+    "props": {
+        "logoutUrl": "/logout",
+        "name": "Dan Harrin",
+        "translations": {
+            "welcome": "Welcome",
+            "logout": "Sign out"
+        }
+    }
+}

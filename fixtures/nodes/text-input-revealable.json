@@ -1,0 +1,13 @@
+{
+    "type": "text-input",
+    "props": {
+        "name": "password",
+        "label": "Password",
+        "inputType": "password",
+        "revealable": true,
+        "translations": {
+            "show_password": "Show password",
+            "hide_password": "Hide password"
+        }
+    }
+}

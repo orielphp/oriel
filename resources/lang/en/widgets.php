@@ -15,4 +15,12 @@ return [
     // Oriel-built chart can reach it, because Chart::dataset() requires a label
     // and always serializes one; it covers a node assembled by something else.
     'chart_series' => 'Series :number',
+
+    // AccountWidget, v5's filament-panels::widgets/account-widget strings.
+    'account_welcome' => 'Welcome',
+    'account_logout' => 'Sign out',
+
+    // OrielInfoWidget, v5's filament-info-widget link labels.
+    'info_documentation' => 'Documentation',
+    'info_github' => 'GitHub',
 ];

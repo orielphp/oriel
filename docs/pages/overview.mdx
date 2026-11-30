@@ -178,6 +178,50 @@ createInertiaApp({
 
 A page draws no navigation, menus, panels or breadcrumbs. Those belong to your layout: Oriel's application shell, or your own. A page sends the data for both, its [navigation statics](/pages/navigation) and its breadcrumb trail.
 
+## Drawing a page without the shell
+
+Extend `SimplePage` for a page drawn alone, as v5's login page is: centred in a card, your brand above it and the page's heading on top, with no sidebar. It renders its own Inertia component, `OrielSimplePage` (the `oriel.inertia.simple_page_component` config key), so your layout resolver can leave the shell out for it. Override `getHeading()` (the title by default), `getSubheading()` and `hasLogo()`.
+
+```php app/Pages/LoginPage.php
+use Oriel\Oriel\Pages\SimplePage;
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+
+class LoginPage extends SimplePage
+{
+    protected static ?string $title = 'Login';
+
+    public function getHeading(): string
+    {
+        return 'Sign in';
+    }
+
+    protected function content(): array
+    {
+        return [
+            Form::make()->action(route('login.store'))->schema([
+                TextInput::make('email')->email()->required(),
+                TextInput::make('password')->password()->revealable()->required(),
+                Checkbox::make('remember')->label('Remember me'),
+            ]),
+        ];
+    }
+}
+```
+
+The wrapper page forwards `heading`, `subheading` and `hasLogo` to `OrielSimplePage` beside the envelope, and passes your brand in its `brand` slot (or a `brand-name`).
+
+```ts resources/js/app.ts
+createInertiaApp({
+    // OrielSimplePage gets no layout: it draws its own centred card.
+    layout: (name) => (name === 'OrielPage' ? AppLayout : null),
+    // ...
+});
+```
+
+Oriel owns no authentication. The form posts to your own sign in route, which signs the reader in, and nothing in Oriel signs anyone in or out.
+
 ## Composing a page header
 
 You may give a page a header with the `InteractsWithHeader` trait, the same hooks a [resource page](/resources/overview) has. Return `withHeader()` around the body from `content()`. The heading is the page title, and you override the hooks you need.

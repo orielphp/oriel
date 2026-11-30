@@ -6,8 +6,10 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
+use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 
 /**
  * A single-line text field. `mask()` takes v5's plain pattern; its RawJs half is refused as
@@ -18,6 +20,7 @@ final class TextInput extends TextField
 {
     use HasAffixes;
     use HasExtraInputAttributes;
+    use ResolvesChrome;
 
     /** The same vocabulary as TextInputColumn::TYPES. */
     public const array TYPES = ['text', 'number', 'email', 'url', 'tel', 'password'];
@@ -76,6 +79,12 @@ final class TextInput extends TextField
     public function password(bool|Closure $condition = true): static
     {
         return $this->inputTypeSugar('password', null, $condition);
+    }
+
+    /** v5's show and hide password buttons, drawn and toggled by the renderer; a password() input only, as v5 throws. */
+    public function revealable(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('revealable', $condition, false);
     }
 
     /** The `number` type, a decimal keyboard, `step="any"` and the `numeric` rule. */
@@ -238,6 +247,19 @@ final class TextInput extends TextField
     #[\Override]
     protected function resolveProps(): array
     {
-        return parent::resolveProps() + $this->affixProps();
+        $props = parent::resolveProps() + $this->affixProps();
+
+        if (($props['revealable'] ?? false) === true) {
+            if (($props['inputType'] ?? 'text') !== 'password') {
+                throw new LogicException(sprintf('The text input [%s] is not a [password()], so it cannot be [revealable()].', $this->fieldName() ?? ''));
+            }
+
+            $props['translations'] = [
+                'show_password' => $this->chrome('forms.text_input_show_password'),
+                'hide_password' => $this->chrome('forms.text_input_hide_password'),
+            ];
+        }
+
+        return $props;
     }
 }

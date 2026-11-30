@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\GenericUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -36,6 +37,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\AccountWidget;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Badge;
@@ -1623,6 +1625,13 @@ function fixtureBuilders(): array
         'nodes/text-input-bounds.json' => fn (): Component => TextInput::make('quantity')->integer()->minValue(1)->maxValue(99),
         // v5's plain pattern mask (ADR-0164).
         'nodes/text-input-mask.json' => fn (): Component => TextInput::make('phone')->mask('(999) 999-9999'),
+        // v5's revealable() password and AccountWidget (ADR-0171).
+        'nodes/text-input-revealable.json' => fn (): Component => TextInput::make('password')->password()->revealable(),
+        'nodes/account-widget.json' => function (): Component {
+            test()->actingAs(new GenericUser(['id' => 1, 'name' => 'Dan Harrin']));
+
+            return AccountWidget::make()->logoutUrl('/logout');
+        },
         // A select's own placeholder and v5's selectablePlaceholder(false) (ADR-0164).
         'nodes/select-placeholder.json' => fn (): Component => Select::make('status')->options(['draft' => 'Draft', 'live' => 'Live'])->placeholder('Pick a status')->selectablePlaceholder(false),
         // v5's column placeholder: on the column, the blank cell left blank (ADR-0164).

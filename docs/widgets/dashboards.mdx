@@ -189,6 +189,23 @@ class ShopDashboardPage extends Page
 
 The form has no button: each change visits the page again with the filters in the URL as `filters[startDate]`, keeping the rest of the query, so every widget is built for them, the reader's place on the page is kept, and the link can be shared. The page also keeps the filters in the session and reads them back on a visit whose URL carries none. To keep them out of the session, override `persistsFiltersInSession()` to return `false`. Values arrive as the query string carried them, except `true`, `false` and `null`, which come back typed. They are the reader's input, so treat them as you would any query parameter.
 
+## Greeting the reader
+
+`AccountWidget` is v5's account widget: the signed in reader's initials, "Welcome", their name and a Sign out button that posts to the url you give, with the CSRF token. It reads `auth()->user()` and is left out for a guest, as v5's `canView()` is. Oriel owns no sign out route, so `logoutUrl()` is required.
+
+`OrielInfoWidget::make()` is the counterpart of v5's `FilamentInfoWidget`: a section naming Oriel, the installed version and links to its documentation and source. Its `book-open` and `github` icons come from your icon registry.
+
+```php
+use Oriel\Oriel\Schema\Components\AccountWidget;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\OrielInfoWidget;
+
+Grid::make(['md' => 2])->schema([
+    AccountWidget::make()->logoutUrl('/logout'),
+    OrielInfoWidget::make(),
+])
+```
+
 ## Refreshing on a timer
 
 `pollingInterval()` on a `Stat`, a `Chart` or a `Table` makes its numbers re-read themselves. It takes a duration such as `'10s'` or `'750ms'`. Polling is off by default, and an interval under one second throws.
