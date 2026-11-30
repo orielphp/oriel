@@ -144,13 +144,21 @@ trait InteractsWithHeader
     }
 
     /**
-     * As in v5, a record page hands its actions the page's record.
+     * As in v5, a record page hands its actions the page's record, and every page its default
+     * record title and model.
      *
      * @param  array<Action|ActionGroup>  $actions
      * @return array<Action|ActionGroup>
      */
     private function withPageRecord(array $actions): array
     {
+        // Asked before the call walk lends them, since visibility is read here.
+        foreach ($actions as $action) {
+            if ($action instanceof Action) {
+                $action->pageDefaults($this->getDefaultActionRecordTitle(...), $this->getDefaultActionModel(...));
+            }
+        }
+
         if (method_exists($this, 'getRecord')) {
             $record = $this->getRecord();
 

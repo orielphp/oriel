@@ -52,6 +52,12 @@ trait InteractsWithRecord
             : $resource::getTitleCaseModelLabel();
     }
 
+    /** v5's (`Resources/Pages/Concerns/InteractsWithRecord.php:156-159`): an action outside a table is titled by the page's record. */
+    public function getDefaultActionRecordTitle(Action $action): ?string
+    {
+        return $this->getRecordTitle();
+    }
+
     /** v5's (`Resources/Pages/Concerns/InteractsWithRecord.php:161-167`): a delete of the record leaves for the list. */
     public function getDefaultActionSuccessRedirectUrl(Action $action): ?string
     {

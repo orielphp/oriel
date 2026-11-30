@@ -77,6 +77,16 @@ trait InteractsWithResource
         });
     }
 
+    /**
+     * v5's (`Resources/Pages/Page.php:384-387`): an action no table holds works on the resource's model.
+     *
+     * @return class-string<Model>
+     */
+    public function getDefaultActionModel(Action $action): ?string
+    {
+        return $this->resource($this->request())::getModel();
+    }
+
     /** v5's: the bulk presets' `authorizeIndividualRecords(true)` asks each record's own ability. */
     public function getDefaultActionIndividualRecordAuthorizationResponseResolver(Action $action): ?Closure
     {

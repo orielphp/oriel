@@ -170,6 +170,12 @@ class Action extends Component
 
     private ?string $routedCall = null;
 
+    /** @var (Closure(Action): ?string)|null */
+    private ?Closure $defaultRecordTitle = null;
+
+    /** @var (Closure(Action): ?class-string<Model>)|null */
+    private ?Closure $defaultModel = null;
+
     /** Set by the page as it answers this action's own round trip, its record resolved. */
     private bool $answering = false;
 
@@ -217,7 +223,26 @@ class Action extends Component
      */
     public function getRecordTitle(Model $record): string
     {
-        return $this->titleTable?->getRecordTitle($record) ?? Str::of(class_basename($record))->headline()->lower()->toString();
+        return $this->titleTable?->getRecordTitle($record)
+            ?? ($this->defaultRecordTitle === null ? null : ($this->defaultRecordTitle)($this))
+            ?? Str::of(class_basename($record))->headline()->lower()->toString();
+    }
+
+    /**
+     * Lends the page's answers for an action no table holds, v5's `getDefaultActionRecordTitle()`
+     * and `getDefaultActionModel()`. Public because the caller is the Page.
+     *
+     * @internal
+     *
+     * @param  (Closure(Action): ?string)|null  $recordTitle
+     * @param  (Closure(Action): ?class-string<Model>)|null  $model
+     */
+    public function pageDefaults(?Closure $recordTitle, ?Closure $model): static
+    {
+        $this->defaultRecordTitle = $recordTitle;
+        $this->defaultModel = $model;
+
+        return $this;
     }
 
     /**
@@ -1117,7 +1142,7 @@ class Action extends Component
      */
     public function getModel(): ?string
     {
-        return $this->getCustomModel() ?? $this->tableModel ?? ($this->record === null ? null : $this->record::class);
+        return $this->getCustomModel() ?? $this->tableModel ?? ($this->record === null ? null : $this->record::class) ?? ($this->defaultModel === null ? null : ($this->defaultModel)($this));
     }
 
     /**

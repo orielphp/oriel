@@ -376,6 +376,26 @@ abstract class Page implements HasMiddleware
      * it succeeds, when it names no `successRedirectUrl()`. Null stays on the page; a record page
      * sends a delete of its record to the list.
      */
+    /**
+     * v5's (`InteractsWithActions.php:935-938`): what an action outside any table is titled by when
+     * its record has no title of its own. Nothing on a plain page; a record page answers its record's.
+     */
+    public function getDefaultActionRecordTitle(Action $action): ?string
+    {
+        return null;
+    }
+
+    /**
+     * v5's (`InteractsWithActions.php:943-946`): the model an action outside any table works on when
+     * it names none and holds no record. Nothing on a plain page; a resource page answers its model.
+     *
+     * @return class-string<Model>|null
+     */
+    public function getDefaultActionModel(Action $action): ?string
+    {
+        return null;
+    }
+
     public function getDefaultActionSuccessRedirectUrl(Action $action): ?string
     {
         return null;
@@ -885,6 +905,8 @@ abstract class Page implements HasMiddleware
                     $component->tableModel($model === null ? null : $model::class);
                     $component->titleTable($table);
                     $component->defaultIndividualRecordAuthorizationUsing($this->getDefaultActionIndividualRecordAuthorizationResponseResolver(...));
+                    // v5 asks the page only of an action no table holds: a table's is its own component's.
+                    $component->pageDefaults($table === null ? $this->getDefaultActionRecordTitle(...) : null, $table === null ? $this->getDefaultActionModel(...) : null);
 
                     if ($answers && array_any(self::AUTHORIZED_PRESETS, static fn (string $preset): bool => $component instanceof $preset)) {
                         $component->defaultAuthorizationUsing($this->getDefaultActionAuthorizationResponse(...));

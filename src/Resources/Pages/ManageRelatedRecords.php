@@ -222,6 +222,13 @@ class ManageRelatedRecords extends Page
         });
     }
 
+    /** v5's (`ManageRelatedRecords.php:235-246`): the owner's title, never a CreateAction's. */
+    #[\Override]
+    public function getDefaultActionRecordTitle(Action $action): ?string
+    {
+        return $action instanceof CreateAction ? null : $this->getRecordTitle();
+    }
+
     /** v5's (`ManageRelatedRecords.php:248-255`): an action on the related records stays on the page. */
     #[\Override]
     public function getDefaultActionSuccessRedirectUrl(Action $action): ?string
