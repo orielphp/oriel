@@ -872,6 +872,11 @@ abstract class Page implements HasMiddleware
                 $found[] = [$component, $ancestors];
             }
 
+            // A slot closure in the form resolves once, so it resolves with the form's record.
+            if ($component instanceof Form) {
+                $component->applyReactiveContext(ReactiveContext::recordOnly($component->getRecord(), $component->getOperation()));
+            }
+
             // A column's cell action is the table's, as v5 caches it among the table's actions.
             $children = match (true) {
                 $component instanceof Table => [...$component->actionSearchChildren(), ...$component->columnActions()],

@@ -55,6 +55,8 @@ class AcfPage extends Page
                     ->schema([
                         TextInput::make('name')->suffixAction(acfAction('copy'))->hintAction(acfAction('explain')),
                         Actions::make([acfAction('inline')]),
+                        // Resolved first by the call walk, before the form lends its record, then again under it.
+                        TextInput::make('code')->suffixAction(static fn (?Model $record): ?Action => $record === null ? null : acfAction('recorded')),
                     ]),
                 Section::make('Gone')->hidden()->headerActions([acfAction('gone')])->schema([TextInput::make('other')]),
                 Section::make('Typed')->hidden(static fn (AcfThing $record): bool => $record->name === 'Apollo')->headerActions([acfAction('typed')])->schema([TextInput::make('third')]),
@@ -87,7 +89,7 @@ it('draws a page form\'s component actions posting to the page\'s call route', f
 
     $envelope = json_encode($this->get('/acf', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'));
 
-    foreach (['wipe', 'stamp', 'copy', 'explain', 'inline'] as $key) {
+    foreach (['wipe', 'stamp', 'copy', 'explain', 'inline', 'recorded'] as $key) {
         expect($envelope)->toContain('"action":"\/acf\/_oriel\/call\/'.$key.'"');
     }
 });
@@ -96,7 +98,7 @@ it('runs a section\'s header and footer action, an Actions component\'s and a fi
     $this->post('/acf/_oriel/call/'.$key)->assertRedirect();
 
     expect(AcfLog::$log)->toBe([[$key, 1]]);
-})->with(['wipe', 'stamp', 'copy', 'explain', 'inline', 'stateful']);
+})->with(['wipe', 'stamp', 'copy', 'explain', 'inline', 'stateful', 'recorded']);
 
 it('answers 404 and runs nothing for an action of a hidden or disabled component, or a record the form refuses', function (string $key): void {
     $this->post('/acf/_oriel/call/'.$key)->assertNotFound();

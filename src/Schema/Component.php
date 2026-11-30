@@ -647,12 +647,6 @@ abstract class Component
         foreach ($components as $component) {
             $component->reactiveContext = $context;
 
-            // A slot closure resolved under the earlier context resolves again under this one.
-            foreach (array_keys($component->resolvedSlotEntries) as $name) {
-                $component->slots[$name] = [];
-            }
-
-            $component->resolvedSlotEntries = [];
         }
 
         // A relation container's fields belong to the related record, as v5 gives its child schema
