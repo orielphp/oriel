@@ -168,6 +168,27 @@ class ListProjects extends ListRecords
 }
 ```
 
+## A simple resource
+
+A resource with no create, edit or view page manages its records from the list alone, as Filament v5's simple resources do. Register `ManageRecords` as its `index` page and put a `CreateAction` in its header: the list page gives `CreateAction` the resource's model and draws the resource's `form()` in its modal, an `EditAction` with no edit page draws `form()` too, and a `ViewAction` with no view page draws `infolist()`. Each runs on the page's call route and asks the resource's policy (`create`, `update`, `view`), hidden for a reader it refuses. `ManageRecords` draws no resource breadcrumbs, only its own `$breadcrumb`.
+
+```php app/Resources/Pages/ManageBrands.php
+namespace App\Resources\Pages;
+
+use Oriel\Oriel\Resources\Pages\ManageRecords;
+use Oriel\Oriel\Schema\Components\CreateAction;
+
+class ManageBrands extends ManageRecords
+{
+    protected function getHeaderActions(): array
+    {
+        return [CreateAction::make()];
+    }
+}
+```
+
+On a list whose resource declares a create page, `CreateAction::make()` links to that page instead, as Filament's does.
+
 ## Setting the heading
 
 The page draws one `h1`. It reads the plural model label, so `ProjectResource` shows `Projects`. Set `$heading` to change the text, and `$subheading` to add a line of supporting text beneath it.

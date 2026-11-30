@@ -40,7 +40,7 @@ class CreateAction extends Action
             ->modalHeading(static fn (CreateAction $action): string => self::chrome('resources.create_title', ['label' => Resource::titleCase($action->getModelLabel())]))
             ->modalSubmitActionLabel(self::chrome('resources.create_submit'))
             ->successNotificationTitle(self::chrome('resources.created'))
-            ->action(static function (CreateAction $action, array $data): void {
+            ->defaultAction(static function (CreateAction $action, array $data): void {
                 $record = $action->process(static fn (array $data): Model => $action->create($data), ['data' => $data]);
                 $action->record($record instanceof Model ? $record : null);
                 $action->success();
@@ -95,6 +95,16 @@ class CreateAction extends Action
     }
 
     /** v5's second submit, drawn by default: it creates, then keeps the modal open for the next. */
+    /** v5's link to the create page, as `getDefaultActionUrl()` gives it: the preset's modal goes with its work. */
+    #[\Override]
+    public function url(string|Closure $url): static
+    {
+        $this->forgetModalChrome();
+        $this->createAnother(false);
+
+        return parent::url($url);
+    }
+
     public function createAnother(bool $condition = true): static
     {
         return $this->extraModalFooterActions($condition ? [

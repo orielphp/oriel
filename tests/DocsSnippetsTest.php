@@ -82,7 +82,7 @@ function docSnippetSkips(): array
         'actions/closures.mdx#db5cfadb21' => 'missing-context:page-call-route',
         'actions/closures.mdx#b39fd913d5' => 'missing-context:page-call-route',
         'actions/prebuilt.mdx#cc02f70a08' => 'missing-context:page-call-route',
-        'actions/prebuilt.mdx#6126a44d04' => 'missing-context:page-call-route',
+        'actions/prebuilt.mdx#6126a44d04' => 'missing-context:model-class',
         'tables/columns/editable.mdx#13970c0eb7' => 'missing-context:model-relationship',
         'tables/columns/editable.mdx#929a8e28b2' => 'missing-context:model-relationship',
         'tables/columns/editable.mdx#9300be1381' => 'missing-context:model-relationship',
@@ -139,6 +139,7 @@ function docSnippetSkipExpectations(): array
         'missing-context:constraint-unbound' => ['class' => LogicException::class, 'contains' => 'before it was bound to a model'],
         'missing-context:table-configuration' => ['class' => LogicException::class, 'contains' => 'needs tableConfiguration()'],
         'missing-context:page-call-route' => ['class' => LogicException::class, 'contains' => 'and nothing routed it there'],
+        'missing-context:model-class' => ['class' => LogicException::class, 'contains' => 'has no model'],
         'missing-context:enum-not-found' => ['class' => InvalidArgumentException::class, 'contains' => 'is not an enum'],
     ];
 }

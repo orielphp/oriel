@@ -256,9 +256,13 @@ class Action extends Component
 
         $this->guardExclusive('action');
 
-        if ($this->callback !== null) {
+        if ($this->callback !== null && ! $this->callbackIsDefault) {
             throw new InvalidArgumentException('An action declares either url() or action(), never both.');
         }
+
+        // A url replaces a preset's own work, as v5's getUrl() takes the click before the action.
+        $this->callback = null;
+        $this->callbackIsDefault = false;
 
         if ($this->hasForm) {
             throw new InvalidArgumentException('An action with a modal form submits through action(), so it cannot also navigate with url().');
@@ -1120,6 +1124,12 @@ class Action extends Component
         $this->tableModel = $model;
 
         return $this;
+    }
+
+    /** Drops a preset's modal heading and labels, for one a url() turns into a link. */
+    protected function forgetModalChrome(): void
+    {
+        $this->modal = [];
     }
 
     /** Whether a click navigates, as v5's getUrl() answers. */

@@ -164,7 +164,7 @@ Table::make('comments')
 
 ## Creating a record
 
-`CreateAction` is Filament v5's create preset: labelled "New :label" after its model, with a plus icon in a menu. It opens a modal of its `schema()`, and its submit fills a new record of its `model()` and saves it on the page's call route, through its `relationship()` when it has one, then says Created. A second submit, "Create & create another", keeps the modal open for the next; `createAnother(false)` hides it. On a related records page it saves through the record's relation and draws the page's `form()` by default. Its key is `create`.
+`CreateAction` is Filament v5's create preset: labelled "New :label" after its model, with a plus icon in a menu. It opens a modal of its `schema()`, and its submit fills a new record of its `model()` and saves it on the page's call route, through its `relationship()` when it has one, then says Created. A second submit, "Create & create another", keeps the modal open for the next; `createAnother(false)` hides it. On a related records page it saves through the record's relation and draws the page's `form()` by default. On a resource's list page it takes the resource's model, and links to the create page where the resource declares one, else draws the resource's `form()` (see [A simple resource](/resources/listing#a-simple-resource)); `url()` makes it a link. Its key is `create`.
 
 ```php
 use App\Models\Comment;

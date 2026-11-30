@@ -11,7 +11,10 @@ use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\EditAction;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\ViewAction;
@@ -56,12 +59,49 @@ class ListRecords extends Page
                 $action->url(static fn (Model $record): string => $resource::getUrl($page, ['record' => $record]));
             }
         }
+
+        $this->withDefaultActions([...$actions, ...$table->actionSearchChildren()]);
         // A row whose cells are all blank still names its link: by the resource's record title, unless the table names its own.
         if (! $table->hasCustomRecordTitle() && $table->getRecordTitleAttribute() === null) {
             $table->recordTitle(static fn (Model $record): string => $resource::getRecordTitle($record));
         }
 
         return $this->withHeader([$table], $actions);
+    }
+
+    /**
+     * v5's `getDefaultActionUrl()`, `getDefaultActionModel()` and `getDefaultActionSchemaResolver()`
+     * (`Resources/Pages/Page.php:384-438`, `ListRecords.php:91-98`): a CreateAction is of the
+     * resource's model and opens the create page where there is one, else a modal of form(); an
+     * EditAction with no page of its own draws form() and a ViewAction infolist().
+     *
+     * @param  array<Component>  $components
+     */
+    private function withDefaultActions(array $components): void
+    {
+        $resource = $this->resource($this->request());
+
+        foreach ($components as $component) {
+            if ($component instanceof CreateAction && $component->getCustomModel() === null && ! $component->hasRelationship()) {
+                $component->model($resource::getModel());
+            }
+
+            if ($component instanceof CreateAction && ! $component->opensModal() && ! $component->hasUrl()) {
+                $resource::hasPage('create') && $component->getModel() === $resource::getModel()
+                    ? $component->url($resource::getUrl('create'))
+                    : $component->schema($resource::form(Form::make())->getComponents());
+            }
+
+            if ($component instanceof EditAction && ! $component->hasUrl() && ! $component->opensModal() && ! $component->postsToRoute()) {
+                $component->schema($resource::form(Form::make())->getComponents());
+            }
+
+            if ($component instanceof ViewAction && ! $component->hasUrl() && ! $component->opensModal() && ($entries = $resource::infolist(Infolist::make())->getComponents()) !== []) {
+                $component->schema($entries);
+            }
+
+            $this->withDefaultActions($component->actionSearchChildren());
+        }
     }
 
     /**
