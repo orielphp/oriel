@@ -988,9 +988,14 @@ abstract class Page implements HasMiddleware
         }
 
         $validate = null;
+        // A relationship select resolves against the table's model, as when the table draws it, or the record's.
+        $nearestTable = array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Table);
+        $tableQuery = $nearestTable instanceof Table ? $nearestTable->getQuery() : null;
+        $model = $tableQuery !== null ? $tableQuery->getModel()::class : ($record === null ? null : $record::class);
+        $modalForm = static fn (): Form => $model === null ? $action->modalSchemaForm() : $action->modalSchemaForm()->model($model);
 
         if ($action->opensFormModal()) {
-            $form = $action->modalSchemaForm();
+            $form = $modalForm();
             $validate = static function () use ($form, $request): array {
                 /** @var array<string, mixed> $data */
                 $data = $form->castNumericState(Validator::make($request->all(), $form->getValidationRules($request), $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate());
@@ -1000,7 +1005,7 @@ abstract class Page implements HasMiddleware
         }
 
         if ($request->isAttemptingPrecognition()) {
-            $form = $action->modalSchemaForm();
+            $form = $modalForm();
 
             return Precognition::answer($request, static fn (): array => Validator::make($request->all(), $request->filterPrecognitiveRules($form->getValidationRules($request)), $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate());
         }
