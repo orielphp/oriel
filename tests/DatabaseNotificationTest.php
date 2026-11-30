@@ -173,12 +173,29 @@ it('refuses an event name that could shadow a native one, as Effect::event() doe
     expect(fn () => Action::make('Go')->dispatch('1 click'))->toThrow(InvalidArgumentException::class, 'must start with a letter');
 });
 
-it('refuses dispatch() and postToUrl() on a toast and on a page, where nothing runs them', function () {
-    expect(fn () => Notification::make()->title('Saved')->actions([Action::make('Show')->dispatch('shown')])->toArray())
-        ->toThrow(InvalidArgumentException::class, 'whose panel runs them')
-        ->and(fn () => Action::make('Show')->dispatch('shown')->toNode())->toThrow(InvalidArgumentException::class, 'which a stored notification\'s panel runs')
-        ->and(fn () => Action::make('Go')->url('/x')->postToUrl()->toNode())->toThrow(InvalidArgumentException::class, 'which a stored notification\'s panel runs');
+it('draws v5\'s dispatch() and postToUrl() on a toast, as v5\'s toast renders the action, and refuses both on a page, where nothing runs them', function () {
+    expect(Notification::make()->title('Saved')->actions([
+        Action::make('Show')->dispatch('shown', ['id' => 7]),
+        Action::make('Retry')->url('/exports/7/retry')->postToUrl(),
+    ])->toArray()['actions'])->toBe([
+        ['type' => 'action', 'props' => ['label' => 'Show', 'event' => 'shown', 'eventData' => ['id' => 7], 'variant' => 'link']],
+        ['type' => 'action', 'props' => ['label' => 'Retry', 'url' => '/exports/7/retry', 'postToUrl' => true, 'variant' => 'link']],
+    ])
+        ->and(fn () => Action::make('Show')->dispatch('shown')->toNode())->toThrow(InvalidArgumentException::class, 'which only a notification runs')
+        ->and(fn () => Action::make('Go')->url('/x')->postToUrl()->toNode())->toThrow(InvalidArgumentException::class, 'which only a notification runs');
 });
+
+it('refuses a toast\'s post to another origin, a scheme, a bent path, a new tab or no url, as a stored one\'s', function (Action $action) {
+    expect(fn () => Notification::make()->title('x')->actions([$action])->toArray())
+        ->toThrow(InvalidArgumentException::class, 'needs a url() on this application\'s own origin');
+})->with([
+    'another origin' => fn () => Action::make('Go')->url('https://evil.example/x')->postToUrl(),
+    'protocol relative' => fn () => Action::make('Go')->url('//evil.example/x')->postToUrl(),
+    'backslash' => fn () => Action::make('Go')->url('/\\evil.example/x')->postToUrl(),
+    'javascript' => fn () => Action::make('Go')->url('javascript:alert(1)')->postToUrl(),
+    'new tab' => fn () => Action::make('Go')->url('/x')->openUrlInNewTab()->postToUrl(),
+    'no url' => fn () => Action::make('Go')->postToUrl(),
+]);
 
 it('refuses markAsRead() and markAsUnread() on a toast, which has no read state', function () {
     expect(fn () => Notification::make()->title('Saved')->actions([Action::make('Read')->markAsRead()])->toArray())

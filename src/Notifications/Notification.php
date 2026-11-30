@@ -328,11 +328,22 @@ final class Notification
             throw new InvalidArgumentException(sprintf('A stored notification action navigates with url(), posts to it with postToUrl(), fires a browser event with dispatch(), or closes, marks as read or marks as unread; "%s" also carries %s, which the panel cannot run on whatever page the reader is on.', is_string($props['label'] ?? null) ? $props['label'] : 'action', implode(', ', $foreign)));
         }
 
-        if (($props['postToUrl'] ?? false) === true && (! is_string($props['url'] ?? null) || ($props['urlInNewTab'] ?? false) === true || ! self::isSameOriginUrl($props['url'], url('/')))) {
-            throw new InvalidArgumentException('A stored notification action that posts with postToUrl() needs a url() on this application\'s own origin, opened in the same tab: the panel posts it with the reader\'s CSRF token.');
-        }
+        self::assertSameOriginPost($props);
 
         return $node;
+    }
+
+    /**
+     * v5's `postToUrl()` posts a form to the url with the reader's CSRF token, so the url must be
+     * this application's own, opened in the same tab, on a toast as on a stored notification.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private static function assertSameOriginPost(array $props): void
+    {
+        if (($props['postToUrl'] ?? false) === true && (! is_string($props['url'] ?? null) || ($props['urlInNewTab'] ?? false) === true || ! self::isSameOriginUrl($props['url'], url('/')))) {
+            throw new InvalidArgumentException('A notification action that posts with postToUrl() needs a url() on this application\'s own origin, opened in the same tab: the post carries the reader\'s CSRF token.');
+        }
     }
 
     /**
@@ -428,8 +439,9 @@ final class Notification
                 throw new InvalidArgumentException('markAsRead() and markAsUnread() belong to a notification stored with sendToDatabase(): only a stored notification has a read state.');
             }
 
-            if (is_array($props) && array_intersect_key($props, ['event' => true, 'postToUrl' => true]) !== []) {
-                throw new InvalidArgumentException('dispatch() and postToUrl() belong to a notification stored with sendToDatabase(), whose panel runs them; a toast does not.');
+            if (is_array($props)) {
+                /** @var array<string, mixed> $props */
+                self::assertSameOriginPost($props);
             }
         }
 

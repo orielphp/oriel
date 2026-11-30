@@ -1107,7 +1107,7 @@ class Action extends Component
     }
 
     /**
-     * v5's `dispatch()` on a stored notification's action: the panel fires a browser event on
+     * v5's `dispatch()` on a notification's action, stored or a toast: the click fires a browser event on
      * `window`, as `Effect::event()` does, with `$data` as its detail (ADR-0169 amendment 3).
      *
      * @param  array<array-key, mixed>  $data
@@ -1120,7 +1120,7 @@ class Action extends Component
         return $data === [] ? $this->forgetProp('eventData') : $this->prop('eventData', $data);
     }
 
-    /** v5's `postToUrl()`: a stored notification's action posts to its same origin url() (ADR-0169 amendment 3). */
+    /** v5's `postToUrl()`: a notification's action, stored or a toast, posts to its same origin url() (ADR-0169 amendments 3 and 4). */
     public function postToUrl(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('postToUrl', $condition, false);
@@ -1898,7 +1898,7 @@ class Action extends Component
         $props = parent::resolveProps();
 
         if (! $this->drawnInNotification && array_intersect_key($props, ['event' => true, 'postToUrl' => true]) !== []) {
-            throw new InvalidArgumentException(sprintf('The action "%s" calls dispatch() or postToUrl(), which a stored notification\'s panel runs. On a page, fire a browser event with Effect::event() or post with action(\'/url\').', $this->reactiveScopeLabel()));
+            throw new InvalidArgumentException(sprintf('The action "%s" calls dispatch() or postToUrl(), which only a notification runs. On a page, fire a browser event with Effect::event() or post with action(\'/url\').', $this->reactiveScopeLabel()));
         }
 
         if ($this->primaryDeclared && $this->menu?->drawsMenu() === true && ! array_key_exists('color', $props)) {

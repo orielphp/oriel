@@ -139,7 +139,7 @@ Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
 
 ## Adding actions
 
-`actions()` puts up to two buttons on the toast. Each is an ordinary [action](/actions/overview), so it can navigate with `url()`, post with `action()`, take a color and ask for confirmation. Files passed to `downloads()` draw after them as links that open in a new tab, and count toward the two.
+`actions()` puts up to two buttons on the toast. Each is an ordinary [action](/actions/overview), so it can navigate with `url()`, post with `action()`, take a color and ask for confirmation. As in Filament v5, a toast's button may also fire a browser event with `dispatch('name', $data)`, raised on `window` with `$data` as the event's `detail`, or post to its url with `postToUrl()`, which sends the reader's CSRF token and so needs a url on the application's own origin, opened in the same tab. v5's `dispatchSelf()` and `dispatchTo()` name a Livewire component, which Oriel does not have: listen for the window event in your own script, or post to a route with `postToUrl()` and answer there. Files passed to `downloads()` draw after them as links that open in a new tab, and count toward the two.
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
