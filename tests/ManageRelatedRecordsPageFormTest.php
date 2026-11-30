@@ -303,3 +303,15 @@ it('asks each selected child\'s own ability under authorizeIndividualRecords(), 
 
     expect(MrpComment::query()->pluck('title')->all())->toBe(['Elsewhere']);
 });
+
+it('keeps every write under the owner the url names, a smuggled owner key and all matching included', function (): void {
+    $this->post(mrpCall('create'), ['title' => 'Planted', 'post_id' => 2])->assertRedirect();
+    $this->post(mrpCall('edit', 1), ['title' => 'Moved', 'post_id' => 2])->assertRedirect();
+
+    expect(MrpComment::query()->where('post_id', 2)->pluck('title')->all())->toBe(['Elsewhere'])
+        ->and(MrpComment::query()->where('post_id', 1)->orderBy('id')->pluck('title')->all())->toBe(['Moved', 'Second', 'Planted']);
+
+    $this->post(mrpCall('deleteBulk', null, true), ['mode' => 'all'])->assertRedirect();
+
+    expect(MrpComment::query()->pluck('title')->all())->toBe(['Elsewhere']);
+});
