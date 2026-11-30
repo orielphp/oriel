@@ -94,7 +94,6 @@ class CreateAction extends Action
         return $this->modelLabel ?? Str::of(class_basename($model))->kebab()->replace('-', ' ')->toString();
     }
 
-    /** v5's second submit, drawn by default: it creates, then keeps the modal open for the next. */
     /** v5's link to the create page, as `getDefaultActionUrl()` gives it: the preset's modal goes with its work. */
     #[\Override]
     public function url(string|Closure $url): static
@@ -105,6 +104,7 @@ class CreateAction extends Action
         return parent::url($url);
     }
 
+    /** v5's second submit, drawn by default: it creates, then keeps the modal open for the next. */
     public function createAnother(bool $condition = true): static
     {
         return $this->extraModalFooterActions($condition ? [

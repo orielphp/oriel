@@ -646,7 +646,6 @@ abstract class Component
 
         foreach ($components as $component) {
             $component->reactiveContext = $context;
-
         }
 
         // A relation container's fields belong to the related record, as v5 gives its child schema
