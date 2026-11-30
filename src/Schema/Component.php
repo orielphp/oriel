@@ -1355,8 +1355,9 @@ abstract class Component
 
         $props = array_map(fn (mixed $value): mixed => $this->evaluate($value, $bag), $this->resolvableProps());
 
+        // A closure resolving to null asks for the default too: null never rides the wire.
         foreach ($this->propDefaults as $name => $default) {
-            if (array_key_exists($name, $props) && $props[$name] === $default) {
+            if (array_key_exists($name, $props) && ($props[$name] === $default || $props[$name] === null)) {
                 unset($props[$name]);
             }
         }

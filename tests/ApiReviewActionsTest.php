@@ -244,3 +244,8 @@ it('scopes storedFor() to the notifiable\'s own Oriel rows', function (): void {
         Schema::dropIfExists('arw_recipients');
     }
 });
+
+it('sends no color member for a color() closure resolving to null, as v5 falls back to its default', function () {
+    expect(Action::make('Tint')->action('/t')->color(static fn (): ?string => null)->toNode()['props'])->not->toHaveKey('color')
+        ->and(Action::make('Tint')->action('/t')->color(static fn (): ?string => 'danger')->toNode()['props']['color'])->toBe('danger');
+});
