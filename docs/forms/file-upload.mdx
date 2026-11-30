@@ -313,6 +313,11 @@ FileUpload::make('cover')
 
 `imageEditorAspectRatioOptions()` lists the ratios the dialog offers, with `null` meaning no fixed ratio. The dialog offers a choice only when two or more ratios end up on the list, counting the ratio of an automatic crop. `imageEditorMode()` takes 1, 2 or 3, the cropper's view modes. `imageEditorEmptyFillColor()` fills any area the image does not cover, and takes a hex, `rgb()`, `hsl()` or lowercase named color. Together, `imageEditorViewportWidth()` and `imageEditorViewportHeight()` set the crop box's starting aspect ratio, and one alone does nothing. A resize target or crop ratio on the field takes precedence.
 
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/file-upload/image-editor.png" alt="The image editor dialog with a round crop selection over the picture, its toolbar, the X, Y, width, height and rotation fields, Reset, Cancel and Save" />
+  <img className="hidden dark:block" src="/images/forms/file-upload/image-editor-dark.png" alt="The image editor dialog with a round crop selection over the picture, its toolbar, the X, Y, width, height and rotation fields, Reset, Cancel and Save" />
+</Frame>
+
 ### Opening the editor for the wrong shape
 
 Call `automaticallyOpenImageEditorForAspectRatio()` to open the editor as soon as a picked image does not match the required ratio. It enables `imageEditor()` itself. It needs a single file field with exactly one `imageAspectRatio()`, and throws when the form is built otherwise.

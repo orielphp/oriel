@@ -80,6 +80,12 @@ const column = (table, label, { rows = 3, header = true, footer = false } = {}) 
     return [...(header ? [head] : []), ...cells, ...totals];
 };
 const firstTable = (page) => page.locator('[data-slot="table"]');
+// A relation manager loads its rows once scrolled into view and replaces what it drew first: a shot of
+// its rows waits for the row's title text before the targets are marked.
+const managerRows = (heading, row) => async (page) => {
+    await tableIn(heading)(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row).getByText(/\w/).first().waitFor();
+    await page.waitForLoadState('networkidle');
+};
 const query = (parameters) => '?' + Object.entries(parameters).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
 const qbRule = (path, rule) => Object.fromEntries(Object.entries(rule).map(([key, value]) => [`qb[filter][queryBuilder]${path}[${key}]`, value]));
 const inSection = (heading, selector) => (page) => section(heading)(page).locator(selector);
@@ -939,7 +945,24 @@ const shots = [
     },
     {
         file: 'notifications/database/show',
-        path: '/oriel-notifications/ed5e0b16-bfeb-4815-b598-6156207b7268',
+        // Seeded ids are random: read this notification's url from the list page's own payload.
+        path: async (page) => {
+            await page.goto(`${base}/oriel-notifications`, { waitUntil: 'networkidle' });
+            const url = await page.evaluate((title) => {
+                const find = (node) => {
+                    if (!node || typeof node !== 'object') return null;
+                    if (node._label === title && typeof node._url === 'string') return node._url;
+                    for (const child of Object.values(node)) {
+                        const found = find(child);
+                        if (found) return found;
+                    }
+                    return null;
+                };
+                return find(JSON.parse(document.querySelector('script[data-page]')?.textContent ?? '{}'));
+            }, 'New teammate joined');
+            if (!url) throw new Error('the notifications page lists no "New teammate joined"');
+            return url;
+        },
         target: section('New teammate joined'),
         width: 720,
     },
@@ -1223,6 +1246,15 @@ const shots = [
         path: '/oriel-projects?sort=name',
         target: stat('In the bin'),
         width: 360,
+        // The footer widget loads when it scrolls into view, and a seeded list pushes it below the fold:
+        // the page is held by a header stat until the steps have scrolled the footer in.
+        anchor: stat('Projects in view'),
+        pinAfterSteps: true,
+        steps: async (page) => {
+            await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+            await stat('In the bin')(page).first().waitFor();
+            await page.waitForLoadState('networkidle');
+        },
     },
     {
         file: 'resources/listing/custom-content',
@@ -1269,11 +1301,39 @@ const shots = [
         file: 'resources/relation-managers/tasks-table',
         path: '/oriel-projects/2',
         target: async (page) => [...await column(tableIn('Tasks'), 'Title')(page), ...await column(tableIn('Tasks'), 'Status')(page)],
+        steps: managerRows('Tasks', 2),
     },
     {
         file: 'resources/relation-managers/attaching/collaborators-table',
         path: '/oriel-projects/2/edit',
         target: section('Collaborators'),
+        // A seeded project has no collaborators: attach two through the manager's own Attach, once.
+        beforeGoto: async (page) => {
+            await page.goto(`${base}/oriel-projects/2/edit`, { waitUntil: 'networkidle' });
+            const collaborators = section('Collaborators')(page);
+
+            await collaborators.scrollIntoViewIfNeeded();
+            await collaborators.getByText(/No collaborators|ada@example\.com/).first().waitFor();
+
+            if ((await collaborators.getByText('No collaborators').count()) === 0) {
+                return;
+            }
+
+            for (const name of ['Ada Lovelace', 'Alan Turing']) {
+                await collaborators.getByRole('button', { name: 'Attach', exact: true }).click();
+                const modal = dialog(page).first();
+
+                await modal.waitFor();
+                await modal.locator('[data-slot="field"]').filter({ hasText: 'Record' }).getByRole('combobox').first().click();
+                await page.keyboard.type(name.split(' ')[0]);
+                await listbox(page).getByRole('option', { name }).click();
+                await modal.locator('[data-slot="field"]').filter({ hasText: 'Role' }).getByRole('combobox').first().click();
+                await listbox(page).getByRole('option', { name: 'Viewer' }).click();
+                await modal.getByRole('button', { name: 'Attach', exact: true }).click();
+                await modal.waitFor({ state: 'hidden' });
+                await collaborators.getByText(name).waitFor();
+            }
+        },
     },
     {
         file: 'resources/relation-managers/attaching/attach-modal',
@@ -1320,6 +1380,36 @@ const shots = [
         path: '/oriel-gallery',
         target: field('Avatar'),
         width: 560,
+    },
+    {
+        file: 'forms/file-upload/image-editor',
+        path: '/oriel-gallery',
+        anchor: field('Avatar'),
+        target: dialog,
+        // An image drawn in the page is picked for the circle cropping avatar, then opened in the editor.
+        steps: async (page) => {
+            await page.evaluate(async () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 600;
+                canvas.height = 400;
+                const context = canvas.getContext('2d');
+                context.fillStyle = '#2563eb';
+                context.fillRect(0, 0, 600, 400);
+                context.fillStyle = '#f59e0b';
+                context.beginPath();
+                context.arc(300, 200, 120, 0, Math.PI * 2);
+                context.fill();
+                const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'));
+                const transfer = new DataTransfer();
+                transfer.items.add(new File([blob], 'portrait.png', { type: 'image/png' }));
+                const input = document.querySelector('input[type=file][name="avatar"]');
+                input.files = transfer.files;
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            await page.locator('[data-slot=oriel-file-panel] [data-slot=oriel-file-edit]').first().click();
+            await page.waitForFunction(() => Number(document.querySelector('[data-slot=oriel-image-editor] input[data-field=width]')?.value) > 0);
+            await page.evaluate(() => document.activeElement?.blur());
+        },
     },
     {
         file: 'forms/file-upload/banner',
@@ -1433,6 +1523,8 @@ const shots = [
         target: (page) => [fieldset('Assigned to')(page), listbox(page)],
         width: 720,
         steps: async (page) => {
+            // A seeded task has no assignee, so the record select waits for a kind: pick Person through the page.
+            await fieldset('Assigned to')(page).getByText('Person', { exact: true }).first().click();
             await fieldset('Assigned to')(page).getByRole('combobox').last().click();
             await page.keyboard.type('a');
             await listbox(page).getByRole('option').filter({ hasNotText: 'Loading' }).first().waitFor();
@@ -1450,6 +1542,16 @@ const shots = [
         path: '/oriel-tasks-locked/1/edit',
         target: fieldset('Assigned to'),
         width: 720,
+        // A seeded task has no assignee, and the locked page cannot pick one: give it one through the unlocked edit page first.
+        beforeGoto: async (page) => {
+            await page.goto(`${base}/oriel-tasks/1/edit`, { waitUntil: 'networkidle' });
+            await fieldset('Assigned to')(page).getByText('Person', { exact: true }).first().click();
+            await fieldset('Assigned to')(page).getByRole('combobox').last().click();
+            await page.keyboard.type('Olive');
+            await listbox(page).getByRole('option', { name: 'Olive Owner' }).click();
+            await button('Save')(page).first().click();
+            await toast(page).first().waitFor();
+        },
     },
     {
         file: 'forms/builder/plain',
@@ -1882,6 +1984,7 @@ const shots = [
 
             return rows.flatMap((row) => [row.locator(':scope > *').nth(0), row.locator(':scope > *').nth(1)]);
         },
+        steps: managerRows('Tasks', 2),
     },
     {
         file: 'tables/columns/manager/overview',
@@ -2247,7 +2350,10 @@ async function main() {
                 await shot.beforeGoto(page);
             }
 
-            await page.goto(base + shot.path, { waitUntil: shot.waitUntil ?? 'networkidle' });
+            // A function path finds its record through the pages first, for a row whose key the seed does not fix.
+            const path = typeof shot.path === 'function' ? await shot.path(page) : shot.path;
+
+            await page.goto(base + path, { waitUntil: shot.waitUntil ?? 'networkidle' });
             await page.addStyleTag({
                 content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; caret-color: transparent !important; }',
             });
@@ -2328,7 +2434,7 @@ async function main() {
             }
 
             if (boxes.includes(null)) {
-                throw new Error(`${shot.file}: a target is not visible on ${shot.path}`);
+                throw new Error(`${shot.file}: a target is not visible on ${path}`);
             }
 
             // until: a later element whose bottom ends the crop, for the top part of a long card.
