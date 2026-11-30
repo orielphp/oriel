@@ -122,7 +122,7 @@ class ManageRelatedRecords extends Page
         }
 
         $relationship = $this->getRelationship();
-        $table = $this->table(Table::make(Str::kebab(static::$relationship))->query($relationship->getQuery()->select($relationship->getRelated()->getTable().'.*')));
+        $table = $this->table(Table::make(Str::kebab(static::$relationship))->query($relationship->getQuery()->select($relationship->getRelated()->getTable().'.*')))->defaultRecordAction();
         $this->withDefaultSchemas($table->actionSearchChildren());
 
         return $this->withHeader([$table]);

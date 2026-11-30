@@ -315,3 +315,7 @@ it('keeps every write under the owner the url names, a smuggled owner key and al
 
     expect(MrpComment::query()->pluck('title')->all())->toBe(['Elsewhere']);
 });
+
+it('opens a row\'s View on its click, as v5\'s related records page defaults the record action', function (): void {
+    expect(array_column(mrpTable($this)['props']['rows'], '_recordAction'))->toBe(['view', 'view']);
+});
