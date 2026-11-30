@@ -119,5 +119,7 @@ it('seals a per row postToUrl() action\'s arguments to each row\'s own url, open
     expect($beta['arguments'])->toBeString()
         ->and($make()->record(PostToUrlThing::query()->where('slug', 'beta')->firstOrFail())->argumentsFromRequest($request($beta['arguments'])))->toBe(['reason' => 'tidy'])
         // Another row's seal names another url.
-        ->and(fn () => $make()->record(PostToUrlThing::query()->where('slug', 'beta')->firstOrFail())->argumentsFromRequest($request($alpha['arguments'])))->toThrow(ValidationException::class);
+        ->and(fn () => $make()->record(PostToUrlThing::query()->where('slug', 'beta')->firstOrFail())->argumentsFromRequest($request($alpha['arguments'])))->toThrow(ValidationException::class)
+        // The table's own action, marked per row, opens them once it holds the row.
+        ->and(postToUrlTable([$make()])->findRecordAction('archive')?->record(PostToUrlThing::query()->where('slug', 'beta')->firstOrFail())->argumentsFromRequest($request($beta['arguments'])))->toBe(['reason' => 'tidy']);
 });
