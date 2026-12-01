@@ -57,3 +57,7 @@ The members recorded above as not built are built as v5 has them. `SimplePage` g
 
 A form modal focused its first field as it opened, so a later field's `autofocus()` was taken from it in Chromium. v5's modal is an Alpine x-trap, which focuses the `[autofocus]` element before the first focusable (alpinejs `packages/focus/src/index.js:116-118`). The renderer's field frame now marks an autofocus() field (`data-oriel-autofocus`) and the modal focuses that field's control before its first field. Tests: renderer `tests/field-autofocus.test.ts`; the order of the two focus calls only shows in Chromium, so the proof is the playground's `tests/Browser/OrielCallRouteTest.php` "focuses Name report's Owner field", which failed on Title before.
 
+
+## Amendment (2026-12-01): avatar providers not ported
+
+The maintainer decided on 2026-12-01 that v5's `HasAvatar` contract and avatar providers are not ported ("Keep Oriel's"), a recorded difference: Oriel draws the reader's initials itself and the application passes `avatarUrl()` (or the user's `avatar_url`), so no reader's name goes to an outside service, where v5's default `UiAvatarsProvider` puts the name in a `ui-avatars.com` url (`filament/src/AvatarProviders/UiAvatarsProvider.php:29`).
