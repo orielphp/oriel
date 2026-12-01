@@ -1639,6 +1639,8 @@ function fixtureBuilders(): array
         },
         // v5's autocomplete() and autofocus() (ADR-0171 amendment), and the account widget's avatar url.
         'nodes/text-input-autocomplete.json' => fn (): Component => TextInput::make('password')->password()->autocomplete('current-password')->autofocus(),
+        // v5's autocapitalize() (forms/src/Components/Concerns/CanBeAutocapitalized.php).
+        'nodes/text-input-autocapitalize.json' => fn (): Component => TextInput::make('name')->autocapitalize('words'),
         'nodes/account-widget-avatar.json' => function (): Component {
             test()->actingAs(new GenericUser(['id' => 1, 'name' => 'Dan Harrin']));
 

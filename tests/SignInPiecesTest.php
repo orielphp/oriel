@@ -187,7 +187,7 @@ it('leaves a plain simple page\'s width, actions and alignment to v5\'s defaults
     expect(invokePage($page, inertiaRequest())['props']['maxWidth'])->toBe('md');
 });
 
-it('refuses a simple page width outside the Width vocabulary', function (): void {
+it('sends a simple page width outside the Width vocabulary as the class string v5\'s simple layout puts on its main', function (): void {
     $page = new class extends SimplePage
     {
         protected Width|string|null $maxWidth = 'max-w-[40rem]';
@@ -198,7 +198,44 @@ it('refuses a simple page width outside the Width vocabulary', function (): void
         }
     };
 
-    expect(fn (): array => invokePage($page, inertiaRequest()))->toThrow(InvalidArgumentException::class, 'max-w-[40rem]');
+    expect(invokePage($page, inertiaRequest())['props']['maxWidth'])->toBe('max-w-[40rem]');
+});
+
+it('aligns every simple page\'s form actions through v5\'s static setters', function (): void {
+    try {
+        SimplePage::alignFormActionsCenter();
+        $center = invokePage(new SignInPiecesLoginPage, inertiaRequest())['props']['formActionsAlignment'] ?? null;
+        SimplePage::formActionsAlignment(Alignment::End);
+        $end = invokePage(new SignInPiecesLoginPage, inertiaRequest())['props']['formActionsAlignment'] ?? null;
+        SimplePage::alignFormActionsLeft();
+        $left = invokePage(new SignInPiecesLoginPage, inertiaRequest())['props']['formActionsAlignment'] ?? null;
+    } finally {
+        SimplePage::alignFormActionsStart();
+    }
+
+    expect([$center, $end, $left])->toBe(['center', 'end', null]);
+});
+
+it('sends hasTopbar false for a simple page that turns v5\'s top bar off, and nothing by default', function (): void {
+    $page = new class extends SimplePage
+    {
+        protected bool $hasTopbar = false;
+
+        protected function content(): array
+        {
+            return [];
+        }
+    };
+
+    expect(invokePage($page, inertiaRequest())['props']['hasTopbar'] ?? null)->toBeFalse()
+        ->and(invokePage(new SignInPiecesLoginPage, inertiaRequest())['props'])->not->toHaveKey('hasTopbar');
+});
+
+it('sends v5\'s autocapitalize() on a text input: true is on, false is off, a value as given, null nothing', function (): void {
+    expect(TextInput::make('name')->autocapitalize()->toNode()['props']['autocapitalize'])->toBe('on')
+        ->and(TextInput::make('code')->autocapitalize(false)->toNode()['props']['autocapitalize'])->toBe('off')
+        ->and(TextInput::make('name')->autocapitalize(fn (): string => 'words')->toNode()['props']['autocapitalize'])->toBe('words')
+        ->and(TextInput::make('name')->toNode()['props'])->not->toHaveKey('autocapitalize');
 });
 
 it('sends the avatar url the application gives the account widget, resolved as v5\'s getUserAvatarUrl() does, else the user\'s avatar_url, else none', function (): void {

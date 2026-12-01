@@ -1,0 +1,8 @@
+{
+    "type": "text-input",
+    "props": {
+        "name": "name",
+        "label": "Name",
+        "autocapitalize": "words"
+    }
+}

@@ -18,6 +18,12 @@ use Oriel\Oriel\Schema\Enums\Width;
  */
 abstract class SimplePage extends Page
 {
+    /** v5's `BasePage::$formActionsAlignment`, set for every simple page by the static setters below. */
+    public static Alignment|string $formActionsAlignment = Alignment::Start;
+
+    /** v5's `HasTopbar`: the user menu above the card for a signed in reader, which the host draws. */
+    protected bool $hasTopbar = true;
+
     /** v5's `HasMaxWidth`: the card's width, before maxContentWidth, else v5's Large. */
     protected Width|string|null $maxWidth = null;
 
@@ -41,7 +47,44 @@ abstract class SimplePage extends Page
 
     public function getFormActionsAlignment(): Alignment|string
     {
-        return Alignment::Start;
+        return static::$formActionsAlignment;
+    }
+
+    public static function formActionsAlignment(Alignment|string $alignment): void
+    {
+        static::$formActionsAlignment = $alignment;
+    }
+
+    public static function alignFormActionsStart(): void
+    {
+        static::$formActionsAlignment = Alignment::Start;
+    }
+
+    public static function alignFormActionsCenter(): void
+    {
+        static::$formActionsAlignment = Alignment::Center;
+    }
+
+    public static function alignFormActionsEnd(): void
+    {
+        static::$formActionsAlignment = Alignment::End;
+    }
+
+    /** @deprecated v5's, use alignFormActionsStart() */
+    public static function alignFormActionsLeft(): void
+    {
+        static::alignFormActionsStart();
+    }
+
+    /** @deprecated v5's, use alignFormActionsEnd() */
+    public static function alignFormActionsRight(): void
+    {
+        static::alignFormActionsEnd();
+    }
+
+    public function hasTopbar(): bool
+    {
+        return $this->hasTopbar;
     }
 
     public function getHeading(): ?string
@@ -72,15 +115,16 @@ abstract class SimplePage extends Page
         $width = $this->getMaxWidth() ?? $this->getMaxContentWidth();
         $alignment = $this->getFormActionsAlignment();
 
-        // Bounded, unlike v5's free class string: the renderer maps each token to a literal class.
-        $width = $width instanceof Width || $width === null ? $width : (Width::tryFrom($width) ?? throw new InvalidArgumentException(sprintf('A simple page\'s width is a Width case or its value, not "%s".', $width)));
+        // A Width token, else the class string v5's simple layout puts on its main.
+        $width = is_string($width) ? Width::tryFrom($width) ?? $width : $width;
         $alignment = $alignment instanceof Alignment ? $alignment : (Alignment::tryFrom($alignment) ?? throw new InvalidArgumentException(sprintf('Form actions alignment is an Alignment case or its value, not "%s".', $alignment)));
 
         return array_filter([
             'heading' => $this->getHeading(),
             'subheading' => $this->getSubheading(),
             'hasLogo' => $this->hasLogo() ? null : false,
-            'maxWidth' => $width?->value,
+            'hasTopbar' => $this->hasTopbar() ? null : false,
+            'maxWidth' => $width instanceof Width ? $width->value : $width,
             'fullWidthFormActions' => $this->hasFullWidthFormActions() ? true : null,
             'formActionsAlignment' => $alignment === Alignment::Start ? null : $alignment->value,
         ], static fn (mixed $value): bool => $value !== null);

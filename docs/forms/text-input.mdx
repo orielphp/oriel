@@ -111,7 +111,7 @@ TextInput::make('password')
 
 ### Autocomplete and autofocus
 
-`autocomplete()` sets the input's `autocomplete` attribute, as v5's does: a bare call or `true` sends `on`, `false` sends `off`, and a string such as `'current-password'` or `'email'` is the token itself. `autofocus()`, which every field takes, focuses the input as the page or modal draws it.
+`autocomplete()` sets the input's `autocomplete` attribute, as v5's does: a bare call or `true` sends `on`, `false` sends `off`, and a string such as `'current-password'` or `'email'` is the token itself. `autocapitalize()` sets the `autocapitalize` attribute the same way, with a value such as `'words'` or `'characters'` as given. `autofocus()`, which every field takes, focuses the input as the page or modal draws it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -219,6 +219,7 @@ On a Page, a live field whose form posts to a route without the `HandlePrecognit
 - `password(bool|Closure $condition = true)` Password input.
 - `revealable(bool|Closure $condition = true)` A show and hide button on a password input.
 - `autocomplete(bool|string|Closure|null $autocomplete = true)` The `autocomplete` attribute: `on`, `off` or a token.
+- `autocapitalize(bool|string|Closure|null $autocapitalize = true)` The `autocapitalize` attribute: `on`, `off` or a value.
 - `numeric(bool|Closure $condition = true)` Number input plus the `numeric` rule; a composing request yields a float.
 - `integer(bool|Closure $condition = true)` Number input plus the `integer` rule; a composing request yields an integer.
 - `prefix(string|Closure|null $label)` Text before the field.

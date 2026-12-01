@@ -180,7 +180,7 @@ A page draws no navigation, menus, panels or breadcrumbs. Those belong to your l
 
 ## Drawing a page without the shell
 
-Extend `SimplePage` for a page drawn alone, as v5's login page is: centred in a card, your brand above it and the page's heading on top, with no sidebar. It renders its own Inertia component, `OrielSimplePage` (the `oriel.inertia.simple_page_component` config key), so your layout resolver can leave the shell out for it. Override `getHeading()` (the title by default), `getSubheading()` and `hasLogo()`. Set `$maxWidth` (or `$maxContentWidth`) to a `Width` case for the card's width, `Width::Large` by default as in v5. Override `hasFullWidthFormActions()` to span the page form's buttons across the card, as v5's login page does, and `getFormActionsAlignment()` to place them.
+Extend `SimplePage` for a page drawn alone, as v5's login page is: centred in a card, your brand above it and the page's heading on top, with no sidebar. It renders its own Inertia component, `OrielSimplePage` (the `oriel.inertia.simple_page_component` config key), so your layout resolver can leave the shell out for it. Override `getHeading()` (the title by default), `getSubheading()` and `hasLogo()`. Set `$maxWidth` (or `$maxContentWidth`) to a `Width` case for the card's width, `Width::Large` by default as in v5, or to a class string the card takes as it is (such as `'max-w-[40rem]'`, which your Tailwind build must see). Override `hasFullWidthFormActions()` to span the page form's buttons across the card, as v5's login page does, and `getFormActionsAlignment()` to place them, or place every simple page's at once with v5's static `SimplePage::formActionsAlignment()`, `alignFormActionsStart()`, `alignFormActionsCenter()` and `alignFormActionsEnd()`. A signed in reader gets v5's top bar above the card, a skip link and the user menu, when your wrapper passes them as `user` (the shell's `OrielShellUser`); set `$hasTopbar = false` to leave it out.
 
 ```php app/Pages/LoginPage.php
 use Oriel\Oriel\Pages\SimplePage;
@@ -215,7 +215,7 @@ class LoginPage extends SimplePage
 }
 ```
 
-The wrapper page forwards `heading`, `subheading`, `hasLogo`, `maxWidth`, `fullWidthFormActions` and `formActionsAlignment` to `OrielSimplePage` beside the envelope, and passes your brand in its `brand` slot (or a `brand-name`).
+The wrapper page forwards `heading`, `subheading`, `hasLogo`, `hasTopbar`, `maxWidth`, `fullWidthFormActions` and `formActionsAlignment` to `OrielSimplePage` beside the envelope, with your signed in reader as `user` (and `labels` to translate the menu and skip link), and passes your brand in its `brand` slot (or a `brand-name`).
 
 ```ts resources/js/app.ts
 createInertiaApp({
