@@ -308,3 +308,12 @@ it('builds no lazy widget\'s values on a first paint and each once on its deferr
 
     expect(ClosureWidgetsPage::$evaluated)->toEqual(['value' => 2, 'description' => 2, 'sparkline' => 2, 'labels' => 2, 'dataset' => 2, 'options' => 2]);
 });
+
+it('marks a band\'s table as a widget, so it draws as a card beside the band\'s other cards, and leaves a body table alone', function (): void {
+    $redrawn = invokePage(new LazyWidgetsPage, regionPartialRequest(['envelope']));
+    $region = invokePage(new LazyWidgetsPage, regionPartialRequest(['regions.flagged']));
+
+    expect($redrawn['props']['envelope']['schema']['children'][3]['children'][0]['props'])->toMatchArray(['widget' => true])
+        ->and($region['props']['regions']['flagged'][0]['props'])->toMatchArray(['widget' => true])
+        ->and(Table::make('body')->columns([TextColumn::make('number')])->records([])->toNode()['props'])->not->toHaveKey('widget');
+});

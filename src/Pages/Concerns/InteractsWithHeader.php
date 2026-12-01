@@ -224,7 +224,13 @@ trait InteractsWithHeader
             $widgets = self::visibleOnly($band === 'header' ? $this->getHeaderWidgets() : $this->getFooterWidgets());
 
             foreach ($widgets as $index => $widget) {
-                if ($widget instanceof Table && $widget->isLazyLoaded() && $widget->getQueryStringIdentifier() === null) {
+                if (! $widget instanceof Table) {
+                    continue;
+                }
+
+                $widget->drawnAsWidget();
+
+                if ($widget->isLazyLoaded() && $widget->getQueryStringIdentifier() === null) {
                     $widget->queryStringIdentifier(self::widgetRegionName($band, $index, $widget));
                 }
             }

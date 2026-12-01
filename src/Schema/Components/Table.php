@@ -1126,6 +1126,17 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
+     * Marks a table in a page's widget band, which draws as a card like the band's stat and chart
+     * cards, as v5's TableWidget draws its table container framed.
+     *
+     * @internal
+     */
+    public function drawnAsWidget(): static
+    {
+        return $this->prop('widget', true);
+    }
+
+    /**
      * Marks a table drawn in a table row's modal, by the row action whose modal draws it.
      *
      * @internal

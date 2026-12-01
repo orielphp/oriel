@@ -135,7 +135,7 @@ Grid::make(3)->schema([
 ])
 ```
 
-A table on a dashboard is an ordinary [table](/tables/overview) with a `heading()`, and in a grid it takes `columnSpan()`, `columnSpanFull()` and `columnStart()` like any other child. There is no separate table widget.
+A table on a dashboard is an ordinary [table](/tables/overview) with a `heading()`, and in a grid it takes `columnSpan()`, `columnSpanFull()` and `columnStart()` like any other child. There is no separate table widget. A table returned from `getHeaderWidgets()` or `getFooterWidgets()` draws as a card, with the same surface, radius, ring and padding as a chart, and its heading, toolbar and pagination inside, as v5 frames a table widget. A table placed in the page's own content keeps the frameless look of a list page.
 
 ## Filtering the dashboard
 
