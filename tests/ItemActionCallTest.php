@@ -94,6 +94,12 @@ class IacPage extends Page
                             Action::make('Ghost')->key('ghost')->hidden()->action(iacLogger('ghost')),
                             Action::make('Odd')->key('odd')->visible(static fn (array $arguments): bool => $arguments['item'] !== '1')->action(iacLogger('odd')),
                             Action::make('Off')->key('off')->disabled()->action(iacLogger('off')),
+                            Action::make('Snap')->key('snap')->action(static function (array $arguments, Repeater $component, mixed $schemaState): void {
+                                IacLog::$log[] = ['schemaState' => $schemaState, 'raw' => $component->getRawItemState($arguments['item']), 'name' => $component->getName()];
+                            }),
+                            Action::make('Once')->key('once')->rateLimit(1)->action(static function (array $arguments): void {
+                                IacLog::$log[] = 'once:'.$arguments['item'];
+                            }),
                         ]),
                     ]),
                 Repeater::make('others')->hidden(static fn (Get $get): bool => $get('title') === 'hide')->schema([TextInput::make('email')])
@@ -314,4 +320,46 @@ it('reads no row past maxItems from a very large posted state, as validation com
     iacCall('send', iacState(['members' => $rows]))->assertRedirect();
 
     expect(IacLog::$log[0]['itemState'])->toBe(['email' => 'ada@example.com']);
+});
+
+// v5's `$schemaState` (actions/src/Action.php:582, getSchemaState() at :626-653): an item action's is getItemState() of its item; `getRawItemState()` (forms/src/Components/Repeater.php:2157-2160) and `getName()` (schemas/src/Components/Concerns/HasName.php:16-19).
+it('hands an item action $schemaState as its validated item, and answers getRawItemState() and getName()', function (): void {
+    iacCall('snap', iacState(), ['field' => 'members', 'item' => 1])->assertRedirect();
+
+    expect(IacLog::$log)->toBe([[
+        'schemaState' => ['email' => 'bob@example.com'],
+        'raw' => ['email' => 'bob@example.com', 'secret' => null, 'role' => null],
+        'name' => 'members',
+    ]]);
+});
+
+it('hands a page form action $schemaState as the form\'s state', function (): void {
+    Page::route('iac-schema-state', IacSchemaStatePage::class);
+
+    test()->post('/iac-schema-state/'.Page::CALL_SEGMENT.'/look', [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => '/iac/save', 'state' => ['title' => 'Typed', 'locked' => 'forged']]])->assertRedirect();
+
+    expect(IacLog::$log)->toBe([['title' => 'Typed', 'locked' => 'kept']]);
+});
+
+class IacSchemaStatePage extends Page
+{
+    protected function content(): array
+    {
+        return [Form::make('/iac/save')->record(IacThing::query()->find(1))->schema([
+            TextInput::make('title'),
+            TextInput::make('locked')->disabled(),
+            Section::make('Look')->headerActions([Action::make('Look')->key('look')->action(static function (array $schemaState): void {
+                IacLog::$log[] = $schemaState;
+            })]),
+        ])];
+    }
+}
+
+// v5 keys the limit by the mounted actions, each with its arguments (actions/src/Concerns/InteractsWithActions.php:300-302), so each item is limited apart.
+it('rate limits an item action per item, as v5 keys the limit by the mounted action\'s arguments', function (): void {
+    iacCall('once', iacState(), ['field' => 'members', 'item' => 0])->assertRedirect();
+    iacCall('once', iacState(), ['field' => 'members', 'item' => 1])->assertRedirect();
+    iacCall('once', iacState(), ['field' => 'members', 'item' => 0])->assertRedirect();
+
+    expect(IacLog::$log)->toBe(['once:0', 'once:1']);
 });

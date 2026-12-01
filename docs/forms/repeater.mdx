@@ -403,7 +403,7 @@ The position and the rows come from the reader's browser, so treat them as you w
 
 ### Running a closure from an item
 
-An item action whose `action()` closure does not ask for `$set` runs on the page's own call route, as in Filament v5. Its click posts the form's state with the field's name and the row's position, and the closure receives `$arguments['item']` (the position, as a string), `$component` (the repeater), `$get`, `$state` (the field's rows) and `$record` (the page form's record). `$component->getItemState($arguments['item'])` returns that row validated with the rules the field composes for it; a row that fails stops the action and paints its messages on the row.
+An item action whose `action()` closure does not ask for `$set` runs on the page's own call route, as in Filament v5. Its click posts the form's state with the field's name and the row's position, and the closure receives `$arguments['item']` (the position, as a string), `$component` (the repeater), `$get`, `$state` (the field's rows) and `$record` (the page form's record). `$schemaState` is that row validated, as Filament hands it; `$component->getItemState($arguments['item'])` returns that row validated with the rules the field composes for it; a row that fails stops the action and paints its messages on the row.
 
 ```php
 use App\Mail\TeamInvite;
@@ -626,6 +626,8 @@ A record key must match a member's key exactly, so `+5` or `05` for record 5 is 
 - `extraItemActions(array $actions)` Actions drawn in every row.
 - `getItemStateSnapshot(string $key)` The row at that position as the form holds it, for an item action's closures.
 - `getItemState(string $key)` The row at that position validated, inside an item action's closure on the page's call route.
+- `getRawItemState(string $key)` Filament 5.9's name for `getItemStateSnapshot()`, deprecated as in Filament.
+- `getName()` The name the repeater was made with.
 - `deleteAction(?Closure $callback)` Customise the remove control's label and confirmation.
 - `cloneAction(?Closure $callback)` Customise the duplicate control's label and confirmation.
 - `addAction(?Closure $callback)` Customise the add control's label and confirmation.

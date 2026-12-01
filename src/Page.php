@@ -1207,11 +1207,12 @@ abstract class Page implements HasMiddleware
 
         abort_unless($action->isAuthorized(), 403);
 
+        $arguments = $request->has(SealedArguments::REQUEST_KEY) ? $action->argumentsFromRequest($request) : $action->getArguments();
         $rateLimit = $action->getRateLimit();
 
         if ($rateLimit !== null) {
-            // v5 keys the limit by the component, the mounted action and the reader's address.
-            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $kind ?? '', $region ?? '', $recordKey ?? '', (string) json_encode($request->query(self::CALL_OUTER)), $request->ip() ?? '']));
+            // v5 keys the limit by the component, the mounted actions with their arguments and context (an item's included, InteractsWithActions.php:300-302) and the reader's address.
+            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $kind ?? '', $region ?? '', $recordKey ?? '', (string) json_encode($request->query(self::CALL_OUTER)), (string) json_encode($arguments), $field === null ? '' : (string) json_encode([$payload['form'], $payload['field']]), $request->ip() ?? '']));
 
             if (RateLimiter::tooManyAttempts($limiterKey, $rateLimit)) {
                 $action->sendRateLimitedNotification(RateLimiter::availableIn($limiterKey));
@@ -1224,7 +1225,7 @@ abstract class Page implements HasMiddleware
 
         $named = [
             'page' => $this,
-            'arguments' => $request->has(SealedArguments::REQUEST_KEY) ? $action->argumentsFromRequest($request) : $action->getArguments(),
+            'arguments' => $arguments,
         ];
 
         $record = $action->getRecord();
@@ -1243,6 +1244,11 @@ abstract class Page implements HasMiddleware
                 $named['arguments'] = [...(array) $named['arguments'], 'item' => (string) ($payload['item'] ?? '')];
                 $field->resolveItemStateUsing(static fn (string $item): array => $form->validatedItemState($name, $item, $formState));
             }
+        }
+
+        // v5's `$schemaState` (actions/src/Action.php:626-653): an item action's item through getItemState(), else the form's state. Asked only when named, as getItemState() may stop the action.
+        if ($formState !== null && $action->callbackAsks('schemaState')) {
+            $named['schemaState'] = $field !== null ? $field->getItemState((string) ($payload['item'] ?? '')) : $formState->all();
         }
 
         if ($action instanceof BulkAction || $action->accessesSelectedRecords()) {

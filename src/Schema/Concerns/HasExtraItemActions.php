@@ -218,6 +218,27 @@ trait HasExtraItemActions
         return ctype_digit($key) && is_array($row) ? [...$blank, ...$row] : $blank;
     }
 
+    /**
+     * v5.9.0's name for getItemStateSnapshot() (`forms/src/Components/Repeater.php:2157-2160`), kept
+     * on the 5.x branch as a deprecated alias of it.
+     *
+     * @deprecated Use getItemStateSnapshot().
+     *
+     * @return array<string, mixed>
+     */
+    public function getRawItemState(string $key): array
+    {
+        return $this->getItemStateSnapshot($key);
+    }
+
+    /** v5's (`schemas/src/Components/Concerns/HasName.php:16-19`): the name the field was made with. */
+    public function getName(): string
+    {
+        $name = $this->propValue('name');
+
+        return is_string($name) ? $name : '';
+    }
+
     /** @return array<string, mixed> */
     private function itemArguments(string $index): array
     {

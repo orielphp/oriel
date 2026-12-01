@@ -46,6 +46,8 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Oriel\Oriel\Support\Exceptions\Cancel;
 use Oriel\Oriel\Support\Exceptions\Halt;
+use ReflectionFunction;
+use ReflectionParameter;
 use Throwable;
 use UnitEnum;
 
@@ -409,6 +411,16 @@ class Action extends Component
     }
 
     /** Whether the page runs this action's action() closure on its call route. */
+    /**
+     * Whether the action() closure names the parameter.
+     *
+     * @internal
+     */
+    public function callbackAsks(string $name): bool
+    {
+        return $this->callback !== null && array_any(new ReflectionFunction($this->callback)->getParameters(), static fn (ReflectionParameter $parameter): bool => $parameter->getName() === $name);
+    }
+
     public function hasCallback(): bool
     {
         return $this->callback !== null;
