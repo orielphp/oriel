@@ -113,11 +113,11 @@ trait CanBeValidated
      * @param  array<string, mixed>  $state
      * @return array<string, mixed>
      */
-    public function withoutUnwritablePaths(Request $request, array $state): array
+    public function withoutUnwritablePaths(Request $request, array $state, bool $keepUndehydrated = false): array
     {
         $this->prepareValidationState($request);
 
-        foreach ($this->unwritablePaths([...$this->componentChildren(), ...$this->slotComponents()], false, $request->all()) as $path) {
+        foreach ($this->unwritablePaths([...$this->componentChildren(), ...$this->slotComponents()], false, $request->all(), $keepUndehydrated) as $path) {
             // Arr::forget() stops at a flat key, which would leave a nested copy posted beside it.
             unset($state[$path]);
             Arr::forget($state, $path);
@@ -128,9 +128,10 @@ trait CanBeValidated
 
     /**
      * The state a call on the page's call route evaluates this form with (ADR-0172): the posted
-     * state less every path the reader may not write (withoutUnwritablePaths(), the cut of the
-     * non-navigating save), each such top-level path reading the record's value, else the field's seed, as v5
-     * keeps a disabled field's state on the server. Pushed, so `$get`, visibility and disabled
+     * state less every path the reader may not write (a hidden or disabled field, one under a
+     * hidden container), each such top-level path reading the record's value, else the field's
+     * seed, as v5 keeps a disabled field's state on the server. An enabled field that is only not
+     * dehydrated keeps what the reader typed, as v5's Livewire state does; a save still drops it. Pushed, so `$get`, visibility and disabled
      * state read it. The form answers no render afterwards.
      *
      * @internal
@@ -140,7 +141,7 @@ trait CanBeValidated
     public function callState(array $posted): FormState
     {
         $seed = $this->seedState();
-        $state = FormState::make($this->withoutUnwritablePaths(Request::create('/', 'POST', $posted), $posted));
+        $state = FormState::make($this->withoutUnwritablePaths(Request::create('/', 'POST', $posted), $posted, keepUndehydrated: true));
         $attributes = $this->record?->attributesToArray() ?? [];
 
         // The record's value where it has one, dotted names included, as prepareValidationState() trusts it.
@@ -423,7 +424,7 @@ trait CanBeValidated
      * @param  array<array-key, mixed>  $data
      * @return list<string>
      */
-    private function unwritablePaths(array $components, bool $concealed, array $data): array
+    private function unwritablePaths(array $components, bool $concealed, array $data, bool $keepUndehydrated = false): array
     {
         $paths = [];
 
@@ -431,7 +432,7 @@ trait CanBeValidated
             $hidden = $concealed || ! $component->isVisible();
 
             if (! $component instanceof Field) {
-                $paths = [...$paths, ...$this->unwritablePaths([...$component->componentChildren(), ...$component->slotComponents()], $hidden, $data)];
+                $paths = [...$paths, ...$this->unwritablePaths([...$component->componentChildren(), ...$component->slotComponents()], $hidden, $data, $keepUndehydrated)];
 
                 continue;
             }
@@ -442,7 +443,7 @@ trait CanBeValidated
                 continue;
             }
 
-            if ($hidden || ! $component->isDehydrated()) {
+            if ($hidden || ($keepUndehydrated ? $component->isDisabled() : ! $component->isDehydrated())) {
                 $paths[] = $name;
 
                 continue;
@@ -455,7 +456,7 @@ trait CanBeValidated
             $rows = Arr::get($data, $name);
 
             foreach (is_array($rows) ? $rows : [] as $index => $row) {
-                $paths = [...$paths, ...$this->unwritablePaths([$this->rowSchema($component, $name, (string) $index, $row)], false, $data)];
+                $paths = [...$paths, ...$this->unwritablePaths([$this->rowSchema($component, $name, (string) $index, $row)], false, $data, $keepUndehydrated)];
             }
         }
 

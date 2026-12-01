@@ -429,7 +429,7 @@ Repeater::make('members')
     ])
 ```
 
-The call answers 404 when the position is not a row of the posted list or lies past `maxItems()`, when the repeater or a component around it is hidden, the repeater is disabled, or the action is hidden or disabled for that row. The rows are the reader's own unsaved input, as in Filament: validate a row before you use it, and authorize what the closure does with the page's record, never with a key read from the row. A field of the row the reader may not write (hidden, disabled or `dehydrated(false)`) is never in what the closure reads. The repeater must sit in a page form, not inside another repeater's row or a modal, and the form needs a `key()`, an action or a `saveUsing()` url, which the click names it by.
+The call answers 404 when the position is not a row of the posted list or lies past `maxItems()`, when the repeater or a component around it is hidden, the repeater is disabled, or the action is hidden or disabled for that row. The rows are the reader's own unsaved input, as in Filament: validate a row before you use it, and authorize what the closure does with the page's record, never with a key read from the row. A field the reader may not write (hidden, under a hidden container, or disabled) never reaches the closure from the request: it reads the record's value or its default. An enabled field that is only `dehydrated(false)`, such as a confirmation box, reads what the reader typed through `$get` and `$state`, as in Filament, and `getItemState()` leaves it out, as a save does. The repeater must sit in a page form, not inside another repeater's row or a modal, and the form needs a `key()`, an action or a `saveUsing()` url, which the click names it by.
 
 ### Changing the list from an action
 

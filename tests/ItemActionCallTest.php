@@ -70,12 +70,13 @@ class IacPage extends Page
                 TextInput::make('locked')->disabled(),
                 TextInput::make('meta.owner')->disabled(),
                 TextInput::make('internal')->hidden()->default('seed'),
+                TextInput::make('confirm')->dehydrated(false)->default('seeded'),
                 Section::make('Team')
                     ->headerActions([
                         Action::make('Echo')->key('echo')
                             ->visible(static fn (Get $get): bool => $get('title') !== 'secret')
                             ->action(static function (Get $get, ?Model $record): void {
-                                IacLog::$log[] = ['key' => 'echo', 'title' => $get('title'), 'locked' => $get('locked'), 'owner' => $get('meta.owner'), 'internal' => $get('internal'), 'record' => $record?->getKey()];
+                                IacLog::$log[] = ['key' => 'echo', 'title' => $get('title'), 'locked' => $get('locked'), 'owner' => $get('meta.owner'), 'internal' => $get('internal'), 'confirm' => $get('confirm'), 'record' => $record?->getKey()];
                             }),
                         Action::make('Shut')->key('shut')
                             ->disabled(static fn (Get $get): bool => $get('title') === 'closed')
@@ -125,6 +126,7 @@ function iacState(array $overrides = []): array
         'title' => 'Launch',
         'locked' => 'forged',
         'internal' => 'forged',
+        'confirm' => 'typed',
         'members' => [
             ['email' => 'ada@example.com', 'secret' => 'forged', 'role' => 'forged'],
             ['email' => 'bob@example.com', 'secret' => '', 'role' => ''],
@@ -176,19 +178,21 @@ it('runs the closure with the item, the repeater, $get, $state, the validated it
         'title' => 'Launch',
         'locked' => 'kept',
         'state' => [
-            ['email' => 'ada@example.com'],
-            ['email' => 'bob@example.com'],
+            ['email' => 'ada@example.com', 'secret' => 'forged'],
+            ['email' => 'bob@example.com', 'secret' => null],
         ],
         'record' => 1,
     ]]);
 });
 
-it('keeps a field the reader may not write out of what the closure reads: disabled, not dehydrated, in the item too', function (): void {
+it('keeps a field the reader may not write out of what the closure reads, and a field merely not saved out of the item\'s saved state only', function (): void {
     iacCall('send', iacState())->assertRedirect();
 
     expect(IacLog::$log[0]['locked'])->toBe('kept')
+        // v5's getItemState() dehydrates (schemas/src/Concerns/HasState.php:494-551): the not saved field is left out.
         ->and(IacLog::$log[0]['itemState'])->toBe(['email' => 'ada@example.com'])
-        ->and(IacLog::$log[0]['state'][0])->toBe(['email' => 'ada@example.com']);
+        // v5's $state is the reader's Livewire state: the enabled, not saved field as typed, the disabled one cut.
+        ->and(IacLog::$log[0]['state'][0])->toBe(['email' => 'ada@example.com', 'secret' => 'forged']);
 });
 
 it('cuts a field the reader may not write when its path is posted both flat and nested', function (): void {
@@ -197,7 +201,7 @@ it('cuts a field the reader may not write when its path is posted both flat and 
 
     iacCall('send', $state)->assertRedirect();
 
-    expect(IacLog::$log[0]['state'][0])->toBe(['email' => 'ada@example.com']);
+    expect(IacLog::$log[0]['state'][0])->toBe(['email' => 'ada@example.com', 'secret' => 'forged']);
 });
 
 it('stops on an invalid item with the item\'s own error path, as v5\'s getItemState() validates', function (): void {
@@ -267,7 +271,7 @@ it('evaluates a page form action\'s closure, visibility and disabled state with 
     iacCall('echo', iacState(['title' => 'secret']), null, query: '')->assertNotFound();
     iacCall('shut', iacState(['title' => 'closed']), null, query: '')->assertNotFound();
 
-    expect(IacLog::$log)->toBe([['key' => 'echo', 'title' => 'Launch', 'locked' => 'kept', 'owner' => 'Grace', 'internal' => 'seed', 'record' => 1]]);
+    expect(IacLog::$log)->toBe([['key' => 'echo', 'title' => 'Launch', 'locked' => 'kept', 'owner' => 'Grace', 'internal' => 'seed', 'confirm' => 'typed', 'record' => 1]]);
 });
 
 it('refuses a call without a CSRF token once the middleware really runs, and runs it with the token', function (): void {
