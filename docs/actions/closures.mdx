@@ -120,7 +120,7 @@ BulkAction::make('Close')
     })
 ```
 
-On a table fed by `records()`, `$records` holds the selected rows, as in Filament v5. A row action's closure on such a table is not routed yet.
+On a table fed by `records()`, `$records` holds the selected rows, and a row action's closures and its modal get the row's array as `$record`, as in Filament v5. An ability given to `authorize()` is asked with that array.
 
 ## Limits
 

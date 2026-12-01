@@ -89,7 +89,7 @@ class Action extends Component
     /** v5's schema(Closure), asked when the modal's children are first needed. */
     private ?Closure $schemaUsing = null;
 
-    /** @var array{0: Model|null, 1: array<string, mixed>}|null The record and arguments the closure was last asked with. */
+    /** @var array{0: Model|array<string, mixed>|null, 1: array<string, mixed>}|null The record and arguments the closure was last asked with. */
     private ?array $schemaAskedWith = null;
 
     /** @var bool|string|array<string, mixed>|Closure|null */
@@ -161,7 +161,8 @@ class Action extends Component
      */
     private bool $drawnInModal = false;
 
-    private ?Model $openerRecord = null;
+    /** @var Model|array<string, mixed>|null */
+    private Model|array|null $openerRecord = null;
 
     private ?self $opener = null;
 
@@ -192,7 +193,8 @@ class Action extends Component
     /** The declared color, so a menu item draws a primary (given or resolved) where v5's gray default would not. */
     private string|Closure|null $declaredColor = null;
 
-    private ?Model $record = null;
+    /** @var Model|array<string, mixed>|null */
+    private Model|array|null $record = null;
 
     /** @var class-string<Model>|Closure|null */
     private string|Closure|null $model = null;
@@ -939,7 +941,12 @@ class Action extends Component
     private function forRecord(mixed $record, Closure $ask): mixed
     {
         $held = $this->record;
-        $this->record = $record instanceof Model ? $record : null;
+        $this->record = match (true) {
+            $record instanceof Model => $record,
+            // A records() row, keyed by its column names.
+            is_array($record) => array_filter($record, is_string(...), ARRAY_FILTER_USE_KEY),
+            default => null,
+        };
 
         try {
             return $ask();
@@ -1227,7 +1234,7 @@ class Action extends Component
      */
     public function getModel(): ?string
     {
-        return $this->getCustomModel() ?? $this->tableModel ?? ($this->record === null ? null : $this->record::class) ?? ($this->defaultModel === null ? null : ($this->defaultModel)($this));
+        return $this->getCustomModel() ?? $this->tableModel ?? ($this->record instanceof Model ? $this->record::class : null) ?? ($this->defaultModel === null ? null : ($this->defaultModel)($this));
     }
 
     /**
@@ -1657,9 +1664,11 @@ class Action extends Component
     /**
      * What `$record` resolves to in this action's closures and in its modal's. A resource record
      * page hands its header actions the page's record; a row action is handed its row's when its
-     * modal is drawn.
+     * modal is drawn, a records() table's row as its array (v5's InteractsWithRecord::record()).
+     *
+     * @param  Model|array<string, mixed>|null  $record
      */
-    public function record(?Model $record): static
+    public function record(Model|array|null $record): static
     {
         $this->record = $record;
 
@@ -1687,7 +1696,8 @@ class Action extends Component
         return $this;
     }
 
-    public function getRecord(): ?Model
+    /** @return Model|array<string, mixed>|null */
+    public function getRecord(): Model|array|null
     {
         return $this->record;
     }
@@ -1700,7 +1710,7 @@ class Action extends Component
 
         $bag = [...$bag, 'arguments' => $this->getArguments()];
 
-        return $this->record === null ? $bag : [...$bag, 'record' => $this->record, 'model' => $this->record::class];
+        return $this->record === null ? $bag : [...$bag, 'record' => $this->record, 'model' => $this->record instanceof Model ? $this->record::class : null];
     }
 
     /**
@@ -1934,7 +1944,8 @@ class Action extends Component
     }
 
     /** What this action's modal lends what it draws: its own record, else its opener's. */
-    private function lentRecord(): ?Model
+    /** @return Model|array<string, mixed>|null */
+    private function lentRecord(): Model|array|null
     {
         return $this->record ?? $this->openerRecord;
     }

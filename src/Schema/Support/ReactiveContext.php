@@ -26,6 +26,7 @@ final readonly class ReactiveContext
 {
     /**
      * @param  Closure(string): ?Field  $fieldAt
+     * @param  Model|array<string, mixed>|null  $record  a records() table's row is its array, as in v5
      * @param  class-string<Model>|null  $model
      * @param  list<MountedAction>  $mountedActions
      */
@@ -33,7 +34,7 @@ final readonly class ReactiveContext
         public FormState $state,
         public ?Operation $operation,
         private Closure $fieldAt,
-        public ?Model $record = null,
+        public Model|array|null $record = null,
         public bool $reacts = true,
         public ?string $model = null,
         public array $mountedActions = [],
@@ -42,10 +43,11 @@ final readonly class ReactiveContext
 
     /**
      * @param  Closure(string): ?Field  $fieldAt
+     * @param  Model|array<string, mixed>|null  $record
      * @param  class-string<Model>|null  $model  the form's model, for `$model` when it has no record
      * @param  list<MountedAction>  $mountedActions  a nested modal's chain, root first, itself last
      */
-    public static function make(FormState $state, ?Operation $operation, Closure $fieldAt, ?Model $record = null, ?string $model = null, array $mountedActions = []): self
+    public static function make(FormState $state, ?Operation $operation, Closure $fieldAt, Model|array|null $record = null, ?string $model = null, array $mountedActions = []): self
     {
         return new self($state, $operation, $fieldAt, $record, model: $model, mountedActions: $mountedActions);
     }
@@ -53,8 +55,10 @@ final readonly class ReactiveContext
     /**
      * A record without a re-evaluation behind it, for a modal no page wires: its closures read the
      * record, and a `live()` field in it still refuses.
+     *
+     * @param  Model|array<string, mixed>|null  $record
      */
-    public static function recordOnly(?Model $record, ?Operation $operation = null): self
+    public static function recordOnly(Model|array|null $record, ?Operation $operation = null): self
     {
         return new self(FormState::unavailable(), $operation, static fn (string $path): ?Field => null, $record, reacts: false);
     }
@@ -109,7 +113,7 @@ final readonly class ReactiveContext
             'operation' => $this->operation?->value,
             'context' => $this->operation?->value,
             'record' => $this->record,
-            'model' => $this->record !== null ? $this->record::class : $this->model,
+            'model' => $this->record instanceof Model ? $this->record::class : $this->model,
             'parentAction' => $this->mountedActions[count($this->mountedActions) - 2] ?? null,
             'mountedActions' => $this->mountedActions,
         ];

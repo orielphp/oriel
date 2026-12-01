@@ -194,7 +194,7 @@ class ManageRelatedRecords extends Page
     public function getDefaultActionAuthorizationResponse(Action $action): ?Response
     {
         $ability = self::presetAbility($action);
-        $record = $action->getRecord();
+        $record = $action->getRecord() instanceof Model ? $action->getRecord() : null;
 
         if ($ability === null) {
             return null;

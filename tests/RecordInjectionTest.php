@@ -399,7 +399,7 @@ class RijArrayRowPage extends Page
     protected function content(): array
     {
         return [Table::make('projects')->records([['_key' => 'p1', 'name' => 'Apollo']])->columns([TextColumn::make('name')])->recordActions([
-            Action::make('Rename')->key('rename')->action('/rij/rename/{key}')->schema([TextInput::make('name')->default(fn (?Model $record): ?string => $record?->getAttribute('name'))]),
+            Action::make('Rename')->key('rename')->action('/rij/rename/{key}')->schema([TextInput::make('name')->default(fn (?array $record): ?string => $record['name'] ?? null)]),
         ])];
     }
 }
@@ -456,8 +456,20 @@ it('refuses a record-reading row modal it could not address or resolve', functio
     Page::route('rij-array', RijArrayRowPage::class);
     $this->withoutExceptionHandling();
 
-    expect(fn () => $this->get('/rij-unkeyed', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'key()')
-        ->and(fn () => $this->get('/rij-array', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'records()');
+    expect(fn () => $this->get('/rij-unkeyed', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'key()');
+});
+
+it('draws a records() row modal reading the record against the array row, as v5 resolves it by key', function (): void {
+    Page::route('rij-array', RijArrayRowPage::class);
+
+    $scope = $this->post('/rij-array/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'action' => 'rename', Page::REACTIVE_RECORD_KEY => 'p1']], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect($scope['children'][0]['props']['default'] ?? null)->toBe('Apollo');
 });
 
 it('refuses a row modal for a row its action is hidden on, as v5 refuses to mount it', function (): void {

@@ -53,7 +53,8 @@ final class Form extends Component
 
     private ?Operation $operation = null;
 
-    private ?Model $record = null;
+    /** @var Model|array<string, mixed>|null */
+    private Model|array|null $record = null;
 
     /** @var class-string<Model>|null */
     private ?string $modelClass = null;
@@ -861,16 +862,20 @@ final class Form extends Component
 
     /**
      * What `$record` resolves to in this form's closures, and a relation container's parent.
-     * Resource record pages set it.
+     * Resource record pages set it; a records() row's modal gets the row's array, as v5's schema's
+     * BelongsToModel::record() takes one.
+     *
+     * @param  Model|array<string, mixed>|null  $record
      */
-    public function record(?Model $record): static
+    public function record(Model|array|null $record): static
     {
         $this->record = $record;
 
         return $this;
     }
 
-    public function getRecord(): ?Model
+    /** @return Model|array<string, mixed>|null */
+    public function getRecord(): Model|array|null
     {
         return $this->record;
     }

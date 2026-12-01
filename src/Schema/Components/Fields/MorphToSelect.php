@@ -279,7 +279,7 @@ final class MorphToSelect extends Component
         // not the reader's: with a record, the stored type stands in for it.
         $chosen = function (Get $get) use ($byAlias, $typeColumn, $typeSelect): ?Type {
             $record = $this->reactiveContext()?->record;
-            $alias = $record !== null && $typeSelect->isDisabledWithoutState() ? $record->getAttribute($typeColumn) : $get($typeColumn);
+            $alias = $record instanceof Model && $typeSelect->isDisabledWithoutState() ? $record->getAttribute($typeColumn) : $get($typeColumn);
 
             return $byAlias[self::alias($alias)] ?? null;
         };
@@ -381,7 +381,8 @@ final class MorphToSelect extends Component
         abort_if($typeSelect->isHiddenWithoutState(), 404);
 
         if ($typeSelect->isDisabledWithoutState()) {
-            $stored = $this->reactiveContext()?->record?->getAttribute($typeColumn);
+            $record = $this->reactiveContext()?->record;
+            $stored = $record instanceof Model ? $record->getAttribute($typeColumn) : null;
 
             abort_unless(is_string($stored) && $stored !== '' && $stored === $alias, 404);
         }

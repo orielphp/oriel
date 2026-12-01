@@ -1229,15 +1229,12 @@ abstract class Page implements HasMiddleware
             abort_if($recordKey !== null, 404);
         }
 
-        // A records() table's row is its array, handed to the closures as `$record`, as v5's custom data table does.
-        $model = $row instanceof Model ? $row : null;
-
-        self::lendAlong(self::afterNearestTable($ancestors), $model);
+        self::lendAlong(self::afterNearestTable($ancestors), $row);
 
         abort_unless(self::visibleAlongChain($action, $chain, $row), 404);
         abort_if(self::openerDisabled($ancestors, $row), 404);
 
-        self::inheritRecord($action, $ancestors, $model);
+        self::inheritRecord($action, $ancestors, $row);
 
         $hidden = match (true) {
             // Asked for its item by itemActionCalled().
@@ -1331,7 +1328,7 @@ abstract class Page implements HasMiddleware
 
         $completed = ActionLifecycle::run(
             $action,
-            $record?->getConnection() ?? DB::connection(),
+            $record instanceof Model ? $record->getConnection() : DB::connection(),
             static function (array $values) use ($action, &$named): void {
                 $named = $values;
                 $action->call($values);
@@ -1744,7 +1741,7 @@ abstract class Page implements HasMiddleware
         $row = null;
 
         if ($action->namesItsRow()) {
-            $row = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
+            $row = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null) ?? $this->arrayRow($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
 
             if ($row === null || ($chain === null && ! $this->outerRowAnswers($ancestors, $payload[self::REACTIVE_OUTER_RECORD_KEY] ?? null))) {
                 return null;
@@ -1763,7 +1760,7 @@ abstract class Page implements HasMiddleware
         // The link that opened it hands its arguments to its mount pass too, as v5 merges them before anything is asked.
         $table = array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Table);
 
-        if ($row !== null && $table instanceof Table && $this->requestInstance !== null && ($linked = $table->linkedArgumentsFor($action, $row, $this->requestInstance)) !== []) {
+        if ($row instanceof Model && $table instanceof Table && $this->requestInstance !== null && ($linked = $table->linkedArgumentsFor($action, $row, $this->requestInstance)) !== []) {
             $action->mergeArguments($linked);
         }
 
@@ -1808,7 +1805,7 @@ abstract class Page implements HasMiddleware
         $table = array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Table);
         $query = $table instanceof Table ? $table->getQuery() : null;
         $record = $action->getRecord();
-        $model = $query !== null ? $query->getModel()::class : ($record === null ? null : $record::class);
+        $model = $query !== null ? $query->getModel()::class : ($record instanceof Model ? $record::class : null);
 
         if ($model !== null) {
             $action->modalSchemaForm()->model($model);
@@ -1913,8 +1910,9 @@ abstract class Page implements HasMiddleware
      * nearest opener's own, else the row.
      *
      * @param  list<Component>  $ancestors
+     * @param  Model|array<string, mixed>|null  $row  a records() table's row is its array, as v5's custom data table hands it
      */
-    private static function inheritRecord(Action $action, array $ancestors, ?Model $row): void
+    private static function inheritRecord(Action $action, array $ancestors, Model|array|null $row): void
     {
         if ($action->getRecord() === null) {
             foreach (array_reverse($ancestors) as $ancestor) {
@@ -1935,6 +1933,10 @@ abstract class Page implements HasMiddleware
         }
 
         $action->record($row);
+
+        if (! $row instanceof Model) {
+            return;
+        }
 
         // The record is known only now; the table's own build injected each async select's
         // options url before any row was drawn.
@@ -2010,8 +2012,9 @@ abstract class Page implements HasMiddleware
      * The row action is drawn once for every row, with none.
      *
      * @param  list<Component>  $components  from the table's row action inward
+     * @param  Model|array<string, mixed>|null  $row
      */
-    private static function lendAlong(array $components, ?Model $row): void
+    private static function lendAlong(array $components, Model|array|null $row): void
     {
         $rooted = false;
         $lent = null;
@@ -2061,7 +2064,7 @@ abstract class Page implements HasMiddleware
             return false;
         }
 
-        $record = $ancestors[$outer]->findRecord($key, $this->requestInstance);
+        $record = $ancestors[$outer]->findRecord($key, $this->requestInstance) ?? $ancestors[$outer]->findArrayRecord($key, $this->requestInstance);
 
         if ($record === null) {
             return false;
@@ -2145,7 +2148,7 @@ abstract class Page implements HasMiddleware
 
         foreach ($path as $position => [$table, $segment]) {
             $key = $keys[$position];
-            $record = is_string($key) && $key !== '' ? $table->findRecord($key, $this->requestInstance) : null;
+            $record = is_string($key) && $key !== '' ? $table->findRecord($key, $this->requestInstance) ?? $table->findArrayRecord($key, $this->requestInstance) : null;
 
             if ($record === null) {
                 return false;

@@ -219,7 +219,8 @@ abstract class Entry extends Component
      * The record of the Form this entry sits in. A relation container's subtree is bound to the
      * related record instead, which an entry does not read.
      */
-    private function formRecord(): ?Model
+    /** @return Model|array<string, mixed>|null */
+    private function formRecord(): Model|array|null
     {
         $context = $this->reactiveContext();
 

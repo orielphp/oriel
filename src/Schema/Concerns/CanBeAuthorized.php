@@ -40,7 +40,7 @@ trait CanBeAuthorized
      * The page's answer for the record it was asked about. An action lives for one request, built
      * by its page for the reader, so the answer is never shared beyond them.
      *
-     * @var array{0: object|null, 1: Response}|null
+     * @var array{0: object|array<string, mixed>|null, 1: Response}|null
      */
     private ?array $defaultAuthorizationAnswer = null;
 

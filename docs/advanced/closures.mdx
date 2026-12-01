@@ -69,7 +69,7 @@ TextColumn::make('total')
     ->formatStateUsing(fn (int $state, Order $record): string => $record->currency.' '.number_format($state / 100, 2))
 ```
 
-A modal on a row action can read `$record` too. That needs a `schema()` and a `key()` on the action, a table declared with `query()` (a `records()` table cannot find a row by its key), and a table served by a [page](/pages/overview). Oriel refuses the table at serialization when one is missing. A nested action inside that modal receives the same row unless it holds its own `record()`.
+A modal on a row action can read `$record` too. That needs a `schema()` and a `key()` on the action and a table served by a [page](/pages/overview). Oriel refuses the table at serialization when one is missing. On a table fed by `records()`, `$record` is the row's array, found under its key as the rows are drawn, so type it `array` there. A nested action inside that modal receives the same row unless it holds its own `record()`.
 
 ## Reading the operation
 

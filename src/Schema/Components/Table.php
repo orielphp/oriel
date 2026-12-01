@@ -563,18 +563,6 @@ final class Table extends Component implements DefersLoading
 
         $this->prepareImportActions();
 
-        // A row modal reading its record is drawn once the row is found by key, which only a
-        // query can do.
-        if ($this->query === null) {
-            foreach ($this->recordActionsWithRecordModals() as $action) {
-                throw new LogicException(sprintf(
-                    'The row action "%s" opens a modal whose fields read $record, and the table "%s" is fed by records(): its modal is drawn against the row\'s record, found by key through the table\'s query, and a records() source has none. Feed the table with query(), or read the row\'s values through prefill().',
-                    $action->reactiveScopeKey() ?? 'unkeyed',
-                    $this->id,
-                ));
-            }
-        }
-
         // A records() table's data is already computed, so deferring withholds no work.
         if ($this->records !== null && $this->isLoadingDeferred()) {
             throw new InvalidArgumentException(sprintf(

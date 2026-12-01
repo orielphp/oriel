@@ -655,7 +655,8 @@ abstract class Component
                 continue;
             }
 
-            $parent = $component->reactiveContext->record;
+            // A records() row's array has no relationships.
+            $parent = $component->reactiveContext->record instanceof Model ? $component->reactiveContext->record : null;
             $parentModel = $parent !== null ? $parent::class : $component->reactiveContext->model;
             $scoped = $component->reactiveContext->withRecord(
                 $parent === null ? null : $component->getRelatedRecord($parent),

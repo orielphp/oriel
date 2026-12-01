@@ -394,10 +394,12 @@ abstract class Resource
      */
     public static function prepareForm(Form $form): Form
     {
+        $record = $form->getRecord() instanceof Model ? $form->getRecord() : null;
+
         return $form
             ->model(static::getModel())
-            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver($form->getRecord()))
-            ->prepareCreateOptionUrls(static::asyncOptionsUrlResolver($form->getRecord()));
+            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver($record))
+            ->prepareCreateOptionUrls(static::asyncOptionsUrlResolver($record));
     }
 
     /**

@@ -425,12 +425,14 @@ trait CanReevaluateModal
         }
     }
 
-    private function modalRecord(): ?Model
+    /** @return Model|array<string, mixed>|null */
+    private function modalRecord(): Model|array|null
     {
         return $this->getRecord() ?? $this->reactiveContext()?->record;
     }
 
-    private function lendRecord(Component $component, ?Model $record, ?Operation $operation): void
+    /** @param  Model|array<string, mixed>|null  $record */
+    private function lendRecord(Component $component, Model|array|null $record, ?Operation $operation): void
     {
         if ($record !== null || $operation !== null) {
             $component->applyReactiveContext(ReactiveContext::recordOnly($record, $operation));

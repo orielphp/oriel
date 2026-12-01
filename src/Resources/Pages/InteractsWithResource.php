@@ -68,7 +68,8 @@ trait InteractsWithResource
         }
 
         $resource = $this->resource($this->request());
-        $record = $action->getRecord();
+        // A records() row's array has no policy.
+        $record = $action->getRecord() instanceof Model ? $action->getRecord() : null;
 
         return self::authorizationResponse(static fn () => match (true) {
             $record !== null && ! is_a($record, $resource::getModel()) => PolicyCheck::authorize($ability, $record),

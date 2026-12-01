@@ -193,7 +193,9 @@ class RmcRecordsPage extends Page
                 ->action('/rmc/rename/{key}')
                 ->schema([TextInput::make('name')])
                 ->modalContent([
-                    Action::make('Inspect')->key('inspect')->action('/rmc/inspect')->mountUsing(rmcMounts('inspect'))->schema([TextInput::make('note')]),
+                    Action::make('Inspect')->key('inspect')->action('/rmc/inspect')->mountUsing(static function (?array $record): void {
+                        RmcSpy::$mounted[] = 'inspect:'.($record['name'] ?? 'NULL');
+                    })->schema([TextInput::make('note')]),
                 ]),
         ])];
     }
@@ -232,7 +234,7 @@ class RmcRecordsSubmenuPage extends Page
                 ->modalContent([
                     ActionGroup::make([
                         ActionGroup::make([
-                            Action::make('Deep')->key('deep')->action('/rmc/deep')->schema([TextInput::make('note')->default(fn (?Model $record): string => 'deep:'.$record?->getAttribute('name'))]),
+                            Action::make('Deep')->key('deep')->action('/rmc/deep')->schema([TextInput::make('note')->default(fn (?array $record): string => 'deep:'.($record['name'] ?? ''))]),
                         ])->label('Sub'),
                     ]),
                 ]),
@@ -1063,10 +1065,11 @@ it('keeps a nested action\'s own record over the row, as v5 does', function (): 
         ->and(RmcSpy::$mounted)->toBe(['pinned:Pinned']);
 });
 
-it('refuses a nested action fetching its row in a records() table, which cannot find one by key', function (): void {
-    $this->withoutExceptionHandling();
-
-    expect(fn () => $this->get('/rmc-records', ['X-Inertia' => 'true']))->toThrow(LogicException::class, '"inspect"');
+it('mounts a nested action fetching its row in a records() table with the array row, as v5 finds it by key', function (): void {
+    expect(rmcFind(rmcEnvelope($this, '/rmc-records'), 'inspect')['props']['record'] ?? null)->toBe('{key}')
+        ->and(rmcScope($this, '/rmc-records', ['state' => ['note' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => '0', Page::REACTIVE_OPENING_KEY => ['note'], Page::REACTIVE_MOUNTING_KEY => true]))->not->toBeNull()
+        ->and(RmcSpy::$mounted)->toBe(['inspect:Apollo'])
+        ->and(rmcScope($this, '/rmc-records', ['state' => ['note' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => '9', Page::REACTIVE_OPENING_KEY => ['note'], Page::REACTIVE_MOUNTING_KEY => true]))->toBeNull();
 });
 
 it('validates a content link\'s placeholders by its opener\'s rules, as a footer link\'s are', function (): void {
@@ -1148,10 +1151,8 @@ it('keeps a withheld form free of the formless bit, all its fields hidden for th
         ->and($rename['props'])->not->toHaveKey('formless');
 });
 
-it('refuses a row fetcher in a submenu of a records() table\'s row modal', function (): void {
-    $this->withoutExceptionHandling();
-
-    expect(fn () => $this->get('/rmc-records-submenu', ['X-Inertia' => 'true']))->toThrow(LogicException::class, '"deep"');
+it('answers a row fetcher in a submenu of a records() table\'s row modal with the array row', function (): void {
+    expect(rmcScope($this, '/rmc-records-submenu', ['state' => [], 'updated' => null, 'action' => 'deep', Page::REACTIVE_RECORD_KEY => '0'])['children'][0]['props']['default'] ?? null)->toBe('deep:Apollo');
 });
 
 it('leaves a nested action with its own record alone in a records() table, since it fetches nothing', function (): void {
@@ -1385,10 +1386,12 @@ it('answers a fetcher of a table inside a row modal only for an outer key its ta
         ->and(rmcScope($this, '/rmc-scoped-outer-row', $payload([(string) $apollo->getKey()])))->toBeNull();
 });
 
-it('refuses a fetcher of a table inside a records() table\'s row modal, whose outer row it cannot name', function (): void {
-    $this->withoutExceptionHandling();
+it('answers a fetcher of a table inside a records() table\'s row modal against the outer array row', function (): void {
+    $task = RmcTask::create(['title' => 'Brief']);
+    $payload = fn (string $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => $outer];
 
-    expect(fn () => $this->get('/rmc-records-outer-row', ['X-Inertia' => 'true']))->toThrow(LogicException::class, '"retitle"');
+    expect(rmcScope($this, '/rmc-records-outer-row', $payload('0'))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(rmcScope($this, '/rmc-records-outer-row', $payload('9')))->toBeNull();
 });
 
 it('refuses a parent reader in a withheld modal\'s content as the page loads, as in a modal drawn whole', function (string $shape): void {

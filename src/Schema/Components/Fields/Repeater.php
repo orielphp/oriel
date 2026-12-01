@@ -568,7 +568,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
         // The relation's own columns are known once the form names its record or model.
         $context = $this->reactiveContext();
-        $parent = $context->record ?? ($context?->model !== null ? new ($context->model) : null);
+        $parent = $context?->record instanceof Model ? $context->record : ($context?->model !== null ? new ($context->model) : null);
 
         if ($parent !== null) {
             $this->resolveRelation($parent);

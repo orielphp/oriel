@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Form\Concerns;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -142,7 +143,7 @@ trait CanBeValidated
     {
         $seed = $this->seedState();
         $state = FormState::make($this->withoutUnwritablePaths(Request::create('/', 'POST', $posted), $posted, keepUndehydrated: true));
-        $attributes = $this->record?->attributesToArray() ?? [];
+        $attributes = $this->record instanceof Model ? $this->record->attributesToArray() : $this->record ?? [];
 
         // The record's value where it has one, dotted names included, as prepareValidationState() trusts it.
         foreach ($seed as $path => $default) {
@@ -219,7 +220,7 @@ trait CanBeValidated
 
         // On an edit the reader was shown the record's value, as v5 keeps a disabled field's state
         // on the server; a new record has only the default.
-        $attributes = $this->record?->attributesToArray() ?? [];
+        $attributes = $this->record instanceof Model ? $this->record->attributesToArray() : $this->record ?? [];
 
         foreach ($untrusted as $path => $default) {
             Arr::set($data, $path, data_get($attributes, $path) ?? $default);
