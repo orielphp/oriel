@@ -321,6 +321,11 @@ class AclProjectPolicy
 
     public static bool $replicate = true;
 
+    public static bool $deleteAny = true;
+
+    /** @var list<string> each `deleteAny` asked, as "deleteAny:user" */
+    public static array $bulkAsked = [];
+
     /** A project the policy refuses `update` and `replicate` alone, for the per row proofs. */
     public static ?string $refuse = null;
 
@@ -349,6 +354,13 @@ class AclProjectPolicy
         self::$asked[] = 'replicate:'.$project->getKey();
 
         return self::$replicate && $project->name !== self::$refuse;
+    }
+
+    public function deleteAny(mixed $user): bool
+    {
+        self::$bulkAsked[] = 'deleteAny:'.(is_object($user) && method_exists($user, 'getAuthIdentifier') ? $user->getAuthIdentifier() : '');
+
+        return self::$deleteAny;
     }
 
     public function delete(mixed $user, AclProject $project): AuthResponse
@@ -399,6 +411,8 @@ beforeEach(function (): void {
     AclProjectPolicy::$update = true;
     AclProjectPolicy::$replicate = true;
     AclProjectPolicy::$refuse = null;
+    AclProjectPolicy::$deleteAny = true;
+    AclProjectPolicy::$bulkAsked = [];
     AclProjectPolicy::$asked = [];
     AclTaskPolicy::$update = true;
 
@@ -893,6 +907,23 @@ it('asks each row preset\'s ability once per drawn row', function (): void {
     ksort($expected);
 
     expect($rows)->toHaveCount(4)->and($counts)->toBe($expected);
+});
+
+// The page's default answer is kept on the action, which lives for one request, so a bulk preset is asked once per request and reader where its visibility, disabled state and tooltip each asked it.
+it('asks a bulk preset\'s ability once per request, and again for the next request and another reader', function (): void {
+    $first = new User;
+    $first->id = 7;
+    $second = new User;
+    $second->id = 8;
+
+    $this->actingAs($first)->get('/acl-projects', ACL_INERTIA)->assertOk();
+    expect(AclProjectPolicy::$bulkAsked)->toBe(['deleteAny:7']);
+
+    AclProjectPolicy::$deleteAny = false;
+    $envelope = $this->actingAs($second)->get('/acl-projects', ACL_INERTIA)->assertOk()->json('props.envelope');
+    // The second reader is asked anew and refused, so the preset the first reader saw is gone.
+    expect(AclProjectPolicy::$bulkAsked)->toBe(['deleteAny:7', 'deleteAny:8'])
+        ->and(aclFind($envelope, 'sweep'))->toBeNull();
 });
 
 it('hides a record page\'s preset header action the policy refuses for the page\'s record', function (): void {

@@ -36,6 +36,14 @@ trait CanBeAuthorized
     /** The page's `getDefaultActionAuthorizationResponse()`, bound as the page prepares its scope. */
     private ?Closure $defaultAuthorization = null;
 
+    /**
+     * The page's answer for the record it was asked about. An action lives for one request, built
+     * by its page for the reader, so the answer is never shared beyond them.
+     *
+     * @var array{0: object|null, 1: Response}|null
+     */
+    private ?array $defaultAuthorizationAnswer = null;
+
     /** Set by the call route, which asks authorization apart from visibility and answers 403. */
     private bool $authorizationAskedApart = false;
 
@@ -109,9 +117,18 @@ trait CanBeAuthorized
     public function getAuthorizationResponse(): Response
     {
         if ($this->authorization === null) {
-            $response = $this->defaultAuthorization === null ? null : ($this->defaultAuthorization)($this);
+            if ($this->defaultAuthorization === null) {
+                return Response::allow();
+            }
 
-            return $response instanceof Response ? $response : Response::allow();
+            $record = $this->getRecord();
+
+            if ($this->defaultAuthorizationAnswer === null || $this->defaultAuthorizationAnswer[0] !== $record) {
+                $response = ($this->defaultAuthorization)($this);
+                $this->defaultAuthorizationAnswer = [$record, $response instanceof Response ? $response : Response::allow()];
+            }
+
+            return $this->defaultAuthorizationAnswer[1];
         }
 
         if (! is_array($this->authorization)) {
@@ -206,6 +223,7 @@ trait CanBeAuthorized
     public function defaultAuthorizationUsing(Closure $resolver): static
     {
         $this->defaultAuthorization = $resolver;
+        $this->defaultAuthorizationAnswer = null;
 
         return $this;
     }
