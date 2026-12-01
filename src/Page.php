@@ -372,14 +372,16 @@ abstract class Page implements HasMiddleware
     protected function authorizeAccess(): void {}
 
     /**
-     * The presets v5's resource pages authorize by default (`Resources\Pages\Page::getDefaultActionAuthorizationResponse()`).
+     * The presets Oriel's own resource pages answer in getDefaultActionAuthorizationResponse(), as
+     * v5's do (`Resources\Pages\Page.php:354-370`); every other action they answer with null.
      */
     private const array AUTHORIZED_PRESETS = [CreateAction::class, EditAction::class, ViewAction::class, DeleteAction::class, ReplicateAction::class, ForceDeleteAction::class, RestoreAction::class, DeleteBulkAction::class, ForceDeleteBulkAction::class, RestoreBulkAction::class];
 
     /**
-     * v5's: the authorization a preset with no `authorize()` of its own asks, holding its record. A
-     * refusal hides it (per row on a table) and answers its call with 403. None by default; a
-     * resource's pages ask the resource's abilities (ADR-0170).
+     * v5's (`actions/src/Concerns/CanBeAuthorized.php:105-108`): the authorization every action with
+     * no `authorize()` of its own asks, holding its record. A refusal hides it (per row on a table)
+     * and answers its call with 403. None by default; a resource's pages answer their presets with
+     * the resource's abilities and every other action with none (ADR-0170).
      */
     public function getDefaultActionAuthorizationResponse(Action $action): ?AuthorizationResponse
     {
@@ -932,16 +934,19 @@ abstract class Page implements HasMiddleware
     }
 
     /**
-     * Binds getDefaultActionAuthorizationResponse() to every preset of this scope, where this page
-     * answers it, as v5's action asks its Livewire component.
+     * Binds getDefaultActionAuthorizationResponse() to every action of this scope, an item action
+     * included, where this page answers it, as v5's action asks its Livewire component.
      *
      * @param  array<Component>  $components
      */
     private function prepareActionAuthorization(array $components): void
     {
-        $answers = new ReflectionMethod($this, 'getDefaultActionAuthorizationResponse')->getDeclaringClass()->getName() !== self::class;
+        $answerer = new ReflectionMethod($this, 'getDefaultActionAuthorizationResponse')->getDeclaringClass()->getName();
+        $answers = $answerer !== self::class;
+        // Oriel's own resource pages answer null for all but a preset, so only a preset asks them; an app's override is asked by every action.
+        $presetsOnly = str_starts_with($answerer, 'Oriel\\Oriel\\');
 
-        $walk = function (array $components, ?Table $table = null) use (&$walk, $answers): void {
+        $walk = function (array $components, ?Table $table = null) use (&$walk, $answers, $presetsOnly): void {
             foreach ($components as $component) {
                 if ($component instanceof Action) {
                     // v5's getModel() falls back to the table's model (InteractsWithRecord.php:268-272).
@@ -952,7 +957,7 @@ abstract class Page implements HasMiddleware
                     // v5 asks the page only of an action no table holds: a table's is its own component's.
                     $component->pageDefaults($table === null ? $this->getDefaultActionRecordTitle(...) : null, $table === null ? $this->getDefaultActionModel(...) : null);
 
-                    if ($answers && array_any(self::AUTHORIZED_PRESETS, static fn (string $preset): bool => $component instanceof $preset)) {
+                    if ($answers && (! $presetsOnly || array_any(self::AUTHORIZED_PRESETS, static fn (string $preset): bool => $component instanceof $preset))) {
                         $component->defaultAuthorizationUsing($this->getDefaultActionAuthorizationResponse(...));
                     }
                 }
@@ -962,11 +967,11 @@ abstract class Page implements HasMiddleware
                     $component->applyReactiveContext(ReactiveContext::recordOnly($component->getRecord(), $component->getOperation()));
                 }
 
-                $walk(match (true) {
+                $walk([...match (true) {
                     $component instanceof Table => [...$component->actionSearchChildren(), ...$component->columnActions()],
                     $component instanceof Form => $component->callSearchChildren(),
                     default => $component->actionSearchChildren(),
-                }, $component instanceof Table ? $component : $table);
+                }, ...($component instanceof Repeater || $component instanceof Builder ? $component->callableItemActions() : [])], $component instanceof Table ? $component : $table);
             }
         };
 
