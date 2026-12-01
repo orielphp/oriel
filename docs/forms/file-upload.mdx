@@ -320,7 +320,7 @@ FileUpload::make('cover')
 
 ### Opening the editor for the wrong shape
 
-Call `automaticallyOpenImageEditorForAspectRatio()` to open the editor as soon as a picked image does not match the required ratio. It enables `imageEditor()` itself. It needs a single file field with exactly one `imageAspectRatio()`, and throws when the form is built otherwise.
+Call `automaticallyOpenImageEditorForAspectRatio()` to open the editor as soon as a picked image does not match the required ratio. It enables the editor itself, in v5's crop only form: the image with Save and Cancel, without the tools, inputs, ratios and Reset, which `imageEditor()` beside it adds back. It needs a single file field with exactly one `imageAspectRatio()`, and throws when the form is built otherwise.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;

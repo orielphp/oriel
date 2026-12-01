@@ -794,6 +794,11 @@ final class FileUpload extends Field
                 throw new InvalidArgumentException('automaticallyOpenImageEditorForAspectRatio() needs exactly one imageAspectRatio(); '.$this->describe().' has '.count($ratios).'.');
             }
 
+            // v5's isImageEditorExplicitlyEnabled(): opened only for the ratio, the editor crops and nothing more.
+            if (($props['imageEditor'] ?? false) !== true) {
+                $props['imageEditorCropOnly'] = true;
+            }
+
             $props['imageEditor'] = true;
         }
 

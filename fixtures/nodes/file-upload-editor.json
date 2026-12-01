@@ -78,6 +78,7 @@
                     "16:9"
                 ],
                 "imageEditor": true,
+                "imageEditorCropOnly": true,
                 "imageEditorViewportWidth": 360,
                 "label": "Banner",
                 "name": "banner",

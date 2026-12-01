@@ -222,6 +222,13 @@ describe('image editor', function (): void {
             ->and($props['translations'])->toHaveKey('editor_save');
     });
 
+    // v5's isImageEditorExplicitlyEnabled() (FileUpload.php:594-597) draws the editor's controls and Reset (:1034, :1163) only when imageEditor() was asked for.
+    it('marks an editor opened only for the aspect ratio as crop only, and one asked for with imageEditor() as whole', function (): void {
+        expect(wholeProps(wholeUpload()->imageAspectRatio('16:9')->automaticallyOpenImageEditorForAspectRatio())['imageEditorCropOnly'] ?? null)->toBeTrue()
+            ->and(wholeProps(wholeUpload()->imageAspectRatio('16:9')->automaticallyOpenImageEditorForAspectRatio()->imageEditor()))->not->toHaveKey('imageEditorCropOnly')
+            ->and(wholeProps(wholeUpload()->imageEditor()))->not->toHaveKey('imageEditorCropOnly');
+    });
+
     it('refuses an automatic editor on its three conditions', function (): void {
         expect(fn () => wholeProps(wholeUpload()->multiple()->imageAspectRatio('1:1')->automaticallyOpenImageEditorForAspectRatio()))
             ->toThrow(InvalidArgumentException::class, 'needs a single-file field')
