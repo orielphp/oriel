@@ -137,6 +137,21 @@ it('withholds a row action\'s closure form that asks for the record, never askin
     expect($apollo->refresh()->getAttribute('name'))->toBe('Artemis');
 });
 
+it('asks the schema closure again when the action\'s record changes, and not again for the same record', function (): void {
+    $apollo = AscProject::create(['name' => 'Apollo']);
+    $gemini = AscProject::create(['name' => 'Gemini']);
+    $action = Action::make('Rename')->action('/rename')->schema(static function (AscProject $record): array {
+        AscSpy::$calls[] = 'rename:'.$record->getAttribute('name');
+
+        return [TextInput::make('name')->default($record->getAttribute('name'))];
+    });
+
+    expect($action->record($apollo)->toNode()['children'][0]['props']['default'])->toBe('Apollo')
+        ->and($action->toNode()['children'][0]['props']['default'])->toBe('Apollo')
+        ->and($action->record($gemini)->toNode()['children'][0]['props']['default'])->toBe('Gemini')
+        ->and(AscSpy::$calls)->toBe(['rename:Apollo', 'rename:Gemini']);
+});
+
 it('keeps the guards a schema array has: no url() and no confirmation beside a schema closure', function (): void {
     expect(fn (): Action => Action::make('A')->schema(fn (): array => [])->url('/x'))->toThrow(InvalidArgumentException::class, 'cannot also navigate with url()')
         ->and(fn (): Action => Action::make('A')->schema(fn (): array => [])->requiresConfirmation())->toThrow(InvalidArgumentException::class, 'not both');
