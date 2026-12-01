@@ -236,6 +236,7 @@ trait HasRecordActions
      */
     private function assertRecordVisibilityIsAddressable(): void
     {
+        self::keyUnnamedGroupsByPosition($this->recordActions, 'action-group');
         $everything = self::flattenRecordActions($this->recordActions);
 
         foreach ($everything as $action) {
@@ -260,6 +261,29 @@ trait HasRecordActions
                     $key,
                 ));
             }
+        }
+    }
+
+    /**
+     * v5's group needs no key, so one with neither a key nor a literal label that varies by record
+     * is keyed by its position among the row actions, the same on every rebuild of the table.
+     *
+     * @param  array<Component>  $actions
+     */
+    private static function keyUnnamedGroupsByPosition(array $actions, string $prefix): void
+    {
+        foreach (array_values($actions) as $index => $action) {
+            if (! $action instanceof ActionGroup) {
+                continue;
+            }
+
+            $key = $prefix.'-'.$index;
+
+            if ($action->hasRecordVisibility() && $action->deriveKey() === null) {
+                $action->key($key);
+            }
+
+            self::keyUnnamedGroupsByPosition($action->componentChildren(), $key);
         }
     }
 
