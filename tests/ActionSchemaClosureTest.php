@@ -9,6 +9,7 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
@@ -155,4 +156,20 @@ it('asks the schema closure again when the action\'s record changes, and not aga
 it('keeps the guards a schema array has: no url() and no confirmation beside a schema closure', function (): void {
     expect(fn (): Action => Action::make('A')->schema(fn (): array => [])->url('/x'))->toThrow(InvalidArgumentException::class, 'cannot also navigate with url()')
         ->and(fn (): Action => Action::make('A')->schema(fn (): array => [])->requiresConfirmation())->toThrow(InvalidArgumentException::class, 'not both');
+});
+
+it('hands the closure v5\'s $schema, $form and $infolist, and takes the schema back as v5\'s getSchema() does', function (): void {
+    $returned = Action::make('Draft')->action('/drafts')->schema(fn (Form $schema): Form => $schema->components([TextInput::make('title')]))->toNode();
+    $listed = Action::make('Draft')->action('/drafts')->schema(fn (Form $form, Form $infolist): array => [TextInput::make($form === $infolist ? 'same' : 'apart')])->toNode();
+
+    expect($returned['children'][0]['props']['name'] ?? null)->toBe('title')
+        ->and($listed['children'][0]['props']['name'] ?? null)->toBe('same');
+});
+
+it('opens no modal when the closure returns no components or null, as v5\'s getSchema() answers null and shouldOpenModal() then finds no schema', function (): void {
+    $plain = Action::make('Ping')->action('/ping')->toNode();
+
+    expect(Action::make('Ping')->action('/ping')->schema(fn (): array => [])->toNode())->toBe($plain)
+        ->and(Action::make('Ping')->action('/ping')->schema(fn (): ?array => null)->toNode())->toBe($plain)
+        ->and(Action::make('Ping')->action('/ping')->schema(fn (): array => [])->opensFormModal())->toBeFalse();
 });

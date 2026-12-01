@@ -6,7 +6,6 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
-use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 
 /**
@@ -40,10 +39,6 @@ class ViewAction extends Action
     #[\Override]
     public function schema(array|Closure $components): static
     {
-        if ($components instanceof Closure) {
-            throw new InvalidArgumentException('ViewAction::schema() takes its entries as a list; a closure is not built for the view preset, whose entries are drawn inside an Infolist when the modal is declared.');
-        }
-
         // The row's record reaches a formless modal on its mount pass, so the modal mounts.
         if (! $this->hasModalChrome('heading')) {
             $this->modalHeading(self::recordConfirmationHeading('resources.view_title', 'actions.view'));
@@ -52,6 +47,6 @@ class ViewAction extends Action
         return $this->modalContent([Infolist::make()->schema($components)])
             ->modalSubmitAction(false)
             ->modalCancelActionLabel(self::chrome('modals.close'))
-            ->mountUsing(static function (Model $record): void {});
+            ->mountUsing(static function (Model|array $record): void {});
     }
 }

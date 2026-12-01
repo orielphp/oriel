@@ -39,7 +39,7 @@ Action::make('Rename')
     ->method('put')
 ```
 
-The closure returns a list of components; v5's `Schema $schema` parameter has no counterpart in Oriel. `ViewAction::schema()` takes a list only.
+The closure may also ask for `$schema` (or `$form`, or `$infolist`), the modal's `Form`, and return it filled with `components()`, as Filament's `fn (Schema $schema) => $schema->components([...])` does. A closure returning no components, or null, opens no modal: the action runs at once, as in Filament. `ViewAction::schema()` takes a closure too, handed the modal's `Infolist` as `$schema` and asked with the row's record when the modal opens.
 
 The action's own button, its colors, labels and arguments, and confirmations are covered with [actions in general](/actions/overview).
 

@@ -135,7 +135,7 @@ Table::make('comments')
     ])
 ```
 
-The table must be fed by `query()` and drawn by a page, which fetches the row as the modal opens. A relation manager builds one over its `infolist()` with `viewAction()`. On a resource's list page, a `ViewAction` with no `schema()` opens the resource's view page when it has one, as in Filament v5.
+The table must be drawn by a page, which fetches the row as the modal opens (a `records()` table's row is its array). `schema()` also takes a closure, given the modal's `Infolist` as `$schema` and the row's `$record`, returning the entries or the infolist filled with `components()`. A relation manager builds one over its `infolist()` with `viewAction()`. On a resource's list page, a `ViewAction` with no `schema()` opens the resource's view page when it has one, as in Filament v5.
 
 ## Editing a record
 

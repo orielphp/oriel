@@ -196,6 +196,17 @@ final class Form extends Component
     }
 
     /**
+     * v5's name for schema() (schemas/src/Concerns/HasComponents.php:51), as a schema closure
+     * handed the modal's Form as `$schema` calls it.
+     *
+     * @param  array<Component>  $components
+     */
+    public function components(array $components): static
+    {
+        return $this->schema($components);
+    }
+
+    /**
      * The components schema() declared, the default slot only.
      *
      * @return list<Component>

@@ -784,11 +784,17 @@ class Action extends Component
 
         if ($this->schemaAskedWith !== $with) {
             $this->schemaAskedWith = $with;
-            $components = $this->evaluate($this->schemaUsing, $this->evaluationBag());
+            // v5 hands its Schema as `$schema`, `$form` and `$infolist` (actions/src/Concerns/HasSchema.php:47-51); Oriel's is the modal's Form.
+            $schema = Form::make()->record($this->record);
+            $components = $this->evaluate($this->schemaUsing, [...$this->evaluationBag(), 'schema' => $schema, 'form' => $schema, 'infolist' => $schema]);
+            $components = $components instanceof Form ? $components->getComponents() : $components ?? [];
 
             if (! is_array($components) || ! array_all($components, static fn (mixed $component): bool => $component instanceof Component)) {
-                throw new InvalidArgumentException(sprintf('The schema closure of the action "%s" returns a list of components; a Schema object is v5\'s, which Oriel has no counterpart for.', $this->key ?? '?'));
+                throw new InvalidArgumentException(sprintf('The schema closure of the action "%s" returns a list of components or the Form it was handed as $schema.', $this->key ?? '?'));
             }
+
+            // v5 opens no modal for a schema with no components (HasSchema.php:53-59, InteractsWithActions.php:515).
+            $this->hasForm = $components !== [];
 
             /** @var array<Component> $components */
             parent::schema(array_values($components));
@@ -1507,6 +1513,8 @@ class Action extends Component
      */
     public function opensFormModal(): bool
     {
+        $this->componentChildren();
+
         return $this->hasForm;
     }
 
@@ -2206,6 +2214,8 @@ class Action extends Component
             throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, and nothing routed it there. Oriel routes it on a page registered with Page::route() or a resource\'s routes(), drawn in the page\'s content or a declared region, an item action only on a repeater or builder of a page form that is not itself inside an item or a modal. Draw it there, or post to a route of your own with action(\'/url\').', $this->reactiveScopeLabel()));
         }
 
+        // A schema closure decides whether there is a form, so it is asked before anything reads that.
+        $this->componentChildren();
         $props = parent::resolveProps();
 
         if (! $this->drawnInNotification && array_key_exists('event', $props)) {

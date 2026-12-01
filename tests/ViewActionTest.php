@@ -7,6 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -31,6 +32,18 @@ class VwPage extends Page
     }
 }
 
+class VwClosurePage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('comments')->query(VwComment::query())->columns([TextColumn::make('title')])->recordActions([
+            ViewAction::make()->schema(fn (Infolist $schema, VwComment $record): Infolist => $schema->components([
+                TextEntry::make('body')->label('Body of '.$record->getAttribute('title')),
+            ])),
+        ])];
+    }
+}
+
 beforeEach(function (): void {
     Schema::create('vw_comments', function (Blueprint $table): void {
         $table->id();
@@ -38,6 +51,7 @@ beforeEach(function (): void {
         $table->string('body');
     });
     Page::route('vw', VwPage::class);
+    Page::route('vw-closure', VwClosurePage::class);
 });
 
 afterEach(function (): void {
@@ -85,4 +99,23 @@ it('answers the mount pass with the row\'s record drawn read only', function ():
 
     expect($json)->toContain('"Second"')->toContain('"World"')
         ->and($json)->not->toContain('"First"');
+});
+
+it('draws a schema closure\'s entries against the row named, as v5\'s getSchema() asks it when mounted', function (): void {
+    VwComment::create(['title' => 'First', 'body' => 'Hello']);
+    $second = VwComment::create(['title' => 'Second', 'body' => 'World']);
+
+    expect(vwFind($this->get('/vw-closure', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'view')['props']['record'] ?? null)->toBe('{key}');
+
+    $scope = $this->post('/vw-closure/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'view', Page::REACTIVE_RECORD_KEY => (string) $second->getKey(), Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    $json = (string) json_encode($scope);
+
+    expect($json)->toContain('Body of Second')->toContain('"World"')
+        ->and($json)->not->toContain('First');
 });
