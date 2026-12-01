@@ -1227,29 +1227,29 @@ abstract class Page implements HasMiddleware
 
         [$action, $ancestors] = $found;
         $form = self::callForm($ancestors);
-        // The reader's own input, cut as the save cuts it, when the call posts the state of the form it sits in.
-        $formState = $form !== null && $payload !== null && $payload['form'] === $form->reactiveScopeKey() ? $form->callState($payload['state']) : null;
+        // The reader's own input, cut as the save cuts it; a call posting none for this form reads an empty state, as the reactive endpoint reads one.
+        $formState = $form?->callState($payload !== null && $payload['form'] === $form->reactiveScopeKey() ? $payload['state'] : []);
 
         // Authorization answers apart, with 403 or its notification, once the record is held.
         $action->askAuthorizationApart();
 
         $inForm = array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form);
 
-        abort_unless(self::formAnswers($action, $ancestors, $formState !== null), 404);
+        abort_unless(self::formAnswers($action, $ancestors), 404);
 
         $field = null;
 
         if ($action->callNamesItem()) {
             $field = end($ancestors);
 
-            abort_unless($formState !== null && ($field instanceof Repeater || $field instanceof Builder) && ! $field->isDisabled(), 404);
+            abort_unless($payload !== null && ($field instanceof Repeater || $field instanceof Builder) && ! $field->isDisabled(), 404);
 
             $action = $field->itemActionCalled($key, $payload['item'] ?? -1) ?? abort(404);
             // Its authorization reads the item, as v5 mounts the item's action with it.
             $action->mergeArguments(['item' => (string) $payload['item']]);
         }
 
-        // What a form draws is asked by formAnswers(), without the state its conditions may read.
+        // What a form draws is asked by formAnswers(), with the form's state.
         $chain = $inForm ? array_slice($ancestors, 0, (int) array_find_key($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form) + 1) : $ancestors;
 
         self::lendPinnedRecords($ancestors);
@@ -1276,7 +1276,6 @@ abstract class Page implements HasMiddleware
         $hidden = match (true) {
             // Asked for its item by itemActionCalled().
             $action->callNamesItem() => false,
-            $inForm && $formState === null => $action->isHiddenWithoutState(),
             default => ! $action->isVisible(),
         };
 
@@ -1295,7 +1294,7 @@ abstract class Page implements HasMiddleware
 
         if ($rateLimit !== null) {
             // v5 keys the limit by the component, the mounted actions with their arguments and context (an item's included, InteractsWithActions.php:300-302) and the reader's address.
-            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $kind ?? '', $region ?? '', $recordKey ?? '', (string) json_encode($request->query(self::CALL_OUTER)), (string) json_encode($arguments), $field === null ? '' : (string) json_encode([$payload['form'], $payload['field']]), $request->ip() ?? '']));
+            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $kind ?? '', $region ?? '', $recordKey ?? '', (string) json_encode($request->query(self::CALL_OUTER)), (string) json_encode($arguments), $field === null ? '' : (string) json_encode([$payload['form'] ?? null, $payload['field'] ?? null]), $request->ip() ?? '']));
 
             if (RateLimiter::tooManyAttempts($limiterKey, $rateLimit)) {
                 $action->sendRateLimitedNotification(RateLimiter::availableIn($limiterKey));
@@ -1856,14 +1855,13 @@ abstract class Page implements HasMiddleware
     }
 
     /**
-     * A page form's component action, called with no form state: the form's record and operation
-     * lent as a search lends them, every component from the form inward shown as the server can
-     * ask it without state (a condition reading `$get` is the reader's UI logic), and the action
-     * given the form's record, as v5's falls back to its schema's. True for an action in no form.
+     * A page form's component action: every component from the form inward visible with the
+     * form's call state, and the action given the form's record, as v5's falls back to its
+     * schema's. True for an action in no form.
      *
      * @param  list<Component>  $ancestors
      */
-    private static function formAnswers(Action $action, array $ancestors, bool $stated = false): bool
+    private static function formAnswers(Action $action, array $ancestors): bool
     {
         $index = array_find_key($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form);
         $form = $index === null ? null : $ancestors[$index];
@@ -1872,15 +1870,10 @@ abstract class Page implements HasMiddleware
             return true;
         }
 
-        // With its posted state the form has its context already, and every condition is asked as v5 asks it.
-        if (! $stated) {
-            $form->applyReactiveContext(ReactiveContext::recordOnly($form->getRecord(), $form->getOperation()));
-        }
-
         // An item action is asked for its item apart.
         $asked = [...array_slice($ancestors, $index + 1), ...($action->callNamesItem() ? [] : [$action])];
 
-        if (array_any($asked, static fn (Component $component): bool => $stated ? ! $component->isVisible() : $component->isHiddenWithoutState())) {
+        if (array_any($asked, static fn (Component $component): bool => ! $component->isVisible())) {
             return false;
         }
 
