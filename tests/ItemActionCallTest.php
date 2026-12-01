@@ -363,3 +363,45 @@ it('rate limits an item action per item, as v5 keys the limit by the mounted act
 
     expect(IacLog::$log)->toBe(['once:0', 'once:1']);
 });
+
+class IacKeylessPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Form::make()->schema([
+                TextInput::make('title'),
+                Repeater::make('members')->schema([TextInput::make('email')])->extraItemActions([Action::make('Send')->key('send')->action(static function (array $arguments, Repeater $component, Get $get): void {
+                    IacLog::$log[] = ['form' => 0, 'item' => $component->getItemState($arguments['item']), 'title' => $get('title')];
+                })]),
+            ]),
+            Form::make()->schema([
+                Repeater::make('members')->schema([TextInput::make('email')])->extraItemActions([Action::make('Send')->key('send')->action(static function (array $arguments, Repeater $component): void {
+                    IacLog::$log[] = ['form' => 1, 'item' => $component->getItemState($arguments['item'])];
+                })]),
+            ]),
+        ];
+    }
+}
+
+// A form with no key, action or saveUsing() url is addressed by its position among the scope's keyless forms (`form=N` on the call url), as v5 addresses a schema by where it sits on its component.
+it('routes an item action of a form with no key by the form\'s position, telling two such forms apart', function (): void {
+    Page::route('iac-keyless', IacKeylessPage::class);
+
+    $json = (string) json_encode($this->get('/iac-keyless', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), JSON_UNESCAPED_SLASHES);
+
+    expect($json)->toContain('"action":"/iac-keyless/_oriel/call/send?item=1&form=0","postsState":true')
+        ->toContain('"action":"/iac-keyless/_oriel/call/send?item=1&form=1","postsState":true');
+
+    $body = static fn (array $state): array => [Page::REACTIVE_KEY => ['state' => $state, Page::REACTIVE_CALL_KEY => ['field' => 'members', 'item' => 0]]];
+
+    $this->post('/iac-keyless/'.Page::CALL_SEGMENT.'/send?item=1&form=1', $body(['members' => [['email' => 'b@example.com']]]))->assertRedirect();
+    $this->post('/iac-keyless/'.Page::CALL_SEGMENT.'/send?item=1&form=0', $body(['title' => 'Typed', 'members' => [['email' => 'a@example.com']]]))->assertRedirect();
+    $this->post('/iac-keyless/'.Page::CALL_SEGMENT.'/send?item=1&form=2', $body(['members' => [['email' => 'c@example.com']]]))->assertNotFound();
+    $this->post('/iac-keyless/'.Page::CALL_SEGMENT.'/send?item=1', $body(['members' => [['email' => 'c@example.com']]]))->assertNotFound();
+
+    expect(IacLog::$log)->toBe([
+        ['form' => 1, 'item' => ['email' => 'b@example.com']],
+        ['form' => 0, 'item' => ['email' => 'a@example.com'], 'title' => 'Typed'],
+    ]);
+});

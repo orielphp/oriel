@@ -187,6 +187,12 @@ abstract class Page implements HasMiddleware
     public const string CALL_ITEM = 'item';
 
     /**
+     * The query string member naming, by its position among the scope's forms with no key, action
+     * or saveUsing() url, the form an item action's call posts the state of.
+     */
+    public const string CALL_FORM = 'form';
+
+    /**
      * The query member naming, as a JSON list, the key of every row a call's path passes through
      * outside the nearest table: the rows whose modals draw a table holding the action.
      */
@@ -905,7 +911,7 @@ abstract class Page implements HasMiddleware
 
             // An item action is found by its form and field too, so its key is apart per field.
             if ($kind === self::CALL_ITEM) {
-                $kind = self::itemCallSpace($ancestors);
+                $kind = self::itemCallSpace($ancestors, $callable);
             }
 
             if (isset($seen[$kind][$key]) && $seen[$kind][$key] !== $action) {
@@ -920,7 +926,7 @@ abstract class Page implements HasMiddleware
             $kind = self::callKind($action, $ancestors);
             $marker = match (true) {
                 $kind === self::CALL_BULK => [self::CALL_BULK => '1'],
-                $kind === self::CALL_ITEM => [self::CALL_ITEM => '1'],
+                $kind === self::CALL_ITEM => [self::CALL_ITEM => '1', ...(($position = self::keylessFormPosition(self::callForm($ancestors), $callable)) === null ? [] : [self::CALL_FORM => (string) $position])],
                 $kind === self::CALL_TABLE && isset($seen['page'][$key]) => [self::CALL_TABLE => '1'],
                 default => [],
             };
@@ -1040,13 +1046,51 @@ abstract class Page implements HasMiddleware
      * An item action's key space: its form's and its field's (ADR-0172).
      *
      * @param  list<Component>  $ancestors
+     * @param  list<array{0: Action, 1: list<Component>}>  $callable
      */
-    private static function itemCallSpace(array $ancestors): string
+    private static function itemCallSpace(array $ancestors, array $callable): string
     {
-        $form = self::callForm($ancestors)?->reactiveScopeKey() ?? throw new LogicException('A repeater or builder item action running its action() closure posts its form\'s state, which names the form by its key, else its action, else its saveUsing() url, and this form has none. Give it a key().');
         $field = end($ancestors);
 
-        return self::CALL_ITEM.':'.$form.':'.($field instanceof Field ? (string) $field->stateName() : '');
+        return self::CALL_ITEM.':'.self::formAddress(self::callForm($ancestors), $callable).':'.($field instanceof Field ? (string) $field->stateName() : '');
+    }
+
+    /**
+     * How a call names its form: the key, action or saveUsing() url its state is posted under,
+     * else `#` and its position among the scope's forms that have none.
+     *
+     * @param  list<array{0: Action, 1: list<Component>}>  $callable
+     */
+    private static function formAddress(?Form $form, array $callable): string
+    {
+        return $form?->reactiveScopeKey() ?? '#'.self::keylessFormPosition($form, $callable);
+    }
+
+    /**
+     * The position of a form with no key, action or saveUsing() url among such forms holding a
+     * callable action in this scope, in walk order; null for a named form.
+     *
+     * @param  list<array{0: Action, 1: list<Component>}>  $callable
+     */
+    private static function keylessFormPosition(?Form $form, array $callable): ?int
+    {
+        if ($form === null || $form->reactiveScopeKey() !== null) {
+            return null;
+        }
+
+        $keyless = [];
+
+        foreach ($callable as [, $ancestors]) {
+            $candidate = self::callForm($ancestors);
+
+            if ($candidate !== null && $candidate->reactiveScopeKey() === null && ! in_array($candidate, $keyless, true)) {
+                $keyless[] = $candidate;
+            }
+        }
+
+        $position = array_search($form, $keyless, true);
+
+        return $position === false ? null : $position;
     }
 
     /**
@@ -1066,13 +1110,15 @@ abstract class Page implements HasMiddleware
      * form's name and its state), and for an item action the field and the item's position. Null
      * when the request carries none.
      *
-     * @return array{form: string, state: array<string, mixed>, field: ?string, item: ?int}|null
+     * @return array{form: ?string, state: array<string, mixed>, field: ?string, item: ?int}|null
      */
     private static function callPayload(Request $request): ?array
     {
         $payload = $request->input(self::REACTIVE_KEY);
+        $form = is_array($payload) ? ($payload[self::REACTIVE_FORM_KEY] ?? null) : null;
 
-        if (! is_array($payload) || ! is_string($payload[self::REACTIVE_FORM_KEY] ?? null) || ! is_array($payload['state'] ?? null)) {
+        // A form with no key posts its state unnamed, as the renderer names a form only by them.
+        if (! is_array($payload) || ($form !== null && ! is_string($form)) || ! is_array($payload['state'] ?? null)) {
             return null;
         }
 
@@ -1082,7 +1128,7 @@ abstract class Page implements HasMiddleware
         $item = is_array($call) && is_scalar($call['item'] ?? null) ? filter_var($call['item'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0], 'flags' => FILTER_NULL_ON_FAILURE]) : null;
 
         return [
-            'form' => $payload[self::REACTIVE_FORM_KEY],
+            'form' => $form,
             'state' => $state,
             'field' => is_array($call) && is_string($call['field'] ?? null) ? $call['field'] : null,
             'item' => is_int($item) ? $item : null,
@@ -1131,9 +1177,12 @@ abstract class Page implements HasMiddleware
             $request->query(self::CALL_TABLE) === '1' => in_array('page', $kinds, true) ? self::CALL_TABLE : null,
             default => in_array('page', $kinds, true) ? 'page' : self::CALL_TABLE,
         };
+        $position = $request->query(self::CALL_FORM);
+        // The form the posted state names, else the keyless form at the url's position.
+        $address = $payload['form'] ?? (is_string($position) && ctype_digit($position) ? '#'.$position : null);
         $index = $kind === self::CALL_ITEM
             // The item action of the field and form the posted state names.
-            ? array_find_key($callable, static fn (array $pair): bool => $pair[0]->callNamesItem() && $payload !== null && self::callForm($pair[1])?->reactiveScopeKey() === $payload['form'] && ($field = end($pair[1])) instanceof Field && $field->stateName() === $payload['field'])
+            ? array_find_key($callable, static fn (array $pair): bool => $pair[0]->callNamesItem() && $payload !== null && self::formAddress(self::callForm($pair[1]), $callable) === $address && ($field = end($pair[1])) instanceof Field && $field->stateName() === $payload['field'])
             : array_search($kind, $kinds, true);
         $found = $index === false || $index === null ? null : $callable[$index];
 
