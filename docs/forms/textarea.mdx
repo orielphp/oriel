@@ -69,6 +69,7 @@ The field is always full width. Set its width through the layout, for example `c
 
 - `rows(int|Closure $rows)` Visible lines, or the minimum with `autosize()`.
 - `autosize(bool|Closure $condition = true)` Grow with the content.
+- `autocomplete(bool|string|Closure|null $autocomplete = true)` The `autocomplete` attribute: `on`, `off` or a token.
 - `placeholder(string|Closure $placeholder)` Hint inside the empty field.
 - `default(string|int|float|Stringable|Closure $default)` Initial value; a number or a `Stringable` becomes a string.
 - `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.

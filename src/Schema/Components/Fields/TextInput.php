@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeAutocompleted;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
@@ -18,6 +19,7 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
  */
 final class TextInput extends TextField
 {
+    use CanBeAutocompleted;
     use HasAffixes;
     use HasExtraInputAttributes;
     use ResolvesChrome;

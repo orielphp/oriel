@@ -191,7 +191,7 @@ The form has no button: each change visits the page again with the filters in th
 
 ## Greeting the reader
 
-`AccountWidget` is v5's account widget: the signed in reader's initials, "Welcome", their name and a Sign out button that posts to the url you give, with the CSRF token. It reads `auth()->user()` and is left out for a guest, as v5's `canView()` is. Oriel owns no sign out route, so `logoutUrl()` is required.
+`AccountWidget` is v5's account widget: the signed in reader's avatar, "Welcome", their name and a Sign out button that posts to the url you give, with the CSRF token. It reads `auth()->user()` and is left out for a guest, as v5's `canView()` is. Oriel owns no sign out route, so `logoutUrl()` is required. The avatar is the url you give `avatarUrl()`, else the user's `avatar_url` attribute, as v5's `getUserAvatarUrl()` reads it; a path is made absolute with `url()`, and with neither the initials are drawn.
 
 `OrielInfoWidget::make()` is the counterpart of v5's `FilamentInfoWidget`: a section naming Oriel, the installed version and links to its documentation and source. Its `book-open` and `github` icons come from your icon registry.
 

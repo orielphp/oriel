@@ -5,10 +5,15 @@ declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
 use Oriel\Oriel\Pages\SimplePage;
 use Oriel\Oriel\Schema\Components\AccountWidget;
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\OrielInfoWidget;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Enums\Alignment;
+use Oriel\Oriel\Schema\Enums\Width;
 
 it('sends revealable on a password input with v5\'s show and hide names', function (): void {
     $node = TextInput::make('password')->password()->revealable()->toNode();
@@ -117,4 +122,95 @@ it('heads a simple page by its title by default and honours the config override 
     expect($body['component'])->toBe('AuthPage')
         ->and($body['props']['heading'])->toBe('Register')
         ->and($body['props']['subheading'])->toBe('or sign in');
+});
+
+it('sends v5\'s autocomplete() on a text input and a textarea: true is on, false is off, a token as given, null nothing', function (): void {
+    expect(TextInput::make('email')->autocomplete()->toNode()['props']['autocomplete'])->toBe('on')
+        ->and(TextInput::make('password')->password()->autocomplete('current-password')->toNode()['props']['autocomplete'])->toBe('current-password')
+        ->and(Textarea::make('notes')->autocomplete(false)->toNode()['props']['autocomplete'])->toBe('off')
+        ->and(TextInput::make('email')->autocomplete(fn (): string => 'username')->getAutocomplete())->toBe('username')
+        ->and(TextInput::make('email')->autocomplete(null)->toNode()['props'])->not->toHaveKey('autocomplete')
+        ->and(TextInput::make('email')->toNode()['props'])->not->toHaveKey('autocomplete');
+});
+
+it('sends v5\'s autofocus() on any field, as v5 declares it on Field, and nothing when off', function (): void {
+    expect(TextInput::make('email')->autofocus()->toNode()['props']['autofocus'])->toBeTrue()
+        ->and(Select::make('status')->options(['a' => 'A'])->autofocus()->isAutofocused())->toBeTrue()
+        ->and(Checkbox::make('remember')->autofocus(fn (): bool => true)->toNode()['props']['autofocus'])->toBeTrue()
+        ->and(TextInput::make('email')->autofocus(false)->toNode()['props'])->not->toHaveKey('autofocus')
+        ->and(TextInput::make('email')->toNode()['props'])->not->toHaveKey('autofocus');
+});
+
+it('sends a simple page\'s width, full width form actions and their alignment beside the envelope, as v5\'s simple layout reads them', function (): void {
+    $page = new class extends SimplePage
+    {
+        protected Width|string|null $maxWidth = Width::TwoExtraLarge;
+
+        protected function hasFullWidthFormActions(): bool
+        {
+            return true;
+        }
+
+        public function getFormActionsAlignment(): Alignment|string
+        {
+            return 'center';
+        }
+
+        protected function content(): array
+        {
+            return [];
+        }
+    };
+
+    $props = invokePage($page, inertiaRequest())['props'];
+
+    expect($props['maxWidth'])->toBe('2xl')
+        ->and($props['fullWidthFormActions'])->toBeTrue()
+        ->and($props['formActionsAlignment'])->toBe('center');
+});
+
+it('leaves a plain simple page\'s width, actions and alignment to v5\'s defaults, and reads maxContentWidth when no maxWidth is set', function (): void {
+    $props = invokePage(new SignInPiecesLoginPage, inertiaRequest())['props'];
+
+    expect($props)->not->toHaveKeys(['maxWidth', 'fullWidthFormActions', 'formActionsAlignment']);
+
+    $page = new class extends SimplePage
+    {
+        protected Width|string|null $maxContentWidth = 'md';
+
+        protected function content(): array
+        {
+            return [];
+        }
+    };
+
+    expect(invokePage($page, inertiaRequest())['props']['maxWidth'])->toBe('md');
+});
+
+it('refuses a simple page width outside the Width vocabulary', function (): void {
+    $page = new class extends SimplePage
+    {
+        protected Width|string|null $maxWidth = 'max-w-[40rem]';
+
+        protected function content(): array
+        {
+            return [];
+        }
+    };
+
+    expect(fn (): array => invokePage($page, inertiaRequest()))->toThrow(InvalidArgumentException::class, 'max-w-[40rem]');
+});
+
+it('sends the avatar url the application gives the account widget, resolved as v5\'s getUserAvatarUrl() does, else the user\'s avatar_url, else none', function (): void {
+    test()->actingAs(new GenericUser(['id' => 1, 'name' => 'Dan Harrin']));
+
+    expect(AccountWidget::make()->logoutUrl('/logout')->avatarUrl('/avatars/dan.png')->toNode()['props']['avatarUrl'])->toBe(url('/avatars/dan.png'))
+        ->and(AccountWidget::make()->logoutUrl('/logout')->avatarUrl('data:image/png;base64,AAAA')->toNode()['props']['avatarUrl'])->toBe('data:image/png;base64,AAAA')
+        ->and(AccountWidget::make()->logoutUrl('/logout')->avatarUrl('javascript:alert(1)')->toNode()['props']['avatarUrl'])->toStartWith('http')
+        ->and(AccountWidget::make()->logoutUrl('/logout')->toNode()['props'])->not->toHaveKey('avatarUrl');
+
+    test()->actingAs(new GenericUser(['id' => 2, 'name' => 'Ada', 'avatar_url' => 'https://example.com/ada.png']));
+
+    expect(AccountWidget::make()->logoutUrl('/logout')->toNode()['props']['avatarUrl'])->toBe('https://example.com/ada.png')
+        ->and(AccountWidget::make()->logoutUrl('/logout')->avatarUrl(fn (): ?string => null)->toNode()['props']['avatarUrl'])->toBe('https://example.com/ada.png');
 });

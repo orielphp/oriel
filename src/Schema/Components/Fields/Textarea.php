@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeAutocompleted;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 
 /**
@@ -13,6 +14,7 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
  */
 final class Textarea extends TextField
 {
+    use CanBeAutocompleted;
     use HasExtraInputAttributes;
 
     public function rows(int|Closure $rows): static

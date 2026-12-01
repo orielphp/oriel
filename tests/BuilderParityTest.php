@@ -1637,6 +1637,13 @@ function fixtureBuilders(): array
 
             return AccountWidget::make()->logoutUrl('/logout');
         },
+        // v5's autocomplete() and autofocus() (ADR-0171 amendment), and the account widget's avatar url.
+        'nodes/text-input-autocomplete.json' => fn (): Component => TextInput::make('password')->password()->autocomplete('current-password')->autofocus(),
+        'nodes/account-widget-avatar.json' => function (): Component {
+            test()->actingAs(new GenericUser(['id' => 1, 'name' => 'Dan Harrin']));
+
+            return AccountWidget::make()->logoutUrl('/logout')->avatarUrl('data:image/png;base64,iVBORw0KGgo=');
+        },
         // A select's own placeholder and v5's selectablePlaceholder(false) (ADR-0164).
         'nodes/select-placeholder.json' => fn (): Component => Select::make('status')->options(['draft' => 'Draft', 'live' => 'Live'])->placeholder('Pick a status')->selectablePlaceholder(false),
         // v5's column placeholder: on the column, the blank cell left blank (ADR-0164).

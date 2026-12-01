@@ -1,0 +1,10 @@
+{
+    "type": "text-input",
+    "props": {
+        "name": "password",
+        "label": "Password",
+        "inputType": "password",
+        "autocomplete": "current-password",
+        "autofocus": true
+    }
+}

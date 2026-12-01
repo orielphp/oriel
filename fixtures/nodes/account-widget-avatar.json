@@ -1,0 +1,12 @@
+{
+    "type": "account-widget",
+    "props": {
+        "logoutUrl": "/logout",
+        "name": "Dan Harrin",
+        "avatarUrl": "data:image/png;base64,iVBORw0KGgo=",
+        "translations": {
+            "welcome": "Welcome",
+            "logout": "Sign out"
+        }
+    }
+}

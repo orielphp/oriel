@@ -180,7 +180,7 @@ A page draws no navigation, menus, panels or breadcrumbs. Those belong to your l
 
 ## Drawing a page without the shell
 
-Extend `SimplePage` for a page drawn alone, as v5's login page is: centred in a card, your brand above it and the page's heading on top, with no sidebar. It renders its own Inertia component, `OrielSimplePage` (the `oriel.inertia.simple_page_component` config key), so your layout resolver can leave the shell out for it. Override `getHeading()` (the title by default), `getSubheading()` and `hasLogo()`.
+Extend `SimplePage` for a page drawn alone, as v5's login page is: centred in a card, your brand above it and the page's heading on top, with no sidebar. It renders its own Inertia component, `OrielSimplePage` (the `oriel.inertia.simple_page_component` config key), so your layout resolver can leave the shell out for it. Override `getHeading()` (the title by default), `getSubheading()` and `hasLogo()`. Set `$maxWidth` (or `$maxContentWidth`) to a `Width` case for the card's width, `Width::Large` by default as in v5. Override `hasFullWidthFormActions()` to span the page form's buttons across the card, as v5's login page does, and `getFormActionsAlignment()` to place them.
 
 ```php app/Pages/LoginPage.php
 use Oriel\Oriel\Pages\SimplePage;
@@ -192,6 +192,11 @@ class LoginPage extends SimplePage
 {
     protected static ?string $title = 'Login';
 
+    protected function hasFullWidthFormActions(): bool
+    {
+        return true;
+    }
+
     public function getHeading(): string
     {
         return 'Sign in';
@@ -201,8 +206,8 @@ class LoginPage extends SimplePage
     {
         return [
             Form::make()->action(route('login.store'))->schema([
-                TextInput::make('email')->email()->required(),
-                TextInput::make('password')->password()->revealable()->required(),
+                TextInput::make('email')->email()->required()->autocomplete()->autofocus(),
+                TextInput::make('password')->password()->revealable()->autocomplete('current-password')->required(),
                 Checkbox::make('remember')->label('Remember me'),
             ]),
         ];
@@ -210,7 +215,7 @@ class LoginPage extends SimplePage
 }
 ```
 
-The wrapper page forwards `heading`, `subheading` and `hasLogo` to `OrielSimplePage` beside the envelope, and passes your brand in its `brand` slot (or a `brand-name`).
+The wrapper page forwards `heading`, `subheading`, `hasLogo`, `maxWidth`, `fullWidthFormActions` and `formActionsAlignment` to `OrielSimplePage` beside the envelope, and passes your brand in its `brand` slot (or a `brand-name`).
 
 ```ts resources/js/app.ts
 createInertiaApp({

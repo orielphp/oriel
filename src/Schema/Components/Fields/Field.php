@@ -23,6 +23,7 @@ use TypeError;
  */
 abstract class Field extends Component
 {
+    use Concerns\CanBeAutofocused;
     use Concerns\CanBeValidated;
     use Concerns\HasErrorMessageContent;
     use Concerns\HasHint;

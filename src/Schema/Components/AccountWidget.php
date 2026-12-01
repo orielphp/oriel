@@ -35,6 +35,15 @@ final class AccountWidget extends Component
         return $this->prop('logoutUrl', $url);
     }
 
+    /**
+     * The reader's picture, else their `avatar_url` attribute, as v5's getUserAvatarUrl(); a path
+     * is made absolute and only a `data:image/` url passes as given. None draws the initials.
+     */
+    public function avatarUrl(string|Closure|null $url): static
+    {
+        return $this->prop('avatarUrl', $url);
+    }
+
     #[\Override]
     protected function type(): string
     {
@@ -58,6 +67,14 @@ final class AccountWidget extends Component
         // v5's getUserName() falls back to the `name` attribute.
         $name = data_get($user, 'name');
         $props['name'] = is_scalar($name) ? (string) $name : '';
+        $avatar = $props['avatarUrl'] ?? null;
+        $avatar = is_string($avatar) && $avatar !== '' ? $avatar : data_get($user, 'avatar_url');
+        unset($props['avatarUrl']);
+
+        if (is_string($avatar) && $avatar !== '') {
+            $props['avatarUrl'] = str_starts_with($avatar, 'data:image/') ? $avatar : url($avatar);
+        }
+
         $props['translations'] = [
             'welcome' => $this->chrome('widgets.account_welcome'),
             'logout' => $this->chrome('widgets.account_logout'),

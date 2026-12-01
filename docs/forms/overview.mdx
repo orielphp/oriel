@@ -318,6 +318,7 @@ The label, required marker, hint and label positions stay in the label column. H
 
 - `make(?string $name = null)` Create the field. The name is the submitted key. A name starting with `_oriel_`, the prefix of Oriel's own request keys, throws.
 - `name(string $name)` Change the submitted key.
+- `autofocus(bool|Closure $condition = true)` Focus the control as it is drawn. The text input, textarea, select, checkbox, toggle, radio, toggle buttons, color, date, date time and time pickers and tags input draw it, as v5's views do.
 - `nameUnder(string $prefix)` Nest the submitted key under a prefix.
 - `label(string|Closure $label)` Text above the field.
 - `hiddenLabel(bool|Closure $condition = true)` Hide the label visually, keep it as the accessible name.

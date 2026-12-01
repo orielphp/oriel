@@ -28,3 +28,23 @@ The simple page's own width setter (`$maxWidth`), its topbar with the user menu 
 ## Browser tests owed
 
 The reveal button inside the border in light and dark with its focus ring, the account widget's Sign out request with its XSRF header, a simple page centred at phone and desktop widths, and axe on each.
+
+## Amendment 2026-12-01: the pieces the sign in page worked around
+
+The playground's Sign in page reached `autocomplete` and `autofocus` through `extraInputAttributes()` and drew its button at its own width. Read at 5.9.0:
+
+- `forms/src/Components/Concerns/CanBeAutocompleted.php:12-40`: `autocomplete(bool|string|Closure|null $autocomplete = true)`, and `getAutocomplete()` maps true to `on`, false to `off`, a string to itself. TextInput (`TextInput.php:23`, drawn at `:359`) and Textarea (`Textarea.php:20`, `:89`) use it.
+- `forms/src/Components/Concerns/CanBeAutofocused.php:11-21`: `autofocus(bool|Closure $condition = true)` and `isAutofocused()`, used by `Field.php:33`, so every field takes it. The views that read it: TextInput, Textarea, Select, Checkbox, Toggle, Radio, ToggleButtons, ColorPicker, DateTimePicker (and so the date and time pickers), TagsInput and OneTimeCodeInput.
+- `filament/src/Pages/SimplePage.php:5-25` with `Concerns/HasMaxWidth.php`: `$maxWidth` and `getMaxWidth()`, then `getMaxContentWidth()` (`BasePage.php:93`), then the panel's simple page width, `Width::Large` by default (`layout/simple.blade.php:16`).
+- `Pages/Concerns/InteractsWithFormActions.php:53`: `hasFullWidthFormActions()` false; `Auth/Pages/Login.php:381-384` returns true and builds its footer `Actions::make(...)->alignment($this->getFormActionsAlignment())->fullWidth($this->hasFullWidthFormActions())` (`:430-436`); `BasePage.php:172` `getFormActionsAlignment()`, `Alignment::Start` by default.
+- `widgets/account-widget.blade.php` draws `x-filament-panels::avatar.user`, whose url is `FilamentManager::getUserAvatarUrl()` (`:575-588`): `HasAvatar::getFilamentAvatarUrl()` or the `avatar_url` attribute, a `data:image/` url as given and anything else through `url()`, else the default provider.
+
+Decision:
+
+1. `TextInput` and `Textarea` gain `autocomplete()` and `getAutocomplete()` (concern `CanBeAutocompleted`), wire prop `autocomplete` with v5's mapping, absent when null. Every `Field` gains `autofocus()` and `isAutofocused()` (concern `CanBeAutofocused`), wire prop `autofocus: true`. The renderer's field frame focuses the field's control as it mounts (its own id when focusable, else its first focusable part outside the label row, a roving group's chosen or first item), so a field autofocuses on an Inertia visit and inside a modal, where the HTML attribute would act once per document. The twelve adapters whose v5 view reads it hand it to the frame; the others accept and ignore it, as v5's do. Fixture `nodes/text-input-autocomplete.json`.
+2. `SimplePage` gains `$maxWidth`, `$maxContentWidth`, `getMaxWidth()`, `getMaxContentWidth()`, `hasFullWidthFormActions()` and `getFormActionsAlignment()`, sent beside the envelope as `maxWidth` (a `Width` value, refused otherwise; v5 also takes a class string), `fullWidthFormActions: true` and `formActionsAlignment` (absent at start). `OrielSimplePage` draws the card at that width (`max-w-lg` by default) and provides the other two to the page's forms, not a modal's, whose button row spans the card with each button sharing it and aligns as given. v5's schema `Form` has no such setters, so none are added to Oriel's: the page decides, as v5's Login does.
+3. `AccountWidget::avatarUrl(string|Closure|null)`, else the user's `avatar_url` attribute, resolved as `getUserAvatarUrl()`; prop `avatarUrl`, drawn as a decorative `img` in place of the initials, as the shell's user avatar is. Not built: the `HasAvatar` contract and avatar providers. Fixture `nodes/account-widget-avatar.json`.
+
+Not built: the static `formActionsAlignment()` and `alignFormActions*()` setters, `autocapitalize()`, and the simple page's signed in topbar.
+
+Browser tests owed: an autofocused field focused after an Inertia visit and inside a modal, the Sign in button spanning the card at phone and desktop widths, the avatar in light and dark, and axe on each.
