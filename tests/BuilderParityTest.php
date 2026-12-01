@@ -40,6 +40,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\AccountWidget;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Actions;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\BulkAction;
@@ -3926,7 +3927,7 @@ function viewRecordPage(): Envelope
         Stack::make()->gap(6)->schema([
             Flex::make([
                 Heading::make('View project')->level(1),
-                Flex::make([Action::make('Edit')->url('/projects/1/edit')])->grow(false),
+                Actions::make([Action::make('Edit')->url('/projects/1/edit')])->grow(false),
             ])->from('sm'),
             Infolist::make()
                 ->record(['name' => 'Wire protocol v2', 'status' => 'Active'])

@@ -122,21 +122,24 @@ it('refuses a badge closure that asks for a record no schema holds, as every set
         ->and(Text::make('x')->badge(fn (): bool => true)->toNode()['type'])->toBe('badge');
 });
 
-it('serializes an actions row as a flex node whose children do not grow', function (): void {
+it('serializes an actions row as a wrapping flex node whose children do not grow', function (): void {
     $node = Actions::make([Action::make('Save')->action('/save'), Action::make('Cancel')->url('/back')])->toNode();
 
+    // v5's `.fi-ac` is `flex flex-wrap` (actions/resources/css/actions.css:5).
     expect($node['type'])->toBe('flex')
-        ->and($node)->not->toHaveKey('props')
+        ->and($node['props'])->toBe(['wrap' => true])
         ->and(array_column(array_column($node['children'], 'props'), 'grow'))->toBe([false, false]);
 });
 
-it('is the flex row with grow(false) written on each child, and nothing else', function (): void {
+it('is the flex row with grow(false) written on each child and wrap, and nothing else', function (): void {
     $actions = [Action::make('Save')->action('/save'), Action::make('Cancel')->url('/back')];
 
-    expect(Actions::make($actions)->toNode())->toBe(Flex::make([
+    $flex = Flex::make([
         Action::make('Save')->action('/save')->grow(false),
         Action::make('Cancel')->url('/back')->grow(false),
-    ])->toNode());
+    ])->toNode();
+
+    expect(Actions::make($actions)->toNode())->toBe(['type' => $flex['type'], 'props' => ['wrap' => true], 'children' => $flex['children']]);
 });
 
 it('lets a plain flex row keep growing its children, as the positive control', function (): void {
@@ -148,7 +151,9 @@ it('lets a plain flex row keep growing its children, as the positive control', f
 it('shares the row between the children under fullWidth()', function (): void {
     $node = Actions::make([Action::make('Save')->action('/save'), Action::make('Cancel')->url('/back')])->fullWidth()->toNode();
 
+    // v5's `.fi-width-full` row is the one `.fi-ac` that does not wrap.
     expect($node['children'][0]['props'])->not->toHaveKey('grow')
+        ->and($node)->not->toHaveKey('props')
         ->and($node['children'][1]['props'])->not->toHaveKey('grow')
         ->and(Actions::make([Action::make('Save')->action('/save')])->fullWidth(false)->toNode()['children'][0]['props']['grow'])->toBeFalse();
 });
@@ -198,11 +203,11 @@ it('sets grow on a group of actions too', function (): void {
 it('aligns the row with the Flex vocabulary, omitting the start default', function (): void {
     $row = static fn (): Actions => Actions::make([Action::make('Save')->action('/save')]);
 
-    expect($row()->alignment('end')->toNode()['props'])->toBe(['align' => 'end'])
-        ->and($row()->alignment(Alignment::Center)->toNode()['props'])->toBe(['align' => 'center'])
-        ->and($row()->alignment('start')->toNode())->not->toHaveKey('props')
-        ->and($row()->verticalAlignment('center')->toNode()['props'])->toBe(['verticalAlignment' => 'center'])
-        ->and($row()->sticky()->toNode()['props'])->toBe(['sticky' => true])
+    expect($row()->alignment('end')->toNode()['props'])->toBe(['align' => 'end', 'wrap' => true])
+        ->and($row()->alignment(Alignment::Center)->toNode()['props'])->toBe(['align' => 'center', 'wrap' => true])
+        ->and($row()->alignment('start')->toNode()['props'])->toBe(['wrap' => true])
+        ->and($row()->verticalAlignment('center')->toNode()['props'])->toBe(['verticalAlignment' => 'center', 'wrap' => true])
+        ->and($row()->sticky()->toNode()['props'])->toBe(['sticky' => true, 'wrap' => true])
         ->and(fn (): Actions => $row()->alignment('justify'))->toThrow(InvalidArgumentException::class, 'cannot be "justify"');
 });
 

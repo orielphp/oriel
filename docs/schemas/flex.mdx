@@ -104,7 +104,7 @@ Children grow by default, so there is no free space left to distribute. `grow(fa
 
 ## Laying out a row of actions
 
-You may lay out a row of buttons using `Actions::make()`. It is a flex row whose children keep to the width they need instead of filling the row, so `alignment()` has room to place them. Like a flex row it needs at least one child, and it takes `from()`, `verticalAlignment()` and `sticky()` too.
+You may lay out a row of buttons using `Actions::make()`. It is a flex row whose children keep to the width they need instead of filling the row, so `alignment()` has room to place them, and the buttons wrap onto a further line where they do not fit, as on a phone. Like a flex row it needs at least one child, and it takes `from()`, `verticalAlignment()` and `sticky()` too.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -116,7 +116,7 @@ Actions::make([
 ])->alignment('end')
 ```
 
-You may let the actions share the row using `fullWidth()`, as the children of a flex row do. The row does not hide itself when every action inside it is hidden, so give it the same `visible()` condition.
+You may let the actions share the row using `fullWidth()`, as the children of a flex row do. A full width row does not wrap. The row does not hide itself when every action inside it is hidden, so give it the same `visible()` condition.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;

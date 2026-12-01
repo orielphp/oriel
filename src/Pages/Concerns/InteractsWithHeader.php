@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Actions;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
@@ -138,9 +139,8 @@ trait InteractsWithHeader
 
         $actions = self::visibleOnly($this->withPageRecord($actions));
 
-        // The actions stay one row below `sm`, and grow(false) keeps them at their own width
-        // beside the title from it.
-        return $actions === [] ? $title : Flex::make([$title, Flex::make($actions)->grow(false)])->from('sm');
+        // v5's `.fi-ac` row, which wraps; grow(false) keeps it at its own width beside the title from `sm`.
+        return $actions === [] ? $title : Flex::make([$title, Actions::make($actions)->grow(false)])->from('sm');
     }
 
     /**

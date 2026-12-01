@@ -10,8 +10,9 @@ use Oriel\Oriel\Schema\Component;
 
 /**
  * A Flex whose children take only the width they need, so alignment() has free space to
- * distribute. It serializes as the `flex` node with `grow: false` on each child, so no renderer
- * change is involved. sticky(), verticalAlignment() and from() are the Flex ones.
+ * distribute, and that wraps onto a further line where they do not fit, as v5's `.fi-ac` row does.
+ * It serializes as the `flex` node with `wrap: true` and `grow: false` on each child.
+ * sticky(), verticalAlignment() and from() are the Flex ones.
  *
  * A child's own grow(false) or closure is kept. A literal grow(true) is the Flex default and
  * leaves no trace on the child, so the row cannot tell it from an unset one.
@@ -56,6 +57,9 @@ final class Actions extends Flex
                 $child->grow(fn (): bool => (bool) $this->evaluate($this->fullWidth));
             }
         }
+
+        // v5's full width row is the one that does not wrap.
+        $this->propUnlessResolved('wrap', fn (): bool => ! $this->evaluate($this->fullWidth), false);
 
         return parent::resolveProps();
     }

@@ -310,8 +310,10 @@ function headerActionsGroup(array $header): array
 
     $actions = $header['children'][1];
 
+    // v5's header actions are its `.fi-ac` row, which wraps.
     expect($actions['type'])->toBe('flex')
-        ->and($actions['props'])->toBe(['grow' => false]);
+        ->and($actions['props'])->toBe(['grow' => false, 'wrap' => true])
+        ->and(array_column(array_column($actions['children'], 'props'), 'grow'))->toBe(array_fill(0, count($actions['children']), false));
 
     return $actions;
 }
@@ -323,7 +325,7 @@ it('draws the list page Create action beside the heading, not on the table toolb
 
     expect($header['children'][0])->toBe(['type' => 'heading', 'props' => ['content' => 'Header Test Items', 'level' => 1]])
         ->and($actions['children'])->toHaveCount(1)
-        ->and($actions['children'][0]['props'])->toBe(['label' => 'New header test item', 'url' => '/header-test-items/create'])
+        ->and($actions['children'][0]['props'])->toBe(['label' => 'New header test item', 'url' => '/header-test-items/create', 'grow' => false])
         ->and($table['type'])->toBe('table')
         ->and($table['props'])->not->toHaveKey('toolbarActions');
 });
@@ -355,7 +357,7 @@ it('draws the view page Edit action beside the heading', function () {
     $children = headerPageChildren("/header-test-items/{$item->id}");
 
     expect($children)->toHaveCount(2)
-        ->and(headerActionsGroup($children[0])['children'][0]['props'])->toBe(['label' => 'Edit', 'url' => "/header-test-items/{$item->id}/edit"])
+        ->and(headerActionsGroup($children[0])['children'][0]['props'])->toBe(['label' => 'Edit', 'url' => "/header-test-items/{$item->id}/edit", 'grow' => false])
         ->and($children[1]['type'])->toBe('infolist');
 });
 
@@ -376,7 +378,7 @@ it('draws an edit page header action the author declares', function () {
 
     [$header, $form] = headerPageChildren("/dressed-items/{$item->id}/edit");
 
-    expect(headerActionsGroup($header)['children'][0]['props'])->toBe(['label' => 'Preview', 'url' => '/preview'])
+    expect(headerActionsGroup($header)['children'][0]['props'])->toBe(['label' => 'Preview', 'url' => '/preview', 'grow' => false])
         ->and($form['type'])->toBe('form');
 });
 

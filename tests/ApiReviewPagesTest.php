@@ -36,11 +36,11 @@ it('draws footer actions as the actions row the composition recipe built by hand
         ->toNode();
 
     $recipe = Section::make('API access')
-        ->footer([Flex::make([Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger')->grow(false)])->alignment('end')])
+        ->footer([Actions::make([Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger')])->alignment('end')])
         ->toNode();
 
     expect($sugar)->toBe($recipe)
-        ->and($sugar['slots']['footer'][0]['props'])->toBe(['align' => 'end'])
+        ->and($sugar['slots']['footer'][0]['props'])->toBe(['align' => 'end', 'wrap' => true])
         ->and($sugar['slots']['footer'][0]['children'][0]['props']['grow'])->toBeFalse();
 });
 
@@ -49,7 +49,7 @@ it('reads the alignment at serialization, so it may come before the actions', fu
     $after = Section::make('A')->footerActions([Action::make('Save')])->footerActionsAlignment('center');
 
     expect($before->toNode())->toBe($after->toNode())
-        ->and($after->toNode()['slots']['footer'][0]['props'])->toBe(['align' => 'center']);
+        ->and($after->toNode()['slots']['footer'][0]['props'])->toBe(['align' => 'center', 'wrap' => true]);
 });
 
 it('folds v5 alignment names onto the flex vocabulary, omitting the start default', function (Alignment|string|Closure|null $alignment, ?array $props): void {
@@ -57,11 +57,11 @@ it('folds v5 alignment names onto the flex vocabulary, omitting the start defaul
 
     expect($row['props'] ?? null)->toBe($props);
 })->with([
-    'justify folds onto between, as in v5' => [Alignment::Justify, ['align' => 'between']],
-    'right folds onto end' => [Alignment::Right, ['align' => 'end']],
-    'a closure' => [fn (): string => 'between', ['align' => 'between']],
-    'start is omitted' => [Alignment::Start, null],
-    'null is the default' => [null, null],
+    'justify folds onto between, as in v5' => [Alignment::Justify, ['align' => 'between', 'wrap' => true]],
+    'right folds onto end' => [Alignment::Right, ['align' => 'end', 'wrap' => true]],
+    'a closure' => [fn (): string => 'between', ['align' => 'between', 'wrap' => true]],
+    'start is omitted' => [Alignment::Start, ['wrap' => true]],
+    'null is the default' => [null, ['wrap' => true]],
 ]);
 
 it('refuses an unknown literal alignment when it is declared', function (): void {
@@ -134,7 +134,7 @@ it('composes the header row the pages recipe built by hand, then the widgets, th
             Heading::make('Arp Dashboard')->level(1),
             Text::make('Everything your team is working on.')->color('gray')->size('lg'),
         ]),
-        Flex::make([Action::make('View projects')->url('/projects')])->grow(false),
+        Actions::make([Action::make('View projects')->url('/projects')])->grow(false),
     ])->from('sm');
 
     expect($children)->toHaveCount(3)

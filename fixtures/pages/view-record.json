@@ -22,14 +22,16 @@
                     {
                         "type": "flex",
                         "props": {
-                            "grow": false
+                            "grow": false,
+                            "wrap": true
                         },
                         "children": [
                             {
                                 "type": "action",
                                 "props": {
                                     "label": "Edit",
-                                    "url": "/projects/1/edit"
+                                    "url": "/projects/1/edit",
+                                    "grow": false
                                 }
                             }
                         ]
