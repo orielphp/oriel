@@ -1484,7 +1484,7 @@ abstract class Component
             return $node;
         }
 
-        $children = self::toNodes($this->componentChildren(), $ancestors, $cascaded);
+        $children = self::toNodes($this->children, $ancestors, $cascaded);
 
         if ($children !== []) {
             $node['children'] = $children;
