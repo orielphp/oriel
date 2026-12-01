@@ -811,6 +811,16 @@ function fixtureBuilders(): array
             ])
             ->placeholderScope(PlaceholderScope::Row)
             ->reactive('/projects/_oriel/reactive'),
+        // A table's row action sharing its key with a page action: its round trips name it apart, as v5 resolves a table's actions apart.
+        'nodes/action-reactive-key.json' => fn (): Component => Action::make('Rename')
+            ->key('rename')
+            ->action('/projects/{key}/rename')
+            ->schema([
+                TextInput::make('name')->default(fn (?Model $record): mixed => $record?->getAttribute('name')),
+            ])
+            ->placeholderScope(PlaceholderScope::Row)
+            ->reactive('/projects/_oriel/reactive')
+            ->reactiveName('table:rename'),
         // One fixture for the non-navigating save, carrying all three wire shapes because they
         // only mean something together: the form's `save` endpoint pair, a field trigger in both
         // forms (`savesOnChange` alone, and with `savesOnBlur`), and an action trigger

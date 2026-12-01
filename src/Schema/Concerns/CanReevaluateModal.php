@@ -65,6 +65,17 @@ trait CanReevaluateModal
     }
 
     /**
+     * The name its round trip names it by, sent where it is not the key: a table's action sharing
+     * its key with a page action.
+     *
+     * @internal
+     */
+    public function reactiveName(string $name): static
+    {
+        return $this->prop('reactiveKey', $name);
+    }
+
+    /**
      * The state a re-evaluation of this modal answers, set by the Page from the posted payload
      * only when it names this action.
      */

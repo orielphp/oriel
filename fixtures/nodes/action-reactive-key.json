@@ -1,0 +1,11 @@
+{
+    "type": "action",
+    "key": "rename",
+    "props": {
+        "label": "Rename",
+        "action": "/projects/{key}/rename",
+        "reactive": "/projects/_oriel/reactive",
+        "reactiveKey": "table:rename",
+        "record": "{key}"
+    }
+}

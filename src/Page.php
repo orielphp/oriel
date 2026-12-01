@@ -775,9 +775,16 @@ abstract class Page implements HasMiddleware
     private function keyedReactiveActions(array $content): array
     {
         $actions = [];
+        $found = $this->reactiveModalActions($content);
 
-        foreach ($this->reactiveModalActions($content) as [$action, $ancestors]) {
-            $key = $action->requireReactiveScopeKey();
+        foreach ($found as [$action]) {
+            $action->requireReactiveScopeKey();
+        }
+
+        $names = self::reactiveNames($found);
+
+        foreach ($found as $position => [$action, $ancestors]) {
+            $key = $names[$position];
 
             // A ViewAction's mount only fetches the row its read only modal draws.
             if ($action->hasMountUsing() && ! self::holdsAction($ancestors) && ! $action instanceof ViewAction) {
@@ -804,9 +811,39 @@ abstract class Page implements HasMiddleware
             }
 
             $actions[$key] = $action;
+
+            if ($key !== $action->reactiveScopeKey()) {
+                $action->reactiveName($key);
+            }
         }
 
         return $actions;
+    }
+
+    /**
+     * The name each re-evaluating action's round trip names it by: its key, or, for a table's action
+     * sharing its key with a page action, `table:{key}`, as v5 resolves a table's actions apart
+     * (actions/src/Concerns/InteractsWithActions.php:610-611).
+     *
+     * @param  list<array{0: Action, 1: list<Component>}>  $found
+     * @return list<string>
+     */
+    private static function reactiveNames(array $found): array
+    {
+        $inTable = static fn (array $ancestors): bool => array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Table);
+        $pageKeys = [];
+
+        foreach ($found as [$action, $ancestors]) {
+            if (! $inTable($ancestors)) {
+                $pageKeys[(string) $action->reactiveScopeKey()] = true;
+            }
+        }
+
+        return array_map(static function (array $pair) use ($inTable, $pageKeys): string {
+            $key = (string) $pair[0]->reactiveScopeKey();
+
+            return $inTable($pair[1]) && isset($pageKeys[$key]) ? self::CALL_TABLE.':'.$key : $key;
+        }, $found);
     }
 
     /**
@@ -1716,13 +1753,15 @@ abstract class Page implements HasMiddleware
         $this->prepareActionCalls($components, $region);
         $this->prepareOptionsRoute($components, $region);
 
-        $found = array_find($this->reactiveModalActions($components), static fn (array $pair): bool => $pair[0]->reactiveScopeKey() === $key);
+        $candidates = $this->reactiveModalActions($components);
+        $names = self::reactiveNames($candidates);
+        $position = array_find_key($names, static fn (string $name): bool => $name === $key);
 
-        if ($found === null) {
+        if ($position === null) {
             return null;
         }
 
-        [$action, $ancestors] = $found;
+        [$action, $ancestors] = $candidates[$position];
 
         // Records before any visibility read, as v5 orders it (lendPinnedRecords).
         self::lendPinnedRecords($ancestors);
