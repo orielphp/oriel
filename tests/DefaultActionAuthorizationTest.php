@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
@@ -46,12 +47,26 @@ function daaAction(string $key, string $class = Action::class): Action
     });
 }
 
+function daaSelect(string $name): Select
+{
+    return Select::make($name)->searchable()->getSearchResultsUsing(static function () use ($name): array {
+        DaaLog::$ran[] = $name;
+
+        return ['o' => 'Owner'];
+    });
+}
+
 class DaaPage extends Page
 {
     protected function content(): array
     {
         return [
-            Section::make('Head')->headerActions([daaAction('head'), daaAction('own')->authorize(true)]),
+            Section::make('Head')->headerActions([
+                daaAction('head'),
+                daaAction('own')->authorize(true),
+                daaAction('pick')->schema([daaSelect('picked')]),
+                daaAction('allowedpick')->schema([daaSelect('allowedpicked')]),
+            ]),
             Table::make('things')->query(DaaThing::query())
                 ->columns([TextColumn::make('name')->action(daaAction('cell'))])
                 ->recordActions([
@@ -73,7 +88,7 @@ class DaaPage extends Page
     {
         DaaLog::$asked[] = (string) $action->deriveKey();
 
-        return $action->deriveKey() === 'open' ? null : AuthResponse::deny('The page says no');
+        return in_array($action->deriveKey(), ['open', 'allowedpick'], true) ? null : AuthResponse::deny('The page says no');
     }
 }
 
@@ -132,4 +147,11 @@ it('hides every custom action the page\'s default refuses, and draws the one it 
         ->not->toContain('"key":"bulk"')
         ->toContain('"key":"own"')
         ->toContain('"key":"open"');
+});
+
+it('answers 404 for a select in the modal of an action the page\'s default refuses, running no search', function (): void {
+    $this->getJson('/daa/'.Page::OPTIONS_SEGMENT.'/allowedpicked?search=a')->assertOk()->assertExactJson([['value' => 'o', 'label' => 'Owner']]);
+    $this->getJson('/daa/'.Page::OPTIONS_SEGMENT.'/picked?search=a')->assertNotFound();
+
+    expect(DaaLog::$ran)->toBe(['allowedpicked']);
 });

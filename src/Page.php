@@ -1628,7 +1628,11 @@ abstract class Page implements HasMiddleware
         $action = $request->query('action');
         $row = $request->query('row');
 
-        foreach (self::optionSources($region === null ? $this->content() : $this->regionComponents($region)) as $source) {
+        $components = $region === null ? $this->content() : $this->regionComponents($region);
+        // A select in the modal of an action the page's default refuses answers nothing, as its call would not.
+        $this->prepareActionAuthorization($components);
+
+        foreach (self::optionSources($components) as $source) {
             $pairs = match (true) {
                 is_string($action) => $source instanceof Table ? $source->searchRowOptions($action, is_string($row) ? $row : null, $field, $search) : null,
                 $source instanceof Form => self::searchForm($source, $field, $search),
