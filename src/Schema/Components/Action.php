@@ -957,6 +957,16 @@ class Action extends Component
     }
 
     /**
+     * Whether a visible() or hidden() condition reads the record, authorization left out.
+     *
+     * @internal
+     */
+    public function visibilityConditionsReadRecord(): bool
+    {
+        return parent::visibilityReadsRecord();
+    }
+
+    /**
      * A row action's label, icon, tooltip, color or disabled closure reading `$record` is left
      * off the node and resolved for each row onto the row's `_actionProps` (ADR-0160).
      */

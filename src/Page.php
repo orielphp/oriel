@@ -1159,6 +1159,8 @@ abstract class Page implements HasMiddleware
             abort_unless($formState !== null && ($field instanceof Repeater || $field instanceof Builder) && ! $field->isDisabled(), 404);
 
             $action = $field->itemActionCalled($key, $payload['item'] ?? -1) ?? abort(404);
+            // Its authorization reads the item, as v5 mounts the item's action with it.
+            $action->mergeArguments(['item' => (string) $payload['item']]);
         }
 
         // What a form draws is asked by formAnswers(), without the state its conditions may read.

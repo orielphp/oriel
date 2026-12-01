@@ -127,7 +127,8 @@ it('hides every custom action the page\'s default refuses, and draws the one it 
 
     expect($json)->not->toContain('"key":"head"')
         ->not->toContain('"key":"formact"')
-        ->not->toContain('"key":"item"')
+        // An item action is refused on each item, as v5 asks each item's action.
+        ->toContain('"itemActions":{"item":{"hidden":true}}')
         ->not->toContain('"key":"bulk"')
         ->toContain('"key":"own"')
         ->toContain('"key":"open"');

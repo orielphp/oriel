@@ -62,8 +62,8 @@ trait HasExtraItemActions
 
         foreach ($this->itemActionsDeclared() as $action) {
             if ($this->askedPerItem($action)) {
-                // Each item answers its visibility; the shared node is always drawn.
-                $node = (clone $action)->visible()->hidden(false);
+                // Each item answers its visibility and authorization; the shared node is always drawn.
+                $node = (clone $action)->visible()->hidden(false)->authorize(true);
 
                 if ($node->propValue('url') instanceof Closure) {
                     $node->forgetProp('url');
@@ -100,7 +100,8 @@ trait HasExtraItemActions
 
             $named = $this->itemArguments($index);
 
-            if (! $action->isVisibleWith($named)) {
+            // Its authorization reads the item too, as v5 mounts each item's action with it.
+            if (! (clone $action)->mergeArguments(['item' => $index])->isVisibleWith($named)) {
                 $overrides[$key] = ['hidden' => true];
 
                 continue;
@@ -229,7 +230,7 @@ trait HasExtraItemActions
      */
     private function askedPerItem(Action $action): bool
     {
-        if ($action->propValue('url') instanceof Closure) {
+        if ($action->propValue('url') instanceof Closure || $action->asksAuthorization()) {
             return true;
         }
 
@@ -266,6 +267,11 @@ trait HasExtraItemActions
         if (($context = $this->reactiveContext()) !== null) {
             foreach ($this->cachedExtraItemActions as $action) {
                 $action->applyReactiveContext($context);
+
+                // v5's getRecord() falls back to its schema component's (actions/src/Concerns/InteractsWithRecord.php:129-131).
+                if ($action->getRecord() === null && $context->record !== null) {
+                    $action->record($context->record);
+                }
             }
         }
 
@@ -282,7 +288,7 @@ trait HasExtraItemActions
             $action->hasProp('action') && in_array($action->propValue('method') ?? 'post', ['get', 'delete'], true) => 'uses a verb the browser\'s non-navigating write does not send, since it posts as post, put or patch',
             $action->opensFormModal() || $action->componentChildren() !== [] || $action->slotComponents() !== [] => 'opens a modal of its own, which would sit outside the form its handler writes back to',
             $action->carriesKeyBindings() => 'carries keyBindings(), which every item would bind to the one shared key',
-            $action->visibilityReadsRecord() => 'reads $record in its visibility, and an item has none',
+            $action->visibilityConditionsReadRecord() => 'reads $record in its visibility, and an item has none',
             default => null,
         };
 
