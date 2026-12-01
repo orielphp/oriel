@@ -35,6 +35,8 @@ Action::make('View the docs')
 
 `openUrlInNewTab()` opens the link in a new browser tab instead of navigating the current one.
 
+A url whose scheme is `javascript:`, `data:` or `vbscript:` is never followed: the button draws as it would with no url, so a link a reader typed and your application passes to `url()` cannot run script.
+
 ```php
 use Oriel\Oriel\Schema\Components\Action;
 
