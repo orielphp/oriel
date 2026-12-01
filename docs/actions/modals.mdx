@@ -325,7 +325,7 @@ Action::make('Open a modal with no submit and no close button')
   <img className="hidden dark:block" src="/images/actions/modals/no-controls-dark.png" alt="Modal showing only a heading and a paragraph, with no submit button and no close button" />
 </Frame>
 
-`modalCancelAction(false)` removes the Cancel button from a form modal or a confirmation, and `modalAutofocus(false)` stops a form modal moving focus to its first field when it opens.
+`modalCancelAction(false)` removes the Cancel button from a form modal or a confirmation, and `modalAutofocus(false)` stops a form modal moving focus to its first field when it opens. A field that asks for `autofocus()` takes that focus in place of the first field, as Filament's modal does.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
