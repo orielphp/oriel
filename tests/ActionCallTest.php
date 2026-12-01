@@ -924,6 +924,12 @@ it('asks a bulk preset\'s ability once per request, and again for the next reque
     // The second reader is asked anew and refused, so the preset the first reader saw is gone.
     expect(AclProjectPolicy::$bulkAsked)->toBe(['deleteAny:7', 'deleteAny:8'])
         ->and(aclFind($envelope, 'sweep'))->toBeNull();
+
+    // And the first reader, back again, gets their own answer.
+    AclProjectPolicy::$deleteAny = true;
+    $envelope = $this->actingAs($first)->get('/acl-projects', ACL_INERTIA)->assertOk()->json('props.envelope');
+    expect(AclProjectPolicy::$bulkAsked)->toBe(['deleteAny:7', 'deleteAny:8', 'deleteAny:7'])
+        ->and(aclFind($envelope, 'sweep'))->not->toBeNull();
 });
 
 it('hides a record page\'s preset header action the policy refuses for the page\'s record', function (): void {
