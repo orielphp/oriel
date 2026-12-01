@@ -33,6 +33,8 @@ class IacThing extends Model
 
     protected $guarded = [];
 
+    protected $casts = ['meta' => 'array'];
+
     public $timestamps = false;
 }
 
@@ -66,13 +68,14 @@ class IacPage extends Page
             Form::make('/iac/save')->record(IacThing::query()->find(1))->schema([
                 TextInput::make('title'),
                 TextInput::make('locked')->disabled(),
+                TextInput::make('meta.owner')->disabled(),
                 TextInput::make('internal')->hidden()->default('seed'),
                 Section::make('Team')
                     ->headerActions([
                         Action::make('Echo')->key('echo')
                             ->visible(static fn (Get $get): bool => $get('title') !== 'secret')
                             ->action(static function (Get $get, ?Model $record): void {
-                                IacLog::$log[] = ['key' => 'echo', 'title' => $get('title'), 'locked' => $get('locked'), 'internal' => $get('internal'), 'record' => $record?->getKey()];
+                                IacLog::$log[] = ['key' => 'echo', 'title' => $get('title'), 'locked' => $get('locked'), 'owner' => $get('meta.owner'), 'internal' => $get('internal'), 'record' => $record?->getKey()];
                             }),
                         Action::make('Shut')->key('shut')
                             ->disabled(static fn (Get $get): bool => $get('title') === 'closed')
@@ -139,9 +142,10 @@ beforeEach(function (): void {
         $table->id();
         $table->string('title');
         $table->string('locked')->nullable();
+        $table->json('meta')->nullable();
     });
 
-    IacThing::insert([['id' => 1, 'title' => 'Apollo', 'locked' => 'kept']]);
+    IacThing::insert([['id' => 1, 'title' => 'Apollo', 'locked' => 'kept', 'meta' => json_encode(['owner' => 'Grace'])]]);
 
     Page::route('iac', IacPage::class);
 });
@@ -185,6 +189,15 @@ it('keeps a field the reader may not write out of what the closure reads: disabl
     expect(IacLog::$log[0]['locked'])->toBe('kept')
         ->and(IacLog::$log[0]['itemState'])->toBe(['email' => 'ada@example.com'])
         ->and(IacLog::$log[0]['state'][0])->toBe(['email' => 'ada@example.com']);
+});
+
+it('cuts a field the reader may not write when its path is posted both flat and nested', function (): void {
+    $state = iacState();
+    $state['members.0.role'] = 'flat';
+
+    iacCall('send', $state)->assertRedirect();
+
+    expect(IacLog::$log[0]['state'][0])->toBe(['email' => 'ada@example.com']);
 });
 
 it('stops on an invalid item with the item\'s own error path, as v5\'s getItemState() validates', function (): void {
@@ -250,11 +263,11 @@ it('runs the per item action for an item it is drawn on', function (): void {
 });
 
 it('evaluates a page form action\'s closure, visibility and disabled state with the posted state, through the same cut', function (): void {
-    iacCall('echo', iacState(), null, query: '')->assertRedirect();
+    iacCall('echo', iacState(['meta.owner' => 'forged']), null, query: '')->assertRedirect();
     iacCall('echo', iacState(['title' => 'secret']), null, query: '')->assertNotFound();
     iacCall('shut', iacState(['title' => 'closed']), null, query: '')->assertNotFound();
 
-    expect(IacLog::$log)->toBe([['key' => 'echo', 'title' => 'Launch', 'locked' => 'kept', 'internal' => 'seed', 'record' => 1]]);
+    expect(IacLog::$log)->toBe([['key' => 'echo', 'title' => 'Launch', 'locked' => 'kept', 'owner' => 'Grace', 'internal' => 'seed', 'record' => 1]]);
 });
 
 it('refuses a call without a CSRF token once the middleware really runs, and runs it with the token', function (): void {

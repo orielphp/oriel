@@ -118,6 +118,8 @@ trait CanBeValidated
         $this->prepareValidationState($request);
 
         foreach ($this->unwritablePaths([...$this->componentChildren(), ...$this->slotComponents()], false, $request->all()) as $path) {
+            // Arr::forget() stops at a flat key, which would leave a nested copy posted beside it.
+            unset($state[$path]);
             Arr::forget($state, $path);
         }
 
@@ -139,8 +141,14 @@ trait CanBeValidated
     {
         $seed = $this->seedState();
         $state = FormState::make($this->withoutUnwritablePaths(Request::create('/', 'POST', $posted), $posted));
-        // The record's value where it has one, as prepareValidationState() trusts it.
-        $state->fillAbsent(array_replace($seed, array_intersect_key($this->record?->attributesToArray() ?? [], $seed)));
+        $attributes = $this->record?->attributesToArray() ?? [];
+
+        // The record's value where it has one, dotted names included, as prepareValidationState() trusts it.
+        foreach ($seed as $path => $default) {
+            $seed[$path] = data_get($attributes, $path) ?? $default;
+        }
+
+        $state->fillAbsent($seed);
 
         $this->pushState($state);
 
