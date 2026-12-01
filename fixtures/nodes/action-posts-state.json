@@ -1,0 +1,9 @@
+{
+    "type": "action",
+    "key": "send-email",
+    "props": {
+        "label": "Send email",
+        "action": "/teams/_oriel/call/send-email?item=1",
+        "postsState": true
+    }
+}

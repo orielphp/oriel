@@ -812,6 +812,20 @@ abstract class Component
         return self::asksForParent($closure);
     }
 
+    /** Whether a closure asks for `$set`, by name or type, or for the parents a nested modal's pass hands it. */
+    protected static function asksForSet(Closure $closure): bool
+    {
+        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
+            $type = $parameter->getType();
+
+            if ($parameter->getName() === 'set' || ($type instanceof ReflectionNamedType && $type->getName() === Set::class)) {
+                return true;
+            }
+        }
+
+        return self::asksForParent($closure);
+    }
+
     /** Whether anything this component holds asks for `$parentAction` or `$mountedActions`. */
     public function readsParentAction(): bool
     {

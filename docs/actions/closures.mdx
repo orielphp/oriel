@@ -31,6 +31,24 @@ Parameters are resolved by name and by type, as Filament v5 resolves them:
 - `$action`: the action itself, for `halt()`, `cancel()`, `success()` and `failure()`;
 - `$page`: the page the action is drawn on. Oriel has no Livewire component, so `$livewire` is not offered.
 
+## The form's state
+
+An action drawn in a page form posts the form's state with its click, as the form's live round trip posts it, so its closure can ask for `$get`, and its `visible()`, `hidden()` and `disabled()` closures reading `$get` are asked with that state, as in Filament v5. A field's own action (an affix or a hint) also receives `$component`, the field, and `$state`, its value.
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+
+Action::make('Notify owner')
+    ->visible(fn (Get $get): bool => filled($get('owner_email')))
+    ->action(function (Get $get, Model $record): void {
+        $record->owner?->notify(new ProjectReviewRequested($record, $get('note')));
+    })
+```
+
+The state is the reader's own unsaved input, as Livewire's is in Filament: treat it as input, and authorize what the closure does with the page's record. A field the reader may not write (hidden, under a hidden container, disabled, or `dehydrated(false)`) never reaches the closure from the request: `$get` reads the record's value for it, else its default. A condition reading `$get` is answered from the reader's input in both frameworks, so it is no authorization. A call that posts no state is asked as before, without it.
+
 ## What runs first
 
 Before the closure, in Filament v5's order:
@@ -106,7 +124,7 @@ On a table fed by `records()`, `$records` holds the selected rows, as in Filamen
 
 ## Limits
 
-- A repeater item's action is not routed, and drawing one throws, naming why. Every action of a table drawn inside a row's modal is routed, at any depth: its call carries the key of every row on the way to it, and each row is found through its own table's query and its opener asked visible, enabled and authorized for it, so a call naming no such row, or one the opener is hidden for, answers 404. A column's cell action is routed as a row action is. A page form's component actions (a section's header and footer actions, an `Actions` component, a field's affix or hint action) are routed and receive the form's record; the components around one are asked their visibility without the form's state, so a condition reading `$get` does not hide it from the route. An `action()` closure asking for `$get` or `$set` writes the form's state instead (see [Sections](/schemas/section)).
+- A repeater's or builder's item action is routed when its field sits in a page form (see [Item actions with a closure](/forms/repeater#running-a-closure-from-an-item)); one inside another item or in a modal is not, and drawing it throws, naming why. Every action of a table drawn inside a row's modal is routed, at any depth: its call carries the key of every row on the way to it, and each row is found through its own table's query and its opener asked visible, enabled and authorized for it, so a call naming no such row, or one the opener is hidden for, answers 404. A column's cell action is routed as a row action is. A page form's component actions (a section's header and footer actions, an `Actions` component, a field's affix or hint action) are routed and receive the form's record (see the form's state below). An `action()` closure asking for `$set` writes the form's state instead (see [Sections](/schemas/section)).
 - Every closure passed to `action()` is the code to run, whatever it returns, as in Filament v5. To post to a url resolved per row, write `url(fn ($record) => ...)->postToUrl()` (see [Posting to a url](/actions/overview#posting-to-a-url)).
 - Two closure actions of one kind in one scope (the page's content or one region) need distinct keys. A table's bulk actions are their own kind, as in Filament v5, so a row action and a bulk action may share a key (`approve` and a bulk `approve`); the bulk action's url carries `?bulk=1`. A page's own action and a table's action may share a key too; the table action's url then carries `?table=1`. An action without a `key()` takes one from its label.
 - The route is a POST under the page's url, so it passes through the page's middleware, CSRF protection included.

@@ -345,8 +345,9 @@ class Action extends Component
 
     /**
      * Posts to this url; with schema(), the modal form submits here. A closure is v5's handler,
-     * which the page runs on its call route (ADR-0170), unless it asks for `$get` or `$set` (it
-     * writes form state, ADR-0159). A url to post to is url()->postToUrl(). The later call
+     * which the page runs on its call route (ADR-0170) with the form's posted state (ADR-0172),
+     * unless it asks for `$set` (it writes form state, ADR-0159). A url to post to is
+     * url()->postToUrl(). The later call
      * replaces the earlier, as v5's one handler does. Mutually exclusive with url().
      */
     public function action(string|Closure $url): static
@@ -360,7 +361,7 @@ class Action extends Component
 
         // v5's action() closure that writes the form around it: run on the click's reactive pass,
         // never asked for a url.
-        if ($url instanceof Closure && self::readsState($url)) {
+        if ($url instanceof Closure && self::asksForSet($url)) {
             $this->writesState = $url;
 
             return $this;
@@ -412,13 +413,15 @@ class Action extends Component
      *
      * @internal
      */
-    public function routeCallTo(string $url): static
+    public function routeCallTo(string $url, bool $postsState = false): static
     {
         // The call route is a POST; a preset's DELETE or PUT names its own route's verb.
         $this->forgetProp('method');
         $this->routedCall = $url;
+        $this->prop('action', $url);
 
-        return $this->prop('action', $url);
+        // An action of a page form posts the form's state with its call (ADR-0172).
+        return $postsState ? $this->prop('postsState', true) : $this;
     }
 
     /**
@@ -432,14 +435,13 @@ class Action extends Component
     }
 
     /**
-     * Whether the page can route this action's call: not a repeater item's action, which the form
-     * answers.
+     * Whether a call names an item of the repeater or builder drawing this action (ADR-0172).
      *
      * @internal
      */
-    public function callIsRoutable(): bool
+    public function callNamesItem(): bool
     {
-        return $this->placeholderScope !== PlaceholderScope::Item;
+        return $this->placeholderScope === PlaceholderScope::Item;
     }
 
     /** @internal */
@@ -827,7 +829,8 @@ class Action extends Component
     {
         $disabled = $this->propValue('disabled');
 
-        return (! ($disabled instanceof Closure && self::readsState($disabled)) && ! $this->leftForRowChrome($disabled) && (bool) $this->evaluate($disabled))
+        // A condition reading `$get` counts once the form's state is known (the call route's posted state, ADR-0172).
+        return (! ($disabled instanceof Closure && self::readsState($disabled) && $this->reactiveContext()?->state->isAvailable() !== true) && ! $this->leftForRowChrome($disabled) && (bool) $this->evaluate($disabled))
             || (! $this->authorizationLeftForRow() && $this->isDisabledByAuthorization());
     }
 
@@ -2107,7 +2110,7 @@ class Action extends Component
     protected function resolveProps(): array
     {
         if ($this->callback !== null && ! $this->callbackIsDefault && ! $this->hasProp('action')) {
-            throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, and nothing routed it there. Oriel routes it on a page registered with Page::route() or a resource\'s routes(), drawn in the page\'s content or a declared region, outside a repeater item. Draw it there, or post to a route of your own with action(\'/url\').', $this->reactiveScopeLabel()));
+            throw new LogicException(sprintf('The action "%s" runs its action() closure on the page\'s call route, and nothing routed it there. Oriel routes it on a page registered with Page::route() or a resource\'s routes(), drawn in the page\'s content or a declared region, an item action only on a repeater or builder of a page form that is not itself inside an item or a modal. Draw it there, or post to a route of your own with action(\'/url\').', $this->reactiveScopeLabel()));
         }
 
         $props = parent::resolveProps();

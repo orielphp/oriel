@@ -44,7 +44,10 @@ use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Form;
@@ -176,6 +179,12 @@ abstract class Page implements HasMiddleware
      * shares its key: v5 resolves a page's own actions apart from its table's.
      */
     public const string CALL_TABLE = 'table';
+
+    /**
+     * The query string member marking a called action as a repeater's or builder's item action,
+     * whose call posts its form's state naming the field and the item (ADR-0172).
+     */
+    public const string CALL_ITEM = 'item';
 
     /**
      * The query member naming, as a JSON list, the key of every row a call's path passes through
@@ -892,6 +901,11 @@ abstract class Page implements HasMiddleware
             $key = $action->requireCallKey();
             $kind = self::callKind($action, $ancestors);
 
+            // An item action is found by its form and field too, so its key is apart per field.
+            if ($kind === self::CALL_ITEM) {
+                $kind = self::itemCallSpace($ancestors);
+            }
+
             if (isset($seen[$kind][$key]) && $seen[$kind][$key] !== $action) {
                 throw new LogicException(sprintf('Two %s running an action() closure share the key "%s" in one scope (the page\'s content or one region). The call route finds the action by key, so give one another key().', $kind === self::CALL_BULK ? 'bulk actions' : ($kind === self::CALL_TABLE ? 'table actions' : 'actions'), $key));
             }
@@ -904,6 +918,7 @@ abstract class Page implements HasMiddleware
             $kind = self::callKind($action, $ancestors);
             $marker = match (true) {
                 $kind === self::CALL_BULK => [self::CALL_BULK => '1'],
+                $kind === self::CALL_ITEM => [self::CALL_ITEM => '1'],
                 $kind === self::CALL_TABLE && isset($seen['page'][$key]) => [self::CALL_TABLE => '1'],
                 default => [],
             };
@@ -912,7 +927,7 @@ abstract class Page implements HasMiddleware
             $outer = self::outerRowPath($ancestors) === [] ? '' : self::CALL_OUTER.'='.self::OUTER_PLACEHOLDER;
             $actionQuery = implode('&', array_filter([$actionQuery, $outer], static fn (string $part): bool => $part !== ''));
 
-            $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').($actionQuery === '' ? '' : '?'.$actionQuery));
+            $action->routeCallTo($base.rawurlencode($key).($action->callNamesRecord() ? '/'.PlaceholderScope::KEY_PLACEHOLDER : '').($actionQuery === '' ? '' : '?'.$actionQuery), self::callForm($ancestors) !== null);
         }
     }
 
@@ -971,7 +986,7 @@ abstract class Page implements HasMiddleware
         $found = [];
 
         foreach ($components as $component) {
-            if ($component instanceof Action && $component->hasCallback() && $component->callIsRoutable()) {
+            if ($component instanceof Action && $component->hasCallback()) {
                 $found[] = [$component, $ancestors];
             }
 
@@ -986,6 +1001,11 @@ abstract class Page implements HasMiddleware
                 $component instanceof Form => $component->callSearchChildren(),
                 default => $component->actionSearchChildren(),
             };
+
+            // A page form's repeater or builder, not one a modal draws: its item actions (ADR-0172).
+            if (($component instanceof Repeater || $component instanceof Builder) && self::callForm($ancestors) !== null && ! array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Action)) {
+                $children = [...$children, ...$component->callableItemActions()];
+            }
 
             foreach (self::callableActions($children, [...$ancestors, $component]) as $path) {
                 $found[] = $path;
@@ -1005,9 +1025,63 @@ abstract class Page implements HasMiddleware
     {
         return match (true) {
             $action instanceof BulkAction => self::CALL_BULK,
+            $action->callNamesItem() => self::CALL_ITEM,
             array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Table) => self::CALL_TABLE,
             default => 'page',
         };
+    }
+
+    /**
+     * An item action's key space: its form's and its field's (ADR-0172).
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private static function itemCallSpace(array $ancestors): string
+    {
+        $form = self::callForm($ancestors)?->reactiveScopeKey() ?? throw new LogicException('A repeater or builder item action running its action() closure posts its form\'s state, which names the form by its key, else its action, else its saveUsing() url, and this form has none. Give it a key().');
+        $field = end($ancestors);
+
+        return self::CALL_ITEM.':'.$form.':'.($field instanceof Field ? (string) $field->stateName() : '');
+    }
+
+    /**
+     * The page form a call's path passes through, or null.
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private static function callForm(array $ancestors): ?Form
+    {
+        $form = array_find($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form);
+
+        return $form instanceof Form ? $form : null;
+    }
+
+    /**
+     * The form state a call posts, as the reactive round trip posts it (`_oriel_reactive` with the
+     * form's name and its state), and for an item action the field and the item's position. Null
+     * when the request carries none.
+     *
+     * @return array{form: string, state: array<string, mixed>, field: ?string, item: ?int}|null
+     */
+    private static function callPayload(Request $request): ?array
+    {
+        $payload = $request->input(self::REACTIVE_KEY);
+
+        if (! is_array($payload) || ! is_string($payload[self::REACTIVE_FORM_KEY] ?? null) || ! is_array($payload['state'] ?? null)) {
+            return null;
+        }
+
+        $call = $payload[self::REACTIVE_CALL_KEY] ?? null;
+        /** @var array<string, mixed> $state */
+        $state = $payload['state'];
+        $item = is_array($call) && is_scalar($call['item'] ?? null) ? filter_var($call['item'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0], 'flags' => FILTER_NULL_ON_FAILURE]) : null;
+
+        return [
+            'form' => $payload[self::REACTIVE_FORM_KEY],
+            'state' => $state,
+            'field' => is_array($call) && is_string($call['field'] ?? null) ? $call['field'] : null,
+            'item' => is_int($item) ? $item : null,
+        ];
     }
 
     /**
@@ -1044,25 +1118,43 @@ abstract class Page implements HasMiddleware
         $callable = array_values(array_filter(self::callableActions($components), static fn (array $pair): bool => $pair[0]->requireCallKey() === $key));
         $kinds = array_map(static fn (array $pair): string => self::callKind($pair[0], $pair[1]), $callable);
         $bulk = $request->query(self::CALL_BULK) === '1';
+        $payload = self::callPayload($request);
         // Unmarked, a page action first, else a table's: the table's url is marked only where a page action shares its key.
         $kind = match (true) {
             $bulk => self::CALL_BULK,
+            $request->query(self::CALL_ITEM) === '1' => self::CALL_ITEM,
             $request->query(self::CALL_TABLE) === '1' => in_array('page', $kinds, true) ? self::CALL_TABLE : null,
             default => in_array('page', $kinds, true) ? 'page' : self::CALL_TABLE,
         };
-        $index = array_search($kind, $kinds, true);
-        $found = $index === false ? null : $callable[$index];
+        $index = $kind === self::CALL_ITEM
+            // The item action of the field and form the posted state names.
+            ? array_find_key($callable, static fn (array $pair): bool => $pair[0]->callNamesItem() && $payload !== null && self::callForm($pair[1])?->reactiveScopeKey() === $payload['form'] && ($field = end($pair[1])) instanceof Field && $field->stateName() === $payload['field'])
+            : array_search($kind, $kinds, true);
+        $found = $index === false || $index === null ? null : $callable[$index];
 
         abort_if($found === null, 404);
 
         [$action, $ancestors] = $found;
+        $form = self::callForm($ancestors);
+        // The reader's own input, cut as the save cuts it, when the call posts the state of the form it sits in.
+        $formState = $form !== null && $payload !== null && $payload['form'] === $form->reactiveScopeKey() ? $form->callState($payload['state']) : null;
 
         // Authorization answers apart, with 403 or its notification, once the record is held.
         $action->askAuthorizationApart();
 
         $inForm = array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form);
 
-        abort_unless(self::formAnswers($action, $ancestors), 404);
+        abort_unless(self::formAnswers($action, $ancestors, $formState !== null), 404);
+
+        $field = null;
+
+        if ($action->callNamesItem()) {
+            $field = end($ancestors);
+
+            abort_unless($formState !== null && ($field instanceof Repeater || $field instanceof Builder) && ! $field->isDisabled(), 404);
+
+            $action = $field->itemActionCalled($key, $payload['item'] ?? -1) ?? abort(404);
+        }
 
         // What a form draws is asked by formAnswers(), without the state its conditions may read.
         $chain = $inForm ? array_slice($ancestors, 0, (int) array_find_key($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form) + 1) : $ancestors;
@@ -1091,7 +1183,14 @@ abstract class Page implements HasMiddleware
 
         self::inheritRecord($action, $ancestors, $model);
 
-        abort_if(($inForm ? $action->isHiddenWithoutState() : ! $action->isVisible()) || $action->isDisabled() || ($row !== null && $action->isDisabledForRecord($row)), 404);
+        $hidden = match (true) {
+            // Asked for its item by itemActionCalled().
+            $action->callNamesItem() => false,
+            $inForm && $formState === null => $action->isHiddenWithoutState(),
+            default => ! $action->isVisible(),
+        };
+
+        abort_if($hidden || $action->isDisabled() || ($row !== null && $action->isDisabledForRecord($row)), 404);
 
         if ($action->hasAuthorizationNotification() && ($refusal = $action->getAuthorizationResponseWithMessage())->denied()) {
             $action->sendUnauthorizedNotification($refusal);
@@ -1125,6 +1224,18 @@ abstract class Page implements HasMiddleware
 
         if (is_array($row)) {
             $named['record'] = $row;
+        }
+
+        // v5's schema component and its state (actions/src/Action.php:579-583), and the item as `$arguments['item']`.
+        $owner = $field ?? (($last = end($ancestors)) instanceof Field ? $last : null);
+
+        if ($formState !== null && $owner instanceof Field && ($name = $owner->stateName()) !== null) {
+            $named = [...$named, 'component' => $owner, 'schemaComponent' => $owner, 'state' => $formState->get($name), 'schemaComponentState' => $formState->get($name)];
+
+            if ($field !== null) {
+                $named['arguments'] = [...(array) $named['arguments'], 'item' => (string) ($payload['item'] ?? '')];
+                $field->resolveItemStateUsing(static fn (string $item): array => $form->validatedItemState($name, $item, $formState));
+            }
         }
 
         if ($action instanceof BulkAction || $action->accessesSelectedRecords()) {
@@ -1650,7 +1761,7 @@ abstract class Page implements HasMiddleware
      *
      * @param  list<Component>  $ancestors
      */
-    private static function formAnswers(Action $action, array $ancestors): bool
+    private static function formAnswers(Action $action, array $ancestors, bool $stated = false): bool
     {
         $index = array_find_key($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Form);
         $form = $index === null ? null : $ancestors[$index];
@@ -1659,9 +1770,15 @@ abstract class Page implements HasMiddleware
             return true;
         }
 
-        $form->applyReactiveContext(ReactiveContext::recordOnly($form->getRecord(), $form->getOperation()));
+        // With its posted state the form has its context already, and every condition is asked as v5 asks it.
+        if (! $stated) {
+            $form->applyReactiveContext(ReactiveContext::recordOnly($form->getRecord(), $form->getOperation()));
+        }
 
-        if (array_any([...array_slice($ancestors, $index + 1), $action], static fn (Component $component): bool => $component->isHiddenWithoutState())) {
+        // An item action is asked for its item apart.
+        $asked = [...array_slice($ancestors, $index + 1), ...($action->callNamesItem() ? [] : [$action])];
+
+        if (array_any($asked, static fn (Component $component): bool => $stated ? ! $component->isVisible() : $component->isHiddenWithoutState())) {
             return false;
         }
 

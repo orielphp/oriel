@@ -413,7 +413,7 @@ Do not condition a rule on the block type with `$validator->sometimes('content.*
 
 ## Adding actions to each block
 
-`extraItemActions()` draws your own actions in every block's header. Each action needs an `action()` route. The click posts the builder's blocks and the position it came from to that route. The handler reads the block through `MountedItem`, naming the same field the page draws, where the raw and validated state hold the block's `type` beside its `data`, judged by the rules of that block's own type.
+`extraItemActions()` draws your own actions in every block's header. An action whose `action()` closure does not ask for `$set` runs on the page's call route, as on a [repeater](/forms/repeater#running-a-closure-from-an-item), where `$component->getItemState($arguments['item'])` returns the block's `data` validated. An action posting to a route of its own (`action('/url')`) is answered there. Its click posts the builder's blocks and the position it came from to that route. The handler reads the block through `MountedItem`, naming the same field the page draws, where the raw and validated state hold the block's `type` beside its `data`, judged by the rules of that block's own type.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;

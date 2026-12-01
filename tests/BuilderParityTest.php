@@ -735,6 +735,11 @@ function fixtureBuilders(): array
             ->reactive('/invoices/_oriel/reactive'),
         // A confirmation or a content modal mounts too: the same flag and endpoint, and no form
         // to seed.
+        // A repeater's item action running its closure on the page's call route, posting its form's state (ADR-0172).
+        'nodes/action-posts-state.json' => fn (): Component => Action::make('Send email')
+            ->key('send-email')
+            ->action(static function (): void {})
+            ->routeCallTo('/teams/_oriel/call/send-email?item=1', true),
         'nodes/action-confirm-opens-after-mount.json' => fn (): Component => Action::make('Archive plan')
             ->key('archive-plan')
             ->action('/plans/archive')

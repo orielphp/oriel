@@ -401,6 +401,36 @@ class InviteMemberController
 
 The position and the rows come from the reader's browser, so treat them as you would a form field: check a record key as you would a route parameter, and never treat a position as an identity.
 
+### Running a closure from an item
+
+An item action whose `action()` closure does not ask for `$set` runs on the page's own call route, as in Filament v5. Its click posts the form's state with the field's name and the row's position, and the closure receives `$arguments['item']` (the position, as a string), `$component` (the repeater), `$get`, `$state` (the field's rows) and `$record` (the page form's record). `$component->getItemState($arguments['item'])` returns that row validated with the rules the field composes for it; a row that fails stops the action and paints its messages on the row.
+
+```php
+use App\Mail\TeamInvite;
+use Illuminate\Support\Facades\Mail;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('members')
+    ->schema([
+        TextInput::make('email')->email()->required(),
+    ])
+    ->extraItemActions([
+        Action::make('Send invite')
+            ->key('send-invite')
+            ->requiresConfirmation()
+            ->action(function (array $arguments, Repeater $component): void {
+                $member = $component->getItemState($arguments['item']);
+
+                Mail::to($member['email'])->send(new TeamInvite);
+            })
+            ->successNotificationTitle('Invite sent'),
+    ])
+```
+
+The call answers 404 when the position is not a row of the posted list or lies past `maxItems()`, when the repeater or a component around it is hidden, the repeater is disabled, or the action is hidden or disabled for that row. The rows are the reader's own unsaved input, as in Filament: validate a row before you use it, and authorize what the closure does with the page's record, never with a key read from the row. A field of the row the reader may not write (hidden, disabled or `dehydrated(false)`) is never in what the closure reads. The repeater must sit in a page form, not inside another repeater's row or a modal, and the form needs a `key()`, an action or a `saveUsing()` url, which the click names it by.
+
 ### Changing the list from an action
 
 `getState()` returns every row, and `fillState()` answers the rows the list should hold. Return what `fillState()` gives under `state` in the JSON, as in `response()->json(['state' => $item->fillState($rows)])`, and the browser writes it over the field. Nothing is stored: the rows live in the form until the reader submits it. If the reader changed the list while the request was in flight, their edit stands and the answer is not applied.
@@ -409,7 +439,7 @@ The position and the rows come from the reader's browser, so treat them as you w
 
 ### Changing the form from an item action
 
-An item action whose `action()` closure asks for `$set` (or `$get`) runs on the form's reactive round trip instead of posting, as in v5. It receives `$arguments['item']`, the clicked row's position as a string, and `$component`, the repeater, and what it sets is written into the form.
+An item action whose `action()` closure asks for `$set` runs on the form's reactive round trip instead, as in v5. It receives `$arguments['item']`, the clicked row's position as a string, and `$component`, the repeater, and what it sets is written into the form.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -461,7 +491,7 @@ A builder's item actions are answered per block the same way, and `getItemStateS
 
 ### Limits of an item action
 
-An item action posts from the row to its handler with `action()`, writes form state with an `action()` closure, or visits a `url()`. It cannot carry `savesForm()`, a `get` or `delete` method on its route, a modal of its own, `keyBindings()` or a `visible()` that reads `$record`. Each throws when the page is built. A confirmation with `requiresConfirmation()` is fine and asks before the action runs.
+An item action runs an `action()` closure on the page's call route, posts from the row to its own handler with `action('/url')`, writes form state with an `action()` closure asking for `$set`, or visits a `url()`. It cannot carry `savesForm()`, a `get` or `delete` method on its route, a modal of its own, `keyBindings()` or a `visible()` that reads `$record`. Each throws when the page is built. A confirmation with `requiresConfirmation()` is fine and asks before the action runs.
 
 ## Saving to a relationship
 
@@ -595,6 +625,7 @@ A record key must match a member's key exactly, so `+5` or `05` for record 5 is 
 - `addActionAlignment(Alignment|Closure|string $alignment)` `start` (default), `center` or `end`.
 - `extraItemActions(array $actions)` Actions drawn in every row.
 - `getItemStateSnapshot(string $key)` The row at that position as the form holds it, for an item action's closures.
+- `getItemState(string $key)` The row at that position validated, inside an item action's closure on the page's call route.
 - `deleteAction(?Closure $callback)` Customise the remove control's label and confirmation.
 - `cloneAction(?Closure $callback)` Customise the duplicate control's label and confirmation.
 - `addAction(?Closure $callback)` Customise the add control's label and confirmation.

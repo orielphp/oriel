@@ -8,7 +8,9 @@ use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -120,6 +122,54 @@ trait CanBeValidated
         }
 
         return $state;
+    }
+
+    /**
+     * The state a call on the page's call route evaluates this form with (ADR-0172): the posted
+     * state less every path the reader may not write (withoutUnwritablePaths(), the cut of the
+     * non-navigating save), each such top-level path reading the record's value, else the field's seed, as v5
+     * keeps a disabled field's state on the server. Pushed, so `$get`, visibility and disabled
+     * state read it. The form answers no render afterwards.
+     *
+     * @internal
+     *
+     * @param  array<string, mixed>  $posted
+     */
+    public function callState(array $posted): FormState
+    {
+        $seed = $this->seedState();
+        $state = FormState::make($this->withoutUnwritablePaths(Request::create('/', 'POST', $posted), $posted));
+        // The record's value where it has one, as prepareValidationState() trusts it.
+        $state->fillAbsent(array_replace($seed, array_intersect_key($this->record?->attributesToArray() ?? [], $seed)));
+
+        $this->pushState($state);
+
+        return $state;
+    }
+
+    /**
+     * v5's `getItemState()` for the call route: the item at $key of the field named $name,
+     * validated alone with the rules this form composes for its rows (the owner's own rules, which
+     * judge the whole list, left out), numbers cast. Throws with the item's own error paths.
+     *
+     * @internal
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    public function validatedItemState(string $name, string $key, FormState $state): array
+    {
+        $request = Request::create('/', 'POST', $state->all());
+        $rules = array_filter($this->getValidationRules($request), static fn (string $rule): bool => str_starts_with($rule, $name.'.'), ARRAY_FILTER_USE_KEY);
+        $data = [];
+        $rows = $state->get($name);
+        Arr::set($data, $name, [$key => is_array($rows) ? ($rows[$key] ?? null) : null]);
+
+        $validated = $this->castNumericState(Validator::make($data, $rules, $this->getValidationMessages($request), $this->getValidationAttributes($request))->validate());
+        $item = Arr::get($validated, $name.'.'.$key);
+
+        return is_array($item) ? $item : [];
     }
 
     public function isConsumedByValidation(): bool
