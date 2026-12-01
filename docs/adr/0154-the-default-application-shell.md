@@ -521,3 +521,8 @@ Still not covered: the playground mounts only the `inset` variant, so no browser
 ## Amendment 2026-11-28: user menu, three way theme and the bell
 
 The two state theme button becomes v5's light, dark and system choice, a `user` prop draws v5's user menu, and the `bell` slot defaults to the database notifications slide over when `DatabaseNotifications::share()` is in the shared props (ADR-0169). The slots still replace both.
+
+## Amendment (2026-12-01): the search panel in the phone sheet
+
+R9's 24rem minimum (`resultsMinWidth`, Q6) is for the 16rem desktop column. In the phone sheet, about 18rem wide, it pushed the results panel out of the sheet and past a 390px screen's edge (round 20 phone review, `open/global-search.png`). The shell now passes the minimum only off a phone; in the sheet the panel takes the field's width. Test: renderer `tests/shell.test.ts` "keeps the search results inside the sheet, with no desktop minimum width".
+
