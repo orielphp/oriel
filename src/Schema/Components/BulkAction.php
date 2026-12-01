@@ -72,14 +72,26 @@ class BulkAction extends Action
      * A field named like a selection key (records, mode, deselected) would collide in the merged
      * request body.
      *
-     * @param  array<Component>  $components
+     * @param  array<Component>|Closure  $components
      */
     #[\Override]
-    public function schema(array $components): static
+    public function schema(array|Closure $components): static
     {
-        $this->assertNoReservedFieldName($components);
+        if (is_array($components)) {
+            $this->assertNoReservedFieldName($components);
+        }
 
         return parent::schema($components);
+    }
+
+    /** A schema closure's fields meet the same guard once it is asked. */
+    #[\Override]
+    protected function componentChildren(): array
+    {
+        $children = parent::componentChildren();
+        $this->assertNoReservedFieldName($children);
+
+        return $children;
     }
 
     /**

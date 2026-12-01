@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -32,7 +33,7 @@ class EditAction extends Action
 
     /** Its modal form is filled from the record and updates it, unless the author says otherwise. */
     #[\Override]
-    public function schema(array $components): static
+    public function schema(array|Closure $components): static
     {
         parent::schema($components);
 

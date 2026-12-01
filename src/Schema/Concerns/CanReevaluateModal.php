@@ -199,6 +199,10 @@ trait CanReevaluateModal
      */
     private function modalDrawsRecord(): bool
     {
+        if ($this->schemaReadsRecord()) {
+            return true;
+        }
+
         foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
             foreach ($child->reactiveComponents() as $component) {
                 if ($component->readsRecord() || ($component instanceof Action && ! $component->opensFormModal() && ! $component->hasMountUsing() && $component->getRecord() === null && $component->modalDrawsRecord())) {

@@ -101,7 +101,7 @@ class ReplicateAction extends Action
 
     /** Its modal form is filled from the record, unless the author fills it, and headed as v5 heads it. */
     #[\Override]
-    public function schema(array $components): static
+    public function schema(array|Closure $components): static
     {
         parent::schema($components);
 

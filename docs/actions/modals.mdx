@@ -22,6 +22,25 @@ Action::make('Edit')
 
 `schema()` takes the same [fields](/forms/overview) a page form does, and `action()` is where the form submits. A form modal cannot also navigate with `url()`, and an action opens either a form or a confirmation, not both. Both combinations throw as you build the action. In a table, the `{key}` placeholder in `action()` carries the row's key, as [row actions](/tables/actions/row) describe.
 
+### Building the form from the record or the arguments
+
+`schema()` also takes a closure returning the fields, as v5's does. It gets the action's `$record` and `$arguments`, and Oriel asks it when the modal is drawn, or, in a table, when a row's modal opens: a closure asking for `$record` is not asked until the action holds one, so a row action's modal is built against its own row. An `action()` closure reads the same `$record` and the submitted `$data` on the page's call route.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Rename')
+    ->schema(fn (Project $record): array => [
+        TextInput::make('name')->default($record->name)->required(),
+    ])
+    ->action('/projects/{key}')
+    ->method('put')
+```
+
+The closure returns a list of components; v5's `Schema $schema` parameter has no counterpart in Oriel. `ViewAction::schema()` takes a list only.
+
 The action's own button, its colors, labels and arguments, and confirmations are covered with [actions in general](/actions/overview).
 
 ## Setting the heading, description and width

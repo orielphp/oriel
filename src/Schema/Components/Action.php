@@ -84,6 +84,12 @@ class Action extends Component
 
     private bool $hasForm = false;
 
+    /** v5's schema(Closure), asked when the modal's children are first needed. */
+    private ?Closure $schemaUsing = null;
+
+    /** @var array{0: Model|null, 1: array<string, mixed>}|null The record and arguments the closure was last asked with. */
+    private ?array $schemaAskedWith = null;
+
     /** @var bool|string|array<string, mixed>|Closure|null */
     private bool|string|array|Closure|null $prefill = null;
 
@@ -713,12 +719,15 @@ class Action extends Component
     }
 
     /**
-     * A modal form submitting to action(). Excludes url() and a confirmation.
+     * A modal form submitting to action(). Excludes url() and a confirmation. A closure is v5's
+     * (`HasSchema::getSchema()`): it returns the components, asked with the action's injections when
+     * a walker first needs them, again when the record or arguments change, and not before the
+     * action holds a record when it asks for one.
      *
-     * @param  array<Component>  $components
+     * @param  array<Component>|Closure  $components
      */
     #[\Override]
-    public function schema(array $components): static
+    public function schema(array|Closure $components): static
     {
         if ($this->isWizard) {
             throw new InvalidArgumentException('An action declares either steps() or schema(), not both, because the steps ARE the modal body.');
@@ -738,7 +747,58 @@ class Action extends Component
 
         $this->hasForm = $components !== [];
 
+        if ($components instanceof Closure) {
+            $this->schemaUsing = $components;
+            $this->schemaAskedWith = null;
+
+            return parent::schema([]);
+        }
+
+        $this->schemaUsing = null;
+
         return parent::schema($components);
+    }
+
+    #[\Override]
+    protected function componentChildren(): array
+    {
+        if ($this->schemaUsing === null || ($this->record === null && self::asksForRecord($this->schemaUsing))) {
+            return parent::componentChildren();
+        }
+
+        $with = [$this->record, $this->getArguments()];
+
+        if ($this->schemaAskedWith !== $with) {
+            $this->schemaAskedWith = $with;
+            $components = $this->evaluate($this->schemaUsing, $this->evaluationBag());
+
+            if (! is_array($components) || ! array_all($components, static fn (mixed $component): bool => $component instanceof Component)) {
+                throw new InvalidArgumentException(sprintf('The schema closure of the action "%s" returns a list of components; a Schema object is v5\'s, which Oriel has no counterpart for.', $this->key ?? '?'));
+            }
+
+            /** @var array<Component> $components */
+            parent::schema(array_values($components));
+        }
+
+        return parent::componentChildren();
+    }
+
+    /** @internal */
+    protected function schemaReadsRecord(): bool
+    {
+        return $this->schemaUsing !== null && self::asksForRecord($this->schemaUsing);
+    }
+
+    #[\Override]
+    public function __clone(): void
+    {
+        parent::__clone();
+
+        // A copy asks the closure again with its own record.
+        if ($this->schemaUsing !== null) {
+            $this->schemaAskedWith = null;
+            parent::schema([]);
+        }
     }
 
     /**
