@@ -169,20 +169,6 @@ afterEach(function () {
 });
 
 /**
- * Local helpers under distinct names. ResourceTest.php defines its own pair, and a shared global
- * function declared in two Pest files redeclares when the whole suite loads.
- *
- * @return array<string, mixed> The decoded Inertia page payload.
- */
-function viewPage(string $url): array
-{
-    $response = test()->get($url, ['X-Inertia' => 'true']);
-    $response->assertOk();
-
-    return json_decode($response->getContent(), associative: true, flags: JSON_THROW_ON_ERROR);
-}
-
-/**
  * @param  array<string, mixed>  $node
  * @return array<string, mixed>|null The first node of $type, depth-first.
  */
@@ -219,7 +205,7 @@ it('keeps the literal create segment reachable despite the bare {record} view pa
 it('renders the view page with its heading, edit action, and infolist', function () {
     $widget = ViewTestWidget::create(['name' => 'Ada', 'status' => 'active']);
 
-    $page = viewPage("/view-test-widgets/{$widget->id}");
+    $page = inertiaPage("/view-test-widgets/{$widget->id}");
     $schema = $page['props']['envelope']['schema'];
 
     $infolist = viewFindNode($schema, 'infolist');
@@ -236,7 +222,7 @@ it('links list rows to the view page when the resource registers one', function 
     $widget = ViewTestWidget::create(['name' => 'Ada']);
 
     $table = viewFindNode(
-        viewPage('/view-test-widgets')['props']['envelope']['schema'],
+        inertiaPage('/view-test-widgets')['props']['envelope']['schema'],
         'table',
     );
 
@@ -247,7 +233,7 @@ it('names each linked list row by its record title, so a row whose cells are all
     ViewTestWidget::create(['name' => 'Ada']);
 
     $table = viewFindNode(
-        viewPage('/view-test-widgets')['props']['envelope']['schema'],
+        inertiaPage('/view-test-widgets')['props']['envelope']['schema'],
         'table',
     );
 
@@ -258,7 +244,7 @@ it('names each linked list row by its record title, so a row whose cells are all
 it('names a list row by the table\'s own record title over the resource\'s', function () {
     ViewTestWidget::create(['name' => 'Ada']);
 
-    $row = viewFindNode(viewPage('/titled-widgets')['props']['envelope']['schema'], 'table')['props']['rows'][0];
+    $row = viewFindNode(inertiaPage('/titled-widgets')['props']['envelope']['schema'], 'table')['props']['rows'][0];
 
     expect($row)->toHaveKey('_url')
         ->and($row['_label'])->toBe('active');
@@ -268,7 +254,7 @@ it('still links list rows to the edit page when the resource registers no view p
     $widget = ViewTestWidget::create(['name' => 'Ada']);
 
     $table = viewFindNode(
-        viewPage('/edit-only-widgets')['props']['envelope']['schema'],
+        inertiaPage('/edit-only-widgets')['props']['envelope']['schema'],
         'table',
     );
 
@@ -279,7 +265,7 @@ it('leaves an index-only resource with no row link at all', function () {
     ViewTestWidget::create(['name' => 'Ada']);
 
     $table = viewFindNode(
-        viewPage('/index-only-widgets')['props']['envelope']['schema'],
+        inertiaPage('/index-only-widgets')['props']['envelope']['schema'],
         'table',
     );
 
@@ -299,7 +285,7 @@ it('never ships an attribute no entry names', function () {
         'secret' => 'do-not-leak',
     ]);
 
-    $payload = json_encode(viewPage("/view-test-widgets/{$widget->id}"), JSON_THROW_ON_ERROR);
+    $payload = json_encode(inertiaPage("/view-test-widgets/{$widget->id}"), JSON_THROW_ON_ERROR);
 
     // The positive control matters as much as the suppression: without it,
     // "secret is absent" would pass on an envelope that failed to render the

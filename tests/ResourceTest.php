@@ -203,15 +203,6 @@ afterEach(function () {
     Schema::dropIfExists('resource_test_projects');
 });
 
-/** @return array<string, mixed> The decoded Inertia page payload. */
-function resourcePage(string $url): array
-{
-    $response = test()->get($url, ['X-Inertia' => 'true']);
-    $response->assertOk();
-
-    return json_decode($response->getContent(), associative: true, flags: JSON_THROW_ON_ERROR);
-}
-
 /** @return array<string, mixed>|null The first node of $type, depth-first. */
 function resourceFindNode(array $node, string $type): ?array
 {
@@ -280,7 +271,7 @@ it('guards a missing $model and missing FormRequest classes', function () {
 it('serves the list page with the derived title, the auto record url, and the default create action', function () {
     $project = ResourceTestProject::create(['name' => 'Alpha']);
 
-    $page = resourcePage('/test-projects');
+    $page = inertiaPage('/test-projects');
 
     expect($page['props']['title'])->toBe('Resource Test Projects');
 
@@ -296,7 +287,7 @@ it('serves the list page with the derived title, the auto record url, and the de
 });
 
 it('serves the create page with a pre-configured form and evaluating closure defaults', function () {
-    $page = resourcePage('/test-projects/create');
+    $page = inertiaPage('/test-projects/create');
 
     expect($page['props']['title'])->toBe('Create Resource Test Project');
 
@@ -319,7 +310,7 @@ it('serves the edit page filled from the record, compound-aware', function () {
         'due_date' => '2026-08-01',
     ]);
 
-    $page = resourcePage("/test-projects/{$project->id}/edit");
+    $page = inertiaPage("/test-projects/{$project->id}/edit");
 
     expect($page['props']['title'])->toBe('Edit Resource Test Project');
 
@@ -443,7 +434,7 @@ it('defers the list record url to an explicit recordUrl and serves the declared 
     ResourceTestModalResource::routes('modal-things');
     $record = ResourceTestProject::create(['name' => 'Alpha']);
 
-    $page = resourcePage('/modal-things');
+    $page = inertiaPage('/modal-things');
     $table = resourceFindNode($page['props']['envelope']['schema'], 'table');
 
     expect($table['props']['rows'][0]['_url'])->toBe("/audit/{$record->id}")
@@ -476,9 +467,9 @@ it('lets an author suppress the default record url explicitly', function () {
 });
 
 it('draws Create & create another and Cancel on the create page, and Cancel on the edit page, as v5\'s form actions (ADR-0160)', function () {
-    $create = resourceFindNode(resourcePage('/test-projects/create')['props']['envelope']['schema'], 'form');
+    $create = resourceFindNode(inertiaPage('/test-projects/create')['props']['envelope']['schema'], 'form');
     $project = ResourceTestProject::create(['name' => 'Alpha', 'status' => 'done']);
-    $edit = resourceFindNode(resourcePage("/test-projects/{$project->id}/edit")['props']['envelope']['schema'], 'form');
+    $edit = resourceFindNode(inertiaPage("/test-projects/{$project->id}/edit")['props']['envelope']['schema'], 'form');
 
     expect($create['props'])->toMatchArray(['createAnotherLabel' => 'Create & create another', 'cancelUrl' => '/test-projects', 'cancelLabel' => 'Cancel'])
         ->and($edit['props'])->toMatchArray(['cancelUrl' => '/test-projects', 'cancelLabel' => 'Cancel'])
@@ -496,7 +487,7 @@ it('stores and returns to a fresh create page for Create & create another', func
 it('draws no create another and ignores a forged one when canCreateAnother() is false, as v5 does', function () {
     ResourceTestSingleCreateResource::routes();
 
-    $create = resourceFindNode(resourcePage('/single-projects/create')['props']['envelope']['schema'], 'form');
+    $create = resourceFindNode(inertiaPage('/single-projects/create')['props']['envelope']['schema'], 'form');
 
     expect($create['props'])->not->toHaveKey('createAnotherLabel')
         ->and($create['props']['cancelUrl'])->toBe('/single-projects');

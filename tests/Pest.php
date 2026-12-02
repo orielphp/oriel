@@ -423,3 +423,12 @@ function mountPassScope(mixed $test, string $uri, array $payload): ?array
         'X-Inertia-Partial-Component' => 'OrielPage',
     ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
 }
+
+/** @return array<string, mixed> The decoded Inertia page payload. */
+function inertiaPage(string $url): array
+{
+    $response = test()->get($url, ['X-Inertia' => 'true']);
+    $response->assertOk();
+
+    return json_decode($response->getContent(), associative: true, flags: JSON_THROW_ON_ERROR);
+}
