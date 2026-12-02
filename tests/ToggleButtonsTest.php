@@ -165,6 +165,14 @@ it('derives the option whitelist per item under multiple and whole otherwise', f
         ->and(collect($many->getNestedRecursiveValidationRules())->filter(fn ($r) => $r instanceof In))->toHaveCount(1);
 });
 
+it('derives the whitelist per item when multiple() is a closure too', function () {
+    $field = ToggleButtons::make('channels')->options(toggleOptions())->multiple(fn (): bool => true);
+
+    expect(collect($field->getValidationRules())->filter(fn ($r) => $r instanceof In))->toHaveCount(0)
+        ->and(collect($field->getNestedRecursiveValidationRules())->filter(fn ($r) => $r instanceof In))->toHaveCount(1)
+        ->and(validator(['channels' => ['draft']], ['channels' => $field->getValidationRules(), 'channels.*' => $field->getNestedRecursiveValidationRules()])->passes())->toBeTrue();
+});
+
 it('drops the derived whitelist on boolean(), the way Radio does', function () {
     expect(collect(ToggleButtons::make('active')->boolean()->getValidationRules())->filter(fn ($r) => $r instanceof In))
         ->toHaveCount(0);
