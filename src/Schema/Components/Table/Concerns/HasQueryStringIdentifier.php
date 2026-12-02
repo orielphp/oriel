@@ -7,7 +7,6 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use Closure;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
-use Oriel\Oriel\Support\RequestMemo;
 
 /**
  * The optional query-string identity, and the one place a table's request state is read. Two
@@ -21,8 +20,6 @@ trait HasQueryStringIdentifier
 {
     private string|Closure|null $queryStringIdentifier = null;
 
-    private ?RequestMemo $tableStates = null;
-
     /**
      * Null restores the bare keys. Refused: an empty string, and a bracket, which would nest a
      * level nothing reads. A Closure resolves wherever the identity is read, with no record, and
@@ -35,7 +32,6 @@ trait HasQueryStringIdentifier
         }
 
         $this->queryStringIdentifier = $identifier;
-        $this->tableStates = null;
 
         return $this;
     }
@@ -73,11 +69,7 @@ trait HasQueryStringIdentifier
      */
     private function tableState(Request $request): array
     {
-        $raw = $this->rawTableState($request);
-
-        // Expanded once per request, reader and raw state: a render asks about nine times, and each
-        // expansion of a view carrying filters resolves them.
-        return ($this->tableStates ??= new RequestMemo)->remember(fn (): array => $this->expandSavedView($raw), $raw, $request);
+        return $this->expandSavedView($this->rawTableState($request));
     }
 
     /**

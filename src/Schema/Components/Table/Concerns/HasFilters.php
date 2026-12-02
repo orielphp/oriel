@@ -82,7 +82,6 @@ trait HasFilters
 
         $this->declaredFilters = array_values($filters);
         $this->resolvedFilters = null;
-        $this->tableStates = null;
 
         return $this;
     }

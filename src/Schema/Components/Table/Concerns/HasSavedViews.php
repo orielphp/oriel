@@ -51,7 +51,6 @@ trait HasSavedViews
     public function savedViews(array $views): static
     {
         $this->registerSavedConfigurations($views);
-        $this->tableStates = null;
 
         return $this;
     }
