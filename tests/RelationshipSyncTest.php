@@ -1042,3 +1042,22 @@ it('still finds the same writes in the form that draws them itself', function ()
         ->and(array_column($form->savedRelations(), 'relationship'))->toBe(['tags', 'author'])
         ->and(Form::relationshipSaveFieldsIn(rsyModalWrites()))->toHaveCount(1);
 });
+
+it('keeps the relationship writes of a field\'s slot out of the form, as no validation or save cut reaches a slot', function (): void {
+    $post = RsyPost::findOrFail(1);
+    $form = rsyForm([TextInput::make('title')->belowErrorMessage(rsyModalWrites())], $post);
+    $posted = ['title' => 'T', 'tags' => ['2'], 'comments' => [['body' => 'Forged']], 'author' => ['name' => 'Forged']];
+
+    $form->fillRelationships($post);
+    $form->saveRelationships($post, $posted);
+
+    expect(array_keys($form->getValidationRules(Request::create('/rsy-posts', 'POST'))))->toBe(['title'])
+        ->and($form->relationshipSyncFieldNames())->toBe([])
+        ->and($form->relationshipFieldNames())->toBe([])
+        ->and($form->relationshipFieldNamesUnderOperation())->toBe([])
+        ->and($form->savedRelations())->toBe([])
+        ->and($form->withoutRelationships($posted))->toBe($posted)
+        ->and(rsyTagIds(1))->toBe([1, 3, 4])
+        ->and(RsyComment::query()->where('post_id', 1)->pluck('body')->all())->toBe(['First', 'Foreign'])
+        ->and(RsyAuthor::query()->where('name', 'Forged')->exists())->toBeFalse();
+});
