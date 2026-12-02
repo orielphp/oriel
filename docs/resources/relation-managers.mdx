@@ -224,7 +224,7 @@ On a `BelongsToMany` manager, bulk delete deletes the related model itself. Pivo
 
 ## Placing a manager on the edit page
 
-A manager is placed by you. `editableTable()` below is a static method you write on the manager: it takes the owner, adds the actions that need its routes and returns the table. Put that table anywhere a page's content takes a component, such as a [section](/schemas/section), a [tab](/schemas/tabs) or a [grid](/schemas/grid) column.
+A manager is placed by you. `getTable()` takes the owner and returns the manager's table, with the actions its `table()` declares. Put that table anywhere a page's content takes a component, such as a [section](/schemas/section), a [tab](/schemas/tabs) or a [grid](/schemas/grid) column.
 
 ```php app/Resources/Pages/EditProject.php
 use App\Models\Project;
@@ -245,7 +245,7 @@ class EditProject extends EditRecord
             Section::make('Tasks')
                 ->description('This project\'s work, managed without leaving the page')
                 ->schema([
-                    TasksRelationManager::editableTable($this->project()),
+                    TasksRelationManager::getTable($this->project()),
                 ]),
         ];
     }
@@ -303,7 +303,7 @@ class EditProject extends EditRecord
     {
         return [
             TasksRelationManager::getQueryStringIdentifier() => fn (): array => [
-                TasksRelationManager::editableTable($this->project()),
+                TasksRelationManager::getTable($this->project()),
             ],
         ];
     }
@@ -324,12 +324,12 @@ The identifier is the manager's slug, the relationship name in kebab case, so a 
 
 ## Adding actions
 
-A manager's `table()` declares no actions, because the URLs they post to need the owner. Add them where you have the owner, usually in the `editableTable()` method above.
+A manager declares its actions in `table()`, as v5's does. `table()` runs on an instance bound to the owner, so `getOwnerRecord()` gives the owner the action URLs need.
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
-use App\Models\Project;
 use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
@@ -345,11 +345,14 @@ class TasksRelationManager extends RelationManager
         ]);
     }
 
-    public static function editableTable(Project $parent): Table
+    public function table(Table $table): Table
     {
-        $owned = static::for($parent, ProjectResource::class);
+        $owned = static::for($this->getOwnerRecord(), ProjectResource::class);
 
-        return $owned->getTable()
+        return $table
+            ->columns([
+                TextColumn::make('title'),
+            ])
             ->toolbarActions([
                 $owned->createAction(),
                 $owned->deleteBulkAction(),
@@ -366,22 +369,11 @@ class TasksRelationManager extends RelationManager
 
 `createAction()` and `editAction()` open a modal of the manager's `form()`, named by `$modelLabel` ("New task", "Edit task"). The edit modal is prefilled from the row. The create modal has a second submit, Create & create another, that keeps it open for the next row; `createAction(another: false)` leaves it out. Both throw a `LogicException` when `form()` declares no fields. `deleteAction()` confirms with "Delete task" and deletes one row, and `deleteBulkAction()` confirms with "Delete selected tasks" and deletes the selection, resolved against this relation.
 
-The GET the edit modal prefills from answers with only the fields that modal draws, as v5's form state holds only its form's fields. To find the modal, the route builds `getDeclaredTable($parent)` and looks for the row action whose `prefill()` fetches it. The default is `getTable($parent)`, which carries no actions, so a manager that adds its actions in a method such as `editableTable()` returns that table from `getDeclaredTable()`, and its page draws `getDeclaredTable()` too, so the read and the page cannot drift apart.
-
-```php app/Resources/RelationManagers/TasksRelationManager.php
-use App\Models\Project;
-use Illuminate\Database\Eloquent\Model;
-use Oriel\Oriel\Schema\Components\Table;
-
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return $parent instanceof Project ? static::editableTable($parent) : static::getTable($parent);
-    }
-```
+The GET the edit modal prefills from answers with only the fields that modal draws, as v5's form state holds only its form's fields. To find the modal, the route builds `getTable($parent)`, the same table the page draws, and looks for the row action whose `prefill()` fetches it. The write routes, the options searches, the call route and the mount pass read that table too, so a page and its server checks cannot drift apart.
 
 The cut keeps each drawn field's top-level key, so a field named `meta.note` keeps all of `meta`. A relation container's fields keep their full names, such as `profile.bio`, since its state is read under them. A hidden field is kept, because whether it shows can turn on state the read does not have. Fields of an action drawn inside the modal post elsewhere and are left out. Two row actions prefilling from the same route answer with both their fields. When no row action prefills from the route, it answers as it did before, with every attribute the model does not hide.
 
-Three cases get no signal. A page that adds a prefilling action outside `getDeclaredTable()` keeps the old read, every attribute the model does not hide, because the route cannot see that action. A `prefill()` given a closure is not resolved, so its modal adds nothing to the union, and when it is the only one the read answers with every attribute. A prefilling modal that draws no field answers with nothing, an empty JSON array (`[]`).
+Three cases get no signal. A page that adds a prefilling action to the table outside `table()` keeps the old read, every attribute the model does not hide, because the route cannot see that action. A `prefill()` given a closure is not resolved, so its modal adds nothing to the union, and when it is the only one the read answers with every attribute. A prefilling modal that draws no field answers with nothing, an empty JSON array (`[]`).
 
 For an action of another shape, point it at a route with `getUrl()`, which leaves the child as the `{key}` placeholder that a row action fills per row. The action names are `store`, `show`, `update`, `destroy`, `bulkDestroy`, the soft-delete and attach families, `export` and `import`. [Row actions](/tables/actions/row), [bulk actions](/tables/actions/bulk) and [actions](/actions/overview) explain the pieces.
 
@@ -454,7 +446,23 @@ class ViewProject extends ViewRecord
 }
 ```
 
-This refuses nothing on the server. The write routes stay open for the edit page, because they cannot tell which page asked. An action you build by hand is not hidden there.
+Inside `table()`, `static::isReadOnly()` answers true while a page draws the manager read only, as v5's `$this->isReadOnly()` does, so a write the factories do not build, such as an editable column or an action you build by hand, can be left out there:
+
+```php app/Resources/RelationManagers/TasksRelationManager.php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('title'),
+            static::isReadOnly() ? TextColumn::make('done') : ToggleColumn::make('done'),
+        ]);
+    }
+```
+
+This refuses nothing on the server. The write routes stay open for the edit page, because they cannot tell which page asked. An action you build by hand is not hidden unless `table()` leaves it out.
 
 To lock a manager everywhere, set `$readOnly` or override `isReadOnly()`.
 
@@ -538,7 +546,6 @@ A manager whose related model uses `SoftDeletes` can restore and permanently del
 A trashed row is reachable only once the manager opts into resolving trashed rows, with `recordRouteBindingWithoutScopes()`, and only through its own owner. The table needs a `TrashedFilter` so a trashed row is on screen to act on, and the bulk routes need that filter to select one.
 
 ```php app/Resources/RelationManagers/OwnedProjectsRelationManager.php
-use App\Models\User;
 use App\Resources\UserResource;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -552,24 +559,14 @@ class OwnedProjectsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
+        $owned = static::for($this->getOwnerRecord(), UserResource::class);
+
         return $table
             ->columns([
                 TextColumn::make('name')->label('Project'),
                 TextColumn::make('status')->badge(),
             ])
-            ->filters([TrashedFilter::make()]);
-    }
-
-    protected static function recordRouteBindingWithoutScopes(): array
-    {
-        return [SoftDeletingScope::class];
-    }
-
-    public static function editableTable(User $parent): Table
-    {
-        $owned = static::for($parent, UserResource::class);
-
-        return $owned->getTable()
+            ->filters([TrashedFilter::make()])
             ->recordActions([
                 $owned->deleteAction(),
                 $owned->restoreAction(),
@@ -579,6 +576,11 @@ class OwnedProjectsRelationManager extends RelationManager
                 $owned->restoreBulkAction(),
                 $owned->forceDeleteBulkAction(),
             ]);
+    }
+
+    protected static function recordRouteBindingWithoutScopes(): array
+    {
+        return [SoftDeletingScope::class];
     }
 }
 ```
@@ -650,8 +652,7 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `protected static ?string $updateRequest = null` Form request that validates the edit modal. Required unless `update` is left out.
 - `abstract public function table(Table $table): Table` Declares the table, already scoped to the relationship.
 - `public function form(Form $form): Form` Declares the create and edit modal fields. Optional.
-- `public static function getTable(Model $parent, bool $readOnly = false): Table` Builds the scoped, identified table for an owner.
-- `public static function getDeclaredTable(Model $parent): Table` The table the manager's page draws, actions included. The prefill read looks here for the edit modal. Defaults to `getTable($parent)`.
+- `public static function getTable(Model $parent, bool $readOnly = false): Table` Builds the scoped, identified table for an owner, with the actions `table()` declares. The page draws it and every server check reads it.
 - `public static function getQueryStringIdentifier(): string` The table's query string identity and a region's name. Defaults to `getSlug()`.
 - `public static function getSlug(): string` The URL segment the manager's routes sit under.
 - `protected static bool $allowsDuplicates = false` Lets the same related record be attached more than once.

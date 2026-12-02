@@ -156,7 +156,7 @@ final class RelationManagerController
     /**
      * The prefill read: the child's attributes as JSON so an edit modal can seed itself from the
      * row, resolved through the parent like every other handler here. Cut to the keys the modal
-     * prefilling from it draws, found on the declared table; with none found, every attribute.
+     * prefilling from it draws, found on the manager's table; with none found, every attribute.
      *
      * @return array<string, mixed>
      */
@@ -170,12 +170,12 @@ final class RelationManagerController
 
         abort_unless($manager::canView($parent, $record), 404);
         // The modal prefilling from this read is drawn hidden or disabled for the row (ADR-0163).
-        abort_if($manager::getDeclaredTable($parent)->refusesRowPrefill($request->decodedPath(), $this->childKey($request), $record), 403);
+        abort_if($manager::getTable($parent)->refusesRowPrefill($request->decodedPath(), $this->childKey($request), $record), 403);
 
         // The edit preset's fill hooks run around the read that fills its modal. v5 declines to
         // open on a halt or a cancel there; the read answers 409, which the modal shows as its
         // fetch failure.
-        $filling = $manager::getDeclaredTable($parent)->drawnActionFor($manager::getUrl($resource, 'update', $parent), 'put', $record);
+        $filling = $manager::getTable($parent)->drawnActionFor($manager::getUrl($resource, 'update', $parent), 'put', $record);
 
         try {
             $filling?->callBeforeFormFilled(['record' => $record]);
@@ -200,7 +200,7 @@ final class RelationManagerController
             }
         }
 
-        $keys = $manager::getDeclaredTable($parent)->prefillStateKeys($request->decodedPath(), $this->childKey($request));
+        $keys = $manager::getTable($parent)->prefillStateKeys($request->decodedPath(), $this->childKey($request));
 
         try {
             $filling?->callAfterFormFilled(['record' => $record]);
@@ -863,7 +863,7 @@ final class RelationManagerController
      */
     private function refuseUndrawn(string $manager, string $resource, Model $parent, Model $record, string $route, Request $request): void
     {
-        abort_if($manager::getDeclaredTable($parent)->refusesRowWrite($manager::getUrl($resource, $route, $parent), $request->method(), $record), 403);
+        abort_if($manager::getTable($parent)->refusesRowWrite($manager::getUrl($resource, $route, $parent), $request->method(), $record), 403);
     }
 
     /**
@@ -874,7 +874,7 @@ final class RelationManagerController
      */
     private function drawnAction(string $manager, string $resource, Model $parent, string $route, Request $request, ?Model $record = null): ?Action
     {
-        return $manager::getDeclaredTable($parent)->drawnActionFor($manager::getUrl($resource, $route, $parent), $request->method(), $record);
+        return $manager::getTable($parent)->drawnActionFor($manager::getUrl($resource, $route, $parent), $request->method(), $record);
     }
 
     /**

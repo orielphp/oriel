@@ -23,7 +23,7 @@ use Oriel\Oriel\Schema\Components\Table;
 /*
  * The prefill read (security audit L8, ADR-0123 D3) returns what the edit modal draws, as v5's form
  * state does, rather than every attribute the model does not hide. The modal is found on the
- * manager's declared table: the row action whose prefill fetches this read.
+ * manager's table: the row action whose prefill fetches this read.
  */
 class PcProject extends Model
 {
@@ -138,10 +138,10 @@ class PcEditableTasksRelationManager extends PcTasksRelationManager
     public static ?Closure $edit = null;
 
     #[Override]
-    public static function getDeclaredTable(Model $parent): Table
+    public function table(Table $table): Table
     {
-        return static::getTable($parent)->recordActions([
-            ActionGroup::make([(static::$edit ?? static::pcEdit(...))($parent)]),
+        return parent::table($table)->recordActions([
+            ActionGroup::make([(static::$edit ?? static::pcEdit(...))($this->getOwnerRecord())]),
         ]);
     }
 
@@ -172,9 +172,11 @@ class PcProfiledTasksRelationManager extends PcTasksRelationManager
     }
 
     #[Override]
-    public static function getDeclaredTable(Model $parent): Table
+    public function table(Table $table): Table
     {
-        return static::getTable($parent)->recordActions([
+        $parent = $this->getOwnerRecord();
+
+        return parent::table($table)->recordActions([
             Action::make('Edit')
                 ->key('edit')
                 ->action(static::getUrl(PcProjectResource::class, 'update', $parent))
@@ -203,9 +205,11 @@ class PcNestedProfileTasksRelationManager extends PcTasksRelationManager
     }
 
     #[Override]
-    public static function getDeclaredTable(Model $parent): Table
+    public function table(Table $table): Table
     {
-        return static::getTable($parent)->recordActions([
+        $parent = $this->getOwnerRecord();
+
+        return parent::table($table)->recordActions([
             Action::make('Edit')
                 ->key('edit')
                 ->action(static::getUrl(PcProjectResource::class, 'update', $parent))
@@ -237,13 +241,9 @@ class PcTagsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return $table->columns([TextColumn::make('title')]);
-    }
+        $parent = $this->getOwnerRecord();
 
-    #[Override]
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return static::getTable($parent)->recordActions([
+        return $table->columns([TextColumn::make('title')])->recordActions([
             Action::make('Edit')
                 ->key('edit')
                 ->action(static::getUrl(PcProjectResource::class, 'update', $parent))

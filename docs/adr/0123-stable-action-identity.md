@@ -108,7 +108,15 @@ The Opus refuter the brief asked for was declined by the maintainer at the tool 
 
 ## Amendments
 
-None yet.
+### 2026-12-02: actions in table(), as Filament (the maintainer's D5, round 23)
+
+D2's declared table hook is removed. The full code review (P1-02, P1-03) proved that its default failed open: a manager that drew its actions in an application method and forgot the `getDeclaredTable()` override left the prefill read, the row refusal of the write routes and the lifecycle hooks reading a table with no actions, which reopened audit item L8 on three playground managers. The premise behind the hook, that a manager's `table()` cannot declare actions because their URLs need the owner, stopped holding once `table()` ran on an owner bound instance (`getOwnerRecord()`, ADR-0160). The maintainer chose "Actions in table(), as Filament".
+
+**Decision.** A manager declares its write actions (header, row, bulk, toolbar) inside `table()`, as v5's do, through `static::for($this->getOwnerRecord())` or the statics. `getTable($parent)` is the one table: the page draws it and every server check reads it (the prefill read and its cut, the row refusal and the drawn action's hooks on every write route, the options searches, the call route and the mount pass, which walk the drawn page). `RelationManager::getDeclaredTable()` is deleted, so no override can be forgotten. A view page draws the manager through the existing read only mode, `getTable($parent, readOnly: true)` (`ViewRecord::relationTable()`), which hides every write the factories build and the reorder, as v5's `isReadOnly()` hides them (`packages/panels/src/Resources/RelationManagers/RelationManager.php`, `getDefaultActionAuthorizationResponse()`, lines 346 to 371 in v5.9.0). `isReadOnly()` now also answers true while `table()` runs for such a draw, so `table()` can leave out a write the factories do not build (an editable column, a hand built action), as v5's `$this->isReadOnly()` lets a manager's table. An action's `authorize('update')` stays the bare Gate, as in v5.
+
+**What it does not change.** The write routes are shared by the edit and view pages and the request names no page, so they still refuse nothing because a view page drew the manager; they refuse what the table draws hidden or disabled for the row, and everything when the manager is read only everywhere (`$readOnly`, ADR-0138 D3). A hand built action is hidden on a view page only when `table()` leaves it out.
+
+**BREAKING.** `getDeclaredTable()` is gone: an override of it is dead code, and with `#[Override]` a fatal error. Migrate by moving the actions of the method it returned (by convention `editableTable()`) into `table()`, deleting the override and that method, and drawing `getTable()` on the edit page and `relationTable()` on the view page. Falsifier: `tests/RelationManagerActionsInTableTest.php` (the method is gone; a manager declaring its actions in `table()` alone has its prefill cut to the modal's one field and refuses a write `table()` draws disabled for the row; the edit page's region carries create, edit, delete and bulk delete and the view page's none, with `isReadOnly()` false and true inside `table()`). `tests/RelationManagerPrefillCutTest.php` moved its four managers from the hook into `table()`.
 
 ## Amended by ADR-0145 (2026-10-19)
 

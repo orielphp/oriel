@@ -566,18 +566,10 @@ abstract class RelationManager
     }
 
     /**
-     * The table the manager's page draws, row actions included. The prefill read builds it to
-     * find the edit modal and return only what that modal draws (security audit L8), so a page
-     * that adds actions to getTable() returns that table from here and draws this.
-     */
-    public static function getDeclaredTable(Model $parent): Table
-    {
-        return static::getTable($parent);
-    }
-
-    /**
-     * The one place the child table is built, so a page render and a bulk route resolving
-     * select-all-matching cannot drift. The Table arrives scoped to the parent's own relation,
+     * The one place the child table is built, actions included, as table() declares them (v5's
+     * shape, ADR-0123 amendment 2026-12-02). A page render and every server check (the write and
+     * prefill routes, the options searches, the call route and the mount pass) read this table, so
+     * they cannot drift. The Table arrives scoped to the parent's own relation,
      * carrying its query string identity, and unable to see a sibling parent's rows, because the
      * query is the relation.
      */
@@ -1620,9 +1612,10 @@ abstract class RelationManager
         return static::$isLazyLoaded ?? true;
     }
 
+    /** Also true while a page draws the manager read only, so table() can leave out a write, as v5's $this->isReadOnly() lets it. */
     public static function isReadOnly(): bool
     {
-        return static::$readOnly;
+        return static::$readOnly || self::$drawingReadOnly;
     }
 
     /**

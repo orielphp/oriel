@@ -120,7 +120,7 @@ class ManageRelatedRecords extends Page
         // The page's own table draws with it, as v5's does; a manager's lazy load is for a table
         // below a record's form.
         if (self::namesRelationManager()) {
-            return $this->withHeader([static::getRelationManager()::getDeclaredTable($this->getRecord())->deferLoading(false)]);
+            return $this->withHeader([static::getRelationManager()::getTable($this->getRecord())->deferLoading(false)]);
         }
 
         $relationship = $this->getRelationship();

@@ -42,7 +42,7 @@ class ProjectTasksPage extends Page
     {
         return [
             'tasks' => fn (): array => [
-                TasksRelationManager::editableTable($this->project()),
+                TasksRelationManager::getTable($this->project()),
             ],
         ];
     }

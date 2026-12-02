@@ -8,7 +8,6 @@ A relation manager can link records that already exist to its parent, as well as
 ```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
 use App\Http\Requests\AttachCollaboratorRequest;
 use App\Http\Requests\UpdateCollaboratorRequest;
-use App\Models\Project;
 use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -31,18 +30,15 @@ class CollaboratorsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('name'),
-            TextColumn::make('email'),
-            TextColumn::make('pivot.role')->label('Role')->badge(),
-        ]);
-    }
-
-    public static function editableTable(Project $parent): Table
-    {
         $resource = ProjectResource::class;
+        $parent = $this->getOwnerRecord();
 
-        return static::getTable($parent)
+        return $table
+            ->columns([
+                TextColumn::make('name'),
+                TextColumn::make('email'),
+                TextColumn::make('pivot.role')->label('Role')->badge(),
+            ])
             ->headerActions([
                 static::attachAction($resource, $parent, [
                     Select::make('role')->label('Role')->options(self::roleOptions()),
@@ -88,7 +84,6 @@ The manager builds these actions for you, because each one needs a route and a p
 `attachAction()` builds an action that opens a modal with a record picker and posts it to the attach route. It takes the resource, the owner, the pivot fields to show beside the picker, and two flags covered below.
 
 ```php
-use App\Models\Project;
 use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Components\Action;
@@ -201,7 +196,6 @@ The preloaded list is the same one the options route serves, so the exclusion of
 Pass `multiple: true` and the picker accepts several records, which all receive the same pivot values.
 
 ```php
-use App\Models\Project;
 use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Components\Action;
@@ -236,11 +230,11 @@ class ProjectLabelsRelationManager extends RelationManager
 
     protected static bool $preloadRecordSelect = true;
 
-    public static function editableTable(Project $parent): Table
+    public function table(Table $table): Table
     {
-        return static::getTable($parent)
+        return $table
             ->headerActions([
-                static::attachAction(ProjectResource::class, $parent, [
+                static::attachAction(ProjectResource::class, $this->getOwnerRecord(), [
                     TextInput::make('note')->label('Note')->placeholder('Why this label applies'),
                 ], another: false),
             ]);
@@ -277,7 +271,6 @@ A create form can carry pivot fields too. On a `BelongsToMany` or `MorphToMany` 
 `detachAction()` builds a row action that removes the link after a confirmation, and `detachBulkAction()` builds the toolbar action for the selected rows. Neither deletes a related record: only the pivot row goes.
 
 ```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
-use App\Models\Project;
 use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Components\Table;
@@ -286,11 +279,12 @@ class CollaboratorsRelationManager extends RelationManager
 {
     protected static string $relationship = 'collaborators';
 
-    public static function editableTable(Project $parent): Table
+    public function table(Table $table): Table
     {
         $resource = ProjectResource::class;
+        $parent = $this->getOwnerRecord();
 
-        return static::getTable($parent)
+        return $table
             ->recordActions([static::detachAction($resource, $parent)])
             ->toolbarActions([static::detachBulkAction($resource, $parent)]);
     }
@@ -304,7 +298,6 @@ A row action detaches the row that was clicked. When the manager allows duplicat
 A `HasMany` or `MorphMany` child already exists somewhere and needs its foreign key pointed at this parent. `associateAction()` opens the same picker as attach, with no pivot fields, and `dissociateAction()` and `dissociateBulkAction()` clear the link again. Dissociating sets the foreign key to null, and the morph type too on a `MorphMany`. It never deletes the record.
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
-use App\Models\Project;
 use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Components\Table;
@@ -315,11 +308,12 @@ class TasksRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'title';
 
-    public static function editableTable(Project $parent): Table
+    public function table(Table $table): Table
     {
         $resource = ProjectResource::class;
+        $parent = $this->getOwnerRecord();
 
-        return static::getTable($parent)
+        return $table
             ->headerActions([static::associateAction($resource, $parent)])
             ->recordActions([static::dissociateAction($resource, $parent)])
             ->toolbarActions([static::dissociateBulkAction($resource, $parent)]);
