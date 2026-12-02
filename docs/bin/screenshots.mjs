@@ -140,7 +140,7 @@ const fieldset = (legend) => (page) => page.locator('fieldset').filter({ has: pa
 const fieldExactly = (label) => (page) => page.locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: new RegExp(`^\\s*${label}\\s*\\*?\\s*$`) }) });
 // A repeater or builder, by its own label (a direct child, so item labels inside never match).
 const compound = (label) => (page) => page.locator('[data-slot="oriel-builder"], [data-slot="oriel-repeater"]').filter({
-    has: page.locator(':scope > [data-slot="field-label"]', { hasText: new RegExp(`^\\s*${label}\\s*\\*?\\s*$`) }),
+    has: page.locator(':scope > [data-slot="field-label-row"] [data-slot="field-label"]', { hasText: new RegExp(`^\\s*${label}\\s*\\*?\\s*$`) }),
 });
 const choose = (scope, option) => async (page) => {
     await scope(page).getByRole('combobox').first().click();
@@ -1591,7 +1591,7 @@ const shots = [
     {
         file: 'forms/builder/item-actions',
         path: '/oriel-item-actions',
-        target: (page) => section('Builder')(page).locator('[data-slot="oriel-builder"]').filter({ has: page.locator(':scope > [data-slot="field-label"]', { hasText: 'Notes' }) }),
+        target: (page) => section('Builder')(page).locator('[data-slot="oriel-builder"]').filter({ has: page.locator(':scope > [data-slot="field-label-row"] [data-slot="field-label"]', { hasText: 'Notes' }) }),
         width: 720,
     },
     {
