@@ -600,7 +600,7 @@ class OwnedProjectsRelationManager extends RelationManager
 }
 ```
 
-`deleteAction()`, `restoreAction()`, `forceDeleteAction()`, `restoreBulkAction()` and `forceDeleteBulkAction()` are the prebuilt actions pointed at this parent's routes, and a restore shows only on a trashed row. Only a trashed row can be restored or permanently deleted: a live row answers 404, and in a bulk write it counts as a failure and is left alone. A bulk selection that could only be partly processed says so in its notification.
+`deleteAction()`, `restoreAction()`, `forceDeleteAction()`, `restoreBulkAction()` and `forceDeleteBulkAction()` are the prebuilt actions pointed at this parent's routes, and a restore shows only on a trashed row. Only a trashed row can be restored or permanently deleted: a live row answers 404, and in a bulk write it counts as a failure and is left alone. A bulk selection that could only be partly processed says so in its notification. These bulk routes run the manager's own write and send their own notification, so a preset's `using()`, `successNotificationTitle()`, `failureNotification()` and `authorizeIndividualRecords()` do not apply on a manager (the six lifecycle hooks do). Reword the notification with `$pluralModelLabel`, or point the action at a route of your own.
 
 A policy that refuses `restore` for one row but allows `restoreAny` does not stop that row in a bulk restore, as with a bulk delete. `routes(except: ['restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete'])` leaves any of them unbound. No manager route copies a row.
 

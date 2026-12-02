@@ -224,3 +224,7 @@ The 2026-11-30 amendment gave a re-evaluation the chain `outerRecords`, which na
 ## Amended by the code review round 27 (2026-12-02)
 
 The amendments above name `Action::callIsRoutable()`. That method does not exist: the refusal of a closure action no page routes is the LogicException in `Action::toNode()` ("nothing routed it there"), and the call walk's `tableInRowModal` lineage is passed down by each opener. The behaviour those amendments record is unchanged.
+
+## Amended by the code review round 27 (2026-12-02): the manager's bulk presets
+
+The relation manager's bulk restore and bulk force delete routes keep their own write and their own notification (`BulkProcessingReport`, ADR-0093), as the amendment of 2026-11-30 records for the factories. That also means a preset's `using()`, `successNotificationTitle()`, `failureNotification()` and `authorizeIndividualRecords()` do not apply when the preset is drawn on a manager: the controller runs its own closure and `$report->notify()`, and only the six lifecycle hooks run (through `ActionLifecycle`). The same preset therefore reports through two pipelines depending on where it is drawn. This is a documented limit (docs/resources/relation-managers.mdx), not a decision to keep two models; folding them is the larger change the code review lists among the bundles not done now.
