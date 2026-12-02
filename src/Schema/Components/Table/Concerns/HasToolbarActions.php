@@ -36,7 +36,6 @@ trait HasToolbarActions
         return $this;
     }
 
-    /** Makes the table selectable. Detected on the builders, so no modal schema serializes. */
     /** @param  list<Component>|null  $actions */
     private function headDeleteBulkActions(string $modelLabel, ?array $actions = null): void
     {
@@ -49,7 +48,10 @@ trait HasToolbarActions
         }
     }
 
-    /** Structural by default; `$visibleOnly` is v5's isSelectionEnabled(), which counts only a visible bulk action. */
+    /**
+     * Makes the table selectable. Detected on the builders, so no modal schema serializes.
+     * Structural by default; `$visibleOnly` is v5's isSelectionEnabled(), which counts only a visible bulk action.
+     */
     private function hasBulkAction(bool $visibleOnly = false): bool
     {
         foreach ($this->toolbarActions as $action) {

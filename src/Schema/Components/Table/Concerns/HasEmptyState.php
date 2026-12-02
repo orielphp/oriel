@@ -44,8 +44,7 @@ trait HasEmptyState
 
     /**
      * Ordinary Action and ActionGroup nodes; typically the create action that would fill the table.
-     */
-    /**
+     *
      * @param  array<mixed>  $actions
      */
     public function emptyStateActions(array $actions): static

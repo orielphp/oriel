@@ -16,8 +16,9 @@ use Oriel\Oriel\Schema\Support\AggregateExpression;
 
 /**
  * Footer summaries. Every summary derives from the same query the rows do: on the query() path
- * that is filteredQuery(), shared with rendering and select-all, so search and filters narrow the
- * footer by construction. A records() source is request-blind, so its summaries are unfiltered
+ * that is searchedAndFilteredQuery(), shared with rendering and select-all, so search and filters
+ * narrow the footer by construction (filteredQuery() adds the selection cap and refuses a
+ * selectability predicate, neither of which applies to a summary). A records() source is request-blind, so its summaries are unfiltered
  * too, and single-page, so only the total row appears.
  */
 trait HasSummaries

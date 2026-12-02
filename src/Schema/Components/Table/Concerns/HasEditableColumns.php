@@ -65,8 +65,9 @@ trait HasEditableColumns
         return array_find($this->flatColumns, static fn (Column $column): bool => $column->key === $name);
     }
 
-    /** A read-only column and an undeclared one are deliberately indistinguishable. */
     /**
+     * A read-only column and an undeclared one are deliberately indistinguishable.
+     *
      * @return (Column&Editable)|null
      */
     public function findEditableColumn(string $name): ?Editable

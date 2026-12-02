@@ -269,8 +269,11 @@ trait HasColumns
         return array_any($this->layoutContainers(), static fn (LayoutComponent $container): bool => $container->isCollapsible());
     }
 
-    /** Every container in the declared tree, nested ones included. */
-    /** @return list<LayoutComponent> */
+    /**
+     * Every container in the declared tree, nested ones included.
+     *
+     * @return list<LayoutComponent>
+     */
     private function layoutContainers(): array
     {
         $containers = [];
