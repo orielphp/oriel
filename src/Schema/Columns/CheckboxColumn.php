@@ -38,6 +38,15 @@ final class CheckboxColumn extends Column implements Editable
         return $column;
     }
 
+    /** v5's setUp() default: `rules(['boolean'])`, which an author's rules() replaces. */
+    #[\Override]
+    protected function configure(): void
+    {
+        $this->rules(['boolean']);
+
+        parent::configure();
+    }
+
     /**
      * @return array<string, mixed>
      */

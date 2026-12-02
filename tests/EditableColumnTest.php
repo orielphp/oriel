@@ -889,10 +889,25 @@ describe('CheckboxColumn and the editable name (ADR-0094)', function (): void {
             ->toThrow(InvalidArgumentException::class, 'cannot take part in a form submission');
     });
 
+    it('refuses a non boolean post on a toggle and a checkbox that declare no rules, as v5 does', function (): void {
+        $row = ['_key' => '1', 'done' => false];
+
+        foreach ([ToggleColumn::make('done'), CheckboxColumn::make('done')] as $column) {
+            $table = Table::make('tasks')->columns([$column->updateStateUsing('/cell')])->records([$row]);
+
+            foreach (['maybe', 2, ['x']] as $value) {
+                expect(fn () => $table->validateEdit('done', $value, $row))->toThrow(ValidationException::class);
+            }
+
+            expect($table->validateEdit('done', true, $row))->toBeTrue()
+                ->and($table->validateEdit('done', null, $row))->toBeNull();
+        }
+    });
+
     it('validates through the same table boundary the toggle does', function (): void {
         $row = ['_key' => '1', 'done' => false];
         $table = Table::make('tasks')
-            ->columns([CheckboxColumn::make('done')->updateStateUsing('/cell')->rules(['boolean'])])
+            ->columns([CheckboxColumn::make('done')->updateStateUsing('/cell')])
             ->records([$row]);
 
         expect($table->validateEdit('done', true, $row))->toBeTrue();

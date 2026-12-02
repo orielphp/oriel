@@ -160,3 +160,7 @@ The demo converts the tasks relation manager's `done` column, which is what a ch
 ## Amended by ADR-0145 (2026-10-19)
 
 `Builder::addBetweenAction()` refuses a closure typed `Action` or with a parameter named `$action`, naming the fix.
+
+## Amended 2026-12-02 (code review C2-06)
+
+D8 and the map said both editable boolean columns carried v5's `setUp()` default of `rules(['boolean'])`. Neither did: `ToggleColumn` and `CheckboxColumn` had no rule, so `validateEdit()` handed any posted value (`'maybe'`, `2`, a list) back for the application to write into a boolean column, and the one test of boolean validation added the rule by hand. Both columns now set `rules(['boolean'])` in `configure()`, as v5's `setUp()` does, and an author's `rules()` replaces it, as in v5 (`tables/src/Columns/ToggleColumn.php` and `CheckboxColumn.php`, `setUp()`). BREAKING: a cell edit of one of these columns that posts a non boolean value is now refused with a 422, where it was accepted.
