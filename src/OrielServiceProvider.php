@@ -94,7 +94,6 @@ class OrielServiceProvider extends PackageServiceProvider
             ->name('oriel')
             ->hasTranslations()
             ->hasConfigFile()
-            ->hasViews()
             ->hasCommands([PruneUploadsCommand::class, CacheComponentsCommand::class, ClearCachedComponentsCommand::class])
             ->hasMigrations(['create_exports_table', 'create_imports_table', 'create_failed_import_rows_table']);
     }

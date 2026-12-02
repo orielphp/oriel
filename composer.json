@@ -46,8 +46,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Oriel\\Oriel\\": "src/",
-            "Oriel\\Oriel\\Database\\Factories\\": "database/factories/"
+            "Oriel\\Oriel\\": "src/"
         }
     },
     "autoload-dev": {
