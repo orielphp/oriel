@@ -133,7 +133,7 @@ trait NormalizesOptions
             return null;
         }
 
-        $options = $this->evaluate($this->propValue('options'), $this->evaluationBag());
+        $options = $this->evaluate($this->propValue('options'));
 
         if (! is_array($options) && ! is_string($options)) {
             return null;

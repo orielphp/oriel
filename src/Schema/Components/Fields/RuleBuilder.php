@@ -107,12 +107,12 @@ final class RuleBuilder extends Field implements ParsesFilterState
 
     private function resolvedMaxRules(): int
     {
-        return self::ruleCount($this->evaluate($this->maxRules, $this->evaluationBag()));
+        return self::ruleCount($this->evaluate($this->maxRules));
     }
 
     private function resolvedMaxNestingDepth(): int
     {
-        return self::nestingDepth($this->evaluate($this->maxNestingDepth, $this->evaluationBag()));
+        return self::nestingDepth($this->evaluate($this->maxNestingDepth));
     }
 
     /**
@@ -142,7 +142,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
             return $this->constraintPickerColumns;
         }
 
-        $columns = $this->evaluate($this->constraintPickerColumns, $this->evaluationBag());
+        $columns = $this->evaluate($this->constraintPickerColumns);
 
         if (! is_int($columns) && ! is_array($columns)) {
             throw new InvalidArgumentException(sprintf('The rule builder "%s" has constraintPickerColumns() resolving to %s, not a column count or a breakpoint map.', $this->filterStateName(), get_debug_type($columns)));
@@ -158,7 +158,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
      */
     private function resolvedConstraintPickerWidth(): ?string
     {
-        $width = $this->evaluate($this->constraintPickerWidth, $this->evaluationBag());
+        $width = $this->evaluate($this->constraintPickerWidth);
 
         if ($width !== null && ! $width instanceof Width) {
             throw new InvalidArgumentException(sprintf('The rule builder "%s" has constraintPickerWidth() resolving to %s, not a Width.', $this->filterStateName(), get_debug_type($width)));

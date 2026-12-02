@@ -2265,7 +2265,7 @@ class Action extends Component
             }
         }
 
-        if ($this->declaredColor !== null && $this->menu?->drawsMenu() === true && ! array_key_exists('color', $props) && ! $this->leftForRowChrome($this->declaredColor) && $this->evaluate($this->declaredColor, $this->evaluationBag()) === 'primary') {
+        if ($this->declaredColor !== null && $this->menu?->drawsMenu() === true && ! array_key_exists('color', $props) && ! $this->leftForRowChrome($this->declaredColor) && $this->evaluate($this->declaredColor) === 'primary') {
             $props['color'] = 'primary';
         }
 

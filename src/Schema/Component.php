@@ -224,7 +224,7 @@ abstract class Component
         }
 
         try {
-            return $this->evaluate($declared, $this->evaluationBag()) === true;
+            return $this->evaluate($declared) === true;
         } catch (TypeError) {
             return true;
         }
@@ -1094,7 +1094,7 @@ abstract class Component
             return $inherited;
         }
 
-        $own = $this->evaluate($declared, $this->evaluationBag());
+        $own = $this->evaluate($declared);
 
         return $own === null ? $inherited : (bool) $own;
     }
@@ -1203,7 +1203,7 @@ abstract class Component
 
             try {
                 foreach ($entries as $entry) {
-                    foreach (Arr::wrap($entry instanceof Closure ? $this->evaluate($entry, $this->evaluationBag()) : $entry) as $component) {
+                    foreach (Arr::wrap($entry instanceof Closure ? $this->evaluate($entry) : $entry) as $component) {
                         $resolved[] = $component instanceof Component ? $component : throw new InvalidArgumentException(sprintf('A closure given to the "%s" slot of %s returned %s. Return an action, a list of actions, or null.', $name, static::class, get_debug_type($component)));
                     }
                 }

@@ -80,7 +80,7 @@ abstract class Field extends Component
      */
     public function getLabel(): ?string
     {
-        $label = $this->evaluate($this->propValue('label'), $this->evaluationBag());
+        $label = $this->evaluate($this->propValue('label'));
         $name = $this->fieldName();
 
         if (! is_string($label) || $label === '') {
@@ -142,7 +142,7 @@ abstract class Field extends Component
      */
     public function isDisabled(): bool
     {
-        return $this->evaluate($this->propValue('disabled'), $this->evaluationBag()) === true || $this->isDisabledByContainer();
+        return $this->evaluate($this->propValue('disabled')) === true || $this->isDisabledByContainer();
     }
 
     #[\Override]
@@ -172,7 +172,7 @@ abstract class Field extends Component
         }
 
         try {
-            return $this->evaluate($disabled, $this->evaluationBag()) === true;
+            return $this->evaluate($disabled) === true;
         } catch (TypeError) {
             return true;
         }

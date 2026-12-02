@@ -41,7 +41,7 @@ trait HasStorageFormat
             return null;
         }
 
-        return $this->knownStorageFormat($this->evaluate($this->declaredStorageFormat, $this->evaluationBag()));
+        return $this->knownStorageFormat($this->evaluate($this->declaredStorageFormat));
     }
 
     private function knownStorageFormat(mixed $format): string
@@ -60,7 +60,7 @@ trait HasStorageFormat
     /** seconds() omits the prop at its true default, so absent means shown. */
     protected function secondsAreShown(): bool
     {
-        return $this->evaluate($this->propValue('seconds'), $this->evaluationBag()) !== false;
+        return $this->evaluate($this->propValue('seconds')) !== false;
     }
 
     /**

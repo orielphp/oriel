@@ -20,7 +20,7 @@ trait CanBeAutocapitalized
 
     public function getAutocapitalize(): ?string
     {
-        $autocapitalize = $this->evaluate($this->autocapitalize, $this->evaluationBag());
+        $autocapitalize = $this->evaluate($this->autocapitalize);
 
         return match (true) {
             $autocapitalize === true => 'on',

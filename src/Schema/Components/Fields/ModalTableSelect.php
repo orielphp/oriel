@@ -652,7 +652,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /** The authored label, else the relationship's name as words, as in v5. */
     private function headingLabel(): string
     {
-        $label = $this->evaluate($this->propValue('label'), $this->evaluationBag());
+        $label = $this->evaluate($this->propValue('label'));
 
         if (is_string($label) && $label !== '') {
             return $label;

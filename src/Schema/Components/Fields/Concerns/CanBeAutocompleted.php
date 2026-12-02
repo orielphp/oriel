@@ -20,7 +20,7 @@ trait CanBeAutocompleted
 
     public function getAutocomplete(): ?string
     {
-        $autocomplete = $this->evaluate($this->autocomplete, $this->evaluationBag());
+        $autocomplete = $this->evaluate($this->autocomplete);
 
         return match (true) {
             $autocomplete === true => 'on',

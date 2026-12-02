@@ -65,7 +65,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
     {
         // A closure's answer is normalized and refused as the array form is, once resolved.
         return $this->propUnlessResolved('columns', $columns instanceof Closure
-            ? fn (): int|array => self::normalizedColumns($this->evaluate($columns, $this->evaluationBag()))
+            ? fn (): int|array => self::normalizedColumns($this->evaluate($columns))
             : self::normalizedColumns($columns), 1);
     }
 

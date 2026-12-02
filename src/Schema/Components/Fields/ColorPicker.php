@@ -54,7 +54,7 @@ final class ColorPicker extends Field
 
     private function resolvedFormat(): string
     {
-        return self::knownFormat($this->evaluate($this->propValue('format'), $this->evaluationBag()) ?? 'hex');
+        return self::knownFormat($this->evaluate($this->propValue('format')) ?? 'hex');
     }
 
     public function hex(): static

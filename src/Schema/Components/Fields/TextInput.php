@@ -126,7 +126,7 @@ final class TextInput extends TextField
     #[\Override]
     public function castsStateToNumber(): bool
     {
-        return $this->evaluate($this->propValue('inputType'), $this->evaluationBag()) === 'number';
+        return $this->evaluate($this->propValue('inputType')) === 'number';
     }
 
     #[\Override]
@@ -139,7 +139,7 @@ final class TextInput extends TextField
     {
         return $condition === true
             ? $value
-            : fn (): string|int|null => $this->evaluate($condition, $this->evaluationBag()) === true ? $value : null;
+            : fn (): string|int|null => $this->evaluate($condition) === true ? $value : null;
     }
 
     /**
@@ -154,7 +154,7 @@ final class TextInput extends TextField
 
         $this->inputType($condition === true
             ? $type
-            : fn (): string => $this->evaluate($condition, $this->evaluationBag()) === true ? $type : 'text');
+            : fn (): string => $this->evaluate($condition) === true ? $type : 'text');
 
         return $rule === null ? $this : $this->rule($rule, $condition);
     }

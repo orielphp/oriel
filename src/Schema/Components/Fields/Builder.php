@@ -223,7 +223,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
             return $this->blockPickerColumns;
         }
 
-        $columns = $this->evaluate($this->blockPickerColumns, $this->evaluationBag());
+        $columns = $this->evaluate($this->blockPickerColumns);
 
         if (! is_int($columns) && ! is_array($columns)) {
             throw new InvalidArgumentException(sprintf('Builder::make(\'%s\')->blockPickerColumns() must resolve to a column count or a breakpoint map; it resolved to %s.', $this->fieldName() ?? '', get_debug_type($columns)));
@@ -333,7 +333,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      */
     private function resolvedBlockPickerWidth(): ?string
     {
-        $width = $this->evaluate($this->blockPickerWidth, $this->evaluationBag());
+        $width = $this->evaluate($this->blockPickerWidth);
 
         if ($width !== null && ! $width instanceof Width) {
             throw new InvalidArgumentException(sprintf('Builder::make(\'%s\')->blockPickerWidth() must resolve to a Width; it resolved to %s.', $this->fieldName() ?? '', get_debug_type($width)));

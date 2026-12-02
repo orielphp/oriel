@@ -529,7 +529,7 @@ final class FileUpload extends Field
         $rules = ['array'];
 
         foreach (['minFiles' => 'min', 'maxFiles' => 'max'] as $prop => $rule) {
-            $count = $this->evaluate($this->propValue($prop), $this->evaluationBag());
+            $count = $this->evaluate($this->propValue($prop));
 
             if (is_int($count)) {
                 $rules[] = $rule.':'.$count;

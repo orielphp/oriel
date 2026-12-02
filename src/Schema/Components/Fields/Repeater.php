@@ -178,7 +178,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
     private function resolvedDefaultItems(): int
     {
-        return self::guardDefaultItemCount($this->evaluate($this->defaultItems, $this->evaluationBag()));
+        return self::guardDefaultItemCount($this->evaluate($this->defaultItems));
     }
 
     /**

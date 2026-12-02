@@ -121,7 +121,7 @@ final class Phone extends Field
     protected function resolveProps(): array
     {
         $codes = $this->countryCodes instanceof Closure
-            ? self::dialableCodes($this->evaluate($this->countryCodes, $this->evaluationBag()))
+            ? self::dialableCodes($this->evaluate($this->countryCodes))
             : $this->countryCodes ?? Countries::dialableCodes();
         $labels = Countries::only($codes);
 

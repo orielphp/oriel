@@ -349,7 +349,7 @@ final class Slider extends Field
 
     private function resolve(string $prop): mixed
     {
-        return $this->evaluate($this->propValue($prop), $this->evaluationBag());
+        return $this->evaluate($this->propValue($prop));
     }
 
     /**
@@ -452,7 +452,7 @@ final class Slider extends Field
 
     private function isUnconstrained(): bool
     {
-        $behavior = $this->evaluate($this->behavior, $this->evaluationBag());
+        $behavior = $this->evaluate($this->behavior);
 
         return in_array(Behavior::Unconstrained, $behavior instanceof Behavior ? [$behavior] : (is_array($behavior) ? $behavior : []), true);
     }
@@ -496,7 +496,7 @@ final class Slider extends Field
      */
     private function behaviorForWire(int $handles): string
     {
-        $resolved = $this->evaluate($this->behavior, $this->evaluationBag());
+        $resolved = $this->evaluate($this->behavior);
         $behaviors = $resolved instanceof Behavior ? [$resolved] : (is_array($resolved) ? $resolved : []);
 
         foreach ($behaviors as $behavior) {
@@ -519,7 +519,7 @@ final class Slider extends Field
     /** @return bool|list<bool> */
     private function resolveTooltips(int $handles): bool|array
     {
-        $tooltips = $this->evaluate($this->tooltips, $this->evaluationBag());
+        $tooltips = $this->evaluate($this->tooltips);
 
         if (is_bool($tooltips)) {
             return $tooltips;
@@ -546,7 +546,7 @@ final class Slider extends Field
      */
     private function resolvePips(array $props): array
     {
-        $mode = $this->evaluate($this->pipsMode, $this->evaluationBag());
+        $mode = $this->evaluate($this->pipsMode);
 
         if (! $mode instanceof PipsMode) {
             unset($props['pipsDensity'], $props['pipsValues'], $props['steppedPips']);

@@ -390,7 +390,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         } elseif ($this->getOptionLabelUsing !== null) {
             $label = $this->evaluate($this->getOptionLabelUsing, ['value' => $key]);
         } else {
-            $options = $this->evaluate($this->propValue('options'), $this->evaluationBag());
+            $options = $this->evaluate($this->propValue('options'));
 
             foreach (is_array($options) ? OptionList::normalize($options) : [] as $option) {
                 if (is_scalar($option['value']) && (string) $option['value'] === (string) $key) {
@@ -934,7 +934,7 @@ final class Select extends Field implements CanSaveThroughRelationship
      */
     private function withOptionModalChrome(array $chrome): array
     {
-        $width = $this->evaluate($this->optionModalWidth, $this->evaluationBag());
+        $width = $this->evaluate($this->optionModalWidth);
 
         if ($width !== null && ! $width instanceof Width) {
             throw new InvalidArgumentException(sprintf('The select "%s" has optionModalWidth() resolving to %s, not a Width.', $this->fieldName(), get_debug_type($width)));
@@ -1138,7 +1138,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     #[\Override]
     protected function holdsManyRecords(): bool
     {
-        return $this->evaluate($this->propValue('multiple'), $this->evaluationBag()) === true;
+        return $this->evaluate($this->propValue('multiple')) === true;
     }
 
     /**

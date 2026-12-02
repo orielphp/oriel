@@ -70,7 +70,7 @@ trait CanLimitItemsLength
 
     private function itemCount(string $prop): ?int
     {
-        $count = $this->evaluate($this->propValue($prop), $this->evaluationBag());
+        $count = $this->evaluate($this->propValue($prop));
 
         return is_int($count) ? $count : null;
     }

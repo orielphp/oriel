@@ -62,7 +62,7 @@ final class Block extends Component
     /** @internal For the composed rule. */
     public function getMaxItems(): ?int
     {
-        $count = $this->evaluate($this->propValue('maxItems'), $this->evaluationBag());
+        $count = $this->evaluate($this->propValue('maxItems'));
 
         return is_int($count) ? $count : null;
     }
@@ -70,7 +70,7 @@ final class Block extends Component
     /** @internal The label a message names the block by: its own, else v5's headline of the name. */
     public function resolvedLabel(): string
     {
-        $label = $this->evaluate($this->propValue('label'), $this->evaluationBag());
+        $label = $this->evaluate($this->propValue('label'));
 
         return is_string($label) && $label !== '' ? $label : Str::headline($this->blockType());
     }
