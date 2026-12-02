@@ -138,20 +138,6 @@ final class RvPlainDeepPage extends RvPage
     }
 }
 
-/**
- * @param  array<string, mixed>  $payload
- * @return array<string, mixed>|null
- */
-function rvScope(mixed $test, string $uri, array $payload): ?array
-{
-    return $test->post($uri.'/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], [
-        'X-Inertia' => 'true',
-        'X-Inertia-Version' => '1',
-        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
-        'X-Inertia-Partial-Component' => 'OrielPage',
-    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
-}
-
 /** @return array<string, mixed> */
 function rvRetitle(RvTask $row, RvTask $outer): array
 {
@@ -181,8 +167,8 @@ it('answers a live action under a row action that reads its row, for the row it 
     $closed = RvProject::create(['name' => 'Closed', 'code' => 'closed']);
     $live = fn (RvProject $row): array => ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'inside', Page::REACTIVE_RECORD_KEY => (string) $row->getKey()];
 
-    expect(rvScope($this, '/rv', $live($apollo))['key'] ?? null)->toBe('inside')
-        ->and(rvScope($this, '/rv', $live($closed)))->toBeNull();
+    expect(mountPassScope($this, '/rv', $live($apollo))['key'] ?? null)->toBe('inside')
+        ->and(mountPassScope($this, '/rv', $live($closed)))->toBeNull();
 });
 
 /** @return array<string, mixed> */
@@ -197,12 +183,12 @@ it('answers two tables deep only for a chain naming every outer row, asking the 
     $task = RvTask::create(['title' => 'Brief']);
     $chain = fn (RvProject $project): array => rvRetitleDeep($task, (string) $project->getKey(), (string) $task->getKey());
 
-    expect(rvScope($this, '/rv-deep', $chain($apollo))['children'][0]['props']['default'] ?? null)->toBe('Brief')
-        ->and(rvScope($this, '/rv-deep', $chain($closed)))->toBeNull()
+    expect(mountPassScope($this, '/rv-deep', $chain($apollo))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(mountPassScope($this, '/rv-deep', $chain($closed)))->toBeNull()
         // One key names one row of two, so nothing answers, whatever the page draws.
-        ->and(rvScope($this, '/rv-deep', rvRetitle($task, $task)))->toBeNull()
-        ->and(rvScope($this, '/rv-plain-deep', rvRetitle($task, $task)))->toBeNull()
-        ->and(rvScope($this, '/rv-plain-deep', $chain($closed))['children'][0]['props']['default'] ?? null)->toBe('Brief');
+        ->and(mountPassScope($this, '/rv-deep', rvRetitle($task, $task)))->toBeNull()
+        ->and(mountPassScope($this, '/rv-plain-deep', rvRetitle($task, $task)))->toBeNull()
+        ->and(mountPassScope($this, '/rv-plain-deep', $chain($closed))['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
 
 it('answers two tables deep under a layout reading the outermost row for the chain that names it', function (): void {
@@ -211,9 +197,9 @@ it('answers two tables deep under a layout reading the outermost row for the cha
     $task = RvTask::create(['title' => 'Brief']);
     $chain = fn (RvProject $project): array => rvRetitleDeep($task, (string) $project->getKey(), (string) $task->getKey());
 
-    expect(rvScope($this, '/rv-layout-deep', $chain($apollo))['children'][0]['props']['default'] ?? null)->toBe('Brief')
-        ->and(rvScope($this, '/rv-layout-deep', $chain($closed)))->toBeNull()
-        ->and(rvScope($this, '/rv-layout-deep', rvRetitle($task, $task)))->toBeNull();
+    expect(mountPassScope($this, '/rv-layout-deep', $chain($apollo))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(mountPassScope($this, '/rv-layout-deep', $chain($closed)))->toBeNull()
+        ->and(mountPassScope($this, '/rv-layout-deep', rvRetitle($task, $task)))->toBeNull();
 });
 
 it('answers nothing for a live action that names no row, under a layout reading a row no key names', function (): void {
@@ -221,8 +207,8 @@ it('answers nothing for a live action that names no row, under a layout reading 
     $task = RvTask::create(['title' => 'Brief']);
     $live = ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'deeplive'];
 
-    expect(rvScope($this, '/rv-layout-deep', $live))->toBeNull()
-        ->and(rvScope($this, '/rv-plain-deep', $live)['key'] ?? null)->toBe('deeplive');
+    expect(mountPassScope($this, '/rv-layout-deep', $live))->toBeNull()
+        ->and(mountPassScope($this, '/rv-plain-deep', $live)['key'] ?? null)->toBe('deeplive');
 });
 
 it('answers under a layout reading a row a pinned outer row action lends', function (): void {
@@ -230,12 +216,12 @@ it('answers under a layout reading a row a pinned outer row action lends', funct
     $task = RvTask::create(['title' => 'Brief']);
     $live = ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'deeplive'];
 
-    expect(rvScope($this, '/rv-pinned-deep', $live)['key'] ?? null)->toBe('deeplive');
+    expect(mountPassScope($this, '/rv-pinned-deep', $live)['key'] ?? null)->toBe('deeplive');
 });
 
 it('answers under a layout reading a row a pinned opener further in lends', function (): void {
     RvProject::create(['name' => 'Apollo']);
     RvTask::create(['title' => 'Brief']);
 
-    expect(rvScope($this, '/rv-pinned-mid-deep', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'deeplive'])['key'] ?? null)->toBe('deeplive');
+    expect(mountPassScope($this, '/rv-pinned-mid-deep', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'deeplive'])['key'] ?? null)->toBe('deeplive');
 });

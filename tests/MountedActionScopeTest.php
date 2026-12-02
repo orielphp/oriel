@@ -130,20 +130,6 @@ class MasValidatingPage extends Page
     }
 }
 
-/**
- * @param  array<string, mixed>  $payload
- * @return array<string, mixed>|null
- */
-function masScope(mixed $test, string $uri, array $payload): ?array
-{
-    return $test->post($uri.'/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], [
-        'X-Inertia' => 'true',
-        'X-Inertia-Version' => '1',
-        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
-        'X-Inertia-Partial-Component' => 'OrielPage',
-    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
-}
-
 /** @param array<string, mixed> $node */
 function masDefault(array $node, string $name): mixed
 {
@@ -183,7 +169,7 @@ it('draws the nested modal first with no parent, as the page paints it before an
 });
 
 it('hands the nested modal its parent\'s posted state, the parent resolved from the page\'s own walk', function (): void {
-    $scope = masScope($this, '/mas', [
+    $scope = mountPassScope($this, '/mas', [
         'state' => [],
         'updated' => null,
         'action' => 'generate-reference',
@@ -195,7 +181,7 @@ it('hands the nested modal its parent\'s posted state, the parent resolved from 
 });
 
 it('ignores posted state for an action that does not enclose the nested modal', function (): void {
-    $scope = masScope($this, '/mas', [
+    $scope = mountPassScope($this, '/mas', [
         'state' => [],
         'updated' => null,
         'action' => 'generate-reference',
@@ -207,14 +193,14 @@ it('ignores posted state for an action that does not enclose the nested modal', 
 });
 
 it('answers nothing for a chain it cannot read', function (): void {
-    expect(masScope($this, '/mas', ['state' => [], 'updated' => null, 'action' => 'generate-reference', 'parents' => 'create-invoice']))->toBeNull()
-        ->and(masScope($this, '/mas', ['state' => [], 'updated' => null, 'action' => 'generate-reference', 'parents' => []]))->not->toBeNull();
+    expect(mountPassScope($this, '/mas', ['state' => [], 'updated' => null, 'action' => 'generate-reference', 'parents' => 'create-invoice']))->toBeNull()
+        ->and(mountPassScope($this, '/mas', ['state' => [], 'updated' => null, 'action' => 'generate-reference', 'parents' => []]))->not->toBeNull();
 });
 
 it('refuses getValidatedData() inside a nested modal\'s re-evaluation by name', function (): void {
     $this->withoutExceptionHandling();
 
-    expect(fn () => masScope($this, '/mas-validating', [
+    expect(fn () => mountPassScope($this, '/mas-validating', [
         'state' => [],
         'updated' => null,
         'action' => 'judge',
@@ -230,21 +216,21 @@ it('refuses a nested modal reading a parent that has no key, at build', function
 });
 
 it('hands a root action null and an empty chain, as v5 injects null into a root action', function (): void {
-    $scope = masScope($this, '/mas', ['state' => [], 'updated' => null, 'action' => 'elsewhere-reader', 'parents' => []]);
+    $scope = mountPassScope($this, '/mas', ['state' => [], 'updated' => null, 'action' => 'elsewhere-reader', 'parents' => []]);
 
     expect(masDefault($scope, 'prefix'))->toBe('ROOT')
         ->and(masDefault($scope, 'chain'))->toBe('elsewhere-reader');
 });
 
 it('re-evaluates a nested modal that reads no parent under a parent with no key', function (): void {
-    $scope = masScope($this, '/mas-review', ['state' => ['note' => 'x'], 'updated' => 'note', 'action' => 'zz-plain']);
+    $scope = mountPassScope($this, '/mas-review', ['state' => ['note' => 'x'], 'updated' => 'note', 'action' => 'zz-plain']);
 
     expect($scope['key'])->toBe('zz-plain');
 });
 
 it('injects the parent to a parameter typed MountedAction under any name, and null at first paint', function (): void {
     $first = nodeWithKey($this->get('/mas-review', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'typed');
-    $scope = masScope($this, '/mas-review', ['state' => [], 'updated' => null, 'action' => 'typed', 'parents' => [['key' => 'counted', 'state' => ['title' => 'T']]]]);
+    $scope = mountPassScope($this, '/mas-review', ['state' => [], 'updated' => null, 'action' => 'typed', 'parents' => [['key' => 'counted', 'state' => ['title' => 'T']]]]);
 
     expect(masDefault($first, 'typed'))->toBe('NONE')
         ->and(masDefault($scope, 'typed'))->toBe('HAS');
@@ -252,7 +238,7 @@ it('injects the parent to a parameter typed MountedAction under any name, and nu
 
 it('builds the parent\'s schema once however often a pass reads it', function (): void {
     MasReviewPage::$parentSchemaBuilds = [];
-    masScope($this, '/mas-review', ['state' => [], 'updated' => null, 'action' => 'typed', 'parents' => [['key' => 'counted', 'state' => ['title' => 'T']]]]);
+    mountPassScope($this, '/mas-review', ['state' => [], 'updated' => null, 'action' => 'typed', 'parents' => [['key' => 'counted', 'state' => ['title' => 'T']]]]);
     $once = MasReviewPage::$parentSchemaBuilds['title'] ?? 0;
 
     expect($once)->toBeGreaterThan(0)->toBeLessThanOrEqual(3);
@@ -260,7 +246,7 @@ it('builds the parent\'s schema once however often a pass reads it', function ()
 
 it('reads the parent for a closure inside a repeater item, which is where the parent is handed', function (): void {
     $envelope = $this->get('/mas-review', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $scope = masScope($this, '/mas-review', ['state' => ['note' => 'x'], 'updated' => 'note', 'action' => 'rows-child', 'parents' => [['key' => 'rows-parent', 'state' => ['title' => 'March']]]]);
+    $scope = mountPassScope($this, '/mas-review', ['state' => ['note' => 'x'], 'updated' => 'note', 'action' => 'rows-child', 'parents' => [['key' => 'rows-parent', 'state' => ['title' => 'March']]]]);
 
     expect(nodeWithKey($envelope, 'rows-child')['props']['readsParent'] ?? false)->toBeTrue()
         ->and(json_encode($scope))->toContain('ROW:March');
@@ -272,7 +258,7 @@ it('reads the parent for a closure inside a repeater item, which is where the pa
  * the server writes a parent-drawn default into exactly those. A prefilled field is not named.
  */
 it('writes a parent-drawn default into every field the renderer names as untouched', function (): void {
-    $scope = masScope($this, '/mas-review', [
+    $scope = mountPassScope($this, '/mas-review', [
         'state' => ['urgent' => false, 'note' => null],
         'updated' => null,
         'action' => 'toggle-child',
@@ -285,7 +271,7 @@ it('writes a parent-drawn default into every field the renderer names as untouch
 });
 
 it('writes nothing into a field the renderer did not name, whatever it holds', function (): void {
-    $scope = masScope($this, '/mas', [
+    $scope = mountPassScope($this, '/mas', [
         'state' => ['prefix' => 'INV', 'chain' => ''],
         'updated' => null,
         'action' => 'generate-reference',
@@ -297,7 +283,7 @@ it('writes nothing into a field the renderer did not name, whatever it holds', f
 });
 
 it('answers nothing for a chain naming one parent twice', function (): void {
-    expect(masScope($this, '/mas', [
+    expect(mountPassScope($this, '/mas', [
         'state' => [],
         'updated' => null,
         'action' => 'generate-reference',
@@ -306,7 +292,7 @@ it('answers nothing for a chain naming one parent twice', function (): void {
 });
 
 it('still writes on a named pass that left before the open pass answered', function (): void {
-    $scope = masScope($this, '/mas-review', [
+    $scope = mountPassScope($this, '/mas-review', [
         'state' => ['urgent' => false, 'note' => 'typed'],
         'updated' => 'note',
         'action' => 'toggle-child',

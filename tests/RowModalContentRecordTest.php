@@ -851,20 +851,6 @@ function rmcEnvelope(mixed $test, string $uri): array
     return $test->get($uri, ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
 }
 
-/**
- * @param  array<string, mixed>  $payload
- * @return array<string, mixed>|null
- */
-function rmcScope(mixed $test, string $uri, array $payload): ?array
-{
-    return $test->post($uri.'/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], [
-        'X-Inertia' => 'true',
-        'X-Inertia-Version' => '1',
-        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
-        'X-Inertia-Partial-Component' => 'OrielPage',
-    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
-}
-
 /** @return array<string, mixed> */
 function rmcMountPass(string $action, Model $row, array $state = []): array
 {
@@ -955,7 +941,7 @@ it('hands a content action\'s mountUsing() the row\'s record on a mount pass nam
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
     foreach (['inspect' => ['note' => ''], 'deep' => ['note' => ''], 'grouped' => ['note' => ''], 'archive' => []] as $key => $state) {
-        rmcScope($this, '/rmc', rmcMountPass($key, $apollo, $state));
+        mountPassScope($this, '/rmc', rmcMountPass($key, $apollo, $state));
     }
 
     expect(RmcSpy::$mounted)->toBe(['inspect:Apollo', 'deep:Apollo', 'grouped:Apollo', 'archive:Apollo']);
@@ -966,7 +952,7 @@ it('hands a content action\'s mountUsing() the row\'s record on a mount pass nam
 it('still has a content action name its row inside the row modal\'s own answer, lent record and all', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
-    $scope = rmcScope($this, '/rmc-lent', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $scope = mountPassScope($this, '/rmc-lent', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
     $inspect = nodeWithKey($scope, 'inspect');
 
     expect($scope['children'][0]['props']['default'])->toBe('Apollo')
@@ -978,14 +964,14 @@ it('still has a content action name its row inside the row modal\'s own answer, 
 it('runs no content action\'s mountUsing() for a row whose modal around it is hidden for that record', function (): void {
     $secret = RmcProject::create(['name' => 'Secret', 'code' => 'secret']);
 
-    expect(rmcScope($this, '/rmc', rmcMountPass('inspect', $secret, ['note' => ''])))->toBeNull()
+    expect(mountPassScope($this, '/rmc', rmcMountPass('inspect', $secret, ['note' => ''])))->toBeNull()
         ->and(RmcSpy::$mounted)->toBe([]);
 });
 
 it('opens a row modal whose footer holds a formless action drawing the lent record', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
-    $scope = rmcScope($this, '/rmc-foot-peek', ['state' => [], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $scope = mountPassScope($this, '/rmc-foot-peek', ['state' => [], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
 
     expect($scope)->not->toBeNull()
         ->and(json_encode($scope))->toContain('Foot peek at Apollo');
@@ -999,7 +985,7 @@ it('withholds a row modal whose only record reader is a formless action in its c
     expect($tag['props']['record'] ?? null)->toBe('{key}')
         ->and($tag)->not->toHaveKey('slots');
 
-    $scope = rmcScope($this, '/rmc-glance', ['state' => ['label' => ''], 'updated' => null, 'action' => 'tag', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $scope = mountPassScope($this, '/rmc-glance', ['state' => ['label' => ''], 'updated' => null, 'action' => 'tag', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
 
     expect(json_encode($scope))->toContain('Glance at [Apollo]');
 });
@@ -1012,7 +998,7 @@ it('withholds a content action whose form reads the record until it names its ro
     expect($annotate['props']['record'] ?? null)->toBe('{key}')
         ->and($annotate)->not->toHaveKey('children');
 
-    $scope = rmcScope($this, '/rmc-annotate', ['state' => ['body' => ''], 'updated' => null, 'action' => 'annotate', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $scope = mountPassScope($this, '/rmc-annotate', ['state' => ['body' => ''], 'updated' => null, 'action' => 'annotate', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
 
     expect($scope['children'][0]['props']['default'])->toBe('rec:Apollo');
 });
@@ -1021,7 +1007,7 @@ it('keeps a nested action\'s own record over the row, as v5 does', function (): 
     RmcProject::create(['name' => 'Apollo']);
     RmcProject::create(['name' => 'Pinned']);
 
-    $scope = rmcScope($this, '/rmc-pinned', ['state' => ['note' => ''], 'updated' => null, 'action' => 'pinned', Page::REACTIVE_OPENING_KEY => ['note'], Page::REACTIVE_MOUNTING_KEY => true]);
+    $scope = mountPassScope($this, '/rmc-pinned', ['state' => ['note' => ''], 'updated' => null, 'action' => 'pinned', Page::REACTIVE_OPENING_KEY => ['note'], Page::REACTIVE_MOUNTING_KEY => true]);
 
     expect($scope)->not->toBeNull()
         ->and(RmcSpy::$mounted)->toBe(['pinned:Pinned']);
@@ -1029,9 +1015,9 @@ it('keeps a nested action\'s own record over the row, as v5 does', function (): 
 
 it('mounts a nested action fetching its row in a records() table with the array row, as v5 finds it by key', function (): void {
     expect(nodeWithKey(rmcEnvelope($this, '/rmc-records'), 'inspect')['props']['record'] ?? null)->toBe('{key}')
-        ->and(rmcScope($this, '/rmc-records', ['state' => ['note' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => '0', Page::REACTIVE_OPENING_KEY => ['note'], Page::REACTIVE_MOUNTING_KEY => true]))->not->toBeNull()
+        ->and(mountPassScope($this, '/rmc-records', ['state' => ['note' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => '0', Page::REACTIVE_OPENING_KEY => ['note'], Page::REACTIVE_MOUNTING_KEY => true]))->not->toBeNull()
         ->and(RmcSpy::$mounted)->toBe(['inspect:Apollo'])
-        ->and(rmcScope($this, '/rmc-records', ['state' => ['note' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => '9', Page::REACTIVE_OPENING_KEY => ['note'], Page::REACTIVE_MOUNTING_KEY => true]))->toBeNull();
+        ->and(mountPassScope($this, '/rmc-records', ['state' => ['note' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => '9', Page::REACTIVE_OPENING_KEY => ['note'], Page::REACTIVE_MOUNTING_KEY => true]))->toBeNull();
 });
 
 it('validates a content link\'s placeholders by its opener\'s rules, as a footer link\'s are', function (): void {
@@ -1076,9 +1062,9 @@ it('names its row from a formless content modal in a row modal, and says it has 
 it('answers a formless content modal\'s mount pass drawn against the row it names', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
-    $peek = rmcScope($this, '/rmc-peek-mount', rmcMountPass('peek', $apollo));
-    $foot = rmcScope($this, '/rmc-peek-mount', rmcMountPass('foot-peek', $apollo));
-    rmcScope($this, '/rmc-content-mount', rmcMountPass('peek', $apollo));
+    $peek = mountPassScope($this, '/rmc-peek-mount', rmcMountPass('peek', $apollo));
+    $foot = mountPassScope($this, '/rmc-peek-mount', rmcMountPass('foot-peek', $apollo));
+    mountPassScope($this, '/rmc-content-mount', rmcMountPass('peek', $apollo));
 
     expect(json_encode($peek))->toContain('Peek at [Apollo]')
         ->and(json_encode($foot))->toContain('Foot peek at [Apollo]')
@@ -1099,9 +1085,9 @@ it('withholds what a formless mounter naming its row draws, so the page never dr
         ->and(nodeWithKey($envelope, 'confirm-strict'))->not->toHaveKey('slots')
         ->and(nodeWithKey($envelope, 'confirm-strict')['props'] ?? [])->toMatchArray(['confirm' => true, 'record' => '{key}', 'opensAfterMount' => true])
         ->and(nodeWithKey($envelope, 'confirm-strict')['props'] ?? [])->not->toHaveKey('formless')
-        ->and(json_encode(rmcScope($this, '/rmc-strict-mount', rmcMountPass('strict', $apollo))))->toContain('Strict at [Apollo]')
+        ->and(json_encode(mountPassScope($this, '/rmc-strict-mount', rmcMountPass('strict', $apollo))))->toContain('Strict at [Apollo]')
         // A formless action drawing the lent record inside it is drawn on the mounter's own answer.
-        ->and(json_encode(rmcScope($this, '/rmc-strict-mount', rmcMountPass('outer', $apollo))))->toContain('Lent at [Apollo]');
+        ->and(json_encode(mountPassScope($this, '/rmc-strict-mount', rmcMountPass('outer', $apollo))))->toContain('Lent at [Apollo]');
 });
 
 it('keeps a withheld form free of the formless bit, all its fields hidden for the row or not', function (): void {
@@ -1114,7 +1100,7 @@ it('keeps a withheld form free of the formless bit, all its fields hidden for th
 });
 
 it('answers a row fetcher in a submenu of a records() table\'s row modal with the array row', function (): void {
-    expect(rmcScope($this, '/rmc-records-submenu', ['state' => [], 'updated' => null, 'action' => 'deep', Page::REACTIVE_RECORD_KEY => '0'])['children'][0]['props']['default'] ?? null)->toBe('deep:Apollo');
+    expect(mountPassScope($this, '/rmc-records-submenu', ['state' => [], 'updated' => null, 'action' => 'deep', Page::REACTIVE_RECORD_KEY => '0'])['children'][0]['props']['default'] ?? null)->toBe('deep:Apollo');
 });
 
 it('leaves a nested action with its own record alone in a records() table, since it fetches nothing', function (): void {
@@ -1133,8 +1119,8 @@ it('withholds no row modal for a formless nested action drawing its own record',
 it('hands the mounts inside an opener holding a record that record, as v5 hands a nested action its parent\'s', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
-    rmcScope($this, '/rmc-record-opener', ['state' => [], 'updated' => null, 'action' => 'check', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
-    $look = rmcScope($this, '/rmc-record-opener', ['state' => [], 'updated' => null, 'action' => 'look', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
+    mountPassScope($this, '/rmc-record-opener', ['state' => [], 'updated' => null, 'action' => 'check', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
+    $look = mountPassScope($this, '/rmc-record-opener', ['state' => [], 'updated' => null, 'action' => 'look', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
 
     expect(RmcSpy::$mounted)->toBe(['check:Apollo', 'look:Apollo'])
         ->and(json_encode($look))->toContain('Look at [Apollo]');
@@ -1147,7 +1133,7 @@ it('asks a table inside a row modal about its own row, not the outer row action 
     $task = RmcTask::create(['title' => 'Brief']);
 
     // The outer row is named too, and asked of the outer row action.
-    $scope = rmcScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey()]]);
+    $scope = mountPassScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey()]]);
 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
@@ -1168,8 +1154,8 @@ it('points a column\'s record-reading action at recordActions() and prefill(), s
 it('asks a nested action\'s own visibility once its record is bound, from its opener or its row', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
-    $seen = rmcScope($this, '/rmc-visible', ['state' => [], 'updated' => null, 'action' => 'seen', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
-    $annotate = rmcScope($this, '/rmc-visible', ['state' => ['body' => ''], 'updated' => null, 'action' => 'annotate', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $seen = mountPassScope($this, '/rmc-visible', ['state' => [], 'updated' => null, 'action' => 'seen', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
+    $annotate = mountPassScope($this, '/rmc-visible', ['state' => ['body' => ''], 'updated' => null, 'action' => 'annotate', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
 
     expect($seen)->not->toBeNull()
         ->and(RmcSpy::$mounted)->toBe(['seen:Apollo'])
@@ -1179,7 +1165,7 @@ it('asks a nested action\'s own visibility once its record is bound, from its op
 it('takes a non-nullable $record in a mount under an opener that holds one', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
-    rmcScope($this, '/rmc-opener-non-nullable', ['state' => [], 'updated' => null, 'action' => 'check', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
+    mountPassScope($this, '/rmc-opener-non-nullable', ['state' => [], 'updated' => null, 'action' => 'check', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
 
     expect(RmcSpy::$mounted)->toBe(['check:Apollo']);
 });
@@ -1203,7 +1189,7 @@ it('lets a formless row action hold a content mounter without counting what the 
 it('asks a table\'s own row visibility of its own row actions only, not of the opener around the table', function (): void {
     $task = RmcTask::create(['title' => 'Brief']);
 
-    $scope = rmcScope($this, '/rmc-opener-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()]);
+    $scope = mountPassScope($this, '/rmc-opener-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()]);
 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
@@ -1231,11 +1217,11 @@ it('mounts what an opener holding its own record draws against that record, the 
 
     $unnamed = fn (string $key, array $state = []): array => ['state' => $state, 'updated' => null, 'action' => $key, Page::REACTIVE_OPENING_KEY => array_keys($state), Page::REACTIVE_MOUNTING_KEY => true];
 
-    rmcScope($this, '/rmc-pinned-opener', $unnamed('nested', ['note' => '']));
-    $deep = rmcScope($this, '/rmc-pinned-opener', $unnamed('deep'));
-    rmcScope($this, '/rmc-pinned-opener', $unnamed('own', ['note' => '']));
+    mountPassScope($this, '/rmc-pinned-opener', $unnamed('nested', ['note' => '']));
+    $deep = mountPassScope($this, '/rmc-pinned-opener', $unnamed('deep'));
+    mountPassScope($this, '/rmc-pinned-opener', $unnamed('own', ['note' => '']));
     // A payload naming a row, as an older client or a forger would send, changes nothing.
-    rmcScope($this, '/rmc-pinned-opener', rmcMountPass('nested', $apollo, ['note' => '']));
+    mountPassScope($this, '/rmc-pinned-opener', rmcMountPass('nested', $apollo, ['note' => '']));
 
     expect(RmcSpy::$mounted)->toBe(['nested:Pinned', 'deep:Pinned', 'own:Own', 'nested:Pinned'])
         ->and(json_encode($deep))->toContain('Deep at [Pinned]');
@@ -1246,7 +1232,7 @@ it('still has what an opener holding no record draws name the row and fetch it',
 
     expect(nodeWithKey(rmcEnvelope($this, '/rmc-plain-opener'), 'fetches')['props']['record'] ?? null)->toBe('{key}');
 
-    rmcScope($this, '/rmc-plain-opener', rmcMountPass('fetches', $apollo, ['note' => '']));
+    mountPassScope($this, '/rmc-plain-opener', rmcMountPass('fetches', $apollo, ['note' => '']));
 
     expect(RmcSpy::$mounted)->toBe(['fetches:Apollo']);
 });
@@ -1258,7 +1244,7 @@ it('leaves what an opener holding its own record draws alone in a records() tabl
 it('has what an intermediate opener reading its lent record opens name the row, whatever it reads itself', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
-    $rename = rmcScope($this, '/rmc-gate', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $rename = mountPassScope($this, '/rmc-gate', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
 
     foreach (['reads', 'live', 'mounts'] as $key) {
         expect(nodeWithKey($rename, $key)['props']['record'] ?? null)->toBe('{key}', $key);
@@ -1270,9 +1256,9 @@ it('has what an intermediate opener reading its lent record opens name the row, 
 it('asks an intermediate opener\'s visible() against the row it was drawn with on every round trip under it', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
-    $reads = rmcScope($this, '/rmc-gate', ['state' => ['body' => ''], 'updated' => null, 'action' => 'reads', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
-    $live = rmcScope($this, '/rmc-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
-    $mounts = rmcScope($this, '/rmc-gate', rmcMountPass('mounts', $apollo));
+    $reads = mountPassScope($this, '/rmc-gate', ['state' => ['body' => ''], 'updated' => null, 'action' => 'reads', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $live = mountPassScope($this, '/rmc-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $mounts = mountPassScope($this, '/rmc-gate', rmcMountPass('mounts', $apollo));
 
     expect($reads['children'][0]['props']['default'] ?? null)->toBe('rec:Apollo')
         ->and($live['key'] ?? null)->toBe('live')
@@ -1283,16 +1269,16 @@ it('asks an intermediate opener\'s visible() against the row it was drawn with o
 it('answers nothing under an intermediate opener its row hid, as the drawing hid it', function (): void {
     $closed = RmcProject::create(['name' => 'Closed', 'code' => 'closed']);
 
-    expect(rmcScope($this, '/rmc-gate', ['state' => ['body' => ''], 'updated' => null, 'action' => 'reads', Page::REACTIVE_RECORD_KEY => (string) $closed->getKey()]))->toBeNull()
-        ->and(rmcScope($this, '/rmc-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live', Page::REACTIVE_RECORD_KEY => (string) $closed->getKey()]))->toBeNull()
-        ->and(rmcScope($this, '/rmc-gate', rmcMountPass('mounts', $closed)))->toBeNull()
+    expect(mountPassScope($this, '/rmc-gate', ['state' => ['body' => ''], 'updated' => null, 'action' => 'reads', Page::REACTIVE_RECORD_KEY => (string) $closed->getKey()]))->toBeNull()
+        ->and(mountPassScope($this, '/rmc-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live', Page::REACTIVE_RECORD_KEY => (string) $closed->getKey()]))->toBeNull()
+        ->and(mountPassScope($this, '/rmc-gate', rmcMountPass('mounts', $closed)))->toBeNull()
         ->and(RmcSpy::$mounted)->toBe([]);
 });
 
 it('answers nothing under an intermediate opener reading the row when the round trip names none', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
-    expect(rmcScope($this, '/rmc-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live']))->toBeNull();
+    expect(mountPassScope($this, '/rmc-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live']))->toBeNull();
 });
 
 it('asks an intermediate opener under an opener holding its own record against that record, naming no row', function (): void {
@@ -1302,7 +1288,7 @@ it('asks an intermediate opener under an opener holding its own record against t
     $envelope = rmcEnvelope($this, '/rmc-pinned-gate');
 
     expect(nodeWithKey($envelope, 'live')['props'] ?? [])->not->toHaveKey('record')
-        ->and(rmcScope($this, '/rmc-pinned-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live'])['key'] ?? null)->toBe('live');
+        ->and(mountPassScope($this, '/rmc-pinned-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live'])['key'] ?? null)->toBe('live');
 });
 
 it('answers nothing under an intermediate opener its opener\'s own record hides', function (): void {
@@ -1310,7 +1296,7 @@ it('answers nothing under an intermediate opener its opener\'s own record hides'
     RmcProject::create(['name' => 'Pinned', 'code' => 'closed']);
 
     expect(nodeWithKey(rmcEnvelope($this, '/rmc-pinned-gate'), 'live'))->toBeNull()
-        ->and(rmcScope($this, '/rmc-pinned-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live']))->toBeNull();
+        ->and(mountPassScope($this, '/rmc-pinned-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live']))->toBeNull();
 });
 
 it('has a table inside a row modal name the outer row, and a table outside one name none', function (): void {
@@ -1329,10 +1315,10 @@ it('answers a fetcher of a table inside a row modal only for an outer row its ro
 
     $payload = fn (?string $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), ...($outer === null ? [] : [Page::REACTIVE_OUTER_RECORDS_KEY => [$outer]])];
 
-    expect(rmcScope($this, '/rmc-outer-row', $payload((string) $apollo->getKey()))['children'][0]['props']['default'] ?? null)->toBe('Brief')
-        ->and(rmcScope($this, '/rmc-outer-row', $payload((string) $secret->getKey())))->toBeNull()
-        ->and(rmcScope($this, '/rmc-outer-row', $payload(null)))->toBeNull()
-        ->and(rmcScope($this, '/rmc-outer-row', $payload('999')))->toBeNull();
+    expect(mountPassScope($this, '/rmc-outer-row', $payload((string) $apollo->getKey()))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(mountPassScope($this, '/rmc-outer-row', $payload((string) $secret->getKey())))->toBeNull()
+        ->and(mountPassScope($this, '/rmc-outer-row', $payload(null)))->toBeNull()
+        ->and(mountPassScope($this, '/rmc-outer-row', $payload('999')))->toBeNull();
 });
 
 it('no longer reads the retired single outerRecord member, so a request naming only it answers nothing', function (): void {
@@ -1340,8 +1326,8 @@ it('no longer reads the retired single outerRecord member, so a request naming o
     $task = RmcTask::create(['title' => 'Brief']);
     $payload = ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()];
 
-    expect(rmcScope($this, '/rmc-outer-row', [...$payload, 'outerRecord' => (string) $apollo->getKey()]))->toBeNull()
-        ->and(rmcScope($this, '/rmc-outer-row', [...$payload, Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey()]])['children'][0]['props']['default'] ?? null)->toBe('Brief');
+    expect(mountPassScope($this, '/rmc-outer-row', [...$payload, 'outerRecord' => (string) $apollo->getKey()]))->toBeNull()
+        ->and(mountPassScope($this, '/rmc-outer-row', [...$payload, Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey()]])['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
 
 it('answers a fetcher of a table inside a row modal only for an outer key its table reaches, and only a non-empty string', function (): void {
@@ -1351,18 +1337,18 @@ it('answers a fetcher of a table inside a row modal only for an outer key its ta
 
     $payload = fn (mixed $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [$outer]];
 
-    expect(rmcScope($this, '/rmc-scoped-outer-row', $payload((string) $apollo->getKey()))['children'][0]['props']['default'] ?? null)->toBe('Brief')
-        ->and(rmcScope($this, '/rmc-scoped-outer-row', $payload((string) $ghost->getKey())))->toBeNull()
-        ->and(rmcScope($this, '/rmc-scoped-outer-row', $payload('')))->toBeNull()
-        ->and(rmcScope($this, '/rmc-scoped-outer-row', $payload([(string) $apollo->getKey()])))->toBeNull();
+    expect(mountPassScope($this, '/rmc-scoped-outer-row', $payload((string) $apollo->getKey()))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(mountPassScope($this, '/rmc-scoped-outer-row', $payload((string) $ghost->getKey())))->toBeNull()
+        ->and(mountPassScope($this, '/rmc-scoped-outer-row', $payload('')))->toBeNull()
+        ->and(mountPassScope($this, '/rmc-scoped-outer-row', $payload([(string) $apollo->getKey()])))->toBeNull();
 });
 
 it('answers a fetcher of a table inside a records() table\'s row modal against the outer array row', function (): void {
     $task = RmcTask::create(['title' => 'Brief']);
     $payload = fn (string $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [$outer]];
 
-    expect(rmcScope($this, '/rmc-records-outer-row', $payload('0'))['children'][0]['props']['default'] ?? null)->toBe('Brief')
-        ->and(rmcScope($this, '/rmc-records-outer-row', $payload('9')))->toBeNull();
+    expect(mountPassScope($this, '/rmc-records-outer-row', $payload('0'))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(mountPassScope($this, '/rmc-records-outer-row', $payload('9')))->toBeNull();
 });
 
 it('refuses a parent reader in a withheld modal\'s content as the page loads, as in a modal drawn whole', function (string $shape): void {
@@ -1377,19 +1363,19 @@ it('has an action whose own visible() reads the lent row name its row, and asks 
     $closed = RmcProject::create(['name' => 'Closed', 'code' => 'closed']);
     $live = fn (RmcProject $row): array => ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'self', Page::REACTIVE_RECORD_KEY => (string) $row->getKey()];
 
-    $rename = rmcScope($this, '/rmc-review-own-visible', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $rename = mountPassScope($this, '/rmc-review-own-visible', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
 
     expect(nodeWithKey($rename, 'self')['props']['record'] ?? null)->toBe('{key}')
-        ->and(rmcScope($this, '/rmc-review-own-visible', $live($apollo))['key'] ?? null)->toBe('self')
-        ->and(rmcScope($this, '/rmc-review-own-visible', $live($closed)))->toBeNull()
-        ->and(rmcScope($this, '/rmc-review-own-visible', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'self']))->toBeNull();
+        ->and(mountPassScope($this, '/rmc-review-own-visible', $live($apollo))['key'] ?? null)->toBe('self')
+        ->and(mountPassScope($this, '/rmc-review-own-visible', $live($closed)))->toBeNull()
+        ->and(mountPassScope($this, '/rmc-review-own-visible', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'self']))->toBeNull();
 });
 
 it('draws a row modal\'s nested action whole, with the row the modal lends it', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
-    $rename = rmcScope($this, '/rmc-review-nested-hidden', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
-    $inspect = rmcScope($this, '/rmc-review-nested-hidden', ['state' => ['note' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $rename = mountPassScope($this, '/rmc-review-nested-hidden', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $inspect = mountPassScope($this, '/rmc-review-nested-hidden', ['state' => ['note' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
 
     expect(nodeWithKey($rename, 'inspect'))->not->toBeNull()
         ->and($inspect['children'][0]['props']['default'] ?? null)->toBe('rec:Apollo');
@@ -1426,16 +1412,16 @@ it('answers nothing two tables deep under an outer row action hidden for its row
 
     $payload = ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey(), (string) $task->getKey()]];
 
-    expect(rmcScope($this, '/rmc-review', $payload))->toBeNull()
+    expect(mountPassScope($this, '/rmc-review', $payload))->toBeNull()
         // The positive control: an outermost row action that asks nothing of its row answers.
-        ->and(rmcScope($this, '/rmc-review-two-deep-plain', $payload)['children'][0]['props']['default'] ?? null)->toBe('Brief');
+        ->and(mountPassScope($this, '/rmc-review-two-deep-plain', $payload)['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
 
 it('answers what a table\'s header or toolbar action draws, which no row lends a record to', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
     foreach (['header', 'toolbar'] as $key) {
-        expect(rmcScope($this, '/rmc-toolbar-nested', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'sub-'.$key])['key'] ?? null)->toBe('sub-'.$key);
+        expect(mountPassScope($this, '/rmc-toolbar-nested', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'sub-'.$key])['key'] ?? null)->toBe('sub-'.$key);
     }
 });
 
@@ -1443,7 +1429,7 @@ it('answers two tables deep past a row group whose other member asks its record 
     $apollo = RmcProject::create(['name' => 'Apollo']);
     $task = RmcTask::create(['title' => 'Brief']);
 
-    $scope = rmcScope($this, '/rmc-two-deep-group', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey(), (string) $task->getKey()]]);
+    $scope = mountPassScope($this, '/rmc-two-deep-group', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey(), (string) $task->getKey()]]);
 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
@@ -1458,7 +1444,7 @@ function rmcLive(string $action, ?Model $row = null, ?Model $outer = null): arra
 /** @return array<string, mixed> */
 function rmcOpenAnswer(mixed $test, string $uri, Model $row): array
 {
-    return rmcScope($test, $uri, ['state' => ['name' => ''], 'updated' => null, 'action' => 'open', Page::REACTIVE_RECORD_KEY => (string) $row->getKey()]) ?? [];
+    return mountPassScope($test, $uri, ['state' => ['name' => ''], 'updated' => null, 'action' => 'open', Page::REACTIVE_RECORD_KEY => (string) $row->getKey()]) ?? [];
 }
 
 it('names the row of a re-evaluating row action under a layout reading the outer row, and answers it against that row', function (): void {
@@ -1470,12 +1456,12 @@ it('names the row of a re-evaluating row action under a layout reading the outer
     expect(nodeOfTypeAnywhere($open, 'table')['props']['record'] ?? null)->toBe('{key}')
         ->and(nodeWithKey($open, 'live')['props']['record'] ?? null)->toBe('{key}')
         ->and(nodeWithKey($open, 'held')['props']['record'] ?? null)->toBe('{key}')
-        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('live', $task, $apollo))['children'][0]['props']['name'] ?? null)->toBe('body')
-        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('held', $task, $apollo))['key'] ?? null)->toBe('held')
-        ->and(nodeWithKey(rmcScope($this, '/rmc-outer-reader', rmcLive('live', $task, $apollo)) ?? [], 'sub')['props']['record'] ?? null)->toBe('{key}')
-        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('sub', $task, $apollo))['key'] ?? null)->toBe('sub')
-        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('live', $task, $closed)))->toBeNull()
-        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('live')))->toBeNull();
+        ->and(mountPassScope($this, '/rmc-outer-reader', rmcLive('live', $task, $apollo))['children'][0]['props']['name'] ?? null)->toBe('body')
+        ->and(mountPassScope($this, '/rmc-outer-reader', rmcLive('held', $task, $apollo))['key'] ?? null)->toBe('held')
+        ->and(nodeWithKey(mountPassScope($this, '/rmc-outer-reader', rmcLive('live', $task, $apollo)) ?? [], 'sub')['props']['record'] ?? null)->toBe('{key}')
+        ->and(mountPassScope($this, '/rmc-outer-reader', rmcLive('sub', $task, $apollo))['key'] ?? null)->toBe('sub')
+        ->and(mountPassScope($this, '/rmc-outer-reader', rmcLive('live', $task, $closed)))->toBeNull()
+        ->and(mountPassScope($this, '/rmc-outer-reader', rmcLive('live')))->toBeNull();
 });
 
 it('names the row of a row action under an intermediate opener reading the outer row', function (): void {
@@ -1484,8 +1470,8 @@ it('names the row of a row action under an intermediate opener reading the outer
     $task = RmcTask::create(['title' => 'Brief']);
 
     expect(nodeWithKey(rmcOpenAnswer($this, '/rmc-outer-reader-opener', $apollo), 'live')['props']['record'] ?? null)->toBe('{key}')
-        ->and(rmcScope($this, '/rmc-outer-reader-opener', rmcLive('live', $task, $apollo))['key'] ?? null)->toBe('live')
-        ->and(rmcScope($this, '/rmc-outer-reader-opener', rmcLive('live', $task, $closed)))->toBeNull();
+        ->and(mountPassScope($this, '/rmc-outer-reader-opener', rmcLive('live', $task, $apollo))['key'] ?? null)->toBe('live')
+        ->and(mountPassScope($this, '/rmc-outer-reader-opener', rmcLive('live', $task, $closed)))->toBeNull();
 });
 
 it('lends a pinned opener\'s record to a layout above the inner table, naming no row', function (): void {
@@ -1493,8 +1479,8 @@ it('lends a pinned opener\'s record to a layout above the inner table, naming no
     RmcProject::create(['name' => 'Closed', 'code' => 'closed']);
 
     expect(nodeWithKey(rmcEnvelope($this, '/rmc-outer-reader-pinned'), 'live')['props'] ?? null)->toBeArray()->not->toHaveKey('record')
-        ->and(rmcScope($this, '/rmc-outer-reader-pinned', rmcLive('live'))['key'] ?? null)->toBe('live')
-        ->and(rmcScope($this, '/rmc-outer-reader-pinned-closed', rmcLive('live')))->toBeNull();
+        ->and(mountPassScope($this, '/rmc-outer-reader-pinned', rmcLive('live'))['key'] ?? null)->toBe('live')
+        ->and(mountPassScope($this, '/rmc-outer-reader-pinned-closed', rmcLive('live')))->toBeNull();
 });
 
 it('names the row of a row action pushed after its table was drawn in the row modal', function (): void {
@@ -1502,7 +1488,7 @@ it('names the row of a row action pushed after its table was drawn in the row mo
     $task = RmcTask::create(['title' => 'Brief']);
 
     expect(nodeWithKey(rmcOpenAnswer($this, '/rmc-outer-reader-pushed', $apollo), 'live')['props']['record'] ?? null)->toBe('{key}')
-        ->and(rmcScope($this, '/rmc-outer-reader-pushed', rmcLive('live', $task, $apollo))['key'] ?? null)->toBe('live');
+        ->and(mountPassScope($this, '/rmc-outer-reader-pushed', rmcLive('live', $task, $apollo))['key'] ?? null)->toBe('live');
 });
 
 it('leaves a static-form row action under a layout reading the outer row drawn inline and unnamed, keyed or not', function (): void {
@@ -1519,7 +1505,7 @@ it('leaves a row action of a table under nothing reading the outer row unnamed',
     RmcProject::create(['name' => 'Apollo']);
 
     expect(nodeWithKey(rmcEnvelope($this, '/rmc-outer-reader-bare'), 'live')['props'] ?? null)->toBeArray()->not->toHaveKey('record')
-        ->and(rmcScope($this, '/rmc-outer-reader-bare', rmcLive('live'))['key'] ?? null)->toBe('live');
+        ->and(mountPassScope($this, '/rmc-outer-reader-bare', rmcLive('live'))['key'] ?? null)->toBe('live');
 });
 
 // The inner table's header, toolbar and empty-state actions name no row, so they still
@@ -1528,7 +1514,7 @@ it('answers the header, toolbar and empty-state actions of a table under a layou
     RmcProject::create(['name' => 'Apollo']);
 
     foreach (['head', 'tool', 'empty'] as $key) {
-        expect(rmcScope($this, '/rmc-outer-reader-header', rmcLive($key))['key'] ?? null)->toBe($key);
+        expect(mountPassScope($this, '/rmc-outer-reader-header', rmcLive($key))['key'] ?? null)->toBe($key);
     }
 });
 
@@ -1538,10 +1524,10 @@ it('leaves the row actions of a table two row modals deep unnamed, so they answe
     $task = RmcTask::create(['title' => 'Brief']);
 
     foreach (['/rmc-outer-reader-middle', '/rmc-outer-reader-middle-hidden', '/rmc-outer-reader-middle-nested'] as $uri) {
-        $ob = rmcScope($this, $uri, ['state' => ['body' => ''], 'updated' => null, 'action' => 'ob', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey()]]);
+        $ob = mountPassScope($this, $uri, ['state' => ['body' => ''], 'updated' => null, 'action' => 'ob', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey()]]);
 
         expect(nodeWithKey($ob ?? [], 'deep')['props'] ?? null)->toBeArray()->not->toHaveKey('record')
-            ->and(rmcScope($this, $uri, rmcLive('deep'))['key'] ?? null)->toBe('deep');
+            ->and(mountPassScope($this, $uri, rmcLive('deep'))['key'] ?? null)->toBe('deep');
     }
 });
 
@@ -1549,6 +1535,6 @@ it('leaves the row actions of a records() table under a layout reading the outer
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
     expect(nodeWithKey(rmcOpenAnswer($this, '/rmc-outer-reader-records', $apollo), 'live')['props'] ?? null)->toBeArray()->not->toHaveKey('record')
-        ->and(rmcScope($this, '/rmc-outer-reader-records', rmcLive('live'))['key'] ?? null)->toBe('live')
+        ->and(mountPassScope($this, '/rmc-outer-reader-records', rmcLive('live'))['key'] ?? null)->toBe('live')
         ->and(nodeWithKey(rmcOpenAnswer($this, '/rmc-outer-reader-records-typed', $apollo), 'live'))->not->toBeNull();
 });

@@ -409,3 +409,17 @@ function sqlGrammars(): array
 
     return $grammars;
 }
+
+/**
+ * @param  array<string, mixed>  $payload
+ * @return array<string, mixed>|null
+ */
+function mountPassScope(mixed $test, string $uri, array $payload): ?array
+{
+    return $test->post($uri.'/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+}

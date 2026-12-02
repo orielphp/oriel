@@ -113,20 +113,6 @@ class MuRootPage extends Page
 }
 
 /**
- * @param  array<string, mixed>  $payload
- * @return array<string, mixed>|null
- */
-function muScope(mixed $test, string $uri, array $payload): ?array
-{
-    return $test->post($uri.'/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], [
-        'X-Inertia' => 'true',
-        'X-Inertia-Version' => '1',
-        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
-        'X-Inertia-Partial-Component' => 'OrielPage',
-    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
-}
-
-/**
  * @param  array<string, mixed>  $parentState
  * @return array<string, mixed>
  */
@@ -162,7 +148,7 @@ it('tells the renderer a nested action opens only after its page mounts it, and 
 });
 
 it('hands mountUsing() the parent\'s validated data and opens on the modal drawn from the parent', function (): void {
-    $scope = muScope($this, '/mu', muMountPass('assign-owner', ['title' => 'March', 'amount' => '12', 'smuggled' => 'x']));
+    $scope = mountPassScope($this, '/mu', muMountPass('assign-owner', ['title' => 'March', 'amount' => '12', 'smuggled' => 'x']));
 
     expect(MuSpy::$mounted)->toBe([['title' => 'March', 'amount' => 12.0]])
         ->and($scope['props'])->not->toHaveKey('mountErrors')
@@ -171,7 +157,7 @@ it('hands mountUsing() the parent\'s validated data and opens on the modal drawn
 });
 
 it('declines the open with the parent\'s errors under its place in the chain, and draws no field', function (): void {
-    $scope = muScope($this, '/mu', muMountPass('assign-owner', ['title' => '', 'amount' => 'lots']));
+    $scope = mountPassScope($this, '/mu', muMountPass('assign-owner', ['title' => '', 'amount' => 'lots']));
 
     expect($scope)->toBe([
         'type' => 'action',
@@ -185,7 +171,7 @@ it('declines the open with the parent\'s errors under its place in the chain, an
 });
 
 it('runs mountUsing() only on a mount pass, never on a pass the open modal sends', function (): void {
-    $scope = muScope($this, '/mu', muMountPass('assign-owner', ['title' => ''], mounting: false));
+    $scope = mountPassScope($this, '/mu', muMountPass('assign-owner', ['title' => ''], mounting: false));
 
     expect(MuSpy::$mounted)->toBe([])
         ->and($scope['props'])->not->toHaveKey('mountErrors')
@@ -194,14 +180,14 @@ it('runs mountUsing() only on a mount pass, never on a pass the open modal sends
 
 it('takes only a literal true as a mount pass', function (mixed $flag): void {
     $payload = [...muMountPass('assign-owner', ['title' => '']), Page::REACTIVE_MOUNTING_KEY => $flag];
-    $scope = muScope($this, '/mu', $payload);
+    $scope = mountPassScope($this, '/mu', $payload);
 
     expect(MuSpy::$mounted)->toBe([])
         ->and($scope['props'])->not->toHaveKey('mountErrors');
 })->with([['1'], [1], ['true'], [[true]]]);
 
 it('keys each parent by its place in the chain, nearest first, as the request path does', function (): void {
-    $scope = muScope($this, '/mu-deep', [
+    $scope = mountPassScope($this, '/mu-deep', [
         'state' => ['label' => ''],
         'updated' => null,
         'action' => 'task',
@@ -214,7 +200,7 @@ it('keys each parent by its place in the chain, nearest first, as the request pa
         // $parentAction is the nearest parent, not the root.
         ->and(MuSpy::$mounted)->toBe(['milestone']);
 
-    $scope = muScope($this, '/mu-deep', [
+    $scope = mountPassScope($this, '/mu-deep', [
         'state' => ['label' => ''],
         'updated' => null,
         'action' => 'task',
@@ -229,37 +215,37 @@ it('keys each parent by its place in the chain, nearest first, as the request pa
 it('keeps validating the action\'s own form for its submit, refusing it at mount by name', function (): void {
     $this->withoutExceptionHandling();
 
-    expect(fn () => muScope($this, '/mu', muMountPass('self-judge', ['title' => 'March'])))
+    expect(fn () => mountPassScope($this, '/mu', muMountPass('self-judge', ['title' => 'March'])))
         ->toThrow(LogicException::class, 'getValidatedData() is not offered');
 });
 
 it('refuses fillData() outside the nested action\'s handler by name', function (): void {
     $this->withoutExceptionHandling();
 
-    expect(fn () => muScope($this, '/mu', muMountPass('writer', ['title' => 'March'])))
+    expect(fn () => mountPassScope($this, '/mu', muMountPass('writer', ['title' => 'March'])))
         ->toThrow(LogicException::class, 'fillData() writes back only from the nested action\'s handler');
 });
 
 it('declines on any validation failure, carrying each message under the key it was thrown with', function (): void {
-    $scope = muScope($this, '/mu', muMountPass('own-rules', ['title' => 'March']));
+    $scope = mountPassScope($this, '/mu', muMountPass('own-rules', ['title' => 'March']));
 
     expect($scope['props']['mountErrors'])->toBe(['elsewhere' => 'Not today.']);
 });
 
 it('declines on a failure that carries no message, rather than opening', function (): void {
-    $scope = muScope($this, '/mu', muMountPass('bare-failure', ['title' => 'March']));
+    $scope = mountPassScope($this, '/mu', muMountPass('bare-failure', ['title' => 'March']));
 
     expect($scope['props']['mountErrors'])->toBe(['_oriel_parents' => __('oriel::actions.parent_needs_attention')]);
 });
 
 it('runs no mountUsing() for an action the reader cannot see', function (): void {
-    expect(muScope($this, '/mu', muMountPass('hidden-mount', ['title' => 'March'])))->toBeNull()
+    expect(mountPassScope($this, '/mu', muMountPass('hidden-mount', ['title' => 'March'])))->toBeNull()
         ->and(MuSpy::$mounted)->toBe([]);
 });
 
 it('mounts an action that reads no parent with none, and a live one still answers its passes', function (): void {
-    muScope($this, '/mu', muMountPass('no-reader', ['title' => 'March']));
-    $pass = muScope($this, '/mu', ['state' => ['x' => 'a'], 'updated' => 'x', 'action' => 'no-reader']);
+    mountPassScope($this, '/mu', muMountPass('no-reader', ['title' => 'March']));
+    $pass = mountPassScope($this, '/mu', ['state' => ['x' => 'a'], 'updated' => 'x', 'action' => 'no-reader']);
 
     expect(MuSpy::$mounted)->toBe([['create-invoice', 2]])
         ->and($pass['key'])->toBe('no-reader');
