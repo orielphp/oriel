@@ -493,12 +493,14 @@ it('fills a HasOneThrough and never writes it, as v5\'s through relations are re
     expect(MtsFrame::findOrFail(100)->cover_id)->toBe(10);
 });
 
-it('withholds the picker\'s table on the page and serves it when the renderer names it loaded', function (): void {
-    $page = new class extends Page
+it('withholds the picker\'s table on the page and serves it when the renderer names it loaded', function (Closure $form): void {
+    $page = new class($form) extends Page
     {
+        public function __construct(private Closure $form) {}
+
         protected function content(): array
         {
-            return [mtsForm([mtsCategoryPicker()])];
+            return [($this->form)()];
         }
     };
 
@@ -531,7 +533,14 @@ it('withholds the picker\'s table on the page and serves it when the renderer na
     app()->instance('request', $follow);
 
     expect(array_column($table(invokePage($page, $follow))['props']['rows'], '_key'))->toBe(['1', '2', '3']);
-});
+})->with([
+    'a bare form' => fn (): Form => mtsForm([mtsCategoryPicker()]),
+    'an edit form filled from its record, as a page draws it' => function (): Form {
+        $post = MtsPost::findOrFail(1);
+
+        return mtsForm([mtsCategoryPicker()], $post)->fill($post->attributesToArray())->fillRelationships($post);
+    },
+]);
 
 it('refuses tableSelect(), MorphTo, a one relation under multiple(), and a nested name', function (): void {
     expect(fn () => mtsCategoryPicker()->tableSelect(fn () => null))->toThrow(LogicException::class, 'no TableSelect component')

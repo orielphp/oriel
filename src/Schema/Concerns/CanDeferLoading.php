@@ -75,7 +75,7 @@ trait CanDeferLoading
         return $this;
     }
 
-    protected function isWithheld(): bool
+    public function isWithheld(): bool
     {
         return $this->isWithheld;
     }

@@ -73,6 +73,9 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /** The context the action and table were built under: a closure they read sees that context's record. */
     private ?ReactiveContext $builtFor = null;
 
+    /** The page's deferral walk marks the table it finds, before a context may rebuild it; the rebuilt table keeps the mark. */
+    private bool $tableWithheld = false;
+
     /** A list of records: the table caps at maxItems(), and badges by default. */
     public function multiple(bool|Closure $condition = true): static
     {
@@ -320,6 +323,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
 
         if ($this->builtFor !== $context) {
             $this->builtFor = $context;
+            $this->tableWithheld = $this->table?->isWithheld() ?? $this->tableWithheld;
             $this->selectAction = $this->table = null;
         }
     }
@@ -374,6 +378,10 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             if ($this->keyColumn() !== $relation->getRelated()->getKeyName()) {
                 $table->recordKey($this->keyColumn(), $this->qualifiedKeyColumn());
             }
+        }
+
+        if ($this->tableWithheld) {
+            $table->withhold();
         }
 
         $cap = $this->isMultiple() ? $this->evaluate($this->maxItems) : 1;
