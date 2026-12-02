@@ -76,6 +76,39 @@ it('cites no lettered cluster of the consumer audit, since its ledger has none',
 });
 
 /**
+ * A `docs/...` page cited outside adr/ (where a record keeps the paths of its day) must exist, so a
+ * move of the tree cannot strand a citation. Filament's own pages are cited under `filament/docs/`
+ * or a package's `docs/` (`forms/docs/...`), which the lookbehind leaves alone.
+ */
+it('cites only documentation pages that exist', function (): void {
+    $pattern = '#(?<![A-Za-z0-9_./-])docs/[A-Za-z0-9._/-]+\.mdx?#';
+    $dead = [];
+
+    expect(preg_match($pattern, 'see `docs/12-repeater.md:5`'))->toBe(1)
+        ->and(preg_match($pattern, 'v5 `filament/docs/12-repeater.md:5`, `forms/docs/12-repeater.md`'))->toBe(0);
+
+    $root = dirname(__DIR__);
+
+    foreach (array_filter(explode("\n", (string) shell_exec('git -C '.escapeshellarg($root).' ls-files docs CLAUDE.md'))) as $file) {
+        if (str_starts_with($file, 'docs/adr/') || str_starts_with($file, 'docs/images/') || str_starts_with($file, 'docs/bin/')) {
+            continue;
+        }
+
+        foreach (file($root.'/'.$file) ?: [] as $number => $line) {
+            preg_match_all($pattern, $line, $matches);
+
+            foreach ($matches[0] as $cited) {
+                if (! file_exists($root.'/'.$cited)) {
+                    $dead[] = $file.':'.($number + 1).' '.$cited;
+                }
+            }
+        }
+    }
+
+    expect($dead)->toBe([]);
+});
+
+/**
  * A commit cited in backticks in docs/ or CLAUDE.md, alone or as a citation's `@sha` pin, must be
  * one the current history holds, so a history rewrite cannot strand a citation unnoticed. A token
  * of another repository is listed under that repository's label, and a sibling's are checked

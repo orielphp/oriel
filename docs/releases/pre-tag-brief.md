@@ -40,7 +40,7 @@ Summary:
 
 **2a. `HasManyThrough` and `HasOneThrough`. Size S for a read only manager. Protocol: no.**
 
-- v5: v5's documentation lists `HasManyThrough` as compatible with a relation manager (not `HasOneThrough`); the manager has no through handling of its own, attach needs `BelongsToMany` and associate needs a `BelongsTo` inverse, and `CreateAction` saves a new through record without linking it to the owner, so it never appears in the manager. `v5/actions/src/CreateAction.php:87-94`, `v5/actions/src/AttachAction.php:371`, and the v5 documentation at `filament/docs/03-resources/07-managing-relationships.md:12` in the same clone.
+- v5: v5's documentation lists `HasManyThrough` as compatible with a relation manager (not `HasOneThrough`); the manager has no through handling of its own, attach needs `BelongsToMany` and associate needs a `BelongsTo` inverse, and `CreateAction` saves a new through record without linking it to the owner, so it never appears in the manager. `v5/actions/src/CreateAction.php:87-94`, `v5/actions/src/AttachAction.php:371`, and the v5 documentation at `filament/filament/docs/03-resources/07-managing-relationships.md:12` in the same clone.
 - Oriel: refused at construction; `getRelationship()` accepts `HasMany`, `MorphMany` and `BelongsToMany` and throws on anything else, on the ground that a through relationship cannot be created through. `src/Resources/RelationManagers/RelationManager.php:406-435`.
 - Size reason: a read only through manager means relaxing the refusal and the three type unions, forcing read only so the create, attach and associate routes are refused, and tests, in core only. Allowing v5's unlinked create would add a store branch that writes a row the manager cannot show.
 
