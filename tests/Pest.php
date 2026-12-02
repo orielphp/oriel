@@ -16,6 +16,8 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Form;
@@ -496,4 +498,10 @@ function richEditorProps(RichEditor $field): array
 function renderedRichContent(string $stored): string
 {
     return (new RichContentRenderer)->render($stored);
+}
+
+/** @return array<string, mixed> */
+function actionProps(Action|ActionGroup $component): array
+{
+    return $component->toNode()['props'] ?? [];
 }
