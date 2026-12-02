@@ -39,7 +39,7 @@ A bulk action posts its keys in the request body, so it never navigates. Calling
 
 ## Registering toolbar actions
 
-`toolbarActions()` places actions in the table toolbar. It takes plain actions, bulk actions and action groups together. A plain action is always visible, and bulk actions collect in a "Bulk actions" menu that appears once a row is selected.
+`toolbarActions()` places actions in the table toolbar. It takes plain actions, bulk actions and action groups together. A plain action is always visible, and bulk actions collect in a "Bulk actions" menu that appears once a row is selected. Inside an action group, the group's plain members are drawn in place and its bulk members join that menu.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
