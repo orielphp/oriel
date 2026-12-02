@@ -508,27 +508,24 @@ final class Form extends Component
     private function relationshipRepeaters(bool $offeredOnly = false): array
     {
         $found = [];
-        $walk = function (array $components) use (&$walk, &$found, $offeredOnly): void {
-            foreach ($components as $component) {
-                if ($component instanceof Form || $component instanceof Action || ($offeredOnly && ! $component->isVisible())) {
-                    continue;
-                }
 
-                if (! $component instanceof Repeater) {
-                    $walk([...$component->componentChildren(), ...$component->slotComponents()]);
-
-                    continue;
-                }
-
-                $name = $component->propValue('name');
-
-                if (is_string($name) && $component->hasRelationship() && ! ($offeredOnly && ($component->isDisabled() || ! $component->isDehydrated()))) {
-                    $found[$name] = $component;
-                }
+        Component::walkComponents([...$this->componentChildren(), ...$this->slotComponents()], static function (Component $component) use (&$found, $offeredOnly): ?bool {
+            if ($offeredOnly && ! $component->isVisible()) {
+                return false;
             }
-        };
 
-        $walk([...$this->componentChildren(), ...$this->slotComponents()]);
+            if (! $component instanceof Repeater) {
+                return null;
+            }
+
+            $name = $component->propValue('name');
+
+            if (is_string($name) && $component->hasRelationship() && ! ($offeredOnly && ($component->isDisabled() || ! $component->isDehydrated()))) {
+                $found[$name] = $component;
+            }
+
+            return false;
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION);
 
         return $found;
     }
