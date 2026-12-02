@@ -37,7 +37,7 @@ The condition is a boolean or a closure. When it is or resolves to `false` the t
 
 ## Handling the request
 
-Oriel registers no route. When a reader drops a row, the renderer sends a request to the URL you named, carrying the table's own query string and a JSON body of `keys`, the row keys in their new order. Your handler has two jobs, validate the claim and then apply it, and the table supplies both.
+Oriel registers no route. When a reader drops a row, the renderer sends a request to the URL you named, carrying the table's own query string and a JSON body of `keys`, the row keys in their new order. Your handler authorizes, and the table validates the claim, applies it and answers.
 
 ```php app/Http/Controllers/ChapterReorderController.php
 use App\Models\Book;
@@ -54,11 +54,7 @@ class ChapterReorderController
 
         $table = ChaptersTable::for($book);
 
-        $keys = $table->validateReorder($request);
-
-        $table->applyReorder($keys);
-
-        return response()->json([]);
+        return $table->respondToReorder($request);
     }
 }
 ```
@@ -70,7 +66,16 @@ use Illuminate\Support\Facades\Route;
 Route::patch('books/{book}/chapters/reorder', ChapterReorderController::class);
 ```
 
-`validateReorder()` throws a `ValidationException` when it refuses the claim, so an unhandled refusal becomes Laravel's ordinary 422 response with its error bag under `keys`. Catch it if you want to add a notification of your own. It refuses the whole claim, never part of it, in four cases:
+`respondToReorder(Request $request, ?Closure $write = null, array $with = [])` validates the claim with `validateReorder()`, writes it with `applyReorder()` unless you pass a `$write` closure (it may ask for `$keys`), and answers one of four ways. `$with` is a list of `Notification` and `Effect` objects sent beside the answer.
+
+| Outcome | Status | Body |
+| --- | --- | --- |
+| Accepted | `200` | `{}` and an `oriel` bag when you passed `$with` |
+| Refused claim | `422` | `{message, errors, oriel}`. The error sits under `keys`, and a danger toast is titled "Could not save the new order". |
+| Refused reader | `403` | `{message, oriel}`. An `AuthorizationException` thrown inside the write closure, shown as "Not saved". |
+| Crashed | `500` | Whatever Laravel answers. The renderer never shows its message. |
+
+`validateReorder()` throws a `ValidationException` when it refuses the claim, which `respondToReorder()` turns into the 422 above. It refuses the whole claim, never part of it, in four cases:
 
 | Refusal | Why |
 | --- | --- |
@@ -83,9 +88,9 @@ A claim of more than 10,000 keys is answered with a 413 before any query runs.
 
 The third refusal depends on the request's query string, which is why the client sends it with the claim. `validateReorder()` resolves the same searched and filtered set that rendered the page. Build the table in your route from the same declaration that rendered it, and the allowed keys are exactly the rows the reader was looking at.
 
-Pass `applyReorder()` the keys that `validateReorder()` returned. Anything else writes a claim nobody checked. `applyReorder()` writes through the table's `query()`, so a `records()` table can validate a claim but its `applyReorder()` throws a `LogicException`. Persist the order yourself there.
+Call `validateReorder()` and `applyReorder()` yourself when the answer must be different. Pass `applyReorder()` the keys that `validateReorder()` returned. Anything else writes a claim nobody checked. `applyReorder()` writes through the table's `query()`, so a `records()` table can validate a claim but its `applyReorder()` throws a `LogicException`. Persist the order yourself there.
 
-The response decides what the reader sees. Any success response keeps the order the reader set. A refusal puts the rows back in their previous order and shows a "Could not save the new order." toast whose description is the first validation message. A notification in your response replaces that toast. The response body may also carry notifications and effects in the `oriel` key, in the same shape as a cell edit's response.
+The response decides what the reader sees. Any success response keeps the order the reader set. A refusal puts the rows back in their previous order and shows a "Could not save the new order." toast whose description is the first validation message. A notification in your response replaces that toast. The response body may also carry notifications and effects in the `oriel` key, in the same shape as a cell edit's response, and a refused reorder rolls back to the last order the server accepted, not to the one before the quick second drag.
 
 ## Authorizing reordering
 
@@ -209,6 +214,7 @@ The write then lands on the pivot row rather than on the related record, and row
 - `reorderUsing(string $url, string $method = 'post')` Names the route that receives the new order and the verb to call it with.
 - `reorderRecordsTriggerAction(?Closure $callback)` Replaces the toggle's label or icon for each state.
 - `validateReorder(Request $request)` Checks a reorder claim and returns the keys to write, or throws a `ValidationException`.
+- `respondToReorder(Request $request, ?Closure $write = null, array $with = [])` Validates, writes and answers the claim in the one response shape.
 - `applyReorder(array $orderedKeys)` Writes the validated order by permuting the sequence values the rows already hold.
 
 ### Reorder trigger

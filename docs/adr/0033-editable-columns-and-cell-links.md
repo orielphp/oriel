@@ -239,3 +239,18 @@ The handler recipe no longer rebuilds the response by hand: `completeEdit()` ret
 ## Amended by ADR-0147 (2026-10-20)
 
 C1's reading of `disabled()` as column wide is corrected. v5 binds the record before it asks `isDisabled()` when it accepts a write, so a record aware condition is per row there. ADR-0147 D42 resolves a `disabled()` closure that asks for `$record` per row on all four editable columns: a locked row's cell carries `disabled: true`, the column's flag is not emitted, and `validateEdit()` refuses a write to that row with the column's own message. Any other condition stays column wide.
+
+## Amendment (2026-12-02): core ships the answer, and the contract is written once
+
+Core shipped the validation of a cell edit and of a reorder but not the answer, so every application wrote the response by hand (six handlers in the playground, no two alike: one omitted the failure toast) and the renderer decoded it in three places that disagreed on the 403 and on what to show for a 500. `Table::respondToEdit(Request $request, mixed $record, ?Closure $write = null, array $with = [])` and `Table::respondToReorder(Request $request, ?Closure $write = null, array $with = [])` now run the whole server side and answer in one shape. `$with` is a list of `Notification` and `Effect` objects carried in the answer's inline `oriel` bag. The write defaults to `forceFill()->save()` and `applyReorder()`; a closure replaces it and receives `$record`, `$state` and `$column` (edit) or `$keys` (reorder) by name. The after hook runs outside the guard, after the write, as `completeEdit()` documents.
+
+The contract, for a cell edit, a reorder and any handler written by hand:
+
+| Outcome | Status | Body | The renderer |
+| --- | --- | --- | --- |
+| Accepted | 200 | edit: `{cell, oriel?}`; reorder: `{oriel?}` (an empty object when there is no bag) | The cell is the settled value a later refusal rolls back to. The bag is delivered. |
+| Rejected by validation | 422 | `{message, errors, oriel}`: Laravel's bag (keyed by the column, `column` for a column that may not be written, `keys` for a reorder) and a danger toast titled "Could not save" or "Could not save the new order" | The first error is the message. The bag is delivered. |
+| Refused | 403 | `{message, oriel}`: a danger toast titled "Not saved" carrying the exception message | Always classified as forbidden, never folded into a crash. |
+| Crashed | 500 and any other status | Whatever Laravel answers | A 500's `message` is never shown: with `APP_DEBUG` on it is the exception text. |
+
+Only a 422 supplies a message to show beside the cell, and a `message` outside a 422 is never promoted to a toast; a toast comes from the `oriel` bag. The verbs are post, put and patch, as `updateStateUsing()` and `reorderUsing()` already refuse the rest. The answer is asserted by `tests/TableWriteResponseTest.php`, which reads the response of a real route for each outcome, an edit and a reorder, and never the session. The renderer's decoder and the playground's handlers move to this contract in the same round (the cell rolls back to its settled value, not to the value before the commit, when an earlier edit was accepted in between). Additive for core: `validateEdit()`, `completeEdit()`, `validateReorder()` and `applyReorder()` are unchanged.

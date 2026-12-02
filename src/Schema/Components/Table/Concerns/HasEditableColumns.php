@@ -4,12 +4,20 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Oriel\Oriel\Effects\Effect;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
+use Oriel\Oriel\Schema\Support\WriteResponse;
 
 /**
  * The server gate an application's inline-edit handler calls before writing. The wire is never the
@@ -161,6 +169,45 @@ trait HasEditableColumns
         $column->callAfterStateUpdated($value, $record);
 
         return ['cell' => $column->serializeCell($column->cellState($record, fn (): mixed => $this->resolveDisplayState($record, $columnName)), $record)];
+    }
+
+    /**
+     * The whole server side of an inline edit, and the one answer to it: validateEdit(), the write,
+     * completeEdit(), then the response. The request carries `column` and `value`. A success is
+     * 200 with `{cell}` (the settled cell the client rolls back to) and the inline `oriel` bag for
+     * `$with`. A ValidationException (a rule, the whitelist, a hook, your write) is 422 with
+     * Laravel's `message` and `errors`, and a danger toast. An AuthorizationException is 403 with
+     * `message` and a toast. Anything else propagates as a 500, whose body no client shows.
+     *
+     * The write defaults to forceFill()->save() on a model. A closure replaces it and may ask for
+     * `$record`, `$state` and `$column`. Authorize before calling (Laravel answers a 403 the client
+     * reads as a refusal) or inside the closure, where the 403 carries the toast. The after hook
+     * runs outside the try, after the write, so a throw from it is a 500, as completeEdit()
+     * documents.
+     *
+     * @param  list<Notification|Effect>  $with
+     */
+    public function respondToEdit(Request $request, mixed $record, ?Closure $write = null, array $with = []): JsonResponse
+    {
+        $columnName = $request->string('column')->toString();
+
+        try {
+            $value = $this->validateEdit($columnName, $request->input('value'), $record);
+
+            if ($write !== null) {
+                $this->evaluate($write, ['record' => $record, 'state' => $value, 'column' => $this->findColumn($columnName)]);
+            } elseif ($record instanceof Model) {
+                $record->forceFill([$columnName => $value])->save();
+            } else {
+                throw new InvalidArgumentException('respondToEdit() writes a model by default. Pass a write closure for a record that is not one.');
+            }
+        } catch (ValidationException $exception) {
+            return WriteResponse::invalid($exception, __('oriel::tables.write_edit_rejected_title'), __('oriel::tables.write_edit_rejected_body'));
+        } catch (AuthorizationException $exception) {
+            return WriteResponse::forbidden($exception);
+        }
+
+        return WriteResponse::accepted($this->completeEdit($columnName, $value, $record), $with);
     }
 
     /**

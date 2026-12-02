@@ -177,4 +177,12 @@ return [
     'reorder_empty' => 'A reorder needs the list of row keys in their new order.',
     'reorder_duplicate' => 'That new order names the same row more than once.',
     'reorder_out_of_scope' => 'That new order names a row this table does not currently show.',
+    // The toast titles and fallback bodies of respondToEdit() and respondToReorder(), sent in the
+    // answer's inline bag, never on a node.
+    'write_edit_rejected_title' => 'Could not save',
+    'write_edit_rejected_body' => 'That change was rejected.',
+    'write_reorder_rejected_title' => 'Could not save the new order',
+    'write_reorder_rejected_body' => 'That order was rejected.',
+    'write_forbidden_title' => 'Not saved',
+    'write_forbidden_body' => 'You may not make this change.',
 ];

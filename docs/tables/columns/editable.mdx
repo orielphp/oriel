@@ -424,7 +424,7 @@ An editable column posts to an ordinary route in your `web` middleware group, so
 Never add the edit route to the CSRF exceptions. A 419 means the session cookie or the token did not arrive, so fix that instead: the route changes a record from an authenticated session, which is what CSRF protects.
 </Warning>
 
-The route rebuilds the table that rendered the page and asks it to validate the edit with `validateEdit()`. Call `completeEdit()` after the save and return what it gives you: the `{cell}` body the response is.
+The route rebuilds the table that rendered the page and hands the request to `respondToEdit()`. It validates the edit, writes the record, runs the column's after hook and returns the one response the renderer understands.
 
 ```php
 use App\Http\Controllers\ProjectCellController;
@@ -440,30 +440,33 @@ use App\Models\Project;
 use App\Resources\ProjectResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Gate;
 
 class ProjectCellController extends Controller
 {
     public function __invoke(Request $request, Project $project): JsonResponse
     {
-        $column = $request->string('column')->toString();
-        $table = ProjectResource::getTable();
+        Gate::authorize('update', $project);
 
-        try {
-            $value = $table->validateEdit($column, $request->input('value'), $project);
-        } catch (ValidationException $exception) {
-            return response()->json([
-                'message' => $exception->getMessage(),
-                'errors' => $exception->errors(),
-            ], 422);
-        }
-
-        $project->forceFill([$column => $value])->save();
-
-        return response()->json($table->completeEdit($column, $value, $project));
+        return ProjectResource::getTable()->respondToEdit($request, $project);
     }
 }
 ```
+
+`respondToEdit(Request $request, mixed $record, ?Closure $write = null, array $with = [])` reads `column` and `value` from the request. The write is `forceFill()->save()` on a model unless you pass a closure, which may ask for `$record`, `$state` and `$column`. `$with` is a list of `Notification` and `Effect` objects sent beside the answer, such as `Effect::refresh('tasks')` to reload a summary region.
+
+The answer is one of four, and the renderer reads nothing else:
+
+| Outcome | Status | Body |
+| --- | --- | --- |
+| Accepted | `200` | `{cell, oriel?}`. `cell` is the column's re-serialized cell, which the client keeps as the settled value and rolls a later refusal back to. `oriel` carries what you passed in `$with`. |
+| Rejected by validation | `422` | `{message, errors, oriel}`. Laravel's error bag, keyed by the column name (or `column` when the column may not be written), and a danger toast titled "Could not save" whose body is the first error. A rule, the select whitelist, a before hook or your write closure may throw the `ValidationException`. |
+| Refused | `403` | `{message, oriel}`. An `AuthorizationException` thrown inside the write closure, or a 403 your own code answers, is always shown as a refusal. The `oriel` toast is "Not saved" with the exception message. |
+| Crashed | `500` | Whatever Laravel answers. The renderer never shows a 500's message, because with `APP_DEBUG` on it is the exception text. |
+
+A refused cell goes back to its settled value, so a refusal of the second of two quick edits leaves the first one in place. Authorize before calling `respondToEdit()`, as above, or inside the write closure, where the 403 carries the toast. The after hook runs after the write and outside the guard, so a throw from it is a `500` although the row is saved.
+
+`respondToEdit()` is built from `validateEdit()` and `completeEdit()`. Call them yourself when the answer must be different.
 
 `validateEdit()` takes the column name, the posted value and the record you are about to write to, and returns the value to save. The record is required. It refuses, in this order:
 
@@ -474,11 +477,11 @@ class ProjectCellController extends Controller
 
 The first two refusals look identical to the caller, because both mean the column may not be written. Pass `null` for the record only when every editable select in the table has table-wide options or takes them from a relationship. A `disableOptionWhen()` closure makes a column per-row too, and so does a `disabled()` closure that asks for `$record`. A per-row column reached with `null` throws, because falling back to a wider list would let a row accept another row's values.
 
-Answer a successful edit with `200` and the column's re-serialized cell under `cell`, which is exactly what `completeEdit()` returns. It serializes the cell from the record after the after hook ran, so a hook that changed the record shows in the cell. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name, or by `column` when the column may not be written.
+A handler that does not use `respondToEdit()` answers a successful edit with `200` and the column's re-serialized cell under `cell`, which is exactly what `completeEdit()` returns. It serializes the cell from the record after the after hook ran, so a hook that changed the record shows in the cell. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name, or by `column` when the column may not be written.
 
 ### Authorizing the write
 
-Oriel routes nothing and authorizes nothing. The route is yours, so your middleware, gates and policies decide who may write, and whether the record exists. Run them in the controller before you call `validateEdit()`.
+Oriel routes nothing and authorizes nothing. The route is yours, so your middleware, gates and policies decide who may write, and whether the record exists. Run them in the controller before you call `respondToEdit()` or `validateEdit()`.
 
 ### Validating the value
 
@@ -544,7 +547,7 @@ These apply to `ToggleColumn`, `CheckboxColumn`, `SelectColumn` and `TextInputCo
 - `updateStateUsing(string $url, string $method = 'post')` Route the edit posts to, with `post`, `put` or `patch`. The column is read-only without it.
 - `name(string|Closure $name)` Name of the hidden input a toggle or checkbox adds inside a form.
 - `disabled(Closure|bool $condition = true)` Block editing without hiding the value, per row when the closure asks for `$record`.
-- `rules(array|Closure $rules)` Validation rules, enforced by `validateEdit()`.
+- `rules(array|Closure $rules)` Validation rules, enforced by `validateEdit()` and so by `respondToEdit()`.
 - `validationMessages(array|Closure $messages)` Messages that replace the default ones.
 - `validationAttribute(string|Closure|null $label)` Name used in validation messages.
 - `beforeStateUpdated(?Closure $callback)` Runs at the end of validation, and may refuse the write.

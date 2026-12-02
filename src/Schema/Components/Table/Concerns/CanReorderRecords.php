@@ -5,16 +5,21 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Effects\Effect;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Support\SortExpression;
+use Oriel\Oriel\Schema\Support\WriteResponse;
 
 /**
  * Record reordering, and the boundary an app's reorder handler calls before writing. reorderable()
@@ -267,6 +272,36 @@ trait CanReorderRecords
         }
 
         return $keys;
+    }
+
+    /**
+     * The whole server side of a reorder, and the one answer to it, the twin of respondToEdit():
+     * validateReorder(), the write, then the response. A success is 200 with an empty object and
+     * the inline `oriel` bag for `$with`; a ValidationException is 422 with `message`, `errors`
+     * under `keys` and a danger toast; an AuthorizationException is 403 with `message` and a toast;
+     * anything else propagates as a 500, whose body no client shows. The write defaults to
+     * applyReorder(); a closure replaces it and may ask for `$keys`. Authorize inside the closure
+     * or before calling.
+     *
+     * @param  list<Notification|Effect>  $with
+     */
+    public function respondToReorder(Request $request, ?Closure $write = null, array $with = []): JsonResponse
+    {
+        try {
+            $keys = $this->validateReorder($request);
+
+            if ($write !== null) {
+                $this->evaluate($write, ['keys' => $keys]);
+            } else {
+                $this->applyReorder($keys);
+            }
+        } catch (ValidationException $exception) {
+            return WriteResponse::invalid($exception, __('oriel::tables.write_reorder_rejected_title'), __('oriel::tables.write_reorder_rejected_body'));
+        } catch (AuthorizationException $exception) {
+            return WriteResponse::forbidden($exception);
+        }
+
+        return WriteResponse::accepted([], $with);
     }
 
     /**
