@@ -443,6 +443,23 @@ describe('optionsRelationship', function (): void {
             ->and($table->validateEdit('project_id', 2, FixtureTask::query()->findOrFail(1)))->toBe(2);
     });
 
+    it('labels every row\'s held value with one read of the options relationship, scoped as the options are', function (): void {
+        FixtureTask::insert([['title' => 'Three', 'project_id' => 2], ['title' => 'Four', 'project_id' => 1], ['title' => 'Five', 'project_id' => 2]]);
+        $table = relationshipTable(projectColumn()
+            ->optionsRelationship('project', 'name', fn (Builder $query) => $query->where('archived', false))
+            ->searchableOptions()
+            ->optionsUrl('/tasks/project-options'), FixtureTask::query()->where('project_id', '!=', 3));
+        $reads = 0;
+        DB::listen(function ($query) use (&$reads): void {
+            $reads += str_contains($query->sql, 'fixture_projects') ? 1 : 0;
+        });
+
+        $labels = array_map(static fn (array $row): mixed => $row['project_id']['selectedOptions'][0]['label'] ?? null, tailRows($table));
+
+        expect($labels)->toBe(['Charlie', 'alpha', 'Charlie', 'alpha'])
+            ->and($reads)->toBe(1);
+    });
+
     it('searches the columns the array overload names, and refuses it with no relationship search', function (): void {
         $table = relationshipTable(projectColumn()
             ->optionsRelationship('project')

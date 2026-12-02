@@ -106,6 +106,32 @@ trait HasOptionsRelationship
         $this->optionsModelClass ??= $model;
     }
 
+    /**
+     * As v5's applyEagerLoading(): the options relationship loads with the rows, scoped as the
+     * options are, so each cell's held label is read from the row and not from a query of its own.
+     * A load the query already declares is kept.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    public function eagerLoadOptionsRelationship(Builder $query): Builder
+    {
+        $this->resolveUsingModel($query->getModel()::class);
+        // The relation is validated first, so a wrong name fails as it does at serialization, not as a load.
+        $this->optionsRelation();
+        $name = $this->optionsRelationshipName();
+        $modify = $this->modifyOptionsRelationshipQueryUsing;
+
+        if (array_key_exists($name, $query->getEagerLoads())) {
+            return $query;
+        }
+
+        return $query->with($modify === null ? [$name] : [$name => fn (Relation $relation) => GroupedScope::run(
+            $relation->getQuery(),
+            fn (Builder $inner) => $this->evaluateBuilder($modify, ['query' => $inner, 'search' => null], $inner, sprintf('modifyQueryUsing() on the select column "%s"', $this->key)),
+        )]);
+    }
+
     private function preloadsRelationshipOptions(): bool
     {
         return $this->preloadOptions !== null && (bool) $this->evaluate($this->preloadOptions);

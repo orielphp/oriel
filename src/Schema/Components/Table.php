@@ -18,6 +18,7 @@ use LogicException;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanBeStackedOnMobile;
@@ -1368,6 +1369,10 @@ final class Table extends Component implements DefersLoading
     private function eagerLoadColumnRelationships(Builder $query): Builder
     {
         foreach ($this->flatColumns as $column) {
+            if ($column instanceof SelectColumn && $column->hasOptionsRelationship()) {
+                $query = $column->eagerLoadOptionsRelationship($query);
+            }
+
             $path = $this->relationPathFor($column->key, forOrder: false);
 
             if ($path === null) {
