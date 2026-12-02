@@ -187,17 +187,34 @@ abstract class Constraint
             throw new InvalidArgumentException(sprintf('The constraint "%s" was restricted to no operators, which leaves a rule that can never be completed. Drop the call or name at least one.', $this->name));
         }
 
-        $available = $this->buildOperators();
+        $available = $this->restrictableOperatorNames();
 
         foreach ($names as $wanted) {
-            if (! array_key_exists($wanted, $available)) {
-                throw new InvalidArgumentException(sprintf('The constraint "%s" has no operator "%s". It offers: %s.', $this->name, $wanted, implode(', ', array_keys($available))));
+            if (! in_array($wanted, $available, true)) {
+                throw $this->noSuchOperator($wanted, $available);
             }
         }
 
         $this->restrictedTo = $names;
 
         return $this;
+    }
+
+    /**
+     * The names operators() accepts, checked at the call. A constraint whose set depends on setters
+     * that may come later names every operator it could offer.
+     *
+     * @return list<string>
+     */
+    protected function restrictableOperatorNames(): array
+    {
+        return array_keys($this->buildOperators());
+    }
+
+    /** @param  list<string>  $offered */
+    private function noSuchOperator(string $name, array $offered): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf('The constraint "%s" has no operator "%s". It offers: %s.', $this->name, $name, implode(', ', $offered)));
     }
 
     public function name(): string
@@ -224,7 +241,7 @@ abstract class Constraint
             $restricted = [];
 
             foreach ($this->restrictedTo as $name) {
-                $restricted[$name] = $operators[$name];
+                $restricted[$name] = $operators[$name] ?? throw $this->noSuchOperator($name, array_keys($operators));
             }
 
             $operators = $restricted;

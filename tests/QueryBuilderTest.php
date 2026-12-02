@@ -518,6 +518,18 @@ describe('author errors fail at construction', function (): void {
             ->toThrow(InvalidArgumentException::class, 'has no operator "nope"');
     });
 
+    it('lets a relationship constraint restrict its operators before multiple() and refuses a name the finished constraint does not offer', function (): void {
+        $before = RelationshipConstraint::make('tags')->operators(['hasMin'])->multiple();
+        $after = RelationshipConstraint::make('tags')->multiple()->operators(['hasMin']);
+
+        expect(array_keys($before->availableOperators()))->toBe(['hasMin'])
+            ->and(array_keys($after->availableOperators()))->toBe(['hasMin'])
+            ->and(fn (): array => RelationshipConstraint::make('tags')->operators(['nope']))
+            ->toThrow(InvalidArgumentException::class, 'has no operator "nope"')
+            ->and(fn (): array => RelationshipConstraint::make('tags')->emptyable()->operators(['hasMin'])->availableOperators())
+            ->toThrow(InvalidArgumentException::class, 'has no operator "hasMin".');
+    });
+
     it('refuses bounds that allow nothing', function (): void {
         expect(fn (): RuleBuilder => RuleBuilder::make('r')->maxRules(0))
             ->toThrow(InvalidArgumentException::class, 'allows no rules at all');

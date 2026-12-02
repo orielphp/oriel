@@ -366,6 +366,13 @@ final class RelationshipConstraint extends Constraint
         return $operator->apply($query, $this->name(), $settings, $inverse);
     }
 
+    /** The vocabulary behind its gates, so operators() may come before multiple(), emptyable() or selectable(). */
+    #[\Override]
+    protected function restrictableOperatorNames(): array
+    {
+        return ['hasMin', 'hasMax', 'equals', 'isEmpty', 'isRelatedTo'];
+    }
+
     /**
      * The three count operators and "is empty", plus the opt-in picker, each behind its own gate,
      * as in v5. `isFilled` cannot be among them: a relation is empty, not null, which is what
