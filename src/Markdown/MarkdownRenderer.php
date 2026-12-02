@@ -48,6 +48,10 @@ final readonly class MarkdownRenderer
             // A link or image whose protocol is javascript:, vbscript:, file: or a
             // non-image data: loses its href/src rather than the whole element.
             'allow_unsafe_links' => false,
+            // Unbounded, a reader's deep nesting overflows the converter's recursion and ends the
+            // process. Past either bound the rest is text. Values from CommonMark's security docs.
+            'max_nesting_level' => 100,
+            'max_delimiters_per_line' => 1000,
         ]);
 
         // Required: a bare Environment has no renderers registered and throws

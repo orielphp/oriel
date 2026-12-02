@@ -47,11 +47,40 @@ it('cuts at the tag that would open one element past the bound, and not before',
         ->and(HtmlNesting::cut($at.'<div>x'))->toBe($at);
 });
 
+// The converter's own bounds (100 blocks, 1000 delimiters) still let both together pass 512.
 it('bounds the nesting markdown converts to before its sanitizer walks it', function () {
-    $html = (new MarkdownRenderer)->render("first\n\n".str_repeat('> ', 600).'x');
+    $html = (new MarkdownRenderer)->render("first\n\n".str_repeat('> ', 600).str_repeat('*a ', 500).'x'.str_repeat(' a*', 500));
 
     expect($html)->toStartWith('<p>first</p>')
-        ->and(substr_count($html, '<blockquote>'))->toBe(HtmlNesting::MAX_DEPTH)
+        ->and(substr_count($html, '<blockquote>') + substr_count($html, '<p>') - 1 + substr_count($html, '<em>'))->toBe(HtmlNesting::MAX_DEPTH)
         // POSITIVE CONTROL: a shallow quote converts whole.
         ->and(substr_count((new MarkdownRenderer)->render(str_repeat('> ', 5).'x'), '<blockquote>'))->toBe(5);
+});
+
+// league/commonmark recurses once per level while it builds and renders, so each shape below ended
+// the process before any sanitizer ran. A pass is the proof, as above.
+it('bounds hostile markdown nesting at the converter', function (string $markdown) {
+    $started = hrtime(true);
+    $html = (new MarkdownRenderer)->render("first\n\n".$markdown);
+
+    expect($html)->toStartWith('<p>first</p>')
+        ->and((hrtime(true) - $started) / 1e6)->toBeLessThan(3000);
+})->with([
+    'emphasis' => [str_repeat('*a ', 20_000).'x'.str_repeat(' a*', 20_000)],
+    'emphasis across lines' => [str_repeat("*a\n", 20_000).'x'.str_repeat("\na*", 20_000)],
+    'strikethrough' => [str_repeat('~~a ', 20_000).'x'.str_repeat(' a~~', 20_000)],
+    'one long run' => [str_repeat('*', 50_000).'x'.str_repeat('*', 50_000)],
+    'blockquotes' => [str_repeat('> ', 50_000).'x'],
+    'bullet lists' => [str_repeat('- ', 50_000).'x'],
+    'ordered lists' => [str_repeat('1. ', 50_000).'x'],
+    'quotes and lists mixed' => [str_repeat('> - ', 30_000).'x'],
+    'images' => [str_repeat('![', 50_000).'x'.str_repeat('](u)', 50_000)],
+]);
+
+it('keeps markdown a reader writes by hand whole under the bounds, which is the control', function () {
+    $html = (new MarkdownRenderer)->render(str_repeat('> ', 20).'- a *b **c** d* ~~e~~ '.str_repeat('_f_ ', 200).'END');
+
+    expect(substr_count($html, '<blockquote>'))->toBe(20)
+        ->and(substr_count($html, '<em>'))->toBe(201)
+        ->and($html)->toContain('<strong>c</strong>', '<del>e</del>', 'END');
 });
