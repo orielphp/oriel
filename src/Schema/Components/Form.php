@@ -610,27 +610,18 @@ final class Form extends Component
     public function savedRelations(): array
     {
         $found = [];
-        $walk = function (array $components) use (&$walk, &$found): void {
-            foreach ($components as $component) {
-                if ($component instanceof Form || $component instanceof Action) {
-                    continue;
-                }
 
-                $relationship = match (true) {
-                    $component instanceof CanSaveThroughRelationship => ['field', $component->getName(), $component->getRelationshipName()],
-                    $component instanceof CanEntangleWithSingularRelationships => ['container', Str::of(class_basename($component))->headline()->lower()->toString(), $component->getRelationshipName()],
-                    default => null,
-                };
+        $this->walk(static function (Component $component) use (&$found): void {
+            $relationship = match (true) {
+                $component instanceof CanSaveThroughRelationship => ['field', $component->getName(), $component->getRelationshipName()],
+                $component instanceof CanEntangleWithSingularRelationships => ['container', Str::of(class_basename($component))->headline()->lower()->toString(), $component->getRelationshipName()],
+                default => null,
+            };
 
-                if ($relationship !== null && $relationship[2] !== null) {
-                    $found[] = ['kind' => $relationship[0], 'name' => $relationship[1], 'relationship' => $relationship[2]];
-                }
-
-                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+            if ($relationship !== null && $relationship[2] !== null) {
+                $found[] = ['kind' => $relationship[0], 'name' => $relationship[1], 'relationship' => $relationship[2]];
             }
-        };
-
-        $walk([...$this->componentChildren(), ...$this->slotComponents()]);
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION);
 
         return $found;
     }
