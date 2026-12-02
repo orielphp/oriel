@@ -6,6 +6,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Route;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
@@ -333,4 +334,16 @@ function firstTableNode(array $tree): ?array
     }
 
     return null;
+}
+
+/** @return list<string> */
+function routeNamesStartingWith(string $prefix): array
+{
+    Route::getRoutes()->refreshNameLookups();
+
+    return collect(Route::getRoutes()->getRoutes())
+        ->map(fn ($route): string => (string) $route->getName())
+        ->filter(fn (string $name): bool => str_starts_with($name, $prefix))
+        ->values()
+        ->all();
 }

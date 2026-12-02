@@ -127,18 +127,6 @@ class OrTagsRelationManager extends RelationManager
     }
 }
 
-/** @return list<string> the route names under a prefix, bound now */
-function orRoutes(string $prefix): array
-{
-    Route::getRoutes()->refreshNameLookups();
-
-    return collect(Route::getRoutes()->getRoutes())
-        ->map(fn ($route): string => (string) $route->getName())
-        ->filter(fn (string $name): bool => str_starts_with($name, $prefix))
-        ->values()
-        ->all();
-}
-
 beforeEach(function (): void {
     Schema::create('or_projects', function (Blueprint $table): void {
         $table->id();
@@ -170,7 +158,7 @@ afterEach(function (): void {
 it('binds every mutation route by default and leaves out exactly the ones named', function (array $except): void {
     OrProjectResource::routes(except: $except);
 
-    $names = orRoutes('or-projects.');
+    $names = routeNamesStartingWith('or-projects.');
     $optional = array_map(fn (string $name): string => "or-projects.{$name}", OrProjectResource::OPTIONAL_ROUTES);
 
     expect(array_values(array_intersect($optional, $names)))
@@ -212,7 +200,7 @@ it('refuses a name that is not an optional route, listing the ones that are', fu
 it('leaves out the manager routes named, for each relationship family, beside the ones that stay', function (string $manager, array $except): void {
     $manager::routes(OrProjectResource::class, except: $except);
 
-    $names = collect(orRoutes('or-projects.'.$manager::getSlug().'.'))->map(fn (string $name): string => substr($name, strlen('or-projects.'.$manager::getSlug().'.')))->all();
+    $names = collect(routeNamesStartingWith('or-projects.'.$manager::getSlug().'.'))->map(fn (string $name): string => substr($name, strlen('or-projects.'.$manager::getSlug().'.')))->all();
 
     expect(array_values(array_intersect($manager::OPTIONAL_ROUTES, $names)))
         ->toBe(array_values(array_diff(array_intersect($manager::OPTIONAL_ROUTES, $names), $except)))
@@ -238,7 +226,7 @@ it('binds the whole family for each manager by default', function (string $manag
 
     $prefix = 'or-projects.'.$manager::getSlug().'.';
 
-    expect(array_map(fn (string $name): string => substr($name, strlen($prefix)), orRoutes($prefix)))->toContain(...$bound);
+    expect(array_map(fn (string $name): string => substr($name, strlen($prefix)), routeNamesStartingWith($prefix)))->toContain(...$bound);
 })->with([
     'has-many' => [OrMembersRelationManager::class, ['destroy', 'bulkDestroy', 'associate', 'dissociate', 'bulkDissociate', 'associatable']],
     'pivot' => [OrTagsRelationManager::class, ['destroy', 'bulkDestroy', 'attach', 'detach', 'bulkDetach', 'attachable']],
@@ -259,7 +247,7 @@ it('refuses an entry that is not a string, even one that prints as an optional r
 it('takes a name of the other family as a no-op and refuses an unknown one', function (): void {
     OrMembersRelationManager::routes(OrProjectResource::class, except: ['attach']);
 
-    expect(orRoutes('or-projects.members.'))->toContain('or-projects.members.associate')
+    expect(routeNamesStartingWith('or-projects.members.'))->toContain('or-projects.members.associate')
         ->and(fn () => OrMembersRelationManager::routes(OrProjectResource::class, except: ['show']))
         ->toThrow(InvalidArgumentException::class, 'cannot leave out "show"');
 });

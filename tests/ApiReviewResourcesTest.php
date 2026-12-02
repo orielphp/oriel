@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
@@ -201,18 +200,6 @@ class ArrDefaultSearchResource extends ArrForcedSearchResource
     protected static ?bool $isGlobalSearchForcedCaseInsensitive = null;
 }
 
-/** @return list<string> */
-function arrRouteNames(string $prefix): array
-{
-    Route::getRoutes()->refreshNameLookups();
-
-    return collect(Route::getRoutes()->getRoutes())
-        ->map(fn ($route): string => (string) $route->getName())
-        ->filter(fn (string $name): bool => str_starts_with($name, $prefix))
-        ->values()
-        ->all();
-}
-
 beforeEach(function (): void {
     Schema::create('arr_projects', function (Blueprint $table): void {
         $table->id();
@@ -244,7 +231,7 @@ afterEach(function (): void {
 it('leaves store and update out of a manager\'s routes and asks for neither request then', function (): void {
     ArrTagsManager::routes(ArrProjectResource::class, except: ['store', 'update']);
 
-    $names = arrRouteNames('arr-projects.tags.');
+    $names = routeNamesStartingWith('arr-projects.tags.');
 
     expect($names)->toContain('arr-projects.tags.attach', 'arr-projects.tags.destroy')
         ->and($names)->not->toContain('arr-projects.tags.store')
