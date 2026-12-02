@@ -505,3 +505,8 @@ function actionProps(Action|ActionGroup $component): array
 {
     return $component->toNode()['props'] ?? [];
 }
+
+function jsonTableProps(Table $table): array
+{
+    return json_decode((string) json_encode($table->toNode()['props']), true);
+}

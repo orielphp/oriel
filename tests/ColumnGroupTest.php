@@ -20,13 +20,8 @@ function columnGroupTable(array $columns): Table
         ->records([['_key' => '1', 'name' => 'Ada', 'net' => 10, 'tax' => 2, 'city' => 'London']]);
 }
 
-function columnGroupProps(Table $table): array
-{
-    return json_decode((string) json_encode($table->toNode()['props']), true);
-}
-
 it('keeps the leaf column list flat and puts each group beside it, naming its members', function (): void {
-    $props = columnGroupProps(columnGroupTable([
+    $props = jsonTableProps(columnGroupTable([
         TextColumn::make('name')->label('Name'),
         ColumnGroup::make('Amounts', [
             TextColumn::make('net')->label('Net')->sortable(),
@@ -44,7 +39,7 @@ it('keeps the leaf column list flat and puts each group beside it, naming its me
 });
 
 it('omits columnGroups on a table that declares none', function (): void {
-    expect(columnGroupProps(columnGroupTable([TextColumn::make('name')])))->not->toHaveKey('columnGroups');
+    expect(jsonTableProps(columnGroupTable([TextColumn::make('name')])))->not->toHaveKey('columnGroups');
 });
 
 it('carries alignment, wrapHeader and the responsive pair, each omitted at its default', function (): void {
@@ -109,7 +104,7 @@ it('links each member back to its group, as v5 does', function (): void {
 });
 
 it('names only the members this request serializes, and drops a group the author emptied', function (): void {
-    $props = columnGroupProps(columnGroupTable([
+    $props = jsonTableProps(columnGroupTable([
         TextColumn::make('name'),
         ColumnGroup::make('Amounts', [TextColumn::make('net'), TextColumn::make('tax')->hidden()]),
         ColumnGroup::make('Place', [TextColumn::make('city')->visible(false)]),
@@ -118,7 +113,7 @@ it('names only the members this request serializes, and drops a group the author
     expect(array_column($props['columns'], 'key'))->toBe(['name', 'net'])
         ->and($props['columnGroups'])->toBe([['label' => 'Amounts', 'columns' => ['net']]]);
 
-    $none = columnGroupProps(columnGroupTable([
+    $none = jsonTableProps(columnGroupTable([
         TextColumn::make('name'),
         ColumnGroup::make('Place', [TextColumn::make('city')->hidden()]),
     ]));
@@ -127,13 +122,13 @@ it('names only the members this request serializes, and drops a group the author
 });
 
 it('reads members through every leaf capability: sort whitelist, summaries and the duplicate key guard', function (): void {
-    $props = columnGroupProps(columnGroupTable([
+    $props = jsonTableProps(columnGroupTable([
         TextColumn::make('name'),
         ColumnGroup::make('Amounts', [TextColumn::make('net')->sortable()->summarize(Sum::make())]),
     ])->defaultSort('net'));
 
     // A records() array sends no sort (ADR-0011 amendment, round 27), so the whitelist is read on a closure source.
-    $sorted = columnGroupProps(columnGroupTable([
+    $sorted = jsonTableProps(columnGroupTable([
         TextColumn::make('name'),
         ColumnGroup::make('Amounts', [TextColumn::make('net')->sortable()]),
     ])->defaultSort('net')->records(onePage([['_key' => '1', 'name' => 'Ada', 'net' => 4]])));
@@ -170,7 +165,7 @@ it('refuses a group whose members are partly fixed, since the fixed block would 
         ColumnGroup::make('Amounts', [TextColumn::make('net')->fixed(), TextColumn::make('tax')]),
     ])->reorderableColumns()->toNode())->toThrow(InvalidArgumentException::class, 'every member fixed() or none');
 
-    $props = columnGroupProps(columnGroupTable([
+    $props = jsonTableProps(columnGroupTable([
         ColumnGroup::make('Amounts', [TextColumn::make('net')->fixed(), TextColumn::make('tax')->fixed()]),
         TextColumn::make('name'),
     ])->reorderableColumns());
@@ -185,11 +180,11 @@ it('refuses a column handed a group it was not declared inside', function (): vo
 });
 
 it('lets a group be partly fixed where fixed() is inert: a table that does not reorder, or a member the author hid', function (): void {
-    $plain = columnGroupProps(columnGroupTable([
+    $plain = jsonTableProps(columnGroupTable([
         ColumnGroup::make('Amounts', [TextColumn::make('net')->fixed(), TextColumn::make('tax')]),
     ]));
 
-    $hidden = columnGroupProps(columnGroupTable([
+    $hidden = jsonTableProps(columnGroupTable([
         ColumnGroup::make('Amounts', [TextColumn::make('net')->fixed(), TextColumn::make('tax')->hidden()]),
     ])->reorderableColumns());
 

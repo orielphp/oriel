@@ -17,19 +17,14 @@ function recordLinkTable(): Table
         ->recordUrl('/people/{key}');
 }
 
-function recordLinkProps(Table $table): array
-{
-    return json_decode((string) json_encode($table->toNode()['props']), true);
-}
-
 it('carries a record link bag on the table and omits it when the author set none', function (): void {
-    expect(recordLinkProps(recordLinkTable()))->not->toHaveKey('extraRecordLinkAttributes')
-        ->and(recordLinkProps(recordLinkTable()->extraRecordLinkAttributes(['data-testid' => 'open']))['extraRecordLinkAttributes'])
+    expect(jsonTableProps(recordLinkTable()))->not->toHaveKey('extraRecordLinkAttributes')
+        ->and(jsonTableProps(recordLinkTable()->extraRecordLinkAttributes(['data-testid' => 'open']))['extraRecordLinkAttributes'])
         ->toBe(['data-testid' => 'open']);
 });
 
 it('replaces by default, merges on request, and resolves a closure once', function (): void {
-    $props = recordLinkProps(
+    $props = jsonTableProps(
         recordLinkTable()
             ->extraRecordLinkAttributes(['data-a' => '1'])
             ->extraRecordLinkAttributes(['data-b' => '2'])
@@ -40,7 +35,7 @@ it('replaces by default, merges on request, and resolves a closure once', functi
 });
 
 it('keeps the bag off the rows, which carry only their own reserved keys', function (): void {
-    $props = recordLinkProps(recordLinkTable()->extraRecordLinkAttributes(['data-a' => '1']));
+    $props = jsonTableProps(recordLinkTable()->extraRecordLinkAttributes(['data-a' => '1']));
 
     expect(array_keys($props['rows'][0]))->toBe(['_key', 'name', '_url']);
 });
@@ -48,7 +43,7 @@ it('keeps the bag off the rows, which carry only their own reserved keys', funct
 it('passes hostile attributes through raw, which is the rule of the channel', function (): void {
     $hostile = ['onclick' => 'alert(1)', 'target' => '_blank', 'rel' => '', 'download' => 'x', 'ping' => 'https://evil.test/'];
 
-    expect(recordLinkProps(recordLinkTable()->extraRecordLinkAttributes($hostile))['extraRecordLinkAttributes'])->toBe($hostile);
+    expect(jsonTableProps(recordLinkTable()->extraRecordLinkAttributes($hostile))['extraRecordLinkAttributes'])->toBe($hostile);
 });
 
 it('refuses a list where a map was meant', function (): void {
@@ -64,7 +59,7 @@ it('refuses a closure that asks for the record, which a table level bag cannot r
 it('does not refuse the bag on a table with no record url yet, because a resource applies its default one later', function (): void {
     $bare = Table::make('people')->columns([TextColumn::make('name')])->records([['_key' => '1', 'name' => 'Ada']]);
 
-    $props = recordLinkProps($bare->extraRecordLinkAttributes(['data-a' => '1']));
+    $props = jsonTableProps($bare->extraRecordLinkAttributes(['data-a' => '1']));
 
     // The bag travels and no row carries a url, so the renderer draws no anchor for it to reach.
     expect($props['extraRecordLinkAttributes'])->toBe(['data-a' => '1'])
@@ -82,7 +77,7 @@ it('refuses an href, which would send a new tab somewhere the row click does not
         ->toThrow(InvalidArgumentException::class, $message);
 
     // The positive control: the same call without the key builds, and the record url is untouched.
-    $props = recordLinkProps(recordLinkTable()->extraRecordLinkAttributes(fn (): array => ['data-a' => '1']));
+    $props = jsonTableProps(recordLinkTable()->extraRecordLinkAttributes(fn (): array => ['data-a' => '1']));
 
     expect($props['extraRecordLinkAttributes'])->toBe(['data-a' => '1'])
         ->and($props['rows'][0]['_url'])->toBe('/people/1');
