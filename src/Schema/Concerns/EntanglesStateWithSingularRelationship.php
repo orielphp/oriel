@@ -446,9 +446,9 @@ trait EntanglesStateWithSingularRelationship
     {
         $fields = [];
 
-        foreach ($components as $component) {
-            if ($component instanceof Action || $component instanceof ActionGroup || ($visibleOnly && ! $component->isVisible())) {
-                continue;
+        Component::walkComponents($components, function (Component $component) use (&$fields, $visibleOnly): ?bool {
+            if ($component instanceof ActionGroup || ($visibleOnly && ! $component->isVisible())) {
+                return false;
             }
 
             if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
@@ -472,15 +472,13 @@ trait EntanglesStateWithSingularRelationship
                     $fields[] = $component;
                 }
 
-                continue;
+                return false;
             }
 
             $component->resolveRelativeTo($this->relationshipName);
 
-            foreach ($this->fieldsUnderRelationship([...$component->componentChildren(), ...$component->slotComponents()], $visibleOnly) as $field) {
-                $fields[] = $field;
-            }
-        }
+            return null;
+        }, Component::STOP_AT_ACTION);
 
         return $fields;
     }
