@@ -382,12 +382,6 @@ final class QueryBuilder extends BaseFilter
         return false;
     }
 
-    #[\Override]
-    public function matchesRecord(array $record, mixed $value): bool
-    {
-        return true;
-    }
-
     /**
      * @return array<string, mixed>
      */

@@ -140,12 +140,6 @@ final class Filter extends BaseFilter
     }
 
     #[\Override]
-    public function matchesRecord(array $record, mixed $value): bool
-    {
-        return true;
-    }
-
-    #[\Override]
     public function toArray(): array
     {
         $wire = [

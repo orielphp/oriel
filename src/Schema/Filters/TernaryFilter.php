@@ -219,23 +219,6 @@ final class TernaryFilter extends BaseFilter
     }
 
     #[\Override]
-    public function matchesRecord(array $record, mixed $value): bool
-    {
-        if ($value !== '1' && $value !== '0') {
-            return true;
-        }
-
-        $truthy = $value === '1';
-        $cell = $record[$this->column()] ?? null;
-
-        if ($this->isNullable()) {
-            return $truthy ? $cell !== null : $cell === null;
-        }
-
-        return (bool) $cell === $truthy;
-    }
-
-    #[\Override]
     public function toArray(): array
     {
         // The labels are node-owned translatable defaults: the boolean keys are the icon column's,

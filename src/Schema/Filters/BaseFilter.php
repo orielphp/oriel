@@ -507,19 +507,11 @@ abstract class BaseFilter
     abstract public function apply(Builder $query, mixed $value): Builder;
 
     /**
-     * Whether the in-memory record matcher can express this filter. A closure-backed or
-     * relationship-backed filter is Builder-bound, so matchingKeys() on a records() table
-     * declaring one throws rather than silently over-matching.
+     * Whether a records() array table can express this filter. A closure-backed or
+     * relationship-backed filter is Builder-bound, so a records() table declaring one is refused
+     * rather than silently over-matching.
      */
     abstract public function supportsInMemory(): bool;
-
-    /**
-     * The in-memory twin of apply() for a records() array source, called only when
-     * supportsInMemory() is true.
-     *
-     * @param  array<string, mixed>  $record
-     */
-    abstract public function matchesRecord(array $record, mixed $value): bool;
 
     /**
      * Whether apply() runs even when the filter is unset, receiving a null value. Only a ternary

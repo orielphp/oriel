@@ -719,22 +719,6 @@ final class SelectFilter extends BaseFilter
     }
 
     #[\Override]
-    public function matchesRecord(array $record, mixed $value): bool
-    {
-        $cell = $record[$this->column()] ?? null;
-
-        if (! is_scalar($cell)) {
-            return false;
-        }
-
-        if (is_array($value)) {
-            return in_array((string) $cell, array_map(static fn (mixed $member): string => is_scalar($member) ? (string) $member : '', $value), true);
-        }
-
-        return (string) $cell === $value;
-    }
-
-    #[\Override]
     public function toArray(): array
     {
         // Here rather than in resolveRelationshipOptions(), which only a filter with a
