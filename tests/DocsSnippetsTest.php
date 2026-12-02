@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
@@ -65,6 +67,9 @@ use PHPUnit\Framework\ExpectationFailedException;
  *   model.
  * - missing-context:table-configuration: a modal table select shown with a
  *   `tableConfiguration()` class the standalone run does not define.
+ * - missing-context:model-path / :model-filter-relationship: a table over the fixture `User`
+ *   (a bare model with no relations) showing a relationship path or filter the app's own model
+ *   declares.
  * - missing-context:enum-not-found: the snippet passes an illustrative enum class
  *   (`App\Enums\OrderStatus`) that is never defined in a standalone run.
  *
@@ -112,6 +117,14 @@ function docSnippetSkips(): array
         'forms/select.mdx#429a4574db' => 'missing-context:enum-not-found',
         'advanced/enums.mdx#a36e6f7638' => 'missing-context:enum-not-found',
         'advanced/enums.mdx#454bab498e' => 'missing-context:enum-not-found',
+        'advanced/saved-views.mdx#0c7f6d85b7' => 'missing-context:table-no-columns',
+        'advanced/saved-views.mdx#794361dd51' => 'missing-context:table-no-columns',
+        'tables/columns/manager.mdx#de3decdb64' => 'missing-context:model-path',
+        'tables/filters/overview.mdx#0a72c8437d' => 'missing-context:model-filter-relationship',
+        'tables/filters/overview.mdx#fb791d6b83' => 'missing-context:model-filter-relationship',
+        'tables/filters/overview.mdx#7166546de2' => 'missing-context:model-filter-relationship',
+        'tables/filters/overview.mdx#085d2bcc7f' => 'missing-context:model-filter-relationship',
+        'tables/filters/overview.mdx#e637a4c4ab' => 'missing-context:model-filter-relationship',
     ];
 }
 
@@ -127,6 +140,8 @@ function docSnippetSkips(): array
 function docSnippetSkipExpectations(): array
 {
     return [
+        'missing-context:model-path' => ['class' => InvalidArgumentException::class, 'contains' => 'is neither a relation nor a JSON cast'],
+        'missing-context:model-filter-relationship' => ['class' => InvalidArgumentException::class, 'contains' => 'names an unknown relationship'],
         'missing-context:model-not-found' => ['class' => Error::class, 'contains' => 'not found'],
         'missing-context:model-relationship' => ['class' => InvalidArgumentException::class, 'contains' => 'model context for relationship'],
         'missing-context:optionsUrl' => ['class' => InvalidArgumentException::class, 'contains' => 'does not preload'],
@@ -261,6 +276,10 @@ function snippetSkipTokens(): array
 
 function isExecutableSnippet(string $code): bool
 {
+    // `->query(User::query())` as a table's source runs against the empty users table
+    // provideDocsUserModel() gives it; any other query names a class a standalone run never defines.
+    $code = str_replace('->query(User::query())', '', $code);
+
     foreach (snippetSkipTokens() as $token) {
         if (str_contains($code, $token)) {
             return false;
@@ -357,7 +376,7 @@ function docPhpSnippets(): array
  */
 function neutralizeRoutes(string $code): string
 {
-    return preg_replace('/route\([^()]*\)/', "'/stub'", $code);
+    return preg_replace_callback('/route\([^()]*\)/', static fn (array $m): string => str_contains($m[0], '__KEY__') ? "'/stub/__KEY__'" : "'/stub'", $code);
 }
 
 /**
@@ -563,6 +582,15 @@ function flattenCapturedBuilders(mixed $value): array
     return isCapturableBuilder($value) ? [$value] : [];
 }
 
+function provideDocsUserModel(): void
+{
+    require_once __DIR__.'/Fixtures/DocsSnippetUser.php';
+
+    if (! Schema::hasTable('users')) {
+        Schema::create('users', static fn (Blueprint $table) => $table->id());
+    }
+}
+
 /**
  * The capturable builder values a snippet's statements produced, deduplicated by object identity:
  * a mutating setter called as its own bare statement (`$form->model(...);`) re-captures the same
@@ -573,6 +601,10 @@ function flattenCapturedBuilders(mixed $value): array
  */
 function capturedComponents(string $code): array
 {
+    if (str_contains($code, '->query(User::query())')) {
+        provideDocsUserModel();
+    }
+
     $file = tempnam(sys_get_temp_dir(), 'oriel_capture_');
 
     try {
