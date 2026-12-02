@@ -105,3 +105,7 @@ The first filing under "Filed, not built" is closed. `MountedItem::fillState()` 
 ## Amended by ADR-0159 (2026-11-26)
 
 An item action may now write form state with an `action()` closure asking for `$set`, run on the form's reactive pass instead of posting, and may visit a `url()` (v5 allows both; the refusal of `url()` is withdrawn). Its `url()`, `visible()` and `hidden()` closures are answered per item, receiving `$arguments['item']` and `$component`, so the divergence "no `$arguments['item']` and no per-item visibility" no longer holds. `hiddenOn()` on an item action is honoured: the actions were asked their visibility with no reactive context, so an operation closure always read null.
+
+## Amendment (2026-12-02, round 24)
+
+An action group drawn inside a repeater or builder item now fires through the same implementation as a lone action (`fireAction()` in the renderer's `orielAction.ts`). A POST member of such a group therefore goes to the item context around it, as a non navigating write carrying the field's rows, where it went through `router.visit` and left the form. BREAKING for a group member of that shape. Test: renderer `tests/state-writing-actions.test.ts` 'hands a posting group item to the item context around it, as a lone action does, and a GET one it leaves to the visit'.

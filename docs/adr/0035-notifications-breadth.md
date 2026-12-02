@@ -283,3 +283,7 @@ A host that has published the package translations should publish the new key. A
 ## Amendment (2026-11-28): stored actions built
 
 The refusal of actions on a database notification is reversed by ADR-0169 amendment 1. Its ground, that the composed table reader cannot render them, no longer holds once the shell's panel draws each stored row; actions that navigate, close, or mark as read or unread are stored and drawn there.
+
+## Amendment (2026-12-02, round 24)
+
+A refusal (403) of a modal's prefill fetch, the record an edit option or a row modal loads, no longer keeps the error state that Part B's prefill bullet describes: the modal now closes and leaves only the refusal toast, because a retry would be refused again. A 404, a 401 or 419, a 429, a 500 and a network failure keep the retry panel. The parent action's cancel-on-close handling is not applied to a refused load. BREAKING for a reader who saw the panel on a refusal. Tests: renderer `tests/modal.test.ts` 'closes on a 403, leaving only the refusal toast, where a 500 or a dead network keeps its retry'; playground `OrielUsersTest` 'refuses a guest's edit of an account that can sign in on screen and changes nothing, while a demo person is still edited'.
