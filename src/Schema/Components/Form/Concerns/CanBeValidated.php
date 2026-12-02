@@ -581,21 +581,11 @@ trait CanBeValidated
      */
     private function collectAttributesAndMessages(array $components, array &$attributes, array &$messages): void
     {
-        foreach ($components as $component) {
-            if ($component instanceof Action) {
-                continue;
-            }
+        Component::walkComponents($components, function (Component $component) use (&$attributes, &$messages): void {
+            $name = $component instanceof Field ? $component->propValue('name') : null;
 
-            if (! $component instanceof Field) {
-                $this->collectAttributesAndMessages([...$component->componentChildren(), ...$component->slotComponents()], $attributes, $messages);
-
-                continue;
-            }
-
-            $name = $component->propValue('name');
-
-            if (! is_string($name) || $name === '') {
-                continue;
+            if (! $component instanceof Field || ! is_string($name) || $name === '') {
+                return;
             }
 
             $attribute = $component->getValidationAttribute();
@@ -611,6 +601,6 @@ trait CanBeValidated
             if ($component instanceof OwnsSubtreeState) {
                 $this->collectAttributesAndMessages([$component->itemSchemaFor(Repeater::INDEX_WILDCARD, [])], $attributes, $messages);
             }
-        }
+        }, Component::STOP_AT_ACTION | Component::STOP_AT_FIELD);
     }
 }
