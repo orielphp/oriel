@@ -1089,7 +1089,7 @@ final class Form extends Component
                 continue;
             }
 
-            foreach (self::withheldOutsideActions($component) as $descendant) {
+            foreach ($component->withheldSubtree() as $descendant) {
                 $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
 
                 if (is_string($name) && isset($paths[$name])) {
@@ -1353,29 +1353,6 @@ final class Form extends Component
     }
 
     /**
-     * What a deferring container withholds from this form: its subtree, less the modal of an
-     * action, whose fields post outside the form.
-     *
-     * @return list<Component>
-     */
-    private static function withheldOutsideActions(DefersLoading&Component $container): array
-    {
-        $found = [];
-        $pending = $container->componentChildren();
-
-        while (($component = array_shift($pending)) !== null) {
-            if ($component instanceof Action) {
-                continue;
-            }
-
-            $found[] = $component;
-            array_push($pending, ...$component->componentChildren(), ...$component->slotComponents());
-        }
-
-        return $found;
-    }
-
-    /**
      * Seed entries for fields inside a deferring container. Named slots are sent at once, so their
      * fields never appear here.
      *
@@ -1391,7 +1368,7 @@ final class Form extends Component
                 continue;
             }
 
-            foreach (self::withheldOutsideActions($component) as $descendant) {
+            foreach ($component->withheldSubtree() as $descendant) {
                 $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
 
                 if (is_string($name)) {
