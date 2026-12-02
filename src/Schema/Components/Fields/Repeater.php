@@ -63,8 +63,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      */
     private ?array $itemState = null;
 
-    /** @var array<string, Model> each related record by its key, for its item's closures */
-    private array $itemRecords = [];
+    /** @var array<string, Model>|null each related record by its key, for its item's closures; null until read */
+    private ?array $itemRecords = null;
 
     /** Separate from $itemSchema so simple() and schema() can each refuse the other. */
     private ?Field $simpleField = null;
@@ -664,14 +664,16 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
         $this->bindItemFields($components, $prefix, $row);
 
-        // An item of a relationship is its own record, as in v5.
-        $record = is_scalar($recordKey) ? ($this->itemRecords[(string) $recordKey] ?? null) : null;
+        // An item of a relationship is its own record, and a new row the related model, as v5 gives
+        // each item schema (forms Repeater.php:873), on every request and not only after a fill.
+        if ($this->hasRelationship()) {
+            $record = is_scalar($recordKey) ? ($this->itemRecords()[(string) $recordKey] ?? null) : null;
+            $context = $this->reactiveContext()?->withRecord($record, $this->relatedModel()) ?? ($record === null ? null : ReactiveContext::recordOnly($record));
 
-        if ($record !== null) {
-            $context = $this->reactiveContext()?->withRecord($record) ?? ReactiveContext::recordOnly($record);
-
-            foreach ($components as $component) {
-                $component->applyReactiveContext($context);
+            if ($context !== null) {
+                foreach ($components as $component) {
+                    $component->applyReactiveContext($context);
+                }
             }
         }
 
@@ -691,6 +693,38 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         ]);
 
         return is_string($label) && $label !== '' ? $item->label($label) : $item;
+    }
+
+    /**
+     * The related records by key: those a fill gave, else the parent's, read once per request.
+     *
+     * @return array<string, Model>
+     */
+    private function itemRecords(): array
+    {
+        if ($this->itemRecords === null) {
+            $parent = $this->reactiveContext()?->record;
+            $this->itemRecords = [];
+
+            foreach ($parent instanceof Model && $parent->exists ? $this->relatedRecords($parent) : [] as $record) {
+                $key = $record->getKey();
+
+                if (is_scalar($key)) {
+                    $this->itemRecords[(string) $key] = $record;
+                }
+            }
+        }
+
+        return $this->itemRecords;
+    }
+
+    /** @return class-string<Model>|null */
+    private function relatedModel(): ?string
+    {
+        $context = $this->reactiveContext();
+        $parent = $context?->record instanceof Model ? $context->record::class : $context?->model;
+
+        return $parent === null ? null : $this->resolveRelation(new $parent)->getRelated()::class;
     }
 
     /** For validation; a simple row is the scalar itself. */

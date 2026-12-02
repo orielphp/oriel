@@ -930,3 +930,32 @@ it('disables a title another related row holds and refuses it on save (ADR-0158)
     expect($disabled($node['children'][0]['children'][0]))->toBe(['Beta', 'Gamma'])
         ->and(array_keys(Validator::make($payload, $form()->getValidationRules($request))->errors()->toArray()))->toBe(['tasks.0.title', 'tasks.1.title']);
 });
+
+it('validates an item field against the item\'s own record and the related model, on a request no fill ran for, as v5 does', function (): void {
+    [$ours, , $a, $b] = rrSeed();
+
+    $form = fn (): Form => Form::make('/projects')->record($ours)->schema([
+        Repeater::make('tasks')->relationship('tasks')->orderColumn('position')->schema([
+            TextInput::make('title')->unique(),
+            TextInput::make('position')->visible(fn (?Model $record): bool => $record instanceof RrTask && $record->title === 'Alpha'),
+        ]),
+    ]);
+    // The item rules expand per row inside the validator, as a request's do.
+    $rules = fn (array $items): array => Validator::make(['tasks' => $items], $form()->getValidationRules(rrRequest($items)))->getRules();
+    $unique = fn (array $rules): string => (string) collect($rules)->first(fn (mixed $rule): bool => str_starts_with((string) $rule, 'unique:'));
+
+    // SQLite reads an unknown quoted column as a string, so the table the rule names is asserted, not only the outcome.
+    $keyed = $rules([['__key' => $a->id, 'title' => 'Beta', 'position' => 5], ['title' => 'New']]);
+
+    expect($unique($keyed['tasks.0.title']))->toBe('unique:rr_tasks,title,"'.$a->id.'",rr_tasks.id')
+        // A keyless row and the template ignore nothing, against the related table.
+        ->and($unique($keyed['tasks.1.title']))->toBe('unique:rr_tasks,title,NULL,id')
+        // The item's record answers its visibility: Alpha's position is validated, a new row's is excluded.
+        ->and($keyed['tasks.0.position'])->toBe(['nullable'])
+        ->and($keyed['tasks.1.position'])->toBe(['exclude']);
+
+    // A claim on Beta is judged against Beta, so Alpha's title is taken.
+    $validator = Validator::make(['tasks' => [['__key' => $b->id, 'title' => 'Alpha']]], $form()->getValidationRules(rrRequest([['__key' => $b->id, 'title' => 'Alpha']])));
+
+    expect($validator->errors()->keys())->toBe(['tasks.0.title']);
+});
