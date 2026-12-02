@@ -9,8 +9,8 @@ use Oriel\Oriel\Schema\Support\SoftDeleteState;
 
 /**
  * Hidden once the record is trashed, so exactly one of delete, restore and force delete is
- * offered per row. Defaults land in instantiate() so configureUsing() still wins; the endpoint is
- * the author's.
+ * offered per row. Defaults land in instantiate() so configureUsing() still wins; it runs its own
+ * work on the page's call route (ADR-0170), and `action()` replaces it.
  */
 class DeleteAction extends Action
 {

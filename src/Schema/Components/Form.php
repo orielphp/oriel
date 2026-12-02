@@ -887,8 +887,7 @@ final class Form extends Component
 
     /**
      * Put on the request by a resource page's save handler before its FormRequest resolves.
-     */
-    /**
+     *
      * @param  class-string<Model>|null  $model  what `$model` resolves to with no record, as a create form's resource or relationship gives it
      */
     public static function shareRequestContext(Request $request, Operation $operation, ?Model $record, ?string $model = null): void

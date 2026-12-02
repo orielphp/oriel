@@ -10,8 +10,8 @@ use Oriel\Oriel\Support\Exceptions\Halt;
 
 /**
  * v5's six lifecycle closures (`Filament\Actions\Concerns\HasLifecycleHooks`), run wherever Oriel
- * runs the action server side: a resource's and a relation manager's preset routes and a closure
- * that writes form state. An action posting to the application's own route runs none of them, as
+ * runs the action server side: a resource's and a relation manager's preset routes, the page's
+ * call route (through ActionLifecycle) and a closure that writes form state. An action posting to the application's own route runs none of them, as
  * the route is the action. Any of them may `halt()` or `cancel()`.
  */
 trait HasLifecycleHooks

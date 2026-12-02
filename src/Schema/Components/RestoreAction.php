@@ -10,7 +10,7 @@ use Oriel\Oriel\Schema\Support\SoftDeleteState;
 /**
  * A subclass rather than a factory (Action is open; filters are final). Defaults land in
  * instantiate() so an application's configureUsing() still wins, as v5's setUp() precedes
- * configuration. The author supplies the endpoint: `->action('/projects/{key}/restore')`.
+ * configuration. It runs its own work on the page's call route (ADR-0170), and `action()` replaces it.
  */
 class RestoreAction extends Action
 {

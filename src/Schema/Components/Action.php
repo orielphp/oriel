@@ -417,7 +417,6 @@ class Action extends Component
         return $this;
     }
 
-    /** Whether the page runs this action's action() closure on its call route. */
     /**
      * Whether the action() closure names the parameter.
      *
@@ -428,6 +427,7 @@ class Action extends Component
         return $this->callback !== null && array_any(new ReflectionFunction($this->callback)->getParameters(), static fn (ReflectionParameter $parameter): bool => $parameter->getName() === $name);
     }
 
+    /** Whether the page runs this action's action() closure on its call route. */
     public function hasCallback(): bool
     {
         return $this->callback !== null;

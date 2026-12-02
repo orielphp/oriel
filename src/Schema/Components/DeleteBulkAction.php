@@ -10,8 +10,9 @@ use Illuminate\Support\Str;
 use Oriel\Oriel\Resources\Resource;
 
 /**
- * No per-record visibility: a bulk action is drawn once per table. The endpoint is the author's;
- * `BulkProcessingReport` turns per-record outcomes into the notification.
+ * No per-record visibility: a bulk action is drawn once per table. It runs its own work on the
+ * page's call route (ADR-0170), and `BulkProcessingReport` turns per-record outcomes into the
+ * notification.
  */
 class DeleteBulkAction extends BulkAction
 {
