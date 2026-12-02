@@ -214,7 +214,7 @@ By default, files chosen later appear before the earlier ones. Call `appendFiles
 
 ## Limiting file types and sizes
 
-`acceptedFileTypes()` takes MIME types, or families such as `image/*`. `image()` accepts any image. `maxSize()` and `minSize()` are in kilobytes.
+`acceptedFileTypes()` takes MIME types, or families such as `image/*`. `image()` accepts every image type the browser names, SVG included, as Filament's does: with no `acceptedFileTypes()`, the check is `image/*`. An SVG can carry script, so on a public disk name the types you want with `acceptedFileTypes()` instead, for example `['image/png', 'image/jpeg', 'image/webp']`. `maxSize()` and `minSize()` are in kilobytes.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
