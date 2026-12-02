@@ -432,3 +432,21 @@ function inertiaPage(string $url): array
 
     return json_decode($response->getContent(), associative: true, flags: JSON_THROW_ON_ERROR);
 }
+
+/** @return array<string, mixed>|null The first node of $type, depth-first. */
+function firstChildNodeOfType(array $node, string $type): ?array
+{
+    if (($node['type'] ?? null) === $type) {
+        return $node;
+    }
+
+    foreach ($node['children'] ?? [] as $child) {
+        $found = firstChildNodeOfType($child, $type);
+
+        if ($found !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}

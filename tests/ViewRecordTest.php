@@ -168,27 +168,6 @@ afterEach(function () {
     Schema::dropIfExists('view_test_widgets');
 });
 
-/**
- * @param  array<string, mixed>  $node
- * @return array<string, mixed>|null The first node of $type, depth-first.
- */
-function viewFindNode(array $node, string $type): ?array
-{
-    if (($node['type'] ?? null) === $type) {
-        return $node;
-    }
-
-    foreach ($node['children'] ?? [] as $child) {
-        $found = viewFindNode($child, $type);
-
-        if ($found !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 it('registers a view route at the bare record path', function () {
     $widget = ViewTestWidget::create(['name' => 'Ada']);
 
@@ -208,11 +187,11 @@ it('renders the view page with its heading, edit action, and infolist', function
     $page = inertiaPage("/view-test-widgets/{$widget->id}");
     $schema = $page['props']['envelope']['schema'];
 
-    $infolist = viewFindNode($schema, 'infolist');
-    $action = viewFindNode($schema, 'action');
+    $infolist = firstChildNodeOfType($schema, 'infolist');
+    $action = firstChildNodeOfType($schema, 'action');
 
     expect($page['props']['title'])->toBe('View View Test Widget')
-        ->and(viewFindNode($schema, 'heading')['props']['content'])->toBe('View View Test Widget')
+        ->and(firstChildNodeOfType($schema, 'heading')['props']['content'])->toBe('View View Test Widget')
         ->and($action['props']['url'])->toBe("/view-test-widgets/{$widget->id}/edit")
         ->and($infolist)->not->toBeNull()
         ->and($infolist['children'][0]['props']['value'])->toBe('Ada');
@@ -221,7 +200,7 @@ it('renders the view page with its heading, edit action, and infolist', function
 it('links list rows to the view page when the resource registers one', function () {
     $widget = ViewTestWidget::create(['name' => 'Ada']);
 
-    $table = viewFindNode(
+    $table = firstChildNodeOfType(
         inertiaPage('/view-test-widgets')['props']['envelope']['schema'],
         'table',
     );
@@ -232,7 +211,7 @@ it('links list rows to the view page when the resource registers one', function 
 it('names each linked list row by its record title, so a row whose cells are all blank still names its link', function () {
     ViewTestWidget::create(['name' => 'Ada']);
 
-    $table = viewFindNode(
+    $table = firstChildNodeOfType(
         inertiaPage('/view-test-widgets')['props']['envelope']['schema'],
         'table',
     );
@@ -244,7 +223,7 @@ it('names each linked list row by its record title, so a row whose cells are all
 it('names a list row by the table\'s own record title over the resource\'s', function () {
     ViewTestWidget::create(['name' => 'Ada']);
 
-    $row = viewFindNode(inertiaPage('/titled-widgets')['props']['envelope']['schema'], 'table')['props']['rows'][0];
+    $row = firstChildNodeOfType(inertiaPage('/titled-widgets')['props']['envelope']['schema'], 'table')['props']['rows'][0];
 
     expect($row)->toHaveKey('_url')
         ->and($row['_label'])->toBe('active');
@@ -253,7 +232,7 @@ it('names a list row by the table\'s own record title over the resource\'s', fun
 it('still links list rows to the edit page when the resource registers no view page', function () {
     $widget = ViewTestWidget::create(['name' => 'Ada']);
 
-    $table = viewFindNode(
+    $table = firstChildNodeOfType(
         inertiaPage('/edit-only-widgets')['props']['envelope']['schema'],
         'table',
     );
@@ -264,7 +243,7 @@ it('still links list rows to the edit page when the resource registers no view p
 it('leaves an index-only resource with no row link at all', function () {
     ViewTestWidget::create(['name' => 'Ada']);
 
-    $table = viewFindNode(
+    $table = firstChildNodeOfType(
         inertiaPage('/index-only-widgets')['props']['envelope']['schema'],
         'table',
     );

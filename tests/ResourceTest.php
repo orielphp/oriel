@@ -203,24 +203,6 @@ afterEach(function () {
     Schema::dropIfExists('resource_test_projects');
 });
 
-/** @return array<string, mixed>|null The first node of $type, depth-first. */
-function resourceFindNode(array $node, string $type): ?array
-{
-    if (($node['type'] ?? null) === $type) {
-        return $node;
-    }
-
-    foreach ($node['children'] ?? [] as $child) {
-        $found = resourceFindNode($child, $type);
-
-        if ($found !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 it('derives slug and labels per the v5 rules', function () {
     expect(TestProjectResource::getSlug())->toBe('test-projects')
         ->and(TestProjectResource::getModelLabel())->toBe('resource test project')
@@ -276,10 +258,10 @@ it('serves the list page with the derived title, the auto record url, and the de
     expect($page['props']['title'])->toBe('Resource Test Projects');
 
     $schema = $page['props']['envelope']['schema'];
-    $table = resourceFindNode($schema, 'table');
-    $create = resourceFindNode($schema['children'][0], 'action');
+    $table = firstChildNodeOfType($schema, 'table');
+    $create = firstChildNodeOfType($schema['children'][0], 'action');
 
-    expect(resourceFindNode($schema, 'heading')['props']['content'])->toBe('Resource Test Projects')
+    expect(firstChildNodeOfType($schema, 'heading')['props']['content'])->toBe('Resource Test Projects')
         ->and($table['props']['rows'][0]['_url'])->toBe("/test-projects/{$project->id}")
         ->and($create['props']['label'])->toBe('New resource test project')
         ->and($create['props']['url'])->toBe('/test-projects/create')
@@ -291,13 +273,13 @@ it('serves the create page with a pre-configured form and evaluating closure def
 
     expect($page['props']['title'])->toBe('Create Resource Test Project');
 
-    $form = resourceFindNode($page['props']['envelope']['schema'], 'form');
+    $form = firstChildNodeOfType($page['props']['envelope']['schema'], 'form');
 
     expect($form['props']['action'])->toBe('/test-projects')
         ->and($form['props'])->not->toHaveKey('method')
         ->and($form['props']['submitLabel'])->toBe('Create');
 
-    $status = resourceFindNode($form, 'select');
+    $status = firstChildNodeOfType($form, 'select');
 
     expect($status['props']['default'])->toBe('active');
 });
@@ -314,14 +296,14 @@ it('serves the edit page filled from the record, compound-aware', function () {
 
     expect($page['props']['title'])->toBe('Edit Resource Test Project');
 
-    $form = resourceFindNode($page['props']['envelope']['schema'], 'form');
+    $form = firstChildNodeOfType($page['props']['envelope']['schema'], 'form');
 
     expect($form['props']['action'])->toBe("/test-projects/{$project->id}")
         ->and($form['props']['method'])->toBe('put')
         ->and($form['props']['submitLabel'])->toBe('Save changes')
-        ->and(resourceFindNode($form, 'text-input')['props']['default'])->toBe('Alpha')
-        ->and(resourceFindNode($form, 'select')['props']['default'])->toBe('done')
-        ->and(resourceFindNode($form, 'tags-input')['props']['default'])->toBe(['sdui', 'laravel']);
+        ->and(firstChildNodeOfType($form, 'text-input')['props']['default'])->toBe('Alpha')
+        ->and(firstChildNodeOfType($form, 'select')['props']['default'])->toBe('done')
+        ->and(firstChildNodeOfType($form, 'tags-input')['props']['default'])->toBe(['sdui', 'laravel']);
 });
 
 it('404s on a missing record through resolveRecord', function () {
@@ -435,7 +417,7 @@ it('defers the list record url to an explicit recordUrl and serves the declared 
     $record = ResourceTestProject::create(['name' => 'Alpha']);
 
     $page = inertiaPage('/modal-things');
-    $table = resourceFindNode($page['props']['envelope']['schema'], 'table');
+    $table = firstChildNodeOfType($page['props']['envelope']['schema'], 'table');
 
     expect($table['props']['rows'][0]['_url'])->toBe("/audit/{$record->id}")
         ->and($table['props']['toolbarActions'])->toHaveCount(1)
@@ -467,9 +449,9 @@ it('lets an author suppress the default record url explicitly', function () {
 });
 
 it('draws Create & create another and Cancel on the create page, and Cancel on the edit page, as v5\'s form actions (ADR-0160)', function () {
-    $create = resourceFindNode(inertiaPage('/test-projects/create')['props']['envelope']['schema'], 'form');
+    $create = firstChildNodeOfType(inertiaPage('/test-projects/create')['props']['envelope']['schema'], 'form');
     $project = ResourceTestProject::create(['name' => 'Alpha', 'status' => 'done']);
-    $edit = resourceFindNode(inertiaPage("/test-projects/{$project->id}/edit")['props']['envelope']['schema'], 'form');
+    $edit = firstChildNodeOfType(inertiaPage("/test-projects/{$project->id}/edit")['props']['envelope']['schema'], 'form');
 
     expect($create['props'])->toMatchArray(['createAnotherLabel' => 'Create & create another', 'cancelUrl' => '/test-projects', 'cancelLabel' => 'Cancel'])
         ->and($edit['props'])->toMatchArray(['cancelUrl' => '/test-projects', 'cancelLabel' => 'Cancel'])
@@ -487,7 +469,7 @@ it('stores and returns to a fresh create page for Create & create another', func
 it('draws no create another and ignores a forged one when canCreateAnother() is false, as v5 does', function () {
     ResourceTestSingleCreateResource::routes();
 
-    $create = resourceFindNode(inertiaPage('/single-projects/create')['props']['envelope']['schema'], 'form');
+    $create = firstChildNodeOfType(inertiaPage('/single-projects/create')['props']['envelope']['schema'], 'form');
 
     expect($create['props'])->not->toHaveKey('createAnotherLabel')
         ->and($create['props']['cancelUrl'])->toBe('/single-projects');
