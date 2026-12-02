@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -999,4 +1000,45 @@ it('keys a through relation\'s options by the far record, whose middle table sha
 
 it('keeps the bindings of the relation\'s own wheres when its pivot wheres are sliced out before them', function (): void {
     expect(array_column(rsyNode(CheckboxList::make('featuredTeamATags')->relationship(titleAttribute: 'name'))['props']['options'], 'value'))->toBe([1, 2]);
+});
+
+/** @return list<mixed> a header action's modal drawing every kind of relationship write */
+function rsyModalWrites(): array
+{
+    return [
+        rsyTags(),
+        Repeater::make('comments')->schema([TextInput::make('body')])->relationship('comments'),
+        Section::make('Author')->relationship('author')->schema([TextInput::make('name')]),
+    ];
+}
+
+it('keeps the relationship writes of a header action\'s modal out of the form that holds the action', function (): void {
+    $post = RsyPost::findOrFail(1);
+    $form = rsyForm([
+        TextInput::make('title'),
+        Section::make('S')->headerActions([Action::make('Edit')->key('edit')->action('/rsy-posts/edit')->schema(rsyModalWrites())])->schema([TextInput::make('team')]),
+    ], $post);
+    $posted = ['title' => 'T', 'tags' => ['2'], 'comments' => [['body' => 'Forged']], 'author' => ['name' => 'Forged']];
+
+    $form->fillRelationships($post);
+    $form->saveRelationships($post, $posted);
+
+    expect($form->relationshipSyncFieldNames())->toBe([])
+        ->and($form->relationshipFieldNames())->toBe([])
+        ->and($form->relationshipFieldNamesUnderOperation())->toBe([])
+        ->and($form->savedRelations())->toBe([])
+        ->and($form->withoutRelationships($posted))->toBe($posted)
+        ->and(rsyTagIds(1))->toBe([1, 3, 4])
+        ->and(RsyComment::query()->where('post_id', 1)->pluck('body')->all())->toBe(['First', 'Foreign'])
+        ->and(RsyAuthor::findOrFail(1)->name)->toBe('Ada')
+        ->and(Form::relationshipSaveFieldsIn([Action::make('Nested')->schema(rsyModalWrites())]))->toBe([])
+        ->and(Form::relationshipFieldNamesIn([Action::make('Nested')->schema(rsyModalWrites())]))->toBe([]);
+});
+
+it('still finds the same writes in the form that draws them itself', function (): void {
+    $form = rsyForm(rsyModalWrites());
+
+    expect($form->relationshipSyncFieldNames())->toBe(['tags'])
+        ->and(array_column($form->savedRelations(), 'relationship'))->toBe(['tags', 'author'])
+        ->and(Form::relationshipSaveFieldsIn(rsyModalWrites()))->toHaveCount(1);
 });

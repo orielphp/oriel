@@ -224,6 +224,10 @@ final class Form extends Component
     private function fillComponents(array $components, array $state): void
     {
         foreach ($components as $component) {
+            if ($component instanceof Action) {
+                continue;
+            }
+
             if ($component instanceof Field) {
                 $name = $component->propValue('name');
 
@@ -442,7 +446,7 @@ final class Form extends Component
     }
 
     /**
-     * A form inside this one (an option form) is its own and is not searched.
+     * A form inside this one (an option form) is its own and is not searched, nor is an action's modal.
      *
      * @return list<CanEntangleWithSingularRelationships>
      */
@@ -474,7 +478,7 @@ final class Form extends Component
         $found = [];
 
         foreach ($components as $component) {
-            if ($component instanceof Form || ($offeredOnly && ! $component->isVisible())) {
+            if ($component instanceof Form || $component instanceof Action || ($offeredOnly && ! $component->isVisible())) {
                 continue;
             }
 
@@ -517,7 +521,7 @@ final class Form extends Component
         $found = [];
         $walk = function (array $components) use (&$walk, &$found, $offeredOnly): void {
             foreach ($components as $component) {
-                if ($component instanceof Form || ($offeredOnly && ! $component->isVisible())) {
+                if ($component instanceof Form || $component instanceof Action || ($offeredOnly && ! $component->isVisible())) {
                     continue;
                 }
 
@@ -571,7 +575,7 @@ final class Form extends Component
         $found = [];
         $walk = function (array $components) use (&$walk, &$found, $shown): void {
             foreach ($components as $component) {
-                if ($component instanceof Form || ! $shown($component)) {
+                if ($component instanceof Form || $component instanceof Action || ! $shown($component)) {
                     continue;
                 }
 
@@ -625,7 +629,7 @@ final class Form extends Component
         $found = [];
         $walk = function (array $components) use (&$walk, &$found): void {
             foreach ($components as $component) {
-                if ($component instanceof Form) {
+                if ($component instanceof Form || $component instanceof Action) {
                     continue;
                 }
 
@@ -659,7 +663,7 @@ final class Form extends Component
         $found = [];
         $walk = function (array $components) use (&$walk, &$found): void {
             foreach ($components as $component) {
-                if ($component instanceof Form || ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null)) {
+                if ($component instanceof Form || $component instanceof Action || ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null)) {
                     continue;
                 }
 
@@ -689,7 +693,7 @@ final class Form extends Component
         $found = [];
         $walk = function (array $components) use (&$walk, &$found, $visibleOnly): void {
             foreach ($components as $component) {
-                if ($component instanceof Form || ($visibleOnly && ! $component->isVisible())) {
+                if ($component instanceof Form || $component instanceof Action || ($visibleOnly && ! $component->isVisible())) {
                     continue;
                 }
 
@@ -1083,7 +1087,7 @@ final class Form extends Component
                 continue;
             }
 
-            foreach ($component->withheldSubtree() as $descendant) {
+            foreach (self::withheldOutsideActions($component) as $descendant) {
                 $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
 
                 if (is_string($name) && isset($paths[$name])) {
@@ -1347,6 +1351,29 @@ final class Form extends Component
     }
 
     /**
+     * What a deferring container withholds from this form: its subtree, less the modal of an
+     * action, whose fields post outside the form.
+     *
+     * @return list<Component>
+     */
+    private static function withheldOutsideActions(DefersLoading&Component $container): array
+    {
+        $found = [];
+        $pending = $container->componentChildren();
+
+        while (($component = array_shift($pending)) !== null) {
+            if ($component instanceof Action) {
+                continue;
+            }
+
+            $found[] = $component;
+            array_push($pending, ...$component->componentChildren(), ...$component->slotComponents());
+        }
+
+        return $found;
+    }
+
+    /**
      * Seed entries for fields inside a deferring container. Named slots are sent at once, so their
      * fields never appear here.
      *
@@ -1362,7 +1389,7 @@ final class Form extends Component
                 continue;
             }
 
-            foreach ($component->withheldSubtree() as $descendant) {
+            foreach (self::withheldOutsideActions($component) as $descendant) {
                 $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
 
                 if (is_string($name)) {

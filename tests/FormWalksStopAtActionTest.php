@@ -8,6 +8,8 @@ use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\FormState;
 
 // An action's modal draws and posts outside the form that holds the action, so the form's own
 // walks (names, rules, writable paths, the save's field names) end at the action, as the
@@ -54,4 +56,30 @@ it('keeps a modal field out of the names a save may write', function (): void {
 
     expect($form->savableFieldNames())->toBe(['title'])
         ->and($form->declaredFieldNames())->toBe(['title']);
+});
+
+it('fills a modal field from nothing the page\'s record holds, even under the page\'s own field name', function (): void {
+    $modal = TextInput::make('note');
+    $form = Form::make('/fws')->schema([
+        TextInput::make('note'),
+        Section::make('S')->headerActions([Action::make('Reject')->key('reject')->action('/fws/reject')->schema([$modal])])->schema([TextInput::make('title')]),
+    ]);
+
+    $form->fill(['note' => 'from the record']);
+
+    expect($form->toNode()['children'][0]['props']['default'])->toBe('from the record')
+        ->and($modal->toNode()['props'])->not->toHaveKey('default');
+});
+
+it('leaves a deferring container\'s action modal fields out of the names it withholds', function (): void {
+    $state = FormState::make(['title' => 'Kept']);
+    Form::make('/fws')->schema([
+        TextInput::make('title'),
+        TextInput::make('note')->default('page default'),
+        Section::make('S')->key('s')->deferLoading()->schema([
+            Action::make('Reject')->key('reject')->action('/fws/reject')->schema([TextInput::make('note')]),
+        ]),
+    ])->operation(Operation::Create)->state($state)->toNode();
+
+    expect($state->all())->not->toHaveKey('note');
 });
