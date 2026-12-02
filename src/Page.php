@@ -237,12 +237,6 @@ abstract class Page implements HasMiddleware
     public const string REACTIVE_RECORD_KEY = 'record';
 
     /**
-     * The payload member naming the outer row beside `record`, for a row action of a table inside
-     * another table's row modal: the outer row action's record visibility is asked of it first.
-     */
-    public const string REACTIVE_OUTER_RECORD_KEY = 'outerRecord';
-
-    /**
      * Every outer row of a modal two or more row modals down, outermost first, as the call route's
      * `outer` carries them.
      */
@@ -1790,7 +1784,7 @@ abstract class Page implements HasMiddleware
         if ($action->namesItsRow() || ($action->authorizationLeftForRow() && $action->mountsForRefusal())) {
             $row = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null) ?? $this->arrayRow($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
 
-            if ($row === null || ($chain === null && ! $this->outerRowAnswers($ancestors, $payload[self::REACTIVE_OUTER_RECORD_KEY] ?? null))) {
+            if ($row === null || ($chain === null && array_find(array_reverse($ancestors), static fn (Component $component): bool => $component instanceof Table)?->namesOuterRow() === true)) {
                 return null;
             }
         }
@@ -2089,61 +2083,6 @@ abstract class Page implements HasMiddleware
                 $component->applyReactiveContext(ReactiveContext::recordOnly($lent));
             }
         }
-    }
-
-    /**
-     * For a row action of a table inside another table's row modal: whether the outer row the
-     * request names is one that outer table reaches and its row action is visible for, lending it
-     * to what that row's modal draws on the way to the inner table. A table no row's modal draws
-     * needs none.
-     *
-     * @param  list<Component>  $ancestors
-     */
-    private function outerRowAnswers(array $ancestors, mixed $key): bool
-    {
-        $tables = array_keys(array_filter($ancestors, static fn (Component $component): bool => $component instanceof Table));
-        $inner = array_pop($tables);
-
-        if ($inner === null || ! $ancestors[$inner] instanceof Table || ! $ancestors[$inner]->namesOuterRow()) {
-            return true;
-        }
-
-        $outer = array_pop($tables);
-
-        if ($outer === null || ! $ancestors[$outer] instanceof Table || ! is_string($key) || $key === '' || $this->requestInstance === null) {
-            return false;
-        }
-
-        $record = $ancestors[$outer]->findRecord($key, $this->requestInstance) ?? $ancestors[$outer]->findArrayRecord($key, $this->requestInstance);
-
-        if ($record === null) {
-            return false;
-        }
-
-        $segment = array_slice($ancestors, $outer + 1, $inner - $outer);
-
-        foreach (self::rowLevel($segment) as $component) {
-            if (! $component->isVisibleForRecord($record)) {
-                return false;
-            }
-        }
-
-        // A row further out than the outer one is named by no key, so a row action there asking its
-        // record visibility cannot be asked, and nothing answers.
-        foreach ($tables as $position => $further) {
-            $next = $tables[$position + 1] ?? $outer;
-
-            foreach (self::rowLevel(array_slice($ancestors, $further + 1, $next - $further - 1)) as $component) {
-                // The action on the chain, not a group's aggregate over its other members.
-                if ($component instanceof Action && $component->hasRecordVisibility()) {
-                    return false;
-                }
-            }
-        }
-
-        self::lendAlong($segment, $record);
-
-        return true;
     }
 
     /**

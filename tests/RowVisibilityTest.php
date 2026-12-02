@@ -65,11 +65,11 @@ class RvPage extends Page
         return match ($this->shape()) {
             // A row action asking the row it draws for, with a live action in its modal.
             'reader' => [$projects([Action::make('Open')->key('open')->visible(rvNotClosed())->modalContent([rvLive('inside')])])],
-            // Two tables deep under an outer row action reading its row, which no key names.
+            // Two tables deep under an outer row action reading its row.
             'reader-deep' => [$projects([Action::make('Open')->key('open')->visible(rvNotClosed())->modalContent([
                 rvTasks('tasks', [Action::make('Peek')->key('peek')->modalContent([$deep()])]),
             ])])],
-            // Two tables deep under a layout reading the outermost row, which no key names either.
+            // Two tables deep under a layout reading the outermost row.
             'layout-deep' => [$projects([Action::make('Open')->key('open')->modalContent([
                 Section::make('Tasks')->visible(rvNotClosed())->schema([
                     rvTasks('tasks', [Action::make('Peek')->key('peek')->modalContent([$deep()])]),
@@ -155,7 +155,7 @@ function rvScope(mixed $test, string $uri, array $payload): ?array
 /** @return array<string, mixed> */
 function rvRetitle(RvTask $row, RvTask $outer): array
 {
-    return ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $row->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $outer->getKey()];
+    return ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $row->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $outer->getKey()]];
 }
 
 beforeEach(function (): void {
@@ -185,20 +185,35 @@ it('answers a live action under a row action that reads its row, for the row it 
         ->and(rvScope($this, '/rv', $live($closed)))->toBeNull();
 });
 
-it('answers nothing two tables deep under an outer row action that reads its row', function (): void {
-    RvProject::create(['name' => 'Apollo']);
-    $task = RvTask::create(['title' => 'Brief']);
+/** @return array<string, mixed> */
+function rvRetitleDeep(RvTask $row, string ...$chain): array
+{
+    return [...rvRetitle($row, $row), Page::REACTIVE_OUTER_RECORDS_KEY => $chain];
+}
 
-    expect(rvScope($this, '/rv-deep', rvRetitle($task, $task)))->toBeNull()
-        ->and(rvScope($this, '/rv-plain-deep', rvRetitle($task, $task))['children'][0]['props']['default'] ?? null)->toBe('Brief');
+it('answers two tables deep only for a chain naming every outer row, asking the outermost row action of the outermost row', function (): void {
+    $apollo = RvProject::create(['name' => 'Apollo']);
+    $closed = RvProject::create(['name' => 'Closed', 'code' => 'closed']);
+    $task = RvTask::create(['title' => 'Brief']);
+    $chain = fn (RvProject $project): array => rvRetitleDeep($task, (string) $project->getKey(), (string) $task->getKey());
+
+    expect(rvScope($this, '/rv-deep', $chain($apollo))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(rvScope($this, '/rv-deep', $chain($closed)))->toBeNull()
+        // One key names one row of two, so nothing answers, whatever the page draws.
+        ->and(rvScope($this, '/rv-deep', rvRetitle($task, $task)))->toBeNull()
+        ->and(rvScope($this, '/rv-plain-deep', rvRetitle($task, $task)))->toBeNull()
+        ->and(rvScope($this, '/rv-plain-deep', $chain($closed))['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
 
-it('answers nothing two tables deep under a layout reading the outermost row, instead of failing', function (): void {
-    RvProject::create(['name' => 'Apollo']);
+it('answers two tables deep under a layout reading the outermost row for the chain that names it', function (): void {
+    $apollo = RvProject::create(['name' => 'Apollo']);
+    $closed = RvProject::create(['name' => 'Closed', 'code' => 'closed']);
     $task = RvTask::create(['title' => 'Brief']);
+    $chain = fn (RvProject $project): array => rvRetitleDeep($task, (string) $project->getKey(), (string) $task->getKey());
 
-    expect(rvScope($this, '/rv-layout-deep', rvRetitle($task, $task)))->toBeNull()
-        ->and(rvScope($this, '/rv-plain-deep', rvRetitle($task, $task))['children'][0]['props']['default'] ?? null)->toBe('Brief');
+    expect(rvScope($this, '/rv-layout-deep', $chain($apollo))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(rvScope($this, '/rv-layout-deep', $chain($closed)))->toBeNull()
+        ->and(rvScope($this, '/rv-layout-deep', rvRetitle($task, $task)))->toBeNull();
 });
 
 it('answers nothing for a live action that names no row, under a layout reading a row no key names', function (): void {

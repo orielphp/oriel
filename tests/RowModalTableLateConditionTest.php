@@ -132,7 +132,7 @@ final class RlPlainPage extends RlPage
 /** @return array<string, mixed>|null */
 function rlScope(mixed $test, string $uri, RlTask $row, RlProject $outer): ?array
 {
-    $payload = ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'inner', Page::REACTIVE_RECORD_KEY => (string) $row->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $outer->getKey()];
+    $payload = ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'inner', Page::REACTIVE_RECORD_KEY => (string) $row->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $outer->getKey()]];
 
     return $test->post($uri.'/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], [
         'X-Inertia' => 'true',

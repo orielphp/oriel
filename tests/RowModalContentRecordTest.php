@@ -1185,7 +1185,7 @@ it('asks a table inside a row modal about its own row, not the outer row action 
     $task = RmcTask::create(['title' => 'Brief']);
 
     // The outer row is named too, and asked of the outer row action.
-    $scope = rmcScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $apollo->getKey()]);
+    $scope = rmcScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey()]]);
 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
@@ -1365,7 +1365,7 @@ it('answers a fetcher of a table inside a row modal only for an outer row its ro
     $secret = RmcProject::create(['name' => 'Secret', 'code' => 'secret']);
     $task = RmcTask::create(['title' => 'Brief']);
 
-    $payload = fn (?string $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), ...($outer === null ? [] : [Page::REACTIVE_OUTER_RECORD_KEY => $outer])];
+    $payload = fn (?string $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), ...($outer === null ? [] : [Page::REACTIVE_OUTER_RECORDS_KEY => [$outer]])];
 
     expect(rmcScope($this, '/rmc-outer-row', $payload((string) $apollo->getKey()))['children'][0]['props']['default'] ?? null)->toBe('Brief')
         ->and(rmcScope($this, '/rmc-outer-row', $payload((string) $secret->getKey())))->toBeNull()
@@ -1373,12 +1373,21 @@ it('answers a fetcher of a table inside a row modal only for an outer row its ro
         ->and(rmcScope($this, '/rmc-outer-row', $payload('999')))->toBeNull();
 });
 
+it('no longer reads the retired single outerRecord member, so a request naming only it answers nothing', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    $task = RmcTask::create(['title' => 'Brief']);
+    $payload = ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()];
+
+    expect(rmcScope($this, '/rmc-outer-row', [...$payload, 'outerRecord' => (string) $apollo->getKey()]))->toBeNull()
+        ->and(rmcScope($this, '/rmc-outer-row', [...$payload, Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey()]])['children'][0]['props']['default'] ?? null)->toBe('Brief');
+});
+
 it('answers a fetcher of a table inside a row modal only for an outer key its table reaches, and only a non-empty string', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
     $ghost = RmcProject::create(['name' => 'Ghost', 'code' => 'ghost']);
     $task = RmcTask::create(['title' => 'Brief']);
 
-    $payload = fn (mixed $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => $outer];
+    $payload = fn (mixed $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [$outer]];
 
     expect(rmcScope($this, '/rmc-scoped-outer-row', $payload((string) $apollo->getKey()))['children'][0]['props']['default'] ?? null)->toBe('Brief')
         ->and(rmcScope($this, '/rmc-scoped-outer-row', $payload((string) $ghost->getKey())))->toBeNull()
@@ -1388,7 +1397,7 @@ it('answers a fetcher of a table inside a row modal only for an outer key its ta
 
 it('answers a fetcher of a table inside a records() table\'s row modal against the outer array row', function (): void {
     $task = RmcTask::create(['title' => 'Brief']);
-    $payload = fn (string $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => $outer];
+    $payload = fn (string $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [$outer]];
 
     expect(rmcScope($this, '/rmc-records-outer-row', $payload('0'))['children'][0]['props']['default'] ?? null)->toBe('Brief')
         ->and(rmcScope($this, '/rmc-records-outer-row', $payload('9')))->toBeNull();
@@ -1449,11 +1458,11 @@ it('serializes the same placements with a plain condition, and a row action with
         ->and(Action::make('Row')->key('row')->hiddenForRecord(fn (): bool => true)->toNode()['type'])->toBe('action');
 })->with('places a modal draws an action');
 
-it('answers nothing two tables deep under an outer row action that asks its row, which no key names', function (): void {
-    RmcProject::create(['name' => 'Apollo']);
+it('answers nothing two tables deep under an outer row action hidden for its row, even for the chain that names it', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
     $task = RmcTask::create(['title' => 'Brief']);
 
-    $payload = ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $task->getKey()];
+    $payload = ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey(), (string) $task->getKey()]];
 
     expect(rmcScope($this, '/rmc-review', $payload))->toBeNull()
         // The positive control: an outermost row action that asks nothing of its row answers.
@@ -1469,10 +1478,10 @@ it('answers what a table\'s header or toolbar action draws, which no row lends a
 });
 
 it('answers two tables deep past a row group whose other member asks its record visibility', function (): void {
-    RmcProject::create(['name' => 'Apollo']);
+    $apollo = RmcProject::create(['name' => 'Apollo']);
     $task = RmcTask::create(['title' => 'Brief']);
 
-    $scope = rmcScope($this, '/rmc-two-deep-group', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $task->getKey()]);
+    $scope = rmcScope($this, '/rmc-two-deep-group', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey(), (string) $task->getKey()]]);
 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
@@ -1481,7 +1490,7 @@ it('answers two tables deep past a row group whose other member asks its record 
 // outer row, re-evaluating with no record of its own to fetch.
 function rmcLive(string $action, ?Model $row = null, ?Model $outer = null): array
 {
-    return ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => $action, ...($row === null ? [] : [Page::REACTIVE_RECORD_KEY => (string) $row->getKey()]), ...($outer === null ? [] : [Page::REACTIVE_OUTER_RECORD_KEY => (string) $outer->getKey()])];
+    return ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => $action, ...($row === null ? [] : [Page::REACTIVE_RECORD_KEY => (string) $row->getKey()]), ...($outer === null ? [] : [Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $outer->getKey()]])];
 }
 
 /** @return array<string, mixed> */
@@ -1567,7 +1576,7 @@ it('leaves the row actions of a table two row modals deep unnamed, so they answe
     $task = RmcTask::create(['title' => 'Brief']);
 
     foreach (['/rmc-outer-reader-middle', '/rmc-outer-reader-middle-hidden', '/rmc-outer-reader-middle-nested'] as $uri) {
-        $ob = rmcScope($this, $uri, ['state' => ['body' => ''], 'updated' => null, 'action' => 'ob', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $apollo->getKey()]);
+        $ob = rmcScope($this, $uri, ['state' => ['body' => ''], 'updated' => null, 'action' => 'ob', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORDS_KEY => [(string) $apollo->getKey()]]);
 
         expect(rmcFind($ob ?? [], 'deep')['props'] ?? null)->toBeArray()->not->toHaveKey('record')
             ->and(rmcScope($this, $uri, rmcLive('deep'))['key'] ?? null)->toBe('deep');
