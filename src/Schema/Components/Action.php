@@ -1578,15 +1578,17 @@ class Action extends Component
     {
         $names = [];
 
-        foreach ($components as $component) {
+        Component::walkComponents($components, static function (Component $component) use (&$names): ?bool {
             $name = $component->propValue('name');
 
-            if ($component instanceof Repeater && $component->hasRelationship() && is_string($name)) {
-                $names[] = $name;
-            } elseif (! $component instanceof Form) {
-                $names = [...$names, ...self::relationshipRepeaterNamesIn([...$component->componentChildren(), ...$component->slotComponents()])];
+            if (! $component instanceof Repeater || ! $component->hasRelationship() || ! is_string($name)) {
+                return null;
             }
-        }
+
+            $names[] = $name;
+
+            return false;
+        }, Component::STOP_AT_FORM);
 
         return $names;
     }
