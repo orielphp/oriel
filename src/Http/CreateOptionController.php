@@ -38,8 +38,8 @@ final class CreateOptionController
 
         $record = is_string($key) ? $resource::resolveRecord($key) : null;
 
-        // A request to the create or edit page the form is drawn on, so it asks that page's ability.
-        $resource::authorizeMutation($record === null ? 'create' : 'update', $record);
+        // A write from the create or edit page the form is drawn on: that page's ability, after a nested resource's parent's update.
+        $resource::authorizeWrite($record === null ? 'create' : 'update', $record);
         $form = $resource::requestForm()->operation($record !== null ? Operation::Edit : Operation::Create)->record($record);
         $form->applyReactiveContext(ReactiveContext::recordOnly($record, $form->getOperation())->withRecord($record, $resource::getModel()));
 

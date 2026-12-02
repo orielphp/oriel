@@ -192,6 +192,17 @@ class PgOptionsResource extends PgProjectResource
     }
 }
 
+/** The options form nested under a project, whose writes ask the project's update first. */
+class PgTaskOptionsResource extends PgTaskResource
+{
+    protected static ?string $slug = 'pg-task-options';
+
+    public static function form(Form $form): Form
+    {
+        return PgOptionsResource::form($form);
+    }
+}
+
 beforeEach(function (): void {
     Schema::create('pg_projects', function (Blueprint $table): void {
         $table->id();
@@ -467,3 +478,20 @@ it('asks the create or edit page\'s ability on its form\'s options and create-op
     $search()->assertForbidden();
     $create()->assertForbidden();
 })->with(['the create form' => ['', 'create'], 'the edit form' => ['/1', 'update']]);
+
+it('asks a nested resource\'s parent update on its create-option route, as its other writes ask it, and not on its search', function (string $suffix) use ($pgCall): void {
+    PgTaskOptionsResource::routes();
+    Route::getRoutes()->refreshNameLookups();
+    Gate::policy(PgProject::class, PgPolicy::class);
+
+    $search = fn () => $pgCall('GET', '/pg-titled/1/pg-task-options/options/owner'.$suffix.'?search=A');
+    $create = fn () => $pgCall('POST', '/pg-titled/1/pg-task-options/options/owner'.$suffix, ['name' => 'New', OptionResult::TOKEN_KEY => 'tok-abcdef12']);
+
+    // The positive control: a reader who may update the parent creates the option.
+    $create()->assertRedirect();
+
+    PgPolicy::$refused = ['update'];
+
+    $search()->assertOk()->assertJsonFragment(['label' => 'Ada']);
+    $create()->assertForbidden();
+})->with(['the create form' => [''], 'the edit form' => ['/1']]);
