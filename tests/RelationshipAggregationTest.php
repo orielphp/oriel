@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\QueryBuilder\Aggregate;
@@ -22,6 +24,12 @@ class RaPost extends Model
         return $this->morphMany(RaComment::class, 'commentable');
     }
 
+    /** @return HasManyThrough<RaComment, RaTask, $this> */
+    public function throughComments(): HasManyThrough
+    {
+        return $this->hasManyThrough(RaComment::class, RaTask::class, 'parent_id', 'commentable_id');
+    }
+
     /** @return MorphMany<RaComment, $this> */
     public function approvedComments(): MorphMany
     {
@@ -31,6 +39,8 @@ class RaPost extends Model
 
 class RaComment extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'ra_comments';
 
     public $timestamps = false;
@@ -60,6 +70,7 @@ beforeEach(function (): void {
         $table->morphs('commentable');
         $table->integer('score');
         $table->boolean('approved');
+        $table->softDeletes();
     });
     Schema::create('ra_tasks', function (Blueprint $table): void {
         $table->id();
@@ -99,4 +110,25 @@ it('correlates a self relation to the outer row, not the inner row to itself', f
     ]);
 
     expect(raMatching(new RaTask, 'subtasks.estimate', Aggregate::Sum, '>=', 5))->toBe([1]);
+});
+
+it('leaves a soft deleted related row out of the aggregate, as the relation\'s own query does', function (): void {
+    RaPost::query()->insert([['id' => 1]]);
+    RaComment::query()->insert([
+        ['commentable_type' => RaPost::class, 'commentable_id' => 1, 'score' => 40, 'approved' => true],
+        ['commentable_type' => RaPost::class, 'commentable_id' => 1, 'score' => 30, 'approved' => true],
+    ]);
+
+    expect(raMatching(new RaPost, 'comments.score', Aggregate::Sum, '=', 70))->toBe([1]);
+
+    RaComment::query()->whereKey(2)->delete();
+
+    expect(raMatching(new RaPost, 'comments.score', Aggregate::Sum, '=', 70))->toBe([])
+        ->and(raMatching(new RaPost, 'comments.score', Aggregate::Sum, '=', 40))->toBe([1]);
+});
+
+it('refuses an aggregate over a through relation, whose sub-select would not correlate', function (): void {
+    $constraint = NumberConstraint::make('n')->attribute('throughComments.score');
+
+    expect(fn () => $constraint->bindModel(new RaPost))->toThrow(InvalidArgumentException::class, 'HasManyThrough');
 });

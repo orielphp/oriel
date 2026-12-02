@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -34,6 +35,8 @@ class RpCompany extends Model
 
 class RpAuthor extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'rp_authors';
 
     protected $guarded = [];
@@ -128,6 +131,11 @@ class RpRibbon extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    public function badge(): BelongsTo
+    {
+        return $this->belongsTo(RpBadge::class, 'badge_id');
+    }
 }
 
 class RpNode extends Model
@@ -155,6 +163,7 @@ beforeEach(function (): void {
         $table->foreignId('company_id')->nullable();
         $table->string('name');
         $table->text('meta')->nullable();
+        $table->softDeletes();
     });
 
     Schema::create('rp_badges', function (Blueprint $table): void {
@@ -426,6 +435,41 @@ it('sorts through a HasOneThrough after another hop, and as the only hop (C4-01)
             Table::make('authors')->query(RpAuthor::query())->columns([TextColumn::make('id'), TextColumn::make('ribbon.colour')->sortable()]),
             ['sort' => 'ribbon.colour'],
         ), 'id'))->toBe([2, 1]);
+});
+
+it('sorts through a HasOneThrough in the middle of a path, which a through hop must not end', function (): void {
+    // Mo's ribbon's badge is silver and Ada's gold, so the rank order runs against key order.
+    $table = fn () => rpPosts()->columns([TextColumn::make('id'), TextColumn::make('author.ribbon.badge.rank')->sortable()]);
+
+    expect(array_column(rpRows($table(), ['sort' => 'author.ribbon.badge.rank']), 'id'))->toBe([2, 1])
+        ->and(array_column(rpRows($table(), ['sort' => '-author.ribbon.badge.rank']), 'id'))->toBe([1, 2]);
+});
+
+it('reads a soft deleted record in the middle of a path as no value, when sorting and when searching', function (): void {
+    // Ada (post 2) works at Zenith and Mo (post 1) at Acme, so the company order is post 1, 2.
+    $sorted = fn () => array_column(rpRows(
+        rpPosts()->columns([TextColumn::make('id'), TextColumn::make('author.company.name')->sortable()->searchable()]),
+        ['sort' => 'author.company.name'],
+    ), 'id');
+    $found = function (): array {
+        app()->instance('request', Request::create('/posts', 'GET', ['search' => 'Zenith']));
+
+        return array_column(rpPosts()->columns([TextColumn::make('id'), TextColumn::make('author.company.name')->searchable()])->toNode()['props']['rows'] ?? [], 'id');
+    };
+
+    expect($sorted())->toBe([1, 2])
+        ->and($found())->toBe([2]);
+
+    RpAuthor::query()->whereKey(2)->delete();
+
+    // Post 2 now has no author on the path, so it has no value and sorts first, and Zenith finds nothing.
+    expect($sorted())->toBe([2, 1])
+        ->and($found())->toBe([]);
+
+    RpAuthor::withTrashed()->whereKey(2)->restore();
+
+    expect($sorted())->toBe([1, 2])
+        ->and($found())->toBe([2]);
 });
 
 it('refuses to sort through a to-many hop, and says why', function (): void {
