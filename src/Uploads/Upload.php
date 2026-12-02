@@ -26,7 +26,7 @@ use Oriel\Oriel\Support\PurposeEncrypter;
  *
  * Both are bound to the field they were minted for, so an avatar's token cannot be replayed into
  * an attachments field on another form. A retained token minted for a record also names it, and
- * claim() refuses it for another record when its caller says which record it writes.
+ * claim() refuses it for another record, and for none, so the caller says which record it writes.
  */
 final class Upload
 {
@@ -111,9 +111,11 @@ final class Upload
      *
      * Throws when the token is forged, expired, bound to another field, or names a file that has
      * gone. A caller that validated with SignedUpload has already been told; this is the second
-     * gate. A retained token minted for a record is refused for another record, when `$record`
-     * names the one the caller writes: pass it wherever the claim saves onto a record, since the
-     * token alone cannot know where it was posted.
+     * gate. A retained token minted for a record is refused for another record, and for none:
+     * `$record` is the one the caller writes, so pass it wherever the claim saves onto a record,
+     * since the token alone cannot know where it was posted. A token minted with no record (a
+     * create form's, one in a repeater item that is not a relationship, or one made by hand) names
+     * none and is claimed for any record or none.
      */
     public static function claim(string $token, string $field, string $disk, string $directory = '', ?Model $record = null): string
     {
@@ -124,8 +126,14 @@ final class Upload
         }
 
         if ($payload['k'] === self::KIND_RETAINED) {
-            if ($record !== null && isset($payload['o']) && $payload['o'] !== self::ownerOf($record)) {
-                throw new InvalidArgumentException('This upload token was minted for another record than the one the ['.$field.'] field is saved on.');
+            if (isset($payload['o'])) {
+                if ($record === null) {
+                    throw new InvalidArgumentException('This upload token names a record, and the claim for the ['.$field.'] field passes none. Pass the record you save onto as the fifth argument of Upload::claim().');
+                }
+
+                if ($payload['o'] !== self::ownerOf($record)) {
+                    throw new InvalidArgumentException('This upload token was minted for another record than the one the ['.$field.'] field is saved on.');
+                }
             }
 
             return $payload['p'];

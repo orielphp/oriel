@@ -662,12 +662,13 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
         $components = $this->cloneItemSchema($this->itemSchema);
 
-        $this->bindItemFields($components, $prefix, $row);
+        $record = $this->hasRelationship() && is_scalar($recordKey) ? ($this->itemRecords()[(string) $recordKey] ?? null) : null;
+
+        $this->bindItemFields($components, $prefix, $row, $record);
 
         // An item of a relationship is its own record, and a new row the related model, as v5 gives
         // each item schema (forms Repeater.php:873), on every request and not only after a fill.
         if ($this->hasRelationship()) {
-            $record = is_scalar($recordKey) ? ($this->itemRecords()[(string) $recordKey] ?? null) : null;
             $context = $this->reactiveContext()?->withRecord($record, $this->relatedModel()) ?? ($record === null ? null : ReactiveContext::recordOnly($record));
 
             if ($context !== null) {

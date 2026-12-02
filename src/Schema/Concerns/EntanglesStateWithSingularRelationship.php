@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 
@@ -134,6 +135,11 @@ trait EntanglesStateWithSingularRelationship
 
         foreach ($this->fieldsUnderRelationship($this->containedComponents()) as $field) {
             if (array_key_exists(self::fieldName($field), $state)) {
+                // The related record, so an upload's retained token names it.
+                if ($field instanceof FileUpload) {
+                    $field->retainedFor($record);
+                }
+
                 $field->fillDefault($state[self::fieldName($field)]);
             }
         }

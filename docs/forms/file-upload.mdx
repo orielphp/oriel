@@ -145,27 +145,31 @@ class ContractRequest extends FormRequest
 
 ## Storing the claimed file
 
-The token is not a path. Claiming it moves the file out of the temporary store and returns the path to save on your record. Do it wherever you handle the submit. On a resource, that is `mutateFormDataBeforeCreate()` for the create page and `mutateFormDataBeforeSave()` for the edit page.
+The token is not a path. Claiming it moves the file out of the temporary store and returns the path to save on your record. Do it wherever you handle the submit. On a resource, that is `handleRecordCreation()` for the create page and `handleRecordUpdate()` for the edit page, which is the one that receives the record.
 
 ```php
 namespace App\Resources;
 
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Uploads\Upload;
 
-class ProjectResource
+class ProjectResource extends Resource
 {
-    public static function mutateFormDataBeforeSave(array $data): array
+    public static function handleRecordUpdate(Model $record, array $data): Model
     {
         $data['contract'] = $data['contract']
-            ? Upload::claim($data['contract'], 'contract', 'local', 'contracts')
+            ? Upload::claim($data['contract'], 'contract', 'local', 'contracts', $record)
             : null;
 
-        return $data;
+        return parent::handleRecordUpdate($record, $data);
     }
 }
 ```
 
-`Upload::claim($token, $field, $disk, $directory, $record)` writes the file under a new random name, keeping the extension of the stored bytes rather than the one the reader chose. It throws if the token is forged, expired, issued for another field or points at a file that is gone. A token an edit form minted for a record also names that record, and the claim refuses it for another one when you pass the record you save onto as `$record`, so a token from one record's form cannot attach that record's file to a second. Without `$record` the claim cannot tell, so pass it wherever the claim saves onto a record.
+`Upload::claim($token, $field, $disk, $directory, $record)` writes the file under a new random name, keeping the extension of the stored bytes rather than the one the reader chose. It throws if the token is forged, expired, issued for another field or points at a file that is gone.
+
+A token an edit form minted for a record also names that record. The claim refuses it for any record but that one, and refuses it when you pass no `$record`, because a claim that does not say where the file lands cannot rule out a token carried over from another record's form. So pass the record you save onto wherever you claim for one. A token a create form minted names no record (nor does one a repeater item mints when the repeater is not a relationship, or one made with `Upload::retain()` by hand), and is claimed for any record or none. A file upload inside a relationship container, or inside a relationship repeater's item, is filled from the related record and names that one, so claim it with the related record, not the parent.
 
 Removing a file from the field never deletes anything on the server. An unclaimed upload is pruned by the command above, and a file your record still points at stays until you delete it. Delete the old file in the same handler that stores the new path, inside `DB::afterCommit()`: a resource page saves in a transaction, and a save that fails after the hook ran rolls the path back while a file deleted at once stays deleted. The claim has the same edge: a file the hook moved stays moved when the save fails, and the reader's next submit finds its token spent. Where that matters, verify the token in the hook with `Upload::verify($token, $field)`, keep it out of the data, and claim it inside `DB::afterCommit()`, writing the returned path onto the saved record there. The playground's project resource does this in `handleRecordCreation()` and `handleRecordUpdate()`.
 
@@ -358,7 +362,7 @@ FileUpload::make('logo')
 
 ## Handling the security of upload tokens
 
-A token is signed, so it cannot be forged or edited. It is bound to its field, so a token issued for `avatar` does not claim into `attachments`. A fresh upload's token stops being claimable when `ttl` passes, and the token for a file the record already holds never expires. It is not tied to the user who received it, so anyone holding a token can claim it within that time. Keep tokens out of logs and URLs, and put your authorization on the routes that mint and consume them.
+A token is signed, so it cannot be forged or edited. It is bound to its field, so a token issued for `avatar` does not claim into `attachments`, and a token the edit form minted for a record is bound to that record too. A fresh upload's token stops being claimable when `ttl` passes, and the token for a file the record already holds never expires. It is not tied to the user who received it, so anyone holding a token can claim it within that time. Keep tokens out of logs and URLs, and put your authorization on the routes that mint and consume them.
 
 ## Using options that are not supported
 

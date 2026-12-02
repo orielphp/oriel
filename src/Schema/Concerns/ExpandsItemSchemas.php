@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Concerns;
 
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 
 /**
@@ -53,8 +55,9 @@ trait ExpandsItemSchemas
      *
      * @param  array<Component>  $components
      * @param  array<string, mixed>  $row
+     * @param  Model|null  $record  The related record the row is, which an upload's retained token names.
      */
-    protected function bindItemFields(array $components, string $prefix, array $row): void
+    protected function bindItemFields(array $components, string $prefix, array $row, ?Model $record = null): void
     {
         foreach ($components as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
@@ -75,6 +78,10 @@ trait ExpandsItemSchemas
                 $descendant->name($prefix.$name);
 
                 if (array_key_exists($name, $row)) {
+                    if ($descendant instanceof FileUpload) {
+                        $descendant->retainedFor($record);
+                    }
+
                     $descendant->fillDefault($row[$name]);
                 }
             }

@@ -624,7 +624,7 @@ FileUpload: token-based upload flow, endpoint, security contract, SignedUpload r
 | Writing the endpoint | keep | Complete controller and route with field whitelist and validate-before-store. |
 | The security contract | rewrite | Keep token not owner-bound, route authorization, validate-first, tmp store config, prune schedule; compress. |
 | Validating the form | keep | SignedUpload on the token; never file/mimes. |
-| Claiming the file | keep | Upload::claim in mutateFormDataBeforeSave. |
+| Claiming the file | keep | Upload::claim in handleRecordUpdate, passing the record. |
 | Editing a record that already has a file | keep | disk() mints retained token; files() escape hatch. |
 | A file on a private disk | rewrite | Keep visibility('private') signed URL and preview_ttl; drop 'by accident' history. |
 | Several files | keep | multiple/maxFiles/maxSize, array of tokens, errors keyed attachments.1. |

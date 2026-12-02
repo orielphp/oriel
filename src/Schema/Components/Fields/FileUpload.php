@@ -435,7 +435,7 @@ final class FileUpload extends Field
 
     private function refuseWrite(string $method): never
     {
-        throw $this->refusal($method, 'the upload token binds the path, and the application\'s claim handler, Upload::claim($token, $field, $disk, $directory), owns where and under what name a file is stored.');
+        throw $this->refusal($method, 'the upload token binds the path, and the application\'s claim handler, Upload::claim($token, $field, $disk, $directory, $record), owns where and under what name a file is stored.');
     }
 
     private function refuseHook(string $method): never

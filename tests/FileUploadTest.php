@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Tests\Fixtures\FixtureProject;
 use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Oriel\Oriel\Uploads\Rules\SignedUpload;
@@ -265,7 +267,7 @@ describe('claiming', function (): void {
             ->and(Storage::disk('public')->get('avatars/face.png'))->toBe('bytes');
     });
 
-    it('refuses to claim a retained token for a record other than the one that minted it', function (): void {
+    it('refuses to claim a retained token for a record other than the one that minted it, or for none', function (): void {
         Storage::disk('public')->put('avatars/face.png', 'bytes');
         $owner = (new FixtureProject)->forceFill(['id' => 1]);
         $field = uploadField()->disk('public');
@@ -273,16 +275,41 @@ describe('claiming', function (): void {
         $token = $field->toNode()['props']['default'];
 
         expect(Upload::claim($token, 'avatar', 'public', 'avatars', $owner))->toBe('avatars/face.png')
-            // The positive control for the refusals: a claim that names no record is not bound.
-            ->and(Upload::claim($token, 'avatar', 'public', 'avatars'))->toBe('avatars/face.png')
             ->and(fn (): string => Upload::claim($token, 'avatar', 'public', 'avatars', (new FixtureProject)->forceFill(['id' => 2])))->toThrow(InvalidArgumentException::class)
-            ->and(fn (): string => Upload::claim($token, 'avatar', 'public', 'avatars', (new FixtureTask)->forceFill(['id' => 1])))->toThrow(InvalidArgumentException::class);
+            ->and(fn (): string => Upload::claim($token, 'avatar', 'public', 'avatars', (new FixtureTask)->forceFill(['id' => 1])))->toThrow(InvalidArgumentException::class)
+            // D9: a claim that passes no record fails closed for a token that names one.
+            ->and(fn (): string => Upload::claim($token, 'avatar', 'public', 'avatars'))->toThrow(InvalidArgumentException::class, 'names a record');
     });
 
-    it('lets a token minted with no record be claimed for any, as a create form\'s is', function (): void {
+    it('lets a token minted with no record be claimed for any record or none, as a create form\'s is', function (): void {
         $descriptor = Upload::retain('public', 'avatars/face.png', 'avatar');
 
-        expect(Upload::claim($descriptor->value, 'avatar', 'public', 'avatars', (new FixtureProject)->forceFill(['id' => 2])))->toBe('avatars/face.png');
+        expect(Upload::claim($descriptor->value, 'avatar', 'public', 'avatars', (new FixtureProject)->forceFill(['id' => 2])))->toBe('avatars/face.png')
+            ->and(Upload::claim($descriptor->value, 'avatar', 'public', 'avatars'))->toBe('avatars/face.png');
+    });
+
+    it('names the related record in the token of an upload inside a relationship repeater item', function (): void {
+        $first = (new FixtureTask)->forceFill(['id' => 11, 'file' => 'docs/a.pdf']);
+        $second = (new FixtureTask)->forceFill(['id' => 12, 'file' => 'docs/b.pdf']);
+        $form = Form::make('/p')->record((new FixtureProject)->forceFill(['id' => 1]))->schema([
+            Repeater::make('tasks')->relationship('tasks')->schema([uploadField('file')->disk('public')])->fillFromRelationship([$first, $second]),
+        ]);
+
+        $tokens = array_map(static fn (array $item): string => $item['children'][0]['props']['default'], $form->toNode()['children'][0]['children']);
+
+        expect(Upload::claim($tokens[0], 'tasks.0.file', 'public', 'docs', $first))->toBe('docs/a.pdf')
+            ->and(fn (): string => Upload::claim($tokens[0], 'tasks.0.file', 'public', 'docs', $second))->toThrow(InvalidArgumentException::class)
+            ->and(fn (): string => Upload::claim($tokens[1], 'tasks.1.file', 'public', 'docs'))->toThrow(InvalidArgumentException::class, 'names a record');
+    });
+
+    it('names the related record in the token of an upload inside a relationship container', function (): void {
+        $profile = (new FixtureTask)->forceFill(['id' => 21, 'file' => 'docs/a.pdf']);
+        $section = Section::make('Profile')->relationship('profile')->schema([uploadField('file')->disk('public')])->fillFromRelationship($profile);
+        $token = $section->toNode()['children'][0]['props']['default'];
+
+        expect(Upload::claim($token, 'profile.file', 'public', 'docs', $profile))->toBe('docs/a.pdf')
+            ->and(fn (): string => Upload::claim($token, 'profile.file', 'public', 'docs'))->toThrow(InvalidArgumentException::class, 'names a record')
+            ->and(fn (): string => Upload::claim($token, 'profile.file', 'public', 'docs', (new FixtureTask)->forceFill(['id' => 22])))->toThrow(InvalidArgumentException::class);
     });
 
     it('refuses to claim a token bound to another field', function (): void {
