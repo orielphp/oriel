@@ -1669,7 +1669,7 @@ abstract class RelationManager
      * A write action, hidden where its route would refuse it, so a control that can only be refused
      * is not drawn: a read only manager, an owner whose `update` the resource refuses, or, for an
      * ability that names no row, the manager's own authorizeMutation(). A row ability is asked per
-     * row by the factory, through rowAllows() or rowRefuses().
+     * row by the factory, through rowAllows().
      *
      * @template TAction of Action
      *
@@ -1691,18 +1691,6 @@ abstract class RelationManager
     private static function rowAllows(Model $parent, string $ability): Closure
     {
         return static fn (?Model $record): bool => $record === null || self::allowsMutation($parent, $ability, $record);
-    }
-
-    /**
-     * For a preset whose visible() slot already holds its own condition.
-     *
-     * @return Closure(?Model): bool
-     */
-    private static function rowRefuses(Model $parent, string $ability): Closure
-    {
-        $allows = self::rowAllows($parent, $ability);
-
-        return static fn (?Model $record): bool => ! $allows($record);
     }
 
     private static function allowsMutation(Model $parent, string $ability, ?Model $record = null): bool
