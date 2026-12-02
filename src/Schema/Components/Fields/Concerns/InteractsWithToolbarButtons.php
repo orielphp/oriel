@@ -26,6 +26,15 @@ trait InteractsWithToolbarButtons
     private array $enabledToolbarButtons = [];
 
     /**
+     * The toolbar of the serialization under way. A render asks about its buttons from a dozen
+     * places and each ask resolves the toolbar again, so a render resolves it once and holds it
+     * only until it ends: never across renders, where a closure may read changed state.
+     *
+     * @var list<list<string>>|null
+     */
+    private ?array $toolbarOfRender = null;
+
+    /**
      * A grouped list of lists, as in v5: the grouping draws the separators, so it travels.
      *
      * @param  list<list<string>>|Closure|null  $buttons
@@ -88,6 +97,12 @@ trait InteractsWithToolbarButtons
      * @return list<list<string>>
      */
     protected function resolveToolbarButtons(): array
+    {
+        return $this->toolbarOfRender ?? $this->readToolbarButtons();
+    }
+
+    /** @return list<list<string>> */
+    private function readToolbarButtons(): array
     {
         $declared = $this->evaluate($this->toolbarButtons);
 

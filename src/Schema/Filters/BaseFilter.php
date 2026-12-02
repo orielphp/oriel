@@ -19,6 +19,7 @@ use Oriel\Oriel\Schema\Enums\TableRegion;
 use Oriel\Oriel\Schema\Filters\Concerns\HasIndicators;
 use Oriel\Oriel\Schema\Support\DerivedLabel;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
+use Oriel\Oriel\Support\RequestMemo;
 
 /**
  * The shared filter base, under v5's BaseFilter name. Like a column, a filter is not a node: it
@@ -40,6 +41,8 @@ abstract class BaseFilter
     private bool|Closure $hidden = false;
 
     private bool|Closure $visible = true;
+
+    private ?RequestMemo $hiddenMemo = null;
 
     /** @var int|string|array<string, int|string|null>|Closure|null */
     private int|string|array|Closure|null $columnSpan = null;
@@ -86,6 +89,7 @@ abstract class BaseFilter
     public function hidden(bool|Closure $condition = true): static
     {
         $this->hidden = $condition;
+        $this->hiddenMemo = null;
 
         return $this;
     }
@@ -93,11 +97,22 @@ abstract class BaseFilter
     public function visible(bool|Closure $condition = true): static
     {
         $this->visible = $condition;
+        $this->hiddenMemo = null;
 
         return $this;
     }
 
     public function isHidden(): bool
+    {
+        // A condition is asked once per request and reader, not once per row and read.
+        if ($this->hidden instanceof Closure || $this->visible instanceof Closure) {
+            return ($this->hiddenMemo ??= new RequestMemo)->remember($this->resolveHidden(...));
+        }
+
+        return $this->resolveHidden();
+    }
+
+    private function resolveHidden(): bool
     {
         if ((bool) $this->evaluate($this->hidden)) {
             return true;

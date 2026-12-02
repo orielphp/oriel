@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Enums\FiltersResetPosition;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Support\RequestMemo;
 
 /**
  * Only a declared filter key carrying a per-type whitelisted value is applied; anything else is
@@ -25,6 +26,8 @@ trait HasFilters
 {
     /** @var list<BaseFilter> */
     private array $declaredFilters = [];
+
+    private ?RequestMemo $resolvedFilters = null;
 
     /**
      * The declared set minus filters the author's hidden()/visible() took away this request, so a
@@ -78,6 +81,8 @@ trait HasFilters
         }
 
         $this->declaredFilters = array_values($filters);
+        $this->resolvedFilters = null;
+        $this->tableStates = null;
 
         return $this;
     }
@@ -383,6 +388,17 @@ trait HasFilters
     {
         $this->prepareFilters();
 
+        // Once per request, reader and state: a render reaches this from the selection, the query and
+        // the saved view's expansion, and each run parses every schema filter's whole schema.
+        return ($this->resolvedFilters ??= new RequestMemo)->remember(fn (): array => $this->parseFilters($state), $state);
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     * @return array<string, mixed>
+     */
+    private function parseFilters(array $state): array
+    {
         $raw = $state['filter'] ?? null;
 
         if (! is_array($raw)) {

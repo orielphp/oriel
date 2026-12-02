@@ -171,6 +171,13 @@ final class RepeatableEntry extends Entry
         }
     }
 
+    /** The item state lives entirely in the expanded children; a repeatable entry has no value of its own. */
+    #[\Override]
+    protected function sendsValue(): bool
+    {
+        return false;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -187,10 +194,6 @@ final class RepeatableEntry extends Entry
         parent::schema($stacks);
 
         $props = parent::resolveProps();
-
-        // The item state lives entirely in the expanded children; a repeatable entry has no value
-        // of its own.
-        unset($props['value']);
 
         $tableColumns = $this->resolveTableColumns();
 

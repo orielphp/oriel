@@ -42,6 +42,25 @@ final readonly class MarkdownRenderer
 
     public function __construct()
     {
+        [$this->converter, $this->sanitizer] = self::shared();
+    }
+
+    /**
+     * Built once per process: nothing in the converter or the allow-list depends on a request or a
+     * row, and a sanitizer or a converter keeps no state between documents.
+     *
+     * @return array{MarkdownConverter, HtmlSanitizer}
+     */
+    private static function shared(): array
+    {
+        static $shared;
+
+        return $shared ??= self::build();
+    }
+
+    /** @return array{MarkdownConverter, HtmlSanitizer} */
+    private static function build(): array
+    {
         $environment = new Environment([
             // Raw HTML in the source is escaped into text, never parsed as markup.
             'html_input' => 'escape',
@@ -63,8 +82,7 @@ final readonly class MarkdownRenderer
         // through the escaping above.
         $environment->addExtension(new GithubFlavoredMarkdownExtension);
 
-        $this->converter = new MarkdownConverter($environment);
-        $this->sanitizer = new HtmlSanitizer($this->allowList());
+        return [new MarkdownConverter($environment), new HtmlSanitizer(self::allowList())];
     }
 
     /**
@@ -95,7 +113,7 @@ final readonly class MarkdownRenderer
      * The sanitizer's default drops them silently, leaving `[docs](/docs)` as an `<a>` with no
      * `href`.
      */
-    private function allowList(): HtmlSanitizerConfig
+    private static function allowList(): HtmlSanitizerConfig
     {
         return new HtmlSanitizerConfig()
             ->allowSafeElements()

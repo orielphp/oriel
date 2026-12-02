@@ -291,3 +291,21 @@ it('hands an entry\'s visible() and hidden() closures the infolist\'s record', f
 
     expect(array_column(array_column($node['children'] ?? [], 'props'), 'label'))->toBe(['Name']);
 });
+
+it('resolves a repeatable entry\'s state once, and sends no value of its own (C4-08)', function () {
+    $asked = 0;
+    $entry = RepeatableEntry::make('comments')
+        ->state(static function () use (&$asked): array {
+            $asked++;
+
+            return [['body' => 'Hi'], ['body' => 'Bye']];
+        })
+        ->schema([TextEntry::make('body')]);
+
+    $node = Infolist::make()->schema([$entry])->record([])->toNode()['children'][0];
+
+    // The positive control: both items drew, and the entry itself has no value.
+    expect($node['children'])->toHaveCount(2)
+        ->and($node['props'] ?? [])->not->toHaveKey('value')
+        ->and($asked)->toBe(1);
+});

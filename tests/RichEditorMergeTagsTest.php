@@ -459,3 +459,17 @@ it('drops srcset and source, which the toolbar never writes and the media belt n
     expect($html)->not->toContain('srcset')->not->toContain('<source')->not->toContain('data:')
         ->and(imageSources($html))->toBe(['https://ok.test/a.png', 'https://ok.test/b.png']);
 });
+
+it('runs the mergeTags() closure once for a serialization, however many readers the toolbar has (C1-02)', function (): void {
+    $asked = 0;
+
+    $props = mergeTagProps(RichEditor::make('body')->mergeTags(static function () use (&$asked): array {
+        $asked++;
+
+        return ['name' => 'Name'];
+    }));
+
+    // The positive control: the tags and their button still travel.
+    expect($props['mergeTags'])->toBe(['name' => 'Name'])
+        ->and($asked)->toBe(1);
+});

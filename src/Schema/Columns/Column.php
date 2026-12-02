@@ -24,6 +24,7 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Enums\VerticalAlignment;
 use Oriel\Oriel\Schema\Support\FlexVocabulary;
 use Oriel\Oriel\Schema\Support\SortExpression;
+use Oriel\Oriel\Support\RequestMemo;
 
 /**
  * The shared contract for a table column. A column is not a node: it serializes into the table
@@ -140,6 +141,8 @@ abstract class Column
     protected bool|Closure $hidden = false;
 
     protected bool|Closure $visible = true;
+
+    private ?RequestMemo $hiddenMemo = null;
 
     private ?ColumnGroup $group = null;
 
@@ -466,6 +469,7 @@ abstract class Column
     public function hidden(bool|Closure $condition = true): static
     {
         $this->hidden = $condition;
+        $this->hiddenMemo = null;
 
         return $this;
     }
@@ -473,6 +477,7 @@ abstract class Column
     public function visible(bool|Closure $condition = true): static
     {
         $this->visible = $condition;
+        $this->hiddenMemo = null;
 
         return $this;
     }
@@ -502,6 +507,16 @@ abstract class Column
      * hidden() wins outright, and visible() is consulted only when it did not, as in v5.
      */
     public function isHidden(): bool
+    {
+        // A condition is asked once per request and reader, not once per row and read.
+        if ($this->hidden instanceof Closure || $this->visible instanceof Closure) {
+            return ($this->hiddenMemo ??= new RequestMemo)->remember($this->resolveHidden(...));
+        }
+
+        return $this->resolveHidden();
+    }
+
+    private function resolveHidden(): bool
     {
         if ((bool) $this->evaluate($this->hidden)) {
             return true;

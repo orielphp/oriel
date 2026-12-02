@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -375,6 +376,25 @@ describe('the filter preload port (ADR-0061 V5)', function () {
 
         expect($wire['options'])->toBe([])
             ->and($wire['selectedOptions'])->toBe([['value' => '1', 'label' => 'Platform']]);
+    });
+
+    it('reads the applied value\'s label of a lazy filter once, for its pair and its chip alike (C2-14)', function () {
+        app()->instance('request', Request::create('/users?filter[team][value]=1'));
+        $reads = [];
+        DB::listen(static function ($query) use (&$reads): void {
+            if (str_starts_with($query->sql, 'select "name", "id" from "breadth_teams"')) {
+                $reads[] = $query->sql;
+            }
+        });
+
+        $wire = breadthTable([
+            SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams'),
+        ])->toNode()['props']['filters'][0];
+
+        // The positive control: the pair and the chip both name the value.
+        expect($wire['selectedOptions'])->toBe([['value' => '1', 'label' => 'Platform']])
+            ->and($wire['indicators'][0]['label'] ?? null)->toContain('Platform')
+            ->and($reads)->toHaveCount(1);
     });
 
     it('omits selectedOptions on an eager filter, whose own options already name everything', function () {

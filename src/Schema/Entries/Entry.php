@@ -263,11 +263,17 @@ abstract class Entry extends Component
             $props['placeholder'] = $placeholder;
         }
 
-        $state = $this->resolveState();
-
-        $props['value'] = $this->serializeCell($state, $this->readableRecord());
+        if ($this->sendsValue()) {
+            $props['value'] = $this->serializeCell($this->resolveState(), $this->readableRecord());
+        }
 
         return $props;
+    }
+
+    /** False for an entry whose state lives in its children, so its state is resolved once, there. */
+    protected function sendsValue(): bool
+    {
+        return true;
     }
 
     /**

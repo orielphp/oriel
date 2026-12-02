@@ -67,7 +67,15 @@ final readonly class RichContentRenderer
         private ?Closure $fileAttachmentUrl = null,
         private array|Closure|null $textColors = null,
     ) {
-        $this->sanitizer = new HtmlSanitizer($this->allowList());
+        $this->sanitizer = self::sharedSanitizer();
+    }
+
+    /** Built once per process: the allow-list is constant and the sanitizer keeps no state between documents. */
+    private static function sharedSanitizer(): HtmlSanitizer
+    {
+        static $sanitizer;
+
+        return $sanitizer ??= new HtmlSanitizer(self::allowList());
     }
 
     /**
@@ -399,7 +407,7 @@ final readonly class RichContentRenderer
      * Symfony's safe set, tables, `sub`, `sup`, `pre` and `code` included, so the list adds one
      * attribute (`class`, filtered by value) and narrows two scheme sets.
      */
-    private function allowList(): HtmlSanitizerConfig
+    private static function allowList(): HtmlSanitizerConfig
     {
         return new HtmlSanitizerConfig()
             ->withMaxInputLength(self::MAX_INPUT_LENGTH)

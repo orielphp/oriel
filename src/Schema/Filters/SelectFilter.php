@@ -12,6 +12,7 @@ use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\OptionSearch;
+use Oriel\Oriel\Support\RequestMemo;
 use UnitEnum;
 
 /**
@@ -63,6 +64,8 @@ final class SelectFilter extends BaseFilter
      * value's label without being handed the table's model again.
      */
     private ?Model $relatedModel = null;
+
+    private ?RequestMemo $selectedOptionsMemo = null;
 
     /**
      * The options as a map of stored value to label, as in v5: keys are matched against the column,
@@ -304,6 +307,13 @@ final class SelectFilter extends BaseFilter
             return [];
         }
 
+        // The wire's pair and the chip ask the same value: one read per request, reader and value.
+        return ($this->selectedOptionsMemo ??= new RequestMemo)->remember(fn (): array => $this->readSelectedOptions($applied), [$applied, $this->relatedModel, $this->relationshipTitleAttribute, $this->getSearchResultsUsing]);
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    private function readSelectedOptions(mixed $applied): array
+    {
         $keys = [];
 
         foreach (is_array($applied) ? $applied : [$applied] as $member) {

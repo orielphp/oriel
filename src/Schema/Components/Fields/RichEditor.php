@@ -57,6 +57,13 @@ final class RichEditor extends TextField
     /** @var array<array-key, string>|Closure|null */
     private array|Closure|null $mergeTags = null;
 
+    /**
+     * The tags of the serialization under way, held only until it ends (see InteractsWithToolbarButtons).
+     *
+     * @var array<string, string>|null
+     */
+    private ?array $mergeTagsOfRender = null;
+
     private string|Closure|null $activePanel = null;
 
     private string|Closure|null $noMergeTagSearchResultsMessage = null;
@@ -119,6 +126,12 @@ final class RichEditor extends TextField
      * @return array<string, string>
      */
     public function getMergeTags(): array
+    {
+        return $this->mergeTagsOfRender ?? $this->readMergeTags();
+    }
+
+    /** @return array<string, string> */
+    private function readMergeTags(): array
     {
         $tags = $this->evaluate($this->mergeTags) ?? [];
 
@@ -379,6 +392,20 @@ final class RichEditor extends TextField
      */
     #[\Override]
     protected function resolveProps(): array
+    {
+        // The tags and the toolbar resolve once for this render, the tags first as the default toolbar reads them.
+        $this->mergeTagsOfRender = $this->readMergeTags();
+        $this->toolbarOfRender = $this->readToolbarButtons();
+
+        try {
+            return $this->resolveEditorProps();
+        } finally {
+            $this->mergeTagsOfRender = $this->toolbarOfRender = null;
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function resolveEditorProps(): array
     {
         $props = $this->withoutAttachmentPropsWhenOff(parent::resolveProps());
 
