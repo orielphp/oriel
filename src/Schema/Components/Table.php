@@ -1245,7 +1245,7 @@ final class Table extends Component implements DefersLoading
      * exception list, and stays a query however many rows match, bounded by the cap as
      * filteredQuery() is; a table with a selectability predicate resolves through the keys, since
      * the predicate cannot ride a builder. A clone, safe to chunkById; null for a records() or a
-     * closure source, which have no query. Its columns' relationships are loaded with it, as v5 loads them for a bulk action's records.
+     * closure source, which have no query. Its columns' relationships and aggregates are loaded with it, as v5 loads them for a bulk action's records.
      *
      * @return Builder<covariant Model>|null
      */
@@ -1256,7 +1256,7 @@ final class Table extends Component implements DefersLoading
         }
 
         if ($this->selectionMode($request) !== 'all' || $this->checksIfRecordIsSelectable()) {
-            return $this->eagerLoadColumnRelationships($this->constrainToRowKeys($this->requireTabbedQuery($request), $this->selectedKeys($request)));
+            return $this->eagerLoadColumnRelationships($this->applyColumnAggregates($this->constrainToRowKeys($this->requireTabbedQuery($request), $this->selectedKeys($request))));
         }
 
         $query = $this->cappedSelectionQuery(
