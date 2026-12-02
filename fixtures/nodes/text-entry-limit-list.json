@@ -1,0 +1,31 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Tags",
+                "bulleted": true,
+                "limitList": 2,
+                "translations": {
+                    "moreListItems": "and 3 more"
+                },
+                "value": ["a", "b", "c", "d", "e"]
+            }
+        },
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Tags",
+                "bulleted": true,
+                "limitList": 2,
+                "expandableLimitedList": true,
+                "translations": {
+                    "expandList": "Show 3 more",
+                    "collapseList": "Show 3 less"
+                },
+                "value": ["a", "b", "c", "d", "e"]
+            }
+        }
+    ]
+}

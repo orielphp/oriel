@@ -119,6 +119,32 @@ final class TextEntry extends Entry
     #[\Override]
     protected function resolveProps(): array
     {
-        return parent::resolveProps() + $this->affixProps();
+        $props = parent::resolveProps() + $this->affixProps();
+        $hidden = $this->hiddenListItems($props);
+
+        if ($hidden > 0) {
+            // trans_choice with the count, as v5 prints these three, so a locale may pluralize.
+            $props['translations'] = isset($props['expandableLimitedList'])
+                ? [
+                    'expandList' => trans_choice('oriel::schemas.text_entry_expand_list', $hidden, ['count' => $hidden]),
+                    'collapseList' => trans_choice('oriel::schemas.text_entry_collapse_list', $hidden, ['count' => $hidden]),
+                ]
+                : ['moreListItems' => trans_choice('oriel::schemas.text_entry_more_list_items', $hidden, ['count' => $hidden])];
+        }
+
+        return $props;
+    }
+
+    /**
+     * How many items limitList() cuts from the list on the wire, as v5's `$stateOverListLimitCount`.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private function hiddenListItems(array $props): int
+    {
+        $limit = $props['limitList'] ?? null;
+        $value = $props['value'] ?? null;
+
+        return is_int($limit) && is_array($value) ? max(count($value) - $limit, 0) : 0;
     }
 }

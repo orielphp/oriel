@@ -1684,6 +1684,8 @@ function fixtureBuilders(): array
         'nodes/text-column-placeholder.json' => fn (): Component => Table::make('posts')->columns([TextColumn::make('title'), TextColumn::make('notes')->placeholder('No notes.')])->records([['_key' => '1', 'title' => 'Draft', 'notes' => null], ['_key' => '2', 'title' => 'Zero', 'notes' => '0']]),
         // v5's prose() on a plain text entry (ADR-0164).
         'nodes/text-entry-prose.json' => fn (): Component => Infolist::make()->record(['bio' => 'Ada Lovelace wrote the first published algorithm for a machine.'])->schema([TextEntry::make('bio')->prose()]),
+        // v5's limitList(): the cut count in "and :count more" for a list that cannot expand, and the toggle's two labels for one that can (R2-04).
+        'nodes/text-entry-limit-list.json' => fn (): Component => Infolist::make()->record(['tags' => ['a', 'b', 'c', 'd', 'e']])->schema([TextEntry::make('tags')->bulleted()->limitList(2), TextEntry::make('tags')->bulleted()->limitList(2)->expandableLimitedList()]),
         // v5's per breakpoint columns() on a CheckboxList, Grid's vocabulary (ADR-0164).
         'nodes/checkbox-list-responsive.json' => fn (): Component => CheckboxList::make('channels')->options(['email' => 'Email', 'sms' => 'SMS', 'push' => 'Push', 'post' => 'Post'])->columns(['default' => 1, 'sm' => 2, 'lg' => 4]),
         // A table in a page's widget band draws as a card beside the band's stat and chart cards.

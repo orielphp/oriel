@@ -13,4 +13,10 @@ return [
     'callout_status_info' => 'Information',
     'callout_status_success' => 'Success',
     'callout_status_warning' => 'Warning',
+    // A TextEntry's limitList(), v5's strings (infolists components.php), with the count of the
+    // items the limit cut. The first pair is the expandable list's toggle, the last is the line
+    // a list that cannot expand ends with.
+    'text_entry_expand_list' => 'Show :count more',
+    'text_entry_collapse_list' => 'Show :count less',
+    'text_entry_more_list_items' => 'and :count more',
 ];

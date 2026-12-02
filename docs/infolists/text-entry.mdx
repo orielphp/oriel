@@ -102,7 +102,7 @@ TextEntry::make('description')
 
 When the value is an array, `bulleted()` shows one bullet per item and `listWithLineBreaks()` shows one line per item. Without either, the array displays as one string.
 
-`limitList()` shows only the first items of such a list (three by default), and `expandableLimitedList()` adds a button that reveals the rest.
+`limitList()` shows only the first items of such a list (three by default), and `expandableLimitedList()` adds a button that reveals the rest. A list that cannot expand ends with a line saying how many items the limit cut, "and 3 more", and the button reads "Show 3 more" and then "Show 3 less", as in Filament. Both are translated on the server with the count and sent with the entry, under the `text_entry_expand_list`, `text_entry_collapse_list` and `text_entry_more_list_items` keys of `schemas.php`, which a locale may write as plural forms.
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
