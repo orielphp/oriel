@@ -226,6 +226,27 @@ it('loads a column\'s relationship on the selection a bulk handler reads, as v5 
     expect($table->selectedQuery(Request::create('/posts/archive?'.$selection, 'POST'))?->getEagerLoads())->toHaveKey('author');
 })->with(['explicit' => 'mode=explicit&records[]=1&records[]=2', 'all' => 'mode=all']);
 
+it('hands a bulk action\'s records the loads, the aggregates and the sort of the table, as v5 does', function (): void {
+    $table = elPosts()
+        ->columns([TextColumn::make('title')->sortable(), TextColumn::make('author.name'), TextColumn::make('comments_count')->counts('comments')])
+        ->toolbarActions([BulkAction::make('Archive')->action('/posts/archive')]);
+
+    $reads = 0;
+    DB::listen(function (QueryExecuted $query) use (&$reads): void {
+        if (str_contains($query->sql, 'el_authors')) {
+            $reads++;
+        }
+    });
+
+    $records = $table->selectedRecords(Request::create('/posts/archive?mode=explicit&records[]=1&records[]=2&records[]=3&sort=-title', 'POST'));
+    $names = $records->map(fn (Model $post): mixed => $post->author?->name)->all();
+
+    expect($records->map(fn (Model $post): mixed => $post->getAttribute('title'))->all())->toBe(['Post 3', 'Post 2', 'Post 1'])
+        ->and($records->map(fn (Model $post): mixed => $post->getAttribute('comments_count'))->all())->toBe([1, 1, 1])
+        ->and($names)->toHaveCount(3)
+        ->and($reads)->toBe(1);
+});
+
 it('loads a column\'s relationship on a relation scoped query, as a relation manager\'s table is', function (): void {
     [$rows, $reads] = elDraw(Table::make('posts')->query(ElAuthor::query()->findOrFail(1)->posts()->getQuery())->columns([TextColumn::make('author.company.name')]), 'el_companies');
 

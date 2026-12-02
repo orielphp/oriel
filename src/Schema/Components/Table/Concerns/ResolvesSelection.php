@@ -66,8 +66,8 @@ trait ResolvesSelection
 
     /**
      * The selection as v5's `$records`: the models of selectedKeys() through the table's own query,
-     * or, for a table with no query (records() or a data source), the selected rows themselves, as
-     * v5's `getSelectedTableRecords()` answers (`tables/src/Concerns/HasBulkActions.php:241-253`).
+     * with the loads, aggregates and sort its rows carry, or, for a table with no query (records()
+     * or a data source), the selected rows themselves, as v5's `getSelectedTableRecords()` answers (`tables/src/Concerns/HasBulkActions.php:241-253`).
      *
      * @return Collection<int, array<string, mixed>|Model>|EloquentCollection<array-key, Model>
      */
@@ -90,7 +90,15 @@ trait ResolvesSelection
             return new Collection($selected);
         }
 
-        return $keys === [] ? $query->getModel()->newCollection() : $this->constrainToRowKeys($query->clone(), $keys)->get();
+        if ($keys === []) {
+            return $query->getModel()->newCollection();
+        }
+
+        // As selectedQuery() and v5's getSelectedTableRecordsQuery(): the columns' loads and aggregates, then the table's sort.
+        return $this->applyOrder(
+            $this->eagerLoadColumnRelationships($this->applyColumnAggregates($this->constrainToRowKeys($query->clone(), $keys))),
+            $this->resolveOrder($this->tableState($request)),
+        )->get();
     }
 
     /**
