@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -290,4 +291,34 @@ it('runs the closure of the field a call names when two fields carry an action o
         ->and($pass(['action' => 'clear'])['reactiveWrites'])->toBe(['first'])
         // A field that carries no such action runs nothing.
         ->and($pass(['action' => 'clear', 'field' => 'third']))->not->toHaveKey('reactiveWrites');
+});
+
+class FsaGroupedTwinPage extends Page
+{
+    protected function content(): array
+    {
+        $clear = fn (): Action => Action::make('Clear')->action(fn (Set $set, TextInput $component) => $set((string) $component->stateName(), null));
+
+        return [
+            Form::make('/fsa/grouped')->key('twins')->schema([
+                TextInput::make('first')->hintActions([ActionGroup::make([$clear()])]),
+                TextInput::make('second')->suffixActions([ActionGroup::make([ActionGroup::make([$clear()])->label('More')])]),
+            ]),
+        ];
+    }
+}
+
+// v5 hands a group's members the component the group sits on (schemas Components/Concerns/HasActions.php prepareActionGroup()).
+it('runs the closure of the field a call names when the action sits in a group in the field\'s slot', function (): void {
+    Page::route('fsa-grouped', FsaGroupedTwinPage::class);
+
+    $pass = fn (array $call): array => $this->post('/fsa-grouped/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'twins', 'state' => ['first' => 'a', 'second' => 'b'], 'updated' => null, Page::REACTIVE_CALL_KEY => $call]], [
+        ...FSA_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
+    ])->assertOk()->json('props.'.Page::FORM_SCOPE_PROP.'.props');
+
+    expect($pass(['action' => 'clear', 'field' => 'second'])['reactiveWrites'])->toBe(['second'])
+        ->and($pass(['action' => 'clear', 'field' => 'first'])['reactiveWrites'])->toBe(['first'])
+        ->and($pass(['action' => 'clear'])['reactiveWrites'])->toBe(['first']);
 });

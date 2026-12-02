@@ -1193,7 +1193,8 @@ final class Form extends Component
                     $owners[$component] = $owner;
                 }
 
-                $walk($component->componentChildren());
+                // A group's members are its field's own actions, as v5's prepareActionGroup() hands them the component.
+                $walk($component->componentChildren(), $component instanceof ActionGroup ? $owner : null);
                 $walk($component->drawnSlotComponents(), $component instanceof Field ? $component : null);
             }
         };
