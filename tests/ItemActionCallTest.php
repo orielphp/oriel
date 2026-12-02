@@ -106,6 +106,12 @@ class IacPage extends Page
                     ->extraItemActions([Action::make('Send')->key('send')->action(iacLogger('others-send'))]),
                 Repeater::make('gone')->hidden()->schema([TextInput::make('email')])
                     ->extraItemActions([Action::make('Gone')->key('gone')->action(iacLogger('gone'))]),
+                Repeater::make('frozen')->disabled()->schema([TextInput::make('email')])
+                    ->extraItemActions([Action::make('Freeze')->key('freeze')->action(iacLogger('freeze'))]),
+                Section::make('Sealed')->disabled()->schema([
+                    Builder::make('sealed')->blocks([Block::make('note')->schema([TextInput::make('text')])])
+                        ->extraItemActions([Action::make('Seal')->key('seal')->action(iacLogger('seal'))]),
+                ]),
                 Builder::make('blocks')->blocks([Block::make('note')->schema([TextInput::make('text')->required()])])
                     ->extraItemActions([Action::make('Pin')->key('pin')->action(iacLogger('pin'))]),
             ]),
@@ -254,12 +260,14 @@ it('answers 404 with no posted state at all, and for an item key on the page\'s 
     expect(IacLog::$log)->toBe([]);
 });
 
-it('answers 404 for a hidden repeater, one hidden by the posted state, a hidden action, one hidden for its item and a disabled one', function (string $key, array $call, array $state): void {
+it('answers 404 for a hidden repeater, one hidden by the posted state, a disabled repeater, a builder disabled by its section, a hidden action, one hidden for its item and a disabled one', function (string $key, array $call, array $state): void {
     iacCall($key, iacState($state), $call)->assertNotFound();
 
     expect(IacLog::$log)->toBe([]);
 })->with([
     'hidden repeater' => ['gone', ['field' => 'gone', 'item' => 0], ['gone' => [['email' => 'x@example.com']]]],
+    'disabled repeater' => ['freeze', ['field' => 'frozen', 'item' => 0], ['frozen' => [['email' => 'x@example.com']]]],
+    'builder disabled by its section' => ['seal', ['field' => 'sealed', 'item' => 0], ['sealed' => [['type' => 'note', 'data' => ['text' => 'x']]]]],
     'repeater hidden by $get' => ['send', ['field' => 'others', 'item' => 0], ['title' => 'hide']],
     'hidden action' => ['ghost', ['field' => 'members', 'item' => 0], []],
     'hidden for its item' => ['odd', ['field' => 'members', 'item' => 1], []],
