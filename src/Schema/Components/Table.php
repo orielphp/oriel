@@ -1852,19 +1852,7 @@ final class Table extends Component implements DefersLoading
                 $hasPages = $paginator->hasPages();
                 $hasMorePages = $paginator->hasMorePages();
 
-                // The selected option travels, so `'all'` survives the round trip.
-                $pagination = [
-                    'page' => $currentPage,
-                    'perPage' => $pageOption,
-                    'total' => $paginator->total(),
-                    'lastPage' => $paginator->lastPage(),
-                    'pageOptions' => $this->resolvedPaginationPageOptions(),
-                ];
-
-                // Pager chrome, so it rides the pagination block.
-                if ($this->hasExtremePaginationLinks()) {
-                    $pagination['extremeLinks'] = true;
-                }
+                $pagination = $this->countedPagination($paginator, $pageOption);
             }
         } else {
             $items = array_values($query->get()->all());
@@ -2241,7 +2229,25 @@ final class Table extends Component implements DefersLoading
             ], static fn (mixed $value): bool => $value !== null);
         }
 
-        $pagination = ['page' => $result->currentPage(), 'perPage' => $pageOption, 'total' => $result->total(), 'lastPage' => $result->lastPage(), 'pageOptions' => $this->resolvedPaginationPageOptions()];
+        return $this->countedPagination($result, $pageOption);
+    }
+
+    /**
+     * The counted block of a page of a query or of a data source. The selected option travels, so
+     * `'all'` survives the round trip, and the extreme links are pager chrome riding the block.
+     *
+     * @param  LengthAwarePaginator<covariant array-key, covariant mixed>  $paginator
+     * @return array<string, mixed>
+     */
+    private function countedPagination(LengthAwarePaginator $paginator, int|string $pageOption): array
+    {
+        $pagination = [
+            'page' => $paginator->currentPage(),
+            'perPage' => $pageOption,
+            'total' => $paginator->total(),
+            'lastPage' => $paginator->lastPage(),
+            'pageOptions' => $this->resolvedPaginationPageOptions(),
+        ];
 
         if ($this->hasExtremePaginationLinks()) {
             $pagination['extremeLinks'] = true;

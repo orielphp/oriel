@@ -330,25 +330,7 @@ trait HasSummaries
                 static fn (array $record): bool => $group->resolveKey($record) === $descriptor['key'],
             )));
 
-            $values = [];
-
-            foreach ($this->summarizedColumns() as [$column, $summarizers]) {
-                $cells = [];
-
-                foreach ($summarizers as $summarizer) {
-                    $formatted = $summarizer->format($summarizer->summarizeRecords($members, $column->key));
-
-                    if ($formatted !== null) {
-                        $cells[] = ['label' => $summarizer->getLabel(), 'value' => $formatted];
-                    }
-                }
-
-                $cell = $this->summaryCell($cells);
-
-                if ($cell !== null) {
-                    $values[$column->key] = $cell;
-                }
-            }
+            $values = $this->summaryValuesOver($members);
 
             if ($values !== []) {
                 $descriptors[$index]['summary'] = $this->groupSummaryRow($descriptor, $values);
@@ -449,14 +431,30 @@ trait HasSummaries
             return [];
         }
 
-        $collection = new Collection($records);
+        $values = $this->summaryValuesOver(new Collection($records));
+
+        return $values === [] ? [] : [[
+            'heading' => $this->chrome('tables.summary_total'),
+            'values' => $values,
+        ]];
+    }
+
+    /**
+     * The summary cells of the rows in hand, as the two records() paths read them: every
+     * summarizer over the same collection, a cell only where it has something to say.
+     *
+     * @param  Collection<int, array<string, mixed>>  $records
+     * @return array<string, mixed>
+     */
+    private function summaryValuesOver(Collection $records): array
+    {
         $values = [];
 
         foreach ($this->summarizedColumns() as [$column, $summarizers]) {
             $cells = [];
 
             foreach ($summarizers as $summarizer) {
-                $formatted = $summarizer->format($summarizer->summarizeRecords($collection, $column->key));
+                $formatted = $summarizer->format($summarizer->summarizeRecords($records, $column->key));
 
                 if ($formatted !== null) {
                     $cells[] = ['label' => $summarizer->getLabel(), 'value' => $formatted];
@@ -470,10 +468,7 @@ trait HasSummaries
             }
         }
 
-        return $values === [] ? [] : [[
-            'heading' => $this->chrome('tables.summary_total'),
-            'values' => $values,
-        ]];
+        return $values;
     }
 
     /**
