@@ -60,8 +60,8 @@ final class Infolist extends Component
 
         foreach ($this->subtreeComponents() as $component) {
             if ($component instanceof Field) {
-                $props = $component->toNode()['props'] ?? [];
-                $name = is_array($props) && is_string($props['name'] ?? null) ? $props['name'] : 'unknown';
+                $name = $component->propValue('name');
+                $name = is_string($name) ? $name : 'unknown';
 
                 throw new InvalidArgumentException(sprintf(
                     'The field "%s" cannot sit inside an Infolist: an infolist owns no submission, so the input would have nowhere to send its value. Use an Entry to display it, or put the field in a Form.',

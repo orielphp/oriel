@@ -110,3 +110,8 @@ it('reads copyability as a resolved value, so copyable(false) keeps the anchor',
     expect(ColorColumn::make('hex')->copyable(false)->isRecordLinkEligible())->toBeTrue()
         ->and(ColorColumn::make('hex')->copyable(false)->url('/palette/{key}')->hasCellUrl())->toBeTrue();
 });
+
+it('falls back to the colour value when alt() is an empty string, static or from a closure', function () {
+    expect(colourCell(ColorColumn::make('hex')->alt(''))['label'])->toBe('#0f172a')
+        ->and(colourCell(ColorColumn::make('hex')->alt(fn (): string => ''))['label'])->toBe('#0f172a');
+});

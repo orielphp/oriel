@@ -606,9 +606,7 @@ class Action extends Component
 
         if ($response->denied()) {
             $this->successfulSelectedRecordsCount--;
-        }
 
-        if ($response->denied()) {
             $message = $response->message();
 
             if (filled($message)) {
@@ -2351,10 +2349,6 @@ class Action extends Component
         $this->assertWizardOwnsItsFooter();
 
         $chrome = [...$chrome, ...$this->modalFlags()];
-
-        if ($this->cancelParentActions) {
-            $chrome['cancelParentActions'] = true;
-        }
 
         $chrome = [...$chrome, ...$this->parentActionFlags()];
 

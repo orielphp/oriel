@@ -71,6 +71,10 @@ trait HasParentActions
     {
         $flags = [];
 
+        if ($this->cancelParentActions) {
+            $flags['cancelParentActions'] = true;
+        }
+
         if ($this->cancelParentActionsOnClose) {
             $flags['cancelParentActionsOnClose'] = true;
         }

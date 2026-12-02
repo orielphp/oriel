@@ -180,6 +180,19 @@ final class Stat extends Component
     #[\Override]
     protected function resolveProps(): array
     {
+        $configured = [$this->badge, $this->color, $this->icon, $this->iconColor, $this->url];
+
+        try {
+            return $this->resolveStatProps();
+        } finally {
+            // The shared concerns read these properties, so they hold the resolved answers only while this pass runs.
+            [$this->badge, $this->color, $this->icon, $this->iconColor, $this->url] = $configured;
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function resolveStatProps(): array
+    {
         $this->badge = (bool) $this->evaluate($this->badge);
         $this->color = $this->stringOrNull($this->evaluate($this->color));
         $this->icon = $this->stringOrNull($this->evaluate($this->icon));

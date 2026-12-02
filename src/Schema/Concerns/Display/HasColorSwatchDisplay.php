@@ -59,12 +59,9 @@ trait HasColorSwatchDisplay
 
         // Always present and never empty, since an unnamed swatch is the defect this trait avoids.
         // A static alt names every row alike, a Closure names each from its record, and either
-        // resolving to nothing falls back to the colour value.
-        $label = match (true) {
-            $this->alt instanceof Closure => $this->stringOrNull($this->evaluateForRecord($this->alt, $value, $record)) ?? $colour,
-            is_string($this->alt) => $this->alt,
-            default => $colour,
-        };
+        // resolving to nothing or an empty string falls back to the colour value.
+        $label = $this->stringOrNull($this->alt instanceof Closure ? $this->evaluateForRecord($this->alt, $value, $record) : $this->alt);
+        $label = $label === null || $label === '' ? $colour : $label;
 
         return ['value' => $colour, 'label' => $label] + $this->cellDecoration($value, $record);
     }

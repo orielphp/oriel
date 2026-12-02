@@ -283,3 +283,16 @@ it('keeps a table widget\'s column span and start inside a grid, as every other 
     expect($span((clone $table)->columnSpanFull()->columnStart(1)))->toMatchArray(['columnSpan' => ['default' => 'full'], 'columnStart' => 1])
         ->and($span($table))->not->toHaveKeys(['columnSpan', 'columnStart']);
 });
+
+it('serializes a stat again with the answers its closures give now, not the first ones', function () {
+    $round = 0;
+    $stat = Stat::make('Open projects', 42)->color(function () use (&$round): string {
+        return ['success', 'danger'][$round];
+    });
+
+    $first = $stat->toNode()['props']['color'];
+    $round = 1;
+
+    expect($first)->toBe('success')
+        ->and($stat->toNode()['props']['color'])->toBe('danger');
+});
