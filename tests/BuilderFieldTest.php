@@ -16,6 +16,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Testing\SchemaAssertions;
 
 /**
  * A stored block is `{type, data}` (v5's shape), so a block's fields sit one segment deeper, at
@@ -40,25 +41,6 @@ function blockNodes(Builder $field): array
 function templateNodes(Builder $field): array
 {
     return $field->toNode()['slots']['template'] ?? [];
-}
-
-function fieldNamesInNode(array $node, array &$into = []): array
-{
-    if (isset($node['props']['name'])) {
-        $into[] = $node['props']['name'];
-    }
-
-    foreach ($node['children'] ?? [] as $child) {
-        fieldNamesInNode($child, $into);
-    }
-
-    foreach ($node['slots'] ?? [] as $region) {
-        foreach ($region as $child) {
-            fieldNamesInNode($child, $into);
-        }
-    }
-
-    return $into;
 }
 
 describe('wire shape and minimisation (B1)', function (): void {
@@ -185,7 +167,7 @@ describe('item naming at the deeper segment (B1)', function (): void {
             ],
         ]);
 
-        expect(fieldNamesInNode($field->toNode()))->toBe([
+        expect(SchemaAssertions::schemaComponentNames($field->toNode()))->toBe([
             'content',
             'content.0.data.text',
             'content.1.data.body',

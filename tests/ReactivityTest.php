@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\StatePath;
+use Oriel\Oriel\Testing\SchemaAssertions;
 
 /**
  * Field conditionality and reactive state.
@@ -34,31 +35,6 @@ use Oriel\Oriel\Schema\Support\StatePath;
 function reactiveNode(Form $form, array $state = [], ?string $updated = null): array
 {
     return $form->reactive('/re-evaluate')->state(FormState::make($state, $updated))->toNode();
-}
-
-/**
- * @param  array<string, mixed>  $node
- * @return list<string>
- */
-function fieldNames(array $node): array
-{
-    $names = [];
-
-    if (isset($node['props']['name']) && is_string($node['props']['name'])) {
-        $names[] = $node['props']['name'];
-    }
-
-    foreach ($node['children'] ?? [] as $child) {
-        $names = [...$names, ...fieldNames($child)];
-    }
-
-    foreach ($node['slots'] ?? [] as $slot) {
-        foreach ($slot as $child) {
-            $names = [...$names, ...fieldNames($child)];
-        }
-    }
-
-    return $names;
 }
 
 /**
@@ -96,17 +72,17 @@ function conditionalForm(): Form
 // $get, and the pair of controls that makes the omission meaningful.
 
 it('reveals the field the state selects and omits the other one', function () {
-    expect(fieldNames(reactiveNode(conditionalForm(), ['type' => 'company'])))
+    expect(SchemaAssertions::schemaComponentNames(reactiveNode(conditionalForm(), ['type' => 'company'])))
         ->toBe(['type', 'company_name']);
 });
 
 it('reveals the opposite field for the opposite state', function () {
-    expect(fieldNames(reactiveNode(conditionalForm(), ['type' => 'individual'])))
+    expect(SchemaAssertions::schemaComponentNames(reactiveNode(conditionalForm(), ['type' => 'individual'])))
         ->toBe(['type', 'national_id']);
 });
 
 it('omits both when the state selects neither', function () {
-    expect(fieldNames(reactiveNode(conditionalForm(), ['type' => null])))->toBe(['type']);
+    expect(SchemaAssertions::schemaComponentNames(reactiveNode(conditionalForm(), ['type' => null])))->toBe(['type']);
 });
 
 it('seeds the state from literal defaults so the first render is already correct', function () {
@@ -117,7 +93,7 @@ it('seeds the state from literal defaults so the first render is already correct
         TextInput::make('company_name')->visible(fn (Get $get): bool => $get('type') === 'company'),
     ])->reactive('/re-evaluate');
 
-    expect(fieldNames($form->toNode()))->toBe(['type', 'company_name']);
+    expect(SchemaAssertions::schemaComponentNames($form->toNode()))->toBe(['type', 'company_name']);
 });
 
 it('reads a value fill() wrote, so an edit screen opens on the right branch', function () {
@@ -129,7 +105,7 @@ it('reads a value fill() wrote, so an edit screen opens on the right branch', fu
         ->fill(['type' => 'company'])
         ->reactive('/re-evaluate');
 
-    expect(fieldNames($form->toNode()))->toBe(['type', 'company_name']);
+    expect(SchemaAssertions::schemaComponentNames($form->toNode()))->toBe(['type', 'company_name']);
 });
 
 it('lets a condition read a field another condition has hidden, as v5 does', function () {
@@ -141,7 +117,7 @@ it('lets a condition read a field another condition has hidden, as v5 does', fun
         TextInput::make('vat_note')->visible(fn (Get $get): bool => $get('vat') !== null),
     ]);
 
-    expect(fieldNames(reactiveNode($form, ['type' => 'individual', 'vat' => 'GB1'])))
+    expect(SchemaAssertions::schemaComponentNames(reactiveNode($form, ['type' => 'individual', 'vat' => 'GB1'])))
         ->toBe(['type', 'vat_note']);
 });
 
@@ -269,7 +245,7 @@ it('lets $set drive another field visibility in the same pass', function () {
         TextInput::make('revealed')->visible(fn (Get $get): bool => $get('flag') === 'on'),
     ]);
 
-    expect(fieldNames(reactiveNode($form, ['trigger' => 'x', 'flag' => ''], 'trigger')))
+    expect(SchemaAssertions::schemaComponentNames(reactiveNode($form, ['trigger' => 'x', 'flag' => ''], 'trigger')))
         ->toContain('revealed');
 });
 
@@ -337,7 +313,7 @@ it('resolves a condition inside a repeater item against that item own row', func
         ])
         ->fill(['items' => [['kind' => 'hours'], ['kind' => 'fixed']]]);
 
-    $names = fieldNames(reactiveNode($form, [
+    $names = SchemaAssertions::schemaComponentNames(reactiveNode($form, [
         'items.0.kind' => 'hours',
         'items.1.kind' => 'fixed',
     ]));
@@ -358,9 +334,9 @@ it('reads an absolute path from inside an item when asked', function () {
         ])
         ->fill(['items' => [['note' => 'x']]]);
 
-    expect(fieldNames(reactiveNode($form, ['mode' => 'all', 'items.0.note' => 'x'])))
+    expect(SchemaAssertions::schemaComponentNames(reactiveNode($form, ['mode' => 'all', 'items.0.note' => 'x'])))
         ->toContain('items.0.note')
-        ->and(fieldNames(reactiveNode($form, ['mode' => 'none', 'items.0.note' => 'x'])))
+        ->and(SchemaAssertions::schemaComponentNames(reactiveNode($form, ['mode' => 'none', 'items.0.note' => 'x'])))
         ->not->toContain('items.0.note');
 });
 
@@ -375,9 +351,9 @@ it('reads a value outside the row with v5\'s leading slash and parent segments',
         ])
         ->fill(['items' => [['note' => 'x']]]);
 
-    expect(fieldNames(reactiveNode($form, ['mode' => 'all', 'items.0.note' => 'x'])))
+    expect(SchemaAssertions::schemaComponentNames(reactiveNode($form, ['mode' => 'all', 'items.0.note' => 'x'])))
         ->toContain('items.0.note')
-        ->and(fieldNames(reactiveNode($form, ['mode' => 'none', 'items.0.note' => 'x'])))
+        ->and(SchemaAssertions::schemaComponentNames(reactiveNode($form, ['mode' => 'none', 'items.0.note' => 'x'])))
         ->not->toContain('items.0.note');
 })->with(['/mode', '../../mode']);
 
@@ -406,7 +382,7 @@ it('hides a conditional field in the blank template, since a new row has chosen 
     // conditional field is absent from the blank row a reader adds. That is the
     // right answer rather than an accident of the wildcard: a new row has chosen
     // nothing yet, and the next re-evaluation reveals the field once it has.
-    expect(fieldNames(reactiveNode($form)))->not->toContain('items.*.rate');
+    expect(SchemaAssertions::schemaComponentNames(reactiveNode($form)))->not->toContain('items.*.rate');
 });
 
 it('routes a $set cascade on an item path to the template field that declares it', function () {
@@ -489,7 +465,7 @@ it('accepts a closure live condition', function () {
 });
 
 it('shows and hides by operation', function () {
-    $build = fn (Operation $operation): array => fieldNames(
+    $build = fn (Operation $operation): array => SchemaAssertions::schemaComponentNames(
         Form::make('/store')->operation($operation)->schema([
             TextInput::make('password')->visibleOn(Operation::Create),
             TextInput::make('slug')->hiddenOn(Operation::Create),
@@ -501,7 +477,7 @@ it('shows and hides by operation', function () {
 });
 
 it('accepts a string, an enum, and a mixed list', function () {
-    $names = fieldNames(
+    $names = SchemaAssertions::schemaComponentNames(
         Form::make('/store')->operation('view')->schema([
             TextInput::make('a')->visibleOn('view'),
             TextInput::make('b')->visibleOn([Operation::Edit, 'view']),
@@ -588,7 +564,7 @@ it('resolves a prefilled row condition on the FIRST render, with no state posted
         ])
         ->fill(['items' => [['kind' => 'hours'], ['kind' => 'fixed']]]);
 
-    $names = fieldNames($form->toNode());
+    $names = SchemaAssertions::schemaComponentNames($form->toNode());
 
     expect($names)->toContain('items.0.rate')
         ->and($names)->not->toContain('items.1.rate');
@@ -609,7 +585,7 @@ it('keeps a top-level seed a repeater child of the same name used to overwrite',
         ])
         ->fill(['kind' => 'hours', 'items' => [['kind' => 'a']]]);
 
-    expect(fieldNames($form->toNode()))->toContain('rate');
+    expect(SchemaAssertions::schemaComponentNames($form->toNode()))->toContain('rate');
 });
 
 it('leaves the top-level condition false when the top-level value really is other', function () {
@@ -626,7 +602,7 @@ it('leaves the top-level condition false when the top-level value really is othe
         ])
         ->fill(['kind' => 'fixed', 'items' => [['kind' => 'a']]]);
 
-    expect(fieldNames($form->toNode()))->not->toContain('rate');
+    expect(SchemaAssertions::schemaComponentNames($form->toNode()))->not->toContain('rate');
 });
 
 it('seeds a simple repeater row at its bare path', function () {
@@ -638,7 +614,7 @@ it('seeds a simple repeater row at its bare path', function () {
         ])
         ->fill(['tags' => ['urgent', 'later']]);
 
-    expect(fieldNames($form->toNode()))->toContain('note');
+    expect(SchemaAssertions::schemaComponentNames($form->toNode()))->toContain('note');
 
     $other = Form::make('/store')
         ->reactive('/re-evaluate')
@@ -648,7 +624,7 @@ it('seeds a simple repeater row at its bare path', function () {
         ])
         ->fill(['tags' => ['later']]);
 
-    expect(fieldNames($other->toNode()))->not->toContain('note');
+    expect(SchemaAssertions::schemaComponentNames($other->toNode()))->not->toContain('note');
 });
 
 it('resolves a prefilled block condition on the FIRST render, one segment deeper', function () {
@@ -666,7 +642,7 @@ it('resolves a prefilled block condition on the FIRST render, one segment deeper
         ])
         ->fill(['content' => [['type' => 'hero', 'data' => ['tone' => 'loud']]]]);
 
-    expect(fieldNames($form->toNode()))->toContain('content.0.data.sub');
+    expect(SchemaAssertions::schemaComponentNames($form->toNode()))->toContain('content.0.data.sub');
 
     $soft = Form::make('/store')
         ->reactive('/re-evaluate')
@@ -680,7 +656,7 @@ it('resolves a prefilled block condition on the FIRST render, one segment deeper
         ])
         ->fill(['content' => [['type' => 'hero', 'data' => ['tone' => 'soft']]]]);
 
-    expect(fieldNames($soft->toNode()))->not->toContain('content.0.data.sub');
+    expect(SchemaAssertions::schemaComponentNames($soft->toNode()))->not->toContain('content.0.data.sub');
 });
 
 it('hands a condition the whole value of an array-valued field in a row, not a fragment', function () {
@@ -696,7 +672,7 @@ it('hands a condition the whole value of an array-valued field in a row, not a f
         ])
         ->fill(['items' => [['tags' => ['red', 'blue']], ['tags' => ['red']]]]);
 
-    $names = fieldNames($form->toNode());
+    $names = SchemaAssertions::schemaComponentNames($form->toNode());
 
     expect($names)->toContain('items.0.why')
         ->and($names)->not->toContain('items.1.why');

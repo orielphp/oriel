@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
+use Oriel\Oriel\Testing\SchemaAssertions;
 
 /**
  * A field whose children are variable in number and whose item schema is a template the client can
@@ -42,26 +43,6 @@ function itemNodes(Repeater $field): array
 function templateNode(Repeater $field): ?array
 {
     return $field->toNode()['slots']['template'][0] ?? null;
-}
-
-/** Every field name in a node subtree, in document order. */
-function fieldNamesIn(array $node, array &$into = []): array
-{
-    if (isset($node['props']['name'])) {
-        $into[] = $node['props']['name'];
-    }
-
-    foreach ($node['children'] ?? [] as $child) {
-        fieldNamesIn($child, $into);
-    }
-
-    foreach ($node['slots'] ?? [] as $region) {
-        foreach ($region as $child) {
-            fieldNamesIn($child, $into);
-        }
-    }
-
-    return $into;
 }
 
 describe('the node shape (N1)', function (): void {
@@ -123,7 +104,7 @@ describe('item naming (N2)', function (): void {
     it('names an expanded item field by its index', function (): void {
         $field = itemsField()->defaultItems(2);
 
-        expect(fieldNamesIn($field->toNode()))
+        expect(SchemaAssertions::schemaComponentNames($field->toNode()))
             ->toBe(['items', 'items.0.title', 'items.1.title', 'items.*.title']);
     });
 
@@ -139,7 +120,7 @@ describe('item naming (N2)', function (): void {
             ->schema([Grid::make()->schema([TextInput::make('a'), TextInput::make('b')])])
             ->defaultItems(1);
 
-        expect(fieldNamesIn($field->toNode()))
+        expect(SchemaAssertions::schemaComponentNames($field->toNode()))
             ->toBe(['rows', 'rows.0.a', 'rows.0.b', 'rows.*.a', 'rows.*.b']);
     });
 
@@ -584,7 +565,7 @@ describe('simple mode (ADR-0064 D1)', function (): void {
 
         Form::make('/p')->schema([$field])->fill(['attendees' => ['a@x.test', 'b@x.test']]);
 
-        expect(fieldNamesIn($field->toNode()))->toBe(['attendees', 'attendees.0', 'attendees.1', 'attendees.*']);
+        expect(SchemaAssertions::schemaComponentNames($field->toNode()))->toBe(['attendees', 'attendees.0', 'attendees.1', 'attendees.*']);
     });
 
     it('marks the node simple and hands each row its bare value', function (): void {
@@ -805,7 +786,7 @@ describe('table mode (ADR-0064 D2)', function (): void {
         // One column for one non-hidden field is accepted, and the Hidden node still rides the
         // item; v5 drops a trailing Hidden from the DOM entirely once the columns run out.
         expect($node['props']['tableColumns'])->toHaveCount(1)
-            ->and(fieldNamesIn($node))->toContain('lines.0.kind');
+            ->and(SchemaAssertions::schemaComponentNames($node))->toContain('lines.0.kind');
     });
 
     it('refuses table() with no columns', function (): void {
