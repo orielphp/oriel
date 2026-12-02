@@ -89,3 +89,19 @@ it('sends the controls on the same table fed by a records() closure, which reads
     expect($props)->toHaveKeys(['search', 'filters'])
         ->and(array_column($props['columns'], 'individuallySearchable'))->toBe([true]);
 });
+
+it('sends no strings for the controls a records() array table does not draw', function (): void {
+    $translations = raicTable()['translations'];
+
+    expect(array_keys($translations))->not->toContain('search', 'filteredEmptyHeading', 'filteredEmptyDescription', 'filteredEmptyReset', 'filters', 'filterAny', 'filtersApply', 'clearFilters', 'removeFilter');
+});
+
+it('sends the strings on the same table fed by a records() closure, the positive control', function (): void {
+    $translations = Table::make('crew')
+        ->columns([TextColumn::make('name')->searchable()])
+        ->filters([SelectFilter::make('status')->options(['active' => 'Active'])])
+        ->records(static fn (): array => [['_key' => 'a', 'name' => 'Apollo']])
+        ->toNode()['props']['translations'];
+
+    expect($translations)->toHaveKeys(['search', 'filteredEmptyHeading', 'filters']);
+});

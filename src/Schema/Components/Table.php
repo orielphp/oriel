@@ -729,7 +729,10 @@ final class Table extends Component implements DefersLoading
             $translations['tabsLabel'] = $this->chrome('tables.tabs_label');
         }
 
-        if ($this->hasSearchableColumn()) {
+        // The search, filter and filtered empty strings belong to controls a records() array does not draw.
+        $requestAware = $this->records === null;
+
+        if ($requestAware && $this->hasSearchableColumn()) {
             // An author's placeholder replaces the localized string; one string serves the
             // placeholder and the accessible name.
             $translations['search'] = $this->resolvedSearchPlaceholder() ?? $this->chrome('tables.search');
@@ -754,7 +757,7 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        if ($this->filters !== []) {
+        if ($requestAware && $this->filters !== []) {
             $translations['filters'] = $this->chrome('tables.filters');
             $translations['filterAny'] = $this->chrome('tables.filter_any');
             $translations['filtersReset'] = $this->chrome('tables.filters_reset');
@@ -778,7 +781,7 @@ final class Table extends Component implements DefersLoading
             $translations = [...$translations, ...$this->filterChromeOverrides()['labels']];
         }
 
-        if ($this->hasSearchableColumn() || $this->filters !== []) {
+        if ($requestAware && ($this->hasSearchableColumn() || $this->filters !== [])) {
             $translations['filteredEmptyHeading'] = $this->chrome('tables.filtered_empty_heading');
             $translations['filteredEmptyDescription'] = $this->chrome('tables.filtered_empty_description');
             $translations['filteredEmptyReset'] = $this->chrome('tables.filtered_empty_reset');

@@ -73,16 +73,12 @@
             }
         ],
         "translations": {
-            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
-            "filteredEmptyHeading": "No records match",
-            "filteredEmptyReset": "Reset",
             "paginationMore": "More pages",
             "paginationNext": "Next page",
             "paginationPrevious": "Previous page",
             "paginationSummary": "Showing :first to :last of :total results",
             "perPage": "Rows per page",
             "perPageAll": "All",
-            "search": "Search",
             "summary": "Summary"
         }
     },

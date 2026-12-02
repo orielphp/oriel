@@ -20,7 +20,7 @@ it('resolves the table chrome strings through the app locale at serialization', 
     $translations = Table::make('members')
         ->columns([TextColumn::make('name')->searchable()])
         ->filters([SelectFilter::make('role')->options(['admin' => 'Admin'])])
-        ->records([])
+        ->records(static fn (): array => [])
         ->toNode()['props']['translations'];
 
     expect($translations['perPage'])->toBe('Zeilen pro Seite')

@@ -616,13 +616,13 @@ describe('filter-side searchable (ADR-0031 D7)', function () {
     it('gates the filter combobox chrome in the table translations bag', function () {
         $searchable = Table::make('a')
             ->columns([TextColumn::make('name')])
-            ->records([['_key' => '1', 'name' => 'Ada']])
+            ->records(static fn (): array => [['_key' => '1', 'name' => 'Ada']])
             ->filters([SelectFilter::make('role')->options(['a' => 'A'])->searchable()])
             ->toNode()['props']['translations'];
 
         $plain = Table::make('b')
             ->columns([TextColumn::make('name')])
-            ->records([['_key' => '1', 'name' => 'Ada']])
+            ->records(static fn (): array => [['_key' => '1', 'name' => 'Ada']])
             ->filters([SelectFilter::make('role')->options(['a' => 'A'])])
             ->toNode()['props']['translations'];
 
