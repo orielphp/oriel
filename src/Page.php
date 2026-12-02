@@ -395,11 +395,6 @@ abstract class Page implements HasMiddleware
     }
 
     /**
-     * v5's (`InteractsWithActions.php:958`): where an action this page calls sends the reader after
-     * it succeeds, when it names no `successRedirectUrl()`. Null stays on the page; a record page
-     * sends a delete of its record to the list.
-     */
-    /**
      * v5's (`InteractsWithActions.php:935-938`): what an action outside any table is titled by when
      * its record has no title of its own. Nothing on a plain page; a record page answers its record's.
      */
@@ -419,6 +414,11 @@ abstract class Page implements HasMiddleware
         return null;
     }
 
+    /**
+     * v5's (`InteractsWithActions.php:958`): where an action this page calls sends the reader after
+     * it succeeds, when it names no `successRedirectUrl()`. Null stays on the page; a record page
+     * sends a delete of its record to the list.
+     */
     public function getDefaultActionSuccessRedirectUrl(Action $action): ?string
     {
         return null;

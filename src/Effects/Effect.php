@@ -168,8 +168,9 @@ final class Effect
     /**
      * Refused where it is written rather than on the client, where the stack trace is gone.
      * Stricter than Livewire on purpose.
+     *
+     * @internal
      */
-    /** @internal */
     public static function assertValidEventName(string $name): void
     {
         if (preg_match(self::EVENT_NAME_PATTERN, $name) !== 1) {

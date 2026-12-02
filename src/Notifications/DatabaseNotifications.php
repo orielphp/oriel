@@ -45,7 +45,7 @@ final class DatabaseNotifications
     }
 
     /**
-     * The panel's three writes under `$prefix`, named `oriel.notifications.*`. Register them inside
+     * The panel's writes (mark all, clear, close, mark as read or unread, and an action's post) under `$prefix`, named `oriel.notifications.*`. Register them inside
      * the application's authenticated web group, as the reader is the signed in user.
      */
     public static function routes(string $prefix = 'oriel/notifications'): void

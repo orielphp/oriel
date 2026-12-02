@@ -12,9 +12,8 @@ return [
     // all while the region is in flight.
     'loading' => 'Loading…',
 
-    // The failure state, which only a load-triggered region can reach: a visible-triggered one
-    // rides Inertia::optional(), which is not Rescuable, so its failure is Inertia's own page-level
-    // dialog.
+    // The failure state a region's contained failure draws, for both triggers: the page wraps a
+    // visible-triggered region's optional prop in a Rescuable subclass, as a load-triggered one.
     'failed' => 'This section could not be loaded.',
     'retry' => 'Try again',
 ];

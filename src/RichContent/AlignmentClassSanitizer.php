@@ -12,8 +12,9 @@ use Symfony\Component\HtmlSanitizer\Visitor\AttributeSanitizer\AttributeSanitize
  * content may carry are the four alignment classes Oriel's stylesheet defines.
  *
  * Alignment is the one toolbar output Symfony's safe set drops, since `text-align` lives in
- * `style`. Oriel configures Tiptap to emit a class instead and allows no `style` anywhere (the
- * sanitizer does not parse CSS, so `position: fixed` would survive).
+ * `style`. Oriel configures Tiptap to emit a class instead and allows `style` on a `span` alone, narrowed
+ * to a colour by ContentAttributeSanitizer (the sanitizer does not parse CSS, so `position: fixed`
+ * would survive anywhere wider).
  *
  * The value is filtered rather than the attribute merely allowed: the host page compiles its own
  * stylesheet, so an arbitrary `class` would reach its utility classes (an overlay, a fixed
