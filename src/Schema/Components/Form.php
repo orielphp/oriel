@@ -682,23 +682,18 @@ final class Form extends Component
     private static function relationshipContainersIn(array $components, bool $visibleOnly = false): array
     {
         $found = [];
-        $walk = function (array $components) use (&$walk, &$found, $visibleOnly): void {
-            foreach ($components as $component) {
-                if ($component instanceof Form || $component instanceof Action || ($visibleOnly && ! $component->isVisible())) {
-                    continue;
-                }
 
-                if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
-                    $found[] = $component;
-
-                    continue;
-                }
-
-                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+        Component::walkComponents($components, static function (Component $component) use (&$found, $visibleOnly): ?bool {
+            if ($visibleOnly && ! $component->isVisible()) {
+                return false;
             }
-        };
 
-        $walk($components);
+            if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
+                $found[] = $component;
+            }
+
+            return null;
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_RELATION_CONTAINER);
 
         return $found;
     }
