@@ -47,6 +47,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Oriel\Oriel\Support\Exceptions\Cancel;
 use Oriel\Oriel\Support\Exceptions\Halt;
+use Oriel\Oriel\Support\RequestMemo;
 use ReflectionFunction;
 use ReflectionParameter;
 use Throwable;
@@ -89,6 +90,8 @@ class Action extends Component
 
     /** v5's schema(Closure), asked when the modal's children are first needed. */
     private ?Closure $schemaUsing = null;
+
+    private ?RequestMemo $rowVisibility = null;
 
     /** @var array{0: Model|array<string, mixed>|null, 1: array<string, mixed>}|null The record and arguments the closure was last asked with. */
     private ?array $schemaAskedWith = null;
@@ -1167,7 +1170,12 @@ class Action extends Component
 
     public function isVisibleForRecord(mixed $record): bool
     {
-        return $this->recordConditionsHold($record);
+        if (! $this->isAskedPerRow()) {
+            return $this->recordConditionsHold($record);
+        }
+
+        // A row asks it from the walk, the default record action and the row's own action: once per request, reader and row.
+        return ($this->rowVisibility ??= new RequestMemo)->remember(fn (): bool => $this->recordConditionsHold($record), [RequestMemo::subject($record), $this->visibilityDeclaration(), $this->record]);
     }
 
     /**
