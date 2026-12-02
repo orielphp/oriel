@@ -29,7 +29,9 @@ use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\AuthorizeResourceAccess;
 use Oriel\Oriel\Resources\OmittedRoutes;
+use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Resources\PolicyCheck;
@@ -176,6 +178,14 @@ abstract class RelationManager
      * tell which page asked.
      */
     protected static bool $readOnly = false;
+
+    /**
+     * The opt-in for a custom page that hosts this manager writable. The write routes name no page,
+     * so they refuse unless the resource declares an edit page or a related records page naming
+     * this manager (v5 reads the page from its Livewire snapshot and makes a manager on a view page
+     * read only). A manager drawn on any other page of a resource with neither sets this.
+     */
+    protected static bool $writableOnAnyPage = false;
 
     /** True while getTable(readOnly: true) runs table(), so the write factories hide, as on v5's view page. */
     private static bool $drawingReadOnly = false;
@@ -1565,14 +1575,14 @@ abstract class RelationManager
     public static function getRedirectUrl(string $resource, Model $parent): string
     {
         $parameters = self::ownerParameters($resource, $parent);
-        $edit = $resource::getUrl('edit', $parameters);
         $previous = (string) request()->headers->get('referer', '');
         $path = '/'.ltrim((string) parse_url($previous, PHP_URL_PATH), '/');
 
         foreach ($resource::getPages() as $name => $page) {
             $draws = is_subclass_of($page, ManageRelatedRecords::class)
-                ? $page::getRelationManager() === static::class
-                : is_subclass_of($page, ViewRecord::class) || is_subclass_of($page, EditRecord::class);
+                ? self::namesThisManager($page)
+                : is_subclass_of($page, ViewRecord::class) || is_subclass_of($page, EditRecord::class)
+                    || (static::$writableOnAnyPage && ! is_a($page, ListRecords::class, true) && ! is_a($page, CreateRecord::class, true));
 
             if (! $draws) {
                 continue;
@@ -1587,7 +1597,44 @@ abstract class RelationManager
             }
         }
 
-        return $edit;
+        $page = match (true) {
+            $resource::hasPage('edit') => 'edit',
+            $resource::hasPage('view') => 'view',
+            default => 'index',
+        };
+
+        return $resource::getUrl($page, $page === 'index' ? [] : $parameters);
+    }
+
+    /**
+     * Whether a write through this manager's routes may land under the resource: it declares an
+     * edit page, or a related records page naming this manager, or the manager opts in.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function isWritableOn(string $resource): bool
+    {
+        if (static::$writableOnAnyPage) {
+            return true;
+        }
+
+        foreach ($resource::getPages() as $page) {
+            if (is_a($page, EditRecord::class, true) || (is_subclass_of($page, ManageRelatedRecords::class) && self::namesThisManager($page))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param  class-string<ManageRelatedRecords>  $page */
+    private static function namesThisManager(string $page): bool
+    {
+        try {
+            return $page::getRelationManager() === static::class;
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
     /**

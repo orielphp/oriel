@@ -821,7 +821,7 @@ final class RelationManagerController
     {
         $parent = $manager::resolveParent($resource, $request);
 
-        abort_if($manager::isReadOnly(), 403);
+        abort_if($manager::isReadOnly() || ! $manager::isWritableOn($resource), 403);
 
         $resource::authorizeWrite('update', $parent);
 

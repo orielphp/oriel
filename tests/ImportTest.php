@@ -386,6 +386,9 @@ final class ImpMemberRequest extends FormRequest
 
 class ImpTeamMembersRelationManager extends RelationManager
 {
+    /** The resource declares no edit page, so its writes need the opt-in (D8). */
+    protected static bool $writableOnAnyPage = true;
+
     protected static string $relationship = 'members';
 
     protected static ?string $storeRequest = ImpMemberRequest::class;

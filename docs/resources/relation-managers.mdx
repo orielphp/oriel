@@ -165,7 +165,7 @@ A manager can sit on the pages of a [nested resource](/resources/nested)'s child
 
 ### Redirecting after a write
 
-A write redirects back to the page it was sent from when that is the owner's view page, edit page or [related records page](/resources/sub-navigation#a-page-for-a-relationship), keeping its query, and to the owner's edit page otherwise. Override `getRedirectUrl()` when the manager sits on another page, such as a user whose owned projects are shown on a page of their own.
+A write redirects back to the page it was sent from when that is the owner's view page, edit page or [related records page](/resources/sub-navigation#a-page-for-a-relationship), keeping its query, and otherwise to the owner's edit page, else its view page, else its index. Override `getRedirectUrl()` when the manager sits on another page, such as a user whose owned projects are shown on a page of their own.
 
 ```php app/Resources/RelationManagers/OwnedProjectsRelationManager.php
 use Illuminate\Database\Eloquent\Model;
@@ -479,6 +479,21 @@ class TasksRelationManager extends RelationManager
 
 Every write route then answers 403 after the parent resolves and before the related model's policy is asked, and nothing is written. The routes covered are store, update, destroy, the attach, associate and soft-delete families, their bulk forms, and the import submit and upload. The manager's own action factories (`createAction()`, `editAction()`, `deleteAction()`, `attachAction()`, `detachAction()`, `associateAction()`, `dissociateAction()`, their bulk forms and the four soft-delete ones) return hidden actions, and the table draws no reorder toggle. Reads stay open, and so does an export submit. An action you build by hand is refused when clicked, not hidden.
 
+### Where a manager may write
+
+A manager's write routes name no page, so the resource decides: they answer 403, before anything is written, unless the resource declares an edit page (v5 makes a manager on a view page read only, and its Livewire snapshot names the page) or a [related records page](/resources/sub-navigation#a-page-for-a-relationship) that names this manager. A resource with only index and view pages therefore leaves its managers read only. A manager drawn on a custom page of such a resource, which is meant to write, sets the opt-in:
+
+```php app/Resources/RelationManagers/TasksRelationManager.php
+class TasksRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tasks';
+
+    protected static bool $writableOnAnyPage = true;
+}
+```
+
+A write then redirects to the page it was sent from, else the owner's view page, else its index. Only a manager you drew on a page of your own needs this, and a resource with an edit page never does.
+
 ## Naming the table
 
 A manager's title is always the table's heading. Declare `$title`, `$modelLabel` and `$pluralModelLabel` to change the words the manager uses.
@@ -665,7 +680,7 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `public static function mutateFormDataBeforeSave(array $data): array` Changes the data before a row is saved.
 - `public static function handleRecordCreation(Model $parent, array $data): Model` Creates the row through the relationship.
 - `public static function handleRecordUpdate(Model $record, array $data): Model` Updates the row.
-- `public static function getRedirectUrl(string $resource, Model $parent): string` Where a write lands. Defaults to the owner's view, edit or related records page the write was sent from, else the owner's edit page.
+- `public static function getRedirectUrl(string $resource, Model $parent): string` Where a write lands. Defaults to the owner's view, edit or related records page the write was sent from, else the owner's edit page, else its view page, else its index.
 
 ### Routes and actions
 
@@ -695,6 +710,8 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 ### Read-only and soft deletes
 
 - `protected static bool $readOnly = false` Refuses every write route and hides the action factories.
+- `protected static bool $writableOnAnyPage = false` Lets the write routes answer on a resource that declares no edit page and no related records page naming this manager.
+- `public static function isWritableOn(string $resource): bool` Whether the write routes may answer under a resource.
 - `public static function isReadOnly(): bool` Override to decide read-only at run time.
 - `ViewRecord::relationTable(string $manager): Table` Draws a manager's table on a view page without its reorder toggle.
 - `protected static function recordRouteBindingWithoutScopes(): array` Global scopes to drop when resolving a row, such as `SoftDeletingScope`.
