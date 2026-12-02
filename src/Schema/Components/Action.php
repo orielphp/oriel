@@ -1631,31 +1631,25 @@ class Action extends Component
     {
         $keys = [];
 
-        foreach ($components as $component) {
+        Component::walkComponents($components, static function (Component $component) use (&$keys): ?bool {
             if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
                 $keys = [...$keys, ...$component->fieldNames()];
 
-                continue;
+                return false;
             }
 
-            $names = match (true) {
-                $component instanceof self, $component instanceof ActionGroup, $component instanceof Table, $component instanceof Form => [],
-                $component instanceof Field => [$component->propValue('name')],
-                default => null,
-            };
-
-            if ($names === null) {
-                $keys = [...$keys, ...self::stateKeysIn([...$component->componentChildren(), ...$component->slotComponents()])];
-
-                continue;
+            if ($component instanceof ActionGroup || $component instanceof Table) {
+                return false;
             }
 
-            foreach ($names as $name) {
-                if (is_string($name) && $name !== '') {
-                    $keys[] = explode('.', $name, 2)[0];
-                }
+            $name = $component instanceof Field ? $component->propValue('name') : null;
+
+            if (is_string($name) && $name !== '') {
+                $keys[] = explode('.', $name, 2)[0];
             }
-        }
+
+            return null;
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_FIELD | Component::STOP_AT_RELATION_CONTAINER);
 
         return $keys;
     }
