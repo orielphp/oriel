@@ -1767,7 +1767,7 @@ abstract class Page implements HasMiddleware
         // Each component is asked against the record it was drawn with.
         self::lendAlong(self::afterNearestTable($ancestors), $row);
 
-        if (! self::visibleAlongChain($action, $ancestors, $row)) {
+        if (! self::visibleAlongChain($action, $ancestors, $row) || self::openerDisabled($ancestors, $row)) {
             return null;
         }
 

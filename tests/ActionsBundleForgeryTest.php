@@ -195,3 +195,15 @@ it('refuses a row action refused for its row under authorizationNotification() a
     expect(abfScope($this, $mount('1')))->not->toBeNull()
         ->and(AbfGate::$log)->toBe(['audit-filled:1']);
 });
+
+// The call route refuses a nested action whose opener is disabled (ADR-0170); its mount pass refuses it too.
+it('refuses the mount pass of a nested action whose opener is disabled, running none of its mountUsing()', function (): void {
+    $mount = static fn (string $key): array => ['action' => $key, Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true];
+
+    expect(abfScope($this, $mount('inner')))->toBeNull()
+        ->and(AbfGate::$log)->toBe([]);
+
+    // The positive control: the same nested action under an enabled opener mounts.
+    expect(abfScope($this, $mount('inner-open')))->not->toBeNull()
+        ->and(AbfGate::$log)->toBe(['inner-open-mounted']);
+});
