@@ -845,25 +845,6 @@ class RmcOuterReaderHeaderPage extends RmcOuterReaderPage
     }
 }
 
-/**
- * @param  array<mixed>  $tree
- * @return array<string, mixed>|null
- */
-function rmcFindType(array $tree, string $type): ?array
-{
-    if (($tree['type'] ?? null) === $type) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = rmcFindType($value, $type)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 /** @return array<string, mixed> */
 function rmcEnvelope(mixed $test, string $uri): array
 {
@@ -1335,10 +1316,10 @@ it('answers nothing under an intermediate opener its opener\'s own record hides'
 it('has a table inside a row modal name the outer row, and a table outside one name none', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
-    $inner = rmcFindType(nodeWithKey(rmcEnvelope($this, '/rmc-outer-row'), 'open') ?? [], 'table');
+    $inner = nodeOfTypeAnywhere(nodeWithKey(rmcEnvelope($this, '/rmc-outer-row'), 'open') ?? [], 'table');
 
     expect($inner['props']['record'] ?? null)->toBe('{key}')
-        ->and(rmcFindType(nodeWithKey(rmcEnvelope($this, '/rmc-opener-inner-table'), 'browse') ?? [], 'table')['props'] ?? [])->not->toHaveKey('record');
+        ->and(nodeOfTypeAnywhere(nodeWithKey(rmcEnvelope($this, '/rmc-opener-inner-table'), 'browse') ?? [], 'table')['props'] ?? [])->not->toHaveKey('record');
 });
 
 it('answers a fetcher of a table inside a row modal only for an outer row its row action is visible for', function (): void {
@@ -1486,7 +1467,7 @@ it('names the row of a re-evaluating row action under a layout reading the outer
     $task = RmcTask::create(['title' => 'Brief']);
     $open = rmcOpenAnswer($this, '/rmc-outer-reader', $apollo);
 
-    expect(rmcFindType($open, 'table')['props']['record'] ?? null)->toBe('{key}')
+    expect(nodeOfTypeAnywhere($open, 'table')['props']['record'] ?? null)->toBe('{key}')
         ->and(nodeWithKey($open, 'live')['props']['record'] ?? null)->toBe('{key}')
         ->and(nodeWithKey($open, 'held')['props']['record'] ?? null)->toBe('{key}')
         ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('live', $task, $apollo))['children'][0]['props']['name'] ?? null)->toBe('body')
@@ -1526,7 +1507,7 @@ it('names the row of a row action pushed after its table was drawn in the row mo
 
 it('leaves a static-form row action under a layout reading the outer row drawn inline and unnamed, keyed or not', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
-    $actions = collect(rmcFindType(rmcOpenAnswer($this, '/rmc-outer-reader', $apollo), 'table')['props']['recordActions'] ?? [])->keyBy(fn (array $action): string => $action['props']['label']);
+    $actions = collect(nodeOfTypeAnywhere(rmcOpenAnswer($this, '/rmc-outer-reader', $apollo), 'table')['props']['recordActions'] ?? [])->keyBy(fn (array $action): string => $action['props']['label']);
 
     expect($actions['Plain']['props'])->not->toHaveKey('record')
         ->and($actions['Plain']['children'][0]['props']['name'] ?? null)->toBe('body')

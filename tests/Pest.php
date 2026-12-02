@@ -299,3 +299,22 @@ function nodeWithKey(array $tree, string $key): ?array
 
     return null;
 }
+
+/**
+ * @param  array<mixed>  $tree
+ * @return array<string, mixed>|null
+ */
+function nodeOfTypeAnywhere(array $tree, string $type): ?array
+{
+    if (($tree['type'] ?? null) === $type) {
+        return $tree;
+    }
+
+    foreach ($tree as $value) {
+        if (is_array($value) && ($found = nodeOfTypeAnywhere($value, $type)) !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}

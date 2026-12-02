@@ -305,25 +305,6 @@ it('stops a save at halt() the same way', function (): void {
     expect($post->fresh()->title)->toBe('Old')->and(rphToasts())->toBe([]);
 });
 
-/**
- * @param  array<mixed>  $tree
- * @return array<string, mixed>|null
- */
-function rphNode(array $tree, string $type): ?array
-{
-    if (($tree['type'] ?? null) === $type) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = rphNode($value, $type)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 /** @param  array<string, mixed>  $payload */
 function rphReevaluate(mixed $test, string $uri, string $prop, array $payload): mixed
 {
@@ -340,7 +321,7 @@ it('runs the fill hooks on the page visit alone, as v5 runs them once on mount',
     $uri = '/rph-posts/'.$post->id.'/edit';
 
     $envelope = $this->get($uri, ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $form = rphNode($envelope, 'form');
+    $form = nodeOfTypeAnywhere($envelope, 'form');
     $visit = RphEdit::$log;
     RphEdit::$log = [];
 
@@ -353,7 +334,7 @@ it('runs the fill hooks on the page visit alone, as v5 runs them once on mount',
     $modal = RphEdit::$log;
     RphEdit::$log = [];
 
-    $optionsUrl = rphNode($form, 'select')['props']['optionsUrl'];
+    $optionsUrl = nodeOfTypeAnywhere($form, 'select')['props']['optionsUrl'];
     $options = $this->getJson($optionsUrl.'?search=n')->assertOk()->json();
     $search = RphEdit::$log;
 
