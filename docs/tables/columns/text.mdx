@@ -53,7 +53,7 @@ TextColumn::make('starts_at')
 
 ## Showing relative time
 
-You may show how long ago something happened using `since()`, which reads like "3 minutes ago". The browser keeps the phrase current while the page stays open.
+You may show how long ago something happened using `since()`, which reads like "3 minutes ago". The browser keeps the phrase current while the page stays open, in the application's locale: the page shares it once as `oriel.locale`, so a French application read in an English browser stays French.
 
 Pair a formatter with a tooltip to show the other form on hover. `dateTooltip()`, `dateTimeTooltip()` and `timeTooltip()` take a date format, and `sinceTooltip()` shows the relative phrase.
 

@@ -141,6 +141,9 @@ class OrielServiceProvider extends PackageServiceProvider
                 'fetchRetry' => trans('oriel::modals.fetch_retry'),
                 'cancel' => trans('oriel::modals.cancel'),
             ],
+            // The application's locale as a BCP 47 tag: what the server drew the first paint in, so a
+            // client formatter (the relative time of since()) speaks it, not the browser's.
+            'locale' => str_replace('_', '-', app()->getLocale()),
             'toasts' => [
                 'container' => trans('oriel::notifications.container'),
             ],

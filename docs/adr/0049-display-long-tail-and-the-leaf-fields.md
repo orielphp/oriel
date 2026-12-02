@@ -154,3 +154,7 @@ Hidden refuses its remaining chrome setters at the call (and `extraFieldWrapperA
 ## Amended by ADR-0147 (2026-10-20)
 
 D3's vendored tooltip now also serves action triggers. ADR-0147 D33 draws an action's and an action group trigger's `tooltip()` through it, opened on hover and focus with `aria-describedby`, in place of the native `title` the group trigger carried (ADR-0082), and an icon button's label is its default tooltip.
+
+## Amendment (2026-12-02): since() keeps the application's language when the client takes over
+
+The first paint of a `since()` cell is Carbon's phrase in the application's locale, and the renderer's relative time took over after mount in the browser's own language, so a French application read in an English browser went from "il y a 2 heures" to "2 hours ago". The wording change from Carbon to Intl was recorded here; a change of language was not, and nothing chose it. The shared `oriel` bag now carries `locale`, `app()->getLocale()` as a BCP 47 tag (`pt_BR` is sent as `pt-BR`), once per page and read at response time, so a locale set by middleware is the one sent. The renderer formats the relative phrase in it. Additive; no node changed.
