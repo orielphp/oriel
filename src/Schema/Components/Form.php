@@ -620,7 +620,9 @@ final class Form extends Component
 
     /**
      * Every relation this form writes through, anywhere in its tree: a field's own relationship()
-     * and a container's. A nested resource refuses the one that is its inverse.
+     * and a container's. A nested resource refuses the one that is its inverse. A relationship
+     * Repeater is not listed: it accepts only a HasOne or HasMany (a BelongsTo is refused where it
+     * saves), so it cannot save through the inverse.
      *
      * @return list<array{kind: string, name: string, relationship: string}>
      */

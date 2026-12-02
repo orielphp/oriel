@@ -556,6 +556,19 @@ it('refuses a BelongsToMany, which v5 accepts and then deletes the related model
         ->toThrow(LogicException::class, 'needs a HasMany or HasOne relation');
 });
 
+it('refuses a BelongsTo, so a relationship Repeater can never save through a nested resource\'s inverse and savedRelations() need not list it', function (): void {
+    $task = RrTask::create(['project_id' => rrSeed()[0]->getKey(), 'title' => 'Kept', 'position' => 1]);
+
+    expect(fn (): array => Repeater::make('project')
+        ->schema([TextInput::make('name')])
+        ->relationship('project')
+        ->validateRelationship(Request::create('/', 'POST', ['project' => [['name' => 'Moved', Repeater::RECORD_KEY => null]]]), $task))
+        ->toThrow(LogicException::class, 'needs a HasMany or HasOne relation');
+
+    expect($task->fresh()->project_id)->not->toBeNull()
+        ->and(RrProject::query()->where('name', 'Moved')->exists())->toBeFalse();
+});
+
 it('refuses a relation name that is not a plain identifier', function (): void {
     expect(fn (): Repeater => Repeater::make('tasks')->relationship('tasks; drop table'))
         ->toThrow(InvalidArgumentException::class);
