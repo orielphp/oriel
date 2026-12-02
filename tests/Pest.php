@@ -476,3 +476,12 @@ function tablePropsForQuery(Table $table, string $query = ''): array
 
     return $table->toNode()['props'];
 }
+
+/** @return array<string, mixed> */
+function typedTableProps(Table $table): array
+{
+    /** @var array<string, mixed> $props */
+    $props = $table->toNode()['props'];
+
+    return $props;
+}

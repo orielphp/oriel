@@ -77,15 +77,6 @@ function bulkPost(array $body, string $query = ''): Request
     return $request;
 }
 
-/** @return array<string, mixed> */
-function reconciledProps(Table $table): array
-{
-    /** @var array<string, mixed> $props */
-    $props = $table->toNode()['props'];
-
-    return $props;
-}
-
 it('keeps a key whose record still exists, still matches and is still selectable', function () {
     $reconciled = reconcilableTable()->reconcileSelection(bulkPost([
         'mode' => 'explicit',
@@ -230,7 +221,7 @@ it('emits the survivors on the table node, even when the survivor set is EMPTY',
     $table = reconcilableTable();
     $table->reconcileSelection(bulkPost(['mode' => 'explicit', 'records' => ['1', '2']]));
 
-    expect(reconciledProps($table)['reconciledSelection'])->toBe([
+    expect(typedTableProps($table)['reconciledSelection'])->toBe([
         'mode' => 'explicit',
         'records' => [],
     ]);
@@ -241,7 +232,7 @@ it('emits nothing at all when the handler never reconciled, which is the short-c
     // call reconcileSelection(), because the client clears on its own success
     // branch. Not calling it is what makes the absence a property rather than
     // advice, and the test above is its positive control.
-    expect(reconciledProps(reconcilableTable()))->not->toHaveKey('reconciledSelection');
+    expect(typedTableProps(reconcilableTable()))->not->toHaveKey('reconciledSelection');
 });
 
 it('flashes the survivors under a key namespaced by the table id', function () {
@@ -264,7 +255,7 @@ it('picks the survivors back up off the flash on the render that follows the red
     $renderRequest->setLaravelSession($handlerRequest->session());
     app()->instance('request', $renderRequest);
 
-    expect(reconciledProps(reconcilableTable())['reconciledSelection'])
+    expect(typedTableProps(reconcilableTable())['reconciledSelection'])
         ->toBe(['mode' => 'explicit', 'records' => ['1', '2']]);
 });
 
@@ -281,7 +272,7 @@ it('does not let one table pick up another table\'s survivors', function () {
         ->toolbarActions([BulkAction::make('Archive')->action('/projects/archive')])
         ->records([['_key' => '1', 'name' => 'Wire protocol']]);
 
-    expect(reconciledProps($other))->not->toHaveKey('reconciledSelection');
+    expect(typedTableProps($other))->not->toHaveKey('reconciledSelection');
 });
 
 it('reconciles without a session, for a handler that has none to flash to', function () {
@@ -292,7 +283,7 @@ it('reconciles without a session, for a handler that has none to flash to', func
     $table = reconcilableTable();
 
     expect($table->reconcileSelection($request)['records'])->toBe(['1'])
-        ->and(reconciledProps($table)['reconciledSelection'])->toBe([
+        ->and(typedTableProps($table)['reconciledSelection'])->toBe([
             'mode' => 'explicit',
             'records' => ['1'],
         ]);
