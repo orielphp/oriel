@@ -309,3 +309,20 @@ it('resolves a repeatable entry\'s state once, and sends no value of its own (C4
         ->and($node['props'] ?? [])->not->toHaveKey('value')
         ->and($asked)->toBe(1);
 });
+
+it('reads no display closure of a repeatable entry, whose value is never sent', function () {
+    $ran = 0;
+    $entry = RepeatableEntry::make('comments')
+        ->state([['body' => 'Hi']])
+        ->formatStateUsing(static function () use (&$ran): string {
+            $ran++;
+
+            return 'formatted';
+        })
+        ->schema([TextEntry::make('body')]);
+
+    $node = Infolist::make()->schema([$entry])->record([])->toNode()['children'][0];
+
+    expect($node['children'])->toHaveCount(1)
+        ->and($ran)->toBe(0);
+});
