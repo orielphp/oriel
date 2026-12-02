@@ -163,3 +163,26 @@ it('allows a destroy the record header draws at the record\'s own url though the
     expect(RdwNote::withTrashed()->find(2)?->trashed())->toBeTrue()
         ->and(RdwNote::find(5))->not->toBeNull();
 });
+
+class RdwToldNoteResource extends RdwNoteResource
+{
+    protected static ?string $slug = 'rdw-told-notes';
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(RdwNote::query())->columns([TextColumn::make('title')])->recordActions([
+            static::deleteAction()->authorize(fn (RdwNote $record): bool => $record->title !== 'Locked')->authorizationMessage('Locked notes stay')->authorizationNotification(),
+        ]);
+    }
+}
+
+it('refuses a destroy whose row action is refused for the record under authorizationNotification(), and runs one it allows', function (): void {
+    RdwToldNoteResource::routes();
+
+    // The record page's header does not draw a delete for this record, so the row alone decides.
+    $this->delete('/rdw-told-notes/5')->assertForbidden();
+    $this->delete('/rdw-told-notes/1')->assertRedirect();
+
+    expect(RdwNote::find(5))->not->toBeNull()
+        ->and(RdwNote::find(1))->toBeNull();
+});

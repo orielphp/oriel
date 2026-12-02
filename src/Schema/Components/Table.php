@@ -1056,7 +1056,7 @@ final class Table extends Component implements DefersLoading
 
             if ($action instanceof ActionGroup) {
                 $found = [...$found, ...$this->exportActions($action->componentChildren())];
-            } elseif (($action instanceof ExportAction || $action instanceof ExportBulkAction) && ! $action->isDisabled() && $action->reactiveScopeKey() !== null) {
+            } elseif (($action instanceof ExportAction || $action instanceof ExportBulkAction) && ! $action->isDisabled() && $action->refusedUnderNotification() === null && $action->reactiveScopeKey() !== null) {
                 $found[$action->reactiveScopeKey()] = $action;
             }
         }
@@ -2527,6 +2527,12 @@ final class Table extends Component implements DefersLoading
                 return null;
             }
 
+            if (($refusal = $action->refusedUnderNotificationForRecord($record)) !== null) {
+                $action->sendUnauthorizedNotification($refusal);
+
+                return null;
+            }
+
             if ($action->componentChildren() === [] && $action->slotComponents() === [] && ! $action->isConfirmationRequired()) {
                 return null;
             }
@@ -2646,7 +2652,7 @@ final class Table extends Component implements DefersLoading
                 if ($action instanceof ActionGroup) {
                     $walk($action->componentChildren(), $drawn && $action->isVisible() && $action->isVisibleForRecord($record));
                 } elseif ($action instanceof Action && $targets($action)) {
-                    $allowed[] = $drawn && $action->isVisible() && $action->isVisibleForRecord($record) && ! $action->isDisabledForRecord($record);
+                    $allowed[] = $drawn && $action->isVisible() && $action->isVisibleForRecord($record) && ! $action->isDisabledForRecord($record) && $action->refusedUnderNotificationForRecord($record) === null;
                 }
             }
         };
@@ -2694,7 +2700,7 @@ final class Table extends Component implements DefersLoading
 
         $record = $this->findRecord($row, request());
 
-        if ($record === null || ($action->hasRecordVisibility() && ! $action->isVisibleForRecord($record)) || ! $action->groupsAllow($record) || $action->isDisabledForRecord($record)) {
+        if ($record === null || ($action->hasRecordVisibility() && ! $action->isVisibleForRecord($record)) || ! $action->groupsAllow($record) || $action->isDisabledForRecord($record) || $action->refusedUnderNotificationForRecord($record) !== null) {
             return null;
         }
 

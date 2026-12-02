@@ -59,7 +59,7 @@ trait FindsSelectFields
         $selects = [];
 
         foreach ($components as $component) {
-            if ($component->isHiddenWithoutState() || ($component instanceof Field && $component->isDisabledWithoutState()) || ($component instanceof Action && $component->isDisabled())) {
+            if ($component->isHiddenWithoutState() || ($component instanceof Field && $component->isDisabledWithoutState()) || ($component instanceof Action && ($component->isDisabled() || $component->refusedUnderNotification() !== null))) {
                 continue;
             }
 

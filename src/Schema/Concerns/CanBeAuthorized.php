@@ -182,6 +182,21 @@ trait CanBeAuthorized
         return $response;
     }
 
+    /**
+     * The refusal, with its message, of an action authorizationNotification() keeps drawn and
+     * enabled for a reader its authorization refuses; null otherwise. v5 refuses such an action
+     * at mount with this as a toast (`InteractsWithActions.php:179-185`), so every route that picks
+     * an action as visible and enabled asks this too.
+     */
+    public function refusedUnderNotification(): ?Response
+    {
+        if (! $this->hasAuthorizationNotification() || $this->isAuthorized()) {
+            return null;
+        }
+
+        return $this->getAuthorizationResponseWithMessage();
+    }
+
     /** v5's: hidden when refused, unless a tooltip or a notification explains a refusal carrying a message. */
     public function isAuthorizedOrNotHiddenWhenUnauthorized(): bool
     {

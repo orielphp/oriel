@@ -446,6 +446,7 @@ function impTable(): Table
             ActionGroup::make([ImportAction::make()->key('keyed')->importer(ImpKeyedImporter::class)->action('/imp/import/keyed')]),
             ImportAction::make()->key('hid')->importer(ImpMemberImporter::class)->action('/imp/import/hid')->hidden(),
             ImportAction::make()->key('dis')->importer(ImpMemberImporter::class)->action('/imp/import/dis')->disabled(),
+            ImportAction::make()->key('told')->importer(ImpMemberImporter::class)->action('/imp/import/told')->authorize(fn (): bool => false)->authorizationMessage('Not allowed')->authorizationNotification(),
             ActionGroup::make([ImportAction::make()->key('grouped')->importer(ImpMemberImporter::class)->action('/imp/import/grouped')])->hidden(),
             ImportAction::make()->key('adm')->importer(ImpMemberImporter::class)->action('/imp/import/adm')->authGuard('admin'),
         ]);
@@ -1078,12 +1079,12 @@ it('wires an import action added after the table\'s import url resolver', functi
         ->and(collect($import['children'])->firstWhere('props.name', 'file')['props']['uploadUrl'])->toBe('/late/import/import/upload');
 });
 
-it('answers none of its routes for an import action that is hidden, disabled, or in a hidden group', function (): void {
+it('answers none of its routes for an import action that is hidden, disabled, refused under authorizationNotification(), or in a hidden group', function (): void {
     $this->actingAs($this->uploader);
     $csv = UploadedFile::fake()->createWithContent('m.csv', "Name,Email address\nAda,ada@example.com\n");
     $token = impUpload($this, "Name,Email address\nAda,ada@example.com\n");
 
-    foreach (['hid', 'dis', 'grouped'] as $action) {
+    foreach (['hid', 'dis', 'told', 'grouped'] as $action) {
         $this->post("/imp/import/{$action}/upload", ['file' => $csv])->assertNotFound();
         $this->post("/imp/import/{$action}", ['file' => $token])->assertNotFound();
         $this->get("/imp/import/{$action}/example")->assertNotFound();

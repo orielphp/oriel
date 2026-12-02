@@ -1200,6 +1200,12 @@ final class Form extends Component
 
         foreach ($drawn as $component) {
             if ($component instanceof Action && $component->writesState() && $component->deriveKey() === $key && ! $component->isDisabled()) {
+                if (($refusal = $component->refusedUnderNotification()) !== null) {
+                    $component->sendUnauthorizedNotification($refusal);
+
+                    return;
+                }
+
                 // A field's own action (an affix or a hint) gets the field and its state, as v5's schema component action does.
                 $owner = $owners[$component] ?? null;
                 $component->callWritingState($owner instanceof Field ? ['component' => $owner, 'schemaComponent' => $owner, 'state' => $state->get((string) $owner->stateName()), 'schemaComponentState' => $state->get((string) $owner->stateName())] : []);
@@ -1211,6 +1217,13 @@ final class Form extends Component
             $item = $state->calledItem();
 
             if ($item !== null && $component instanceof Field && $component->propValue('name') === $state->calledField() && ($action = $component->itemActionWritingState($key, $item)) !== null) {
+                // Its authorization reads the item, as the call route asks it.
+                if (($refusal = $action->mergeArguments(['item' => (string) $item])->refusedUnderNotification()) !== null) {
+                    $action->sendUnauthorizedNotification($refusal);
+
+                    return;
+                }
+
                 $action->callWritingState(['arguments' => ['item' => (string) $item], 'component' => $component]);
                 $this->applyWrittenState($state);
 

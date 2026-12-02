@@ -1268,7 +1268,7 @@ abstract class Page implements HasMiddleware
 
         abort_if($hidden || $action->isDisabled() || ($row !== null && $action->isDisabledForRecord($row)), 404);
 
-        if ($action->hasAuthorizationNotification() && ($refusal = $action->getAuthorizationResponseWithMessage())->denied()) {
+        if (($refusal = $action->refusedUnderNotification()) !== null) {
             $action->sendUnauthorizedNotification($refusal);
 
             return back();
@@ -1785,6 +1785,15 @@ abstract class Page implements HasMiddleware
         // Asked once its record is bound: a nested action's visible() reads the record its
         // opener lends it, as it did where it was drawn.
         if (! $action->isVisible() || $action->isDisabled()) {
+            return null;
+        }
+
+        // Refused at mount with the refusal as a toast, as v5 refuses it.
+        if (($refusal = $action->refusedUnderNotification()) !== null) {
+            if (($payload[self::REACTIVE_MOUNTING_KEY] ?? null) === true) {
+                $action->sendUnauthorizedNotification($refusal);
+            }
+
             return null;
         }
 

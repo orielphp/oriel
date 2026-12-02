@@ -130,6 +130,7 @@ function xptTable(string $exporter = XptMemberExporter::class, ?Closure $actionS
             ExportAction::make()->exporter($exporter)->modifyQueryUsing($actionScope)->action('/xpt/export/export')->chunkSize(2),
             ExportAction::make()->key('hidden-export')->exporter(XptMemberExporter::class)->action('/xpt/export/hidden-export')->hidden(),
             ExportAction::make()->key('disabled-export')->exporter(XptMemberExporter::class)->action('/xpt/export/disabled-export')->disabled(),
+            ExportAction::make()->key('told-export')->exporter(XptMemberExporter::class)->action('/xpt/export/told-export')->authorize(fn (): bool => false)->authorizationMessage('Not allowed')->authorizationNotification(),
             ExportAction::make()->key('staff-export')->exporter(XptMemberExporter::class)->action('/xpt/export/staff-export')->authGuard('staff'),
         ])
         ->toolbarActions([ExportBulkAction::make()->exporter($exporter)->modifyQueryUsing($actionScope)->action('/xpt/export/export-selected')]);
@@ -717,9 +718,10 @@ it('refuses a download to another guard\'s user holding the owner\'s id, as v5 c
     $this->actingAs($this->reader)->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'web', 'export' => $export->id, 'format' => 'csv'], absolute: false))->assertOk();
 });
 
-it('answers no export for an export action that is hidden or disabled', function (): void {
+it('answers no export for an export action that is hidden, disabled or refused under authorizationNotification()', function (): void {
     $this->actingAs($this->reader)->post('/xpt/export/hidden-export', ['columnMap' => xptColumnMap()])->assertNotFound();
     $this->actingAs($this->reader)->post('/xpt/export/disabled-export', ['columnMap' => xptColumnMap()])->assertNotFound();
+    $this->actingAs($this->reader)->post('/xpt/export/told-export', ['columnMap' => xptColumnMap()])->assertNotFound();
 
     // The positive control: the visible export beside it runs.
     $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()])->assertRedirect();

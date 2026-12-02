@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -190,4 +191,56 @@ it('answers a builder\'s item action per block', function (): void {
     expect($node['children'][0]['props'])->not->toHaveKey('itemActions')
         ->and($node['children'][1]['props']['itemActions'])->toBe(['peek' => ['hidden' => true]])
         ->and(array_column($node['slots']['item-actions'], 'key'))->toBe(['peek']);
+});
+
+class FsaRefusedPage extends Page
+{
+    protected function content(): array
+    {
+        $refused = static fn (Action $action): Action => $action->authorize(fn (): bool => FsaGate::$allowed)->authorizationMessage('Not allowed')->authorizationNotification();
+
+        return [
+            Form::make('/fsa/orders')->key('order')->schema([
+                Section::make('Order items')
+                    ->afterHeader([$refused(Action::make('Forbid'))->action(fn (Set $set) => $set('items', []))])
+                    ->schema([
+                        Repeater::make('items')
+                            ->schema([TextInput::make('unit_price')])
+                            ->extraItemActions([$refused(Action::make('Zero')->key('zero'))->action(fn (Set $set, array $arguments) => $set('items.'.$arguments['item'].'.unit_price', '0.00'))]),
+                    ]),
+            ]),
+        ];
+    }
+}
+
+final class FsaGate
+{
+    public static bool $allowed = false;
+}
+
+// v5 refuses the mount of an action refused under authorizationNotification() with the refusal as a toast (actions/src/Concerns/InteractsWithActions.php:179-185).
+it('runs no state writing action refused under authorizationNotification(), and sends the refusal as a toast', function () use ($rows): void {
+    Page::route('fsa-refused', FsaRefusedPage::class);
+    $pass = fn (array $call): array => $this->post('/fsa-refused/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'order', 'state' => ['items' => $rows], 'updated' => null, Page::REACTIVE_CALL_KEY => $call]], [
+        ...FSA_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
+    ])->assertOk()->json('props.'.Page::FORM_SCOPE_PROP);
+    $header = ['action' => 'forbid'];
+    $item = ['action' => 'zero', 'field' => 'items', 'item' => 1];
+
+    FsaGate::$allowed = false;
+
+    foreach ([$header, $item] as $call) {
+        $this->flushSession();
+
+        expect($pass($call)['props'])->not->toHaveKey('reactiveWrites')
+            ->and(array_column(Notification::flashed(), 'title'))->toBe(['Not allowed']);
+    }
+
+    // The positive control: the reader the actions allow runs both.
+    FsaGate::$allowed = true;
+
+    expect($pass($header)['props']['reactiveWrites'])->toBe(['items'])
+        ->and($pass($item)['props']['reactiveWrites'])->toBe(['items.1.unit_price']);
 });

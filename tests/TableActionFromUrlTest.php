@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Actions\SealedArguments;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Resource;
@@ -71,6 +72,7 @@ class TafDepartmentResource extends Resource
                 ->hidden(static fn (array $arguments): bool => $arguments['qty'] === '9')
                 ->schema([TextInput::make('note')]),
             Action::make('Rename')->key('rename')->action('/rename')->schema([TextInput::make('name')])->disabled(fn (TafDepartment $record): bool => $record->name === 'Sales'),
+            Action::make('Audit')->key('audit')->action('/audit')->requiresConfirmation()->authorize('update')->authorizationMessage('Not yours')->authorizationNotification(),
             ViewAction::make('Peek')->key('peek')->arguments(['tab' => 'main'])->modalHeading(static fn (array $arguments): string => 'Peek '.$arguments['tab'])->schema([TextEntry::make('name')]),
         ]);
     }
@@ -233,3 +235,16 @@ it('hands the link\'s arguments to the linked action\'s mount pass, and to no ot
     'another record linked' => ['?tableAction=peek&tableActionRecord=2&tableActionArguments[tab]=notes', 'Peek main'],
     'another action linked' => ['?tableAction=view&tableActionRecord=1&tableActionArguments[tab]=notes', 'Peek main'],
 ]);
+
+// v5 refuses the mount with the refusal as a toast (actions/src/Concerns/InteractsWithActions.php:179-185).
+it('opens no row action the policy refuses under authorizationNotification(), and sends the refusal as a toast', function (): void {
+    TafDepartmentPolicy::$update = false;
+
+    expect(tafTableProps($this, '?tableAction=audit&tableActionRecord=1'))->not->toHaveKey('mountedRecordAction')
+        ->and(array_column(Notification::flashed(), 'title'))->toBe(['Not yours']);
+
+    // The positive control: the reader the policy allows gets the modal.
+    TafDepartmentPolicy::$update = true;
+
+    expect(tafTableProps($this, '?tableAction=audit&tableActionRecord=1')['mountedRecordAction']['action'])->toBe('audit');
+});

@@ -89,7 +89,7 @@ trait CanImportRecords
 
             if ($action instanceof ActionGroup) {
                 $found = [...$found, ...$this->importActions($action->componentChildren())];
-            } elseif ($action instanceof ImportAction && ! $action->isDisabled() && $action->reactiveScopeKey() !== null) {
+            } elseif ($action instanceof ImportAction && ! $action->isDisabled() && $action->refusedUnderNotification() === null && $action->reactiveScopeKey() !== null) {
                 $found[$action->reactiveScopeKey()] = $action;
             }
         }

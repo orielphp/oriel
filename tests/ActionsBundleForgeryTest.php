@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Access\Response as AuthResponse;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -13,6 +15,7 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
@@ -28,6 +31,14 @@ class AbfOrder extends Model
     protected $casts = ['shipped' => 'bool'];
 }
 
+final class AbfGate
+{
+    public static bool $admin = false;
+
+    /** @var list<string> */
+    public static array $log = [];
+}
+
 class AbfPage extends Page
 {
     use InteractsWithHeader;
@@ -40,6 +51,24 @@ class AbfPage extends Page
             ]),
             Action::make('Field')->key('field')->action('/abf/field')->schema([
                 Select::make('hidden_pick')->hidden()->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'SECRET']),
+            ]),
+            Action::make('Told')->key('told')->action('/abf/told')
+                ->authorize(static fn (): AuthResponse => AbfGate::$admin ? AuthResponse::allow() : AuthResponse::deny('Admins only'))->authorizationNotification()
+                ->fillForm(static function (): array {
+                    AbfGate::$log[] = 'told-filled';
+
+                    return ['note' => 'filled'];
+                })
+                ->schema([TextInput::make('note')->live(), TextInput::make('echo')->visible(fn (Get $get): bool => filled($get('note'))), Select::make('told_pick')->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'SECRET'])]),
+            Action::make('Shut')->key('shut')->disabled()->requiresConfirmation()->action('/abf/shut')->extraModalFooterActions([
+                Action::make('Inner')->key('inner')->action('/abf/inner')->mountUsing(static function (): void {
+                    AbfGate::$log[] = 'inner-mounted';
+                })->schema([TextInput::make('note')]),
+            ]),
+            Action::make('Open')->key('open')->requiresConfirmation()->action('/abf/open')->extraModalFooterActions([
+                Action::make('Inner open')->key('inner-open')->action('/abf/inner-open')->mountUsing(static function (): void {
+                    AbfGate::$log[] = 'inner-open-mounted';
+                })->schema([TextInput::make('note')]),
             ]),
         ];
     }
@@ -54,6 +83,14 @@ class AbfPage extends Page
                         TextInput::make('reason'),
                         Select::make('cancel_pick')->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'SECRET']),
                     ]),
+                Action::make('Audit')->key('audit')->action('/abf/{key}/audit')
+                    ->authorize(static fn (AbfOrder $record): AuthResponse => $record->shipped ? AuthResponse::deny('Shipped') : AuthResponse::allow())->authorizationNotification()
+                    ->fillForm(static function (AbfOrder $record): array {
+                        AbfGate::$log[] = 'audit-filled:'.$record->getKey();
+
+                        return ['note' => $record->getAttribute('number')];
+                    })
+                    ->schema([TextInput::make('note'), Select::make('audit_pick')->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'SECRET'])]),
                 ViewAction::make()->hidden(fn (AbfOrder $record): bool => $record->shipped)->schema([
                     TextEntry::make('number'),
                     TextEntry::make('secret')->hidden(fn (AbfOrder $record): bool => $record->shipped === false),
@@ -65,6 +102,9 @@ class AbfPage extends Page
 }
 
 beforeEach(function (): void {
+    AbfGate::$admin = false;
+    AbfGate::$log = [];
+
     Schema::create('abf_orders', function (Blueprint $table): void {
         $table->id();
         $table->string('number');
@@ -123,4 +163,35 @@ it('refuses a forged ViewAction mount that names no row', function (): void {
     $json = (string) json_encode(abfScope($this, ['action' => 'view', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]));
 
     expect($json)->not->toContain('OR-')->not->toContain('S-');
+});
+
+// v5 refuses an action under authorizationNotification() at mount (actions/src/Concerns/InteractsWithActions.php:179-185), so nothing its modal draws is reachable.
+it('refuses a header action refused under authorizationNotification() at its mount pass and its select search, with the refusal as a toast', function (): void {
+    $mount = ['action' => 'told', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true];
+
+    $this->getJson('/abf/_oriel/options/told_pick?search=a')->assertNotFound();
+    expect(abfScope($this, $mount))->toBeNull()
+        ->and(AbfGate::$log)->toBe([])
+        ->and(array_column(Notification::flashed(), 'title'))->toBe(['Admins only']);
+
+    // The positive control: the reader the action allows searches and mounts.
+    AbfGate::$admin = true;
+
+    $this->getJson('/abf/_oriel/options/told_pick?search=a')->assertOk()->assertSee('SECRET');
+    expect(abfScope($this, $mount))->not->toBeNull()
+        ->and(AbfGate::$log)->toBe(['told-filled']);
+});
+
+it('refuses a row action refused for its row under authorizationNotification() at its mount pass and its row search', function (): void {
+    $mount = static fn (string $row): array => ['action' => 'audit', Page::REACTIVE_RECORD_KEY => $row, Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true];
+
+    $this->getJson('/abf/_oriel/options/audit_pick?action=audit&row=2&search=a')->assertNotFound();
+    expect(abfScope($this, $mount('2')))->toBeNull()
+        ->and(AbfGate::$log)->toBe([])
+        ->and(array_column(Notification::flashed(), 'title'))->toBe(['Shipped']);
+
+    // The positive control: the row the action allows.
+    $this->getJson('/abf/_oriel/options/audit_pick?action=audit&row=1&search=a')->assertOk()->assertSee('SECRET');
+    expect(abfScope($this, $mount('1')))->not->toBeNull()
+        ->and(AbfGate::$log)->toBe(['audit-filled:1']);
 });

@@ -926,6 +926,12 @@ class Action extends Component
         return $this->leftForRowChrome($disabled) ? (bool) $this->evaluate($disabled, ['record' => $record]) : $this->isDisabled();
     }
 
+    /** As refusedUnderNotification(), asked of a row's record, as isDisabledForRecord() asks. */
+    public function refusedUnderNotificationForRecord(mixed $record): ?Response
+    {
+        return $this->authorizationLeftForRow() ? $this->forRecord($record, $this->refusedUnderNotification(...)) : $this->refusedUnderNotification();
+    }
+
     /**
      * Whether this row action's authorization reads its row: asked per row, as its visibility is.
      *
