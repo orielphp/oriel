@@ -90,11 +90,6 @@ trait HasRecordKey
         return $query->whereNotIn($this->recordKeyColumn, $keys);
     }
 
-    public function getRecordKeyColumn(): ?string
-    {
-        return $this->recordKeyColumn;
-    }
-
     /**
      * Pages by the row key: with duplicates the model key repeats and lazyById() drops rows. The
      * model key is qualified, since Laravel's cursor adds a bare `whereNotNull(id)` that is

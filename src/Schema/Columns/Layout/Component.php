@@ -120,12 +120,6 @@ abstract class Component
         return (bool) $this->evaluate($this->collapsible);
     }
 
-    /** @return list<Column|Component> */
-    public function children(): array
-    {
-        return $this->children;
-    }
-
     /**
      * The flattened columns beneath this container, in document order, as v5's
      * `Component::getColumns()` recurses. This is what a table reads wherever it needs a real

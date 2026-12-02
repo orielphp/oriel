@@ -404,11 +404,6 @@ final class SelectFilter extends BaseFilter
         return is_int($limit) && $limit > 0 ? $limit : 50;
     }
 
-    public function hasAsyncOptions(): bool
-    {
-        return $this->optionsUrl !== null;
-    }
-
     /**
      * Fills in the options endpoint a lazy filter needs when the author left it unset and the
      * surface can supply one, as the field does; otherwise every `relationship()->searchable()`
