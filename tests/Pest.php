@@ -13,6 +13,7 @@ use Opis\JsonSchema\Validator;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Tests\TestCase;
@@ -384,4 +385,9 @@ function fieldPasses(Field $field, array $data): bool
         $name => $field->getValidationRules(),
         $name.'.*' => $field->getNestedRecursiveValidationRules(),
     ])->passes();
+}
+
+function formPasses(Form $form, array $data): bool
+{
+    return Illuminate\Support\Facades\Validator::make($data, $form->getValidationRules(Request::create('/', 'POST', $data)))->passes();
 }

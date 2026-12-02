@@ -6,9 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Unique;
 use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
 use Oriel\Oriel\Page;
@@ -165,12 +163,6 @@ afterEach(function (): void {
     Schema::dropIfExists('fu_projects');
 });
 
-/** Whether the field's composed rules pass for the value. */
-function fuPasses(Form $form, array $data): bool
-{
-    return Validator::make($data, $form->getValidationRules(Request::create('/', 'POST', $data)))->passes();
-}
-
 it('refuses a taken name on the create page and lets the edited record keep its own on the edit page', function (): void {
     FuProjectResource::routes();
 
@@ -208,14 +200,14 @@ it('judges a relation manager\'s create against the related model and ignores th
 it('takes v5\'s table, column, ignorable, ignoreRecord and modifyRuleUsing', function (): void {
     $edit = fn (TextInput $field): Form => Form::make()->record($this->apollo)->schema([$field]);
 
-    expect(fuPasses($edit(TextInput::make('label')->unique('fu_projects', 'name')), ['label' => 'Apollo']))->toBeTrue()
-        ->and(fuPasses($edit(TextInput::make('label')->unique('fu_projects', 'name')), ['label' => 'Gemini']))->toBeFalse()
-        ->and(fuPasses($edit(TextInput::make('name')->unique(ignoreRecord: false)), ['name' => 'Apollo']))->toBeFalse()
-        ->and(fuPasses($edit(TextInput::make('name')->uniqueValidationIgnoresRecordByDefault(false)->unique()), ['name' => 'Apollo']))->toBeFalse()
-        ->and(fuPasses($edit(TextInput::make('name')->unique(ignorable: fn (): Model => $this->gemini)), ['name' => 'Gemini']))->toBeTrue()
-        ->and(fuPasses($edit(TextInput::make('name')->unique(ignorable: fn (): Model => $this->gemini)), ['name' => 'Apollo']))->toBeFalse()
-        ->and(fuPasses($edit(TextInput::make('name')->unique(modifyRuleUsing: fn (Unique $rule): Unique => $rule->where('team', 'a'))), ['name' => 'Gemini']))->toBeTrue()
-        ->and(fuPasses($edit(TextInput::make('name')->unique(modifyRuleUsing: fn (Unique $rule): Unique => $rule->where('team', 'b'))), ['name' => 'Gemini']))->toBeFalse()
-        ->and(fuPasses(Form::make()->schema([TextInput::make('name')->unique()]), ['name' => 'Apollo']))->toBeTrue()
-        ->and(fuPasses(Form::make()->model(FuProject::class)->schema([TextInput::make('name')->unique()]), ['name' => 'Apollo']))->toBeFalse();
+    expect(formPasses($edit(TextInput::make('label')->unique('fu_projects', 'name')), ['label' => 'Apollo']))->toBeTrue()
+        ->and(formPasses($edit(TextInput::make('label')->unique('fu_projects', 'name')), ['label' => 'Gemini']))->toBeFalse()
+        ->and(formPasses($edit(TextInput::make('name')->unique(ignoreRecord: false)), ['name' => 'Apollo']))->toBeFalse()
+        ->and(formPasses($edit(TextInput::make('name')->uniqueValidationIgnoresRecordByDefault(false)->unique()), ['name' => 'Apollo']))->toBeFalse()
+        ->and(formPasses($edit(TextInput::make('name')->unique(ignorable: fn (): Model => $this->gemini)), ['name' => 'Gemini']))->toBeTrue()
+        ->and(formPasses($edit(TextInput::make('name')->unique(ignorable: fn (): Model => $this->gemini)), ['name' => 'Apollo']))->toBeFalse()
+        ->and(formPasses($edit(TextInput::make('name')->unique(modifyRuleUsing: fn (Unique $rule): Unique => $rule->where('team', 'a'))), ['name' => 'Gemini']))->toBeTrue()
+        ->and(formPasses($edit(TextInput::make('name')->unique(modifyRuleUsing: fn (Unique $rule): Unique => $rule->where('team', 'b'))), ['name' => 'Gemini']))->toBeFalse()
+        ->and(formPasses(Form::make()->schema([TextInput::make('name')->unique()]), ['name' => 'Apollo']))->toBeTrue()
+        ->and(formPasses(Form::make()->model(FuProject::class)->schema([TextInput::make('name')->unique()]), ['name' => 'Apollo']))->toBeFalse();
 });

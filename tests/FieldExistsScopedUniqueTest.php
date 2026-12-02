@@ -8,10 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Exists;
 use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
 use Oriel\Oriel\Page;
@@ -193,11 +191,6 @@ afterEach(function (): void {
     Schema::dropIfExists('fes_projects');
 });
 
-function fesPasses(Form $form, array $data): bool
-{
-    return Validator::make($data, $form->getValidationRules(Request::create('/', 'POST', $data)))->passes();
-}
-
 it('refuses a taken name and an unknown code on the create page, and lets the edited record keep its own name', function (): void {
     FesProjectResource::routes();
 
@@ -217,7 +210,7 @@ it('asks the model\'s own query, so a row its global scope hides does not count 
 
     FesProject::$team = null;
 
-    expect(fesPasses(Form::make()->model(FesProject::class)->schema([TextInput::make('name')->scopedUnique()]), ['name' => 'Gemini']))->toBeFalse();
+    expect(formPasses(Form::make()->model(FesProject::class)->schema([TextInput::make('name')->scopedUnique()]), ['name' => 'Gemini']))->toBeFalse();
 });
 
 it('ignores the row\'s record in a row action\'s modal form and refuses an unknown code there', function (): void {
@@ -247,33 +240,33 @@ it('judges a relation manager\'s create and edit against the related model', fun
 it('takes v5\'s arguments: model, column, ignorable, ignoreRecord and modifyQueryUsing; table, column and modifyRuleUsing', function (): void {
     $edit = fn (TextInput $field): Form => Form::make()->record($this->apollo)->schema([$field]);
 
-    expect(fesPasses($edit(TextInput::make('label')->scopedUnique(FesProject::class, 'name')), ['label' => 'Apollo']))->toBeTrue()
-        ->and(fesPasses($edit(TextInput::make('label')->scopedUnique(FesProject::class, 'name')), ['label' => 'Gemini']))->toBeFalse()
-        ->and(fesPasses($edit(TextInput::make('name')->scopedUnique(ignoreRecord: false)), ['name' => 'Apollo']))->toBeFalse()
-        ->and(fesPasses($edit(TextInput::make('name')->scopedUnique(ignorable: fn (): Model => $this->gemini)), ['name' => 'Gemini']))->toBeTrue()
-        ->and(fesPasses($edit(TextInput::make('name')->scopedUnique(modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'a'))), ['name' => 'Gemini']))->toBeTrue()
-        ->and(fesPasses($edit(TextInput::make('name')->scopedUnique(modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'b'))), ['name' => 'Gemini']))->toBeFalse()
-        ->and(fesPasses(Form::make()->schema([TextInput::make('name')->scopedUnique()]), ['name' => 'Apollo']))->toBeTrue()
-        ->and(fesPasses(Form::make()->schema([TextInput::make('code')->exists('fes_codes')]), ['code' => 'AP']))->toBeTrue()
-        ->and(fesPasses(Form::make()->schema([TextInput::make('label')->exists('fes_codes', 'code')]), ['label' => 'XX']))->toBeFalse()
-        ->and(fesPasses(Form::make()->schema([TextInput::make('code')->exists('fes_codes', modifyRuleUsing: fn (Exists $rule): Exists => $rule->where('code', 'GE'))]), ['code' => 'AP']))->toBeFalse()
-        ->and(fesPasses(Form::make()->schema([TextInput::make('name')->exists()]), ['name' => 'Nowhere']))->toBeTrue()
-        ->and(fesPasses(Form::make()->model(FesProject::class)->schema([TextInput::make('name')->exists()]), ['name' => 'Nowhere']))->toBeFalse();
+    expect(formPasses($edit(TextInput::make('label')->scopedUnique(FesProject::class, 'name')), ['label' => 'Apollo']))->toBeTrue()
+        ->and(formPasses($edit(TextInput::make('label')->scopedUnique(FesProject::class, 'name')), ['label' => 'Gemini']))->toBeFalse()
+        ->and(formPasses($edit(TextInput::make('name')->scopedUnique(ignoreRecord: false)), ['name' => 'Apollo']))->toBeFalse()
+        ->and(formPasses($edit(TextInput::make('name')->scopedUnique(ignorable: fn (): Model => $this->gemini)), ['name' => 'Gemini']))->toBeTrue()
+        ->and(formPasses($edit(TextInput::make('name')->scopedUnique(modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'a'))), ['name' => 'Gemini']))->toBeTrue()
+        ->and(formPasses($edit(TextInput::make('name')->scopedUnique(modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'b'))), ['name' => 'Gemini']))->toBeFalse()
+        ->and(formPasses(Form::make()->schema([TextInput::make('name')->scopedUnique()]), ['name' => 'Apollo']))->toBeTrue()
+        ->and(formPasses(Form::make()->schema([TextInput::make('code')->exists('fes_codes')]), ['code' => 'AP']))->toBeTrue()
+        ->and(formPasses(Form::make()->schema([TextInput::make('label')->exists('fes_codes', 'code')]), ['label' => 'XX']))->toBeFalse()
+        ->and(formPasses(Form::make()->schema([TextInput::make('code')->exists('fes_codes', modifyRuleUsing: fn (Exists $rule): Exists => $rule->where('code', 'GE'))]), ['code' => 'AP']))->toBeFalse()
+        ->and(formPasses(Form::make()->schema([TextInput::make('name')->exists()]), ['name' => 'Nowhere']))->toBeTrue()
+        ->and(formPasses(Form::make()->model(FesProject::class)->schema([TextInput::make('name')->exists()]), ['name' => 'Nowhere']))->toBeFalse();
 });
 
 // v5's scopedExists() (forms/src/Components/Concerns/CanBeValidated.php:203-227): the model's own query, soft deleted rows counted, modifyQueryUsing applied.
 it('asks scopedExists() through the model\'s own query, its global scope applied, the form\'s model by default', function (): void {
     $form = fn (TextInput $field): Form => Form::make()->model(FesProject::class)->schema([$field]);
 
-    expect(fesPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Gemini']))->toBeTrue()
-        ->and(fesPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Nowhere']))->toBeFalse()
-        ->and(fesPasses($form(TextInput::make('label')->scopedExists(FesProject::class, 'name')), ['label' => 'Apollo']))->toBeTrue()
-        ->and(fesPasses($form(TextInput::make('name')->scopedExists(modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'a'))), ['name' => 'Gemini']))->toBeFalse()
-        ->and(fesPasses(Form::make()->schema([TextInput::make('name')->scopedExists()]), ['name' => 'Nowhere']))->toBeTrue();
+    expect(formPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Gemini']))->toBeTrue()
+        ->and(formPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Nowhere']))->toBeFalse()
+        ->and(formPasses($form(TextInput::make('label')->scopedExists(FesProject::class, 'name')), ['label' => 'Apollo']))->toBeTrue()
+        ->and(formPasses($form(TextInput::make('name')->scopedExists(modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'a'))), ['name' => 'Gemini']))->toBeFalse()
+        ->and(formPasses(Form::make()->schema([TextInput::make('name')->scopedExists()]), ['name' => 'Nowhere']))->toBeTrue();
 
     FesProject::$team = 'a';
 
-    expect(fesPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Gemini']))->toBeFalse();
+    expect(formPasses($form(TextInput::make('name')->scopedExists()), ['name' => 'Gemini']))->toBeFalse();
 });
 
 it('counts a soft deleted row for scopedExists(), as v5 lifts the soft deleting scope', function (): void {
@@ -284,8 +277,8 @@ it('counts a soft deleted row for scopedExists(), as v5 lifts the soft deleting 
     });
     FesTrashable::query()->create(['name' => 'Binned'])->delete();
 
-    $passes = fesPasses(Form::make()->model(FesTrashable::class)->schema([TextInput::make('name')->scopedExists()]), ['name' => 'Binned']);
-    $positive = fesPasses(Form::make()->model(FesTrashable::class)->schema([TextInput::make('name')->scopedExists()]), ['name' => 'Nowhere']);
+    $passes = formPasses(Form::make()->model(FesTrashable::class)->schema([TextInput::make('name')->scopedExists()]), ['name' => 'Binned']);
+    $positive = formPasses(Form::make()->model(FesTrashable::class)->schema([TextInput::make('name')->scopedExists()]), ['name' => 'Nowhere']);
     Schema::drop('fes_trashables');
 
     expect($passes)->toBeTrue()->and($positive)->toBeFalse();
