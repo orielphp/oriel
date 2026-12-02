@@ -121,8 +121,8 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
      */
     public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null): static
     {
-        if (str_contains($this->fieldName(), '.')) {
-            throw new InvalidArgumentException(sprintf('The modal table select "%s" has a dotted name, which would store the key where its relationship never reads it. Name it for the relation\'s foreign key or for the relation itself; inside a relation container, name it as the related record\'s own field.', $this->fieldName()));
+        if (str_contains($this->nameOrEmpty(), '.')) {
+            throw new InvalidArgumentException(sprintf('The modal table select "%s" has a dotted name, which would store the key where its relationship never reads it. Name it for the relation\'s foreign key or for the relation itself; inside a relation container, name it as the related record\'s own field.', $this->nameOrEmpty()));
         }
 
         $this->setRelationship($name, $titleAttribute, $modifyQueryUsing);
@@ -165,7 +165,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /** Refused: Oriel has no TableSelect component; its members sit on this field. */
     public function tableSelect(?Closure $callback): never
     {
-        throw new LogicException(sprintf('tableSelect() on the modal table select "%s" is refused: Oriel has no TableSelect component to modify. Its members are this field\'s own: tableConfiguration(), tableArguments() and relationship().', $this->fieldName()));
+        throw new LogicException(sprintf('tableSelect() on the modal table select "%s" is refused: Oriel has no TableSelect component to modify. Its members are this field\'s own: tableConfiguration(), tableArguments() and relationship().', $this->nameOrEmpty()));
     }
 
     public function getOptionLabelUsing(?Closure $callback): static
@@ -241,7 +241,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         }
 
         $query = $this->getTable()->getQuery()
-            ?? throw new LogicException(sprintf('The modal table select "%s" has no relationship(), so its table\'s query() is what it picks from and validates against, and the configured table has none. Feed it with query(), or add relationship().', $this->fieldName()));
+            ?? throw new LogicException(sprintf('The modal table select "%s" has no relationship(), so its table\'s query() is what it picks from and validates against, and the configured table has none. Feed it with query(), or add relationship().', $this->nameOrEmpty()));
 
         return $query->clone();
     }
@@ -350,11 +350,11 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         $configuration = $this->evaluate($this->tableConfiguration);
 
         if (! is_string($configuration) || ! method_exists($configuration, 'configure')) {
-            throw new LogicException(sprintf('The modal table select "%s" needs tableConfiguration(), naming a class with a static configure(Table $table): Table.', $this->fieldName()));
+            throw new LogicException(sprintf('The modal table select "%s" needs tableConfiguration(), naming a class with a static configure(Table $table): Table.', $this->nameOrEmpty()));
         }
 
         $arguments = $this->evaluate($this->tableArguments);
-        $identifier = (string) preg_replace('/[^A-Za-z0-9_]/', '_', $this->fieldName()).'_table_select';
+        $identifier = (string) preg_replace('/[^A-Za-z0-9_]/', '_', $this->nameOrEmpty()).'_table_select';
 
         $table = $configuration::configure(
             Table::make(str_replace('_', '-', $identifier))
@@ -398,7 +398,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             ->deselectAllRecordsWhenFiltered(false)
             ->deferLoading()
             ->recordLabelUsing(fn (Model $record): ?string => $this->optionLabelFromRecord($record))
-            ->forModalTableSelect($this->fieldName());
+            ->forModalTableSelect($this->nameOrEmpty());
     }
 
     /**
@@ -430,7 +430,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     protected function resolveProps(): array
     {
         if ($this->tableConfiguration === null) {
-            throw new LogicException(sprintf('The modal table select "%s" needs tableConfiguration(), naming a class with a static configure(Table $table): Table.', $this->fieldName()));
+            throw new LogicException(sprintf('The modal table select "%s" needs tableConfiguration(), naming a class with a static configure(Table $table): Table.', $this->nameOrEmpty()));
         }
 
         if ($this->relationshipName !== null && $this->modelClass === null) {
@@ -548,7 +548,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             $multiple
                 ? 'The modal table select "%s" is multiple(), so its value is a list of keys, and it was given one key.'
                 : 'The modal table select "%s" holds one key, and it was given a list; declare multiple() for a list.',
-            $this->fieldName(),
+            $this->nameOrEmpty(),
         ));
     }
 
@@ -561,13 +561,13 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         if (! $this->isMultiple()) {
             foreach (['minItems()' => $this->minItems, 'maxItems()' => $this->maxItems, 'getOptionLabelsUsing()' => $this->getOptionLabelsUsing] as $member => $value) {
                 if ($value !== null) {
-                    throw new LogicException(sprintf('The modal table select "%s" declares %s, which counts or labels the records of a multiple() picker, and this one holds one.', $this->fieldName(), $member));
+                    throw new LogicException(sprintf('The modal table select "%s" declares %s, which counts or labels the records of a multiple() picker, and this one holds one.', $this->nameOrEmpty(), $member));
                 }
             }
         }
 
         if ($this->ignoresRelatedRecords !== false && ! $this->getRelationship() instanceof BelongsToMany) {
-            throw new LogicException(sprintf('The modal table select "%s" declares ignoreRelatedRecords(), which leaves a BelongsToMany\'s attached records out of the table, and it has no BelongsToMany relationship.', $this->fieldName()));
+            throw new LogicException(sprintf('The modal table select "%s" declares ignoreRelatedRecords(), which leaves a BelongsToMany\'s attached records out of the table, and it has no BelongsToMany relationship.', $this->nameOrEmpty()));
         }
     }
 
@@ -614,7 +614,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
 
         foreach (['action', 'url', 'confirm', 'savesForm'] as $key) {
             if (array_key_exists($key, $props)) {
-                throw new LogicException(sprintf('The select action of the modal table select "%s" declares %s, and it posts nowhere: the picked record is written into the field, and saved with its form.', $this->fieldName(), $key));
+                throw new LogicException(sprintf('The select action of the modal table select "%s" declares %s, and it posts nowhere: the picked record is written into the field, and saved with its form.', $this->nameOrEmpty(), $key));
             }
         }
 
@@ -629,13 +629,13 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         ));
 
         if ($undrawn !== []) {
-            throw new LogicException(sprintf('The select action of the modal table select "%s" sets %s, which its trigger does not draw: the trigger draws the action\'s label and nothing else.', $this->fieldName(), implode(', ', $undrawn)));
+            throw new LogicException(sprintf('The select action of the modal table select "%s" sets %s, which its trigger does not draw: the trigger draws the action\'s label and nothing else.', $this->nameOrEmpty(), implode(', ', $undrawn)));
         }
 
         $unsupported = array_values(array_diff(array_keys($modal), self::MODAL_KEYS));
 
         if ($unsupported !== []) {
-            throw new LogicException(sprintf('The select action of the modal table select "%s" sets %s, which its slide-over does not draw.', $this->fieldName(), implode(', ', $unsupported)));
+            throw new LogicException(sprintf('The select action of the modal table select "%s" sets %s, which its slide-over does not draw.', $this->nameOrEmpty(), implode(', ', $unsupported)));
         }
     }
 
@@ -658,13 +658,6 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             return $label;
         }
 
-        return Str::of($this->relationshipName ?? $this->fieldName())->kebab()->replace(['-', '_'], ' ')->ucfirst()->toString();
-    }
-
-    /** Non-null: every caller interpolates it into a message. */
-    #[\Override]
-    protected function fieldName(): string
-    {
-        return parent::fieldName() ?? '';
+        return Str::of($this->relationshipName ?? $this->nameOrEmpty())->kebab()->replace(['-', '_'], ' ')->ucfirst()->toString();
     }
 }

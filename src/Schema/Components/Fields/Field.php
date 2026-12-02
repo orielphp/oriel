@@ -403,6 +403,12 @@ abstract class Field extends Component
         return is_string($name) && $name !== '' ? $name : null;
     }
 
+    /** For a message or a key that interpolates the name, where an unnamed field reads as an empty string. */
+    protected function nameOrEmpty(): string
+    {
+        return $this->fieldName() ?? '';
+    }
+
     #[\Override]
     protected function forgetDefault(): void
     {

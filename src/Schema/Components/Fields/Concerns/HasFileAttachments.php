@@ -174,7 +174,7 @@ trait HasFileAttachments
         $name = is_string($disk) ? $disk : config('filesystems.default');
 
         if (! is_string($name)) {
-            throw new InvalidArgumentException(sprintf('%s "%s" has no disk for its attachments.', ucfirst($this->toolbarNoun()), $this->stateKey()));
+            throw new InvalidArgumentException(sprintf('%s "%s" has no disk for its attachments.', ucfirst($this->toolbarNoun()), $this->nameOrEmpty()));
         }
 
         return $name === 'local' && $visibility === 'public' ? 'public' : $name;
@@ -201,7 +201,7 @@ trait HasFileAttachments
         ]);
 
         if (! is_string($path) || $path === '') {
-            throw new RuntimeException(sprintf('The attachment for %s "%s" could not be stored.', $this->toolbarNoun(), $this->stateKey()));
+            throw new RuntimeException(sprintf('The attachment for %s "%s" could not be stored.', $this->toolbarNoun(), $this->nameOrEmpty()));
         }
 
         return [$disk, $path];

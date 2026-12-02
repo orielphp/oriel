@@ -14,9 +14,7 @@ trait ParsesCompoundFilterState
 {
     public function filterStateName(): string
     {
-        $name = $this->propValue('name');
-
-        return is_string($name) ? $name : '';
+        return $this->nameOrEmpty();
     }
 
     /** The parsed value is already the shape the client resubmits. */

@@ -183,7 +183,7 @@ trait InteractsWithToolbarButtons
     {
         foreach ($groups as $group) {
             if (! is_array($group)) {
-                throw new InvalidArgumentException(sprintf('%s() on the %s "%s" takes a list of GROUPS, each of them a list of button names, because the grouping is what draws the toolbar separators.', $setter, $this->toolbarNoun(), $this->stateKey()));
+                throw new InvalidArgumentException(sprintf('%s() on the %s "%s" takes a list of GROUPS, each of them a list of button names, because the grouping is what draws the toolbar separators.', $setter, $this->toolbarNoun(), $this->nameOrEmpty()));
             }
 
             $this->guardButtonNames($group, $setter);
@@ -199,7 +199,7 @@ trait InteractsWithToolbarButtons
 
         foreach ($buttons as $button) {
             if (! is_string($button) || ! in_array($button, $vocabulary, true)) {
-                throw new InvalidArgumentException(sprintf('%s() on the %s "%s" names "%s", which is not one of the toolbar buttons [%s].', $setter, $this->toolbarNoun(), $this->stateKey(), is_string($button) ? $button : get_debug_type($button), implode(', ', $vocabulary)));
+                throw new InvalidArgumentException(sprintf('%s() on the %s "%s" names "%s", which is not one of the toolbar buttons [%s].', $setter, $this->toolbarNoun(), $this->nameOrEmpty(), is_string($button) ? $button : get_debug_type($button), implode(', ', $vocabulary)));
             }
         }
     }
@@ -209,13 +209,6 @@ trait InteractsWithToolbarButtons
         if ($this->toolbarButtons instanceof Closure) {
             throw new InvalidArgumentException(sprintf('You cannot use %s() when the toolbar buttons are returned from a closure: the modification has nothing to apply to until that closure resolves. Leave the buttons out of what the closure returns instead.', $setter));
         }
-    }
-
-    private function stateKey(): string
-    {
-        $name = $this->propValue('name');
-
-        return is_string($name) ? $name : '';
     }
 
     /**

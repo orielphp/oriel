@@ -175,11 +175,7 @@ final class Select extends Field implements CanSaveThroughRelationship
      */
     public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null, string|Closure|null $placeholder = null): static
     {
-        return $this->withBooleanOptions()
-            ->options([
-                ['value' => 1, 'label' => $trueLabel === null ? $this->chrome('forms.boolean_true') : $this->evaluate($trueLabel)],
-                ['value' => 0, 'label' => $falseLabel === null ? $this->chrome('forms.boolean_false') : $this->evaluate($falseLabel)],
-            ])
+        return $this->withBooleanOptions($trueLabel, $falseLabel)
             ->placeholder($placeholder ?? '-');
     }
 
@@ -194,7 +190,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     {
         if (is_array($condition)) {
             if ($condition === []) {
-                throw new InvalidArgumentException(sprintf('The select "%s" declares searchable([]) with no columns to search. v5 accepts this and silently matches every record; pass the columns, or call searchable() to search the relationship title attribute.', $this->fieldName()));
+                throw new InvalidArgumentException(sprintf('The select "%s" declares searchable([]) with no columns to search. v5 accepts this and silently matches every record; pass the columns, or call searchable() to search the relationship title attribute.', $this->nameOrEmpty()));
             }
 
             $this->searchColumns = array_values($condition);
@@ -257,7 +253,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     public function createOptionForm(array $components): static
     {
         if ($components === []) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares createOptionForm() with no fields; a create modal needs at least one field to fill.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares createOptionForm() with no fields; a create modal needs at least one field to fill.', $this->nameOrEmpty()));
         }
 
         $this->createOptionComponents = $components;
@@ -275,7 +271,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     public function editOptionForm(array $components): static
     {
         if ($components === []) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares editOptionForm() with no fields; an edit modal needs at least one field to fill.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares editOptionForm() with no fields; an edit modal needs at least one field to fill.', $this->nameOrEmpty()));
         }
 
         $this->editOptionComponents = $components;
@@ -532,7 +528,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null, bool $ignoreRecord = false): static
     {
         if ($this->hasProp('options')) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares both options() and relationship(); they are mutually exclusive.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares both options() and relationship(); they are mutually exclusive.', $this->nameOrEmpty()));
         }
 
         $this->setRelationship($name, $titleAttribute, $modifyQueryUsing);
@@ -602,7 +598,7 @@ final class Select extends Field implements CanSaveThroughRelationship
             $this->optionsQuery(),
             $this->searchColumns() ?? [],
             $search,
-            sprintf('search column on the select "%s"', $this->fieldName()),
+            sprintf('search column on the select "%s"', $this->nameOrEmpty()),
         );
 
         return $this->relatedOptionPairs($query->limit($this->resolvedOptionsLimit()));
@@ -635,14 +631,14 @@ final class Select extends Field implements CanSaveThroughRelationship
 
         if ($this->relationshipName !== null) {
             if (array_key_exists('options', $props)) {
-                throw new InvalidArgumentException(sprintf('The select "%s" declares both options() and relationship(); they are mutually exclusive.', $this->fieldName()));
+                throw new InvalidArgumentException(sprintf('The select "%s" declares both options() and relationship(); they are mutually exclusive.', $this->nameOrEmpty()));
             }
 
             if ($this->preloadsOptions($searchable)) {
                 $props['options'] = $this->relatedOptionPairs($this->optionsQuery()->limit($this->resolvedOptionsLimit()));
             } else {
                 if (! array_key_exists('optionsUrl', $props)) {
-                    throw new InvalidArgumentException(sprintf('The select "%s" is a searchable relationship select that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put it on a resource-owned schema or a page registered through Page::route() (either injects its options route), or call preload() to embed the options as before.', $this->fieldName()));
+                    throw new InvalidArgumentException(sprintf('The select "%s" is a searchable relationship select that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put it on a resource-owned schema or a page registered through Page::route() (either injects its options route), or call preload() to embed the options as before.', $this->nameOrEmpty()));
                 }
 
                 // Positive, because Vue coerces an absent boolean prop to false.
@@ -654,7 +650,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         $this->refuseDisabledOptionsOnOpenSet($this->holdsOpenOptionSet());
 
         if ($this->getSearchResultsUsing !== null && ! array_key_exists('optionsUrl', $props)) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares getSearchResultsUsing() outside a resource context or a page registered through Page::route(); the closure needs their options route to serve it, or use optionsUrl() with your own route.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares getSearchResultsUsing() outside a resource context or a page registered through Page::route(); the closure needs their options route to serve it, or use optionsUrl() with your own route.', $this->nameOrEmpty()));
         }
 
         $props = $this->withOptionsUrlQuery($props);
@@ -714,15 +710,6 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $props;
     }
 
-    /** Non-null: every caller interpolates it into a message. */
-    #[\Override]
-    protected function fieldName(): string
-    {
-        $name = $this->propValue('name');
-
-        return is_string($name) ? $name : '';
-    }
-
     /**
      * A list needs multiple(), and multiple() refuses a scalar; checked here since multiple() may
      * be a closure.
@@ -740,15 +727,15 @@ final class Select extends Field implements CanSaveThroughRelationship
         // A filled value is the client's (or a record's), not the author's declaration: a 422, not
         // a 500.
         if ($misshapen && $this->defaultFilled) {
-            throw ValidationException::withMessages([$this->fieldName() => sprintf('The %s field takes %s.', $this->fieldName(), $multiple ? 'a list of values' : 'one value')]);
+            throw ValidationException::withMessages([$this->nameOrEmpty() => sprintf('The %s field takes %s.', $this->nameOrEmpty(), $multiple ? 'a list of values' : 'one value')]);
         }
 
         if (is_array($props['default']) && ! $multiple) {
-            throw new InvalidArgumentException(sprintf('The select "%s" has a list default but is not multiple().', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" has a list default but is not multiple().', $this->nameOrEmpty()));
         }
 
         if (! is_array($props['default']) && $multiple) {
-            throw new InvalidArgumentException(sprintf('The multiple select "%s" requires a list default.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The multiple select "%s" requires a list default.', $this->nameOrEmpty()));
         }
     }
 
@@ -772,7 +759,7 @@ final class Select extends Field implements CanSaveThroughRelationship
             return;
         }
 
-        throw new InvalidArgumentException(sprintf('The select "%s" declares preload() without relationship(), and there is nothing to preload: declared options already ride the node, and an author-supplied optionsUrl cannot be resolved server-side. Drop preload().', $this->fieldName()));
+        throw new InvalidArgumentException(sprintf('The select "%s" declares preload() without relationship(), and there is nothing to preload: declared options already ride the node, and an author-supplied optionsUrl cannot be resolved server-side. Drop preload().', $this->nameOrEmpty()));
     }
 
     /**
@@ -783,7 +770,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     private function guardSearchColumns(): void
     {
         if ($this->relationshipName !== null && $this->getSearchResultsUsing === null && $this->searchColumns() === null && $this->hasAsyncSearch()) {
-            throw new InvalidArgumentException(sprintf('The select "%s" labels its records through getOptionLabelFromRecordUsing() with no title attribute, so its search has no column to match. Name the columns with searchable([...]).', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" labels its records through getOptionLabelFromRecordUsing() with no title attribute, so its search has no column to match. Name the columns with searchable([...]).', $this->nameOrEmpty()));
         }
 
         if ($this->searchColumns === null) {
@@ -791,11 +778,11 @@ final class Select extends Field implements CanSaveThroughRelationship
         }
 
         if ($this->relationshipName === null) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares searchable() with columns but no relationship(), and there is no query for those columns to search: declared options filter client-side on their labels, and an author-supplied optionsUrl is the app\'s own route. Drop the columns, or add relationship().', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares searchable() with columns but no relationship(), and there is no query for those columns to search: declared options filter client-side on their labels, and an author-supplied optionsUrl is the app\'s own route. Drop the columns, or add relationship().', $this->nameOrEmpty()));
         }
 
         if ($this->getSearchResultsUsing !== null) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares searchable() with columns and getSearchResultsUsing(); the closure owns the whole search, so the columns would never run. Drop one of the two.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares searchable() with columns and getSearchResultsUsing(); the closure owns the whole search, so the columns would never run. Drop one of the two.', $this->nameOrEmpty()));
         }
     }
 
@@ -884,26 +871,26 @@ final class Select extends Field implements CanSaveThroughRelationship
     {
         if ($this->createOptionComponents === []) {
             if ($this->createOptionUrl !== null || $this->createOptionModalHeading !== null) {
-                throw new InvalidArgumentException(sprintf('The select "%s" declares create-option chrome without createOptionForm(), so the modal it describes can never open.', $this->fieldName()));
+                throw new InvalidArgumentException(sprintf('The select "%s" declares create-option chrome without createOptionForm(), so the modal it describes can never open.', $this->nameOrEmpty()));
             }
 
             return null;
         }
 
         if ($this->createOptionUsing !== null && $this->createOptionUrl !== null) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares both createOptionUsing() and createOptionUrl(). The url\'s route creates the option, so the closure would never run. Drop one.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares both createOptionUsing() and createOptionUrl(). The url\'s route creates the option, so the closure would never run. Drop one.', $this->nameOrEmpty()));
         }
 
         if ($this->createOptionUrl === null && $this->routedCreateOptionUrl === null) {
             throw new InvalidArgumentException($this->createOptionUsing !== null
-                ? sprintf('The select "%s" declares createOptionUsing() outside a resource form; the closure needs the resource\'s create-option route to serve it, or use createOptionUrl() with your own route.', $this->fieldName())
-                : sprintf('The select "%s" declares createOptionForm() without createOptionUrl(), so the form has nowhere to submit. Point it at a route that creates the record and flashes CreatedOption::make().', $this->fieldName()));
+                ? sprintf('The select "%s" declares createOptionUsing() outside a resource form; the closure needs the resource\'s create-option route to serve it, or use createOptionUrl() with your own route.', $this->nameOrEmpty())
+                : sprintf('The select "%s" declares createOptionForm() without createOptionUrl(), so the form has nowhere to submit. Point it at a route that creates the record and flashes CreatedOption::make().', $this->nameOrEmpty()));
         }
 
         $url = $this->evaluate($this->createOptionUrl ?? $this->routedCreateOptionUrl);
 
         if (! is_string($url) || $url === '') {
-            throw new InvalidArgumentException(sprintf('The select "%s" resolved createOptionUrl() to something other than a non-empty string.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" resolved createOptionUrl() to something other than a non-empty string.', $this->nameOrEmpty()));
         }
 
         $chrome = [
@@ -937,7 +924,7 @@ final class Select extends Field implements CanSaveThroughRelationship
         $width = $this->evaluate($this->optionModalWidth);
 
         if ($width !== null && ! $width instanceof Width) {
-            throw new InvalidArgumentException(sprintf('The select "%s" has optionModalWidth() resolving to %s, not a Width.', $this->fieldName(), get_debug_type($width)));
+            throw new InvalidArgumentException(sprintf('The select "%s" has optionModalWidth() resolving to %s, not a Width.', $this->nameOrEmpty(), get_debug_type($width)));
         }
 
         if ($width !== null) {
@@ -958,28 +945,28 @@ final class Select extends Field implements CanSaveThroughRelationship
     {
         if ($this->editOptionComponents === []) {
             if ($this->editOptionUrl !== null || $this->editOptionModalHeading !== null) {
-                throw new InvalidArgumentException(sprintf('The select "%s" declares edit-option chrome without editOptionForm(), so the modal it describes can never open.', $this->fieldName()));
+                throw new InvalidArgumentException(sprintf('The select "%s" declares edit-option chrome without editOptionForm(), so the modal it describes can never open.', $this->nameOrEmpty()));
             }
 
             return null;
         }
 
         if ($multiple) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares editOptionForm() beside multiple(), and editing one of several selected options is not a surface this field has: Filament v5 has none either, its edit action returning null for a multiple() select. Drop editOptionForm() or drop multiple().', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares editOptionForm() beside multiple(), and editing one of several selected options is not a surface this field has: Filament v5 has none either, its edit action returning null for a multiple() select. Drop editOptionForm() or drop multiple().', $this->nameOrEmpty()));
         }
 
         if ($this->editOptionUrl === null) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares editOptionForm() without editOptionUrl(), so the form has nowhere to read from or submit to. Point it at a route carrying %s that returns the option\'s values on GET and flashes UpdatedOption::make() on submit.', $this->fieldName(), self::OPTION_KEY_PLACEHOLDER));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares editOptionForm() without editOptionUrl(), so the form has nowhere to read from or submit to. Point it at a route carrying %s that returns the option\'s values on GET and flashes UpdatedOption::make() on submit.', $this->nameOrEmpty(), self::OPTION_KEY_PLACEHOLDER));
         }
 
         $url = $this->evaluate($this->editOptionUrl);
 
         if (! is_string($url) || $url === '') {
-            throw new InvalidArgumentException(sprintf('The select "%s" resolved editOptionUrl() to something other than a non-empty string.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" resolved editOptionUrl() to something other than a non-empty string.', $this->nameOrEmpty()));
         }
 
         if (! str_contains($url, self::OPTION_KEY_PLACEHOLDER)) {
-            throw new InvalidArgumentException(sprintf('The select "%s" resolved editOptionUrl() to "%s", which carries no %s placeholder, so it would edit the same record whichever option is selected.', $this->fieldName(), $url, self::OPTION_KEY_PLACEHOLDER));
+            throw new InvalidArgumentException(sprintf('The select "%s" resolved editOptionUrl() to "%s", which carries no %s placeholder, so it would edit the same record whichever option is selected.', $this->nameOrEmpty(), $url, self::OPTION_KEY_PLACEHOLDER));
         }
 
         return $this->withOptionModalChrome([
@@ -1154,11 +1141,11 @@ final class Select extends Field implements CanSaveThroughRelationship
         $counts = array_keys(array_intersect_key(['minItems' => true, 'maxItems' => true], $props));
 
         if (! $multiple && $counts !== []) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares %s without multiple(); a single select holds one value, so there is no count to bound.', $this->fieldName(), implode(' and ', array_map(static fn (string $prop): string => $prop.'()', $counts))));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares %s without multiple(); a single select holds one value, so there is no count to bound.', $this->nameOrEmpty(), implode(' and ', array_map(static fn (string $prop): string => $prop.'()', $counts))));
         }
 
         if ($multiple && $this->holdsBooleanOptions) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares boolean() with multiple(); the two values are mutually exclusive, so a multi-select over them cannot mean anything.', $this->fieldName()));
+            throw new InvalidArgumentException(sprintf('The select "%s" declares boolean() with multiple(); the two values are mutually exclusive, so a multi-select over them cannot mean anything.', $this->nameOrEmpty()));
         }
 
         unset($props['minItems'], $props['maxItems']);

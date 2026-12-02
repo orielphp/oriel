@@ -76,7 +76,7 @@ trait InteractsWithRelationship
     /** The state path, as the form's lifecycle keys it. */
     public function getName(): string
     {
-        return $this->relationshipFieldName();
+        return $this->nameOrEmpty();
     }
 
     /**
@@ -129,7 +129,7 @@ trait InteractsWithRelationship
         $relation = $this->getRelationship();
 
         if ($relation instanceof BelongsTo) {
-            return $relation->getForeignKeyName() !== Str::afterLast($this->relationshipFieldName(), '.');
+            return $relation->getForeignKeyName() !== Str::afterLast($this->nameOrEmpty(), '.');
         }
 
         return $relation !== null;
@@ -209,7 +209,7 @@ trait InteractsWithRelationship
      */
     protected function setRelationship(?string $name, ?string $titleAttribute, ?Closure $modifyQueryUsing): void
     {
-        $name ??= $this->relationshipFieldName();
+        $name ??= $this->nameOrEmpty();
 
         if ($name === '' || $titleAttribute === '') {
             throw new InvalidArgumentException(sprintf('%s needs a non-empty relationship name, and a title attribute that is either omitted or non-empty.', $this->describeField()));
@@ -399,7 +399,7 @@ trait InteractsWithRelationship
     /** Named in every refusal: `The select "tags"`. */
     protected function describeField(): string
     {
-        return sprintf('The %s "%s"', Str::of(class_basename(static::class))->headline()->lower()->toString(), $this->relationshipFieldName());
+        return sprintf('The %s "%s"', Str::of(class_basename(static::class))->headline()->lower()->toString(), $this->nameOrEmpty());
     }
 
     protected function newRelationshipModel(): Model
@@ -409,14 +409,6 @@ trait InteractsWithRelationship
         }
 
         return new $this->modelClass;
-    }
-
-    /** Non-null: every caller interpolates it into a message. */
-    protected function relationshipFieldName(): string
-    {
-        $name = $this->propValue('name');
-
-        return is_string($name) ? $name : '';
     }
 
     /**

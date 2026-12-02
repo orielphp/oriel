@@ -136,7 +136,7 @@ final class RichEditor extends TextField
         $tags = $this->evaluate($this->mergeTags) ?? [];
 
         if (! is_array($tags)) {
-            throw new InvalidArgumentException(sprintf('mergeTags() on rich editor "%s" must resolve to an array.', $this->stateKey()));
+            throw new InvalidArgumentException(sprintf('mergeTags() on rich editor "%s" must resolve to an array.', $this->nameOrEmpty()));
         }
 
         $normalized = [];
@@ -146,7 +146,7 @@ final class RichEditor extends TextField
         // same.
         foreach ($tags as $id => $label) {
             if (! is_string($label) || $label === '') {
-                throw new InvalidArgumentException(sprintf('Every merge tag label on rich editor "%s" must be a non-empty string.', $this->stateKey()));
+                throw new InvalidArgumentException(sprintf('Every merge tag label on rich editor "%s" must be a non-empty string.', $this->nameOrEmpty()));
             }
 
             $normalized[is_string($id) ? $id : $label] = $label;
@@ -182,10 +182,10 @@ final class RichEditor extends TextField
         }
 
         if (! is_array($colors)) {
-            throw new InvalidArgumentException(sprintf('textColors() on rich editor "%s" must resolve to an array.', $this->stateKey()));
+            throw new InvalidArgumentException(sprintf('textColors() on rich editor "%s" must resolve to an array.', $this->nameOrEmpty()));
         }
 
-        return TextColor::normalize($colors, sprintf('rich editor "%s"', $this->stateKey()));
+        return TextColor::normalize($colors, sprintf('rich editor "%s"', $this->nameOrEmpty()));
     }
 
     /** A colour picker beside the palette, whose pick is stored as its own value. */
@@ -278,7 +278,7 @@ final class RichEditor extends TextField
         }
 
         if (! is_string($offset) || preg_match('/^(?:0|[0-9]+(?:\.[0-9]+)?(?:px|rem|em|vh|%)|var\(--[a-zA-Z0-9_-]+\))$/D', $offset) !== 1) {
-            throw new InvalidArgumentException(sprintf('stickyOffset() on rich editor "%s" takes a length such as "4rem" or "64px", or a custom property such as "var(--topbar-height)", not "%s".', $this->stateKey(), is_string($offset) ? $offset : get_debug_type($offset)));
+            throw new InvalidArgumentException(sprintf('stickyOffset() on rich editor "%s" takes a length such as "4rem" or "64px", or a custom property such as "var(--topbar-height)", not "%s".', $this->nameOrEmpty(), is_string($offset) ? $offset : get_debug_type($offset)));
         }
 
         return $offset;
@@ -341,7 +341,7 @@ final class RichEditor extends TextField
         $visibility = $this->evaluate($this->fileAttachmentsVisibility) ?? 'public';
 
         if (! in_array($visibility, ['public', 'private'], true)) {
-            throw new InvalidArgumentException(sprintf('fileAttachmentsVisibility() on rich editor "%s" must be "public" or "private".', $this->stateKey()));
+            throw new InvalidArgumentException(sprintf('fileAttachmentsVisibility() on rich editor "%s" must be "public" or "private".', $this->nameOrEmpty()));
         }
 
         return $visibility;
@@ -418,13 +418,13 @@ final class RichEditor extends TextField
         $mergeTags = $this->getMergeTags();
 
         if ($mergeTags === [] && $this->hasToolbarButton('mergeTags')) {
-            throw new InvalidArgumentException(sprintf('Rich editor "%s" draws the mergeTags button but declares no mergeTags(), so the button would open nothing.', $this->stateKey()));
+            throw new InvalidArgumentException(sprintf('Rich editor "%s" draws the mergeTags button but declares no mergeTags(), so the button would open nothing.', $this->nameOrEmpty()));
         }
 
         $panel = $this->getActivePanel();
 
         if ($panel !== null && ($panel !== 'mergeTags' || $mergeTags === [])) {
-            throw new InvalidArgumentException(sprintf('activePanel("%s") on rich editor "%s" names no panel it draws; the one panel is mergeTags, and it needs mergeTags().', $panel, $this->stateKey()));
+            throw new InvalidArgumentException(sprintf('activePanel("%s") on rich editor "%s" names no panel it draws; the one panel is mergeTags, and it needs mergeTags().', $panel, $this->nameOrEmpty()));
         }
 
         if ($mergeTags !== []) {
@@ -707,7 +707,7 @@ final class RichEditor extends TextField
 
     private function refusal(string $method, string $ground): InvalidArgumentException
     {
-        return new InvalidArgumentException(sprintf('RichEditor::%s() is not carried on rich editor "%s": %s', $method, $this->stateKey(), $ground));
+        return new InvalidArgumentException(sprintf('RichEditor::%s() is not carried on rich editor "%s": %s', $method, $this->nameOrEmpty(), $ground));
     }
 
     #[\Override]

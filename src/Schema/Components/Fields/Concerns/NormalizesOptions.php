@@ -161,14 +161,18 @@ trait NormalizesOptions
     }
 
     /**
-     * boolean()'s 1 and 0 are not the only honest values: a JSON `false` fails `in` while passing
-     * `boolean`. So the field derives `boolean` instead of the whitelist.
+     * Options 1 and 0 labelled from the localized chrome unless named. They are not the only
+     * honest values: a JSON `false` fails `in` while passing `boolean`, so the field derives
+     * `boolean` instead of the whitelist.
      */
-    protected function withBooleanOptions(): static
+    protected function withBooleanOptions(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null): static
     {
         $this->holdsBooleanOptions = true;
 
-        return $this;
+        return $this->options([
+            ['value' => 1, 'label' => $trueLabel === null ? $this->chrome('forms.boolean_true') : $this->evaluate($trueLabel)],
+            ['value' => 0, 'label' => $falseLabel === null ? $this->chrome('forms.boolean_false') : $this->evaluate($falseLabel)],
+        ]);
     }
 
     /** @return list<mixed> */

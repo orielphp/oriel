@@ -7,12 +7,12 @@ namespace Oriel\Oriel\Schema\Components\Tabs;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
+use Oriel\Oriel\Schema\Concerns\DerivesKeyFromLabel;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\InheritsColumns;
@@ -28,6 +28,7 @@ final class Tab extends Component implements DefersLoading
 {
     use CanBeDisabled;
     use CanDeferLoading;
+    use DerivesKeyFromLabel;
     use HasInlineLabel;
     use HasLabel;
     use InheritsColumns;
@@ -217,26 +218,6 @@ final class Tab extends Component implements DefersLoading
         $badge = $this->resolvedBadge($query);
 
         return $badge === null ? $props : [...$props, 'badge' => $badge];
-    }
-
-    /**
-     * A slug of the label, as in v5; an unlabelled tab keeps its authored key. Called by Tabs.
-     */
-    public function defaultKeyFromLabel(): static
-    {
-        if ($this->hasKey()) {
-            return $this;
-        }
-
-        $label = $this->propValue('label');
-
-        if (! is_string($label) || $label === '') {
-            return $this;
-        }
-
-        $slug = Str::slug(Str::transliterate($label, strict: true));
-
-        return $slug === '' ? $this : $this->key($slug);
     }
 
     /**

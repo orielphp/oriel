@@ -129,7 +129,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
     public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null): static
     {
         if ($this->hasProp('options')) {
-            throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares both options() and relationship(); they are mutually exclusive.', $this->relationshipFieldName()));
+            throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares both options() and relationship(); they are mutually exclusive.', $this->nameOrEmpty()));
         }
 
         $this->setRelationship($name, $titleAttribute, $modifyQueryUsing);
@@ -167,12 +167,12 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
 
         if ($this->relationshipName !== null) {
             if (array_key_exists('options', $props)) {
-                throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares both options() and relationship(); they are mutually exclusive.', $this->relationshipFieldName()));
+                throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares both options() and relationship(); they are mutually exclusive.', $this->nameOrEmpty()));
             }
 
             $props = $this->withRelationshipOptions($props);
         } elseif ($this->getOptionDescriptionFromRecordUsing !== null) {
-            throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares getOptionDescriptionFromRecordUsing() without relationship(), so there is no record to describe. Use descriptions().', $this->relationshipFieldName()));
+            throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares getOptionDescriptionFromRecordUsing() without relationship(), so there is no record to describe. Use descriptions().', $this->nameOrEmpty()));
         }
 
         $props = $this->withEnumMaps($this->withNormalizedOptions($props), ['descriptions' => HasDescription::class]);
@@ -200,7 +200,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
             if ($this->relationshipName === null && ($props[$affordance] ?? false) === true && ($props['options'] ?? []) === []) {
                 throw new InvalidArgumentException(sprintf(
                     'CheckboxList "%s" declares %s() but has no options() to %s.',
-                    $this->relationshipFieldName(),
+                    $this->nameOrEmpty(),
                     $affordance,
                     $affordance === 'searchable' ? 'search' : 'toggle',
                 ));

@@ -157,11 +157,7 @@ final class ToggleButtons extends Field
      */
     public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null): static
     {
-        return $this->withBooleanOptions()
-            ->options([
-                ['value' => 1, 'label' => $trueLabel === null ? $this->chrome('forms.boolean_true') : $this->evaluate($trueLabel)],
-                ['value' => 0, 'label' => $falseLabel === null ? $this->chrome('forms.boolean_false') : $this->evaluate($falseLabel)],
-            ])
+        return $this->withBooleanOptions($trueLabel, $falseLabel)
             ->colors([1 => 'success', 0 => 'danger'])
             ->icons([1 => 'check', 0 => 'circle-x']);
     }

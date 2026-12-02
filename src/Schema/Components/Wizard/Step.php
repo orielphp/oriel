@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Wizard;
 
 use Closure;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
+use Oriel\Oriel\Schema\Concerns\DerivesKeyFromLabel;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\InheritsColumns;
@@ -27,6 +27,7 @@ final class Step extends Component implements DefersLoading
 {
     use CanBeDisabled;
     use CanDeferLoading;
+    use DerivesKeyFromLabel;
     use HasInlineLabel;
     use HasLabel;
     use InheritsColumns;
@@ -67,24 +68,6 @@ final class Step extends Component implements DefersLoading
     public function completedIcon(string $icon): static
     {
         return $this->prop('completedIcon', $icon);
-    }
-
-    /** A slug of the label, as Tab and v5's setUp() derive it. Called by Wizard. */
-    public function defaultKeyFromLabel(): static
-    {
-        if ($this->hasKey()) {
-            return $this;
-        }
-
-        $label = $this->propValue('label');
-
-        if (! is_string($label) || $label === '') {
-            return $this;
-        }
-
-        $slug = Str::slug(Str::transliterate($label, strict: true));
-
-        return $slug === '' ? $this : $this->key($slug);
     }
 
     /**

@@ -9,6 +9,8 @@ use Closure;
 /** v5's `CanBeAutocapitalized`: true sends `on`, false `off`, a string as the value, null nothing. */
 trait CanBeAutocapitalized
 {
+    use ResolvesOnOffToken;
+
     private bool|string|Closure|null $autocapitalize = null;
 
     public function autocapitalize(bool|string|Closure|null $autocapitalize = true): static
@@ -20,13 +22,6 @@ trait CanBeAutocapitalized
 
     public function getAutocapitalize(): ?string
     {
-        $autocapitalize = $this->evaluate($this->autocapitalize);
-
-        return match (true) {
-            $autocapitalize === true => 'on',
-            $autocapitalize === false => 'off',
-            is_string($autocapitalize) && $autocapitalize !== '' => $autocapitalize,
-            default => null,
-        };
+        return $this->onOffToken($this->evaluate($this->autocapitalize));
     }
 }

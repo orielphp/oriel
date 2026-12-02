@@ -9,6 +9,8 @@ use Closure;
 /** v5's `CanBeAutocompleted`: true sends `on`, false `off`, a string as the token, null nothing. */
 trait CanBeAutocompleted
 {
+    use ResolvesOnOffToken;
+
     private bool|string|Closure|null $autocomplete = null;
 
     public function autocomplete(bool|string|Closure|null $autocomplete = true): static
@@ -20,13 +22,6 @@ trait CanBeAutocompleted
 
     public function getAutocomplete(): ?string
     {
-        $autocomplete = $this->evaluate($this->autocomplete);
-
-        return match (true) {
-            $autocomplete === true => 'on',
-            $autocomplete === false => 'off',
-            is_string($autocomplete) && $autocomplete !== '' => $autocomplete,
-            default => null,
-        };
+        return $this->onOffToken($this->evaluate($this->autocomplete));
     }
 }
