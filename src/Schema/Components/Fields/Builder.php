@@ -343,22 +343,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
             return $width->value;
         }
 
-        $columns = $this->resolvedBlockPickerColumns();
-
-        if ($columns === null) {
-            return null;
-        }
-
-        $count = is_int($columns) ? $columns : max($columns);
-
-        return match ($count) {
-            2 => Width::Medium->value,
-            3 => Width::TwoExtraLarge->value,
-            4 => Width::FourExtraLarge->value,
-            5 => Width::SixExtraLarge->value,
-            6 => Width::SevenExtraLarge->value,
-            default => null,
-        };
+        return Width::forPickerColumns($this->resolvedBlockPickerColumns())?->value;
     }
 
     #[\Override]

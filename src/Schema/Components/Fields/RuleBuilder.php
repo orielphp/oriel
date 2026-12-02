@@ -152,10 +152,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
         return GridVocabulary::normalizeColumns($columns);
     }
 
-    /**
-     * The Builder's derivation: an undeclared width follows the largest column count; counts
-     * outside 2 to 6 derive nothing.
-     */
+    /** An undeclared width follows the column count, as the Builder's does (Width::forPickerColumns()). */
     private function resolvedConstraintPickerWidth(): ?string
     {
         $width = $this->evaluate($this->constraintPickerWidth);
@@ -168,22 +165,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
             return $width->value;
         }
 
-        $columns = $this->resolvedConstraintPickerColumns();
-
-        if ($columns === null) {
-            return null;
-        }
-
-        $count = is_int($columns) ? $columns : max($columns);
-
-        return match ($count) {
-            2 => Width::Medium->value,
-            3 => Width::TwoExtraLarge->value,
-            4 => Width::FourExtraLarge->value,
-            5 => Width::SixExtraLarge->value,
-            6 => Width::SevenExtraLarge->value,
-            default => null,
-        };
+        return Width::forPickerColumns($this->resolvedConstraintPickerColumns())?->value;
     }
 
     /**

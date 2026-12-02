@@ -24,4 +24,26 @@ enum Width: string
     case SixExtraLarge = '6xl';
     case SevenExtraLarge = '7xl';
     case Screen = 'screen';
+
+    /**
+     * The width a picker menu takes from its column count, as v5 derives it: the largest count of
+     * a breakpoint map decides, and a count outside 2 to 6 derives nothing.
+     *
+     * @param  int|array<string, int>|null  $columns
+     */
+    public static function forPickerColumns(int|array|null $columns): ?self
+    {
+        if ($columns === null) {
+            return null;
+        }
+
+        return match (is_int($columns) ? $columns : max($columns)) {
+            2 => self::Medium,
+            3 => self::TwoExtraLarge,
+            4 => self::FourExtraLarge,
+            5 => self::SixExtraLarge,
+            6 => self::SevenExtraLarge,
+            default => null,
+        };
+    }
 }
