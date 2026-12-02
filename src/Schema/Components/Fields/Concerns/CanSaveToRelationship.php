@@ -503,9 +503,9 @@ trait CanSaveToRelationship
     {
         $names = [];
 
-        foreach ($components as $component) {
+        Component::walkComponents($components, static function (Component $component) use (&$names, $operation): ?bool {
             if ($component->isHiddenAt($operation)) {
-                continue;
+                return false;
             }
 
             $name = $component instanceof Field && ! $component->isUnsavedAt($operation) ? $component->propValue('name') : null;
@@ -514,11 +514,8 @@ trait CanSaveToRelationship
                 $names[] = $name;
             }
 
-            $names = [
-                ...$names,
-                ...$this->savedFieldNames([...$component->componentChildren(), ...$component->slotComponents()], $operation),
-            ];
-        }
+            return null;
+        });
 
         return $names;
     }
