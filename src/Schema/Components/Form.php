@@ -16,6 +16,7 @@ use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -227,7 +228,7 @@ final class Form extends Component
                 $name = $component->propValue('name');
 
                 if (is_string($name) && array_key_exists($name, $state)) {
-                    $component->fillDefault($state[$name]);
+                    $this->fillField($component, $state[$name]);
                 }
 
                 continue;
@@ -1313,8 +1314,20 @@ final class Form extends Component
                 continue;
             }
 
-            $this->fieldNamed($path)?->fillDefault($value);
+            if (($field = $this->fieldNamed($path)) !== null) {
+                $this->fillField($field, $value);
+            }
         }
+    }
+
+    /** A field's fill, with the record the form fills from for a file upload's retained token to name. */
+    private function fillField(Field $field, mixed $value): void
+    {
+        if ($field instanceof FileUpload) {
+            $field->retainedFor($this->record instanceof Model ? $this->record : null);
+        }
+
+        $field->fillDefault($value);
     }
 
     /**

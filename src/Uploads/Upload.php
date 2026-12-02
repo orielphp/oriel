@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Uploads;
 
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -24,7 +25,8 @@ use Oriel\Oriel\Support\PurposeEncrypter;
  * the same rule verifies; claiming one returns the path it had.
  *
  * Both are bound to the field they were minted for, so an avatar's token cannot be replayed into
- * an attachments field on another form.
+ * an attachments field on another form. A retained token minted for a record also names it, and
+ * claim() refuses it for another record when its caller says which record it writes.
  */
 final class Upload
 {
@@ -78,11 +80,13 @@ final class Upload
 
     /**
      * Mints the token an edit form carries for a file the record already holds. No expiry: the
-     * file is the record's current value, and a form left open over lunch must still submit.
+     * file is the record's current value, and a form left open over lunch must still submit. The
+     * record, when given, is named in the token (its morph class and key).
      */
-    public static function retain(string $disk, string $path, string $field, string $visibility = self::VISIBILITY_PUBLIC): UploadDescriptor
+    public static function retain(string $disk, string $path, string $field, string $visibility = self::VISIBILITY_PUBLIC, ?Model $record = null): UploadDescriptor
     {
         $filesystem = Storage::disk($disk);
+        $owner = $record === null ? null : self::ownerOf($record);
 
         return new UploadDescriptor(
             value: self::encode([
@@ -91,6 +95,7 @@ final class Upload
                 'p' => $path,
                 'n' => basename($path),
                 'f' => $field,
+                ...($owner === null ? [] : ['o' => $owner]),
             ]),
             name: basename($path),
             size: $filesystem->exists($path) ? $filesystem->size($path) : null,
@@ -106,9 +111,11 @@ final class Upload
      *
      * Throws when the token is forged, expired, bound to another field, or names a file that has
      * gone. A caller that validated with SignedUpload has already been told; this is the second
-     * gate.
+     * gate. A retained token minted for a record is refused for another record, when `$record`
+     * names the one the caller writes: pass it wherever the claim saves onto a record, since the
+     * token alone cannot know where it was posted.
      */
-    public static function claim(string $token, string $field, string $disk, string $directory = ''): string
+    public static function claim(string $token, string $field, string $disk, string $directory = '', ?Model $record = null): string
     {
         $payload = self::verify($token, $field);
 
@@ -117,6 +124,10 @@ final class Upload
         }
 
         if ($payload['k'] === self::KIND_RETAINED) {
+            if ($record !== null && isset($payload['o']) && $payload['o'] !== self::ownerOf($record)) {
+                throw new InvalidArgumentException('This upload token was minted for another record than the one the ['.$field.'] field is saved on.');
+            }
+
             return $payload['p'];
         }
 
@@ -152,7 +163,7 @@ final class Upload
      * otherwise. A `multiple()` field validates under a dotted attribute (`attachments.0`), so the
      * index is stripped first: the binding is to the field, never a position in it.
      *
-     * @return array{k: string, d: string, p: string, n: string, f: string, e?: int}|null
+     * @return array{k: string, d: string, p: string, n: string, f: string, e?: int, o?: string}|null
      */
     public static function verify(string $token, string $field): ?array
     {
@@ -171,6 +182,14 @@ final class Upload
         }
 
         return $payload;
+    }
+
+    /** The record as a token names it: its morph class and key. */
+    private static function ownerOf(Model $record): ?string
+    {
+        $key = $record->getKey();
+
+        return is_scalar($key) ? $record->getMorphClass().':'.$key : null;
     }
 
     /** Strips a trailing array index, so `attachments.2` binds against `attachments`. */
@@ -234,7 +253,7 @@ final class Upload
      * than decrypting to something attacker-chosen. A malformed token is a null, never an
      * exception, since this runs inside a validation rule.
      *
-     * @return array{k: string, d: string, p: string, n: string, f: string, e?: int}|null
+     * @return array{k: string, d: string, p: string, n: string, f: string, e?: int, o?: string}|null
      */
     private static function decode(string $token): ?array
     {
@@ -254,7 +273,7 @@ final class Upload
             }
         }
 
-        /** @var array{k: string, d: string, p: string, n: string, f: string, e?: int} $decoded */
+        /** @var array{k: string, d: string, p: string, n: string, f: string, e?: int, o?: string} $decoded */
         return $decoded;
     }
 

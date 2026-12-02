@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Tests\Fixtures\FixtureProject;
+use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Oriel\Oriel\Uploads\Rules\SignedUpload;
 use Oriel\Oriel\Uploads\Upload;
 use Oriel\Oriel\Uploads\UploadDescriptor;
@@ -261,6 +263,26 @@ describe('claiming', function (): void {
 
         expect(Upload::claim($descriptor->value, 'avatar', 'public', 'avatars'))->toBe('avatars/face.png')
             ->and(Storage::disk('public')->get('avatars/face.png'))->toBe('bytes');
+    });
+
+    it('refuses to claim a retained token for a record other than the one that minted it', function (): void {
+        Storage::disk('public')->put('avatars/face.png', 'bytes');
+        $owner = (new FixtureProject)->forceFill(['id' => 1]);
+        $field = uploadField()->disk('public');
+        Form::make('/profile')->record($owner)->schema([$field])->fill(['avatar' => 'avatars/face.png']);
+        $token = $field->toNode()['props']['default'];
+
+        expect(Upload::claim($token, 'avatar', 'public', 'avatars', $owner))->toBe('avatars/face.png')
+            // The positive control for the refusals: a claim that names no record is not bound.
+            ->and(Upload::claim($token, 'avatar', 'public', 'avatars'))->toBe('avatars/face.png')
+            ->and(fn (): string => Upload::claim($token, 'avatar', 'public', 'avatars', (new FixtureProject)->forceFill(['id' => 2])))->toThrow(InvalidArgumentException::class)
+            ->and(fn (): string => Upload::claim($token, 'avatar', 'public', 'avatars', (new FixtureTask)->forceFill(['id' => 1])))->toThrow(InvalidArgumentException::class);
+    });
+
+    it('lets a token minted with no record be claimed for any, as a create form\'s is', function (): void {
+        $descriptor = Upload::retain('public', 'avatars/face.png', 'avatar');
+
+        expect(Upload::claim($descriptor->value, 'avatar', 'public', 'avatars', (new FixtureProject)->forceFill(['id' => 2])))->toBe('avatars/face.png');
     });
 
     it('refuses to claim a token bound to another field', function (): void {

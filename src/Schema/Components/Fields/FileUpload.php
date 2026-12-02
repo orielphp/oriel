@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Validator;
@@ -37,6 +38,8 @@ final class FileUpload extends Field
     private const EDITOR_VIEWPORT_PARENT_WIDTH = 360;
 
     private ?string $uploadBinding = null;
+
+    private ?Model $retainedFor = null;
 
     /** @var list<string> */
     private array $descriptorValues = [];
@@ -116,9 +119,10 @@ final class FileUpload extends Field
         }
 
         $visibility = $this->resolvedVisibility();
+        $record = $this->retainedFor;
 
         if (is_string($value) && $value !== '') {
-            $this->applyDescriptors([Upload::retain($disk, $value, $name, $visibility)]);
+            $this->applyDescriptors([Upload::retain($disk, $value, $name, $visibility, $record)]);
 
             return;
         }
@@ -128,10 +132,23 @@ final class FileUpload extends Field
 
             /** @var list<string> $paths */
             $this->applyDescriptors(array_map(
-                static fn (string $path): UploadDescriptor => Upload::retain($disk, $path, $name, $visibility),
+                static fn (string $path): UploadDescriptor => Upload::retain($disk, $path, $name, $visibility, $record),
                 $paths,
             ));
         }
+    }
+
+    /**
+     * The record the form fills this field from, set by the form before it fills, so the retained
+     * token it mints names that record.
+     *
+     * @internal
+     */
+    public function retainedFor(?Model $record): static
+    {
+        $this->retainedFor = $record;
+
+        return $this;
     }
 
     /** A square, circular, 500 pixel image picker, as v5's avatar() sets. */
