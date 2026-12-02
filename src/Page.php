@@ -1657,22 +1657,31 @@ abstract class Page implements HasMiddleware
     /**
      * Every action in this scope whose modal re-evaluates, each beside the components it sits
      * inside, in document order. Visibility is not asked here (see prepareDeferredNodes()); the
-     * ancestors travel so a re-evaluation can ask it of the one action it answers.
+     * ancestors travel so a re-evaluation can ask it of the one action it answers. A page form is
+     * searched for the actions that only refuse at mount: their mount pass reads no form state, so
+     * the click of a refused reader gets its toast wherever the form draws the action.
      *
      * @param  array<Component>  $components
      * @param  list<Component>  $ancestors
      * @return list<array{0: Action, 1: list<Component>}>
      */
-    private function reactiveModalActions(array $components, array $ancestors = []): array
+    private function reactiveModalActions(array $components, array $ancestors = [], bool $inForm = false): array
     {
         $found = [];
 
         foreach ($components as $component) {
-            if ($component instanceof Action && ($component->needsReactiveEvaluation() || $component->mountsForRefusal())) {
+            if ($component instanceof Action && ($inForm ? $component->mountsForRefusal() && ! $component->needsReactiveEvaluation() : $component->needsReactiveEvaluation() || $component->mountsForRefusal())) {
                 $found[] = [$component, $ancestors];
             }
 
-            foreach ($this->reactiveModalActions($component->actionSearchChildren(), [...$ancestors, $component]) as $path) {
+            if ($component instanceof Form) {
+                // As the call walk does: a slot closure in the form resolves once, so it resolves with the form's record.
+                $component->applyReactiveContext(ReactiveContext::recordOnly($component->getRecord(), $component->getOperation()));
+            }
+
+            $children = $component instanceof Form ? $component->callSearchChildren() : $component->actionSearchChildren();
+
+            foreach ($this->reactiveModalActions($children, [...$ancestors, $component], $inForm || $component instanceof Form) as $path) {
                 $found[] = $path;
             }
         }
