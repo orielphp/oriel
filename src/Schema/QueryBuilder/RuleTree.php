@@ -335,22 +335,20 @@ final readonly class RuleTree
 
     private static function numeric(mixed $value): int|float|null
     {
-        if (is_int($value) || is_float($value)) {
-            return $value;
+        if (is_string($value) && is_numeric($value)) {
+            $value += 0;
         }
 
-        if (! is_string($value) || ! is_numeric($value)) {
-            return null;
-        }
-
-        return $value + 0;
+        // '1e400' is numeric and INF is not a number a query can compare.
+        return (is_int($value) || is_float($value)) && is_finite((float) $value) ? $value : null;
     }
 
     private static function integer(mixed $value): ?int
     {
         $numeric = self::numeric($value);
 
-        if ($numeric === null || (float) $numeric !== floor((float) $numeric)) {
+        // A float outside the int range has no int to cast to.
+        if ($numeric === null || (float) $numeric !== floor((float) $numeric) || (is_float($numeric) && ($numeric >= 2.0 ** 63 || $numeric < -(2.0 ** 63)))) {
             return null;
         }
 

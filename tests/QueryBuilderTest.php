@@ -195,6 +195,15 @@ describe('the compilation boundary refuses a tree whole', function (): void {
             ->toThrow(InvalidRuleTree::class, 'must be a non-empty string');
     });
 
+    it('refuses a number no integer or float can hold with the boundary\'s refusal, not a 500', function (string $number): void {
+        expect(fn (): string => qbSql([['type' => 'budget', 'operator' => 'isMin', 'settings' => ['number' => $number]]]))
+            ->toThrow(InvalidRuleTree::class, 'must be a whole number');
+    })->with(['infinity' => '1e400', 'past the int range' => '1e19', 'negative past it' => '-1e19']);
+
+    it('keeps the largest int a rule can carry', function (): void {
+        expect(qbSql([['type' => 'budget', 'operator' => 'isMin', 'settings' => ['number' => PHP_INT_MAX]]]))->toContain('>=');
+    });
+
     it('refuses an unknown key on a rule', function (): void {
         expect(fn (): string => qbSql([['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => 'a'], 'raw' => '1']]))
             ->toThrow(InvalidRuleTree::class, 'carries the unknown key "raw"');
