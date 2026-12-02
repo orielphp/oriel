@@ -219,8 +219,6 @@ The widgets are ordinary components, so a `Stat` composes there. A `Stat` takes 
 ```php app/Resources/Pages/ListProjects.php
 namespace App\Resources\Pages;
 
-use App\Models\Project;
-use App\Resources\ProjectResource;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Stat;
@@ -232,12 +230,10 @@ class ListProjects extends ListRecords
      */
     protected function getHeaderWidgets(): array
     {
-        $inView = ProjectResource::getTable()->filteredQuery($this->request()) ?? Project::query();
-
         return [
-            Stat::make('Projects in view', fn (): int => (clone $inView)->count()),
-            Stat::make('Active in view', fn (): int => (clone $inView)->where('status', 'active')->count()),
-            Stat::make('Budget in view', fn (): string => '$'.number_format((float) (clone $inView)->sum('budget'))),
+            Stat::make('Projects in view', fn (): int => $this->getFilteredTableQuery()->count()),
+            Stat::make('Active in view', fn (): int => $this->getFilteredTableQuery()->where('status', 'active')->count()),
+            Stat::make('Budget in view', fn (): string => '$'.number_format((float) $this->getFilteredTableQuery()->sum('budget'))),
         ];
     }
 
@@ -290,9 +286,9 @@ class ListProjects extends ListRecords
 
 ### Counting the rows in view
 
-A widget that reports on the list reads the table's `filteredQuery()`, as the first example does. It returns the table's query with the reader's search and filters applied, and without the sort or the pagination. The widgets are built with the page, so the numbers follow the reader's search and filters. It returns `null` for a table fed by `records()`.
+A widget that reports on the list reads the page's `getFilteredTableQuery()`, as the first example does (v5's name). It returns the page's own table query with the reader's search, filters and tab applied, and without the sort or the pagination, a fresh clone on each call. The table is built once per request and shared with the page's content, so any number of stats cost one build. The widgets are built with the page, so the numbers follow the reader's search and filters. It returns `null` for a table fed by `records()`. Outside a list page, `Table::filteredQuery($request)` answers the same for a table you build yourself.
 
-`filteredQuery()` throws a `LogicException` in two cases. The first is a table that declares `checkIfRecordIsSelectableUsing()`, because a PHP predicate cannot ride a query. The second is a table whose `maxSelectableRecords()` is smaller than the matching set. Count over your own `query()` instead in either case.
+`getFilteredTableQuery()` and `filteredQuery()` throw a `LogicException` in two cases. The first is a table that declares `checkIfRecordIsSelectableUsing()`, because a PHP predicate cannot ride a query. The second is a table whose `maxSelectableRecords()` is smaller than the matching set. Count over your own `query()` instead in either case.
 
 ## Customizing the list page class
 
