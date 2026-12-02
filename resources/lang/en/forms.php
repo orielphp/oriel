@@ -112,6 +112,7 @@ return [
     'file_upload_cancel' => 'Cancel upload of :name',
     'file_upload_failed' => 'That file could not be uploaded. Try again.',
     'file_upload_too_large' => 'That file is larger than :max.',
+    'file_upload_too_small' => 'That file is smaller than :min.',
     'file_upload_wrong_type' => 'That file type is not accepted.',
     'file_upload_too_many' => 'You can attach at most :max files.',
     'file_upload_wrong_ratio' => 'That image does not have the required aspect ratio.',

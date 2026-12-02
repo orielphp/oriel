@@ -297,3 +297,14 @@ describe('the ratio refusal chrome', function (): void {
             ->and(array_keys($ratio))->toBe([...ORIGINAL_NINE, 'wrong_ratio']);
     });
 });
+
+describe('the size floor refusal chrome', function (): void {
+    it('rides the translations only when the field names a minimum size, so a small file is not called the wrong type', function (): void {
+        $plain = wholeProps(wholeUpload())['translations'];
+        $floor = wholeProps(wholeUpload()->minSize(10))['translations'];
+
+        expect($plain)->not->toHaveKey('too_small')
+            ->and($floor['too_small'])->toBe('That file is smaller than :min.')
+            ->and(array_keys($floor))->toBe([...ORIGINAL_NINE, 'too_small']);
+    });
+});

@@ -715,6 +715,10 @@ final class FileUpload extends Field
             }
         }
 
+        if (array_key_exists('minSize', $props)) {
+            $bag['too_small'] = $this->chrome('forms.file_upload_too_small');
+        }
+
         if (($props['imageAspectRatio'] ?? []) !== []) {
             $bag['wrong_ratio'] = $this->chrome('forms.file_upload_wrong_ratio');
         }
