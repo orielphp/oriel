@@ -635,25 +635,18 @@ final class Form extends Component
     public static function relationshipSaveFieldsIn(array $components): array
     {
         $found = [];
-        $walk = function (array $components) use (&$walk, &$found): void {
-            foreach ($components as $component) {
-                if ($component instanceof Form || $component instanceof Action || ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null)) {
-                    continue;
-                }
 
-                if ($component instanceof CanSaveThroughRelationship) {
-                    if ($component->getRelationshipName() !== null) {
-                        $found[] = $component;
-                    }
-
-                    continue;
-                }
-
-                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+        Component::walkComponents($components, static function (Component $component) use (&$found): ?bool {
+            if (! $component instanceof CanSaveThroughRelationship) {
+                return null;
             }
-        };
 
-        $walk($components);
+            if ($component->getRelationshipName() !== null) {
+                $found[] = $component;
+            }
+
+            return false;
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_RELATION_CONTAINER);
 
         return $found;
     }
