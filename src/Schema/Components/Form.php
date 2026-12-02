@@ -559,23 +559,18 @@ final class Form extends Component
         };
 
         $found = [];
-        $walk = function (array $components) use (&$walk, &$found, $shown): void {
-            foreach ($components as $component) {
-                if ($component instanceof Form || $component instanceof Action || ! $shown($component)) {
-                    continue;
-                }
 
-                if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
-                    $found = [...$found, ...$component->fieldNames()];
-
-                    continue;
-                }
-
-                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+        $this->walk(static function (Component $component) use (&$found, $shown): ?bool {
+            if (! $shown($component)) {
+                return false;
             }
-        };
 
-        $walk([...$this->componentChildren(), ...$this->slotComponents()]);
+            if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
+                $found = [...$found, ...$component->fieldNames()];
+            }
+
+            return null;
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_RELATION_CONTAINER);
 
         return $found;
     }
