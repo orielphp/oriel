@@ -512,3 +512,23 @@ it('carries a cursor through a deferred table\'s follow-up', function (): void {
         ->and(array_column($filled['rows'], 'reference'))->toBe(['ORD-3', 'ORD-4'])
         ->and($filled['pagination'])->toHaveKey('previousCursor');
 });
+
+// A deferred container withholds what the form holds, never the modal of an action in it: that
+// modal is drawn on its own request, so a table in it deferring itself is not waiting on the container.
+it('accepts a deferred table in the modal of an action inside a deferred container', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Section::make('Orders')->key('orders-section')->deferLoading()->schema([
+            Action::make('Orders')->key('show-orders')->schema([deferLoadingOrdersTable('modal-orders')]),
+        ]),
+    ]);
+
+    $thrown = null;
+
+    try {
+        $page->envelope();
+    } catch (LogicException $e) {
+        $thrown = $e->getMessage();
+    }
+
+    expect($thrown)->toBeNull();
+});

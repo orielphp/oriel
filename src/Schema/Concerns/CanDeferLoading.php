@@ -38,8 +38,9 @@ trait CanDeferLoading
     }
 
     /**
-     * What this node withholds while it is withheld: its children and every
-     * descendant under them. Named slots are sent at once, so they are not in it.
+     * What this node withholds while it is withheld: its children and every descendant under them,
+     * less the modal of an action, which is drawn on its own request. Named slots of the node itself
+     * are sent at once, so they are not in it.
      *
      * @return list<Component>
      */
@@ -47,11 +48,9 @@ trait CanDeferLoading
     {
         $found = [];
 
-        foreach ($this->componentChildren() as $child) {
-            foreach ($child->subtreeComponents() as $descendant) {
-                $found[] = $descendant;
-            }
-        }
+        Component::walkComponents($this->componentChildren(), static function (Component $component) use (&$found): void {
+            $found[] = $component;
+        }, Component::STOP_AT_ACTION);
 
         return $found;
     }
