@@ -1075,6 +1075,19 @@ it('leaves out of a bulk action\'s records those authorizeIndividualRecords(true
         ->and($flashed[0]['body'] ?? null)->toBe('Apollo stays');
 });
 
+// v5 runs the closure over what is left (here nothing) and answers its failure notification, the author's own toasts being the author's: no success notification is sent for a run that refused every record.
+it('answers a bulk action every record of which is refused with the failure notification and no success one', function (): void {
+    $this->actingAs(new User);
+
+    $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/sweep?bulk=1', ['records' => ['1']])->assertRedirect();
+
+    $notifications = $this->get('/acl-projects', ACL_INERTIA)->assertOk()->json('props.oriel.notifications');
+
+    expect(AclLog::$log)->toBe([['sweep', []]])
+        ->and(array_column($notifications, 'title'))->toBe(['Partly swept'])
+        ->and($notifications[0]['color'] ?? $notifications[0]['status'] ?? null)->toBe('danger');
+});
+
 it('runs using() in place of a preset\'s own work, as v5\'s process() does', function (): void {
     $this->actingAs(new User);
 
