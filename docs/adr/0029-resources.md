@@ -162,3 +162,7 @@ v5's simple resource is a list page doing everything in modals: `Resources/Pages
 ## Amendment (2026-12-02, round 25): a record page's header presets link to the sibling page
 
 v5's `getDefaultActionUrl()` (`Resources/Pages/Page.php:406-434`) gives an `EditAction` on any page but the edit page the edit page's url and a `ViewAction` on any page but the view page its view page's, for the record the action holds. Oriel applied that to a list's row actions only, so an edit page header could not write `ViewAction::make()` and a view page header hand built its Edit link. `Page::getDefaultActionUrl()` (v5's name) answers null by default; a resource page answers the sibling page's url for a bare `EditAction` or `ViewAction` in its header, one with no url, modal, closure or route of its own, holding a record of the resource's model, where the resource declares that page. The page's default authorization still asks `update` or `view` of the page's record, so a refused reader draws no link. Additive. Falsifier: `tests/RecordPageDefaultActionUrlTest.php`.
+
+## Amendment (2026-12-02, round 26): the same default inside a header ActionGroup
+
+Round 25 gave the default url to a lone header action only. A header `EditAction` or `ViewAction` inside an `ActionGroup`, at any depth, gets the same default through `ActionGroup::eachAction()`, with the same conditions. Falsifier: `tests/RecordPageDefaultActionUrlTest.php`.

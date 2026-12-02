@@ -167,10 +167,14 @@ trait InteractsWithHeader
             }
         }
 
-        foreach ($actions as $action) {
-            if ($action instanceof Action && ! $action->hasUrl() && ! $action->opensModal() && ! $action->hasCallback() && ! $action->postsToRoute() && ($url = $this->getDefaultActionUrl($action)) !== null) {
+        $link = function (Action $action): void {
+            if (! $action->hasUrl() && ! $action->opensModal() && ! $action->hasCallback() && ! $action->postsToRoute() && ($url = $this->getDefaultActionUrl($action)) !== null) {
                 $action->url($url);
             }
+        };
+
+        foreach ($actions as $action) {
+            $action instanceof ActionGroup ? $action->eachAction($link) : $link($action);
         }
 
         return $actions;

@@ -12,6 +12,7 @@ use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -111,7 +112,7 @@ class RpdEdit extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [ViewAction::make(), EditAction::make()->key('edit-here')];
+        return [ViewAction::make(), EditAction::make()->key('edit-here'), ActionGroup::make([ViewAction::make()->key('view-grouped'), EditAction::make()->key('edit-grouped-here')])];
     }
 }
 
@@ -121,7 +122,7 @@ class RpdView extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        return [EditAction::make(), ViewAction::make()->key('view-here')];
+        return [EditAction::make(), ViewAction::make()->key('view-here'), ActionGroup::make([EditAction::make()->key('edit-grouped'), ViewAction::make()->key('view-grouped-here')])];
     }
 }
 
@@ -167,6 +168,13 @@ function rpdEnvelope(string $url): array
 it('links a ViewAction on the edit page to the view page and an EditAction on the view page to the edit page', function (): void {
     expect(rpdFind(rpdEnvelope('/rpd-brands/1/edit'), 'view')['props']['url'] ?? null)->toBe('/rpd-brands/1')
         ->and(rpdFind(rpdEnvelope('/rpd-brands/1'), 'edit')['props']['url'] ?? null)->toBe('/rpd-brands/1/edit');
+});
+
+it('links a ViewAction or EditAction inside a header ActionGroup the same way, and leaves one on its own page unlinked', function (): void {
+    expect(rpdFind(rpdEnvelope('/rpd-brands/1/edit'), 'view-grouped')['props']['url'] ?? null)->toBe('/rpd-brands/1')
+        ->and(rpdFind(rpdEnvelope('/rpd-brands/1/edit'), 'edit-grouped-here')['props'] ?? [])->not->toHaveKey('url')
+        ->and(rpdFind(rpdEnvelope('/rpd-brands/1'), 'edit-grouped')['props']['url'] ?? null)->toBe('/rpd-brands/1/edit')
+        ->and(rpdFind(rpdEnvelope('/rpd-brands/1'), 'view-grouped-here')['props'] ?? [])->not->toHaveKey('url');
 });
 
 it('leaves the same preset on its own page unlinked, as v5 does (the positive control of the page test)', function (): void {

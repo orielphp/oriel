@@ -216,6 +216,14 @@ final class ActionGroup extends Component
         return $candidates;
     }
 
+    /** @param  Closure(Action): void  $callback  runs for every action, at any depth */
+    public function eachAction(Closure $callback): void
+    {
+        foreach ($this->actions as $action) {
+            $action instanceof self ? $action->eachAction($callback) : $callback($action);
+        }
+    }
+
     /** Forwards a default record to every entry, as a record page hands its header actions. */
     public function recordUnlessSet(?Model $record): static
     {
