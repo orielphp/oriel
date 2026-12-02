@@ -5,13 +5,7 @@ declare(strict_types=1);
 use Faker\Factory;
 use Oriel\Oriel\RichContent\AlignmentClassSanitizer;
 use Oriel\Oriel\RichContent\RichContentFaker;
-use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\Schema\Entries\TextEntry;
-
-function v5Rendered(string $stored): string
-{
-    return (new RichContentRenderer)->render($stored);
-}
 
 function v5Fixture(): string
 {
@@ -19,7 +13,7 @@ function v5Fixture(): string
 }
 
 it('maps the classes a v5 document carries to Oriel\'s on display', function () {
-    $html = v5Rendered(v5Fixture());
+    $html = renderedRichContent(v5Fixture());
 
     expect($html)->toContain('<div class="oriel-lead">')
         ->and($html)->toContain('<span class="oriel-color" data-color="red" style="--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216)">')
@@ -43,7 +37,7 @@ it('reads the alias through the display door and leaves the stored string as it 
 });
 
 it('scopes an alias to the element its Oriel token is scoped to', function (string $stored, string $gone) {
-    expect(v5Rendered($stored))->not->toContain($gone)->not->toContain('class=');
+    expect(renderedRichContent($stored))->not->toContain($gone)->not->toContain('class=');
 })->with([
     'lead on a paragraph' => ['<p class="lead">x</p>', 'lead'],
     'color on a div' => ['<div class="color">x</div>', 'color'],
@@ -52,15 +46,15 @@ it('scopes an alias to the element its Oriel token is scoped to', function (stri
 ]);
 
 it('lets no host utility ride beside an alias, and never answers to a near name', function () {
-    expect(v5Rendered('<div class="lead fixed inset-0"><p>x</p></div>'))->toBe('<div class="oriel-lead"><p>x</p></div>')
-        ->and(v5Rendered('<div class="leader"><p>x</p></div>'))->toBe('<div><p>x</p></div>')
-        ->and(v5Rendered('<p><span class="color-red">x</span></p>'))->toBe('<p><span>x</span></p>')
-        ->and(v5Rendered('<div class="grid-layouts"><p>x</p></div>'))->toBe('<div><p>x</p></div>');
+    expect(renderedRichContent('<div class="lead fixed inset-0"><p>x</p></div>'))->toBe('<div class="oriel-lead"><p>x</p></div>')
+        ->and(renderedRichContent('<div class="leader"><p>x</p></div>'))->toBe('<div><p>x</p></div>')
+        ->and(renderedRichContent('<p><span class="color-red">x</span></p>'))->toBe('<p><span>x</span></p>')
+        ->and(renderedRichContent('<div class="grid-layouts"><p>x</p></div>'))->toBe('<div><p>x</p></div>');
 });
 
 it('resolves an aliased colour span through the palette exactly as the Oriel token does', function (string $style) {
-    $token = v5Rendered('<p><span class="oriel-color" data-color="red"'.$style.'>x</span></p>');
-    $alias = v5Rendered('<p><span class="color" data-color="red"'.$style.'>x</span></p>');
+    $token = renderedRichContent('<p><span class="oriel-color" data-color="red"'.$style.'>x</span></p>');
+    $alias = renderedRichContent('<p><span class="color" data-color="red"'.$style.'>x</span></p>');
 
     expect($alias)->toBe($token)
         ->and($alias)->toContain('class="oriel-color"')
@@ -88,7 +82,7 @@ it('has the hostile faker carry the alias shapes the belt must refuse', function
         ->and($stored)->toContain('<div class="color">')
         ->and($stored)->toContain('class="lead fixed inset-0"');
 
-    $rendered = v5Rendered($stored);
+    $rendered = renderedRichContent($stored);
 
     expect($rendered)->not->toContain('fixed inset-0')
         ->not->toContain('<p class="oriel-lead">')

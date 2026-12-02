@@ -18,11 +18,6 @@ use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Envelope;
 
-function tailRender(string $stored): string
-{
-    return (new RichContentRenderer)->render($stored);
-}
-
 /** @return list<Element> */
 function tailFind(string $html, string $selector): array
 {
@@ -175,7 +170,7 @@ it('sanitizes a colour as v5 does, tightened to what a custom property can safel
 ]);
 
 it('keeps a colour span whose style is exactly the two custom properties, which is the positive control', function () {
-    $span = tailFind(tailRender('<p>'.TAIL_COLOR_SPAN.'</p>'), 'span')[0] ?? null;
+    $span = tailFind(renderedRichContent('<p>'.TAIL_COLOR_SPAN.'</p>'), 'span')[0] ?? null;
 
     expect($span)->not->toBeNull()
         ->and($span->getAttribute('class'))->toBe('oriel-color')
@@ -184,7 +179,7 @@ it('keeps a colour span whose style is exactly the two custom properties, which 
 });
 
 it('resolves a stored name against the default palette, so a palette change restyles old content', function () {
-    $html = tailRender('<p><span class="oriel-color" data-color="red" style="--color: #000; --dark-color: #000">x</span></p>');
+    $html = renderedRichContent('<p><span class="oriel-color" data-color="red" style="--color: #000; --dark-color: #000">x</span></p>');
 
     expect(tailFind($html, 'span')[0]->getAttribute('style'))->toBe('--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216)');
 
@@ -195,13 +190,13 @@ it('resolves a stored name against the default palette, so a palette change rest
 });
 
 it('renders a custom colour stored as its own value, for light and dark alike', function () {
-    $html = tailRender('<p><span class="oriel-color" data-color="#0ea5e9">x</span></p>');
+    $html = renderedRichContent('<p><span class="oriel-color" data-color="#0ea5e9">x</span></p>');
 
     expect(tailFind($html, 'span')[0]->getAttribute('style'))->toBe('--color: #0ea5e9; --dark-color: #0ea5e9');
 });
 
 it('drops the colour from a span whose data-color names nothing the palette or the grammar knows', function (string $stored) {
-    $span = tailFind(tailRender($stored), 'span')[0] ?? null;
+    $span = tailFind(renderedRichContent($stored), 'span')[0] ?? null;
 
     expect($span)->not->toBeNull()
         ->and($span->hasAttribute('style'))->toBeFalse();
@@ -260,7 +255,7 @@ it('keeps a resized image\'s signed id and re-signs it on display, so a resize n
 });
 
 it('drops a style on any element but a colour span, and any style but the two custom properties', function (string $stored) {
-    $html = tailRender($stored);
+    $html = renderedRichContent($stored);
 
     expect($html)->not->toContain('style=')
         ->and($html)->toContain('x');
@@ -272,7 +267,7 @@ it('drops a style on any element but a colour span, and any style but the two cu
 ]);
 
 it('drops a span style that is not exactly the two properties in order', function (string $style) {
-    $html = tailRender('<p><span class="oriel-color" data-color="#fff" style="'.$style.'">x</span></p>');
+    $html = renderedRichContent('<p><span class="oriel-color" data-color="#fff" style="'.$style.'">x</span></p>');
 
     // The span itself stays, and resolution has already rewritten the one it trusts, so the
     // assertion is that nothing of the hostile text reached the output.
@@ -292,15 +287,15 @@ it('drops a span style that is not exactly the two properties in order', functio
 it('lets the belt alone hold a colour span that resolution did not touch, which is the backstop', function () {
     // A span with no class is not resolved, so only the sanitizer can stand between the reader and
     // this style. The exact shape passes; the same shape with one extra byte does not.
-    $keeps = tailFind(tailRender('<p><span style="--color: #fff; --dark-color: #000">x</span></p>'), 'span')[0];
-    $drops = tailFind(tailRender('<p><span style="--color: #fff; --dark-color: #000;;">x</span></p>'), 'span')[0];
+    $keeps = tailFind(renderedRichContent('<p><span style="--color: #fff; --dark-color: #000">x</span></p>'), 'span')[0];
+    $drops = tailFind(renderedRichContent('<p><span style="--color: #fff; --dark-color: #000;;">x</span></p>'), 'span')[0];
 
     expect($keeps->getAttribute('style'))->toBe('--color: #fff; --dark-color: #000')
         ->and($drops->hasAttribute('style'))->toBeFalse();
 });
 
 it('keeps a data-color only where its value is a name or a colour', function (string $value, bool $kept) {
-    $span = tailFind(tailRender('<p><span data-color="'.$value.'">x</span></p>'), 'span')[0];
+    $span = tailFind(renderedRichContent('<p><span data-color="'.$value.'">x</span></p>'), 'span')[0];
 
     expect($span->hasAttribute('data-color'))->toBe($kept);
 })->with([
@@ -315,7 +310,7 @@ it('keeps a data-color only where its value is a name or a colour', function (st
 ]);
 
 it('keeps data-color on a span only', function () {
-    $html = tailRender('<p data-color="red">x</p><div data-color="red">y</div>');
+    $html = renderedRichContent('<p data-color="red">x</p><div data-color="red">y</div>');
 
     expect($html)->not->toContain('data-color');
 });
@@ -331,7 +326,7 @@ it('lists the alignment classes unchanged and the scoped tokens beside them', fu
 });
 
 it('keeps a scoped token on its element and drops it everywhere else', function (string $stored, string $selector, bool $kept) {
-    expect(tailFind(tailRender($stored), $selector))->toHaveCount($kept ? 1 : 0);
+    expect(tailFind(renderedRichContent($stored), $selector))->toHaveCount($kept ? 1 : 0);
 })->with([
     'lead on a div' => ['<div class="oriel-lead"><p>x</p></div>', 'div.oriel-lead', true],
     'lead on a paragraph' => ['<p class="oriel-lead">x</p>', '.oriel-lead', false],
@@ -344,13 +339,13 @@ it('keeps a scoped token on its element and drops it everywhere else', function 
 ]);
 
 it('still matches a scoped token exactly rather than by prefix', function () {
-    expect(tailRender('<div class="oriel-lead-anything"><p>x</p></div>'))->not->toContain('oriel-lead');
+    expect(renderedRichContent('<div class="oriel-lead-anything"><p>x</p></div>'))->not->toContain('oriel-lead');
 });
 
 const TAIL_GRID = '<div class="oriel-grid" data-cols="3" data-from-breakpoint="md"><div class="oriel-grid-col" data-col-span="1"><p>a</p></div><div class="oriel-grid-col" data-col-span="2"><p>b</p></div></div>';
 
 it('keeps a grid with its column count, breakpoint and spans, which is the positive control', function () {
-    $html = tailRender(TAIL_GRID);
+    $html = renderedRichContent(TAIL_GRID);
     $grid = tailFind($html, 'div.oriel-grid')[0];
     $columns = tailFind($html, 'div.oriel-grid-col');
 
@@ -361,7 +356,7 @@ it('keeps a grid with its column count, breakpoint and spans, which is the posit
 });
 
 it('drops a grid attribute whose value is outside what the stylesheet defines', function (string $attribute, string $value) {
-    $html = tailRender('<div class="oriel-grid" '.$attribute.'="'.$value.'"><div class="oriel-grid-col" data-col-span="1"><p>x</p></div></div>');
+    $html = renderedRichContent('<div class="oriel-grid" '.$attribute.'="'.$value.'"><div class="oriel-grid-col" data-col-span="1"><p>x</p></div></div>');
 
     expect(tailFind($html, 'div.oriel-grid')[0]->hasAttribute($attribute))->toBeFalse();
 })->with([
@@ -375,24 +370,24 @@ it('drops a grid attribute whose value is outside what the stylesheet defines', 
 ]);
 
 it('drops a column span outside one to twelve', function (string $value) {
-    $html = tailRender('<div class="oriel-grid" data-cols="2"><div class="oriel-grid-col" data-col-span="'.$value.'"><p>x</p></div></div>');
+    $html = renderedRichContent('<div class="oriel-grid" data-cols="2"><div class="oriel-grid-col" data-col-span="'.$value.'"><p>x</p></div></div>');
 
     expect(tailFind($html, 'div.oriel-grid-col')[0]->hasAttribute('data-col-span'))->toBeFalse();
 })->with(['0', '13', '-2', '1; x', '99999']);
 
 it('keeps details with its summary and content div, and strips every other data-type', function () {
-    $kept = tailRender('<details><summary>More</summary><div data-type="detailsContent"><p>x</p></div></details>');
+    $kept = renderedRichContent('<details><summary>More</summary><div data-type="detailsContent"><p>x</p></div></details>');
 
     expect(tailFind($kept, 'details > summary'))->toHaveCount(1)
         ->and(tailFind($kept, 'details > div[data-type="detailsContent"]'))->toHaveCount(1);
 
-    $other = tailRender('<div data-type="other"><p>x</p></div><p><span data-type="mergeTag" data-id="a"></span></p>');
+    $other = renderedRichContent('<div data-type="other"><p>x</p></div><p><span data-type="mergeTag" data-id="a"></span></p>');
 
     expect($other)->not->toContain('data-type');
 });
 
 it('keeps an image width and height, which is the positive control', function () {
-    $image = tailFind(tailRender('<p><img src="https://h.test/a.png" alt="a" width="300" height="200"></p>'), 'img')[0];
+    $image = tailFind(renderedRichContent('<p><img src="https://h.test/a.png" alt="a" width="300" height="200"></p>'), 'img')[0];
 
     expect($image->getAttribute('width'))->toBe('300')
         ->and($image->getAttribute('height'))->toBe('200')
@@ -400,11 +395,11 @@ it('keeps an image width and height, which is the positive control', function ()
 });
 
 it('keeps a decimal dimension, which a resize can produce', function () {
-    expect(tailFind(tailRender('<p><img src="https://h.test/a.png" alt="a" width="300.5"></p>'), 'img')[0]->getAttribute('width'))->toBe('300.5');
+    expect(tailFind(renderedRichContent('<p><img src="https://h.test/a.png" alt="a" width="300.5"></p>'), 'img')[0]->getAttribute('width'))->toBe('300.5');
 });
 
 it('drops an image dimension that is not a plain number of a sane size', function (string $value) {
-    $image = tailFind(tailRender('<p><img src="https://h.test/a.png" alt="a" width="'.$value.'" height="'.$value.'"></p>'), 'img')[0];
+    $image = tailFind(renderedRichContent('<p><img src="https://h.test/a.png" alt="a" width="'.$value.'" height="'.$value.'"></p>'), 'img')[0];
 
     expect($image->hasAttribute('width'))->toBeFalse()
         ->and($image->hasAttribute('height'))->toBeFalse()
@@ -424,34 +419,34 @@ it('drops an image dimension that is not a plain number of a sane size', functio
 ]);
 
 it('keeps an image dimension on the cap, which is the control for the cap', function () {
-    $image = tailFind(tailRender('<p><img src="https://h.test/a.png" alt="a" width="10000" height="1"></p>'), 'img')[0];
+    $image = tailFind(renderedRichContent('<p><img src="https://h.test/a.png" alt="a" width="10000" height="1"></p>'), 'img')[0];
 
     expect($image->getAttribute('width'))->toBe('10000')->and($image->getAttribute('height'))->toBe('1');
 });
 
 it('leaves a table cell\'s width to Symfony\'s own list, so only an image is narrowed', function () {
-    expect(tailRender('<table><tbody><tr><td width="40">x</td></tr></tbody></table>'))->toContain('width="40"');
+    expect(renderedRichContent('<table><tbody><tr><td width="40">x</td></tr></tbody></table>'))->toContain('width="40"');
 });
 
 it('truncates an alt to the 1000 characters v5 allows, and keeps markup in it inert', function () {
-    $image = tailFind(tailRender('<p><img src="https://h.test/a.png" alt="'.str_repeat('a', 1500).'"></p>'), 'img')[0];
+    $image = tailFind(renderedRichContent('<p><img src="https://h.test/a.png" alt="'.str_repeat('a', 1500).'"></p>'), 'img')[0];
 
     expect(mb_strlen($image->getAttribute('alt') ?? ''))->toBe(1000);
 
-    $hostile = tailRender('<p><img src="https://h.test/a.png" alt="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"></p>');
+    $hostile = renderedRichContent('<p><img src="https://h.test/a.png" alt="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"></p>');
 
     expect(tailFind($hostile, 'script'))->toBeEmpty()
         ->and(tailFind($hostile, 'img'))->toHaveCount(1);
 });
 
 it('counts the alt in characters, so a multibyte alt is not cut in half', function () {
-    $image = tailFind(tailRender('<p><img src="https://h.test/a.png" alt="'.str_repeat('é', 1200).'"></p>'), 'img')[0];
+    $image = tailFind(renderedRichContent('<p><img src="https://h.test/a.png" alt="'.str_repeat('é', 1200).'"></p>'), 'img')[0];
 
     expect(mb_strlen($image->getAttribute('alt') ?? ''))->toBe(1000);
 });
 
 it('keeps h4 to h6, highlight and small, which Symfony\'s own list already carried', function () {
-    $html = tailRender('<h4>a</h4><h5>b</h5><h6>c</h6><p><mark>m</mark><small>s</small></p>');
+    $html = renderedRichContent('<h4>a</h4><h5>b</h5><h6>c</h6><p><mark>m</mark><small>s</small></p>');
 
     foreach (['h4', 'h5', 'h6', 'mark', 'small'] as $tag) {
         expect(tailFind($html, $tag))->toHaveCount(1, $tag);
@@ -585,17 +580,17 @@ it('keeps the tail of a document the colour pass grows, rather than cutting it o
 
     expect(strlen($stored))->toBeLessThan(RichContentRenderer::MAX_INPUT_LENGTH);
 
-    $html = tailRender($stored);
+    $html = renderedRichContent($stored);
 
     // Colours are given up before content is: the end of the document survives the growth.
     expect($html)->toContain('THE-END')
         ->and(strlen($html))->toBeLessThanOrEqual(RichContentRenderer::MAX_INPUT_LENGTH)
         // POSITIVE CONTROL: with room to spare, a span is coloured.
-        ->and(tailRender($span(1)))->toContain('--color: oklch(');
+        ->and(renderedRichContent($span(1)))->toContain('--color: oklch(');
 });
 
 it('reads a data-color exactly as the editor does, so a padded name paints nothing', function (string $name) {
-    $html = tailRender('<p><span class="oriel-color" data-color="'.$name.'">x</span></p>');
+    $html = renderedRichContent('<p><span class="oriel-color" data-color="'.$name.'">x</span></p>');
     $span = tailFind($html, 'span')[0];
 
     expect($span->hasAttribute('style'))->toBeFalse()
@@ -607,7 +602,7 @@ it('reads a data-color exactly as the editor does, so a padded name paints nothi
 ]);
 
 it('keeps the one trailing semicolon Tiptap writes after a colour span\'s style, and no other', function (string $style, bool $kept) {
-    $span = tailFind(tailRender('<p><span style="'.$style.'">x</span></p>'), 'span')[0];
+    $span = tailFind(renderedRichContent('<p><span style="'.$style.'">x</span></p>'), 'span')[0];
 
     expect($span->hasAttribute('style'))->toBe($kept);
 })->with([
@@ -619,7 +614,7 @@ it('keeps the one trailing semicolon Tiptap writes after a colour span\'s style,
 ]);
 
 it('drops each element that changes how a downstream reader parses what follows, and the tail a never-closing one swallows stays absent', function (string $element, bool $closes) {
-    $html = tailRender('<p>before</p>'.$element.'<p>after</p>');
+    $html = renderedRichContent('<p>before</p>'.$element.'<p>after</p>');
 
     // `plaintext` never closes, so the parser puts everything after it inside it and the drop takes
     // that too; the output is what matters, and it no longer carries an element a downstream reader
@@ -636,7 +631,7 @@ it('drops each element that changes how a downstream reader parses what follows,
 ]);
 
 it('renders a toolbar element beside the dropped ones, which is the control', function () {
-    expect(tailRender('<pre><code>kept</code></pre><blockquote><p>q</p></blockquote>'))->toContain('<pre>')->toContain('<blockquote>');
+    expect(renderedRichContent('<pre><code>kept</code></pre><blockquote><p>q</p></blockquote>'))->toContain('<pre>')->toContain('<blockquote>');
 });
 
 it('extracts plain text with blocks on their own lines and a blank line between paragraphs', function () {
@@ -679,10 +674,10 @@ it('answers blank for blank content', function () {
 it('draws a document past 20,000 bytes whole, and reads v5\'s 500,000-byte window', function () {
     $long = '<p>'.str_repeat('a', 30_000).'</p><p>THE-END</p>';
 
-    expect(tailRender($long))->toContain('THE-END')
+    expect(renderedRichContent($long))->toContain('THE-END')
         ->and((new RichContentRenderer)->toText($long))->toEndWith('THE-END')
         // The window still has an end, the same one for the display door and the text door. The
         // sanitizer closes the cut paragraph, so the drawn bytes are the window plus `</p>`.
-        ->and(strlen(tailRender('<p>'.str_repeat('a', 600_000).'</p>')))->toBe(500_004)
+        ->and(strlen(renderedRichContent('<p>'.str_repeat('a', 600_000).'</p>')))->toBe(500_004)
         ->and(strlen((new RichContentRenderer)->toText('<p>'.str_repeat('a', 600_000).'</p>')))->toBeLessThanOrEqual(500_000);
 });

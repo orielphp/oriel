@@ -13,6 +13,7 @@ use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -490,4 +491,9 @@ function typedTableProps(Table $table): array
 function richEditorProps(RichEditor $field): array
 {
     return Envelope::make($field)->toArray()['schema']['props'];
+}
+
+function renderedRichContent(string $stored): string
+{
+    return (new RichContentRenderer)->render($stored);
 }
