@@ -29,7 +29,7 @@ enum Width: string
      * The width a picker menu takes from its column count, as v5 derives it: the largest count of
      * a breakpoint map decides, and a count outside 2 to 6 derives nothing.
      *
-     * @param  int|array<string, int>|null  $columns
+     * @param  int|non-empty-array<string, int>|null  $columns
      */
     public static function forPickerColumns(int|array|null $columns): ?self
     {
