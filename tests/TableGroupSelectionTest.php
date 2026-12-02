@@ -109,23 +109,13 @@ function groupSelectTable(string $group = 'status', ?Group $declared = null, str
 }
 
 /**
- * @return array<string, mixed>
- */
-function groupSelectProps(Table $table, string $query = ''): array
-{
-    app()->instance('request', Request::create('/rows'.($query === '' ? '' : '?'.$query)));
-
-    return $table->toNode()['props'];
-}
-
-/**
  * @return array<string, list<string>|null>
  */
 function groupSelectKeys(Table $table, string $query = ''): array
 {
     $byKey = [];
 
-    foreach (groupSelectProps($table, $query)['groups'] ?? [] as $descriptor) {
+    foreach (tablePropsForQuery($table, $query)['groups'] ?? [] as $descriptor) {
         $byKey[$descriptor['key']] = $descriptor['keys'] ?? null;
     }
 
@@ -190,7 +180,7 @@ it('carries no keys on a records() table, whose single page already holds every 
         ->defaultGroup('status')
         ->toolbarActions([BulkAction::make('Archive selected')->action('/rows/archive')]);
 
-    $groups = groupSelectProps($table)['groups'];
+    $groups = tablePropsForQuery($table)['groups'];
 
     expect($groups)->toHaveCount(1)
         ->and($groups[0]['count'])->toBe(2)
@@ -222,7 +212,7 @@ it('reads the group\'s stored values in ONE grouped query shared with the per-gr
 
     $table = groupSelectTable()->columns([TextColumn::make('name'), TextColumn::make('budget')->summarize(Sum::make())]);
     // Page 4 is where the planned group ends, so its descriptor carries both.
-    $groups = groupSelectProps($table, 'page=4')['groups'];
+    $groups = tablePropsForQuery($table, 'page=4')['groups'];
 
     expect($groups[0]['keys'])->toBe(['4', '5'])
         ->and($groups[0]['summary']['values'])->toBe(['budget' => '12'])
@@ -232,9 +222,9 @@ it('reads the group\'s stored values in ONE grouped query shared with the per-gr
 it('refuses a key closure or an accessor on a query table whose group checkbox spans pages', function () {
     $closure = Group::make('status')->getKeyFromRecordUsing(fn ($record): string => strtoupper((string) $record['status']));
 
-    expect(fn () => groupSelectProps(groupSelectTable(declared: $closure)))
+    expect(fn () => tablePropsForQuery(groupSelectTable(declared: $closure)))
         ->toThrow(InvalidArgumentException::class, 'The group "status" derives its key with getKeyFromRecordUsing(), and its group checkbox selects the whole group across every page')
-        ->and(fn () => groupSelectProps(groupSelectTable(model: GroupSelectAccessorRow::class)))
+        ->and(fn () => tablePropsForQuery(groupSelectTable(model: GroupSelectAccessorRow::class)))
         ->toThrow(InvalidArgumentException::class, 'The group "status" reads "status" through an accessor on GroupSelectAccessorRow, and its group checkbox selects the whole group across every page');
 
     // The two ways out, each a positive control: page scope, or no selection.
@@ -243,14 +233,14 @@ it('refuses a key closure or an accessor on a query table whose group checkbox s
 });
 
 it('does not advertise selectGroupsOnly() until a table asks for it', function () {
-    expect(groupSelectProps(groupSelectTable()))->not->toHaveKey('selectGroupsOnly')
-        ->and(groupSelectProps(groupSelectTable()->selectGroupsOnly()))->toHaveKey('selectGroupsOnly', true)
-        ->and(groupSelectProps(groupSelectTable()->selectGroupsOnly(false)))->not->toHaveKey('selectGroupsOnly');
+    expect(tablePropsForQuery(groupSelectTable()))->not->toHaveKey('selectGroupsOnly')
+        ->and(tablePropsForQuery(groupSelectTable()->selectGroupsOnly()))->toHaveKey('selectGroupsOnly', true)
+        ->and(tablePropsForQuery(groupSelectTable()->selectGroupsOnly(false)))->not->toHaveKey('selectGroupsOnly');
 });
 
 it('drops selectGroupsOnly() from a table with no selection, where it would govern nothing', function () {
-    expect(groupSelectProps(groupSelectTable()->toolbarActions([])->selectGroupsOnly()))->not->toHaveKey('selectGroupsOnly')
-        ->and(groupSelectProps(groupSelectTable()->toolbarActions([])->selectable()->selectGroupsOnly()))->toHaveKey('selectGroupsOnly', true);
+    expect(tablePropsForQuery(groupSelectTable()->toolbarActions([])->selectGroupsOnly()))->not->toHaveKey('selectGroupsOnly')
+        ->and(tablePropsForQuery(groupSelectTable()->toolbarActions([])->selectable()->selectGroupsOnly()))->toHaveKey('selectGroupsOnly', true);
 });
 
 it('accepts selectGroupsOnly() on a table with no groups, where it still removes the page-wide controls', function () {
@@ -260,7 +250,7 @@ it('accepts selectGroupsOnly() on a table with no groups, where it still removes
         ->toolbarActions([BulkAction::make('Archive selected')->action('/rows/archive')])
         ->selectGroupsOnly();
 
-    expect(groupSelectProps($table))->toHaveKey('selectGroupsOnly', true);
+    expect(tablePropsForQuery($table))->toHaveKey('selectGroupsOnly', true);
 });
 
 it('resolves a group\'s keys through the unchanged explicit envelope, held to the same gates', function () {

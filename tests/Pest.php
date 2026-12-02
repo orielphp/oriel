@@ -466,3 +466,13 @@ function oneRowMembersTable(): Table
         ->columns([TextColumn::make('name')])
         ->records([['_key' => '1', 'name' => 'Ada Lovelace']]);
 }
+
+/**
+ * @return array<string, mixed>
+ */
+function tablePropsForQuery(Table $table, string $query = ''): array
+{
+    app()->instance('request', Request::create('/rows'.($query === '' ? '' : '?'.$query)));
+
+    return $table->toNode()['props'];
+}
