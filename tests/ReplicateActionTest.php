@@ -148,3 +148,9 @@ class RplTitledPage extends Page
         ];
     }
 }
+
+it('lets url() replace the preset\'s own copy, as every other preset allows', function (): void {
+    $action = ReplicateAction::make()->url('/orders/{key}/copy');
+
+    expect($action->toNode()['props']['url'] ?? null)->toBe('/orders/{key}/copy');
+});

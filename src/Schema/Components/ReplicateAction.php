@@ -43,7 +43,7 @@ class ReplicateAction extends Action
             ->tableIcon('copy')
             ->groupedIcon('copy')
             ->successNotificationTitle(self::chrome('actions.replicated'))
-            ->action(static function (Model $record, ReplicateAction $action, array $data = []): void {
+            ->defaultAction(static function (Model $record, ReplicateAction $action, array $data = []): void {
                 $action->process(static function (array $data, Model $record) use ($action): void {
                     $action->replicate($record, $data);
                 }, ['data' => $data, 'record' => $record]);

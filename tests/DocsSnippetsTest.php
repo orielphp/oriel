@@ -82,7 +82,6 @@ function docSnippetSkips(): array
         'actions/closures.mdx#db5cfadb21' => 'missing-context:page-call-route',
         'actions/closures.mdx#b39fd913d5' => 'missing-context:page-call-route',
         'actions/closures.mdx#836c6d66b9' => 'missing-context:page-call-route',
-        'actions/prebuilt.mdx#cc02f70a08' => 'missing-context:page-call-route',
         'actions/prebuilt.mdx#6126a44d04' => 'missing-context:model-class',
         'tables/columns/editable.mdx#13970c0eb7' => 'missing-context:model-relationship',
         'tables/columns/editable.mdx#929a8e28b2' => 'missing-context:model-relationship',
