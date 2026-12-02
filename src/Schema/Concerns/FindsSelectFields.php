@@ -29,19 +29,15 @@ trait FindsSelectFields
     {
         $selects = [];
 
-        foreach ($components as $component) {
-            if ($component instanceof Select) {
-                $selects[] = $component;
-
-                continue;
+        Component::walkComponents($components, static function (Component $component) use (&$selects): ?bool {
+            if (! $component instanceof Select) {
+                return null;
             }
 
-            $selects = [
-                ...$selects,
-                ...$this->selectFieldsIn($component->componentChildren()),
-                ...$this->selectFieldsIn($component->slotComponents()),
-            ];
-        }
+            $selects[] = $component;
+
+            return false;
+        });
 
         return $selects;
     }
