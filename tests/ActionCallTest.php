@@ -956,6 +956,7 @@ class AclAuthPage extends Page
             Action::make('Tipped')->key('tipped')->authorize(static fn (): AuthResponse => AclLog::$admin ? AuthResponse::allow() : AuthResponse::deny('Admins only'))->authorizationTooltip()->action($log('tipped')),
             Action::make('Told')->key('told')->authorize(static fn (): AuthResponse => AclLog::$admin ? AuthResponse::allow() : AuthResponse::deny('Admins only'))->authorizationNotification()->action($log('told')),
             Action::make('Limited')->key('limited')->rateLimit(1)->action($log('limited')),
+            Action::make('Limited form')->key('limited-form')->rateLimit(1)->schema([TextInput::make('name')->required()])->action($log('limited-form')),
             Table::make('auth')->query(AclProject::query())->columns([TextColumn::make('name')])->recordActions([
                 Action::make('Rename')->key('rename-row')->authorize('update')->action(static function (AclProject $record): void {
                     AclLog::$log[] = ['rename-row', $record->getKey()];
@@ -1049,6 +1050,18 @@ it('limits an action\'s calls by rateLimit(), answering the next with v5\'s rate
         ->and($flashed[0]['title'] ?? null)->toBe('Too many attempts')
         ->and($flashed[0]['body'] ?? null)->toStartWith('Please try again in ')
         ->and($flashed[0]['status'])->toBe('danger');
+});
+
+it('spends none of an action\'s rate limit on a Precognition check, so live validation leaves the submit its attempt', function (): void {
+    Page::route('acl-auth', AclAuthPage::class);
+    $call = '/acl-auth/'.Page::CALL_SEGMENT.'/limited-form';
+
+    // v5 rate limits only the call, which live validation never reaches.
+    $this->post($call, ['name' => ''], ['Precognition' => 'true'])->assertStatus(422);
+    $this->post($call, ['name' => ''], ['Precognition' => 'true'])->assertStatus(422);
+    $this->post($call, ['name' => 'Kept'])->assertRedirect();
+
+    expect(AclLog::$log)->toBe(['limited-form']);
 });
 
 it('leaves out of a bulk action\'s records those authorizeIndividualRecords(true) refuses, saying why in the failure notification', function (): void {

@@ -1301,6 +1301,15 @@ abstract class Page implements HasMiddleware
         abort_unless($action->isAuthorized(), 403);
 
         $arguments = $request->has(SealedArguments::REQUEST_KEY) ? $action->argumentsFromRequest($request) : $action->getArguments();
+
+        // Before the limit: v5 rate limits only the call, which live validation never reaches.
+        if ($request->isAttemptingPrecognition()) {
+            self::resolveModalSelects($action, $ancestors);
+            $form = $action->modalSchemaForm();
+
+            return Precognition::answer($request, static fn (): array => Validator::make($request->all(), $request->filterPrecognitiveRules($form->getValidationRules($request)), $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate());
+        }
+
         $rateLimit = $action->getRateLimit();
 
         if ($rateLimit !== null) {
@@ -1365,12 +1374,6 @@ abstract class Page implements HasMiddleware
 
                 return $data;
             };
-        }
-
-        if ($request->isAttemptingPrecognition()) {
-            $form = $action->modalSchemaForm();
-
-            return Precognition::answer($request, static fn (): array => Validator::make($request->all(), $request->filterPrecognitiveRules($form->getValidationRules($request)), $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate());
         }
 
         $completed = ActionLifecycle::run(
