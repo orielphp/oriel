@@ -355,3 +355,11 @@ it('still refuses an unsafe protocol once relative URLs are allowed', function (
 
     expect($html)->not->toContain('javascript:');
 });
+
+it('draws a markdown document past 20,000 bytes whole, as v5\'s 500,000-byte sanitizer does', function () {
+    $html = (new MarkdownRenderer)->render(str_repeat('word ', 6_000)."\n\nTHE-END");
+
+    expect($html)->toContain('THE-END')
+        // The window still has an end: the sanitizer reads 500,000 bytes and closes the cut paragraph.
+        ->and(strlen((new MarkdownRenderer)->render(str_repeat('a', 600_000))))->toBe(500_004);
+});

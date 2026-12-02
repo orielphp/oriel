@@ -49,8 +49,8 @@ use Throwable;
  */
 final readonly class RichContentRenderer
 {
-    /** Symfony's own default and v5's, set explicitly so the resolution pass can share it. */
-    private const int MAX_INPUT_LENGTH = 20_000;
+    /** v5's sanitizer limit (support SupportServiceProvider), shared with the resolution pass. */
+    public const int MAX_INPUT_LENGTH = 500_000;
 
     /** Above this, the edit surface keeps stored URLs: the parse is quadratic in nesting depth. */
     private const int EDIT_SURFACE_LIMIT = 100_000;
@@ -120,8 +120,8 @@ final readonly class RichContentRenderer
 
         // Cut at a character boundary twice: before resolving, so the parse is bounded as the
         // sanitizer's is, and after, so the sanitizer's byte cut never splits a character, which
-        // blanks the whole document.
-        $resolved = $this->resolve(mb_strcut($html, 0, self::MAX_INPUT_LENGTH, 'UTF-8'), display: true);
+        // blanks the whole document. The nesting is bounded before either parse.
+        $resolved = $this->resolve(HtmlNesting::cut(mb_strcut($html, 0, self::MAX_INPUT_LENGTH, 'UTF-8')), display: true);
 
         return $this->sanitizer->sanitize(mb_strcut($resolved, 0, self::MAX_INPUT_LENGTH, 'UTF-8'));
     }

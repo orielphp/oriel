@@ -590,15 +590,15 @@ it('reads a nested table once, and in time proportional to its depth', function 
 
 it('keeps the tail of a document the colour pass grows, rather than cutting it off', function () {
     $span = static fn (int $n): string => '<p>Word '.$n.' <span class="oriel-color" data-color="red">hot '.$n.'</span></p>';
-    $stored = implode('', array_map($span, range(1, 168))).'<p>THE-END</p>';
+    $stored = implode('', array_map($span, range(1, 4_200))).'<p>THE-END</p>';
 
-    expect(strlen($stored))->toBeLessThan(20_000);
+    expect(strlen($stored))->toBeLessThan(RichContentRenderer::MAX_INPUT_LENGTH);
 
     $html = tailRender($stored);
 
     // Colours are given up before content is: the end of the document survives the growth.
     expect($html)->toContain('THE-END')
-        ->and(strlen($html))->toBeLessThanOrEqual(20_000)
+        ->and(strlen($html))->toBeLessThanOrEqual(RichContentRenderer::MAX_INPUT_LENGTH)
         // POSITIVE CONTROL: with room to spare, a span is coloured.
         ->and(tailRender($span(1)))->toContain('--color: oklch(');
 });
@@ -685,8 +685,13 @@ it('answers blank for blank content', function () {
         ->and((new RichContentRenderer)->toText('<p></p>'))->toBe('');
 });
 
-it('reads the same 20,000-byte window the display door reads', function () {
-    $text = (new RichContentRenderer)->toText('<p>'.str_repeat('a', 30_000).'</p>');
+it('draws a document past 20,000 bytes whole, and reads v5\'s 500,000-byte window', function () {
+    $long = '<p>'.str_repeat('a', 30_000).'</p><p>THE-END</p>';
 
-    expect(strlen($text))->toBeLessThanOrEqual(20_000);
+    expect(tailRender($long))->toContain('THE-END')
+        ->and((new RichContentRenderer)->toText($long))->toEndWith('THE-END')
+        // The window still has an end, the same one for the display door and the text door. The
+        // sanitizer closes the cut paragraph, so the drawn bytes are the window plus `</p>`.
+        ->and(strlen(tailRender('<p>'.str_repeat('a', 600_000).'</p>')))->toBe(500_004)
+        ->and(strlen((new RichContentRenderer)->toText('<p>'.str_repeat('a', 600_000).'</p>')))->toBeLessThanOrEqual(500_000);
 });

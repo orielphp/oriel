@@ -8,6 +8,8 @@ use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
 use League\CommonMark\MarkdownConverter;
+use Oriel\Oriel\RichContent\HtmlNesting;
+use Oriel\Oriel\RichContent\RichContentRenderer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
@@ -75,7 +77,7 @@ final readonly class MarkdownRenderer
         }
 
         return $this->sanitizer->sanitize(
-            $this->converter->convert($markdown)->getContent(),
+            HtmlNesting::cut($this->converter->convert($markdown)->getContent()),
         );
     }
 
@@ -99,6 +101,7 @@ final readonly class MarkdownRenderer
             ->allowRelativeMedias()
             // Rendered markdown is displayed inside the host page, so a link that
             // opens a new tab gets the opener severed for it.
-            ->forceAttribute('a', 'rel', 'noopener noreferrer');
+            ->forceAttribute('a', 'rel', 'noopener noreferrer')
+            ->withMaxInputLength(RichContentRenderer::MAX_INPUT_LENGTH);
     }
 }

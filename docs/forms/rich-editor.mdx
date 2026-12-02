@@ -283,7 +283,7 @@ TextEntry::make('body')
   <img className="hidden dark:block" src="/images/forms/rich-editor/displayed-dark.png" alt="Text entry showing stored rich content with a lead paragraph, colored words, headings, columns and a collapsible block" />
 </Frame>
 
-An allow-list sanitizer keeps only safe elements, so a `script` block, an `onclick` handler or a `javascript:` link comes out dropped or inert. Links may use `http`, `https`, `mailto` or a relative URL, images `http`, `https` or a relative URL, and every link gets `rel="noopener noreferrer"`. A second filter keeps only the classes, styles and `data-` attributes the editor writes, so content cannot reach your page's own utility classes. Neither is configurable, and only the first 20,000 bytes of the stored HTML are read.
+An allow-list sanitizer keeps only safe elements, so a `script` block, an `onclick` handler or a `javascript:` link comes out dropped or inert. Links may use `http`, `https`, `mailto` or a relative URL, images `http`, `https` or a relative URL, and every link gets `rel="noopener noreferrer"`. A second filter keeps only the classes, styles and `data-` attributes the editor writes, so content cannot reach your page's own utility classes. Neither is configurable, and the first 500,000 bytes of the stored HTML are read, as in Filament. Elements nested deeper than 512 levels are cut there.
 
 For your own output, such as a mail or a PDF, `RichContentRenderer` applies the same rules. Its `render()` returns sanitized HTML, and `toText()` returns plain text with merge tags resolved.
 

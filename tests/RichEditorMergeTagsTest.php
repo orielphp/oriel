@@ -315,9 +315,9 @@ it('resolves only within the sanitizer own input cap, so deep nesting cannot cos
 });
 
 it('never blanks a document by cutting a character in half at the cap', function (int $length) {
-    $html = tag('n').'<p>'.str_repeat('é', 9973).'</p>';
+    $html = tag('n').'<p>'.str_repeat('é', intdiv(RichContentRenderer::MAX_INPUT_LENGTH, 2) - 27).'</p>';
 
-    expect(strlen($html))->toBeLessThan(20000)
+    expect(strlen($html))->toBeLessThan(RichContentRenderer::MAX_INPUT_LENGTH)
         ->and(renderTags($html, ['n' => str_repeat('a', $length)]))->not->toBe('');
 })->with([51, 52, 53]);
 
@@ -445,8 +445,8 @@ it('stops expanding tags once the output is past the cut, so a large value is no
     expect($grown)->toBeLessThan(30 * 1024 * 1024)
         ->and($out)->toBe($expected);
 })->with([
-    'a text value' => [fn () => str_repeat('a', 1_000_000), '<p>'.str_repeat('a', 19_997).'</p>'],
-    'an html value' => [fn () => new HtmlString('<b>'.str_repeat('a', 1_000_000).'</b>'), '<p><b>'.str_repeat('a', 19_994).'</b></p>'],
+    'a text value' => [fn () => str_repeat('a', 1_000_000), '<p>'.str_repeat('a', RichContentRenderer::MAX_INPUT_LENGTH - 3).'</p>'],
+    'an html value' => [fn () => new HtmlString('<b>'.str_repeat('a', 1_000_000).'</b>'), '<p><b>'.str_repeat('a', RichContentRenderer::MAX_INPUT_LENGTH - 6).'</b></p>'],
 ]);
 
 it('still resolves every tag when the values are small', function () {
