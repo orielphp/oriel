@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -15,17 +14,6 @@ use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 function dowPlans(): array
 {
     return ['free' => 'Free', 'pro' => 'Pro', 'enterprise' => 'Enterprise'];
-}
-
-/** @param  array<string, mixed>  $data */
-function dowPasses(Field $field, array $data): bool
-{
-    $name = (string) $field->toNode()['props']['name'];
-
-    return Validator::make($data, [
-        $name => $field->getValidationRules(),
-        $name.'.*' => $field->getNestedRecursiveValidationRules(),
-    ])->passes();
 }
 
 dataset('single option fields', [
@@ -58,20 +46,20 @@ it('flags a disabled option on the wire and leaves the others bare', function (F
 it('refuses a disabled value and accepts an enabled one', function (Field $field): void {
     $field->disableOptionWhen(fn (string $label): bool => $label === 'Enterprise');
 
-    expect(dowPasses($field, ['plan' => 'enterprise']))->toBeFalse()
-        ->and(dowPasses($field, ['plan' => 'pro']))->toBeTrue();
+    expect(fieldPasses($field, ['plan' => 'enterprise']))->toBeFalse()
+        ->and(fieldPasses($field, ['plan' => 'pro']))->toBeTrue();
 })->with('single option fields');
 
 it('refuses a disabled value among several and accepts the enabled ones', function (Field $field): void {
     $field->disableOptionWhen(fn (string $value): bool => $value === 'enterprise');
 
-    expect(dowPasses($field, ['plan' => ['pro', 'enterprise']]))->toBeFalse()
-        ->and(dowPasses($field, ['plan' => ['free', 'pro']]))->toBeTrue();
+    expect(fieldPasses($field, ['plan' => ['pro', 'enterprise']]))->toBeFalse()
+        ->and(fieldPasses($field, ['plan' => ['free', 'pro']]))->toBeTrue();
 })->with('multiple option fields');
 
 it('accepts every option without a condition, and with one that disables nothing', function (Field $field): void {
-    expect(dowPasses($field, ['plan' => 'enterprise']))->toBeTrue()
-        ->and(dowPasses($field->disableOptionWhen(false), ['plan' => 'enterprise']))->toBeTrue()
+    expect(fieldPasses($field, ['plan' => 'enterprise']))->toBeTrue()
+        ->and(fieldPasses($field->disableOptionWhen(false), ['plan' => 'enterprise']))->toBeTrue()
         ->and($field->toNode()['props']['options'][2])->toBe(['value' => 'enterprise', 'label' => 'Enterprise']);
 })->with('single option fields');
 
@@ -90,10 +78,10 @@ it('merges conditions with merge and replaces them without it, as v5 does', func
 it('refuses a disabled boolean value, which the boolean rule alone would accept', function (): void {
     $radio = Radio::make('active')->boolean()->disableOptionWhen(fn (int $value): bool => $value === 0);
 
-    expect(dowPasses($radio, ['active' => 0]))->toBeFalse()
-        ->and(dowPasses($radio, ['active' => false]))->toBeFalse()
-        ->and(dowPasses($radio, ['active' => 1]))->toBeTrue()
-        ->and(dowPasses(Radio::make('active')->boolean(), ['active' => 0]))->toBeTrue();
+    expect(fieldPasses($radio, ['active' => 0]))->toBeFalse()
+        ->and(fieldPasses($radio, ['active' => false]))->toBeFalse()
+        ->and(fieldPasses($radio, ['active' => 1]))->toBeTrue()
+        ->and(fieldPasses(Radio::make('active')->boolean(), ['active' => 0]))->toBeTrue();
 });
 
 it('refuses disableOptionWhen() over an open option set, at render and at validation', function (): void {

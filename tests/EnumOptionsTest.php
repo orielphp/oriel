@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Http\SchemaFormRequest;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -152,17 +151,6 @@ class EnoOrderResource extends Resource
     }
 }
 
-/** @param  array<string, mixed>  $data */
-function enoPasses(Field $field, array $data): bool
-{
-    $name = (string) $field->toNode()['props']['name'];
-
-    return Validator::make($data, [
-        $name => $field->getValidationRules(),
-        $name.'.*' => $field->getNestedRecursiveValidationRules(),
-    ])->passes();
-}
-
 dataset('enum option fields', [
     'select' => fn (): Field => Select::make('status'),
     'radio' => fn (): Field => Radio::make('status'),
@@ -200,8 +188,8 @@ it('keys an int-backed enum whose values start at 0 by its values, not its names
 
     expect(ToggleButtons::make('level')->options(EnoLevel::class)->toNode()['props']['options'])->toBe($pairs)
         ->and(SelectColumn::make('level')->options(EnoLevel::class)->toArray()['options'])->toBe($pairs)
-        ->and(enoPasses(Select::make('level')->options(EnoLevel::class), ['level' => 0]))->toBeTrue()
-        ->and(enoPasses(Select::make('level')->options(EnoLevel::class), ['level' => 'Off']))->toBeFalse();
+        ->and(fieldPasses(Select::make('level')->options(EnoLevel::class), ['level' => 0]))->toBeTrue()
+        ->and(fieldPasses(Select::make('level')->options(EnoLevel::class), ['level' => 'Off']))->toBeFalse();
 });
 
 it('refuses a string that is not an enum class when it serializes', function (Field $field): void {
@@ -223,15 +211,15 @@ it('refuses a value that is not a case and accepts one that is', function (Field
     $field->options(EnoStatus::class);
     $multiple = $field instanceof CheckboxList;
 
-    expect(enoPasses($field, ['status' => $multiple ? ['shipped', 'lost'] : 'lost']))->toBeFalse()
-        ->and(enoPasses($field, ['status' => $multiple ? ['shipped', 'new'] : 'shipped']))->toBeTrue();
+    expect(fieldPasses($field, ['status' => $multiple ? ['shipped', 'lost'] : 'lost']))->toBeFalse()
+        ->and(fieldPasses($field, ['status' => $multiple ? ['shipped', 'new'] : 'shipped']))->toBeTrue();
 })->with('enum option fields');
 
 it('accepts an int-backed case submitted as a string and refuses a number that is not a case', function (): void {
     $field = Select::make('priority')->options(EnoPriority::class);
 
-    expect(enoPasses($field, ['priority' => '2']))->toBeTrue()
-        ->and(enoPasses($field, ['priority' => '3']))->toBeFalse();
+    expect(fieldPasses($field, ['priority' => '2']))->toBeTrue()
+        ->and(fieldPasses($field, ['priority' => '3']))->toBeFalse();
 });
 
 it('fills unset ToggleButtons colours and icons from the enum, a null colour left out', function (): void {

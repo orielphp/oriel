@@ -12,6 +12,7 @@ use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Tests\TestCase;
@@ -372,4 +373,15 @@ function wireNames(array $node): array
     });
 
     return $names;
+}
+
+/** @param  array<string, mixed>  $data */
+function fieldPasses(Field $field, array $data): bool
+{
+    $name = (string) $field->toNode()['props']['name'];
+
+    return Illuminate\Support\Facades\Validator::make($data, [
+        $name => $field->getValidationRules(),
+        $name.'.*' => $field->getNestedRecursiveValidationRules(),
+    ])->passes();
 }
