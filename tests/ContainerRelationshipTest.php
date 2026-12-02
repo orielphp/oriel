@@ -154,27 +154,10 @@ function crForm(?Closure $condition = null): Form
     ]);
 }
 
-/**
- * @param  array<string, mixed>  $node
- * @return list<string>
- */
-function crNames(array $node): array
-{
-    $names = [];
-
-    array_walk_recursive($node, function (mixed $value, string|int $key) use (&$names): void {
-        if ($key === 'name' && is_string($value)) {
-            $names[] = $value;
-        }
-    });
-
-    return $names;
-}
-
 it('names the fields inside after the relation, and adds nothing else to the wire', function (): void {
     $node = crForm()->toNode();
 
-    expect(crNames($node))->toBe(['name', 'team.name', 'profile.bio'])
+    expect(wireNames($node))->toBe(['name', 'team.name', 'profile.bio'])
         ->and(array_keys($node['children'][1]['props']))->toBe(['heading']);
 });
 
@@ -182,8 +165,8 @@ it('names the same fields whichever of relationship() and schema() came last', f
     $schemaFirst = Section::make('Team')->schema([TextInput::make('name')])->relationship('team');
     $renamed = Section::make('Team')->relationship('group')->schema([TextInput::make('name')])->relationship('team');
 
-    expect(crNames($schemaFirst->toNode()))->toBe(['team.name'])
-        ->and(crNames($renamed->toNode()))->toBe(['team.name']);
+    expect(wireNames($schemaFirst->toNode()))->toBe(['team.name'])
+        ->and(wireNames($renamed->toNode()))->toBe(['team.name']);
 });
 
 it('fills the fields from the related record, and leaves them at their defaults when there is none', function (): void {
@@ -443,7 +426,7 @@ it('resolves a relative $get inside the container against the relation', functio
 
     $form->state(FormState::make(['team.name' => 'Platform'], 'team.name'));
 
-    expect(crNames($form->toNode()))->toBe(['team.name', 'team.slug']);
+    expect(wireNames($form->toNode()))->toBe(['team.name', 'team.slug']);
 });
 
 it('resolves a relative $get from an unnamed component inside the container against the relation too', function (): void {
@@ -632,8 +615,8 @@ it('names the fields in a relation Section\'s other slots under the relation too
     $after = Section::make('Team')->relationship('team')->schema([TextInput::make('name')])->footer([TextInput::make('code')]);
     $before = Section::make('Team')->footer([TextInput::make('code')])->schema([TextInput::make('name')])->relationship('team');
 
-    expect(crNames($after->toNode()))->toContain('team.code')->not->toContain('code')
-        ->and(crNames($before->toNode()))->toContain('team.code')->not->toContain('code');
+    expect(wireNames($after->toNode()))->toContain('team.code')->not->toContain('code')
+        ->and(wireNames($before->toNode()))->toContain('team.code')->not->toContain('code');
 });
 
 it('leaves an action\'s modal fields inside the container to the action, which posts them to its own endpoint', function (): void {
@@ -642,7 +625,7 @@ it('leaves an action\'s modal fields inside the container to the action, which p
         Action::make('Flag')->action('/teams/flag')->schema([TextInput::make('reason')]),
     ])->toNode();
 
-    expect(crNames($node))->toContain('team.name')->toContain('reason')->not->toContain('team.reason');
+    expect(wireNames($node))->toContain('team.name')->toContain('reason')->not->toContain('team.reason');
 });
 
 it('refuses a relation named after one of the model\'s own methods before anything calls it', function (): void {
@@ -661,9 +644,9 @@ it('names an author-dotted field the same whichever of relationship() and schema
     $relationFirst = Section::make('Team')->relationship('team')->schema([TextInput::make('team.x')]);
     $renamed = Section::make('Team')->relationship('team')->schema([TextInput::make('team.x')])->relationship('crew');
 
-    expect(crNames($schemaFirst->toNode()))->toBe(['team.team.x'])
-        ->and(crNames($relationFirst->toNode()))->toBe(['team.team.x'])
-        ->and(crNames($renamed->toNode()))->toBe(['crew.team.x']);
+    expect(wireNames($schemaFirst->toNode()))->toBe(['team.team.x'])
+        ->and(wireNames($relationFirst->toNode()))->toBe(['team.team.x'])
+        ->and(wireNames($renamed->toNode()))->toBe(['crew.team.x']);
 });
 
 class CrTeamResource extends Resource

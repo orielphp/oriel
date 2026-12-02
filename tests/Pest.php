@@ -356,3 +356,20 @@ function tableRows(Table $table, Request $request = new Request): array
 
     return $table->toNode()['props']['rows'];
 }
+
+/**
+ * @param  array<string, mixed>  $node
+ * @return list<string>
+ */
+function wireNames(array $node): array
+{
+    $names = [];
+
+    array_walk_recursive($node, function (mixed $value, string|int $key) use (&$names): void {
+        if ($key === 'name' && is_string($value)) {
+            $names[] = $value;
+        }
+    });
+
+    return $names;
+}

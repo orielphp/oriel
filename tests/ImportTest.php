@@ -464,20 +464,6 @@ class ImpPage extends Page
     }
 }
 
-/** @return list<string> every field name under a node */
-function impNames(array $node): array
-{
-    $names = [];
-
-    array_walk_recursive($node, function (mixed $value, string|int $key) use (&$names): void {
-        if ($key === 'name' && is_string($value)) {
-            $names[] = $value;
-        }
-    });
-
-    return $names;
-}
-
 function impUpload(mixed $test, string $csv, string $action = 'import', string $name = 'members.csv'): string
 {
     return $test->post("/imp/import/{$action}/upload", ['file' => UploadedFile::fake()->createWithContent($name, $csv)])
@@ -589,7 +575,7 @@ it('draws v5\'s modal: the file with its upload route, the example link, and no 
         ->and($file['props']['live'])->toBeTrue()
         ->and($file['props']['maxSize'])->toBe(12288)
         ->and(json_encode($import, JSON_UNESCAPED_SLASHES))->toContain('/imp/import/import/example')
-        ->and(impNames($import))->toBe(['file']);
+        ->and(wireNames($import))->toBe(['file']);
 });
 
 it('draws a select per column over the uploaded file\'s headers, started on v5\'s guesses', function (): void {
@@ -603,7 +589,7 @@ it('draws a select per column over the uploaded file\'s headers, started on v5\'
         'X-Inertia-Partial-Component' => 'OrielPage',
     ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
 
-    $names = impNames($scope);
+    $names = wireNames($scope);
     $json = (string) json_encode($scope);
 
     expect($names)->toContain('file', 'columnMap.name', 'columnMap.email', 'columnMap.team', 'columnMap.secret')
