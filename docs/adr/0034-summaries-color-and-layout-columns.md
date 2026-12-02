@@ -195,3 +195,7 @@ So the check moves out of `guardLayoutColumns()` into its own `guardUniqueColumn
 ## Amended by ADR-0145 (2026-10-19)
 
 The claim at :36 that v5 names the parameters `$page` and `$all` was false: `summaries()` takes `$pageCondition` and `$allTableCondition`, and `numeric()` takes `$decimalPlaces`. The first column guard at :94 is lifted, since the renderer shares the heading cell with a summary value.
+
+## Amended by the code review round 27 (2026-12-02)
+
+A `Sum` over no numeric values in a `records()` table read 0 where the same rows from a `query()` read nothing: the SQL path selects `sum(col)`, which is NULL over an empty or all null set, and v5 formats that NULL, so the cell is omitted. The in memory twin now answers null for no numbers too, as `Average` already did, and the cell is omitted. No ADR chose the 0, so this is an accidental difference aligned with v5.

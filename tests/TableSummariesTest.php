@@ -442,3 +442,12 @@ it('refuses to summarize a column key that is not a plain identifier', function 
     expect(fn () => summariesOf($table))
         ->toThrow(InvalidArgumentException::class, 'must be a plain identifier');
 });
+
+it('draws no sum over records() rows that are all blank, as a query over blanks selects NULL', function () {
+    $rows = [['_key' => '1', 'name' => 'Apollo', 'budget' => null], ['_key' => '2', 'name' => 'Gemini', 'budget' => null]];
+    $table = Table::make('blank')
+        ->records($rows)
+        ->columns([TextColumn::make('name'), TextColumn::make('budget')->summarize(Sum::make())]);
+
+    expect(summariesOf($table)[0]['values'] ?? [])->not->toHaveKey('budget');
+});

@@ -30,6 +30,9 @@ final class Sum extends Summarizer
     #[\Override]
     protected function reduceRecords(array $values): mixed
     {
-        return array_sum($this->numbersIn($values));
+        $numbers = $this->numbersIn($values);
+
+        // As the SQL path's sum(), NULL over nothing, so the cell is omitted rather than reading 0.
+        return $numbers === [] ? null : array_sum($numbers);
     }
 }
