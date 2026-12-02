@@ -7,6 +7,7 @@ description: "The options every table column shares: the key it reads, labels, s
 A column describes one field of a table row: the key it reads from each row, the header above it and how the cell looks. You pass columns to a table using `columns()`, and each column type adds its own options on top of the ones on this page.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -16,10 +17,7 @@ Table::make('projects')
             ->searchable()
             ->sortable(),
     ])
-    ->records([
-        ['_key' => '1', 'name' => 'Apollo'],
-        ['_key' => '2', 'name' => 'Borealis'],
-    ])
+    ->query(User::query())
 ```
 
 <Frame>

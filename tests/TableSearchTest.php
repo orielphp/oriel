@@ -24,7 +24,7 @@ it('keeps sortable and searchable independent on the wire', function () {
 it('emits the search prop as enabled when a column is searchable', function () {
     $node = Table::make('members')
         ->columns([TextColumn::make('name')->searchable(), TextColumn::make('email')])
-        ->records([['_key' => '1', 'name' => 'Ada', 'email' => 'ada@example.com']])
+        ->records(fn (): array => [['_key' => '1', 'name' => 'Ada', 'email' => 'ada@example.com']])
         ->toNode();
 
     expect($node['props']['search'])->toBe(['enabled' => true]);
@@ -39,7 +39,7 @@ it('omits the search prop when no column is searchable', function () {
     expect($node['props'])->not->toHaveKey('search');
 });
 
-it('does not consult the request for a records based search value', function () {
+it('sends no search control on a records based table, and the request changes no row (ADR-0011 amendment 2026-12-02)', function () {
     $request = Request::create('/members', 'GET', ['search' => 'ada']);
     app()->instance('request', $request);
 
@@ -48,6 +48,6 @@ it('does not consult the request for a records based search value', function () 
         ->records([['_key' => '1', 'name' => 'Ada'], ['_key' => '2', 'name' => 'Grace']])
         ->toNode();
 
-    expect($node['props']['search'])->toBe(['enabled' => true])
+    expect($node['props'])->not->toHaveKey('search')
         ->and(array_column($node['props']['rows'], 'name'))->toBe(['Ada', 'Grace']);
 });

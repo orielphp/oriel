@@ -34,7 +34,7 @@ it('emits the filters prop from the declared filters', function () {
     $node = Table::make('members')
         ->columns([TextColumn::make('role')])
         ->filters([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])])
-        ->records([['_key' => '1', 'role' => 'admin']])
+        ->records(fn (): array => [['_key' => '1', 'role' => 'admin']])
         ->toNode();
 
     expect($node['props']['filters'])->toBe([
@@ -58,7 +58,7 @@ it('omits the filters prop when no filter is declared', function () {
     expect($node['props'])->not->toHaveKey('filters');
 });
 
-it('does not consult the request for a records based filter value', function () {
+it('sends no filter control on a records based table, and the request changes no row (ADR-0011 amendment 2026-12-02)', function () {
     $request = Request::create('/members', 'GET', ['filter' => ['role' => ['value' => 'admin']]]);
     app()->instance('request', $request);
 
@@ -68,6 +68,6 @@ it('does not consult the request for a records based filter value', function () 
         ->records([['_key' => '1', 'role' => 'admin'], ['_key' => '2', 'role' => 'member']])
         ->toNode();
 
-    expect($node['props']['filters'][0])->not->toHaveKey('value')
+    expect($node['props'])->not->toHaveKey('filters')
         ->and(array_column($node['props']['rows'], 'role'))->toBe(['admin', 'member']);
 });

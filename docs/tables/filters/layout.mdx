@@ -179,6 +179,7 @@ Table::make('users')
 `filtersFormColumns()` sets how many columns the form's fields are laid out in. It takes a number from 1 to 12, or an array keyed by breakpoint (`default`, `sm`, `md`, `lg`, `xl` and `2xl`), the same vocabulary a `Grid` uses. `null` clears a value a default set.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
@@ -194,9 +195,7 @@ Table::make('members')
     ])
     ->filtersLayout(FiltersLayout::AboveContent)
     ->filtersFormColumns(['default' => 1, 'sm' => 2, 'lg' => 4])
-    ->records([
-        ['name' => 'Ada Lovelace', 'role' => 'admin'],
-    ])
+    ->query(User::query())
 ```
 
 Without it, `AboveContent`, `AboveContentCollapsible` and `BelowContent` use a responsive grid of two columns from `sm`, three from `lg`, four from `xl` and five from `2xl`. Every other layout uses one column.
@@ -231,6 +230,7 @@ Filter::make('created')
 `filtersFormWidth()` bounds the box the form sits in, using the same `Width` cases a modal uses, as a case or its string. It applies to `Dropdown`, `Modal` and the before and after layouts. Without it the dropdown's popover is 18rem wide.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
@@ -247,9 +247,7 @@ Table::make('members')
     ])
     ->filtersLayout(FiltersLayout::Modal)
     ->filtersFormWidth(Width::ThreeExtraLarge)
-    ->records([
-        ['name' => 'Ada Lovelace', 'role' => 'admin'],
-    ])
+    ->query(User::query())
 ```
 
 A form needs room for its fields, so the widths from `Width::Small` to `Width::SixExtraLarge` are accepted. `Width::ExtraSmall`, `Width::SevenExtraLarge` and `Width::Screen` throw an `InvalidArgumentException`.
@@ -261,6 +259,7 @@ A form needs room for its fields, so the widths from `Width::Small` to `Width::S
 `filtersTriggerAction()` hands you a `FiltersTrigger` holding the button's label and icon, and takes back the one you changed. The button shows only the icon, so the label is its tooltip and the accessible name a screen reader announces. The default icon is `list-filter`.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
@@ -277,9 +276,7 @@ Table::make('members')
     ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger
         ->label('Narrow this down')
         ->icon('funnel'))
-    ->records([
-        ['name' => 'Ada Lovelace', 'role' => 'admin'],
-    ])
+    ->query(User::query())
 ```
 
 The trigger carries a label and an icon and nothing else. A closure that returns anything other than the trigger it was given throws an `InvalidArgumentException`.
@@ -349,6 +346,7 @@ A replacement takes the place of the translated text, so nothing else needs to k
 The reset appears once a filter is active. By default it sits at the top of the form beside its heading. `filtersResetActionPosition()` takes a `FiltersResetPosition` case, and `Footer` moves the reset beneath the fields, beside Apply.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\FiltersResetPosition;
@@ -363,9 +361,7 @@ Table::make('members')
             ->options(['admin' => 'Admin', 'member' => 'Member']),
     ])
     ->filtersResetActionPosition(FiltersResetPosition::Footer)
-    ->records([
-        ['name' => 'Ada Lovelace', 'role' => 'admin'],
-    ])
+    ->query(User::query())
 ```
 
 `FiltersResetPosition::Header` is the default. The `Modal` layout always draws its reset at the foot of the dialog, so setting a position on a modal table throws an `InvalidArgumentException`.

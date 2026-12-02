@@ -6,6 +6,7 @@ description: "Draw your own nodes inside a table: at either end of its toolbar, 
 A table has five regions that draw nodes of your own inside it: either end of the toolbar, above the records, below them and a footer. You reach for one when something belongs to the table rather than to the page around it, such as an export menu on the search row or a note about what the records exclude.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
@@ -48,10 +49,7 @@ Table::make('crew')
         Text::make('Synced nightly from the directory.')
             ->color('gray'),
     ])
-    ->records([
-        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'admin'],
-        ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'member'],
-    ])
+    ->query(User::query())
 ```
 
 <Frame>
@@ -66,6 +64,7 @@ Each region takes a list of ordinary nodes, the same nodes a [page's content](/p
 `toolbarStart()` draws its nodes first on the toolbar row, ahead of the bulk actions menu. `toolbarEnd()` draws them last, after the search box, the filter trigger and the column manager, and keeps them at the end of the row when it wraps on a narrow screen.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Table;
@@ -80,9 +79,7 @@ Table::make('crew')
             ->icon('mail')
             ->url('/crew/broadcast'),
     ])
-    ->records([
-        ['_key' => '1', 'name' => 'Ada Lovelace'],
-    ])
+    ->query(User::query())
 ```
 
 <Frame>
@@ -121,6 +118,7 @@ A [deferred](/tables/deferred-loading) table draws its regions on the first resp
 `placement()` draws a filter in one of the regions instead of the [filter layout](/tables/filters/layout). It takes a `TableRegion` case or its value: `toolbar-start`, `toolbar-end`, `above-content`, `below-content` or `footer`. The filter still writes the table's filter state, and while the table defers its filters it waits for Apply like the others. A region holding filters draws its own Apply button beside them, and that button applies every staged filter of the table, the ones in the layout included.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\TableRegion;
@@ -139,9 +137,7 @@ Table::make('crew')
             ])
             ->placement(TableRegion::ToolbarStart),
     ])
-    ->records([
-        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'admin'],
-    ])
+    ->query(User::query())
 ```
 
 <Frame>

@@ -294,7 +294,7 @@ it('refuses a default sort on a column that is nowhere in the tree', function ()
 it('enables search from a column inside a container', function () {
     $props = layoutTable([
         Split::make([TextColumn::make('title')->searchable(), TextColumn::make('when')]),
-    ])->toNode()['props'];
+    ])->records(fn (): array => inboxRows())->toNode()['props'];
 
     expect($props['search'])->toBe(['enabled' => true]);
 });

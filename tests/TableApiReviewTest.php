@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -95,7 +94,7 @@ it('still refuses a column the table never made editable, naming it', function (
 // searchDebounce() takes v5's duration string.
 
 it('takes milliseconds or a duration string for the search debounce, a string equal to its number', function (): void {
-    $debounce = static fn (int|string|Closure $value): ?int => reviewProps(reviewTable()->searchable()->searchDebounce($value))['search']['debounce'] ?? null;
+    $debounce = static fn (int|string|Closure $value): ?int => reviewProps(reviewTable()->records(fn (): array => [])->searchable()->searchDebounce($value))['search']['debounce'] ?? null;
 
     expect($debounce('1s'))->toBe(1000)
         ->and($debounce('500ms'))->toBe(500)
@@ -107,11 +106,11 @@ it('takes milliseconds or a duration string for the search debounce, a string eq
         ->toThrow(InvalidArgumentException::class, 'a duration such as "500ms" or "1s", but "fast" was given')
         ->and(fn () => reviewTable()->searchDebounce('1m'))
         ->toThrow(InvalidArgumentException::class, 'but "1m" was given')
-        ->and(fn () => reviewProps(reviewTable()->searchable()->searchDebounce(fn (): string => 'soon')))
+        ->and(fn () => reviewProps(reviewTable()->records(fn (): array => [])->searchable()->searchDebounce(fn (): string => 'soon')))
         ->toThrow(InvalidArgumentException::class, 'but "soon" was given');
 
     // Positive control: no debounce declared leaves the key off the wire.
-    expect(reviewProps(reviewTable()->searchable())['search'])->not->toHaveKey('debounce');
+    expect(reviewProps(reviewTable()->records(fn (): array => [])->searchable())['search'])->not->toHaveKey('debounce');
 });
 
 it('asks a money() currency Closure per row, and never for a row with no amount', function (): void {
@@ -186,7 +185,7 @@ it('takes the replacement text itself for the three label-only filter buttons', 
 
 function reviewFilteredTable(): Table
 {
-    return reviewTable()->filters([Filter::make('recent')->query(fn (Builder $query): Builder => $query)]);
+    return reviewTable()->records(fn (): array => [])->filters([Filter::make('recent')]);
 }
 
 it('takes the layout as a case, a string or a Closure, and null clears it', function (): void {

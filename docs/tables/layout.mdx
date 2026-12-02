@@ -141,6 +141,7 @@ Split::make([
 Containers nest to any depth and mix with plain columns. A column nested four levels down is searchable, sortable and drawn like a top level one.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\Layout\Panel;
 use Oriel\Oriel\Schema\Columns\Layout\Split;
 use Oriel\Oriel\Schema\Columns\Layout\Stack;
@@ -170,9 +171,7 @@ Table::make('inbox')
             TextColumn::make('reference'),
         ])->collapsed(),
     ])
-    ->records([
-        ['_key' => '1', 'title' => 'Backup finished', 'body' => 'All volumes.', 'read_at' => null, 'created_at' => '2h', 'reference' => 'BKP-1042'],
-    ])
+    ->query(User::query())
 ```
 
 ## Disclosing part of the row

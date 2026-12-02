@@ -134,6 +134,7 @@ Table::make('projects')
 `columnManagerLayout()` replaces the dropdown with a modal, which has room for a long list. `columnManagerColumns()` then lays the list out in more than one column. It takes a number from 1 to 12 or a map of breakpoints to numbers, as [`Grid`](/schemas/grid) does. It needs the modal layout: with the dropdown it throws an `InvalidArgumentException` as you build the table.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Configurations\ColumnManagerTrigger;
@@ -158,9 +159,7 @@ Table::make('projects')
             ->label('Tasks')
             ->toggleable(isToggledHiddenByDefault: true),
     ])
-    ->records([
-        ['_key' => '1', 'name' => 'Apollo', 'due_date' => '2026-12-01', 'owner' => ['name' => 'Ada Lovelace'], 'tasks_count' => 4],
-    ])
+    ->query(User::query())
     ->columnManagerLayout(ColumnManagerLayout::Modal)
     ->columnManagerColumns(2)
     ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger

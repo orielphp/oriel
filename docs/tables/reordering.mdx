@@ -140,6 +140,7 @@ The mode lives in the page URL as `reordering=1` (nested under the table's name,
 `reorderRecordsTriggerAction()` replaces the toggle's label, its icon or both. Its closure runs once for each state, receiving the `ReorderTrigger` for that state and `$isReordering`, so both answers sit together.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
@@ -155,10 +156,7 @@ Table::make('tasks')
     ->columns([
         TextColumn::make('title')->searchable()->sortable(),
     ])
-    ->records([
-        ['_key' => '1', 'title' => 'Draft the brief'],
-        ['_key' => '2', 'title' => 'Review the budget'],
-    ])
+    ->query(User::query())
 ```
 
 <Frame>

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
@@ -12,9 +11,9 @@ use Oriel\Oriel\Schema\Filters\Filter;
 function filterLayoutTable(): Table
 {
     return Table::make('members')
-        ->records([['name' => 'Ada']])
+        ->records(fn (): array => [['name' => 'Ada']])
         ->columns([TextColumn::make('name')])
-        ->filters([Filter::make('recent')->query(fn (Builder $query): Builder => $query)]);
+        ->filters([Filter::make('recent')]);
 }
 
 it('carries each live layout as its kebab wire value', function () {

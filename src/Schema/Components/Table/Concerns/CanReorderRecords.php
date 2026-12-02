@@ -278,7 +278,7 @@ trait CanReorderRecords
     private function everyKeyIsInScope(Request $request, array $keys): bool
     {
         if ($this->records !== null) {
-            $matching = $this->matchingRecordKeys($request);
+            $matching = $this->selectableRecordKeys();
 
             return array_diff($keys, $matching) === [];
         }

@@ -56,14 +56,14 @@ it('takes it out of the SEARCH whitelist, which is the half a tree-only filter w
     // reader can see: a table whose only searchable column is hidden offers no search box.
     $hidden = Table::make('projects')
         ->columns([TextColumn::make('name')->label('Name'), TextColumn::make('secret')->label('Secret')->searchable()->hidden()])
-        ->records([['_key' => '1', 'name' => 'Ada', 'secret' => 'x']]);
+        ->records(fn (): array => [['_key' => '1', 'name' => 'Ada', 'secret' => 'x']]);
 
     expect($hidden->toNode()['props'])->not->toHaveKey('search')
         // POSITIVE CONTROL: the same column unhidden brings the box back, so
         // this is the condition rather than a table that never had a search.
         ->and(Table::make('projects')
             ->columns([TextColumn::make('name')->label('Name'), TextColumn::make('secret')->label('Secret')->searchable()])
-            ->records([['_key' => '1', 'name' => 'Ada', 'secret' => 'x']])
+            ->records(fn (): array => [['_key' => '1', 'name' => 'Ada', 'secret' => 'x']])
             ->toNode()['props'])->toHaveKey('search');
 });
 

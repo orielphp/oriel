@@ -129,21 +129,6 @@ it('refuses a query that returns something other than a builder, naming the filt
         ->toThrow(InvalidArgumentException::class, 'query() filter "priority" closure must return an Eloquent builder or nothing');
 });
 
-it('cannot resolve in memory, so a records() table refuses it where its twin without a query is served', function (): void {
-    $records = fn (SelectFilter $filter): Table => Table::make('tickets')
-        ->records([['_key' => '1', 'title' => 'a', 'priority' => 'high']])
-        ->columns([TextColumn::make('title')])
-        ->filters([$filter]);
-
-    expect(fn () => $records(SelectFilter::make('priority')->options(['high' => 'High'])->query(fn (Builder $query) => $query))
-        ->matchingKeys(Request::create('/tickets?filter[priority][value]=high')))
-        ->toThrow(InvalidArgumentException::class, 'cannot resolve in memory');
-
-    expect($records(SelectFilter::make('priority')->options(['high' => 'High']))
-        ->matchingKeys(Request::create('/tickets?filter[priority][value]=high')))
-        ->toBe(['1']);
-});
-
 it('is refused on a records() closure source, which never builds the builder it would shape', function (): void {
     $table = Table::make('tickets')
         ->records(fn (): array => [])

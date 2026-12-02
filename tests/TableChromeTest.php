@@ -11,7 +11,7 @@ function chromeTable(): Table
 {
     return Table::make('projects')
         ->columns([TextColumn::make('name')->searchable()])
-        ->records([['_key' => '1', 'name' => 'Ada']]);
+        ->records(fn (): array => [['_key' => '1', 'name' => 'Ada']]);
 }
 
 it('replaces the search chrome string in place rather than adding a second one', function () {

@@ -9,7 +9,6 @@
             {
                 "key": "name",
                 "label": "Member",
-                "searchable": true,
                 "sortable": true
             },
             {
@@ -64,9 +63,6 @@
                 "seats": 1
             }
         ],
-        "search": {
-            "enabled": true
-        },
         "stackedOnMobile": true,
         "summaries": [
             {

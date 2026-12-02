@@ -140,6 +140,7 @@ Table::make('people')
 The table's own `extraAttributes()` lands on its outer element, `extraToolbarAttributes()` on the toolbar row and `extraPaginationAttributes()` on the pagination bar, so you can tell one table apart from another on the same page.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -151,7 +152,7 @@ Table::make('crew')
     ->extraAttributes(['data-testid' => 'crew-table'])
     ->extraToolbarAttributes(['data-testid' => 'crew-toolbar'])
     ->extraPaginationAttributes(['data-testid' => 'crew-pagination'])
-    ->records([['_key' => '1', 'name' => 'Ada']]);
+    ->query(User::query());
 ```
 
 Table bags resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException`. A table of layout columns draws no heading row and no table cell, so its columns refuse the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, at the call for an array and when the table serializes for a closure's result, because the anchor's address is `recordUrl()`. A table with `paginated(false)` draws no pagination bar, so `extraPaginationAttributes()` throws there.

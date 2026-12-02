@@ -15,7 +15,7 @@ function regionsTable(): Table
 {
     return Table::make('members')
         ->columns([TextColumn::make('name')])
-        ->records([['_key' => '1', 'name' => 'Ada Lovelace']]);
+        ->records(fn (): array => [['_key' => '1', 'name' => 'Ada Lovelace']]);
 }
 
 it('carries no slots when no region is filled', function () {

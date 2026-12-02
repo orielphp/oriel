@@ -330,81 +330,6 @@ it('refuses an empty string in Table::searchable()\'s extra target array', funct
         ->toThrow(InvalidArgumentException::class, 'empty string');
 });
 
-it('refuses a closure extra target in memory', function () {
-    $table = Table::make('widgets')
-        ->columns([TextColumn::make('name')])
-        ->records([['_key' => '1', 'name' => 'Ada']])
-        ->searchable([fn (Builder $query, string $search): Builder => $query]);
-
-    expect(fn () => $table->matchingKeys(Request::create('/widgets', 'GET', ['search' => 'Ada'])))
-        ->toThrow(InvalidArgumentException::class, 'requires a query() data source');
-});
-
-it('refuses a column query() closure in memory', function () {
-    $table = Table::make('widgets')
-        ->columns([TextColumn::make('name')->searchable(query: fn (Builder $query, string $search): Builder => $query)])
-        ->records([['_key' => '1', 'name' => 'Ada']]);
-
-    expect(fn () => $table->matchingKeys(Request::create('/widgets', 'GET', ['search' => 'Ada'])))
-        ->toThrow(InvalidArgumentException::class, 'query() closure');
-});
-
-it('refuses an explicitly declared relationship-path target in memory, column and table alike', function () {
-    $columnTargetTable = Table::make('widgets')
-        ->columns([TextColumn::make('name')->searchable(['owner.name'])])
-        ->records([['_key' => '1', 'name' => 'Ada', 'owner' => ['name' => 'Grace Owner']]]);
-
-    expect(fn () => $columnTargetTable->matchingKeys(Request::create('/widgets', 'GET', ['search' => 'Grace'])))
-        ->toThrow(InvalidArgumentException::class, 'dot path');
-
-    $extraTargetTable = Table::make('widgets')
-        ->columns([TextColumn::make('name')])
-        ->searchable(['owner.name'])
-        ->records([['_key' => '1', 'name' => 'Ada', 'owner' => ['name' => 'Grace Owner']]]);
-
-    expect(fn () => $extraTargetTable->matchingKeys(Request::create('/widgets', 'GET', ['search' => 'Grace'])))
-        ->toThrow(InvalidArgumentException::class, 'dot path');
-});
-
-it('still resolves a column\'s own dotted key in memory, the exempt default target', function () {
-    // The precedent this refusal must not regress: a column's own key, dotted or not, resolves
-    // through resolveArrayState() (ColumnPathTest).
-    $table = Table::make('widgets')
-        ->columns([TextColumn::make('meta.title')->searchable()])
-        ->records([
-            ['_key' => '1', 'meta' => ['title' => 'Engine']],
-            ['_key' => '2', 'meta' => ['title' => 'Compiler']],
-        ]);
-
-    expect($table->matchingKeys(Request::create('/widgets', 'GET', ['search' => 'Engine'])))->toBe(['1']);
-});
-
-it('refuses searchUsing() in memory', function () {
-    $table = Table::make('widgets')
-        ->columns([TextColumn::make('name')->searchable()])
-        ->records([['_key' => '1', 'name' => 'Ada']])
-        ->searchUsing(fn (Builder $query, string $search): Builder => $query);
-
-    expect(fn () => $table->matchingKeys(Request::create('/widgets', 'GET', ['search' => 'Ada'])))
-        ->toThrow(InvalidArgumentException::class, 'searchUsing()');
-});
-
-it('lets a plain string extra target and an individual column search resolve in memory', function () {
-    $table = Table::make('widgets')
-        ->columns([TextColumn::make('name')->searchable(isGlobal: false, isIndividual: true)])
-        ->searchable(['email'])
-        ->records([
-            ['_key' => '1', 'name' => 'Ada', 'email' => 'ada@example.com'],
-            ['_key' => '2', 'name' => 'Grace', 'email' => 'grace@example.com'],
-        ]);
-
-    expect($table->matchingKeys(Request::create('/widgets', 'GET', ['search' => 'grace@example.com'])))
-        ->toBe(['2']);
-
-    expect($table->matchingKeys(Request::create('/widgets', 'GET', ['column_search' => ['name' => 'Ada']])))
-        ->toBe(['1']);
-});
-
 /**
  * Every assertion here is at the results surface rather than the SQL string, because the three
  * possible states are indistinguishable in a term's own text and differ only in what comes back:
@@ -456,23 +381,6 @@ describe('LIKE metacharacters in a search term', function () {
         // search that matched nothing at all would satisfy all of them.
         expect(swNames($searchableTable(), ['search' => 'Ada']))
             ->toBe(['Ada Lovelace', 'Adamant Ltd', 'Ada 50% off', 'Ada_2000', 'Ada 50 percent off', 'Ada! bang', 'Ada \\ slash']);
-    });
-
-    it('gives a records() source the same answers as the query source', function () {
-        // The in-memory twin matches literally too. Pinning the two sources together is what stops
-        // either half drifting on a metacharacter term.
-        $records = [
-            ['_key' => '1', 'name' => 'Ada 50% off'],
-            ['_key' => '2', 'name' => 'Ada 50 percent off'],
-            ['_key' => '3', 'name' => 'Ada_2000'],
-        ];
-
-        $table = Table::make('widgets')
-            ->columns([TextColumn::make('name')->searchable()])
-            ->records($records);
-
-        expect($table->matchingKeys(Request::create('/widgets', 'GET', ['search' => '50% off'])))->toBe(['1'])
-            ->and($table->matchingKeys(Request::create('/widgets', 'GET', ['search' => '_'])))->toBe(['3']);
     });
 });
 

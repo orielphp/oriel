@@ -26,6 +26,8 @@ use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
  * read. Each case pairs the Closure with the literal it stands for, so a setter that kept
  * ignoring its Closure fails against the literal's result.
  */
+final class SweepProject extends Model {}
+
 function sweepTable(): Table
 {
     return Table::make('projects')
@@ -115,7 +117,8 @@ it('refuses a summarizer Closure that asks for a record, since a summary has non
 
 function sweepQueryBuilder(QueryBuilder $filter): array
 {
-    $table = sweepTable()->filters([$filter->constraints([TextConstraint::make('name')])]);
+    // A query builder filter needs a query source; a records() array sends no filter (ADR-0011 amendment 2026-12-02). Withheld, so no row is read.
+    $table = Table::make('projects')->columns([TextColumn::make('name')])->query(SweepProject::query())->withhold()->filters([$filter->constraints([TextConstraint::make('name')])]);
 
     return sweepProps($table)['filters'][0]['schema'][0]['props'];
 }

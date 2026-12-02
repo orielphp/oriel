@@ -125,7 +125,7 @@ it('draws no chip for a value the label closure cannot name, and still applies i
 
 it('refuses getSearchResultsUsing() on a filter that is not searchable(), which has no term to answer', function (): void {
     Table::make('t')
-        ->records([])
+        ->records(fn (): array => [])
         ->columns([TextColumn::make('owner')])
         ->filters([SelectFilter::make('owner')->getSearchResultsUsing(fn (): array => [])->optionsUrl('/owners')])
         ->toNode();
@@ -133,7 +133,7 @@ it('refuses getSearchResultsUsing() on a filter that is not searchable(), which 
 
 it('keeps a declared-options filter eager and whitelisted, the positive control', function (): void {
     $wire = Table::make('t')
-        ->records([])
+        ->records(fn (): array => [])
         ->columns([TextColumn::make('owner')])
         ->filters([SelectFilter::make('owner')->options(SfsSource::PEOPLE)->searchable()])
         ->toNode()['props']['filters'][0];

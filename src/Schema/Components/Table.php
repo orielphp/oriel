@@ -238,6 +238,9 @@ final class Table extends Component implements DefersLoading
             default => $this->serializeQuery(request()),
         };
 
+        // A records() array is request blind (ADR-0011 D2), so its search and filter controls would change no row: they are omitted (ADR-0011 amendment 2026-12-02).
+        $requestBlind = $this->records !== null;
+
         $props = [
             'id' => $this->id,
             // Inside a row's modal, the table names that row as well as its own.
@@ -247,7 +250,9 @@ final class Table extends Component implements DefersLoading
             // for it; a container keeps its place and drops its hidden children. A group's members
             // are leaves in their own right, so the group flattens here and travels beside them.
             'columns' => array_values(array_map(
-                static fn (Column|LayoutComponent $column): array => $column->toArray(),
+                static fn (Column|LayoutComponent $column): array => $requestBlind && $column instanceof Column
+                    ? array_diff_key($column->toArray(), ['searchable' => true, 'individuallySearchable' => true])
+                    : $column->toArray(),
                 array_filter(
                     array_merge(...array_map(
                         static fn (Column|LayoutComponent|ColumnGroup $column): array => $column instanceof ColumnGroup ? $column->getColumns() : [$column],
@@ -307,7 +312,7 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        if ($this->hasSearchableColumn()) {
+        if (! $requestBlind && $this->hasSearchableColumn()) {
             $search = ['enabled' => true];
 
             if ($state['search'] !== null) {
@@ -326,7 +331,9 @@ final class Table extends Component implements DefersLoading
             $props['columnSearches'] = $state['columnSearches'];
         }
 
-        $props = [...$props, ...$this->filtersProps($state['filters'])];
+        if (! $requestBlind) {
+            $props = [...$props, ...$this->filtersProps($state['filters'])];
+        }
 
         $props = [...$props, ...$this->recordActionsProps()];
 
@@ -335,9 +342,9 @@ final class Table extends Component implements DefersLoading
         $props = [...$props, ...$this->toolbarActionsProps()];
 
         // `selectable` travels only when no bulk action already implies the checkbox column.
-        $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps(), ...$this->filterLayoutProps()];
+        $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps(), ...($requestBlind ? [] : $this->filterLayoutProps())];
 
-        if ($this->filters !== []) {
+        if ($this->filters !== [] && ! $requestBlind) {
             $props = [...$props, ...$this->filterChromeOverrides()['props']];
         }
 
@@ -1399,7 +1406,7 @@ final class Table extends Component implements DefersLoading
     public function matchingKeys(Request $request): array
     {
         if ($this->records !== null) {
-            return $this->matchingRecordKeys($request);
+            return $this->selectableRecordKeys();
         }
 
         if ($this->dataSource !== null) {
@@ -1427,44 +1434,6 @@ final class Table extends Component implements DefersLoading
         }
 
         return $this->pluckRowKeys($query);
-    }
-
-    /**
-     * The array-source twin, with the same in-memory search and filter matchers, in document
-     * order.
-     *
-     * @return list<string>
-     */
-    #[\Override]
-    private function matchingRecordKeys(Request $request): array
-    {
-        $records = $this->records ?? [];
-        $state = $this->tableState($request);
-        $term = $this->resolveSearchTerm($state);
-        $columnSearches = $this->resolveColumnSearches($state);
-        $filters = $this->resolveFilters($state);
-
-        $keys = [];
-
-        foreach ($records as $index => $record) {
-            if (! $this->recordMatchesSearch($record, $term, $columnSearches)) {
-                continue;
-            }
-
-            if (! $this->recordMatchesFilters($record, $filters)) {
-                continue;
-            }
-
-            // The same selectability guarantee as the query path.
-            if (! $this->isRecordSelectable($record)) {
-                continue;
-            }
-
-            $rawKey = $record['_key'] ?? $index;
-            $keys[] = is_scalar($rawKey) ? (string) $rawKey : (string) $index;
-        }
-
-        return $keys;
     }
 
     /**

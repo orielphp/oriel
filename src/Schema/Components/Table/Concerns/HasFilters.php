@@ -429,30 +429,4 @@ trait HasFilters
 
         return $query;
     }
-
-    /**
-     * The in-memory twin for a records() source; a closure or relationship filter needs a Builder,
-     * so it fails loudly here.
-     *
-     * @param  array<string, mixed>  $record
-     * @param  array<string, mixed>  $applied
-     */
-    private function recordMatchesFilters(array $record, array $applied): bool
-    {
-        foreach ($this->filters as $filter) {
-            if (! $filter->supportsInMemory()) {
-                throw new InvalidArgumentException(sprintf('The filter "%s" cannot resolve in memory: a query-closure or relationship filter requires a query() data source.', $filter->name()));
-            }
-
-            if (! array_key_exists($filter->name(), $applied)) {
-                continue;
-            }
-
-            if (! $filter->matchesRecord($record, $applied[$filter->name()])) {
-                return false;
-            }
-        }
-
-        return true;
-    }
 }

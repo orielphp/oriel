@@ -113,6 +113,7 @@ The same holds for filters, with one exception. A custom `Filter` query receives
 `searchPlaceholder()` replaces the text in the search box. The same text is the box's accessible name.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -123,9 +124,7 @@ Table::make('notifications')
             ->searchable(),
     ])
     ->searchPlaceholder('Find a notification')
-    ->records([
-        ['title' => 'Invoice paid'],
-    ])
+    ->query(User::query())
 ```
 
 <Frame>
@@ -136,6 +135,7 @@ Table::make('notifications')
 `searchDebounce()` sets how long the table waits after a keystroke before it searches. It takes milliseconds or a duration string such as `'800ms'` or `'1s'`, and waits 400 milliseconds by default. Raise it for an expensive query and lower it for a small table. A negative value or a string that is not a duration throws an `InvalidArgumentException`.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -145,14 +145,13 @@ Table::make('members')
             ->searchable(),
     ])
     ->searchDebounce(800)
-    ->records([
-        ['name' => 'Ada Lovelace'],
-    ])
+    ->query(User::query())
 ```
 
 `searchOnBlur()` searches once when the reader leaves the box or presses Enter, instead of waiting while they type. It replaces the debounce rather than adding to it, so a table that searches on blur never searches mid keystroke.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -162,9 +161,7 @@ Table::make('members')
             ->searchable(),
     ])
     ->searchOnBlur()
-    ->records([
-        ['name' => 'Ada Lovelace'],
-    ])
+    ->query(User::query())
 ```
 
 `searchDebounce()` applies to the column inputs as well as the global box, and `searchOnBlur()` to the global box only.
@@ -244,6 +241,7 @@ A term with several words is split on whitespace, and every word must match some
 `splitSearchTerms(false)` matches the whole term as one string instead, so "ada platform" only matches a value that contains that exact text.
 
 ```php
+use App\Models\User;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -253,9 +251,7 @@ Table::make('members')
             ->searchable(),
     ])
     ->splitSearchTerms(false)
-    ->records([
-        ['name' => 'Ada Lovelace'],
-    ])
+    ->query(User::query())
 ```
 
 A term of more than 50 words returns a 413 response. Quoted phrases are not supported: a quote mark is searched as an ordinary character.

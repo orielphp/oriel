@@ -45,7 +45,17 @@
                     }
                 ],
                 "multiple": true,
-                "hasDefault": true
+                "hasDefault": true,
+                "indicators": [
+                    {
+                        "label": "Role: Admin"
+                    }
+                ],
+                "value": {
+                    "values": [
+                        "admin"
+                    ]
+                }
             }
         ],
         "rows": [

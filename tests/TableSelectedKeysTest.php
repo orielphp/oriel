@@ -200,7 +200,7 @@ it('still applies the selectability predicate when the selection is kept when fi
         ->and($keeping->selectedKeys(prefillGet('mode=explicit&records[]=1&records[]=4')))->toBe(['1']);
 });
 
-it('resolves against a records() source through the same three gates', function () {
+it('resolves against a records() source through existence and selectability, ignoring a search it sends no control for', function () {
     $table = Table::make('projects')
         ->columns([TextColumn::make('name')->searchable()])
         ->records([
@@ -212,7 +212,7 @@ it('resolves against a records() source through the same three gates', function 
     expect($table->selectedKeys(prefillGet('mode=explicit&records[]=a&records[]=zz')))
         ->toBe(['a'])
         ->and($table->selectedKeys(prefillGet('search=Apollo&mode=all')))
-        ->toBe(['a']);
+        ->toBe(['a', 'b']);
 });
 
 // maxSelectableRecords() is enforced at two sites because selectedKeys() is not the only place

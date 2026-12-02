@@ -102,3 +102,8 @@ D3 named the all mode exit control "Deselect all" and D6 gave it a dedicated `de
 ## Amendment (2026-09-23, ADR-0098)
 
 The envelope's two modes stay the only two. A filing had placed a third mode behind `selectGroupsOnly()`, and ADR-0098 derived its shape from D3 and D5 (`{mode: 'groups', groups}` with the state on the URL) and found it unneeded: v5's group checkbox writes its group's keys into the explicit list or out of the except-list, which is what Oriel's does now. So a group's records reach a bulk route as an ordinary `{records, mode: 'explicit'}` body, or as fewer `deselected` keys, and D5's contract, its locked key names and its security pins are byte-identical. The derived shape is filed in ADR-0098 as the upgrade if a consumer's groups ever measure too large to carry their keys.
+
+## Amendment (2026-12-02, round 23): the array path matcher is removed
+
+ADR-0011's amendment of this date makes a `records()` array table send no search or filter control and drop them from its state, so `matchingKeys()` on such a table answers its selectable rows and the in memory search and filter matcher of D2 is deleted. The array path keeps existence, selectability and the cap. It closes the residue named in Consequences the other way: an array table never applies search or filters, at render or at resolution.
+

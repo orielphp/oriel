@@ -12,16 +12,6 @@
                 "label": "Role"
             }
         ],
-        "filters": [
-            {
-                "name": "trashed",
-                "label": "Deleted records",
-                "type": "ternary",
-                "trueLabel": "With deleted records",
-                "falseLabel": "Only deleted records",
-                "placeholder": "Without deleted records"
-            }
-        ],
         "recordActions": [
             {
                 "type": "action",

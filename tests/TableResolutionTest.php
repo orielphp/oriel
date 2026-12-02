@@ -135,16 +135,16 @@ it('returns null from filteredQuery for a records() source', function () {
     expect(resolutionRecordsTable()->filteredQuery(requestWith([])))->toBeNull();
 });
 
-it('applies a filter to the resolved matching set (array path)', function () {
+it('ignores a filter on the array path, which sends none (ADR-0011 amendment 2026-12-02)', function () {
     $keys = resolutionRecordsTable()->matchingKeys(requestWith(['filter' => ['role' => ['value' => 'member']]]));
 
-    expect($keys)->toBe(['2', '3', '4']);
+    expect($keys)->toBe(['1', '2', '3', '4']);
 });
 
-it('applies search to the resolved matching set (array path)', function () {
+it('ignores a search on the array path, which sends none (ADR-0011 amendment 2026-12-02)', function () {
     $keys = resolutionRecordsTable()->matchingKeys(requestWith(['search' => 'ada']));
 
-    expect($keys)->toBe(['1']);
+    expect($keys)->toBe(['1', '2', '3', '4']);
 });
 
 it('ignores sort and pagination parameters in the resolved set (array path)', function () {

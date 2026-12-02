@@ -342,22 +342,6 @@ it('reads a dot path out of a records() array row', function () {
     expect(array_column($rows, 'data.title'))->toBe(['Backup finished', null]);
 });
 
-it('matches a dot path in the in-memory search twin', function () {
-    $table = Table::make('envelopes')
-        ->columns([TextColumn::make('data.title')->searchable()])
-        ->records([
-            ['_key' => '1', 'data' => ['title' => 'Backup finished']],
-            ['_key' => '2', 'data' => ['title' => 'Adapter drift']],
-        ]);
-
-    $request = Request::create('/envelopes', 'GET', ['search' => 'DRIFT']);
-    app()->instance('request', $request);
-
-    // The array source is request-blind for rendering, so the term is exercised through the
-    // selection resolution path, the caller that consults it.
-    expect($table->matchingKeys($request))->toBe(['2']);
-});
-
 // jsonPath() is read only on the query branch (ResolvesRecordPaths), so a records() source never
 // reaches it: no model, no SQL, nothing to compile against. Refused at serialization rather than
 // left a silent no-op, and checked there rather than in jsonPath() because records() may be called

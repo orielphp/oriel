@@ -203,7 +203,7 @@ it('answers an empty submission with an empty survivor set rather than everythin
     expect($reconciled)->toBe(['mode' => 'explicit', 'records' => []]);
 });
 
-it('reconciles a records() table through the same array path matchingKeys uses', function () {
+it('reconciles a records() table by existence, ignoring a filter it sends no control for (ADR-0011 amendment 2026-12-02)', function () {
     $table = Table::make('users')
         ->columns([TextColumn::make('name'), TextColumn::make('role')])
         ->filters([SelectFilter::make('role')->options(['owner' => 'Owner', 'member' => 'Member'])])
@@ -218,7 +218,7 @@ it('reconciles a records() table through the same array path matchingKeys uses',
         'filter[role][value]=member',
     ));
 
-    expect($reconciled['records'])->toBe(['1']);
+    expect($reconciled['records'])->toBe(['1', '2']);
 });
 
 it('emits the survivors on the table node, even when the survivor set is EMPTY', function () {

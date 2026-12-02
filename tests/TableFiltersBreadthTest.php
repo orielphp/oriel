@@ -270,14 +270,6 @@ it('threads modifyQueryUsing into the options and the application', function () 
         ->and(breadthNames($table(), 'filter[team][value]=2'))->toHaveCount(4);
 });
 
-it('rejects a relationship filter on a records table at resolution', function () {
-    Table::make('static')
-        ->columns([TextColumn::make('name')])
-        ->filters([SelectFilter::make('team')->relationship('team', 'name')])
-        ->records([['_key' => '1', 'name' => 'Ada']])
-        ->toNode();
-})->throws(InvalidArgumentException::class, 'requires a query() data source');
-
 it('rejects an unknown relationship name at resolution', function () {
     breadthNames(breadthTable([SelectFilter::make('squad')->relationship('squad', 'name')]), '');
 })->throws(InvalidArgumentException::class, 'unknown relationship');
@@ -473,32 +465,6 @@ it('omits liveFilters by default and emits it under deferFilters(false)', functi
         ->and($deferred['props']['translations'])->toHaveKey('filtersApply', 'Apply')
         ->and($live['props']['translations'])->not->toHaveKey('filtersApply');
 });
-
-it('matches multiple and ternary filters in memory on the array path', function () {
-    $table = Table::make('static')
-        ->columns([TextColumn::make('name')])
-        ->filters([
-            SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->multiple(),
-            TernaryFilter::make('verified')->attribute('email_verified_at')->nullable(),
-        ])
-        ->records([
-            ['_key' => '1', 'name' => 'Ada', 'role' => 'admin', 'email_verified_at' => '2026-01-01'],
-            ['_key' => '2', 'name' => 'Grace', 'role' => 'member', 'email_verified_at' => null],
-            ['_key' => '3', 'name' => 'Adele', 'role' => 'editor', 'email_verified_at' => '2026-01-02'],
-        ]);
-
-    expect($table->matchingKeys(Request::create('/static?filter[role][values][]=admin&filter[role][values][]=member')))->toBe(['1', '2'])
-        ->and($table->matchingKeys(Request::create('/static?filter[role][values][]=admin&filter[role][values][]=member&filter[verified][value]=1')))->toBe(['1'])
-        ->and($table->matchingKeys(Request::create('/static?filter[verified][value]=0')))->toBe(['2']);
-});
-
-it('throws loudly when an array table resolves a closure-backed filter in memory', function () {
-    Table::make('static')
-        ->columns([TextColumn::make('name')])
-        ->filters([Filter::make('recent')->query(fn (Builder $query) => $query)])
-        ->records([['_key' => '1', 'name' => 'Ada']])
-        ->matchingKeys(Request::create('/static'));
-})->throws(InvalidArgumentException::class, 'cannot resolve in memory');
 
 it('keeps the serialized active set and the resolved set in agreement', function () {
     $request = Request::create('/users?filter[role][values][]=admin&filter[role][values][]=superuser&filter[active][value]=1&filter[bogus]=x');

@@ -235,12 +235,8 @@ trait ResolvesSelection
             return [];
         }
 
-        $held = $withinFilters
-            ? fn (): array => $this->matchingRecordKeys($request)
-            : fn (): array => $this->selectableRecordKeys();
-
         $surviving = match (true) {
-            $this->records !== null => array_intersect($keys, $held()),
+            $this->records !== null => array_intersect($keys, $this->selectableRecordKeys()),
             $this->dataSource !== null => $this->dataSourceSelectedKeys($keys, [], false, $request),
             default => $this->survivingQueryKeys($keys, $request, $withinFilters),
         };
@@ -374,9 +370,6 @@ trait ResolvesSelection
 
     /** @return Builder<covariant Model>|null */
     abstract private function searchedAndFilteredQuery(Request $request, bool $isResolvingRecord = false): ?Builder;
-
-    /** @return list<string> */
-    abstract private function matchingRecordKeys(Request $request): array;
 
     /** @return ResolvedDataSource */
     abstract private function resolveDataSource(Request $request): array;

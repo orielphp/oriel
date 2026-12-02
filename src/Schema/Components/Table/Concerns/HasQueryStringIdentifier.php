@@ -69,7 +69,10 @@ trait HasQueryStringIdentifier
      */
     private function tableState(Request $request): array
     {
-        return $this->expandSavedView($this->rawTableState($request));
+        $state = $this->expandSavedView($this->rawTableState($request));
+
+        // A records() array is request blind (ADR-0011 D2): it draws no search or filter, so none aimed at it changes a row or the selection.
+        return $this->records === null ? $state : array_diff_key($state, array_flip(['search', 'column_search', 'filter']));
     }
 
     /**

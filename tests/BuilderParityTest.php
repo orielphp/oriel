@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
@@ -1294,7 +1295,7 @@ function fixtureBuilders(): array
         // and only the moved icon and the flag get keys of their own.
         'nodes/table-filters-chrome.json' => fn (): Component => Table::make('members')
             ->columns([TextColumn::make('name')->label('Name')])
-            ->records([['_key' => '1', 'name' => 'Ada Lovelace']])
+            ->records(parityPage([['_key' => '1', 'name' => 'Ada Lovelace']]))
             ->filters([SelectFilter::make('status')->label('Status')->options(['open' => 'Open', 'done' => 'Done'])])
             ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger->label('Narrow this down')->icon('funnel'))
             ->filtersApplyAction(fn (string $default): string => 'Save filters to table')
@@ -1741,7 +1742,7 @@ function fixtureBuilders(): array
                 TernaryFilter::make('verified')->label('Verified')->placement('above-content'),
                 SelectFilter::make('plan')->label('Plan')->options(['free' => 'Free', 'pro' => 'Pro']),
             ])
-            ->records([['_key' => '1', 'name' => 'Ada Lovelace']]),
+            ->records(parityPage([['_key' => '1', 'name' => 'Ada Lovelace']])),
         // Column state kept by the host: the page's endpoint and the stored state the load closure
         // answered, bounded on the way out, so the unknown key is dropped.
         'nodes/table-column-persistence.json' => fn (): Component => Table::make('persisted-columns')
@@ -1785,7 +1786,7 @@ function fixtureBuilders(): array
             ->extraAttributes(['data-testid' => 'members-table', 'class' => 'members-table'])
             ->extraToolbarAttributes(['data-testid' => 'members-toolbar'])
             ->extraPaginationAttributes(['data-testid' => 'members-pagination'])
-            ->records([['_key' => '1', 'name' => 'Ada Lovelace']]),
+            ->records(parityPage([['_key' => '1', 'name' => 'Ada Lovelace']])),
         // The row anchor's bag is table level, so rows carry only their own reserved keys.
         'nodes/table-record-link-bag.json' => fn (): Component => Table::make('record-link-bag')
             ->columns([TextColumn::make('name')->label('Member'), TextColumn::make('plan')->label('Plan')])
@@ -2719,14 +2720,13 @@ function parityFilterSchemaTable(): Table
                         DatePicker::make('from')->label('From'),
                         DatePicker::make('to')->label('To'),
                     ]),
-                ])
-                ->query(fn (Builder $query) => $query),
+                ]),
             TernaryFilter::make('verified')->attribute('email_verified_at')->nullable(),
         ])
-        ->records([
+        ->records(parityPage([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'registered' => 'Jan 10, 2026'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'registered' => 'Mar 20, 2026'],
-        ]);
+        ]));
 }
 
 /**
@@ -2743,9 +2743,9 @@ function parityPlacedFiltersTable(): Table
         ->filters([
             SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member']),
         ])
-        ->records([
+        ->records(parityPage([
             ['_key' => '1', 'name' => 'Ada Lovelace'],
-        ]);
+        ]));
 }
 
 /**
@@ -2760,9 +2760,9 @@ function parityColumnSearchTable(): Table
             TextColumn::make('email')->label('Email')->searchable(isIndividual: true),
             TextColumn::make('reference')->label('Reference')->searchable(isIndividual: true, isGlobal: false),
         ])
-        ->records([
+        ->records(parityPage([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'reference' => 'REF-1'],
-        ]);
+        ]));
 }
 
 /**
@@ -2781,7 +2781,6 @@ function filteredMembersTable(): Table
         ->filters([
             Filter::make('recent')
                 ->label('Recent signups')
-                ->query(fn (Builder $query) => $query->where('created_at', '>=', '2026-01-01'))
                 ->toggle(),
             TernaryFilter::make('verified')->attribute('email_verified_at')->nullable(),
             SelectFilter::make('role')
@@ -2789,10 +2788,10 @@ function filteredMembersTable(): Table
                 ->multiple()
                 ->default(['admin']),
         ])
-        ->records([
+        ->records(parityPage([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
-        ]);
+        ]));
 }
 
 // A searchable() filter renders the popover combobox over its declared options, and an optionsUrl
@@ -2813,10 +2812,10 @@ function searchableFilterMembersTable(): Table
                 ->searchable()
                 ->optionsUrl('/teams/options'),
         ])
-        ->records([
+        ->records(parityPage([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
-        ]);
+        ]));
 }
 
 /**
@@ -2879,8 +2878,8 @@ function savedViewsMembersTable(): Table
 
 /**
  * The interactive counterpart of membersTable(): the same records with the search, filter and
- * row-action surface layered on. Records-based, so it needs no request; search carries only its
- * enabled flag, since a records source never reads a request.
+ * row-action surface layered on, fed through parityPage() because a records() array sends no
+ * search or filter control.
  */
 function interactiveMembersTable(): Table
 {
@@ -2921,11 +2920,11 @@ function interactiveMembersTable(): Table
         ->defaultSort('name')
         ->emptyStateHeading('No members yet')
         ->emptyStateDescription('Members you add will appear here.')
-        ->records([
+        ->records(parityPage([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner', 'subscribed' => true, 'avatar' => $avatar],
             ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin', 'subscribed' => true, 'avatar' => $avatar],
             ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member', 'subscribed' => false, 'avatar' => $avatar],
-        ]);
+        ]));
 }
 
 /**
@@ -2959,11 +2958,11 @@ function groupedActionsMembersTable(): Table
         ->defaultSort('name')
         ->emptyStateHeading('No members yet')
         ->emptyStateDescription('Members you add will appear here.')
-        ->records([
+        ->records(parityPage([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin'],
             ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member'],
-        ]);
+        ]));
 }
 
 /**
@@ -3090,7 +3089,7 @@ function searchChromeMembersTable(): Table
         ->emptyStateHeading('No members yet')
         ->emptyStateIcon('inbox')
         ->emptyStateActions([Action::make('Invite a member')->url('/members/invite')])
-        ->records([]);
+        ->records(parityPage([]));
 }
 
 /**
@@ -4115,4 +4114,16 @@ function repeatableGridInfolist(): Infolist
                     TextEntry::make('body')->label('Note'),
                 ]),
         ]);
+}
+
+/**
+ * A request aware source over fixed rows: a records() array is request blind and draws no search
+ * or filter control (ADR-0011 amendment 2026-12-02), so a fixture showing them is fed through a
+ * records() closure that returns its one page.
+ *
+ * @param  list<array<string, mixed>>  $rows
+ */
+function parityPage(array $rows): Closure
+{
+    return static fn (int|string|null $recordsPerPage): LengthAwarePaginator => new LengthAwarePaginator($rows, count($rows), is_int($recordsPerPage) ? $recordsPerPage : 10, 1);
 }

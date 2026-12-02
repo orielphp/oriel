@@ -25,8 +25,7 @@
         "columns": [
             {
                 "key": "customer",
-                "label": "Customer",
-                "searchable": true
+                "label": "Customer"
             },
             {
                 "align": "end",
@@ -81,9 +80,6 @@
                 "tax": 16
             }
         ],
-        "search": {
-            "enabled": true
-        },
         "summaries": [
             {
                 "heading": "Total",

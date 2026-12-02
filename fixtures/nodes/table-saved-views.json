@@ -6,8 +6,7 @@
             {
                 "key": "name",
                 "label": "Name",
-                "sortable": true,
-                "searchable": true
+                "sortable": true
             },
             {
                 "key": "role",
@@ -21,9 +20,6 @@
                 "toggleable": true
             }
         ],
-        "search": {
-            "enabled": true
-        },
         "savedViews": {
             "items": [
                 {
