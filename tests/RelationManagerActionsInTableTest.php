@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
@@ -47,6 +50,17 @@ class AitTask extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+}
+
+/** Refuses the owner's update while $refuseUpdate is set. */
+class AitProjectPolicy
+{
+    public static bool $refuseUpdate = false;
+
+    public function update(mixed $user = null): bool
+    {
+        return ! self::$refuseUpdate;
+    }
 }
 
 class AitRequest extends FormRequest
@@ -124,6 +138,9 @@ class AitTasksManager extends RelationManager
     /** An author's own hidden(false) and visible(true) on every factory action. */
     public static bool $forceVisible = false;
 
+    /** @var list<string> the abilities the manager's own authorizeMutation() refuses */
+    public static array $refuseMutation = [];
+
     protected static string $relationship = 'tasks';
 
     protected static ?string $storeRequest = AitRequest::class;
@@ -149,6 +166,13 @@ class AitTasksManager extends RelationManager
     {
         return $form->schema([TextInput::make('title')]);
     }
+
+    public static function authorizeMutation(Model $parent, string $ability, ?Model $record = null): void
+    {
+        if (in_array($ability, static::$refuseMutation, true)) {
+            throw new AuthorizationException;
+        }
+    }
 }
 
 beforeEach(function (): void {
@@ -173,6 +197,9 @@ beforeEach(function (): void {
     AitTasksManager::routes(AitProjectResource::class);
     AitTasksManager::$readOnlyInTable = null;
     AitTasksManager::$forceVisible = false;
+    AitTasksManager::$refuseMutation = [];
+    AitProjectPolicy::$refuseUpdate = false;
+    Gate::policy(AitProject::class, AitProjectPolicy::class);
 });
 
 /** @return list<string> the key of every action node in a wire tree */
@@ -234,4 +261,35 @@ it('keeps the view page read only whatever hidden() or visible() the author puts
 
     expect(AitTasksManager::getTable($project)->drawnActionFor($update, 'put', $task))->not->toBeNull()
         ->and(AitTasksManager::getTable($project, readOnly: true)->drawnActionFor($update, 'put', $task))->toBeNull();
+});
+
+it('keeps a refused owner update and a refused manager check in the authorization channel, whatever hidden() or visible() the author puts on a factory action', function (): void {
+    AitTasksManager::$forceVisible = true;
+    $project = AitProject::query()->findOrFail(1);
+    $task = AitTask::query()->findOrFail(10);
+    $update = AitTasksManager::getUrl(AitProjectResource::class, 'update', $project);
+
+    // The manager's own check refuses create and deleteAny (an ability naming no row): the header and the bulk action are not drawn.
+    AitTasksManager::$refuseMutation = ['create', 'deleteAny'];
+    expect(array_intersect(aitActionKeys(aitRegion('/ait-projects/1/edit')), ['create', 'deleteBulk']))->toBe([])
+        ->and(aitActionKeys(aitRegion('/ait-projects/1/edit')))->toContain('edit', 'delete');
+
+    // A row ability the manager's check refuses: the row action is refused for the row, whatever the author puts on it.
+    AitTasksManager::$refuseMutation = ['update'];
+    expect(AitTasksManager::getTable($project)->drawnActionFor($update, 'put', $task))->toBeNull();
+
+    // The owner's update refused: no header or bulk node, and a row action's node is refused for every row.
+    AitTasksManager::$refuseMutation = [];
+    AitProjectPolicy::$refuseUpdate = true;
+    app()->instance('request', Request::create('/'));
+
+    $owned = AitTasksManager::for($project);
+
+    expect($owned->createAction()->hidden(false)->visible(true)->isVisible())->toBeFalse()
+        ->and($owned->deleteBulkAction()->hidden(false)->visible(true)->isVisible())->toBeFalse()
+        ->and(AitTasksManager::getTable($project)->drawnActionFor($update, 'put', $task))->toBeNull()
+        ->and(AitTasksManager::getTable($project)->drawnActionFor(AitTasksManager::getUrl(AitProjectResource::class, 'destroy', $project), 'delete', $task))->toBeNull();
+
+    $this->put('/ait-projects/1/tasks/10', ['title' => 'Forged'])->assertForbidden();
+    expect(AitTask::query()->find(10)?->title)->toBe('Ship');
 });

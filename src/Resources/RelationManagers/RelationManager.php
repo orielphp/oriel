@@ -1632,15 +1632,12 @@ abstract class RelationManager
      */
     private static function writeAction(Action $action, string $resource, Model $parent, ?string $ability = null): Action
     {
-        // The read only refusal also sits in the authorization channel, where v5's getDefaultActionAuthorizationResponse() keeps it, so an author's hidden() cannot show the write again.
-        if (static::isReadOnly()) {
-            return $action->hidden()->authorize(false);
-        }
-
-        $refused = ! $resource::canWrite('update', $parent)
+        // Every refusal sits in the authorization channel, where v5's getDefaultActionAuthorizationResponse() keeps it, so an author's hidden() or visible() cannot show the write again and only their own authorize() replaces it.
+        $refused = static::isReadOnly()
+            || ! $resource::canWrite('update', $parent)
             || ($ability !== null && ! self::allowsMutation($parent, $ability));
 
-        return $refused ? $action->hidden() : $action;
+        return $refused ? $action->hidden()->authorize(false) : $action;
     }
 
     /** @return Closure(?Model): bool */
@@ -1837,7 +1834,7 @@ abstract class RelationManager
             ->modalHeading(self::recordHeading('resources.detach_title'))
             ->modalSubmitActionLabel(static::chrome('resources.detach'))
             ->modalIcon('x')
-            ->visible(self::rowAllows($parent, 'detach')), $resource, $parent);
+            ->authorize(self::rowAllows($parent, 'detach')), $resource, $parent);
     }
 
     /**
@@ -1893,7 +1890,7 @@ abstract class RelationManager
             ->modalHeading(self::recordHeading('resources.dissociate_title'))
             ->modalSubmitActionLabel(static::chrome('resources.dissociate'))
             ->modalIcon('x')
-            ->visible(self::rowAllows($parent, 'dissociate')), $resource, $parent);
+            ->authorize(self::rowAllows($parent, 'dissociate')), $resource, $parent);
     }
 
     /**
@@ -1950,7 +1947,7 @@ abstract class RelationManager
             ->modalSubmitActionLabel(static::chrome('resources.save_submit'))
             ->prefill()
             ->schema(self::modalSchema(Operation::Edit, $parent, 'editAction()'))
-            ->visible(self::rowAllows($parent, 'update')), $resource, $parent);
+            ->authorize(self::rowAllows($parent, 'update')), $resource, $parent);
     }
 
     /**
@@ -2014,7 +2011,7 @@ abstract class RelationManager
         return self::writeAction(DeleteAction::make()
             ->action(static::getUrl($resource, 'destroy', $parent))
             ->modalHeading(self::recordHeading('resources.delete_title'))
-            ->visible(self::rowAllows($parent, 'delete')), $resource, $parent);
+            ->authorize(self::rowAllows($parent, 'delete')), $resource, $parent);
     }
 
     /**
@@ -2026,7 +2023,7 @@ abstract class RelationManager
      */
     public static function restoreAction(string $resource, Model $parent): Action
     {
-        return self::writeAction(RestoreAction::make()->action(static::getUrl($resource, 'restore', $parent))->modalHeading(self::recordHeading('actions.restore_title'))->hidden(self::rowRefuses($parent, 'restore')), $resource, $parent);
+        return self::writeAction(RestoreAction::make()->action(static::getUrl($resource, 'restore', $parent))->modalHeading(self::recordHeading('actions.restore_title'))->authorize(self::rowAllows($parent, 'restore')), $resource, $parent);
     }
 
     /**
@@ -2034,7 +2031,7 @@ abstract class RelationManager
      */
     public static function forceDeleteAction(string $resource, Model $parent): Action
     {
-        return self::writeAction(ForceDeleteAction::make()->action(static::getUrl($resource, 'forceDelete', $parent))->modalHeading(self::recordHeading('actions.force_delete_title'))->hidden(self::rowRefuses($parent, 'forceDelete')), $resource, $parent);
+        return self::writeAction(ForceDeleteAction::make()->action(static::getUrl($resource, 'forceDelete', $parent))->modalHeading(self::recordHeading('actions.force_delete_title'))->authorize(self::rowAllows($parent, 'forceDelete')), $resource, $parent);
     }
 
     /**
