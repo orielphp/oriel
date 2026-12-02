@@ -168,7 +168,7 @@ abstract class RelationManager
 
     /**
      * The shared read only switch. On, every write route answers 403 after the parent resolves, the
-     * action factories return hidden actions and the table draws no reorder. An action the author
+     * action factories return hidden, unauthorized actions and the table draws no reorder. An action the author
      * builds by hand is refused on click, not hidden, and the export route stays open as a read.
      * The page decides, through `getTable($parent, readOnly: true)` or
      * `ViewRecord::relationTable()`, which take the reorder away and hide the factories' write
@@ -1624,17 +1624,20 @@ abstract class RelationManager
      * ability that names no row, the manager's own authorizeMutation(). A row ability is asked per
      * row by the factory, through rowAllows() or rowRefuses().
      *
-     * @template TAction of Component
+     * @template TAction of Action
      *
      * @param  TAction  $action
      * @param  class-string<resource>  $resource
      * @return TAction
      */
-    private static function writeAction(Component $action, string $resource, Model $parent, ?string $ability = null): Component
+    private static function writeAction(Action $action, string $resource, Model $parent, ?string $ability = null): Action
     {
-        $refused = static::isReadOnly()
-            || self::$drawingReadOnly
-            || ! $resource::canWrite('update', $parent)
+        // The read only refusal also sits in the authorization channel, where v5's getDefaultActionAuthorizationResponse() keeps it, so an author's hidden() cannot show the write again.
+        if (static::isReadOnly()) {
+            return $action->hidden()->authorize(false);
+        }
+
+        $refused = ! $resource::canWrite('update', $parent)
             || ($ability !== null && ! self::allowsMutation($parent, $ability));
 
         return $refused ? $action->hidden() : $action;

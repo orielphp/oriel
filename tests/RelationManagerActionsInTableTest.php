@@ -13,6 +13,7 @@ use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
@@ -120,6 +121,9 @@ class AitTasksManager extends RelationManager
     /** What isReadOnly() answered while table() ran. */
     public static ?bool $readOnlyInTable = null;
 
+    /** An author's own hidden(false) and visible(true) on every factory action. */
+    public static bool $forceVisible = false;
+
     protected static string $relationship = 'tasks';
 
     protected static ?string $storeRequest = AitRequest::class;
@@ -130,14 +134,15 @@ class AitTasksManager extends RelationManager
     {
         static::$readOnlyInTable = static::isReadOnly();
         $owned = static::for($this->getOwnerRecord());
+        $force = static fn (Component $action): Component => static::$forceVisible ? $action->hidden(false)->visible(true) : $action;
 
         return $table->columns([TextColumn::make('title')])
-            ->headerActions([$owned->createAction()])
+            ->headerActions([$force($owned->createAction())])
             ->recordActions([
-                $owned->editAction()->disabled(fn (?Model $record): bool => $record?->getAttribute('title') === 'Locked'),
-                $owned->deleteAction(),
+                $force($owned->editAction()->disabled(fn (?Model $record): bool => $record?->getAttribute('title') === 'Locked')),
+                $force($owned->deleteAction()),
             ])
-            ->toolbarActions([$owned->deleteBulkAction()]);
+            ->toolbarActions([$force($owned->deleteBulkAction())]);
     }
 
     public function form(Form $form): Form
@@ -167,6 +172,7 @@ beforeEach(function (): void {
     AitProjectResource::routes();
     AitTasksManager::routes(AitProjectResource::class);
     AitTasksManager::$readOnlyInTable = null;
+    AitTasksManager::$forceVisible = false;
 });
 
 /** @return list<string> the key of every action node in a wire tree */
@@ -213,4 +219,19 @@ it('draws the writes table() declares on the edit page and none on the view page
 
     expect(array_intersect(aitActionKeys(aitRegion('/ait-projects/1')), ['create', 'edit', 'delete', 'deleteBulk']))->toBe([])
         ->and(AitTasksManager::$readOnlyInTable)->toBeTrue();
+});
+
+it('keeps the view page read only whatever hidden() or visible() the author puts on a factory action', function (): void {
+    AitTasksManager::$forceVisible = true;
+
+    expect(aitActionKeys(aitRegion('/ait-projects/1/edit')))->toContain('create', 'edit', 'delete', 'deleteBulk')
+        // A row action's node stays on the wire under an author's hidden(false); the refusal is asked of each row.
+        ->and(array_intersect(aitActionKeys(aitRegion('/ait-projects/1')), ['create', 'deleteBulk']))->toBe([]);
+
+    $project = AitProject::query()->findOrFail(1);
+    $task = AitTask::query()->findOrFail(10);
+    $update = AitTasksManager::getUrl(AitProjectResource::class, 'update', $project);
+
+    expect(AitTasksManager::getTable($project)->drawnActionFor($update, 'put', $task))->not->toBeNull()
+        ->and(AitTasksManager::getTable($project, readOnly: true)->drawnActionFor($update, 'put', $task))->toBeNull();
 });
