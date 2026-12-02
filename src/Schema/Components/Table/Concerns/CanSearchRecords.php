@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Support\JsonPath;
 use Oriel\Oriel\Schema\Support\LikeTerm;
 use Oriel\Oriel\Schema\Support\RelationPath;
 
@@ -466,20 +467,8 @@ trait CanSearchRecords
         }
 
         $model = $this->query?->getModel();
-        $head = strtok($target, '.');
 
-        if ($model !== null && ! $model->hasCast($head, ['array', 'json', 'object', 'collection'])) {
-            throw new InvalidArgumentException(sprintf(
-                'The %s "%s" is a dot path whose head "%s" is neither a relation nor a JSON-cast attribute on %s, so it cannot compile to SQL. Its leading segment must name a real relation, or a JSON-cast column, on %s.',
-                $context,
-                $target,
-                $head,
-                $model::class,
-                $model::class,
-            ));
-        }
-
-        return str_replace('.', '->', $target);
+        return $model === null ? str_replace('.', '->', $target) : JsonPath::arrow($model, $target, $context);
     }
 
     /** @return list<string> */

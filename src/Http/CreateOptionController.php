@@ -41,7 +41,7 @@ final class CreateOptionController
         // A write from the create or edit page the form is drawn on: that page's ability, after a nested resource's parent's update.
         $resource::authorizeWrite($record === null ? 'create' : 'update', $record);
         $form = $resource::requestForm()->operation($record !== null ? Operation::Edit : Operation::Create)->record($record);
-        $form->applyReactiveContext(ReactiveContext::recordOnly($record, $form->getOperation())->withRecord($record, $resource::getModel()));
+        $form->applyReactiveContext(ReactiveContext::recordOnly($record, $form->getOperation(), $resource::getModel()));
 
         $select = $form->findCreateOptionSelect($field);
 

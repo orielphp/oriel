@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Concerns\Display\ResolvesDisplayState;
+use Oriel\Oriel\Schema\Support\JsonPath;
 use Oriel\Oriel\Schema\Support\RelationPath;
 
 /**
@@ -21,12 +22,6 @@ trait ResolvesRecordPaths
 {
     // The display half is shared with the infolist entries; this is the query half.
     use ResolvesDisplayState;
-
-    /**
-     * Only the built-in JSON casts: a custom cast class (AsArrayObject, AsCollection, a Castable)
-     * cannot be recognised by hasCast(), so such a column stays display-only.
-     */
-    private const array JSON_CAST_TYPES = ['array', 'json', 'object', 'collection'];
 
     /**
      * Unchanged for a flat key, the arrow form for a path; a path the model cannot back throws
@@ -117,7 +112,7 @@ trait ResolvesRecordPaths
             return;
         }
 
-        if ($model->hasCast($head, self::JSON_CAST_TYPES)) {
+        if ($model->hasCast($head, JsonPath::CAST_TYPES)) {
             return;
         }
 

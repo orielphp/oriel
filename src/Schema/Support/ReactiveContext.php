@@ -57,10 +57,11 @@ final readonly class ReactiveContext
      * record, and a `live()` field in it still refuses.
      *
      * @param  Model|array<string, mixed>|null  $record
+     * @param  class-string<Model>|null  $model
      */
-    public static function recordOnly(Model|array|null $record, ?Operation $operation = null): self
+    public static function recordOnly(Model|array|null $record, ?Operation $operation = null, ?string $model = null): self
     {
-        return new self(FormState::unavailable(), $operation, static fn (string $path): ?Field => null, $record, reacts: false);
+        return new self(FormState::unavailable(), $operation, static fn (string $path): ?Field => null, $record, reacts: false, model: $model);
     }
 
     /**

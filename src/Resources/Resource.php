@@ -428,7 +428,7 @@ abstract class Resource
         $form = static::authorForm(Form::make());
         $form->model(static::getModel());
         $form->operation($resolved !== null ? Operation::Edit : Operation::Create)->record($resolved);
-        $form->applyReactiveContext(ReactiveContext::recordOnly($resolved, $form->getOperation())->withRecord($resolved, static::getModel()));
+        $form->applyReactiveContext(ReactiveContext::recordOnly($resolved, $form->getOperation(), static::getModel()));
 
         $formSelect = $form->findAsyncSelect($field);
 

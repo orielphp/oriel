@@ -6,7 +6,6 @@ namespace Oriel\Oriel\Schema\Support;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use InvalidArgumentException;
 
 /**
  * The OR group behind a declared list of option-search columns, shared by every surface answering
@@ -83,8 +82,8 @@ final class OptionSearch
     /**
      * Compiles one declared column: qualified against the query's table when flat, the arrow form
      * when it is a dot path whose head is a JSON-cast attribute. The caller has ruled out a
-     * relation head, so only the JSON-or-refuse branch remains, mirroring
-     * CanSearchRecords::qualifySearchTarget().
+     * relation head, so only the JSON-or-refuse branch remains, as
+     * CanSearchRecords::qualifySearchTarget() does.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -94,20 +93,6 @@ final class OptionSearch
             return $query->qualifyColumn($column);
         }
 
-        $model = $query->getModel();
-        $head = explode('.', $column, 2)[0];
-
-        if (! $model->hasCast($head, ['array', 'json', 'object', 'collection'])) {
-            throw new InvalidArgumentException(sprintf(
-                'The %s "%s" is a dot path whose head "%s" is neither a relation nor a JSON-cast attribute on %s, so it cannot compile to SQL. Its leading segment must name a real relation, or a JSON-cast column, on %s.',
-                $context,
-                $column,
-                $head,
-                $model::class,
-                $model::class,
-            ));
-        }
-
-        return str_replace('.', '->', $column);
+        return JsonPath::arrow($query->getModel(), $column, $context);
     }
 }
