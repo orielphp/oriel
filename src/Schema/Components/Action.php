@@ -773,6 +773,13 @@ class Action extends Component
         return parent::schema($components);
     }
 
+    /** The modal's fields post outside the form that holds the action, so a form's seed and save names stop here. */
+    #[\Override]
+    public function seedComponents(): array
+    {
+        return [$this];
+    }
+
     #[\Override]
     protected function componentChildren(): array
     {

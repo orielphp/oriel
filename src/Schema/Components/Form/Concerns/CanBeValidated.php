@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
@@ -251,6 +252,10 @@ trait CanBeValidated
                 continue;
             }
 
+            if ($component instanceof Action) {
+                continue;
+            }
+
             foreach ($this->formFields([...$component->componentChildren(), ...$component->slotComponents()]) as $field) {
                 $fields[] = $field;
             }
@@ -432,6 +437,10 @@ trait CanBeValidated
         foreach ($components as $component) {
             $hidden = $concealed || ! $component->isVisible();
 
+            if ($component instanceof Action) {
+                continue;
+            }
+
             if (! $component instanceof Field) {
                 $paths = [...$paths, ...$this->unwritablePaths([...$component->componentChildren(), ...$component->slotComponents()], $hidden, $data, $keepUndehydrated)];
 
@@ -472,6 +481,10 @@ trait CanBeValidated
     {
         foreach ($components as $component) {
             $hidden = $concealed || ! $component->isVisible();
+
+            if ($component instanceof Action) {
+                continue;
+            }
 
             if (! $component instanceof Field) {
                 $this->collectRules([...$component->componentChildren(), ...$component->slotComponents()], $hidden, $rules);
@@ -579,6 +592,10 @@ trait CanBeValidated
     private function collectAttributesAndMessages(array $components, array &$attributes, array &$messages): void
     {
         foreach ($components as $component) {
+            if ($component instanceof Action) {
+                continue;
+            }
+
             if (! $component instanceof Field) {
                 $this->collectAttributesAndMessages([...$component->componentChildren(), ...$component->slotComponents()], $attributes, $messages);
 
