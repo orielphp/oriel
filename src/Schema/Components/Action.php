@@ -8,6 +8,7 @@ use BackedEnum;
 use Closure;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -2465,7 +2466,7 @@ class Action extends Component
 
         // v5 fills the schema, which keeps only its fields' state: no other value rides the node.
         if ($this->prefillIsData && is_array($prefill) && $this->hasForm) {
-            $prefill = array_intersect_key($prefill, array_flip($this->modalFieldNames()));
+            $prefill = $this->valuesByFieldName($prefill);
         }
 
         return match (true) {
@@ -2481,22 +2482,42 @@ class Action extends Component
         return $this->prefillIsData && $this->prefill instanceof Closure && self::asksForRecord($this->prefill);
     }
 
-    /** @return list<string> the first segment of every field's name in the modal */
-    private function modalFieldNames(): array
+    /** @return list<Field> */
+    private function modalFields(): array
     {
-        $names = [];
+        $fields = [];
 
         foreach ($this->componentChildren() as $child) {
             foreach ($child->subtreeComponents() as $field) {
-                $name = $field->propValue('name');
-
-                if ($field instanceof Field && is_string($name)) {
-                    $names[] = Str::before($name, '.');
+                if ($field instanceof Field && is_string($field->propValue('name'))) {
+                    $fields[] = $field;
                 }
             }
         }
 
-        return $names;
+        return $fields;
+    }
+
+    /**
+     * Each modal field's value from the data, flat by field name: read nested (`settings.color`
+     * inside `settings`) or under the dotted key itself. The rest of a JSON column stays behind.
+     *
+     * @param  array<array-key, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function valuesByFieldName(array $data): array
+    {
+        $values = [];
+
+        foreach ($this->modalFields() as $field) {
+            $name = $field->propValue('name');
+
+            if (is_string($name) && Arr::has($data, $name)) {
+                $values[$name] = Arr::get($data, $name);
+            }
+        }
+
+        return $values;
     }
 
     private function fillFieldsFrom(mixed $data): void
@@ -2505,13 +2526,11 @@ class Action extends Component
             throw new InvalidArgumentException(sprintf('The fillForm() closure of the action "%s" resolved to %s. fillForm() takes the data itself; to fetch it from a url, use prefill().', $this->reactiveScopeLabel(), get_debug_type($data)));
         }
 
-        foreach ($this->componentChildren() as $child) {
-            foreach ($child->subtreeComponents() as $field) {
-                $name = $field->propValue('name');
+        foreach ($this->modalFields() as $field) {
+            $name = $field->propValue('name');
 
-                if ($field instanceof Field && is_string($name) && array_key_exists($name, $data)) {
-                    $field->fillDefault(self::enumsAsValues($data[$name]));
-                }
+            if (is_string($name) && Arr::has($data, $name)) {
+                $field->fillDefault(self::enumsAsValues(Arr::get($data, $name)));
             }
         }
     }
