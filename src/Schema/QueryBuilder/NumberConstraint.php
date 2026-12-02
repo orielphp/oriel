@@ -94,8 +94,10 @@ final class NumberConstraint extends Constraint
             throw new InvalidArgumentException(sprintf('The number constraint "%s" aggregates "%s" on %s, which is not a relationship there.', $this->name(), $name, $model::class));
         }
 
+        // Unconstrained, as v5 builds it: the sub-select merges the relation method's own wheres,
+        // never the constraint an empty parent would add.
         /** @var Relation<covariant Model, covariant Model, mixed> $relation */
-        $relation = $model->{$name}();
+        $relation = Relation::noConstraints(fn (): mixed => $model->{$name}());
 
         if (! RelationshipAggregation::supports($relation)) {
             throw new InvalidArgumentException(sprintf('The number constraint "%s" aggregates "%s" on %s, which is a %s. An aggregate sub-select is only correlated for has-one/has-many and belongs-to-many relations.', $this->name(), $name, $model::class, class_basename($relation)));

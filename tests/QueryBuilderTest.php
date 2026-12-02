@@ -869,7 +869,7 @@ describe('number aggregates over a relationship', function (): void {
         expect(qbRelSql([['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '25', 'aggregate' => 'sum']]]))
             ->toBe(
                 'select * from "qb_projects" where ('
-                .'(select sum("qb_tasks"."estimate") from "qb_tasks" where "qb_tasks"."project_id" = "qb_projects"."id") >= ?'
+                .'(select sum("qb_tasks"."estimate") from "qb_tasks" where "qb_projects"."id" = "qb_tasks"."project_id") >= ?'
                 .')'
             );
     });

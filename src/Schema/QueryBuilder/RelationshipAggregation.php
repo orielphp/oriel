@@ -80,7 +80,7 @@ final readonly class RelationshipAggregation
             throw new LogicException(sprintf('An aggregate compares with one of %s, not "%s".', implode(' ', self::COMPARISONS), $comparison));
         }
 
-        $subquery = $this->subquery($aggregate);
+        $subquery = $this->subquery($aggregate, $query);
 
         // Named as an Expression rather than a bare raw string; it may hold the scope's
         // placeholders, because their bindings travel beside it.
@@ -99,13 +99,16 @@ final readonly class RelationshipAggregation
     }
 
     /**
-     * The scalar sub-select, correlated to the outer row. The aggregate function is composed
-     * through AggregateExpression, so the identifier guard protecting the summary selects protects
-     * this one too.
+     * The scalar sub-select, correlated to the outer row the way v5 builds it
+     * (`CanAggregateRelationships::applyAggregateComparison()`): the relation's own existence query,
+     * which keeps a morph type and aliases a self relation, merged with the relation method's own
+     * constraints. The aggregate function is composed through AggregateExpression, so the
+     * identifier guard protecting the summary selects protects this one too.
      *
+     * @param  Builder<covariant Model>  $outer
      * @return Builder<covariant Model>
      */
-    private function subquery(Aggregate $aggregate): Builder
+    private function subquery(Aggregate $aggregate, Builder $outer): Builder
     {
         $function = $aggregate->sqlFunction();
 
@@ -113,49 +116,22 @@ final readonly class RelationshipAggregation
             throw new LogicException('Aggregate::Any compiles to a whereHas over the related column, never to a sub-select.');
         }
 
-        $related = $this->relation->getRelated();
-        $query = $related->newQuery();
+        // Invariant for the call: the relation and the outer query name the same models either way.
+        /** @var Relation<Model, Model, mixed> $relation */
+        $relation = $this->relation;
+        /** @var Builder<Model> $outer */
+        $query = $relation
+            ->getRelationExistenceQuery($relation->getRelated()->newQueryWithoutRelationships(), $outer, [])
+            ->mergeConstraintsFrom($relation->getQuery());
 
         if ($this->scope !== null) {
             $query = ($this->scope)($query);
         }
 
-        $select = AggregateExpression::scalar(
+        return $query->select(AggregateExpression::scalar(
             $query->getQuery()->getGrammar(),
             "{$function}(%s)",
-            $related->qualifyColumn($this->column),
-        );
-
-        $query->select($select);
-
-        if ($this->relation instanceof BelongsToMany) {
-            $query
-                ->join(
-                    $this->relation->getTable(),
-                    $this->relation->getQualifiedRelatedKeyName(),
-                    '=',
-                    $this->relation->getQualifiedRelatedPivotKeyName(),
-                )
-                ->whereColumn(
-                    $this->relation->getQualifiedForeignPivotKeyName(),
-                    $this->relation->getQualifiedParentKeyName(),
-                );
-
-            return $query;
-        }
-
-        // supports() already passed at bind time; this restates it for the call below that only a
-        // has-one or has-many can answer, so a type slipping past fails here by name rather than
-        // as an undefined method deep in a query.
-        if (! $this->relation instanceof HasOneOrMany) {
-            throw new LogicException(sprintf('An aggregate sub-select cannot be correlated for a %s.', class_basename($this->relation)));
-        }
-
-        $query->whereColumn(
-            $this->relation->getQualifiedForeignKeyName(),
-            $this->relation->getQualifiedParentKeyName(),
-        );
-
-        return $query;
+            $query->qualifyColumn($this->column),
+        ));
     }
 }
