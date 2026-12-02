@@ -66,3 +66,7 @@ v5 renders a toast's action as it renders any action (`notifications/resources/v
 ## Amendment 6 (2026-12-01): the Profile item kept
 
 The maintainer decided on 2026-12-01 that the user menu keeps its Profile item ("Keep it"), the item amendment 4 gave the playground's demo reader.
+
+## Amendment 7 (2026-12-02): the panel draws a stored notification's downloads (round 27)
+
+`downloads()` on a notification sent with `sendToDatabase()` was stored but never shared, so the panel showed a notification with no link while the docs said a reader draws them. The shared payload now appends each stored download to the row's `actions` as the link action a toast draws (`urlInNewTab`, the link variant), after the author's own, through the same followable-url check, so a row edited to a script scheme draws nothing. The panel counts them against the toast's two: the author's own actions first, then the downloads, the first two drawn. The stored row keeps every download (ApiReviewRoundTwoActionsTest pins that), so a reader table still has them all, and `sendToDatabase()` does not throw where a toast does. Additive: a stored notification with no downloads shares what it did. Asserted by `tests/DatabaseNotificationsPanelTest.php`, which reads the shared prop. The wire needs no new member: the renderer already draws `actions`.

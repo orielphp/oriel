@@ -271,5 +271,5 @@ A validation error, a server error and a dead network raise no toast there, and 
 
 - `send()` Queues the notification for the next response and returns it.
 - `sendToDatabase(Model|Authenticatable|Collection|array $recipients)` Stores the notification for one or more recipients. See [database notifications](/notifications/database).
-- `downloads(array $downloads)` Attaches label and url pairs. A toast draws each as a link that opens in a new tab, and a stored notification keeps them as data.
+- `downloads(array $downloads)` Attaches label and url pairs. A toast and the shell's notifications panel draw each as a link that opens in a new tab, and a stored notification keeps them as data. A toast refuses more than two actions and downloads together, and the panel draws the first two of a stored one.
 - `configureUsing(Closure $callback)` Registers a default applied to every new notification.

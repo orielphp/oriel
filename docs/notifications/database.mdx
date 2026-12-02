@@ -84,7 +84,7 @@ Notification::make()
 
 `markAsRead()` and `markAsUnread()` belong to stored notifications: a toast refuses them. `dispatch()` and `postToUrl()` work on a toast too, posting the url directly with the same origin check; a page action refuses `dispatch()` (use `Effect::event()` there) and posts with `postToUrl()` as its [route form](/actions/overview#posting-to-a-url) does. v5's `dispatchSelf()` and `dispatchTo()` name a Livewire component, which Oriel does not have: listen for the window event in your own script instead.
 
-`downloads()` is the one exception that is stored as data. It takes a list of `label` and `url` pairs, which a reader draws as links.
+`downloads()` is stored as data. It takes a list of `label` and `url` pairs. The shell's notifications panel draws each as a link that opens in a new tab, after the notification's own actions, and a reader table of your own may draw them from `data.downloads`. A download counts as an action, so the panel draws at most two links, the notification's own actions first. The row keeps every download.
 
 ```php
 use Illuminate\Notifications\DatabaseNotification;

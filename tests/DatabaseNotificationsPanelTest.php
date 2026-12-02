@@ -300,3 +300,40 @@ it('posts the action the panel showed at that place, when a stored link before i
     $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/actions/0')->assertStatus(307)->assertHeader('Location', url('/exports/7/retry'));
     $this->actingAs($this->ada)->post('/oriel/notifications/'.$mine.'/actions/1')->assertStatus(307)->assertHeader('Location', url('/exports/8/cancel'));
 });
+
+it('draws a stored notification\'s downloads as link actions after its own, as a toast does', function (): void {
+    Notification::make()->title('Report ready')->actions([Action::make('Open')->url('/reports/1')])
+        ->downloads([['label' => 'CSV', 'url' => '/reports/1.csv']])->sendToDatabase($this->ada);
+    Notification::make()->title('Archive ready')->downloads([['label' => 'ZIP', 'url' => 'https://files.example.test/a.zip']])->sendToDatabase($this->ada);
+
+    $items = collect($this->actingAs($this->ada)->get('/dnp', DNP_INERTIA)->json('props.'.DatabaseNotifications::PROP.'.notifications'));
+
+    expect(array_column($items->firstWhere('title', 'Report ready')['actions'], 'props'))->toBe([
+        ['label' => 'Open', 'url' => '/reports/1', 'variant' => 'link'],
+        ['label' => 'CSV', 'url' => '/reports/1.csv', 'urlInNewTab' => true, 'variant' => 'link'],
+    ])->and(array_column($items->firstWhere('title', 'Archive ready')['actions'], 'props'))->toBe([
+        ['label' => 'ZIP', 'url' => 'https://files.example.test/a.zip', 'urlInNewTab' => true, 'variant' => 'link'],
+    ]);
+});
+
+it('shares at most the two actions a toast carries, the downloads giving way to the author\'s own, and the row keeps every download', function (): void {
+    Notification::make()->title('Too many')->actions([Action::make('A')->url('/a')])
+        ->downloads([['label' => 'CSV', 'url' => '/c.csv'], ['label' => 'XLSX', 'url' => '/c.xlsx']])->sendToDatabase($this->ada);
+
+    $items = collect($this->actingAs($this->ada)->get('/dnp', DNP_INERTIA)->json('props.'.DatabaseNotifications::PROP.'.notifications'));
+
+    expect(array_column($items->firstWhere('title', 'Too many')['actions'], 'props'))->toBe([
+        ['label' => 'A', 'url' => '/a', 'variant' => 'link'],
+        ['label' => 'CSV', 'url' => '/c.csv', 'urlInNewTab' => true, 'variant' => 'link'],
+    ])->and(Notification::storedFor($this->ada)->where('data->title', 'Too many')->firstOrFail()->data['downloads'])->toHaveCount(2);
+});
+
+it('follows no stored download tampered to a script scheme', function (): void {
+    Notification::make()->title('Tampered')->downloads([['label' => 'CSV', 'url' => '/c.csv']])->sendToDatabase($this->ada);
+    $row = Notification::storedFor($this->ada)->where('data->title', 'Tampered')->firstOrFail();
+    $row->update(['data' => [...$row->data, 'downloads' => [['label' => 'Run', 'url' => 'javascript:alert(1)']]]]);
+
+    $items = collect($this->actingAs($this->ada)->get('/dnp', DNP_INERTIA)->json('props.'.DatabaseNotifications::PROP.'.notifications'));
+
+    expect($items->firstWhere('title', 'Tampered'))->not->toHaveKey('actions');
+});

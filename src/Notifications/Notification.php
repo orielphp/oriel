@@ -410,16 +410,34 @@ final class Notification
     }
 
     /**
+     * @param  array{label: string, url: string}  $download
+     */
+    private static function downloadAction(array $download): Action
+    {
+        return Action::make($download['label'])->url($download['url'])->openUrlInNewTab();
+    }
+
+    /**
+     * The downloads a notification draws as link actions, for the panel that reads a stored one.
+     *
+     * @internal
+     *
+     * @param  list<array{label: string, url: string}>  $downloads
+     * @return list<array<string, mixed>>
+     */
+    public static function downloadNodes(array $downloads): array
+    {
+        return array_map(static fn (array $download): array => self::downloadAction($download)->toNotificationNode(), $downloads);
+    }
+
+    /**
      * The toast's wire payload, its downloads drawn as link actions after the author's own.
      *
      * @return array<string, mixed>
      */
     public function toArray(): array
     {
-        $actions = [
-            ...$this->actions,
-            ...array_map(static fn (array $download): Action => Action::make($download['label'])->url($download['url'])->openUrlInNewTab(), $this->downloads),
-        ];
+        $actions = [...$this->actions, ...array_map(self::downloadAction(...), $this->downloads)];
 
         if (count($actions) > self::MAX_ACTIONS) {
             throw new InvalidArgumentException(sprintf(

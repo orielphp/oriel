@@ -129,6 +129,28 @@ final class DatabaseNotifications
     }
 
     /**
+     * What the panel draws for a row: its followable actions, then its followable downloads as the
+     * link actions a toast draws, within the toast's Notification::MAX_ACTIONS (a reader table
+     * still has every download in the row). A row edited since it was sent keeps only the
+     * downloads that still hold a label and a url.
+     *
+     * @return array{actions?: list<mixed>}
+     */
+    private static function panelActions(mixed $data): array
+    {
+        if (! is_array($data)) {
+            return [];
+        }
+
+        $own = self::followableActions($data['actions'] ?? null)['actions'] ?? [];
+        $downloads = array_values(array_filter(is_array($data['downloads'] ?? null) ? $data['downloads'] : [], static fn (mixed $download): bool => is_array($download) && is_string($download['label'] ?? null) && is_string($download['url'] ?? null)));
+        $links = self::followableActions(Notification::downloadNodes($downloads))['actions'] ?? [];
+        $kept = [...$own, ...array_slice($links, 0, max(0, Notification::MAX_ACTIONS - count($own)))];
+
+        return $kept === [] ? [] : ['actions' => $kept];
+    }
+
+    /**
      * The stored actions the panel may follow: a link on http(s) or a path, a post on this origin.
      * The server wrote them when the notification was sent; a row changed since is read again here.
      *
@@ -179,7 +201,7 @@ final class DatabaseNotifications
             return [
                 'id' => is_scalar($key) ? (string) $key : '',
                 ...(is_array($data) ? array_intersect_key($data, array_flip(['title', 'body', 'status', 'icon', 'iconColor'])) : []),
-                ...self::followableActions(is_array($data) ? ($data['actions'] ?? null) : null),
+                ...self::panelActions($data),
                 ...($row->getAttribute('read_at') === null ? ['unread' => true] : []),
                 'date' => $created instanceof \DateTimeInterface ? Carbon::instance($created)->diffForHumans() : '',
             ];
