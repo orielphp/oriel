@@ -242,15 +242,15 @@ final class ActionGroup extends Component
         return $this;
     }
 
-    /** Whether the group carries a bulk action, at any depth; makes a table selectable. */
-    public function containsBulkAction(): bool
+    /** Whether the group carries a bulk action, at any depth (a visible one, with `$visibleOnly`); makes a table selectable. */
+    public function containsBulkAction(bool $visibleOnly = false): bool
     {
         foreach ($this->actions as $action) {
-            if ($action instanceof BulkAction) {
+            if ($action instanceof BulkAction && (! $visibleOnly || $action->isVisible())) {
                 return true;
             }
 
-            if ($action instanceof self && $action->containsBulkAction()) {
+            if ($action instanceof self && (! $visibleOnly || $action->isVisible()) && $action->containsBulkAction($visibleOnly)) {
                 return true;
             }
         }

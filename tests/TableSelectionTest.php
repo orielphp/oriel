@@ -90,6 +90,16 @@ it('omits selectable when a bulk action already implies the checkbox column', fu
         ->and($props['translations'])->toHaveKey('selectRow');
 });
 
+it('emits selectable for an explicit selection beside a hidden bulk action, which draws no node to imply it', function () {
+    $props = selectableRecordsTable()
+        ->selectable()
+        ->toolbarActions([BulkAction::make('Archive')->action('/archive')->visible(false)])
+        ->toNode()['props'];
+
+    expect($props['selectable'])->toBeTrue()
+        ->and($props['translations'])->not->toHaveKey('bulkActions');
+});
+
 it('carries the selection translations for a table with no bulk action, minus the menu label', function () {
     $translations = selectableRecordsTable()->selectable()->toNode()['props']['translations'];
 

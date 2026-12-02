@@ -937,7 +937,7 @@ final class Table extends Component implements DefersLoading
         }
 
         // The one string that belongs to the bulk actions.
-        if ($this->hasBulkAction()) {
+        if ($this->hasBulkAction(visibleOnly: true)) {
             $translations['bulkActions'] = $this->chrome('tables.bulk_actions');
         }
 

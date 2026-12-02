@@ -10,6 +10,7 @@ use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\Summarizers\Count;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
@@ -237,6 +238,31 @@ it('counts the matching set for a selectable table in either mode, and only then
             ->and(modeProps($selectable($mode))['pagination'])->not->toHaveKey('lastPage')
             ->and(modeProps(modeTable($mode))['pagination'])->not->toHaveKey('total')
             ->and(modeProps($selectable($mode)->selectCurrentPageOnly())['pagination'])->not->toHaveKey('total');
+    }
+});
+
+// v5's isSelectionEnabled() counts only a visible bulk action (HasBulkActions.php, the loop over
+// getFlatBulkActions() asking isVisible()), so a reader whose bulk actions are all hidden pays for
+// no count and draws no selection chrome.
+it('does not turn selection on, or count the matching set, for a reader whose bulk actions are all hidden', function () {
+    $hidden = fn (PaginationMode $mode, array $actions): Table => modeTable($mode)->toolbarActions($actions);
+    $archive = fn (): BulkAction => BulkAction::make('Archive')->action('/items/archive');
+
+    foreach ([PaginationMode::Simple, PaginationMode::Cursor] as $mode) {
+        foreach ([[$archive()->visible(false)], [ActionGroup::make([$archive()->visible(false)])]] as $actions) {
+            $props = modeProps($hidden($mode, $actions));
+
+            expect($props['pagination'])->not->toHaveKey('total')
+                ->and($props['translations'] ?? [])->not->toHaveKey('selectRow');
+        }
+
+        // The positive controls: a visible one, bare or inside a group, or one beside a hidden one.
+        foreach ([[$archive()], [ActionGroup::make([$archive()])], [$archive()->visible(false), $archive()->key('b')]] as $actions) {
+            $props = modeProps($hidden($mode, $actions));
+
+            expect($props['pagination']['total'])->toBe(12)
+                ->and($props['translations'])->toHaveKey('selectRow');
+        }
     }
 });
 

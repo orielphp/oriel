@@ -49,14 +49,15 @@ trait HasToolbarActions
         }
     }
 
-    private function hasBulkAction(): bool
+    /** Structural by default; `$visibleOnly` is v5's isSelectionEnabled(), which counts only a visible bulk action. */
+    private function hasBulkAction(bool $visibleOnly = false): bool
     {
         foreach ($this->toolbarActions as $action) {
-            if ($action instanceof BulkAction) {
+            if ($action instanceof BulkAction && (! $visibleOnly || $action->isVisible())) {
                 return true;
             }
 
-            if ($action instanceof ActionGroup && $action->containsBulkAction()) {
+            if ($action instanceof ActionGroup && (! $visibleOnly || $action->isVisible()) && $action->containsBulkAction($visibleOnly)) {
                 return true;
             }
         }

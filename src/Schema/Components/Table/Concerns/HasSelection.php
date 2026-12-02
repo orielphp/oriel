@@ -102,7 +102,7 @@ trait HasSelection
             return $explicit;
         }
 
-        return $this->hasBulkAction();
+        return $this->hasBulkAction(visibleOnly: true);
     }
 
     public function checksIfRecordIsSelectable(): bool
@@ -206,7 +206,7 @@ trait HasSelection
      */
     private function assertSelectionSupportsBulkActions(): void
     {
-        if ($this->isSelectionEnabled() || ! $this->hasBulkAction()) {
+        if ($this->evaluate($this->isSelectable) !== false || ! $this->hasBulkAction()) {
             return;
         }
 
@@ -222,7 +222,7 @@ trait HasSelection
     {
         $props = [];
 
-        if ($this->isSelectionEnabled() && ! $this->hasBulkAction()) {
+        if ($this->isSelectionEnabled() && ! $this->hasBulkAction(visibleOnly: true)) {
             $props['selectable'] = true;
         }
 
