@@ -150,3 +150,7 @@ Corrected 2026-11-25 after ADR-0154's stage 2: the width member drafted above as
 ## Amendment 2026-11-28: the list fallback
 
 `getGlobalSearchResultUrl()` now takes v5's whole order: after the view and edit pages, the list with the row's view or edit action opened from the address (ADR-0168), so a resource without record pages is no longer left out of the results.
+
+## Amendment 2026-12-02: no registered component is exported (the maintainer's D4, round 23)
+
+D2's line that a host-mounted component's props are a public contract is now the whole rule for the renderer's package root: it exports the eight components a host mounts (`OrielRenderer`, `OrielNodeRenderer`, `OrielPage`, `OrielSimplePage`, `OrielToaster`, `OrielModalHost`, `OrielGlobalSearch`, `OrielShell`) and no component the registry resolves from a node type. The full code review (R5-05) found 44 registered components exported beside them, each a public contract by accident; the maintainer chose "Stop exporting". A host reaches a registered component through `createDefaultRegistry().resolve(type)`. BREAKING: the 44 exports are removed (release notes). Falsifier: the renderer's `tests/public-exports.test.ts` (the exported components are the eight, and none of them is one the default registry resolves).
