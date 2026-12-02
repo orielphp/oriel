@@ -54,23 +54,19 @@ trait FindsSelectFields
     {
         $selects = [];
 
-        foreach ($components as $component) {
+        Component::walkComponents($components, static function (Component $component) use (&$selects): ?bool {
             if ($component->isHiddenWithoutState() || ($component instanceof Field && $component->isDisabledWithoutState()) || ($component instanceof Action && ($component->isDisabled() || $component->refusedUnderNotification() !== null))) {
-                continue;
+                return false;
             }
 
-            if ($component instanceof Select) {
-                $selects[] = $component;
-
-                continue;
+            if (! $component instanceof Select) {
+                return null;
             }
 
-            $selects = [
-                ...$selects,
-                ...$this->answerableSelectsIn($component->componentChildren()),
-                ...$this->answerableSelectsIn($component->slotComponents()),
-            ];
-        }
+            $selects[] = $component;
+
+            return false;
+        });
 
         return $selects;
     }
