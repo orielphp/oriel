@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Actions\SealedArguments;
@@ -241,7 +242,8 @@ it('opens no row action the policy refuses under authorizationNotification(), an
     TafDepartmentPolicy::$update = false;
 
     expect(tafTableProps($this, '?tableAction=audit&tableActionRecord=1'))->not->toHaveKey('mountedRecordAction')
-        ->and(array_column(Notification::flashed(), 'title'))->toBe(['Not yours']);
+        // The answer took the toast (the next test reads it there), so nothing is left for the next request.
+        ->and(Notification::flashed())->toBe([]);
 
     // The positive control: the reader the policy allows gets the modal.
     TafDepartmentPolicy::$update = true;
@@ -255,4 +257,30 @@ it('draws the refusal toast of a ?tableAction= link on the page the link opens, 
     $props = $this->get('/taf-departments?tableAction=audit&tableActionRecord=1', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props');
 
     expect(array_column($props['oriel']['notifications'], 'title'))->toBe(['Not yours']);
+});
+
+// Through the web group, so the session starts, saves and ages its flash as a real reader's does.
+it('draws each refusal toast on one answer only, across requests in a row', function (): void {
+    Route::middleware('web')->group(fn () => TafDepartmentResource::routes());
+    TafDepartmentPolicy::$update = false;
+    $toasts = fn (string $query): array => array_column($this->get('/taf-departments'.$query, ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.oriel.notifications'), 'title');
+
+    expect($toasts('?tableAction=audit&tableActionRecord=1'))->toBe(['Not yours'])
+        ->and($toasts('?tableAction=audit&tableActionRecord=1'))->toBe(['Not yours'])
+        ->and($toasts(''))->toBe([]);
+});
+
+it('draws a toast sent before a redirect on the visit that follows it, once', function (): void {
+    Route::middleware('web')->group(fn () => TafDepartmentResource::routes());
+    Route::middleware('web')->get('/taf-toast', function () {
+        Notification::make()->title('Saved')->send();
+
+        return redirect('/taf-departments');
+    });
+    $toasts = fn (): array => array_column($this->get('/taf-departments', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.oriel.notifications'), 'title');
+
+    $this->get('/taf-toast')->assertRedirect('/taf-departments');
+
+    expect($toasts())->toBe(['Saved'])
+        ->and($toasts())->toBe([]);
 });

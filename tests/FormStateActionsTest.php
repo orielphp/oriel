@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -225,7 +224,7 @@ it('runs no state writing action refused under authorizationNotification(), and 
         ...FSA_INERTIA,
         'X-Inertia-Partial-Component' => 'OrielPage',
         'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
-    ])->assertOk()->json('props.'.Page::FORM_SCOPE_PROP);
+    ])->assertOk()->json('props');
     $header = ['action' => 'forbid'];
     $item = ['action' => 'zero', 'field' => 'items', 'item' => 1];
 
@@ -234,15 +233,17 @@ it('runs no state writing action refused under authorizationNotification(), and 
     foreach ([$header, $item] as $call) {
         $this->flushSession();
 
-        expect($pass($call)['props'])->not->toHaveKey('reactiveWrites')
-            ->and(array_column(Notification::flashed(), 'title'))->toBe(['Not allowed']);
+        $props = $pass($call);
+
+        expect($props[Page::FORM_SCOPE_PROP]['props'])->not->toHaveKey('reactiveWrites')
+            ->and(array_column($props['oriel']['notifications'], 'title'))->toBe(['Not allowed']);
     }
 
     // The positive control: the reader the actions allow runs both.
     FsaGate::$allowed = true;
 
-    expect($pass($header)['props']['reactiveWrites'])->toBe(['items'])
-        ->and($pass($item)['props']['reactiveWrites'])->toBe(['items.1.unit_price']);
+    expect($pass($header)[Page::FORM_SCOPE_PROP]['props']['reactiveWrites'])->toBe(['items'])
+        ->and($pass($item)[Page::FORM_SCOPE_PROP]['props']['reactiveWrites'])->toBe(['items.1.unit_price']);
 });
 
 it('draws the refusal toast of a refused state writing action on the reactive answer itself', function () use ($rows): void {

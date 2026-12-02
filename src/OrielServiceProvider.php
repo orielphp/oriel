@@ -123,7 +123,9 @@ class OrielServiceProvider extends PackageServiceProvider
         }
 
         Inertia::share('oriel', Inertia::always(fn (): array => [
-            'notifications' => Notification::flashed(),
+            // Taken, not read: a toast sent while this answer was built is drawn now, and left in the
+            // flash it would be drawn again on the next request.
+            'notifications' => session()->pull(Notification::FLASH_KEY, []),
             'effects' => Effect::flashed(),
             // Only after a halt: the form modal that submitted stays open.
             ...(ActionLifecycle::halted() ? ['halted' => true] : []),

@@ -6,7 +6,6 @@ use Illuminate\Auth\Access\Response as AuthResponse;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -123,14 +122,14 @@ afterEach(function (): void {
 });
 
 /** @param  array<string, mixed>  $payload */
-function abfScope(mixed $test, array $payload): mixed
+function abfScope(mixed $test, array $payload, string $prop = Page::ACTION_SCOPE_PROP): mixed
 {
     return $test->post('/abf/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, ...$payload]], [
         'X-Inertia' => 'true',
         'X-Inertia-Version' => '1',
         'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
         'X-Inertia-Partial-Component' => 'OrielPage',
-    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+    ])->assertOk()->json('props.'.$prop);
 }
 
 it('refuses a forged mount of a per-row disabled action that names no row', function (): void {
@@ -172,7 +171,7 @@ it('refuses a header action refused under authorizationNotification() at its mou
     $this->getJson('/abf/_oriel/options/told_pick?search=a')->assertNotFound();
     expect(abfScope($this, $mount))->toBeNull()
         ->and(AbfGate::$log)->toBe([])
-        ->and(array_column(Notification::flashed(), 'title'))->toBe(['Admins only']);
+        ->and(array_column(abfScope($this, $mount, 'oriel.notifications'), 'title'))->toBe(['Admins only']);
 
     // The positive control: the reader the action allows searches and mounts.
     AbfGate::$admin = true;
@@ -188,7 +187,7 @@ it('refuses a row action refused for its row under authorizationNotification() a
     $this->getJson('/abf/_oriel/options/audit_pick?action=audit&row=2&search=a')->assertNotFound();
     expect(abfScope($this, $mount('2')))->toBeNull()
         ->and(AbfGate::$log)->toBe([])
-        ->and(array_column(Notification::flashed(), 'title'))->toBe(['Shipped']);
+        ->and(array_column(abfScope($this, $mount('2'), 'oriel.notifications'), 'title'))->toBe(['Shipped']);
 
     // The positive control: the row the action allows.
     $this->getJson('/abf/_oriel/options/audit_pick?action=audit&row=1&search=a')->assertOk()->assertSee('SECRET');
