@@ -192,6 +192,12 @@ final class Upload
         return $payload;
     }
 
+    /** Whether the token is an authentic retained one for this field: a file the record already holds, which expires never and moves no bytes when claimed. */
+    public static function isRetained(string $token, string $field): bool
+    {
+        return (self::verify($token, $field)['k'] ?? null) === self::KIND_RETAINED;
+    }
+
     /** The record as a token names it: its morph class and key. */
     private static function ownerOf(Model $record): ?string
     {

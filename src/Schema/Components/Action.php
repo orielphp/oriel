@@ -20,6 +20,7 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -2526,6 +2527,11 @@ class Action extends Component
             $name = $field->propValue('name');
 
             if (is_string($name) && Arr::has($data, $name)) {
+                // The row the modal fills from, so an upload's retained token names it (ADR-0042 amendment, round 27).
+                if ($field instanceof FileUpload) {
+                    $field->retainedFor($this->record instanceof Model ? $this->record : null);
+                }
+
                 $field->fillDefault(self::enumsAsValues(Arr::get($data, $name)));
             }
         }
