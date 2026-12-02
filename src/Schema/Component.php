@@ -12,6 +12,8 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
@@ -1255,8 +1257,7 @@ abstract class Component
      * slots.
      *
      * Public because the caller is a sibling component: an Infolist walks its subtree to hand each
-     * Entry the record and to refuse a form Field. PHP's protected visibility resolves against the
-     * declaring class, so the walk recurses through this public method on each child.
+     * Entry the record and to refuse a form Field.
      *
      * @return list<Component>
      */
@@ -1264,13 +1265,60 @@ abstract class Component
     {
         $found = [$this];
 
-        foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
-            foreach ($child->subtreeComponents() as $descendant) {
-                $found[] = $descendant;
-            }
-        }
+        $this->walk(static function (Component $component) use (&$found): void {
+            $found[] = $component;
+        });
 
         return $found;
+    }
+
+    /** The walk's boundary rules: another scope's own. The component is skipped whole. */
+    public const int STOP_AT_FORM = 1;
+
+    public const int STOP_AT_ACTION = 2;
+
+    /** The walk's leaf rules: the component is visited and not entered. */
+    public const int STOP_AT_FIELD = 4;
+
+    public const int STOP_AT_RELATION_CONTAINER = 8;
+
+    /**
+     * Visits every component below this one, in document order, children before named slots. The
+     * one place a tree walk decides where it ends. A boundary (`STOP_AT_FORM`, `STOP_AT_ACTION`:
+     * a form inside this one posts its own state, an action's modal posts outside the form that
+     * holds the action) is skipped whole, unvisited. A leaf (`STOP_AT_FIELD`, a field's slots
+     * are not form state; `STOP_AT_RELATION_CONTAINER`, a container that saves its own record) is
+     * visited and not entered. A visitor returning false stops below that one component, for a
+     * rule the walk does not name, such as visibility.
+     *
+     * @param  Closure(Component): mixed  $visit
+     */
+    public function walk(Closure $visit, int $stops = 0): void
+    {
+        self::walkComponents([...$this->componentChildren(), ...$this->slotComponents()], $visit, $stops);
+    }
+
+    /**
+     * walk() over a list a caller already holds.
+     *
+     * @param  array<Component>  $components
+     * @param  Closure(Component): mixed  $visit
+     */
+    public static function walkComponents(array $components, Closure $visit, int $stops = 0): void
+    {
+        foreach ($components as $component) {
+            if (($stops & self::STOP_AT_FORM && $component instanceof Form) || ($stops & self::STOP_AT_ACTION && $component instanceof Action)) {
+                continue;
+            }
+
+            if ($visit($component) === false
+                || ($stops & self::STOP_AT_FIELD && $component instanceof Field)
+                || ($stops & self::STOP_AT_RELATION_CONTAINER && $component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null)) {
+                continue;
+            }
+
+            self::walkComponents([...$component->componentChildren(), ...$component->slotComponents()], $visit, $stops);
+        }
     }
 
     /**
