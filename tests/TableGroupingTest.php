@@ -285,7 +285,7 @@ it('compiles a relationship group to the correlated subquery ADR-0055 already bu
         groupedTable()->groups([Group::make('owner.name')])->defaultGroup('owner.name'),
     );
 
-    expect($sql)->toContain('order by (select "group_owners"."name" from "group_owners" where "group_owners"."id" = "grouped_rows"."owner_id" limit 1) asc');
+    expect($sql)->toContain('order by (select "group_owners"."name" from "group_owners" where "grouped_rows"."owner_id" = "group_owners"."id" limit 1) asc');
 });
 
 it('orders the rows by the related value rather than merely emitting the clause', function () {

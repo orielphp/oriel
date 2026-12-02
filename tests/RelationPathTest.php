@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Events\QueryExecuted;
@@ -51,6 +52,11 @@ class RpAuthor extends Model
     {
         return $this->hasOne(RpBadge::class, 'author_id');
     }
+
+    public function ribbon(): HasOneThrough
+    {
+        return $this->hasOneThrough(RpRibbon::class, RpBadge::class, 'author_id', 'badge_id');
+    }
 }
 
 class RpBadge extends Model
@@ -73,6 +79,12 @@ class RpPost extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(RpAuthor::class, 'author_id');
+    }
+
+    /** A relation with its own where, which a hop that is not the last must keep too. */
+    public function moAuthor(): BelongsTo
+    {
+        return $this->belongsTo(RpAuthor::class, 'author_id')->where('name', 'Mo');
     }
 
     public function comments(): HasMany
@@ -107,6 +119,29 @@ class RpPin extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+}
+
+class RpRibbon extends Model
+{
+    protected $table = 'rp_ribbons';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class RpNode extends Model
+{
+    protected $table = 'rp_nodes';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(RpNode::class, 'parent_id');
+    }
 }
 
 beforeEach(function (): void {
@@ -146,6 +181,35 @@ beforeEach(function (): void {
         $table->nullableMorphs('pinnable');
         $table->string('note');
     });
+
+    Schema::create('rp_ribbons', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('badge_id');
+        $table->string('colour');
+    });
+
+    Schema::create('rp_nodes', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('parent_id')->nullable();
+        $table->string('name');
+    });
+
+    // Mo's badge carries zinc and Ada's amber, so ribbon order runs against key order.
+    RpRibbon::insert([
+        ['id' => 1, 'badge_id' => 1, 'colour' => 'zinc'],
+        ['id' => 2, 'badge_id' => 2, 'colour' => 'amber'],
+    ]);
+
+    // Two roots, Zed before Amy by key; each child and grandchild follows its root, so a sort by
+    // parent or grandparent name runs against key order.
+    RpNode::insert([
+        ['id' => 1, 'parent_id' => null, 'name' => 'Zed'],
+        ['id' => 2, 'parent_id' => null, 'name' => 'Amy'],
+        ['id' => 3, 'parent_id' => 1, 'name' => 'Zed child'],
+        ['id' => 4, 'parent_id' => 2, 'name' => 'Amy child'],
+        ['id' => 5, 'parent_id' => 3, 'name' => 'Zed grandchild'],
+        ['id' => 6, 'parent_id' => 4, 'name' => 'Amy grandchild'],
+    ]);
 
     RpCompany::insert([
         ['id' => 1, 'name' => 'Zenith'],
@@ -187,7 +251,7 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    foreach (['rp_pins', 'rp_comments', 'rp_posts', 'rp_badges', 'rp_authors', 'rp_companies'] as $table) {
+    foreach (['rp_nodes', 'rp_ribbons', 'rp_pins', 'rp_comments', 'rp_posts', 'rp_badges', 'rp_authors', 'rp_companies'] as $table) {
         Schema::dropIfExists($table);
     }
 });
@@ -285,12 +349,9 @@ it('orders by a correlated subquery rather than joining the outer query', functi
     $select = rpRowSelect($statements);
 
     expect($select)
-        ->toContain('order by (select')
-        // The second hop is joined INSIDE the subquery, which is what makes
-        // depth work without touching the outer row set.
-        ->toContain('inner join "rp_authors"');
-
-    expect(substr($select, 0, (int) strpos($select, 'order by')))
+        // The second hop is a subquery nested INSIDE the first, which is what
+        // makes depth work without touching the outer row set.
+        ->toContain('order by (select (select')
         ->not->toContain('join');
 });
 
@@ -328,6 +389,43 @@ it('sorts through a morphOne hop, carrying the morph class as a BINDING', functi
 
     expect($row['bindings'])->toContain(RpPost::class)
         ->and($row['sql'])->not->toContain(RpPost::class);
+});
+
+it('sorts through a self relation, which the subquery must alias apart from the outer row', function (string $key, array $ascending): void {
+    $nodes = Table::make('nodes')->query(RpNode::query())
+        ->columns([TextColumn::make('id'), TextColumn::make($key)->sortable()]);
+
+    expect(array_column(rpRows($nodes, ['sort' => $key]), 'id'))->toBe($ascending);
+})->with([
+    // A missing value sorts first, then Amy's line before Zed's.
+    'one hop' => ['parent.name', [1, 2, 4, 6, 3, 5]],
+    'two hops' => ['parent.parent.name', [1, 2, 3, 4, 6, 5]],
+]);
+
+it('keeps the where of a relation that is not the last hop', function (): void {
+    // moAuthor() reaches Mo alone, so post 2 (Ada's) has no value and sorts first; dropping the
+    // where would order by both authors' companies, Acme (post 1) first.
+    $rows = rpRows(
+        rpPosts()->columns([TextColumn::make('id'), TextColumn::make('moAuthor.company.name')->sortable()]),
+        ['sort' => 'moAuthor.company.name'],
+    );
+
+    expect(array_column($rows, 'id'))->toBe([2, 1]);
+});
+
+it('sorts through a HasOneThrough after another hop, and as the only hop (C4-01)', function (): void {
+    expect(array_column(rpRows(
+        rpPosts()->columns([TextColumn::make('id'), TextColumn::make('author.ribbon.colour')->sortable()]),
+        ['sort' => 'author.ribbon.colour'],
+    ), 'id'))->toBe([2, 1])
+        ->and(array_column(rpRows(
+            rpPosts()->columns([TextColumn::make('id'), TextColumn::make('author.ribbon.colour')->sortable()]),
+            ['sort' => '-author.ribbon.colour'],
+        ), 'id'))->toBe([1, 2])
+        ->and(array_column(rpRows(
+            Table::make('authors')->query(RpAuthor::query())->columns([TextColumn::make('id'), TextColumn::make('ribbon.colour')->sortable()]),
+            ['sort' => 'ribbon.colour'],
+        ), 'id'))->toBe([2, 1]);
 });
 
 it('refuses to sort through a to-many hop, and says why', function (): void {

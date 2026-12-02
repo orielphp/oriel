@@ -86,7 +86,7 @@ final readonly class RelationPath
             $relation = Relation::noConstraints(fn (): mixed => $current->{$segment}());
 
             if ($forOrder) {
-                self::assertOrderable($relation, $key, $segment, $current, $parts === []);
+                self::assertOrderable($relation, $key, $segment, $current);
             }
 
             $chain[] = $relation;
@@ -143,95 +143,43 @@ final readonly class RelationPath
      * A correlated scalar subquery yielding this path's value per base row, handed straight to
      * `orderBy()`.
      *
-     * v5's shape: the final related table is the subquery's FROM, every intermediate hop is joined
-     * inside it, and only the first hop correlates to the base table. One extra ORDER BY term per
-     * sorted path and no outer join, so the row set cannot change shape.
+     * One scalar subquery per hop, each nested in the one before and correlated to it, so the
+     * outer row set cannot change shape. Each hop is the relation's own existence query merged
+     * with its method's wheres, as `has()` builds one (and v5's aggregate sub-select), so every
+     * hop keeps a morph type, its own constraints, a through table's join and a self relation's
+     * alias. The chain is walked again from the query's model, because an existence query aliases
+     * a self relation by renaming the related model's table, which the next hop then correlates to.
      *
      * Passed as a builder rather than a string, which is what makes it safe on a surface taking a
      * request parameter: `orderBy()` routes a builder through `createSub()`, lifting its bindings
      * into the query's `order` bucket, so a morph constraint's class string travels as a binding.
      *
-     * @param  Builder<covariant Model>  $query  the table's own query, for its base table
+     * @param  Builder<covariant Model>  $query  the table's own query, the first hop's parent
      */
     public function orderSubquery(Builder $query): QueryBuilder
     {
-        $last = $this->chain[count($this->chain) - 1];
+        /** @var list<Builder<Model>> $hops */
+        $hops = [];
+        /** @var Builder<Model> $parent */
+        $parent = $query;
+        $model = $query->getModel();
 
-        $subquery = $last->getQuery()->select($this->qualifiedAttribute());
-
-        for ($i = count($this->chain) - 1; $i >= 1; $i--) {
-            $this->join($subquery, $this->chain[$i], $this->chain[$i - 1]->getRelated()->getTable());
+        foreach ($this->segments as $segment) {
+            /** @var Relation<Model, Model, mixed> $relation */
+            $relation = Relation::noConstraints(fn (): mixed => $model->{$segment}());
+            $model = $relation->getRelated();
+            $parent = $hops[] = $relation
+                ->getRelationExistenceQuery($model->newQueryWithoutRelationships(), $parent, [])
+                ->mergeConstraintsFrom($relation->getQuery());
         }
 
-        $this->correlate($subquery, $this->chain[0], $query->getModel());
+        $value = $parent->select($parent->qualifyColumn(str_replace('.', '->', $this->attribute)))->limit(1)->toBase();
 
-        return $subquery->limit(1)->toBase();
-    }
+        foreach (array_reverse(array_slice($hops, 0, -1)) as $hop) {
+            $value = $hop->select(['oriel_path_value' => $value])->limit(1)->toBase();
+        }
 
-    /**
-     * The first hop's constraint back to the base table, which makes the subquery correlated.
-     *
-     * @param  Builder<covariant Model>  $subquery
-     * @param  Relation<covariant Model, covariant Model, *>  $relation
-     */
-    private function correlate(Builder $subquery, Relation $relation, Model $base): void
-    {
-        match (true) {
-            $relation instanceof BelongsTo => $subquery->whereColumn(
-                $relation->getQualifiedOwnerKeyName(),
-                $relation->getQualifiedForeignKeyName(),
-            ),
-            $relation instanceof MorphOne => $subquery->whereColumn(
-                $relation->getQualifiedForeignKeyName(),
-                $base->qualifyColumn($relation->getLocalKeyName()),
-            )->where(
-                $relation->getQualifiedMorphType(),
-                $relation->getMorphClass(),
-            ),
-            $relation instanceof HasOne => $subquery->whereColumn(
-                $relation->getQualifiedForeignKeyName(),
-                $base->qualifyColumn($relation->getLocalKeyName()),
-            ),
-            $relation instanceof HasOneThrough => $subquery->whereColumn(
-                $relation->getQualifiedFirstKeyName(),
-                $relation->getQualifiedLocalKeyName(),
-            ),
-            default => throw new InvalidArgumentException(sprintf('The relation type [%s] cannot correlate an ordering subquery.', $relation::class)),
-        };
-    }
-
-    /**
-     * An intermediate hop, joined to the table the hop before it reached.
-     *
-     * @param  Builder<covariant Model>  $subquery
-     * @param  Relation<covariant Model, covariant Model, *>  $relation
-     */
-    private function join(Builder $subquery, Relation $relation, string $previousTable): void
-    {
-        match (true) {
-            $relation instanceof BelongsTo => $subquery->join(
-                $previousTable,
-                $relation->getQualifiedOwnerKeyName(),
-                '=',
-                $relation->getQualifiedForeignKeyName(),
-            ),
-            $relation instanceof MorphOne => $subquery->join(
-                $previousTable,
-                $relation->getQualifiedForeignKeyName(),
-                '=',
-                $relation->getQualifiedParentKeyName(),
-            )->where(
-                $relation->getQualifiedMorphType(),
-                $relation->getMorphClass(),
-            ),
-            $relation instanceof HasOne => $subquery->join(
-                $previousTable,
-                $relation->getQualifiedForeignKeyName(),
-                '=',
-                $relation->getQualifiedParentKeyName(),
-            ),
-            default => throw new InvalidArgumentException(sprintf('The relation type [%s] cannot join an ordering subquery.', $relation::class)),
-        };
+        return $value;
     }
 
     /**
@@ -240,28 +188,18 @@ final readonly class RelationPath
      * `MorphTo` is refused ahead of `BelongsTo`, which it extends: its target table is a per-row
      * value.
      *
-     * `HasOneThrough` is accepted only as the last hop: joining one mid-chain needs its
-     * `throughParent`, which Laravel exposes through no accessor. `BelongsToThrough` comes from
-     * `staudenmeir/belongs-to-through`, which is no dependency of this package, so it is not
-     * accepted.
+     * `BelongsToThrough` comes from `staudenmeir/belongs-to-through`, which is no dependency of
+     * this package, so it is not accepted.
      *
      * @param  Relation<covariant Model, covariant Model, *>  $relation
      */
-    private static function assertOrderable(Relation $relation, string $key, string $segment, Model $owner, bool $isLast): void
+    private static function assertOrderable(Relation $relation, string $key, string $segment, Model $owner): void
     {
         if ($relation instanceof MorphTo) {
             throw new InvalidArgumentException(sprintf('The column [%s] orders through [%s], a polymorphic MorphTo on %s whose related table differs per row, so there is no single table an order could read. Sort by a column on this table instead.', $key, $segment, $owner::class));
         }
 
-        if ($relation instanceof HasOneThrough) {
-            if (! $isLast) {
-                throw new InvalidArgumentException(sprintf('The column [%s] orders THROUGH [%s], a HasOneThrough, and only the last segment of a path may be one. Name a shorter path, or expose the value as a column on this table.', $key, $segment));
-            }
-
-            return;
-        }
-
-        if ($relation instanceof BelongsTo || $relation instanceof HasOne || $relation instanceof MorphOne) {
+        if ($relation instanceof BelongsTo || $relation instanceof HasOne || $relation instanceof HasOneThrough || $relation instanceof MorphOne) {
             return;
         }
 
