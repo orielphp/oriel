@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Notification as NotificationSender;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Concerns\Configurable;
+use Oriel\Oriel\Support\FlashChannel;
 
 /**
  * A transient status notification raised while handling a request and shown as a toast. It is not
@@ -248,13 +249,7 @@ final class Notification
      */
     public function send(): static
     {
-        $session = session();
-
-        /** @var list<array<string, mixed>> $pending */
-        $pending = $session->get(self::FLASH_KEY, []);
-        $pending[] = $this->toArray();
-
-        $session->flash(self::FLASH_KEY, $pending);
+        FlashChannel::append(self::FLASH_KEY, $this->toArray());
 
         return $this;
     }
@@ -403,10 +398,7 @@ final class Notification
      */
     public static function flashed(): array
     {
-        /** @var list<array<string, mixed>> $flashed */
-        $flashed = session()->get(self::FLASH_KEY, []);
-
-        return $flashed;
+        return FlashChannel::read(self::FLASH_KEY);
     }
 
     /**

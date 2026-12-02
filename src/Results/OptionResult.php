@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Results;
 
 use InvalidArgumentException;
+use Oriel\Oriel\Support\FlashChannel;
 
 /**
  * What `CreatedOption` and `UpdatedOption` share: a `{value, label}` pair, the correlation token
@@ -53,13 +54,7 @@ abstract class OptionResult
      */
     public function send(): void
     {
-        $session = session();
-
-        /** @var list<array<string, mixed>> $pending */
-        $pending = $session->get(static::flashKey(), []);
-        $pending[] = $this->toArray();
-
-        $session->flash(static::flashKey(), $pending);
+        FlashChannel::append(static::flashKey(), $this->toArray());
     }
 
     /**
@@ -70,10 +65,7 @@ abstract class OptionResult
      */
     public static function flashed(): array
     {
-        /** @var list<array<string, mixed>> $flashed */
-        $flashed = session()->get(static::flashKey(), []);
-
-        return $flashed;
+        return FlashChannel::read(static::flashKey());
     }
 
     /**

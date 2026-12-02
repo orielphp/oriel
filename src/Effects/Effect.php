@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Effects;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Support\FlashChannel;
 
 /**
  * A one-shot client transition raised while handling a request. Like a Notification it is not a
@@ -124,13 +125,7 @@ final class Effect
      */
     public function send(): static
     {
-        $session = session();
-
-        /** @var list<array<string, mixed>> $pending */
-        $pending = $session->get(self::FLASH_KEY, []);
-        $pending[] = $this->toArray();
-
-        $session->flash(self::FLASH_KEY, $pending);
+        FlashChannel::append(self::FLASH_KEY, $this->toArray());
 
         return $this;
     }
@@ -143,10 +138,7 @@ final class Effect
      */
     public static function flashed(): array
     {
-        /** @var list<array<string, mixed>> $flashed */
-        $flashed = session()->get(self::FLASH_KEY, []);
-
-        return $flashed;
+        return FlashChannel::read(self::FLASH_KEY);
     }
 
     /**

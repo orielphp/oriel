@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Imports\Http;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Oriel\Oriel\Imports\Models\Import;
+use Oriel\Oriel\Support\OwnedDownload;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -18,23 +17,7 @@ final class DownloadImportFailureCsv
 {
     public function __invoke(Request $request, string $import): Response
     {
-        $guard = $request->hasValidSignature(absolute: false) ? $request->query('authGuard') : null;
-        $auth = auth(is_string($guard) ? $guard : null);
-
-        abort_unless($auth->check(), 401);
-
-        $user = $auth->user();
-        $model = Import::query()->findOrFail($import);
-
-        $policy = Gate::getPolicyFor($model);
-
-        if (is_object($policy) && method_exists($policy, 'view')) {
-            Gate::forUser($user)->authorize('view', $model);
-        } else {
-            // is() compares the owner's model and table as well as its key, so another guard's user
-            // holding the same id is not the owner.
-            abort_unless($user instanceof Model && $model->user()->is($user), 403);
-        }
+        $model = OwnedDownload::authorize($request, Import::class, $import);
 
         return $model->importer::getFailedRowsDownloader()($model);
     }
