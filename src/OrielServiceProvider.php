@@ -123,17 +123,17 @@ class OrielServiceProvider extends PackageServiceProvider
         }
 
         Inertia::share('oriel', Inertia::always(fn (): array => [
-            // Taken, not read: a toast sent while this answer was built is drawn now, and left in the
-            // flash it would be drawn again on the next request.
+            // Taken, not read: a toast, effect or option sent while this answer was built is drawn
+            // now, and left in the flash it would be drawn again on the next request.
             'notifications' => session()->pull(Notification::FLASH_KEY, []),
-            'effects' => Effect::flashed(),
+            'effects' => Effect::pull(),
             // Only after a halt: the form modal that submitted stays open.
             ...(ActionLifecycle::halted() ? ['halted' => true] : []),
             // A created option concerns one field and an effect concerns the page, so it rides its
             // own key. The edited counterpart rides a separate key rather than a mode on this one,
             // because appending a pair and replacing one are different instructions.
-            'createdOptions' => CreatedOption::flashed(),
-            'updatedOptions' => UpdatedOption::flashed(),
+            'createdOptions' => CreatedOption::pull(),
+            'updatedOptions' => UpdatedOption::pull(),
             'modals' => [
                 'close' => trans('oriel::modals.close'),
                 'loading' => trans('oriel::modals.loading'),

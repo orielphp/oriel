@@ -77,6 +77,21 @@ abstract class OptionResult
     }
 
     /**
+     * The pairs the answer draws, taken out of the session, as Effect::pull() takes the effects.
+     *
+     * @internal
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function pull(): array
+    {
+        /** @var list<array<string, mixed>> $pulled */
+        $pulled = session()->pull(static::flashKey(), []);
+
+        return $pulled;
+    }
+
+    /**
      * The wire payload: the three keys the display contract needs. A fourth can be added when the
      * renderer can draw one.
      *

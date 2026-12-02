@@ -150,6 +150,22 @@ final class Effect
     }
 
     /**
+     * The effects the answer draws, taken out of the session: one sent while the answer was built
+     * is drawn there, and left in the flash it would be drawn again on the next request.
+     *
+     * @internal
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function pull(): array
+    {
+        /** @var list<array<string, mixed>> $pulled */
+        $pulled = session()->pull(self::FLASH_KEY, []);
+
+        return $pulled;
+    }
+
+    /**
      * Refused where it is written rather than on the client, where the stack trace is gone.
      * Stricter than Livewire on purpose.
      */
