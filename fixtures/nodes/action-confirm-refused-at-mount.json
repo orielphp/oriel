@@ -1,0 +1,11 @@
+{
+    "type": "action",
+    "key": "purge-plan",
+    "props": {
+        "label": "Purge plan",
+        "action": "/plans/purge",
+        "reactive": "/plans/_oriel/reactive",
+        "opensAfterMount": true,
+        "confirm": true
+    }
+}

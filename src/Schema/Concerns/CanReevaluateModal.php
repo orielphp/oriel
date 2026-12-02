@@ -57,7 +57,7 @@ trait CanReevaluateModal
             throw new InvalidArgumentException('A reactive modal needs the URL its state posts to for re-evaluation.');
         }
 
-        if (! $this->hasForm && $this->mountUsing === null && ! $this->rowModalReadsRecord()) {
+        if (! $this->hasForm && $this->mountUsing === null && ! $this->rowModalReadsRecord() && ! $this->mountsForRefusal()) {
             throw new InvalidArgumentException('reactive() wires a modal form or a mount pass, and this action declares neither schema() nor mountUsing(), nor draws its row in a modal with no form.');
         }
 
@@ -252,7 +252,26 @@ trait CanReevaluateModal
      */
     protected function withholdsChildren(): bool
     {
-        return $this->namesItsRow();
+        return $this->namesItsRow() || $this->refusedAtMount();
+    }
+
+    /**
+     * Whether its modal may be refused under authorizationNotification(), for this reader or for
+     * one row: it is then wired for a mount pass, so a refused reader's click asks and gets v5's
+     * toast (`InteractsWithActions.php:179-185`) where an allowed reader's opens at once.
+     */
+    public function mountsForRefusal(): bool
+    {
+        return $this->hasAuthorizationNotification() && $this->asksAuthorization() && $this->opensModal();
+    }
+
+    /**
+     * Refused at mount for this reader with no row to ask: drawn with nothing of its modal, which
+     * is data the reader may not see, and opening only on its mount pass, which refuses it.
+     */
+    public function refusedAtMount(): bool
+    {
+        return $this->mountsForRefusal() && ! $this->authorizationLeftForRow() && $this->refusedUnderNotification() !== null;
     }
 
     /**
@@ -316,6 +335,7 @@ trait CanReevaluateModal
                 $this->writesState() => 'writes form state on its click\'s reactive pass',
                 $this->namesItsRow() => 'fetches its row\'s record on its own round trip',
                 ! $this->hasForm && $this->mountUsing !== null => 'runs mountUsing() on a mount pass',
+                $this->mountsForRefusal() && ! $this->needsReactiveEvaluation() => 'opens on a mount pass that refuses it under authorizationNotification()',
                 default => 'opens a modal whose schema reads state (a live() field, a hook, or a closure asking for $get or $set)',
             },
             Str::slug($this->reactiveScopeLabel()),

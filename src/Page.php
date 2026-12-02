@@ -1665,7 +1665,7 @@ abstract class Page implements HasMiddleware
         $found = [];
 
         foreach ($components as $component) {
-            if ($component instanceof Action && $component->needsReactiveEvaluation()) {
+            if ($component instanceof Action && ($component->needsReactiveEvaluation() || $component->mountsForRefusal())) {
                 $found[] = [$component, $ancestors];
             }
 
@@ -1754,7 +1754,8 @@ abstract class Page implements HasMiddleware
 
         $row = null;
 
-        if ($action->namesItsRow()) {
+        // A row action refused per row is asked of the row its mount pass names.
+        if ($action->namesItsRow() || ($action->authorizationLeftForRow() && $action->mountsForRefusal())) {
             $row = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null) ?? $this->arrayRow($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
 
             if ($row === null || ($chain === null && ! $this->outerRowAnswers($ancestors, $payload[self::REACTIVE_OUTER_RECORD_KEY] ?? null))) {

@@ -1735,6 +1735,10 @@ class Action extends Component
      */
     private function withheldProps(): array
     {
+        if ($this->refusedAtMount()) {
+            return ['opensAfterMount' => true];
+        }
+
         return [
             'record' => PlaceholderScope::KEY_PLACEHOLDER,
             ...($this->hasMountUsing() || ! $this->hasForm ? ['opensAfterMount' => true] : []),
@@ -2316,10 +2320,12 @@ class Action extends Component
 
         $props = [...$props, ...$this->argumentProps($props)];
 
-        $chrome = $this->resolvedModalChrome();
+        // A reader refused at mount gets none of the modal, its fill above all.
+        $refused = $this->refusedAtMount();
+        $chrome = $refused ? [] : $this->resolvedModalChrome();
 
         // v5's confirmation: headed by the label, the stock question, Confirm and the triangle.
-        if ($this->requiresConfirmation) {
+        if ($this->requiresConfirmation && ! $refused) {
             $chrome['heading'] ??= is_string($props['label'] ?? null) ? $props['label'] : $this->chrome('actions.confirm_heading');
             $chrome['description'] ??= $this->chrome('actions.confirm_description');
             $chrome['submitLabel'] ??= $this->chrome('actions.confirm_submit');
@@ -2327,7 +2333,7 @@ class Action extends Component
             $chrome['icon'] ??= 'triangle-alert';
         }
 
-        $chrome = [...$chrome, ...$this->prefillChrome()];
+        $chrome = $refused ? [] : [...$chrome, ...$this->prefillChrome()];
 
         // A second submit keeps its parent's modal open with `keepsModalOpen`; it has none of its
         // own.
@@ -2410,7 +2416,7 @@ class Action extends Component
 
         $this->assertResolvedPlaceholders($props, $chrome);
 
-        if ($chrome !== []) {
+        if ($chrome !== [] && ! $refused) {
             $props['modal'] = (object) $chrome;
         }
 

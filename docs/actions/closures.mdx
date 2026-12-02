@@ -77,7 +77,7 @@ Action::make('Close books')
     })
 ```
 
-`authorizationTooltip()` draws a refused action disabled, with the refusal's message (or `authorizationMessage()`) as its tooltip. `authorizationNotification()` draws it enabled and answers its call with the message as a danger toast, running nothing.
+`authorizationTooltip()` draws a refused action disabled, with the refusal's message (or `authorizationMessage()`) as its tooltip. `authorizationNotification()` draws it enabled and answers its call with the message as a danger toast, running nothing. An action with a modal is drawn with none of it for that reader, its fields and `fillForm()` values included: the click asks the page, which answers the toast and opens nothing. Such an action is wired for that request on every page, so it needs a `key()` or a literal label.
 
 On a resource's pages the prebuilt actions ask the resource's abilities without an `authorize()` of their own, as Filament's resource pages do through `getDefaultActionAuthorizationResponse()`: `update` for `EditAction`, `view`, `delete`, `replicate`, `forceDelete` and `restore` for their actions, and `deleteAny`, `forceDeleteAny` and `restoreAny` for the bulk forms. On a relation manager's page a child asks the owner's `update` and the manager's check. A page of your own may override `getDefaultActionAuthorizationResponse()`: as in Filament, every action on it with no `authorize()` of its own asks it, a custom action, a cell action, a page form's component action, a repeater's or builder's item action and an action of a table inside a row's modal included, and a refusal hides, disables or notifies as an `authorize()` refusal does. Return `null` for an action the page leaves alone.
 

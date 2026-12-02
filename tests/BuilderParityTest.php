@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -748,6 +749,25 @@ function fixtureBuilders(): array
             ->mountUsing(function (?MountedAction $parentAction): void {
                 $parentAction?->getValidatedData();
             })
+            ->reactive('/plans/_oriel/reactive'),
+        // Refused under authorizationNotification() for this reader: nothing of the modal, its fill
+        // included, and a click that asks the mount pass, which answers v5's toast.
+        'nodes/action-modal-refused-at-mount.json' => fn (): Component => Action::make('Rename plan')
+            ->key('rename-plan')
+            ->action('/plans/rename')
+            ->authorize(fn (): Response => Response::deny('Admins only'))
+            ->authorizationNotification()
+            ->modalHeading('Rename the secret plan')
+            ->fillForm(['name' => 'Secret plan'])
+            ->schema([TextInput::make('name')])
+            ->reactive('/plans/_oriel/reactive'),
+        'nodes/action-confirm-refused-at-mount.json' => fn (): Component => Action::make('Purge plan')
+            ->key('purge-plan')
+            ->action('/plans/purge')
+            ->requiresConfirmation()
+            ->modalDescription('Purges the secret plan.')
+            ->authorize(fn (): Response => Response::deny('Admins only'))
+            ->authorizationNotification()
             ->reactive('/plans/_oriel/reactive'),
         'nodes/action-modal-content-opens-after-mount.json' => fn (): Component => Action::make('Preview plan')
             ->key('preview-plan')

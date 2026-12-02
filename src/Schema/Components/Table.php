@@ -1654,6 +1654,11 @@ final class Table extends Component implements DefersLoading
 
             $chrome = $action->resolvesChromePerRow() ? $action->chromeForRecord($record) : [];
 
+            // Refused for this row at mount: the click asks the row's mount pass, which answers v5's toast.
+            if ($action->authorizationLeftForRow() && $action->mountsForRefusal() && $action->refusedUnderNotificationForRecord($record) !== null) {
+                $chrome = [...$chrome, 'record' => PlaceholderScope::KEY_PLACEHOLDER, 'opensAfterMount' => true];
+            }
+
             if ($chrome !== []) {
                 $state['_actionProps'][(string) $key] = $chrome;
             }

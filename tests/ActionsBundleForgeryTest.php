@@ -59,6 +59,8 @@ class AbfPage extends Page
                     return ['note' => 'filled'];
                 })
                 ->schema([TextInput::make('note')->live(), TextInput::make('echo')->visible(fn (Get $get): bool => filled($get('note'))), Select::make('told_pick')->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'SECRET'])]),
+            Action::make('Purge')->key('purge')->requiresConfirmation()->modalDescription('Purges S-PURGE')->action('/abf/purge')
+                ->authorize(static fn (): AuthResponse => AbfGate::$admin ? AuthResponse::allow() : AuthResponse::deny('Admins only'))->authorizationNotification(),
             Action::make('Shut')->key('shut')->disabled()->requiresConfirmation()->action('/abf/shut')->extraModalFooterActions([
                 Action::make('Inner')->key('inner')->action('/abf/inner')->mountUsing(static function (): void {
                     AbfGate::$log[] = 'inner-mounted';
@@ -90,6 +92,8 @@ class AbfPage extends Page
                         return ['note' => $record->getAttribute('number')];
                     })
                     ->schema([TextInput::make('note'), Select::make('audit_pick')->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'SECRET'])]),
+                Action::make('Refund')->key('refund')->requiresConfirmation()->action('/abf/{key}/refund')
+                    ->authorize(static fn (AbfOrder $record): AuthResponse => $record->shipped ? AuthResponse::deny('Shipped') : AuthResponse::allow())->authorizationNotification(),
                 ViewAction::make()->hidden(fn (AbfOrder $record): bool => $record->shipped)->schema([
                     TextEntry::make('number'),
                     TextEntry::make('secret')->hidden(fn (AbfOrder $record): bool => $record->shipped === false),
@@ -205,4 +209,68 @@ it('refuses the mount pass of a nested action whose opener is disabled, running 
     // The positive control: the same nested action under an enabled opener mounts.
     expect(abfScope($this, $mount('inner-open')))->not->toBeNull()
         ->and(AbfGate::$log)->toBe(['inner-open-mounted']);
+});
+
+/** @return array<string, mixed> */
+function abfNode(mixed $test, string $key): array
+{
+    $find = static function (mixed $node) use (&$find, $key): ?array {
+        if (! is_array($node)) {
+            return null;
+        }
+
+        if (($node['type'] ?? null) === 'action' && ($node['key'] ?? null) === $key) {
+            return $node;
+        }
+
+        foreach ($node as $child) {
+            if (($found = $find($child)) !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    };
+
+    return $find($test->get('/abf', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope')) ?? [];
+}
+
+// v5 draws nothing of a modal it refuses at mount (InteractsWithActions.php:179-185): the click asks, and the answer is the toast.
+it('draws a header action refused under authorizationNotification() with no modal and no fill, opening only on its mount pass', function (): void {
+    foreach (['told', 'purge'] as $key) {
+        $node = abfNode($this, $key);
+
+        expect($node)->not->toHaveKeys(['children', 'slots'])
+            ->and($node['props'])->not->toHaveKey('modal')
+            ->and($node['props']['opensAfterMount'] ?? null)->toBeTrue()
+            ->and($node['props']['reactive'] ?? null)->toBeString()
+            ->and((string) json_encode($node))->not->toContain('filled')->not->toContain('S-PURGE')
+            ->and(array_column(abfScope($this, ['action' => $key, Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true], 'oriel.notifications'), 'title'))->toBe(['Admins only']);
+    }
+
+    expect(abfNode($this, 'purge')['props']['confirm'])->toBeTrue()
+        ->and(AbfGate::$log)->toBe([]);
+
+    // The positive control: the reader the actions allow gets both modals, filled.
+    AbfGate::$admin = true;
+
+    expect(abfNode($this, 'told')['props']['modal']['prefill'])->toBe(['note' => 'filled'])
+        ->and(abfNode($this, 'told')['children'])->not->toBeEmpty()
+        ->and(abfNode($this, 'told')['props'])->not->toHaveKey('opensAfterMount')
+        ->and(abfNode($this, 'purge')['props']['modal']['description'])->toBe('Purges S-PURGE')
+        ->and(abfNode($this, 'purge')['props'])->not->toHaveKey('opensAfterMount');
+});
+
+it('marks a row action refused for its row under authorizationNotification() to open only on its mount pass, on that row alone', function (): void {
+    $rows = collect($this->get('/abf', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope.schema.children.1.props.rows'))->keyBy('_key');
+
+    $mount = static fn (string $key, string $row): array => [Page::REACTIVE_ACTION_KEY => $key, Page::REACTIVE_RECORD_KEY => $row, Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true];
+
+    foreach (['audit', 'refund'] as $key) {
+        expect($rows['2']['_actionProps'][$key] ?? [])->toBe(['record' => '{key}', 'opensAfterMount' => true])
+            ->and(abfScope($this, $mount($key, '2')))->toBeNull()
+            ->and(array_column(abfScope($this, $mount($key, '2'), 'oriel.notifications'), 'title'))->toBe(['Shipped'])
+            // The positive control: the row the action allows opens as before.
+            ->and($rows['1']['_actionProps'] ?? [])->not->toHaveKey($key);
+    }
 });

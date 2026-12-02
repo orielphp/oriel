@@ -1,0 +1,10 @@
+{
+    "type": "action",
+    "key": "rename-plan",
+    "props": {
+        "label": "Rename plan",
+        "action": "/plans/rename",
+        "reactive": "/plans/_oriel/reactive",
+        "opensAfterMount": true
+    }
+}
