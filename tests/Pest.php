@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Query\Grammars\Grammar;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\ValidationResult;
@@ -390,4 +392,20 @@ function fieldPasses(Field $field, array $data): bool
 function formPasses(Form $form, array $data): bool
 {
     return Illuminate\Support\Facades\Validator::make($data, $form->getValidationRules(Request::create('/', 'POST', $data)))->passes();
+}
+
+/**
+ * The five drivers Oriel asserts SQL for, each as a real grammar with no connection behind it.
+ *
+ * @return array<string, Grammar>
+ */
+function sqlGrammars(): array
+{
+    $grammars = [];
+
+    foreach (['sqlite', 'mysql', 'mariadb', 'pgsql', 'sqlsrv'] as $driver) {
+        $grammars[$driver] = DB::build(['driver' => $driver, 'database' => 'compilation'])->getQueryGrammar();
+    }
+
+    return $grammars;
 }

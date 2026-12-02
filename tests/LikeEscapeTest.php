@@ -67,22 +67,6 @@ afterEach(function () {
     Schema::dropIfExists('le_widgets');
 });
 
-/**
- * The five drivers Oriel asserts SQL for, each as a real grammar with no connection behind it.
- *
- * @return array<string, Grammar>
- */
-function likeGrammars(): array
-{
-    $grammars = [];
-
-    foreach (['sqlite', 'mysql', 'mariadb', 'pgsql', 'sqlsrv'] as $driver) {
-        $grammars[$driver] = DB::build(['driver' => $driver, 'database' => 'compilation'])->getQueryGrammar();
-    }
-
-    return $grammars;
-}
-
 /** @return list<string> */
 function leNames(string $term, string $column = 'name'): array
 {
@@ -153,7 +137,7 @@ it('refuses a column carrying a placeholder, which would shift every later bindi
 });
 
 it('emits one template on every driver, byte-identical to the fluent form but for the clause', function () {
-    foreach (likeGrammars() as $driver => $grammar) {
+    foreach (sqlGrammars() as $driver => $grammar) {
         $connection = DB::build(['driver' => $driver, 'database' => 'compilation']);
 
         foreach (['le_widgets.name', 'meta->tag'] as $column) {
@@ -177,7 +161,7 @@ it('keeps each driver its own JSON arrow compilation, which a naive raw clause w
     // it per driver.
     $arrows = [];
 
-    foreach (likeGrammars() as $driver => $grammar) {
+    foreach (sqlGrammars() as $driver => $grammar) {
         $arrows[$driver] = $grammar->wrap('meta->tag');
     }
 
@@ -215,7 +199,7 @@ it('emits a single-byte escape literal, which is the whole reason the character 
     // one-byte backslash inside a string literal, so a backslash escape cannot be
     // one portable literal. quoteString() does not escape, so what it emits is
     // what the engine parses.
-    foreach (likeGrammars() as $driver => $grammar) {
+    foreach (sqlGrammars() as $driver => $grammar) {
         expect($grammar->quoteString(LikeTerm::ESCAPE))->toBe("'!'", "{$driver} quoted the escape character unexpectedly");
     }
 });

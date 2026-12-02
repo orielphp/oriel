@@ -234,18 +234,6 @@ it('rejects an empty pair list and a direction passed beside one', function () {
 // bounded object rather than as SQL. An expression order composes through the same seam, so
 // every pin above is also a pin on this.
 
-/** @return array<string, Grammar> Every driver grammar Laravel ships, reached without connecting to anything. */
-function orderGrammars(): array
-{
-    $grammars = [];
-
-    foreach (['sqlite', 'mysql', 'mariadb', 'pgsql', 'sqlsrv'] as $driver) {
-        $grammars[$driver] = DB::build(['driver' => $driver, 'database' => 'compilation'])->getQueryGrammar();
-    }
-
-    return $grammars;
-}
-
 /** The ORDER BY the table actually emitted, read off the query log rather than reconstructed. */
 function emittedOrderBy(Table $table, Request $request = new Request): string
 {
@@ -341,7 +329,7 @@ it('compiles the null order to ONE portable form on every driver Laravel ships',
         'sqlsrv' => 'case when [read_at] is null then 0 else 1 end',
     ];
 
-    foreach (orderGrammars() as $driver => $grammar) {
+    foreach (sqlGrammars() as $driver => $grammar) {
         $clauses = SortExpression::column('read_at')->nullsFirst()->compile($grammar, ['read_at']);
 
         expect($clauses)->toHaveCount(2)
@@ -356,7 +344,7 @@ it('compiles the null order to ONE portable form on every driver Laravel ships',
 });
 
 it('swaps only the two literals to move the nulls, on every driver', function () {
-    foreach (orderGrammars() as $driver => $grammar) {
+    foreach (sqlGrammars() as $driver => $grammar) {
         $first = SortExpression::column('read_at')->nullsFirst()->compile($grammar, ['read_at'])[0]['column'];
         $last = SortExpression::column('read_at')->nullsLast()->compile($grammar, ['read_at'])[0]['column'];
 
@@ -383,7 +371,7 @@ it('compiles a fallback chain to COALESCE on every driver, never IFNULL or ISNUL
         'sqlsrv' => 'coalesce([read_at], [created_at])',
     ];
 
-    foreach (orderGrammars() as $driver => $grammar) {
+    foreach (sqlGrammars() as $driver => $grammar) {
         $clauses = SortExpression::coalesce('read_at', 'created_at')->descending()->compile($grammar, ['read_at', 'created_at']);
 
         expect($clauses)->toHaveCount(1)
@@ -398,7 +386,7 @@ it('tests the null-ness of the whole chain, not of its head', function () {
     // when every member is. Testing the head instead would order rows by
     // whether their FIRST column was null, which is a different question and a
     // silently wrong answer.
-    $grammar = orderGrammars()['sqlite'];
+    $grammar = sqlGrammars()['sqlite'];
 
     $clauses = SortExpression::coalesce('read_at', 'created_at')->nullsLast()->compile($grammar, ['read_at', 'created_at']);
 
@@ -413,7 +401,7 @@ it('composes no SQL at all for a plain column reference', function () {
     // common order reaches the grammar as a bare name and never enters a
     // composed string, so the composition surface is exactly as small as the
     // vocabulary's two composing members.
-    $grammar = orderGrammars()['sqlite'];
+    $grammar = sqlGrammars()['sqlite'];
 
     foreach ([SortExpression::column('name'), SortExpression::column('name')->descending()] as $expression) {
         $clauses = $expression->compile($grammar, ['name']);
@@ -460,7 +448,7 @@ it('emits the expression order and nothing the base query carried', function () 
 it('compiles a dot-path column inside an expression to the arrow form', function () {
     // A JSON path is a legitimate sort target, so the table qualifies the path before the
     // expression composes, and the grammar's own wrapJsonSelector does the escaping.
-    $grammar = orderGrammars()['sqlite'];
+    $grammar = sqlGrammars()['sqlite'];
 
     $clauses = SortExpression::column('data.title')->nullsLast()->compile($grammar, ['data->title']);
 
@@ -723,7 +711,7 @@ it('refuses a direction on a nullness order, which has no values to run either w
 });
 
 it('compiles a nullness order to exactly one clause on every driver', function () {
-    foreach (orderGrammars() as $driver => $grammar) {
+    foreach (sqlGrammars() as $driver => $grammar) {
         $clauses = SortExpression::nullness('read_at')->compile($grammar, ['read_at']);
 
         expect($clauses)->toHaveCount(1)
