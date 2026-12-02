@@ -92,15 +92,14 @@ final class Currency extends Field
     #[\Override]
     protected function derivedFormatRules(): array
     {
-        $bag = $this->evaluationBag();
         $rules = ['numeric'];
-        $places = $this->evaluate($this->propValue('decimalPlaces'), $bag);
+        $places = $this->evaluate($this->propValue('decimalPlaces'));
 
         if (is_int($places)) {
             $rules[] = 'decimal:0,'.$places;
         }
 
-        if ($this->evaluate($this->propValue('allowNegative'), $bag) !== true) {
+        if ($this->evaluate($this->propValue('allowNegative')) !== true) {
             $rules[] = 'min:0';
         }
 

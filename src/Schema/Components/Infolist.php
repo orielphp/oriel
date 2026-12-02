@@ -103,7 +103,7 @@ final class Infolist extends Component
         if ($using !== null && [$record] !== $this->schemaAskedWith && ! ($record === null && self::asksForRecord($using))) {
             $this->schemaAskedWith = [$record];
             $this->schemaUsing = null;
-            $components = $this->evaluate($using, [...$this->evaluationBag(), 'record' => $record, 'schema' => $this, 'infolist' => $this]);
+            $components = $this->evaluate($using, ['record' => $record, 'schema' => $this, 'infolist' => $this]);
             $this->schemaUsing = $using;
 
             if ($components !== $this) {

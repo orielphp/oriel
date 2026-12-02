@@ -559,10 +559,8 @@ abstract class Component
             return true;
         }
 
-        $bag = [...$this->evaluationBag(), 'record' => $record];
-
         foreach ([[$this->visibleCondition, true], [$this->hiddenCondition, false]] as [$condition, $wanted]) {
-            if ($condition instanceof Closure && self::asksForRecord($condition) && (bool) $this->evaluate($condition, $bag) !== $wanted) {
+            if ($condition instanceof Closure && self::asksForRecord($condition) && (bool) $this->evaluate($condition, ['record' => $record]) !== $wanted) {
                 return false;
             }
         }
@@ -1359,9 +1357,7 @@ abstract class Component
      */
     protected function resolveProps(): array
     {
-        $bag = $this->evaluationBag();
-
-        $props = array_map(fn (mixed $value): mixed => $this->evaluate($value, $bag), $this->resolvableProps());
+        $props = array_map(fn (mixed $value): mixed => $this->evaluate($value), $this->resolvableProps());
 
         // A closure resolving to null asks for the default too: null never rides the wire.
         foreach ($this->propDefaults as $name => $default) {

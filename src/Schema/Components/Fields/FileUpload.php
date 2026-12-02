@@ -472,12 +472,11 @@ final class FileUpload extends Field
             throw ValidationException::withMessages([$key => [__('validation.required', ['attribute' => $key])]]);
         }
 
-        $bag = $this->evaluationBag();
         $rules = ['file'];
-        $types = $this->evaluate($this->propValue('acceptedFileTypes'), $bag);
+        $types = $this->evaluate($this->propValue('acceptedFileTypes'));
         $types = is_array($types) ? array_values(array_filter($types, is_string(...))) : [];
 
-        if ($types === [] && $this->evaluate($this->propValue('image'), $bag) === true) {
+        if ($types === [] && $this->evaluate($this->propValue('image')) === true) {
             $types = ['image/*'];
         }
 
@@ -486,14 +485,14 @@ final class FileUpload extends Field
         }
 
         foreach (['maxSize' => 'max', 'minSize' => 'min'] as $prop => $rule) {
-            $kilobytes = $this->evaluate($this->propValue($prop), $bag);
+            $kilobytes = $this->evaluate($this->propValue($prop));
 
             if (is_int($kilobytes)) {
                 $rules[] = $rule.':'.$kilobytes;
             }
         }
 
-        $ratios = $this->ratios($this->evaluate($this->propValue('imageAspectRatio'), $bag));
+        $ratios = $this->ratios($this->evaluate($this->propValue('imageAspectRatio')));
 
         if ($ratios !== []) {
             $rules[] = static function (string $attribute, mixed $value, Closure $fail) use ($ratios): void {

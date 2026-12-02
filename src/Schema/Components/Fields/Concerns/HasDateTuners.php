@@ -161,11 +161,10 @@ trait HasDateTuners
      */
     protected function dateBoundRules(string $endOfDay = ''): array
     {
-        $bag = $this->evaluationBag();
         $rules = [];
 
         foreach (['minDate' => 'after_or_equal:%s', 'maxDate' => 'before_or_equal:%s'.$endOfDay] as $prop => $rule) {
-            $date = self::isoDate($this->evaluate($this->propValue($prop), $bag));
+            $date = self::isoDate($this->evaluate($this->propValue($prop)));
 
             if (is_string($date) && $date !== '') {
                 $rules[] = sprintf($rule, $date);

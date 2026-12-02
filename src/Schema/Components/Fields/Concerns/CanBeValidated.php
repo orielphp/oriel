@@ -485,15 +485,14 @@ trait CanBeValidated
      */
     private function resolveDeclaredRules(array $declared): array
     {
-        $bag = $this->evaluationBag();
         $rules = [];
 
         foreach ($declared as [$rule, $condition]) {
-            if ($this->evaluate($condition, $bag) !== true) {
+            if ($this->evaluate($condition) !== true) {
                 continue;
             }
 
-            $resolved = $this->evaluate($rule, $bag);
+            $resolved = $this->evaluate($rule);
 
             if (is_array($resolved)) {
                 foreach ($resolved as $member) {
@@ -554,11 +553,10 @@ trait CanBeValidated
      */
     public function getValidationMessages(): array
     {
-        $bag = $this->evaluationBag();
         $messages = [];
 
         foreach ($this->validationMessages as $rule => $message) {
-            $resolved = $this->evaluate($message, $bag);
+            $resolved = $this->evaluate($message);
 
             if (is_string($resolved) && $resolved !== '') {
                 $messages[$rule] = $resolved;
@@ -570,8 +568,7 @@ trait CanBeValidated
 
     public function getValidationAttribute(): ?string
     {
-        $bag = $this->evaluationBag();
-        $explicit = $this->evaluate($this->validationAttribute, $bag);
+        $explicit = $this->evaluate($this->validationAttribute);
 
         if (is_string($explicit) && $explicit !== '') {
             return $explicit;
@@ -589,11 +586,10 @@ trait CanBeValidated
      */
     private function derivedLengthRules(): array
     {
-        $bag = $this->evaluationBag();
         $rules = [];
 
         foreach (['minLength' => 'min', 'maxLength' => 'max'] as $prop => $rule) {
-            $length = $this->evaluate($this->propValue($prop), $bag);
+            $length = $this->evaluate($this->propValue($prop));
 
             if (is_int($length)) {
                 $rules[] = $rule.':'.$length;

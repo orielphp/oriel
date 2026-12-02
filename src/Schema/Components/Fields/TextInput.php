@@ -217,19 +217,18 @@ final class TextInput extends TextField
     #[\Override]
     protected function derivedFormatRules(): array
     {
-        $bag = $this->evaluationBag();
         $rules = [];
 
         // Before the bounds, as v5's numeric() and integer() come before minValue() and maxValue(),
         // so a value that is no number is answered as such rather than as out of range.
         foreach (['numeric' => $this->isNumeric, 'integer' => $this->isInteger] as $rule => $condition) {
-            if ($this->evaluate($condition, $bag) === true) {
+            if ($this->evaluate($condition) === true) {
                 $rules[] = $rule;
             }
         }
 
         foreach (['minValue' => 'min', 'maxValue' => 'max'] as $prop => $rule) {
-            $value = $this->evaluate($this->propValue($prop), $bag);
+            $value = $this->evaluate($this->propValue($prop));
 
             if (is_int($value) || is_float($value) || (is_string($value) && $value !== '')) {
                 $rules[] = $rule.':'.$value;

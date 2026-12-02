@@ -797,7 +797,7 @@ class Action extends Component
             $this->schemaAskedWith = $with;
             // v5 hands its Schema as `$schema`, `$form` and `$infolist` (actions/src/Concerns/HasSchema.php:47-51); Oriel's is the modal's Form.
             $schema = Form::make()->record($this->record);
-            $components = $this->evaluate($this->schemaUsing, [...$this->evaluationBag(), 'schema' => $schema, 'form' => $schema, 'infolist' => $schema]);
+            $components = $this->evaluate($this->schemaUsing, ['schema' => $schema, 'form' => $schema, 'infolist' => $schema]);
             $components = $components instanceof Form ? $components->getComponents() : $components ?? [];
 
             if (! is_array($components) || ! array_all($components, static fn (mixed $component): bool => $component instanceof Component)) {
