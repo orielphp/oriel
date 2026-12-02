@@ -3,9 +3,13 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -19,6 +23,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\TrashedFilter;
 
 class ArsProject extends Model
 {
@@ -33,6 +38,38 @@ class ArsProject extends Model
     {
         return $this->hasMany(ArsTask::class, 'project_id');
     }
+
+    /** @return HasMany<ArsNote, $this> */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(ArsNote::class, 'project_id');
+    }
+
+    /** @return BelongsToMany<ArsTag, $this> */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(ArsTag::class, 'ars_project_tag', 'project_id', 'tag_id');
+    }
+}
+
+class ArsNote extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'ars_notes';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class ArsTag extends Model
+{
+    protected $table = 'ars_tags';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
 }
 
 class ArsTask extends Model
@@ -165,7 +202,67 @@ class ArsTasksManager extends RelationManager
     }
 }
 
+/** A soft deleting has many manager: the link and soft delete families' bulk routes. */
+class ArsNotesManager extends RelationManager
+{
+    protected static string $relationship = 'notes';
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    public function table(Table $table): Table
+    {
+        $owned = static::for($this->getOwnerRecord());
+
+        return $table->columns([TextColumn::make('title')])
+            ->filters([TrashedFilter::make()])
+            ->headerActions([arsGate($owned->associateAction())])
+            ->toolbarActions([arsGate($owned->dissociateBulkAction()), arsGate($owned->restoreBulkAction()), arsGate($owned->forceDeleteBulkAction())]);
+    }
+
+    protected static function recordRouteBindingWithoutScopes(): array
+    {
+        return [SoftDeletingScope::class];
+    }
+}
+
+/** A pivot manager: the attach family. */
+class ArsTagsManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    public function table(Table $table): Table
+    {
+        $owned = static::for($this->getOwnerRecord());
+
+        return $table->columns([TextColumn::make('title')])
+            ->headerActions([arsGate($owned->attachAction())])
+            ->toolbarActions([arsGate($owned->detachBulkAction())]);
+    }
+}
+
 beforeEach(function (): void {
+    Schema::create('ars_notes', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('project_id')->nullable();
+        $table->string('title');
+        $table->softDeletes();
+    });
+    Schema::create('ars_tags', function (Blueprint $table): void {
+        $table->id();
+        $table->string('title');
+    });
+    Schema::create('ars_project_tag', function (Blueprint $table): void {
+        $table->foreignId('project_id');
+        $table->foreignId('tag_id');
+    });
+    ArsNote::insert([['id' => 1, 'project_id' => 1, 'title' => 'Kept', 'deleted_at' => null], ['id' => 2, 'project_id' => 1, 'title' => 'Trashed', 'deleted_at' => now()], ['id' => 3, 'project_id' => null, 'title' => 'Unowned', 'deleted_at' => null]]);
+    ArsTag::insert([['id' => 1, 'title' => 'Attached'], ['id' => 2, 'title' => 'Free']]);
+    DB::table('ars_project_tag')->insert(['project_id' => 1, 'tag_id' => 1]);
+    ArsNotesManager::routes(ArsProjectResource::class, except: ['store', 'update', 'destroy', 'bulkDestroy']);
+    ArsTagsManager::routes(ArsProjectResource::class, except: ['store', 'update', 'destroy', 'bulkDestroy']);
+
     Schema::create('ars_projects', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
@@ -234,3 +331,38 @@ it('writes the relation manager header and bulk writes its actions allow, and a 
 
     expect(ArsTask::query()->pluck('title')->all())->toBe(['Other', 'Made']);
 });
+
+/** The link and soft delete families: attach, bulk detach, associate, bulk dissociate, bulk restore, bulk force delete (D10). */
+dataset('arsLinkWrites', [
+    'attach' => ['post', '/ars-projects/1/tags/attach', ['recordId' => 2]],
+    'bulk detach' => ['post', '/ars-projects/1/tags/bulk-detach', ['mode' => 'explicit', 'records' => ['1']]],
+    'associate' => ['post', '/ars-projects/1/notes/associate', ['recordId' => 3]],
+    'bulk dissociate' => ['post', '/ars-projects/1/notes/bulk-dissociate', ['mode' => 'explicit', 'records' => ['1']]],
+    'bulk restore' => ['put', '/ars-projects/1/notes/bulk-restore?notes[filter][trashed][value]=0', ['mode' => 'explicit', 'records' => ['2']]],
+    'bulk force delete' => ['delete', '/ars-projects/1/notes/bulk-force-delete?notes[filter][trashed][value]=0', ['mode' => 'explicit', 'records' => ['2']]],
+]);
+
+function arsLinkState(): array
+{
+    return [
+        'tags' => DB::table('ars_project_tag')->pluck('tag_id')->all(),
+        'notes' => ArsNote::withTrashed()->orderBy('id')->get()->map(fn (ArsNote $n): array => [$n->id, $n->project_id, $n->deleted_at !== null])->all(),
+    ];
+}
+
+it('answers 403 and changes nothing for a link or soft delete write its action\'s authorize() refuses', function (string $mode, string $method, string $url, array $body): void {
+    $before = arsLinkState();
+    ArsFlag::$mode = $mode;
+
+    $this->json($method, $url, $body)->assertForbidden();
+
+    expect(arsLinkState())->toBe($before);
+})->with(['closure' => 'deny', 'policy' => 'policy'])->with('arsLinkWrites');
+
+it('lets the link and soft delete writes its actions allow change the rows', function (string $method, string $url, array $body): void {
+    $before = arsLinkState();
+
+    $this->json($method, $url, $body)->assertRedirect();
+
+    expect(arsLinkState())->not->toBe($before);
+})->with('arsLinkWrites');
