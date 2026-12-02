@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 
 /**
  * Text and icons on the leading and trailing edges of a value. v5 uses it on `TextInput`,
@@ -41,7 +42,7 @@ trait HasAffixes
         return $this->prefixActions([$action]);
     }
 
-    /** @param  array<Action|Closure>  $actions */
+    /** @param  array<Action|ActionGroup|Closure>  $actions */
     public function prefixActions(array $actions): static
     {
         return $this->appendSlotEntries('prefix-actions', $actions);
@@ -52,7 +53,7 @@ trait HasAffixes
         return $this->suffixActions([$action]);
     }
 
-    /** @param  array<Action|Closure>  $actions */
+    /** @param  array<Action|ActionGroup|Closure>  $actions */
     public function suffixActions(array $actions): static
     {
         return $this->appendSlotEntries('suffix-actions', $actions);

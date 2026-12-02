@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 
 /**
  * Hint text and an optional icon at the trailing edge of the label row. The hint is props (Oriel
@@ -42,7 +43,7 @@ trait HasHint
         return $this->hintActions([$action]);
     }
 
-    /** @param  array<Action|Closure>  $actions */
+    /** @param  array<Action|ActionGroup|Closure>  $actions */
     public function hintActions(array $actions): static
     {
         return $this->appendSlotEntries('after-label', $actions);
