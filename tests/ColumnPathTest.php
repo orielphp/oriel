@@ -102,16 +102,8 @@ afterEach(function () {
     Schema::dropIfExists('path_owners');
 });
 
-/** @return list<array<string, mixed>> The serialized rows of a table. */
-function pathRows(Table $table, Request $request = new Request): array
-{
-    app()->instance('request', $request);
-
-    return $table->toNode()['props']['rows'];
-}
-
 it('reads a dot path out of a cast JSON attribute', function () {
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('envelopes')
             ->query(PathEnvelope::query()->orderBy('id'))
             ->columns([TextColumn::make('data.title')])
@@ -121,7 +113,7 @@ it('reads a dot path out of a cast JSON attribute', function () {
 });
 
 it('walks past the first segment into a nested key', function () {
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('envelopes')
             ->query(PathEnvelope::query()->orderBy('id'))
             ->columns([TextColumn::make('data.meta.status')])
@@ -133,7 +125,7 @@ it('walks past the first segment into a nested key', function () {
 });
 
 it('reads a dot path across a relation, which is display only', function () {
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('envelopes')
             ->query(PathEnvelope::query()->with('owner')->orderBy('id'))
             ->columns([TextColumn::make('owner.name')])
@@ -145,7 +137,7 @@ it('reads a dot path across a relation, which is display only', function () {
 it('leaves a flat key on the exact getAttribute call it always had', function () {
     // The regression that matters: every column that has ever shipped must
     // serialize byte-identically, so a flat key never enters the path road.
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('envelopes')
             ->query(PathEnvelope::query()->orderBy('id'))
             ->columns([TextColumn::make('id')])
@@ -157,7 +149,7 @@ it('leaves a flat key on the exact getAttribute call it always had', function ()
 it('sorts a JSON path by compiling it to the arrow form', function () {
     $request = Request::create('/envelopes', 'GET', ['sort' => 'data.title', 'direction' => 'asc']);
 
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('envelopes')
             ->query(PathEnvelope::query())
             ->columns([TextColumn::make('data.title')->sortable()]),
@@ -172,7 +164,7 @@ it('sorts a JSON path by compiling it to the arrow form', function () {
 it('searches a JSON path by compiling it to the arrow form', function () {
     $request = Request::create('/envelopes', 'GET', ['search' => 'drift']);
 
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('envelopes')
             ->query(PathEnvelope::query())
             ->columns([TextColumn::make('data.title')->searchable()]),
@@ -187,7 +179,7 @@ it('searches a JSON path by compiling it to the arrow form', function () {
 it('sorts a relation path, which used to be refused outright', function () {
     $request = Request::create('/envelopes', 'GET', ['sort' => 'owner.name']);
 
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('envelopes')
             ->query(PathEnvelope::query())
             ->columns([TextColumn::make('id'), TextColumn::make('owner.name')->sortable()]),
@@ -202,7 +194,7 @@ it('sorts a relation path, which used to be refused outright', function () {
 it('searches a relation path, which used to be refused outright', function () {
     $request = Request::create('/envelopes', 'GET', ['search' => 'Ada']);
 
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('envelopes')
             ->query(PathEnvelope::query())
             ->columns([TextColumn::make('id'), TextColumn::make('owner.name')->searchable()]),
@@ -220,7 +212,7 @@ it('still refuses a path whose head is neither a relation nor a JSON cast', func
         ->query(PathEnvelope::query())
         ->columns([TextColumn::make('owner_id.name')->sortable()]);
 
-    expect(fn () => pathRows($table))
+    expect(fn () => tableRows($table))
         ->toThrow(InvalidArgumentException::class, 'neither a relation nor a JSON cast');
 });
 
@@ -235,7 +227,7 @@ it('keeps refusing to summarize any path, through the guard that already existed
     // AggregateExpression::identifier() anticipated "a dotted relation path" by
     // name, and it still owns this: summaries compose SQL rather than binding
     // it, and a JSON aggregate answers differently per driver.
-    expect(fn () => pathRows($table))
+    expect(fn () => tableRows($table))
         ->toThrow(InvalidArgumentException::class, 'must be a plain identifier');
 });
 
@@ -248,7 +240,7 @@ it('keeps refusing to summarize any path, through the guard that already existed
 it('compiles a declared jsonPath for a cast the inference cannot recognise', function () {
     $request = Request::create('/casts', 'GET', ['sort' => 'payload.title']);
 
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('casts')
             ->query(CastEnvelope::query())
             ->columns([TextColumn::make('payload.title')->jsonPath()->sortable()]),
@@ -263,7 +255,7 @@ it('compiles a declared jsonPath for a cast the inference cannot recognise', fun
 it('searches a declared jsonPath the same way it sorts one', function () {
     $request = Request::create('/casts', 'GET', ['search' => 'drift']);
 
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('casts')
             ->query(CastEnvelope::query())
             ->columns([TextColumn::make('payload.title')->jsonPath()->searchable()]),
@@ -280,7 +272,7 @@ it('refuses a path the model does not cast, and names jsonPath as the way to say
         ->query(CastEnvelope::query())
         ->columns([TextColumn::make('payload.title')->sortable()]);
 
-    expect(fn () => pathRows($table))
+    expect(fn () => tableRows($table))
         ->toThrow(InvalidArgumentException::class, 'jsonPath()');
 });
 
@@ -294,7 +286,7 @@ it('does not let jsonPath relax the relation-path refusal', function () {
         ->query(CastEnvelope::query())
         ->columns([TextColumn::make('owner.name')->jsonPath()->sortable()]);
 
-    expect(fn () => pathRows($table))
+    expect(fn () => tableRows($table))
         ->toThrow(InvalidArgumentException::class, 'is a relation');
 });
 
@@ -325,12 +317,12 @@ it('does not let jsonPath relax the summarizer refusal either', function () {
     // Aggregating a JSON-extracted value answers differently per driver
     // (SQLite's json_extract returns the raw value where MySQL's is wrapped in
     // json_unquote), so it stays refused rather than guessed at.
-    expect(fn () => pathRows($table))
+    expect(fn () => tableRows($table))
         ->toThrow(InvalidArgumentException::class, 'must be a plain identifier');
 });
 
 it('reads a dot path out of a records() array row', function () {
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('envelopes')
             ->columns([TextColumn::make('data.title')])
             ->records([
@@ -356,10 +348,10 @@ it('refuses jsonPath on a records() array source, at serialization', function ()
 });
 
 // The positive control: the same jsonPath() column serializes on a query()-backed table (the
-// CastEnvelope fixture and pathRows() above), so the refusal targets records() rather than a
+// CastEnvelope fixture and tableRows() above), so the refusal targets records() rather than a
 // broken feature.
 it('still serializes a jsonPath column fine on a query()-source table', function () {
-    $rows = pathRows(
+    $rows = tableRows(
         Table::make('casts')
             ->query(CastEnvelope::query())
             ->columns([TextColumn::make('payload.title')->jsonPath()])

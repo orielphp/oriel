@@ -12,6 +12,7 @@ use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Tests\TestCase;
 
@@ -346,4 +347,12 @@ function routeNamesStartingWith(string $prefix): array
         ->filter(fn (string $name): bool => str_starts_with($name, $prefix))
         ->values()
         ->all();
+}
+
+/** @return list<array<string, mixed>> The serialized rows of a table. */
+function tableRows(Table $table, Request $request = new Request): array
+{
+    app()->instance('request', $request);
+
+    return $table->toNode()['props']['rows'];
 }

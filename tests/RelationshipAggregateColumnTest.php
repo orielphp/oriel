@@ -73,20 +73,13 @@ afterEach(function () {
     Schema::dropIfExists('aggregate_squads');
 });
 
-function aggregateRows(Table $table, Request $request = new Request): array
-{
-    app()->instance('request', $request);
-
-    return $table->toNode()['props']['rows'];
-}
-
 function aggregateTable(array $columns): Table
 {
     return Table::make('squads')->query(AggregateSquad::query())->columns($columns);
 }
 
 it('puts a relationship count in the cell the column names', function () {
-    $rows = aggregateRows(aggregateTable([
+    $rows = tableRows(aggregateTable([
         TextColumn::make('name'),
         TextColumn::make('missions_count')->counts('missions'),
     ]));
@@ -98,7 +91,7 @@ it('never invents the attribute without the setter, which is what makes the test
     // The negative control for every assertion in this file: the same column
     // key on the same model with no counts() call resolves to nothing, so a
     // passing assertion above cannot be an accessor of the same name.
-    $rows = aggregateRows(aggregateTable([
+    $rows = tableRows(aggregateTable([
         TextColumn::make('name'),
         TextColumn::make('missions_count'),
     ]));
@@ -107,7 +100,7 @@ it('never invents the attribute without the setter, which is what makes the test
 });
 
 it('narrows a count through the array form the live consumer uses', function () {
-    $rows = aggregateRows(aggregateTable([
+    $rows = tableRows(aggregateTable([
         TextColumn::make('missions_count')->counts([
             'missions' => fn (Builder $query): Builder => $query->where('flown', true),
         ]),
@@ -118,7 +111,7 @@ it('narrows a count through the array form the live consumer uses', function () 
 });
 
 it('lands every one of v5s six aggregates under Laravels own alias', function () {
-    $rows = aggregateRows(aggregateTable([
+    $rows = tableRows(aggregateTable([
         TextColumn::make('missions_count')->counts('missions'),
         TextColumn::make('missions_exists')->exists('missions'),
         TextColumn::make('missions_avg_hours')->avg('missions', 'hours'),
@@ -154,8 +147,8 @@ it('sorts by an aggregate column, because the alias is in the outer select', fun
         TextColumn::make('missions_count')->counts('missions')->sortable(),
     ]);
 
-    $ascending = array_column(aggregateRows($table(), new Request(['sort' => 'missions_count'])), 'missions_count');
-    $descending = array_column(aggregateRows($table(), new Request(['sort' => '-missions_count'])), 'missions_count');
+    $ascending = array_column(tableRows($table(), new Request(['sort' => 'missions_count'])), 'missions_count');
+    $descending = array_column(tableRows($table(), new Request(['sort' => '-missions_count'])), 'missions_count');
 
     expect($ascending)->toBe([0, 1, 3])
         ->and($descending)->toBe([3, 1, 0]);
