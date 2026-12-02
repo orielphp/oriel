@@ -1179,6 +1179,7 @@ final class Form extends Component
         }
 
         $drawn = [];
+        /** @var SplObjectStorage<Component, Field> $owners */
         $owners = new SplObjectStorage;
         $walk = function (array $components, ?Field $owner = null) use (&$walk, &$drawn, $owners): void {
             foreach ($components as $component) {
@@ -1198,8 +1199,13 @@ final class Form extends Component
         };
         $walk([...$this->componentChildren(), ...$this->slotComponents()]);
 
+        // A call naming a field runs that field's own action, so one key on many fields (v5's factory
+        // idiom) runs the clicked one. A call naming none keeps the first match.
+        $field = $state->calledItem() === null ? $state->calledField() : null;
+
         foreach ($drawn as $component) {
-            if ($component instanceof Action && $component->writesState() && $component->deriveKey() === $key && ! $component->isDisabled()) {
+            if ($component instanceof Action && $component->writesState() && $component->deriveKey() === $key && ! $component->isDisabled()
+                && ($field === null || ($owners[$component] ?? null)?->propValue('name') === $field)) {
                 if (($refusal = $component->refusedUnderNotification()) !== null) {
                     $component->sendUnauthorizedNotification($refusal);
 

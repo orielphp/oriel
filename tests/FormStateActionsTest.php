@@ -244,3 +244,36 @@ it('runs no state writing action refused under authorizationNotification(), and 
     expect($pass($header)['props']['reactiveWrites'])->toBe(['items'])
         ->and($pass($item)['props']['reactiveWrites'])->toBe(['items.1.unit_price']);
 });
+
+class FsaTwinPage extends Page
+{
+    protected function content(): array
+    {
+        // v5's idiom: one factory on many fields, each clearing its own field through `$component`.
+        $clear = fn (): Action => Action::make('Clear')->action(fn (Set $set, TextInput $component) => $set((string) $component->stateName(), null));
+
+        return [
+            Form::make('/fsa/twins')->key('twins')->schema([
+                TextInput::make('first')->suffixAction($clear()),
+                TextInput::make('second')->hintAction($clear()),
+            ]),
+        ];
+    }
+}
+
+it('runs the closure of the field a call names when two fields carry an action of one key, and the first match without a field', function (): void {
+    Page::route('fsa-twins', FsaTwinPage::class);
+
+    $pass = fn (array $call): array => $this->post('/fsa-twins/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'twins', 'state' => ['first' => 'a', 'second' => 'b'], 'updated' => null, Page::REACTIVE_CALL_KEY => $call]], [
+        ...FSA_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
+    ])->assertOk()->json('props.'.Page::FORM_SCOPE_PROP.'.props');
+
+    expect($pass(['action' => 'clear', 'field' => 'second'])['reactiveWrites'])->toBe(['second'])
+        ->and($pass(['action' => 'clear', 'field' => 'first'])['reactiveWrites'])->toBe(['first'])
+        // A request from a renderer that names no field keeps the first match.
+        ->and($pass(['action' => 'clear'])['reactiveWrites'])->toBe(['first'])
+        // A field that carries no such action runs nothing.
+        ->and($pass(['action' => 'clear', 'field' => 'third']))->not->toHaveKey('reactiveWrites');
+});
