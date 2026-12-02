@@ -331,6 +331,29 @@ it('hands tableArguments() to the configuration before it runs', function (): vo
     expect($table['columns'][0]['label'])->toBe('Field');
 });
 
+// The picker's action and table are built once the form has handed the field its context, so the
+// closures they read ($record, the operation) see it. Built during the context walk, they saw null.
+it('hands the form\'s record to a tableArguments() and a maxItems() closure on an edit form', function (): void {
+    $post = MtsPost::create(['title' => 'Hello', 'category_id' => 1]);
+    $seen = [];
+    $picker = ModalTableSelect::make('tags')
+        ->relationship('tags', 'name')
+        ->tableConfiguration(MtsCategoriesTable::class)
+        ->multiple()
+        ->tableArguments(function (?Model $record) use (&$seen): array {
+            $seen[] = $record?->getKey();
+
+            return ['label' => 'Owner '.($record?->getKey() ?? 'none')];
+        })
+        ->maxItems(fn (?Model $record): int => $record === null ? 1 : 7);
+
+    $table = mtsForm([$picker], $post)->fill([])->toNode()['children'][0]['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0]['slots']['modal-content'][0]['props'];
+
+    expect($table['columns'][0]['label'])->toBe('Owner '.$post->getKey())
+        ->and($table['maxSelectableRecords'] ?? null)->toBe(7)
+        ->and(array_unique($seen))->toBe([$post->getKey()]);
+});
+
 it('lets selectAction() restyle the action and its modal', function (): void {
     $action = mtsNode(mtsCategoryPicker()->selectAction(fn (Action $action): Action => $action->label('Choose')->modalHeading('Find a category')->modalSubmitActionLabel('Use it')->slideOver(false)))['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0];
 

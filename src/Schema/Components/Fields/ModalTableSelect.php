@@ -21,6 +21,7 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 
 /**
  * A select whose value is picked from a Table in the field's own slide-over. It serializes as a
@@ -68,6 +69,9 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     private ?Action $selectAction = null;
 
     private ?Table $table = null;
+
+    /** The context the action and table were built under: a closure they read sees that context's record. */
+    private ?ReactiveContext $builtFor = null;
 
     /** A list of records: the table caps at maxItems(), and badges by default. */
     public function multiple(bool|Closure $condition = true): static
@@ -286,6 +290,8 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /** The select action, built with its table once model context is known. */
     public function getSelectAction(): Action
     {
+        $this->dropBuildFromOtherContext();
+
         if ($this->selectAction !== null) {
             return $this->selectAction;
         }
@@ -300,7 +306,22 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             }
         }
 
+        if (($context = $this->reactiveContext()) !== null) {
+            $action->applyReactiveContext($context);
+        }
+
         return $this->selectAction = $action;
+    }
+
+    /** The form hands a field its context after a first walk may already have built these, with none. */
+    private function dropBuildFromOtherContext(): void
+    {
+        $context = $this->reactiveContext();
+
+        if ($this->builtFor !== $context) {
+            $this->builtFor = $context;
+            $this->selectAction = $this->table = null;
+        }
     }
 
     private function defaultSelectAction(): Action
@@ -316,6 +337,8 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /** The picker's table: the configuration applied, then v5's TableSelect overrides. */
     public function getTable(): Table
     {
+        $this->dropBuildFromOtherContext();
+
         if ($this->table !== null) {
             return $this->table;
         }
@@ -379,7 +402,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     #[\Override]
     protected function slotComponents(): array
     {
-        if ($this->isBuildable()) {
+        if ($this->isBuildable() && $this->reactiveContext() !== null) {
             $this->slot(self::SELECT_ACTION_SLOT, [$this->getSelectAction()]);
         }
 
