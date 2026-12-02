@@ -39,6 +39,8 @@ use Oriel\Oriel\Schema\Support\ReactiveContext;
  */
 trait CanReevaluateModal
 {
+    use DerivesKey;
+
     private ?FormState $modalState = null;
 
     /** @var list<MountedAction> */
@@ -306,20 +308,6 @@ trait CanReevaluateModal
     public function reactiveScopeKey(): ?string
     {
         return $this->keyValue();
-    }
-
-    /**
-     * The key, for a caller that requires one. Unset, it is derived from a literal label's slug
-     * and stamped, so the node carries what the caller names it by; a Closure label derives none.
-     *
-     * @internal
-     */
-    public function deriveKey(): ?string
-    {
-        $label = $this->propValue('label');
-        $slug = is_string($label) ? Str::slug($label) : '';
-
-        return $this->keyValue() ?? ($slug === '' ? null : $this->key($slug)->keyValue());
     }
 
     /**
