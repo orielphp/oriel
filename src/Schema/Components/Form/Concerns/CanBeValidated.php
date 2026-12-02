@@ -245,21 +245,11 @@ trait CanBeValidated
     {
         $fields = [];
 
-        foreach ($components as $component) {
+        Component::walkComponents($components, static function (Component $component) use (&$fields): void {
             if ($component instanceof Field) {
                 $fields[] = $component;
-
-                continue;
             }
-
-            if ($component instanceof Action) {
-                continue;
-            }
-
-            foreach ($this->formFields([...$component->componentChildren(), ...$component->slotComponents()]) as $field) {
-                $fields[] = $field;
-            }
-        }
+        }, Component::STOP_AT_ACTION | Component::STOP_AT_FIELD);
 
         return $fields;
     }
