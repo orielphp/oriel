@@ -394,6 +394,20 @@ it('refuses a manager modal drawing a relationship repeater its form() does not 
     'declared in form()' => [R2SubtaskingTasksManager::class, false],
 ]);
 
+it('does not hold a modal to the relationship repeater of a nested action\'s own modal, which posts elsewhere', function (): void {
+    R2ProjectResource::routes();
+    R2TasksManager::routes(R2ProjectResource::class);
+    $project = R2Project::create(['name' => 'Apollo']);
+    $modal = Action::make('New task')
+        ->action(R2TasksManager::getUrl(R2ProjectResource::class, 'store', $project))
+        ->schema([
+            TextInput::make('name'),
+            Action::make('Subtasks')->action('/subtasks')->schema([r2SubtasksRepeater()]),
+        ]);
+
+    expect($modal->toNode()['children'][0]['props']['name'])->toBe('name');
+});
+
 class R2SubtasksRequest extends FormRequest
 {
     public function authorize(): bool

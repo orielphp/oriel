@@ -1567,8 +1567,9 @@ class Action extends Component
     }
 
     /**
-     * The relationship repeaters a modal draws, by name, for the manager save check. One inside a
-     * relation container is refused by the container, so the walk does not look for it there.
+     * The relationship repeaters a modal's own form draws, by name, for the manager save check. One
+     * inside a relation container is refused by the container, and one in a nested action's modal
+     * posts to that action's own url, so the walk looks in neither.
      *
      * @param  list<Component>  $components
      * @return list<string>
@@ -1587,7 +1588,7 @@ class Action extends Component
             $names[] = $name;
 
             return false;
-        }, Component::STOP_AT_FORM);
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_RELATION_CONTAINER);
 
         return $names;
     }
