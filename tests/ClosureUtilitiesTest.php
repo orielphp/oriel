@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Testing\SchemaAssertions;
 
 // v5's six other closure utilities, beside $get, $set, $operation and $record.
 
@@ -21,25 +22,9 @@ class CuProject extends Model
     protected $guarded = [];
 }
 
-/** @return array<string, mixed>|null the first node whose `name` prop matches */
-function cuNode(array $tree, string $name): ?array
-{
-    if (($tree['props']['name'] ?? null) === $name) {
-        return $tree;
-    }
-
-    foreach ([...($tree['children'] ?? []), ...array_merge([], ...array_values($tree['slots'] ?? []))] as $child) {
-        if (($found = cuNode($child, $name)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 function cuHelper(Form $form, string $name): mixed
 {
-    return cuNode($form->toNode(), $name)['props']['helperText'] ?? null;
+    return SchemaAssertions::schemaComponent($form->toNode(), $name)['props']['helperText'] ?? null;
 }
 
 it('hands a field closure the six utilities v5 injects', function (): void {
@@ -110,9 +95,9 @@ it('gives $parentRepeaterItemIndex each row its own position, and 0 outside a re
 
     $node = $form->toNode();
 
-    expect(cuNode($node, 'title')['props']['helperText'])->toBe('at 0')
-        ->and(cuNode($node, 'lines.0.rate')['props']['helperText'])->toBe('row 0')
-        ->and(cuNode($node, 'lines.2.rate')['props']['helperText'])->toBe('row 2');
+    expect(SchemaAssertions::schemaComponent($node, 'title')['props']['helperText'])->toBe('at 0')
+        ->and(SchemaAssertions::schemaComponent($node, 'lines.0.rate')['props']['helperText'])->toBe('row 0')
+        ->and(SchemaAssertions::schemaComponent($node, 'lines.2.rate')['props']['helperText'])->toBe('row 2');
 });
 
 it('gives a layout component the state of the container it sits in', function (): void {

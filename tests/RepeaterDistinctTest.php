@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Testing\SchemaAssertions;
 
 // ADR-0158: distinct(), disableOptionsWhenSelectedInSiblingRepeaterItems() and
 // fixIndistinctState(), and the reactivity scan that counts a state-reading disable condition.
@@ -64,30 +65,11 @@ function distinctNode(Form $form, array $state, ?string $updated = null): array
 
 /**
  * @param  array<string, mixed>  $node
- * @return array<string, mixed>|null
- */
-function distinctField(array $node, string $name): ?array
-{
-    if (($node['props']['name'] ?? null) === $name) {
-        return $node;
-    }
-
-    foreach ([...($node['children'] ?? []), ...array_merge([], ...array_values($node['slots'] ?? []))] as $child) {
-        if (($found = distinctField($child, $name)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
-/**
- * @param  array<string, mixed>  $node
  * @return list<mixed>
  */
 function disabledValues(array $node, string $name): array
 {
-    $field = distinctField($node, $name);
+    $field = SchemaAssertions::schemaComponent($node, $name);
 
     expect($field)->not->toBeNull();
 
@@ -208,7 +190,7 @@ describe('disableOptionsWhenSelectedInSiblingRepeaterItems()', function (): void
     it('is live and refuses a sibling\'s value a client submits anyway', function () use ($form): void {
         $node = distinctNode($form(), ['items' => [['product_id' => 'chair']]]);
 
-        expect(distinctField($node, 'items.0.product_id')['props']['live'] ?? null)->toBeTrue()
+        expect(SchemaAssertions::schemaComponent($node, 'items.0.product_id')['props']['live'] ?? null)->toBeTrue()
             ->and(array_keys(distinctErrors($form(), ['items' => [['product_id' => 'chair'], ['product_id' => 'chair']]])))->toBe(['items.0.product_id', 'items.1.product_id']);
     });
 
@@ -321,5 +303,5 @@ it('runs an item field\'s afterStateUpdated against its own row, so its state an
     $node = distinctNode($form, ['items' => [['product_id' => 'chair', 'qty' => null], ['product_id' => 'desk', 'qty' => null]]], 'items.1.product_id');
 
     expect($node['props']['reactiveWrites'])->toBe(['items.1.qty'])
-        ->and(distinctField($node, 'items.1.qty')['props']['default'] ?? null)->toBe('2');
+        ->and(SchemaAssertions::schemaComponent($node, 'items.1.qty')['props']['default'] ?? null)->toBe('2');
 });

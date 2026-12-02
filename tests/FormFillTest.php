@@ -16,25 +16,14 @@ use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Testing\SchemaAssertions;
 
 /** Form::fill() maps record state onto field defaults by name, eagerly and compound-aware. */
 
 /** @return array<string, mixed> The props of the field node named $name, searched depth-first. */
 function fillFieldProps(array $node, string $name): ?array
 {
-    if (($node['props']['name'] ?? null) === $name) {
-        return $node['props'];
-    }
-
-    foreach ([...($node['children'] ?? []), ...array_merge([], ...array_values($node['slots'] ?? []))] as $child) {
-        $found = fillFieldProps($child, $name);
-
-        if ($found !== null) {
-            return $found;
-        }
-    }
-
-    return null;
+    return SchemaAssertions::schemaComponent($node, $name)['props'] ?? null;
 }
 
 it('fills scalar, boolean, date, and compound fields by name, through nested layout', function () {
