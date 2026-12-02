@@ -23,7 +23,16 @@ trait FormatsTemporalState
 
     public function default(string|DateTimeInterface|Closure $default): static
     {
-        return $this->propUnlessResolved('default', $default instanceof DateTimeInterface ? $default->format($this->storageFormat()) : $default, '');
+        return $this->propUnlessResolved('default', $default, '');
+    }
+
+    /** An instance default is held as given and formatted when read, so seconds() and format() may come after it. */
+    #[\Override]
+    protected function propValue(string $name): mixed
+    {
+        $value = parent::propValue($name);
+
+        return $name === 'default' ? $this->formattedDefaultProp($value) : $value;
     }
 
     protected function fillDefault(mixed $value): void

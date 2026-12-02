@@ -120,6 +120,23 @@ describe('dates and numbers reach default() and the date bounds as a fill alread
             ->and(DatePicker::make('at')->default('2026-08-14')->toNode()['props']['default'])->toBe('2026-08-14');
     });
 
+    it('formats a date instance default in the shape the field ends up with, whatever the call order', function (): void {
+        $moment = new DateTimeImmutable('2026-08-14 13:45:30');
+        $fields = [
+            DateTimePicker::make('at')->default($moment)->seconds(false),
+            DateTimePicker::make('at')->default($moment)->seconds(false)->format('Y-m-d\TH:i'),
+            TimePicker::make('at')->default($moment)->seconds(false),
+        ];
+
+        foreach ($fields as $field) {
+            $drawn = $field->toNode()['props']['default'];
+
+            expect(Validator::make(['at' => $drawn], ['at' => $field->getValidationRules()])->passes())->toBeTrue("default {$drawn} fails its own rule");
+        }
+
+        expect($fields[0]->toNode()['props']['default'])->toBe('2026-08-14 13:45');
+    });
+
     it('stringifies a number or a Stringable default on a text field', function (): void {
         expect(TextInput::make('qty')->default(5)->toNode()['props']['default'])->toBe('5')
             ->and(TextInput::make('rate')->default(2.5)->toNode()['props']['default'])->toBe('2.5')
