@@ -16,6 +16,7 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Envelope;
@@ -484,4 +485,9 @@ function typedTableProps(Table $table): array
     $props = $table->toNode()['props'];
 
     return $props;
+}
+
+function richEditorProps(RichEditor $field): array
+{
+    return Envelope::make($field)->toArray()['schema']['props'];
 }

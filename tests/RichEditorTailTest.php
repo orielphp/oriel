@@ -18,15 +18,6 @@ use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Envelope;
 
-/**
- * A belt assertion ships beside a positive control: a filter that drops everything would pass a
- * "gone" check on its own.
- */
-function tailProps(RichEditor $field): array
-{
-    return Envelope::make($field)->toArray()['schema']['props'];
-}
-
 function tailRender(string $stored): string
 {
     return (new RichContentRenderer)->render($stored);
@@ -45,8 +36,8 @@ it('adds the tail tools to the vocabulary and leaves v5\'s default toolbar alone
         expect(RichEditor::BUTTONS)->toContain($tool);
     }
 
-    expect(tailProps(RichEditor::make('body')))->not->toHaveKey('toolbarButtons')
-        ->and(tailProps(RichEditor::make('body')->toolbarButtons([['h4', 'h5', 'h6', 'highlight', 'small', 'lead', 'details', 'grid', 'gridDelete', 'textColor']])))
+    expect(richEditorProps(RichEditor::make('body')))->not->toHaveKey('toolbarButtons')
+        ->and(richEditorProps(RichEditor::make('body')->toolbarButtons([['h4', 'h5', 'h6', 'highlight', 'small', 'lead', 'details', 'grid', 'gridDelete', 'textColor']])))
         ->toHaveKey('toolbarButtons');
 });
 
@@ -57,7 +48,7 @@ it('names every vocabulary entry in the language file', function () {
 });
 
 it('ships a label for each tool the toolbar carries, and for the panels that need them', function () {
-    $translations = tailProps(RichEditor::make('body')->toolbarButtons([['textColor', 'grid', 'details']]))['translations'];
+    $translations = richEditorProps(RichEditor::make('body')->toolbarButtons([['textColor', 'grid', 'details']]))['translations'];
 
     expect($translations)->toHaveKeys(['textColor', 'grid', 'details'])
         ->and($translations['textColor'])->toBe('Text colour');
@@ -78,8 +69,8 @@ it('draws v5\'s default palette: twenty-six names carrying the 600 and the 400 s
 });
 
 it('ships the palette only when the toolbar carries the tool, as names with labels and both shades', function () {
-    $without = tailProps(RichEditor::make('body'));
-    $with = tailProps(RichEditor::make('body')->toolbarButtons([['textColor']]));
+    $without = richEditorProps(RichEditor::make('body'));
+    $with = richEditorProps(RichEditor::make('body')->toolbarButtons([['textColor']]));
 
     expect($without)->not->toHaveKey('textColors')
         ->and($with['textColors'])->toHaveCount(26)
@@ -91,7 +82,7 @@ it('ships the palette only when the toolbar carries the tool, as names with labe
 });
 
 it('takes v5\'s two forms: a colour keyed to its label, and a TextColor keyed to its name', function () {
-    $colors = tailProps(RichEditor::make('body')
+    $colors = richEditorProps(RichEditor::make('body')
         ->toolbarButtons([['textColor']])
         ->textColors([
             '#ef4444' => 'Red',
@@ -108,7 +99,7 @@ it('takes v5\'s two forms: a colour keyed to its label, and a TextColor keyed to
 });
 
 it('lets a custom palette extend the defaults, as v5\'s docs do', function () {
-    $colors = tailProps(RichEditor::make('body')
+    $colors = richEditorProps(RichEditor::make('body')
         ->toolbarButtons([['textColor']])
         ->textColors(['brand' => TextColor::make('Brand', '#0ea5e9'), ...TextColor::getDefaults()]))['textColors'];
 
@@ -132,7 +123,7 @@ it('refuses a TextColor with no label, which the picker could not name', functio
 it('refuses a palette key or a string-form colour the belt would drop, naming the field', function (array $palette) {
     $field = RichEditor::make('body')->toolbarButtons([['textColor']])->textColors($palette);
 
-    expect(fn () => tailProps($field))->toThrow(InvalidArgumentException::class, 'body');
+    expect(fn () => richEditorProps($field))->toThrow(InvalidArgumentException::class, 'body');
 })->with([
     'a name with a quote' => [['a"b' => 'Label']],
     'a name with a semicolon' => [['a;b' => 'Label']],
@@ -144,7 +135,7 @@ it('refuses a palette key or a string-form colour the belt would drop, naming th
 ]);
 
 it('evaluates a closure palette once the field resolves', function () {
-    $colors = tailProps(RichEditor::make('body')
+    $colors = richEditorProps(RichEditor::make('body')
         ->toolbarButtons([['textColor']])
         ->textColors(fn (): array => ['brand' => TextColor::make('Brand', '#0ea5e9')]))['textColors'];
 
@@ -152,10 +143,10 @@ it('evaluates a closure palette once the field resolves', function () {
 });
 
 it('travels customTextColors only beside the tool, and only when on', function () {
-    expect(tailProps(RichEditor::make('body')->toolbarButtons([['textColor']])->customTextColors()))->toHaveKey('customTextColors', true)
-        ->and(tailProps(RichEditor::make('body')->toolbarButtons([['textColor']])))->not->toHaveKey('customTextColors')
-        ->and(tailProps(RichEditor::make('body')->customTextColors()))->not->toHaveKey('customTextColors')
-        ->and(tailProps(RichEditor::make('body')->toolbarButtons([['textColor']])->customTextColors(false)))->not->toHaveKey('customTextColors');
+    expect(richEditorProps(RichEditor::make('body')->toolbarButtons([['textColor']])->customTextColors()))->toHaveKey('customTextColors', true)
+        ->and(richEditorProps(RichEditor::make('body')->toolbarButtons([['textColor']])))->not->toHaveKey('customTextColors')
+        ->and(richEditorProps(RichEditor::make('body')->customTextColors()))->not->toHaveKey('customTextColors')
+        ->and(richEditorProps(RichEditor::make('body')->toolbarButtons([['textColor']])->customTextColors(false)))->not->toHaveKey('customTextColors');
 });
 
 it('sanitizes a colour as v5 does, tightened to what a custom property can safely hold', function (string $value, ?string $expected) {
@@ -473,16 +464,16 @@ it('names the attribute sanitizer\'s elements, so a new attribute is a visible d
 });
 
 it('travels resizableImages only when on', function () {
-    expect(tailProps(RichEditor::make('body')->resizableImages()))->toHaveKey('resizableImages', true)
-        ->and(tailProps(RichEditor::make('body')))->not->toHaveKey('resizableImages')
-        ->and(tailProps(RichEditor::make('body')->resizableImages(false)))->not->toHaveKey('resizableImages')
-        ->and(tailProps(RichEditor::make('body')->resizableImages(fn (): bool => true)))->toHaveKey('resizableImages', true);
+    expect(richEditorProps(RichEditor::make('body')->resizableImages()))->toHaveKey('resizableImages', true)
+        ->and(richEditorProps(RichEditor::make('body')))->not->toHaveKey('resizableImages')
+        ->and(richEditorProps(RichEditor::make('body')->resizableImages(false)))->not->toHaveKey('resizableImages')
+        ->and(richEditorProps(RichEditor::make('body')->resizableImages(fn (): bool => true)))->toHaveKey('resizableImages', true);
 });
 
 it('travels editableImageAlt only when on, with the image panel\'s labels and nothing for a field that merely attaches', function () {
-    $attaches = tailProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a'));
-    $alt = tailProps(RichEditor::make('body')->editableImageAlt());
-    $resize = tailProps(RichEditor::make('body')->resizableImages());
+    $attaches = richEditorProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a'));
+    $alt = richEditorProps(RichEditor::make('body')->editableImageAlt());
+    $resize = richEditorProps(RichEditor::make('body')->resizableImages());
 
     // The attaching field ships exactly what it did before, which keeps every fixture carrying an
     // attachment byte for byte.
@@ -491,17 +482,17 @@ it('travels editableImageAlt only when on, with the image panel\'s labels and no
         ->and($alt)->toHaveKey('editableImageAlt', true)
         ->and($alt['translations'])->toHaveKeys(['imageToolbar', 'imageAlt'])->not->toHaveKey('imageWidth')
         ->and($resize['translations'])->toHaveKeys(['imageToolbar', 'imageWidth'])->not->toHaveKey('imageAlt')
-        ->and(tailProps(RichEditor::make('body')->editableImageAlt(false)))->not->toHaveKey('editableImageAlt');
+        ->and(richEditorProps(RichEditor::make('body')->editableImageAlt(false)))->not->toHaveKey('editableImageAlt');
 });
 
 it('travels the sticky settings only when set', function () {
-    $props = tailProps(RichEditor::make('body')->stickyToolbar()->stickyPanels()->stickyOffset('5rem'));
+    $props = richEditorProps(RichEditor::make('body')->stickyToolbar()->stickyPanels()->stickyOffset('5rem'));
 
     expect($props)->toHaveKey('stickyToolbar', true)
         ->and($props)->toHaveKey('stickyPanels', true)
         ->and($props)->toHaveKey('stickyOffset', '5rem');
 
-    $none = tailProps(RichEditor::make('body')->stickyToolbar(false)->stickyPanels(false)->stickyOffset(null));
+    $none = richEditorProps(RichEditor::make('body')->stickyToolbar(false)->stickyPanels(false)->stickyOffset(null));
 
     expect($none)->not->toHaveKey('stickyToolbar')->not->toHaveKey('stickyPanels')->not->toHaveKey('stickyOffset');
 });
@@ -510,12 +501,12 @@ it('accepts a length or a custom property as the offset and refuses anything els
     $field = RichEditor::make('body')->stickyOffset($offset);
 
     if ($accepted) {
-        expect(tailProps($field)['stickyOffset'])->toBe($offset);
+        expect(richEditorProps($field)['stickyOffset'])->toBe($offset);
 
         return;
     }
 
-    expect(fn () => tailProps($field))->toThrow(InvalidArgumentException::class, 'stickyOffset');
+    expect(fn () => richEditorProps($field))->toThrow(InvalidArgumentException::class, 'stickyOffset');
 })->with([
     'rem' => ['4rem', true],
     'px' => ['64px', true],
@@ -530,15 +521,15 @@ it('accepts a length or a custom property as the offset and refuses anything els
 ]);
 
 it('evaluates the sticky settings as closures', function () {
-    $props = tailProps(RichEditor::make('body')->stickyToolbar(fn (): bool => true)->stickyOffset(fn (): string => '3rem'));
+    $props = richEditorProps(RichEditor::make('body')->stickyToolbar(fn (): bool => true)->stickyOffset(fn (): string => '3rem'));
 
     expect($props)->toHaveKey('stickyToolbar', true)->toHaveKey('stickyOffset', '3rem');
 });
 
 it('lets the field word its uploading line, and ships the language file\'s otherwise', function () {
-    $default = tailProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a'))['translations']['attaching'];
-    $set = tailProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a')->uploadingFileMessage('One moment'))['translations']['attaching'];
-    $closure = tailProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a')->uploadingFileMessage(fn (): string => 'Hang on'))['translations']['attaching'];
+    $default = richEditorProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a'))['translations']['attaching'];
+    $set = richEditorProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a')->uploadingFileMessage('One moment'))['translations']['attaching'];
+    $closure = richEditorProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a')->uploadingFileMessage(fn (): string => 'Hang on'))['translations']['attaching'];
 
     expect($default)->toBe('Attaching :name')
         ->and($set)->toBe('One moment')

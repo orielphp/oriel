@@ -19,11 +19,6 @@ use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Envelope;
 
-function mergeTagProps(RichEditor $field): array
-{
-    return Envelope::make($field)->toArray()['schema']['props'];
-}
-
 function tag(string $id): string
 {
     return '<span data-type="mergeTag" data-id="'.$id.'"></span>';
@@ -48,7 +43,7 @@ it('normalizes a list and a map as v5 does, a list entry being its own label', f
 });
 
 it('carries the vocabulary, the panel, the button and its chrome only when tags are declared', function () {
-    $props = mergeTagProps(RichEditor::make('body')->mergeTags(['name' => 'Full name'])->activePanel('mergeTags'));
+    $props = richEditorProps(RichEditor::make('body')->mergeTags(['name' => 'Full name'])->activePanel('mergeTags'));
 
     expect($props['mergeTags'])->toBe(['name' => 'Full name'])
         ->and($props['activePanel'])->toBe('mergeTags')
@@ -60,7 +55,7 @@ it('carries the vocabulary, the panel, the button and its chrome only when tags 
             'noMergeTagSearchResults' => 'No merge tag results.',
         ]);
 
-    $plain = mergeTagProps(RichEditor::make('body'));
+    $plain = richEditorProps(RichEditor::make('body'));
 
     expect($plain)->not->toHaveKeys(['mergeTags', 'activePanel'])
         ->and($plain['translations'])->not->toHaveKeys(['mergeTags', 'closePanel', 'noMergeTagSearchResults']);
@@ -74,7 +69,7 @@ it('adds the button to the fifth default group, after attachFiles, as v5 does', 
 });
 
 it('evaluates a closure vocabulary and the empty-search message', function () {
-    $props = mergeTagProps(RichEditor::make('body')
+    $props = richEditorProps(RichEditor::make('body')
         ->mergeTags(fn (): array => ['entry_field:ab12' => 'Entry title'])
         ->noMergeTagSearchResultsMessage(fn (): string => 'Nothing matches.'));
 
@@ -83,7 +78,7 @@ it('evaluates a closure vocabulary and the empty-search message', function () {
 });
 
 it('refuses a button, or a panel, that would open nothing', function (Closure $build, string $message) {
-    expect(fn () => mergeTagProps($build()))->toThrow(InvalidArgumentException::class, $message);
+    expect(fn () => richEditorProps($build()))->toThrow(InvalidArgumentException::class, $message);
 })->with([
     'the button without tags' => [fn () => RichEditor::make('body')->toolbarButtons([['bold', 'mergeTags']]), 'declares no mergeTags()'],
     'the panel without tags' => [fn () => RichEditor::make('body')->activePanel('mergeTags'), 'names no panel it draws'],
@@ -264,7 +259,7 @@ it('re-signs the editor default, unsanitized, so the edit surface shows the stor
     $id = FileAttachmentId::encode('local', 'rich/a.png', 'private');
     $stored = '<p><img src="https://expired.test/a.png" data-id="'.$id.'" alt="a"></p><script>kept for the editor</script>';
 
-    $default = mergeTagProps(RichEditor::make('body')->default($stored))['default'];
+    $default = richEditorProps(RichEditor::make('body')->default($stored))['default'];
 
     expect(imageSources($default))->toBe(['https://signed.test/rich/a.png?sig=1'])
         ->and($default)->toContain('<script>kept for the editor</script>');
@@ -309,7 +304,7 @@ it('resolves only within the sanitizer own input cap, so deep nesting cannot cos
 
     $started = hrtime(true);
     (new RichContentRenderer)->mergeTags(['a' => 'b'])->render($deep);
-    mergeTagProps(RichEditor::make('body')->default($deep));
+    richEditorProps(RichEditor::make('body')->default($deep));
 
     expect((hrtime(true) - $started) / 1e6)->toBeLessThan(1500);
 });
@@ -374,7 +369,7 @@ it('keeps the stored src, and reports, when an issued id can no longer be signed
     $html = '<p><img src="/kept.png" data-id="'.FileAttachmentId::encode('nosuchdisk', 'a.png', 'private').'" alt="a"></p>';
 
     expect(imageSources((new RichContentRenderer)->render($html)))->toBe(['/kept.png'])
-        ->and(imageSources(mergeTagProps(RichEditor::make('body')->default($html))['default']))->toBe(['/kept.png']);
+        ->and(imageSources(richEditorProps(RichEditor::make('body')->default($html))['default']))->toBe(['/kept.png']);
 
     Exceptions::assertReported(InvalidArgumentException::class);
 });
@@ -463,7 +458,7 @@ it('drops srcset and source, which the toolbar never writes and the media belt n
 it('runs the mergeTags() closure once for a serialization, however many readers the toolbar has (C1-02)', function (): void {
     $asked = 0;
 
-    $props = mergeTagProps(RichEditor::make('body')->mergeTags(static function () use (&$asked): array {
+    $props = richEditorProps(RichEditor::make('body')->mergeTags(static function () use (&$asked): array {
         $asked++;
 
         return ['name' => 'Name'];

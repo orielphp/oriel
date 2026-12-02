@@ -10,16 +10,6 @@ use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Entries\TextEntry;
-use Oriel\Oriel\Schema\Envelope;
-
-/**
- * The rich editor, the HTML state it stores, and the display-side trust statement that state owes
- * when it renders back to other readers.
- */
-function richProps(RichEditor $field): array
-{
-    return Envelope::make($field)->toArray()['schema']['props'];
-}
 
 /**
  * Rendered content as a DOM, so the hostile matrix asks about elements rather than about strings.
@@ -33,7 +23,7 @@ function richDom(string $html): DOMDocument
 }
 
 it('serializes as a rich-editor carrying only what was asked for', function () {
-    $props = richProps(RichEditor::make('body')->label('Body'));
+    $props = richEditorProps(RichEditor::make('body')->label('Body'));
 
     // Canonical form: the default toolbar does not travel, and neither does any
     // attachment prop while attachments are off.
@@ -47,13 +37,13 @@ it('keeps the state a plain string, which is what makes it a text field', functi
     // v5's own default is an HTML string (RichEditorStateCast::get() branches on isJson(), which
     // defaults false), and taking it is what lets the leaf contract apply unchanged: one key, one
     // rule, one error bag.
-    $props = richProps(RichEditor::make('body')->default('<p>Hello</p>'));
+    $props = richEditorProps(RichEditor::make('body')->default('<p>Hello</p>'));
 
     expect($props['default'])->toBe('<p>Hello</p>')->toBeString();
 });
 
 it('omits an empty default per canonical form', function () {
-    expect(richProps(RichEditor::make('body')->default('')))->not->toHaveKey('default');
+    expect(richEditorProps(RichEditor::make('body')->default('')))->not->toHaveKey('default');
 });
 
 it('defaults to Filament v5 six groups, with attachFiles only when attachments are on', function () {
@@ -66,13 +56,13 @@ it('defaults to Filament v5 six groups, with attachFiles only when attachments a
 });
 
 it('travels a toolbar only when it differs from the default', function () {
-    $custom = richProps(RichEditor::make('body')->toolbarButtons([['bold', 'italic']]));
+    $custom = richEditorProps(RichEditor::make('body')->toolbarButtons([['bold', 'italic']]));
 
     expect($custom['toolbarButtons'])->toBe([['bold', 'italic']]);
 });
 
 it('travels an empty toolbar as a real state rather than an absent one', function () {
-    $props = richProps(RichEditor::make('body')->disableAllToolbarButtons());
+    $props = richEditorProps(RichEditor::make('body')->disableAllToolbarButtons());
 
     expect($props['toolbarButtons'])->toBe([]);
 });
@@ -83,7 +73,7 @@ it('applies disable and enable in Filament order', function () {
         ->disableToolbarButtons(['italic'])
         ->enableToolbarButtons(['underline']);
 
-    expect(richProps($field)['toolbarButtons'])->toBe([['bold'], ['link'], ['underline']]);
+    expect(richEditorProps($field)['toolbarButtons'])->toBe([['bold'], ['link'], ['underline']]);
 });
 
 it('refuses a button name outside the vocabulary it renders', function () {
@@ -110,7 +100,7 @@ it('names the rich editor in its refusals, not the markdown one', function () {
 });
 
 it('ships the eleven cell-operation labels whenever a table is reachable', function () {
-    $translations = richProps(RichEditor::make('body'))['translations'];
+    $translations = richEditorProps(RichEditor::make('body'))['translations'];
 
     foreach (RichEditor::TABLE_TOOLS as $tool) {
         expect($translations)->toHaveKey($tool);
@@ -120,7 +110,7 @@ it('ships the eleven cell-operation labels whenever a table is reachable', funct
 });
 
 it('ships none of them when the toolbar cannot reach a table', function () {
-    $translations = richProps(RichEditor::make('body')->toolbarButtons([['bold']]))['translations'];
+    $translations = richEditorProps(RichEditor::make('body')->toolbarButtons([['bold']]))['translations'];
 
     expect($translations)->not->toHaveKey('tableToolbar');
 
@@ -130,14 +120,14 @@ it('ships none of them when the toolbar cannot reach a table', function () {
 });
 
 it('scopes button labels to the resolved toolbar', function () {
-    $translations = richProps(RichEditor::make('body')->toolbarButtons([['bold']]))['translations'];
+    $translations = richEditorProps(RichEditor::make('body')->toolbarButtons([['bold']]))['translations'];
 
     expect($translations)->toHaveKey('bold')
         ->and($translations)->not->toHaveKey('italic');
 });
 
 it('carries the attachment props under Filament names and drops them together when off', function () {
-    $on = richProps(RichEditor::make('body')
+    $on = richEditorProps(RichEditor::make('body')
         ->fileAttachmentsUsing('/attach')
         ->fileAttachmentsAcceptedFileTypes(['image/png'])
         ->fileAttachmentsMaxSize(2048));
@@ -146,7 +136,7 @@ it('carries the attachment props under Filament names and drops them together wh
         ->and($on['fileAttachmentsAcceptedFileTypes'])->toBe(['image/png'])
         ->and($on['fileAttachmentsMaxSize'])->toBe(2048);
 
-    $off = richProps(RichEditor::make('body')
+    $off = richEditorProps(RichEditor::make('body')
         ->fileAttachmentsUsing('/attach')
         ->fileAttachmentsMaxSize(2048)
         ->fileAttachments(false));
@@ -156,7 +146,7 @@ it('carries the attachment props under Filament names and drops them together wh
 });
 
 it('omits the Filament defaults per canonical form', function () {
-    $props = richProps(RichEditor::make('body')
+    $props = richEditorProps(RichEditor::make('body')
         ->fileAttachmentsUsing('/attach')
         ->fileAttachmentsAcceptedFileTypes(RichEditor::DEFAULT_ATTACHMENT_TYPES)
         ->fileAttachmentsMaxSize(RichEditor::DEFAULT_ATTACHMENT_MAX_SIZE));
