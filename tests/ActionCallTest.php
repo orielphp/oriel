@@ -10,8 +10,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -655,22 +653,7 @@ it('lets the later action() replace the earlier, as v5\'s one handler does', fun
 it('refuses a call without a CSRF token once the middleware really runs, and runs it with the token', function (): void {
     Route::middleware('web')->group(fn () => Page::route('web/acl', AclPage::class));
 
-    $middleware = class_exists(PreventRequestForgery::class) ? PreventRequestForgery::class : ValidateCsrfToken::class;
-    app()->bind($middleware, fn ($app) => $middleware === PreventRequestForgery::class
-        ? new class($app, $app['encrypter']) extends PreventRequestForgery
-        {
-            protected function runningUnitTests(): bool
-            {
-                return false;
-            }
-        }
-        : new class($app, $app['encrypter']) extends ValidateCsrfToken
-        {
-            protected function runningUnitTests(): bool
-            {
-                return false;
-            }
-        });
+    enforceCsrf();
 
     $this->post('/web/acl/'.Page::CALL_SEGMENT.'/archive/1')->assertStatus(419);
     expect(AclLog::$log)->toBe([]);

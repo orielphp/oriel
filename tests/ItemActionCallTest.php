@@ -5,8 +5,6 @@ declare(strict_types=1);
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
@@ -291,22 +289,7 @@ it('evaluates a page form action\'s closure, visibility and disabled state with 
 it('refuses a call without a CSRF token once the middleware really runs, and runs it with the token', function (): void {
     Route::middleware('web')->group(fn () => Page::route('web/iac', IacPage::class));
 
-    $middleware = class_exists(PreventRequestForgery::class) ? PreventRequestForgery::class : ValidateCsrfToken::class;
-    app()->bind($middleware, fn ($app) => $middleware === PreventRequestForgery::class
-        ? new class($app, $app['encrypter']) extends PreventRequestForgery
-        {
-            protected function runningUnitTests(): bool
-            {
-                return false;
-            }
-        }
-        : new class($app, $app['encrypter']) extends ValidateCsrfToken
-        {
-            protected function runningUnitTests(): bool
-            {
-                return false;
-            }
-        });
+    enforceCsrf();
 
     $body = [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => '/iac/save', 'state' => iacState(), Page::REACTIVE_CALL_KEY => ['field' => 'members', 'item' => 0]]];
 

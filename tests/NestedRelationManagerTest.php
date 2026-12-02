@@ -11,8 +11,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -374,29 +372,6 @@ beforeEach(function (): void {
     NmPolicy::$denied = [];
 });
 
-function nmEnforceCsrf(): void
-{
-    if (class_exists(PreventRequestForgery::class)) {
-        app()->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
-        {
-            protected function runningUnitTests(): bool
-            {
-                return false;
-            }
-        });
-
-        return;
-    }
-
-    app()->bind(ValidateCsrfToken::class, fn ($app) => new class($app, $app['encrypter']) extends ValidateCsrfToken
-    {
-        protected function runningUnitTests(): bool
-        {
-            return false;
-        }
-    });
-}
-
 /** @param  array<string, mixed>  $payload */
 function nmCall(string $method, string $url, array $payload = []): TestResponse
 {
@@ -699,7 +674,7 @@ it('refuses a two-level manager 403 when the grandparent allows neither view nor
 
 it('refuses a nested manager write 419 without a csrf token and takes it with one', function (): void {
     Route::middleware('web')->group(fn () => NmTaskCommentsManager::routes(NmTaskResource::class));
-    nmEnforceCsrf();
+    enforceCsrf();
 
     $this->put('/nm-projects/1/nm-tasks/10/nm-comments/1000', ['title' => 'Forged'])->assertStatus(419);
 

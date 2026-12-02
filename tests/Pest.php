@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Opis\JsonSchema\Errors\ErrorFormatter;
@@ -253,4 +255,31 @@ function regionPartialRequest(array $only, array $query = [], string $component 
 function onePage(array $rows): Closure
 {
     return static fn (int|string|null $perPage): LengthAwarePaginator => new LengthAwarePaginator($rows, count($rows), is_int($perPage) ? $perPage : 10, 1);
+}
+
+/**
+ * Makes the framework's CSRF middleware really run in a test, which it skips under the test runner
+ * (Laravel 13's PreventRequestForgery, Laravel 12's ValidateCsrfToken), so a test can show a write
+ * answers 419 without a token. It proves the endpoint's requirement; the renderer's compliance
+ * stays live.
+ */
+function enforceCsrf(): void
+{
+    $middleware = class_exists(PreventRequestForgery::class) ? PreventRequestForgery::class : ValidateCsrfToken::class;
+
+    app()->bind($middleware, fn ($app) => $middleware === PreventRequestForgery::class
+        ? new class($app, $app['encrypter']) extends PreventRequestForgery
+        {
+            protected function runningUnitTests(): bool
+            {
+                return false;
+            }
+        }
+        : new class($app, $app['encrypter']) extends ValidateCsrfToken
+        {
+            protected function runningUnitTests(): bool
+            {
+                return false;
+            }
+        });
 }

@@ -6,8 +6,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Route;
@@ -176,22 +174,7 @@ it('refuses every write to a guest', function (): void {
 it('refuses a write without a CSRF token once the middleware really runs, and accepts the token', function (): void {
     Route::middleware('web')->group(fn () => DatabaseNotifications::routes('web/oriel/notifications'));
 
-    $middleware = class_exists(PreventRequestForgery::class) ? PreventRequestForgery::class : ValidateCsrfToken::class;
-    app()->bind($middleware, fn ($app) => $middleware === PreventRequestForgery::class
-        ? new class($app, $app['encrypter']) extends PreventRequestForgery
-        {
-            protected function runningUnitTests(): bool
-            {
-                return false;
-            }
-        }
-        : new class($app, $app['encrypter']) extends ValidateCsrfToken
-        {
-            protected function runningUnitTests(): bool
-            {
-                return false;
-            }
-        });
+    enforceCsrf();
 
     $this->actingAs($this->ada)->delete('/web/oriel/notifications')->assertStatus(419);
     expect(Notification::storedFor($this->ada)->count())->toBe(2);

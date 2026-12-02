@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -160,35 +158,9 @@ it('names a region table\'s endpoint by its region, and saves through it but not
     expect(CpStore::$saved)->toBe([['order' => ['plan', 'name', 'email'], 'hidden' => []]]);
 });
 
-/*
- * Both Pest layers run inside Laravel's CSRF exemption, so this re-enables the middleware the
- * installed framework's web group really runs (Laravel 13's PreventRequestForgery, Laravel 12's
- * ValidateCsrfToken). It proves the endpoint's requirement; the renderer's compliance stays live.
- */
-function cpEnforceCsrf(): void
-{
-    $middleware = class_exists(PreventRequestForgery::class) ? PreventRequestForgery::class : ValidateCsrfToken::class;
-
-    app()->bind($middleware, fn ($app) => $middleware === PreventRequestForgery::class
-        ? new class($app, $app['encrypter']) extends PreventRequestForgery
-        {
-            protected function runningUnitTests(): bool
-            {
-                return false;
-            }
-        }
-        : new class($app, $app['encrypter']) extends ValidateCsrfToken
-        {
-            protected function runningUnitTests(): bool
-            {
-                return false;
-            }
-        });
-}
-
 it('refuses a column save that carries no CSRF token once the middleware is really running, and accepts the token the renderer sends', function (): void {
     Route::middleware('web')->group(fn () => Page::route('cp-web', CpPage::class));
-    cpEnforceCsrf();
+    enforceCsrf();
 
     $posted = ['columns' => ['order' => ['plan', 'name', 'email'], 'hidden' => []]];
 
