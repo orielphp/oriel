@@ -82,19 +82,15 @@ trait FindsSelectFields
     {
         $fields = [];
 
-        foreach ($components as $component) {
-            if ($component instanceof CanSaveThroughRelationship) {
-                $fields[] = $component;
-
-                continue;
+        Component::walkComponents($components, static function (Component $component) use (&$fields): ?bool {
+            if (! $component instanceof CanSaveThroughRelationship) {
+                return null;
             }
 
-            $fields = [
-                ...$fields,
-                ...$this->relationshipFieldsIn($component->componentChildren()),
-                ...$this->relationshipFieldsIn($component->slotComponents()),
-            ];
-        }
+            $fields[] = $component;
+
+            return false;
+        });
 
         return $fields;
     }
