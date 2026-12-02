@@ -64,6 +64,25 @@ trait InteractsWithHeader
         return $this->withPageRecord($this->getHeaderActions());
     }
 
+    /** The header draws only what authorize() lets through, so an action it refuses is no longer in the call tree: its call answers 403 here, a hidden() one 404. */
+    #[\Override]
+    protected function refusesUndrawnCall(string $key, Request $request): bool
+    {
+        $refused = false;
+
+        foreach ($this->headerActionsFor($request) as $member) {
+            $check = static function (Action $action) use ($key, &$refused): void {
+                if ($action->hasCallback() && $action->deriveKey() === $key && $action->askAuthorizationApart()->isVisible() && ! $action->isDisabled() && ! $action->isAuthorized()) {
+                    $refused = true;
+                }
+            };
+
+            $member instanceof ActionGroup ? $member->eachAction($check) : $check($member);
+        }
+
+        return $refused;
+    }
+
     /**
      * @return array<Component>
      */

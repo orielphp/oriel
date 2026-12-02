@@ -1200,6 +1200,16 @@ abstract class Page implements HasMiddleware
     }
 
     /**
+     * Whether a call no drawn action answers names an action the page left out of its tree only
+     * because authorize() refused it, which answers 403 where a hidden() one answers 404 (ADR-0170
+     * amendment, decision D10). A page that leaves a refused action out of its tree overrides this.
+     */
+    protected function refusesUndrawnCall(string $key, Request $request): bool
+    {
+        return false;
+    }
+
+    /**
      * v5's `callMountedAction()` for an action Oriel runs (ADR-0170). The client names the action by
      * key, its row by key and its region; everything else is the page's own definition. In order:
      * the page's own authorization, the action found in the scope, the row through the table's
@@ -1244,7 +1254,7 @@ abstract class Page implements HasMiddleware
             : array_search($kind, $kinds, true);
         $found = $index === false || $index === null ? null : $callable[$index];
 
-        abort_if($found === null, 404);
+        abort_if($found === null, $this->refusesUndrawnCall($key, $request) ? 403 : 404);
 
         [$action, $ancestors] = $found;
         $form = self::callForm($ancestors);

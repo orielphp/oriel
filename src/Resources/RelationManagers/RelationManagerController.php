@@ -50,6 +50,7 @@ final class RelationManagerController
         $parent = $this->writableParent($manager, $resource, $request);
 
         $manager::authorizeMutation($parent, 'create');
+        $this->refuseUnauthorized($manager, $resource, $parent, 'store', $request);
 
         Form::shareRequestContext($request, Operation::Create, null, $manager::getRelationship($parent)->getRelated()::class);
 
@@ -289,6 +290,7 @@ final class RelationManagerController
         $relation = $manager::getPivotRelationship($parent, 'the attach route');
 
         $manager::authorizeMutation($parent, 'attach');
+        $this->refuseUnauthorized($manager, $resource, $parent, 'attach', $request);
 
         if ($request->isAttemptingPrecognition()) {
             $attachRequest = $manager::getAttachRequest();
@@ -361,6 +363,7 @@ final class RelationManagerController
         $relation = $manager::getPivotRelationship($parent, 'the bulk detach route');
 
         $manager::authorizeMutation($parent, 'detachAny');
+        $this->refuseUnauthorized($manager, $resource, $parent, 'bulkDetach', $request);
 
         $table = $manager::getTable($parent);
 
@@ -389,6 +392,7 @@ final class RelationManagerController
         $relation = $manager::getForeignKeyRelationship($parent, 'the associate route');
 
         $manager::authorizeMutation($parent, 'associate');
+        $this->refuseUnauthorized($manager, $resource, $parent, 'associate', $request);
 
         $completed = ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'associate', $request), $relation->getRelated()->getConnection(), fn (): array => $manager::handleAssociate($relation, $this->recordKeys($request)), static fn (): array => $request->validate(['recordId' => ['required']]));
 
@@ -427,6 +431,7 @@ final class RelationManagerController
         $relation = $manager::getForeignKeyRelationship($parent, 'the bulk dissociate route');
 
         $manager::authorizeMutation($parent, 'dissociateAny');
+        $this->refuseUnauthorized($manager, $resource, $parent, 'bulkDissociate', $request);
 
         $table = $manager::getTable($parent);
 
@@ -542,6 +547,7 @@ final class RelationManagerController
         $parent = $this->writableParent($manager, $resource, $request);
 
         $manager::authorizeMutation($parent, 'deleteAny');
+        $this->refuseUnauthorized($manager, $resource, $parent, 'bulkDestroy', $request);
 
         $table = $manager::getTable($parent);
 
@@ -657,6 +663,7 @@ final class RelationManagerController
             throw $this->notSoftDeleting($relation->getRelated(), $verb);
         }
         $this->refuseDuplicateKeys($manager, $relation, 'bulk '.($ability === 'restoreAny' ? 'restore' : 'force delete'));
+        $this->refuseUnauthorized($manager, $resource, $parent, $ability === 'restoreAny' ? 'bulkRestore' : 'bulkForceDelete', $request);
 
         $table = $manager::getTable($parent);
         $keys = $this->selectedKeys($request, $table);
@@ -864,6 +871,18 @@ final class RelationManagerController
     private function refuseUndrawn(string $manager, string $resource, Model $parent, Model $record, string $route, Request $request): void
     {
         abort_if($manager::getTable($parent)->refusesRowWrite($manager::getUrl($resource, $route, $parent), $request->method(), $record), 403);
+    }
+
+    /**
+     * A forged header or bulk write whose action authorize() refuses answers 403, as a row's does
+     * through refuseUndrawn() (decision D10).
+     *
+     * @param  class-string<RelationManager>  $manager
+     * @param  class-string<resource>  $resource
+     */
+    private function refuseUnauthorized(string $manager, string $resource, Model $parent, string $route, Request $request): void
+    {
+        abort_if($manager::getTable($parent)->refusesUnauthorizedWrite($manager::getUrl($resource, $route, $parent), $request->method()), 403);
     }
 
     /**

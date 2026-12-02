@@ -67,7 +67,12 @@ trait CanImportRecords
 
     private function importAction(string $key): ImportAction
     {
-        return $this->importActions()[$key] ?? abort(404);
+        $import = $this->importActions(apart: true)[$key] ?? abort(404);
+
+        // Found apart from its authorization, so a refusal answers 403 where a hidden or disabled action is missing (decision D10).
+        abort_unless($import->isAuthorized(), 403);
+
+        return $import;
     }
 
     /**
@@ -78,18 +83,22 @@ trait CanImportRecords
      * @param  list<Component>|null  $actions
      * @return array<string, ImportAction>
      */
-    private function importActions(?array $actions = null): array
+    private function importActions(?array $actions = null, bool $apart = false): array
     {
         $found = [];
 
         foreach ($actions ?? [...$this->headerActions, ...$this->pageHeaderActions] as $action) {
+            if ($apart) {
+                self::askApart($action);
+            }
+
             if (! $action->isVisible()) {
                 continue;
             }
 
             if ($action instanceof ActionGroup) {
-                $found = [...$found, ...$this->importActions($action->componentChildren())];
-            } elseif ($action instanceof ImportAction && ! $action->isDisabled() && $action->refusedUnderNotification() === null && $action->reactiveScopeKey() !== null) {
+                $found = [...$found, ...$this->importActions($action->componentChildren(), $apart)];
+            } elseif ($action instanceof ImportAction && ! $action->isDisabled() && ($apart || $action->refusedUnderNotification() === null) && $action->reactiveScopeKey() !== null) {
                 $found[$action->reactiveScopeKey()] = $action;
             }
         }

@@ -1013,7 +1013,9 @@ final class Table extends Component implements DefersLoading
      */
     public function export(string $action, Request $request): SymfonyResponse
     {
-        $export = $this->exportActions()[$action] ?? abort(404);
+        $export = $this->exportActions(apart: true)[$action] ?? abort(404);
+
+        abort_unless($export->isAuthorized(), 403);
 
         if ($this->query === null) {
             throw new LogicException(sprintf('The table "%s" is fed by records(), and an export reads its rows through a query in a queued job. Feed the table with query().', $this->id));
@@ -1037,6 +1039,14 @@ final class Table extends Component implements DefersLoading
         return $export->startExport($request, $this->exportOrder($query, $state));
     }
 
+    /** An action and every member of a group, asked for authorization apart from their other conditions. */
+    private static function askApart(Component $action): void
+    {
+        $action instanceof ActionGroup ? $action->eachAction(static function (Action $member): void {
+            $member->askAuthorizationApart();
+        }) : ($action instanceof Action ? $action->askAuthorizationApart() : null);
+    }
+
     /**
      * The reader's sort, or the reorder column while reordering, and never the grouping.
      *
@@ -1052,22 +1062,30 @@ final class Table extends Component implements DefersLoading
     /**
      * Every export action among the table's header and toolbar actions, groups included, by key.
      *
+     * `$apart` asks authorization apart from the other conditions, as the page call route does: a
+     * route then finds an export authorize() refuses and answers it with 403, where a hidden or
+     * disabled one is not found (decision D10).
+     *
      * @param  list<Component>|null  $actions
      * @return array<string, ExportAction|ExportBulkAction>
      */
-    private function exportActions(?array $actions = null): array
+    private function exportActions(?array $actions = null, bool $apart = false): array
     {
         $found = [];
 
         foreach ($actions ?? [...$this->headerActions, ...$this->toolbarActions, ...$this->pageHeaderActions] as $action) {
+            if ($apart) {
+                self::askApart($action);
+            }
+
             // A hidden or disabled export answers no request, as v5 refuses to call it.
             if (! $action->isVisible()) {
                 continue;
             }
 
             if ($action instanceof ActionGroup) {
-                $found = [...$found, ...$this->exportActions($action->componentChildren())];
-            } elseif (($action instanceof ExportAction || $action instanceof ExportBulkAction) && ! $action->isDisabled() && $action->refusedUnderNotification() === null && $action->reactiveScopeKey() !== null) {
+                $found = [...$found, ...$this->exportActions($action->componentChildren(), $apart)];
+            } elseif (($action instanceof ExportAction || $action instanceof ExportBulkAction) && ! $action->isDisabled() && ($apart || $action->refusedUnderNotification() === null) && $action->reactiveScopeKey() !== null) {
                 $found[$action->reactiveScopeKey()] = $action;
             }
         }
@@ -2461,6 +2479,32 @@ final class Table extends Component implements DefersLoading
     public function refusesRowWrite(string|array $url, string $method, mixed $record, array $alsoDrawn = []): bool
     {
         return $this->refusesRow(static fn (Action $action): bool => in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method), $record, $alsoDrawn);
+    }
+
+    /**
+     * Whether the header and toolbar actions that send to this url with this method all refuse the
+     * reader by authorize(), as v5's mountAction() refuses an unauthorized action. A write route
+     * answers it with 403 (decision D10); a url no such action sends to answers false, and hidden()
+     * alone refuses nothing here, as on a row it is ADR-0162's undrawn check.
+     *
+     * @param  string|list<string>  $url
+     */
+    public function refusesUnauthorizedWrite(string|array $url, string $method): bool
+    {
+        $allowed = [];
+        $walk = static function (array $actions) use (&$walk, &$allowed, $url, $method): void {
+            foreach ($actions as $action) {
+                if ($action instanceof ActionGroup) {
+                    $walk($action->componentChildren());
+                } elseif ($action instanceof Action && in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method)) {
+                    $allowed[] = $action->isAuthorized();
+                }
+            }
+        };
+
+        $walk([...$this->headerActions, ...$this->toolbarActions]);
+
+        return $allowed !== [] && ! in_array(true, $allowed, true);
     }
 
     /**
