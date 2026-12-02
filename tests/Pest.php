@@ -13,6 +13,7 @@ use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Form;
@@ -457,4 +458,11 @@ function tableProps(Table $table, Request $request = new Request): array
     app()->instance('request', $request);
 
     return $table->toNode()['props'];
+}
+
+function oneRowMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->records([['_key' => '1', 'name' => 'Ada Lovelace']]);
 }

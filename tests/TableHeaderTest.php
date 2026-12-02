@@ -11,14 +11,6 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 
-/** The table header region, under the headerActions() row rather than beside it. */
-function headerTable(): Table
-{
-    return Table::make('members')
-        ->columns([TextColumn::make('name')])
-        ->records([['_key' => '1', 'name' => 'Ada Lovelace']]);
-}
-
 /** @return array<string, mixed> */
 function headerProps(Table $table): array
 {
@@ -29,7 +21,7 @@ function headerProps(Table $table): array
 }
 
 it('omits every header key when no header is declared', function () {
-    $props = headerProps(headerTable());
+    $props = headerProps(oneRowMembersTable());
 
     expect($props)->not->toHaveKey('heading')
         ->and($props)->not->toHaveKey('description')
@@ -39,7 +31,7 @@ it('omits every header key when no header is declared', function () {
 
 it('emits the heading and description as plain strings', function () {
     $props = headerProps(
-        headerTable()->heading('Team members')->description('Everyone with access.'),
+        oneRowMembersTable()->heading('Team members')->description('Everyone with access.'),
     );
 
     expect($props['heading'])->toBe('Team members')
@@ -48,7 +40,7 @@ it('emits the heading and description as plain strings', function () {
 
 it('resolves a closure heading and description at serialization (ADR-0017 D2)', function () {
     $props = headerProps(
-        headerTable()
+        oneRowMembersTable()
             ->heading(fn (): string => 'Resolved heading')
             ->description(fn (): string => 'Resolved description'),
     );
@@ -59,7 +51,7 @@ it('resolves a closure heading and description at serialization (ADR-0017 D2)', 
 
 it('omits a heading or description whose closure resolves to null', function () {
     $props = headerProps(
-        headerTable()
+        oneRowMembersTable()
             ->heading(fn (): ?string => null)
             ->description(fn (): ?string => null),
     );
@@ -70,7 +62,7 @@ it('omits a heading or description whose closure resolves to null', function () 
 
 it('serializes header actions in document order, plain actions and groups alike', function () {
     $props = headerProps(
-        headerTable()->headerActions([
+        oneRowMembersTable()->headerActions([
             Action::make('New member')->url('/members/create'),
             ActionGroup::make([Action::make('Import')->url('/members/import')])->label('More'),
         ]),
@@ -85,7 +77,7 @@ it('serializes header actions in document order, plain actions and groups alike'
 
 it('drops a hidden header action, and omits the key when every one is hidden', function () {
     $props = headerProps(
-        headerTable()->headerActions([
+        oneRowMembersTable()->headerActions([
             Action::make('Visible')->url('/a'),
             Action::make('Hidden')->url('/b')->hidden(),
         ]),
@@ -97,7 +89,7 @@ it('drops a hidden header action, and omits the key when every one is hidden', f
     // Positive control: the same setter with everything hidden emits no key at all, rather than an
     // empty list.
     $empty = headerProps(
-        headerTable()->headerActions([Action::make('Hidden')->url('/b')->hidden()]),
+        oneRowMembersTable()->headerActions([Action::make('Hidden')->url('/b')->hidden()]),
     );
 
     expect($empty)->not->toHaveKey('headerActions');
@@ -105,7 +97,7 @@ it('drops a hidden header action, and omits the key when every one is hidden', f
 
 it('accepts a plain Action carrying accessSelectedRecords (ADR-0040 S1)', function () {
     $props = headerProps(
-        headerTable()
+        oneRowMembersTable()
             ->selectable()
             ->headerActions([
                 Action::make('Archive selected')->action('/members/archive')->accessSelectedRecords(),
@@ -116,13 +108,13 @@ it('accepts a plain Action carrying accessSelectedRecords (ADR-0040 S1)', functi
 });
 
 it('refuses a bulk action in the header region, and names the alternative', function () {
-    expect(fn () => headerTable()->headerActions([
+    expect(fn () => oneRowMembersTable()->headerActions([
         BulkAction::make('Deactivate selected')->action('/members/deactivate'),
     ]))->toThrow(InvalidArgumentException::class, 'toolbarActions()');
 });
 
 it('refuses a bulk action hiding inside a header action group', function () {
-    expect(fn () => headerTable()->headerActions([
+    expect(fn () => oneRowMembersTable()->headerActions([
         ActionGroup::make([
             Action::make('Import')->url('/members/import'),
             BulkAction::make('Deactivate selected')->action('/members/deactivate'),
@@ -131,14 +123,14 @@ it('refuses a bulk action hiding inside a header action group', function () {
 });
 
 it('refuses a row placeholder in a header action, which acts on the whole table', function () {
-    expect(fn () => headerTable()->headerActions([
+    expect(fn () => oneRowMembersTable()->headerActions([
         Action::make('Edit')->url('/members/{key}/edit'),
     ]))->toThrow(InvalidArgumentException::class, '{key}');
 });
 
 it('omits the position when it is Adaptive, which is what every table already does', function () {
     $props = headerProps(
-        headerTable()
+        oneRowMembersTable()
             ->headerActions([Action::make('New')->url('/new')])
             ->headerActionsPosition(HeaderActionsPosition::Adaptive),
     );
@@ -148,13 +140,13 @@ it('omits the position when it is Adaptive, which is what every table already do
 
 it('emits the position when it is Bottom, set either way round', function () {
     $chained = headerProps(
-        headerTable()
+        oneRowMembersTable()
             ->headerActions([Action::make('New')->url('/new')])
             ->headerActionsPosition(HeaderActionsPosition::Bottom),
     );
 
     $positional = headerProps(
-        headerTable()->headerActions(
+        oneRowMembersTable()->headerActions(
             [Action::make('New')->url('/new')],
             HeaderActionsPosition::Bottom,
         ),
@@ -166,7 +158,7 @@ it('emits the position when it is Bottom, set either way round', function () {
 
 it('resolves a closure position', function () {
     $props = headerProps(
-        headerTable()
+        oneRowMembersTable()
             ->headerActions([Action::make('New')->url('/new')])
             ->headerActionsPosition(fn (): HeaderActionsPosition => HeaderActionsPosition::Bottom),
     );
@@ -222,11 +214,11 @@ it('serializes a modal-bearing header action exactly as its toolbar sibling does
         ->schema([TextInput::make('email')->label('Email')]);
 
     $header = headerProps(
-        headerTable()->headerActions([$action()]),
+        oneRowMembersTable()->headerActions([$action()]),
     )['headerActions'][0];
 
     $toolbar = headerProps(
-        headerTable()->toolbarActions([$action()]),
+        oneRowMembersTable()->toolbarActions([$action()]),
     )['toolbarActions'][0];
 
     // Compared as the JSON both slots actually ship, which pins key ORDER too
