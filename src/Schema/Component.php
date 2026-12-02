@@ -1397,8 +1397,8 @@ abstract class Component
      * inherits this; one whose props are computed at serialization overrides it, so the same
      * computation runs whether the node is a root or nested.
      *
-     * Every Closure-valued prop resolves here with an empty named bag: no component-level prop is
-     * record-aware. A subclass override that calls parent::resolveProps() first, as Action, Form
+     * Every Closure-valued prop resolves here with the component's evaluation bag (`record`, `get`,
+     * `set`, `operation` and the rest of evaluationBag()). A subclass override that calls parent::resolveProps() first, as Action, Form
      * and Table do, sees resolved values.
      *
      * @return array<string, mixed>
@@ -1407,7 +1407,8 @@ abstract class Component
     {
         $props = array_map(fn (mixed $value): mixed => $this->evaluate($value), $this->resolvableProps());
 
-        // A closure resolving to null asks for the default too: null never rides the wire.
+        // A prop declared with a default drops a closure's null as it drops the default itself. A
+        // plain prop() closure resolving to null still serializes null.
         foreach ($this->propDefaults as $name => $default) {
             if (array_key_exists($name, $props) && ($props[$name] === $default || $props[$name] === null)) {
                 unset($props[$name]);
