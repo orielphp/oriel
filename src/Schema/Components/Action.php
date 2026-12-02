@@ -2192,19 +2192,11 @@ class Action extends Component
      */
     private function refuseSaveTriggersInModal(): void
     {
-        $pending = [...$this->componentChildren(), ...$this->slotComponents()];
-
-        while (($component = array_shift($pending)) !== null) {
-            if ($component instanceof Form) {
-                continue;
-            }
-
+        $this->walk(function (Component $component): void {
             if (($component instanceof self && $component->savesEnclosingForm()) || ($component instanceof Field && $component->triggersSave())) {
                 throw new LogicException(sprintf('The action "%s" draws a save trigger in its modal (savesForm() on an action, or savesOnChange() on a field), and a modal draws outside the form around its action, so the trigger would save nothing. Put the trigger in the form itself.', $this->reactiveScopeLabel()));
             }
-
-            array_push($pending, ...$component->componentChildren(), ...$component->slotComponents());
-        }
+        }, Component::STOP_AT_FORM);
     }
 
     /**
