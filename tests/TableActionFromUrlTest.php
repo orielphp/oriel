@@ -248,3 +248,11 @@ it('opens no row action the policy refuses under authorizationNotification(), an
 
     expect(tafTableProps($this, '?tableAction=audit&tableActionRecord=1')['mountedRecordAction']['action'])->toBe('audit');
 });
+
+it('draws the refusal toast of a ?tableAction= link on the page the link opens, not on the next request', function (): void {
+    TafDepartmentPolicy::$update = false;
+
+    $props = $this->get('/taf-departments?tableAction=audit&tableActionRecord=1', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props');
+
+    expect(array_column($props['oriel']['notifications'], 'title'))->toBe(['Not yours']);
+});

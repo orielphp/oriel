@@ -492,24 +492,49 @@ abstract class Page implements HasMiddleware
             SkipUnchangedSessionWrite::holdFlash($request);
         }
 
+        // Built here, before Inertia resolves the props, when the answer carries them: Inertia
+        // resolves the shared `oriel` bag first, so a toast a build sends (a refusal under
+        // authorizationNotification()) would otherwise reach only the next request.
+        $regions = $this->regionProps();
+        $envelope = $this->answerCarries($request, $component, 'envelope') ? $this->renderedEnvelope() : null;
+        $actionScope = $this->answerCarries($request, $component, self::ACTION_SCOPE_PROP, optional: true) ? $this->actionScope() : null;
+        $formScope = $this->answerCarries($request, $component, self::FORM_SCOPE_PROP, optional: true) ? $this->formScope() : null;
+
         return Inertia::render($component, [
             // A closure, not a built envelope: Inertia filters before it resolves, so an `only:
             // ['regions.tasks']` visit never builds content(), with no form, fill or query. This
             // holds only because `envelope` is a sibling of `regions`: an intermediate closure
             // would be invoked to reach a leaf and ship its whole subtree (inertia-laravel
             // PropsResolver::resolveProps).
-            'envelope' => fn (): array => $this->renderedEnvelope(),
+            'envelope' => fn (): array => $envelope ?? $this->renderedEnvelope(),
             'title' => $this->getTitle(),
             self::BREADCRUMBS_PROP => fn (): array => $this->breadcrumbsProp(),
-            ...$this->regionProps(),
+            ...$regions,
             // Optional, so an ordinary response never carries the key or runs the closure; only a
             // modal's partial reload names it.
-            self::ACTION_SCOPE_PROP => Inertia::optional(fn (): ?array => $this->actionScope()),
+            self::ACTION_SCOPE_PROP => Inertia::optional(fn (): ?array => $actionScope),
             // The page form's counterpart, optional for the same reason.
-            self::FORM_SCOPE_PROP => Inertia::optional(fn (): ?array => $this->formScope()),
+            self::FORM_SCOPE_PROP => Inertia::optional(fn (): ?array => $formScope),
             ...$this->layoutProps(),
             ...$extra,
         ]);
+    }
+
+    /**
+     * Whether this response carries the top level prop: every prop but an optional one on a full
+     * visit, and on a partial reload of this component the props it names, as Inertia filters them.
+     */
+    private function answerCarries(Request $request, string $component, string $prop, bool $optional = false): bool
+    {
+        if ($request->header('X-Inertia-Partial-Component') !== $component) {
+            return ! $optional;
+        }
+
+        $named = static fn (string $header): array => array_filter(explode(',', (string) $request->header($header, '')));
+        $matches = static fn (array $paths): bool => array_any($paths, static fn (string $path): bool => $path === $prop || str_starts_with($path, $prop.'.'));
+        $only = $named('X-Inertia-Partial-Data');
+
+        return ($only === [] ? ! $optional : $matches($only)) && ! in_array($prop, $named('X-Inertia-Partial-Except'), true);
     }
 
     /** The Inertia component the host binds, and so the layout it draws the page in. */

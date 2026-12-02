@@ -245,6 +245,19 @@ it('runs no state writing action refused under authorizationNotification(), and 
         ->and($pass($item)['props']['reactiveWrites'])->toBe(['items.1.unit_price']);
 });
 
+it('draws the refusal toast of a refused state writing action on the reactive answer itself', function () use ($rows): void {
+    Page::route('fsa-refused', FsaRefusedPage::class);
+    FsaGate::$allowed = false;
+
+    $props = $this->post('/fsa-refused/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'order', 'state' => ['items' => $rows], 'updated' => null, Page::REACTIVE_CALL_KEY => ['action' => 'forbid']]], [
+        ...FSA_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
+    ])->assertOk()->json('props');
+
+    expect(array_column($props['oriel']['notifications'], 'title'))->toBe(['Not allowed']);
+});
+
 class FsaTwinPage extends Page
 {
     protected function content(): array
