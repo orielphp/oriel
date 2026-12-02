@@ -306,13 +306,13 @@ abstract class Page implements HasMiddleware
     /**
      * Registers a page: its GET, the POST a reactive form's state goes to for re-evaluation, the
      * GET an async select's search goes to, the POST a table's column state goes to, and the GET a
-     * table's lazy tab badges are asked at. All point
+     * table's lazy tab badges are asked at, and the POST an action's closure runs on. All point
      * at the same Page class, so no endpoint re-derives auth, middleware or request reading: the
      * page is the handler.
      *
      * It returns a registrar rather than the GET route for security:
      * `Page::route(...)->middleware('auth')` on one route would leave the endpoints, which rebuild
-     * the page's content, open. The registrar applies every call to all five.
+     * the page's content, open. The registrar applies every call to every one of them.
      *
      * @param  class-string<Page>  $page
      */
@@ -361,7 +361,7 @@ abstract class Page implements HasMiddleware
 
     /**
      * Whether the reader may read this page. Asked before anything builds, on the page's GET and on
-     * all three endpoints route() registers, as v5 asks it on mount and on every request: a
+     * every endpoint route() registers, as v5 asks it on mount and on every request: a
      * re-evaluation re-renders the page's content over POST, so it is authorized as the read it is,
      * whatever a host's verb-based authorizer makes of a POST. True by default, leaving the host's
      * middleware to decide.
@@ -437,14 +437,7 @@ abstract class Page implements HasMiddleware
 
     public function __invoke(Request $request): Response
     {
-        abort_unless(static::canAccess(), 403);
-
-        $this->requestInstance = $request;
-        $this->visiting = $request->isMethod('GET');
-
-        $this->authorizeAccess();
-
-        $this->mountFilters();
+        $this->enterEndpoint($request, visiting: $request->isMethod('GET'));
 
         $this->pageComponent = $component = $this->inertiaComponent();
 
@@ -1183,19 +1176,13 @@ abstract class Page implements HasMiddleware
      */
     public function callMountedAction(Request $request): SymfonyResponse
     {
-        abort_unless(static::canAccess(), 403);
-
-        $this->requestInstance = $request;
-        $this->visiting = false;
-
-        $this->authorizeAccess();
-        $this->mountFilters();
+        $this->enterEndpoint($request);
 
         $key = $request->route(self::CALL_ACTION);
         $recordKey = $request->route(self::CALL_RECORD);
         $region = $request->query(self::CALL_REGION);
 
-        abort_unless(is_string($key) && ($region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions()))), 404);
+        abort_unless(is_string($key) && $this->declaresRegion($region), 404);
 
         $components = $region === null ? $this->content() : $this->regionComponents($region);
 
@@ -1480,18 +1467,12 @@ abstract class Page implements HasMiddleware
      */
     public function tabBadges(Request $request): JsonResponse
     {
-        abort_unless(static::canAccess(), 403);
-
-        $this->requestInstance = $request;
-
-        $this->authorizeAccess();
-        $this->mountFilters();
+        $this->enterEndpoint($request);
 
         $id = $request->route(self::COLUMNS_TABLE);
         $region = $request->route(self::COLUMNS_REGION);
 
-        abort_unless(is_string($id) && $id !== '', 404);
-        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions())), 404);
+        abort_unless(is_string($id) && $id !== '' && $this->declaresRegion($region), 404);
 
         foreach (self::scopeTables($region === null ? $this->content() : $this->regionComponents($region)) as $table) {
             if ($table->deferredLoadingKey() === $id && $table->hasLazyLoadedTabBadges()) {
@@ -1536,15 +1517,12 @@ abstract class Page implements HasMiddleware
      */
     public function persistColumns(Request $request): SymfonyResponse
     {
-        abort_unless(static::canAccess(), 403);
-
-        $this->requestInstance = $request;
+        $this->enterEndpoint($request);
 
         $id = $request->route(self::COLUMNS_TABLE);
         $region = $request->route(self::COLUMNS_REGION);
 
-        abort_unless(is_string($id) && $id !== '', 404);
-        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions())), 404);
+        abort_unless(is_string($id) && $id !== '' && $this->declaresRegion($region), 404);
 
         foreach (self::scopeTables($region === null ? $this->content() : $this->regionComponents($region)) as $table) {
             if ($table->deferredLoadingKey() === $id && $table->persistsColumns()) {
@@ -1611,16 +1589,12 @@ abstract class Page implements HasMiddleware
      */
     public function searchOptions(Request $request): JsonResponse
     {
-        abort_unless(static::canAccess(), 403);
-
-        $this->requestInstance = $request;
-        $this->mountFilters();
+        $this->enterEndpoint($request);
 
         $field = $request->route(self::OPTIONS_FIELD);
         $region = $request->route(self::OPTIONS_REGION);
 
-        abort_unless(is_string($field) && $field !== '', 404);
-        abort_unless($region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions())), 404);
+        abort_unless(is_string($field) && $field !== '' && $this->declaresRegion($region), 404);
 
         $search = $request->query('search');
         $search = is_string($search) ? trim($search) : '';
@@ -1746,7 +1720,7 @@ abstract class Page implements HasMiddleware
             return null;
         }
 
-        if ($region !== null && (! is_string($region) || ! array_key_exists($region, $this->declaredRegions()))) {
+        if (! $this->declaresRegion($region)) {
             return null;
         }
 
@@ -2367,7 +2341,7 @@ abstract class Page implements HasMiddleware
             return null;
         }
 
-        if ($region !== null && (! is_string($region) || ! array_key_exists($region, $this->declaredRegions()))) {
+        if (! $this->declaresRegion($region)) {
             return null;
         }
 
@@ -3188,6 +3162,32 @@ abstract class Page implements HasMiddleware
     protected function extraProps(): array
     {
         return [];
+    }
+
+    /**
+     * The prelude every route a page registers runs before anything builds: the page's own
+     * authorization (canAccess(), then authorizeAccess() with the request in hand) and a
+     * dashboard's filters.
+     */
+    private function enterEndpoint(Request $request, bool $visiting = false): void
+    {
+        abort_unless(static::canAccess(), 403);
+
+        $this->requestInstance = $request;
+        $this->visiting = $visiting;
+
+        $this->authorizeAccess();
+        $this->mountFilters();
+    }
+
+    /**
+     * Whether the posted region is none or one this page declares.
+     *
+     * @phpstan-assert-if-true string|null $region
+     */
+    private function declaresRegion(mixed $region): bool
+    {
+        return $region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions()));
     }
 
     /** A dashboard's `$filters` (`HasFilters`), set before anything builds on every route that builds the page's content. */

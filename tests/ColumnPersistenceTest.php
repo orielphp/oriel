@@ -214,3 +214,29 @@ it('answers a column save with Laravel\'s own response, so host middleware that 
         ->assertNoContent()
         ->assertHeader('X-UA-Compatible', 'IE=edge');
 });
+
+class CpRefusingPage extends CpPage
+{
+    public static bool $authorized = true;
+
+    protected function authorizeAccess(): void
+    {
+        abort_unless(self::$authorized, 403);
+    }
+}
+
+it('refuses a column save to a reader the page\'s authorizeAccess() refuses, as its visit does', function (): void {
+    Page::route('cp-refusing', CpRefusingPage::class);
+    $posted = ['columns' => ['order' => ['plan', 'name', 'email'], 'hidden' => []]];
+
+    CpRefusingPage::$authorized = false;
+    $this->postJson('/cp-refusing/'.Page::COLUMNS_SEGMENT.'/members', $posted)->assertForbidden();
+
+    expect(CpStore::$saved)->toBe([]);
+
+    // The positive control: the reader the page allows saves.
+    CpRefusingPage::$authorized = true;
+    $this->postJson('/cp-refusing/'.Page::COLUMNS_SEGMENT.'/members', $posted)->assertNoContent();
+
+    expect(CpStore::$saved)->toBe([['order' => ['plan', 'name', 'email'], 'hidden' => []]]);
+});

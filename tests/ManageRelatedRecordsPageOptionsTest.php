@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;
@@ -104,7 +105,24 @@ class MroManageComments extends ManageRelatedRecords
     }
 }
 
+class MroCommentPolicy
+{
+    public static bool $viewAny = true;
+
+    public function viewAny(?object $user): bool
+    {
+        return self::$viewAny;
+    }
+
+    public function create(?object $user): bool
+    {
+        return true;
+    }
+}
+
 beforeEach(function (): void {
+    MroCommentPolicy::$viewAny = true;
+
     Schema::create('mro_posts', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
@@ -138,4 +156,17 @@ it('draws a searchable relationship select in the page\'s form against the page\
     $this->post('/mro-posts/1/comments/_oriel/call/create', ['title' => 'Added', 'author_id' => 2])->assertRedirect();
 
     expect(MroComment::query()->where('title', 'Added')->value('author_id'))->toBe(2);
+});
+
+it('refuses the page\'s option search to a reader the page refuses, as it refuses the page', function (): void {
+    Gate::policy(MroComment::class, MroCommentPolicy::class);
+    $url = '/mro-posts/1/comments/_oriel/options/author_id?search=gra';
+
+    // The positive control: the reader the related model's viewAny allows searches.
+    $this->getJson($url)->assertOk()->assertExactJson([['value' => 2, 'label' => 'Grace']]);
+
+    MroCommentPolicy::$viewAny = false;
+
+    $this->get('/mro-posts/1/comments', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertForbidden();
+    $this->getJson($url)->assertForbidden();
 });

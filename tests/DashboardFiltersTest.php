@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Dashboard\Concerns\HasFiltersForm;
+use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Envelope;
 
 /*
@@ -54,6 +56,22 @@ function dashVisit(mixed $test, string $url): array
     $content = $test->get($url, DASH_INERTIA)->assertOk()->json('props.envelope.schema.children');
 
     return ['form' => $content[0], 'read' => json_decode($content[1]['props']['value'], true)];
+}
+
+class DashColumnsPage extends DashFiltersPage
+{
+    /** @var list<mixed> */
+    public static array $saved = [];
+
+    protected function content(): array
+    {
+        return [
+            Table::make('members')->columns([TextColumn::make('name'), TextColumn::make('plan')->toggleable()])->reorderableColumns()->records([['_key' => '1', 'name' => 'Ada', 'plan' => 'Pro']])
+                ->persistColumnsUsing(fn (): null => null, function (): void {
+                    self::$saved[] = $this->filters;
+                }),
+        ];
+    }
 }
 
 beforeEach(function (): void {
@@ -107,6 +125,16 @@ it('reads the filters on the page\'s options route, as on its visit', function (
     dashVisit($this, '/dash?filters[startDate]=2026-04-04');
 
     expect($this->getJson('/dash/'.Page::OPTIONS_SEGMENT.'/tag?search=r')->assertOk()->json('0.label'))->toBe('{"startDate":"2026-04-04"}');
+});
+
+it('reads the filters on the page\'s columns route, as on its visit', function (): void {
+    Page::route('dash-columns', DashColumnsPage::class);
+    DashColumnsPage::$saved = [];
+
+    $this->get('/dash-columns?filters[startDate]=2026-04-04', DASH_INERTIA)->assertOk();
+    $this->postJson('/dash-columns/'.Page::COLUMNS_SEGMENT.'/members', ['columns' => ['order' => ['plan', 'name'], 'hidden' => []]])->assertNoContent();
+
+    expect(DashColumnsPage::$saved)->toBe([['startDate' => '2026-04-04']]);
 });
 
 it('takes live() under v5\'s signature, refusing the onBlur and debounce a form cannot honour rather than reading them as the condition', function (): void {
