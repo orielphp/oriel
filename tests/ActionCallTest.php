@@ -384,22 +384,6 @@ class AclTaskPolicy
 
 const ACL_INERTIA = ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'];
 
-/** @return array<string, mixed>|null */
-function aclFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = aclFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 beforeEach(function (): void {
     AclLog::$log = [];
     AclLog::$canAccess = true;
@@ -446,21 +430,21 @@ beforeEach(function (): void {
 it('draws a closure action posting to the page\'s call route, the row\'s with the key placeholder', function (): void {
     $envelope = $this->get('/acl', ACL_INERTIA)->assertOk()->json('props.envelope');
 
-    expect(aclFind($envelope, 'ping')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/ping')
-        ->and(aclFind($envelope, 'archive')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/archive/{key}')
-        ->and(aclFind($envelope, 'star')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/star/{key}')
-        ->and(aclFind($envelope, 'close')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/close?bulk=1')
+    expect(nodeWithKey($envelope, 'ping')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/ping')
+        ->and(nodeWithKey($envelope, 'archive')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/archive/{key}')
+        ->and(nodeWithKey($envelope, 'star')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/star/{key}')
+        ->and(nodeWithKey($envelope, 'close')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/close?bulk=1')
         // The route form is untouched.
-        ->and(aclFind($envelope, 'route')['props']['action'])->toBe('/acl/own-route');
+        ->and(nodeWithKey($envelope, 'route')['props']['action'])->toBe('/acl/own-route');
 });
 
 it('carries the reader\'s query string on each drawn call url, so the row the reader sees under a filter is the one found', function (): void {
     $envelope = $this->get('/acl?search=Ap&filter[status][values][0]=a&filter[status][values][1]=b&tableAction=archive&tableActionRecord=1&tableActionArguments[x]=1', ACL_INERTIA)->assertOk()->json('props.envelope');
     $query = '?search=Ap&filter%5Bstatus%5D%5Bvalues%5D%5B0%5D=a&filter%5Bstatus%5D%5Bvalues%5D%5B1%5D=b';
 
-    expect(aclFind($envelope, 'archive')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/archive/{key}'.$query)
-        ->and(aclFind($envelope, 'ping')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/ping'.$query)
-        ->and(aclFind($this->get('/acl?search=Ap', ACL_INERTIA)->json('props.envelope'), 'route')['props']['action'])->toBe('/acl/own-route');
+    expect(nodeWithKey($envelope, 'archive')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/archive/{key}'.$query)
+        ->and(nodeWithKey($envelope, 'ping')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/ping'.$query)
+        ->and(nodeWithKey($this->get('/acl?search=Ap', ACL_INERTIA)->json('props.envelope'), 'route')['props']['action'])->toBe('/acl/own-route');
 });
 
 it('runs a header action\'s closure with its declared arguments and the page, then says so', function (): void {
@@ -582,7 +566,7 @@ it('filters a bulk action\'s records by authorizeIndividualRecords(), as v5 does
 it('finds an action drawn in a region through the region the url names', function (): void {
     $envelope = $this->get('/acl', [...ACL_INERTIA, 'X-Inertia-Partial-Component' => 'OrielPage', 'X-Inertia-Partial-Data' => 'regions.side'])->assertOk()->json('props.regions.side');
 
-    expect(aclFind($envelope, 'side')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/side?region=side');
+    expect(nodeWithKey($envelope, 'side')['props']['action'])->toBe('/acl/'.Page::CALL_SEGMENT.'/side?region=side');
 
     $this->post('/acl/'.Page::CALL_SEGMENT.'/side')->assertNotFound();
     $this->post('/acl/'.Page::CALL_SEGMENT.'/side?region=side')->assertRedirect();
@@ -594,7 +578,7 @@ it('finds an action drawn in a region through the region the url names', functio
 it('runs a resource list row action on the resource\'s call route', function (): void {
     $envelope = $this->get('/acl-projects', ACL_INERTIA)->assertOk()->json('props.envelope');
 
-    expect(aclFind($envelope, 'bump')['props']['action'])->toBe('/acl-projects/'.Page::CALL_SEGMENT.'/bump/{key}');
+    expect(nodeWithKey($envelope, 'bump')['props']['action'])->toBe('/acl-projects/'.Page::CALL_SEGMENT.'/bump/{key}');
 
     $this->post('/acl-projects/'.Page::CALL_SEGMENT.'/bump/3')->assertRedirect();
 
@@ -604,7 +588,7 @@ it('runs a resource list row action on the resource\'s call route', function ():
 it('runs a record page\'s header action on the page\'s record, behind the page\'s own ability', function (): void {
     $envelope = $this->get('/acl-projects/4/edit', ACL_INERTIA)->assertOk()->json('props.envelope');
 
-    expect(aclFind($envelope, 'touch')['props']['action'])->toBe('/acl-projects/4/edit/'.Page::CALL_SEGMENT.'/touch');
+    expect(nodeWithKey($envelope, 'touch')['props']['action'])->toBe('/acl-projects/4/edit/'.Page::CALL_SEGMENT.'/touch');
 
     $this->post('/acl-projects/4/edit/'.Page::CALL_SEGMENT.'/touch')->assertRedirect();
     expect(AclLog::$log)->toBe([['touch', 4]]);
@@ -617,7 +601,7 @@ it('runs a record page\'s header action on the page\'s record, behind the page\'
 it('runs a manager\'s row action on its owner\'s child only', function (): void {
     $envelope = $this->get('/acl-projects/1/tasks', ACL_INERTIA)->assertOk()->json('props.envelope');
 
-    expect(aclFind($envelope, 'done')['props']['action'])->toBe('/acl-projects/1/tasks/'.Page::CALL_SEGMENT.'/done/{key}');
+    expect(nodeWithKey($envelope, 'done')['props']['action'])->toBe('/acl-projects/1/tasks/'.Page::CALL_SEGMENT.'/done/{key}');
 
     $this->post('/acl-projects/1/tasks/'.Page::CALL_SEGMENT.'/done/20')->assertNotFound();
     $this->post('/acl-projects/1/tasks/'.Page::CALL_SEGMENT.'/done/10')->assertRedirect();
@@ -637,7 +621,7 @@ it('posts to a url()->postToUrl() closure, where a string returning action() clo
     $node = Table::make('t')->records(fn (): array => [])->columns([TextColumn::make('name')])
         ->recordActions([Action::make('Go')->key('go')->url(fn (): string => '/go/{key}')->postToUrl()])->toNode();
 
-    expect(aclFind($node, 'go')['props']['action'])->toBe('/go/{key}');
+    expect(nodeWithKey($node, 'go')['props']['action'])->toBe('/go/{key}');
 });
 
 it('lets the later action() replace the earlier, as v5\'s one handler does', function (): void {
@@ -667,7 +651,7 @@ it('refuses a call without a CSRF token once the middleware really runs, and run
 });
 
 it('opens the sealed arguments the drawn action carries, and refuses a forged seal before anything runs', function (): void {
-    $seal = aclFind($this->get('/acl', ACL_INERTIA)->json('props.envelope'), 'ping')['props']['arguments'];
+    $seal = nodeWithKey($this->get('/acl', ACL_INERTIA)->json('props.envelope'), 'ping')['props']['arguments'];
 
     $this->post('/acl/'.Page::CALL_SEGMENT.'/ping', [SealedArguments::REQUEST_KEY => $seal])->assertRedirect();
     expect(AclLog::$log)->toBe([['ping', ['source' => 'header']]]);
@@ -906,23 +890,23 @@ it('asks a bulk preset\'s ability once per request, and again for the next reque
     $envelope = $this->actingAs($second)->get('/acl-projects', ACL_INERTIA)->assertOk()->json('props.envelope');
     // The second reader is asked anew and refused, so the preset the first reader saw is gone.
     expect(AclProjectPolicy::$bulkAsked)->toBe(['deleteAny:7', 'deleteAny:8'])
-        ->and(aclFind($envelope, 'sweep'))->toBeNull();
+        ->and(nodeWithKey($envelope, 'sweep'))->toBeNull();
 
     // And the first reader, back again, gets their own answer.
     AclProjectPolicy::$deleteAny = true;
     $envelope = $this->actingAs($first)->get('/acl-projects', ACL_INERTIA)->assertOk()->json('props.envelope');
     expect(AclProjectPolicy::$bulkAsked)->toBe(['deleteAny:7', 'deleteAny:8', 'deleteAny:7'])
-        ->and(aclFind($envelope, 'sweep'))->not->toBeNull();
+        ->and(nodeWithKey($envelope, 'sweep'))->not->toBeNull();
 });
 
 it('hides a record page\'s preset header action the policy refuses for the page\'s record', function (): void {
     $this->actingAs(new User);
 
-    expect(aclFind($this->get('/acl-projects/4/edit', ACL_INERTIA)->json('props.envelope'), 'replicate'))->not->toBeNull();
+    expect(nodeWithKey($this->get('/acl-projects/4/edit', ACL_INERTIA)->json('props.envelope'), 'replicate'))->not->toBeNull();
 
     AclProjectPolicy::$replicate = false;
 
-    expect(aclFind($this->get('/acl-projects/4/edit', ACL_INERTIA)->json('props.envelope'), 'replicate'))->toBeNull();
+    expect(nodeWithKey($this->get('/acl-projects/4/edit', ACL_INERTIA)->json('props.envelope'), 'replicate'))->toBeNull();
 });
 
 class AclAuthPage extends Page
@@ -957,7 +941,7 @@ it('hides an action its authorize() refuses and answers its call with 403, runni
 
     $envelope = $this->get('/acl-auth', ACL_INERTIA)->assertOk()->json('props.envelope');
 
-    expect(aclFind($envelope, 'guarded'))->toBeNull()->and(aclFind($envelope, 'either'))->toBeNull();
+    expect(nodeWithKey($envelope, 'guarded'))->toBeNull()->and(nodeWithKey($envelope, 'either'))->toBeNull();
 
     $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/guarded')->assertForbidden();
     $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/either')->assertForbidden();
@@ -966,7 +950,7 @@ it('hides an action its authorize() refuses and answers its call with 403, runni
     AclLog::$admin = true;
 
     $envelope = $this->get('/acl-auth', ACL_INERTIA)->assertOk()->json('props.envelope');
-    expect(aclFind($envelope, 'guarded'))->not->toBeNull()->and(aclFind($envelope, 'either'))->not->toBeNull();
+    expect(nodeWithKey($envelope, 'guarded'))->not->toBeNull()->and(nodeWithKey($envelope, 'either'))->not->toBeNull();
 
     $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/guarded')->assertRedirect();
     $this->post('/acl-auth/'.Page::CALL_SEGMENT.'/either')->assertRedirect();
@@ -977,7 +961,7 @@ it('draws a refused action under authorizationTooltip() disabled with the refusa
     Page::route('acl-auth', AclAuthPage::class);
     AclLog::$admin = false;
 
-    $node = aclFind($this->get('/acl-auth', ACL_INERTIA)->json('props.envelope'), 'tipped');
+    $node = nodeWithKey($this->get('/acl-auth', ACL_INERTIA)->json('props.envelope'), 'tipped');
 
     expect($node['props']['disabled'] ?? null)->toBeTrue()->and($node['props']['tooltip'] ?? null)->toBe('Admins only');
 
@@ -985,7 +969,7 @@ it('draws a refused action under authorizationTooltip() disabled with the refusa
     expect(AclLog::$log)->toBe([]);
 
     AclLog::$admin = true;
-    $node = aclFind($this->get('/acl-auth', ACL_INERTIA)->json('props.envelope'), 'tipped');
+    $node = nodeWithKey($this->get('/acl-auth', ACL_INERTIA)->json('props.envelope'), 'tipped');
     expect($node['props'])->not->toHaveKey('disabled')->and($node['props'])->not->toHaveKey('tooltip');
 });
 
@@ -993,7 +977,7 @@ it('draws a refused action under authorizationNotification() enabled and answers
     Page::route('acl-auth', AclAuthPage::class);
     AclLog::$admin = false;
 
-    expect(aclFind($this->get('/acl-auth', ACL_INERTIA)->json('props.envelope'), 'told')['props'])->not->toHaveKey('disabled');
+    expect(nodeWithKey($this->get('/acl-auth', ACL_INERTIA)->json('props.envelope'), 'told')['props'])->not->toHaveKey('disabled');
 
     $this->from('/acl-auth')->post('/acl-auth/'.Page::CALL_SEGMENT.'/told')->assertRedirect('/acl-auth');
 
@@ -1128,9 +1112,9 @@ it('runs DeleteAction and DeleteBulkAction on a plain page\'s table with their o
 
     $envelope = $this->get('/acl-presets', ACL_INERTIA)->assertOk()->json('props.envelope');
 
-    expect(aclFind($envelope, 'delete')['props']['action'] ?? null)->toBe('/acl-presets/'.Page::CALL_SEGMENT.'/delete/{key}')
-        ->and(aclFind($envelope, 'delete')['props'])->not->toHaveKey('method')
-        ->and(aclFind($envelope, 'deleteBulk')['props']['action'] ?? null)->toBe('/acl-presets/'.Page::CALL_SEGMENT.'/deleteBulk?bulk=1');
+    expect(nodeWithKey($envelope, 'delete')['props']['action'] ?? null)->toBe('/acl-presets/'.Page::CALL_SEGMENT.'/delete/{key}')
+        ->and(nodeWithKey($envelope, 'delete')['props'])->not->toHaveKey('method')
+        ->and(nodeWithKey($envelope, 'deleteBulk')['props']['action'] ?? null)->toBe('/acl-presets/'.Page::CALL_SEGMENT.'/deleteBulk?bulk=1');
 
     $this->post('/acl-presets/'.Page::CALL_SEGMENT.'/delete/2')->assertRedirect();
     expect(array_column(Notification::flashed(), 'title'))->toBe(['Deleted']);
@@ -1200,7 +1184,7 @@ it('runs a table header, toolbar and empty state action and an infolist\'s actio
     $envelope = $this->get('/acl-places', ACL_INERTIA)->assertOk()->json('props.envelope');
 
     foreach (['head', 'tool', 'start', 'note'] as $key) {
-        expect(aclFind($envelope, $key)['props']['action'] ?? null)->toBe('/acl-places/'.Page::CALL_SEGMENT.'/'.$key);
+        expect(nodeWithKey($envelope, $key)['props']['action'] ?? null)->toBe('/acl-places/'.Page::CALL_SEGMENT.'/'.$key);
         $this->post('/acl-places/'.Page::CALL_SEGMENT.'/'.$key)->assertRedirect();
     }
 
@@ -1229,7 +1213,7 @@ it('runs a column\'s cell action on its row, refusing a row outside the query or
 
     $envelope = $this->get('/acl-cell', ACL_INERTIA)->assertOk()->json('props.envelope');
 
-    expect(aclFind($envelope, 'open-cell')['props']['action'] ?? null)->toBe('/acl-cell/'.Page::CALL_SEGMENT.'/open-cell/{key}');
+    expect(nodeWithKey($envelope, 'open-cell')['props']['action'] ?? null)->toBe('/acl-cell/'.Page::CALL_SEGMENT.'/open-cell/{key}');
 
     $this->post('/acl-cell/'.Page::CALL_SEGMENT.'/open-cell/3')->assertNotFound();
     $this->post('/acl-cell/'.Page::CALL_SEGMENT.'/open-cell/2')->assertNotFound();

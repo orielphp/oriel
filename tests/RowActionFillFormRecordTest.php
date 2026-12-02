@@ -47,25 +47,6 @@ class FfrPage extends Page
     }
 }
 
-/**
- * @param  array<mixed>  $tree
- * @return array<string, mixed>|null
- */
-function ffrFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = ffrFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 beforeEach(function (): void {
     Schema::create('ffr_products', function (Blueprint $table): void {
         $table->id();
@@ -81,12 +62,12 @@ it('withholds a row modal whose fillForm() reads the record, and answers its row
     $beta = FfrProduct::create(['name' => 'Beta', 'price' => '299.00', 'qty' => '41']);
 
     $envelope = $this->get('/ffr', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $adjust = ffrFind($envelope, 'adjust-price');
+    $adjust = nodeWithKey($envelope, 'adjust-price');
 
     // Drawn once for every row, so no row's data rides it.
     expect($adjust['props']['record'] ?? null)->toBe('{key}')
         ->and($adjust['props']['modal']['prefill'] ?? null)->toBeNull()
-        ->and(ffrFind($envelope, 'note')['props']['modal']['prefill'] ?? null)->toBe(['note' => 'Hello']);
+        ->and(nodeWithKey($envelope, 'note')['props']['modal']['prefill'] ?? null)->toBe(['note' => 'Hello']);
 
     $answer = $this->post('/ffr/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'adjust-price', Page::REACTIVE_RECORD_KEY => (string) $beta->getKey()]], [
         'X-Inertia' => 'true',

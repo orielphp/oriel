@@ -58,22 +58,6 @@ class RplPage extends Page
     }
 }
 
-/** @return array<string, mixed>|null */
-function rplFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = rplFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 beforeEach(function (): void {
     RplLog::$log = [];
 
@@ -99,7 +83,7 @@ it('copies the record itself with the excluded attributes left out and the mutat
 
 it('fills its form from the record without the excluded attributes, and saves the validated data on the copy', function (): void {
     $envelope = $this->get('/rpl', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $node = rplFind($envelope, 'replicate-form');
+    $node = nodeWithKey($envelope, 'replicate-form');
 
     expect($node['props']['action'])->toBe('/rpl/'.Page::CALL_SEGMENT.'/replicate-form/{key}')
         ->and($node['props']['record'])->toBe('{key}');

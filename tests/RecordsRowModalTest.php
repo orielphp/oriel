@@ -64,22 +64,6 @@ class RrmAuthorizedPage extends Page
 }
 
 /** @return array<string, mixed>|null */
-function rrmFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = rrmFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
-/** @return array<string, mixed>|null */
 function rrmMount(mixed $test, string $action, string $key): ?array
 {
     return $test->post('/rrm/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => $action, Page::REACTIVE_RECORD_KEY => $key, Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]], [
@@ -99,7 +83,7 @@ beforeEach(function (): void {
 it('withholds a records() row modal reading $record and answers its mount pass against the array row', function (): void {
     $envelope = $this->get('/rrm', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
 
-    expect(rrmFind($envelope, 'rename')['props']['record'] ?? null)->toBe('{key}')
+    expect(nodeWithKey($envelope, 'rename')['props']['record'] ?? null)->toBe('{key}')
         ->and(rrmMount($this, 'rename', 'b')['children'][0]['props']['default'] ?? null)->toBe('Birch')
         ->and(json_encode(rrmMount($this, 'peek', 'b')))->toContain('Peek at Birch');
 });

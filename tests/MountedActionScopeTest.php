@@ -144,25 +144,6 @@ function masScope(mixed $test, string $uri, array $payload): ?array
     ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
 }
 
-/**
- * @param  array<mixed>  $tree
- * @return array<string, mixed>|null
- */
-function masFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = masFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 /** @param array<string, mixed> $node */
 function masDefault(array $node, string $name): mixed
 {
@@ -185,8 +166,8 @@ beforeEach(function (): void {
 it('wires a nested modal that reads its parent and says so, and a reacting one that does not stays unflagged', function (): void {
     $envelope = $this->get('/mas', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
 
-    $reference = masFind($envelope, 'generate-reference');
-    $plain = masFind($envelope, 'plain');
+    $reference = nodeWithKey($envelope, 'generate-reference');
+    $plain = nodeWithKey($envelope, 'plain');
 
     expect($reference['props']['reactive'])->toEndWith('/mas/'.Page::REACTIVE_SEGMENT)
         ->and($reference['props']['readsParent'])->toBeTrue()
@@ -195,7 +176,7 @@ it('wires a nested modal that reads its parent and says so, and a reacting one t
 });
 
 it('draws the nested modal first with no parent, as the page paints it before any modal is open', function (): void {
-    $reference = masFind($this->get('/mas', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->json('props.envelope'), 'generate-reference');
+    $reference = nodeWithKey($this->get('/mas', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->json('props.envelope'), 'generate-reference');
 
     expect(masDefault($reference, 'prefix'))->toBeNull()
         ->and(masDefault($reference, 'chain'))->toBeNull();
@@ -262,7 +243,7 @@ it('re-evaluates a nested modal that reads no parent under a parent with no key'
 });
 
 it('injects the parent to a parameter typed MountedAction under any name, and null at first paint', function (): void {
-    $first = masFind($this->get('/mas-review', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'typed');
+    $first = nodeWithKey($this->get('/mas-review', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'typed');
     $scope = masScope($this, '/mas-review', ['state' => [], 'updated' => null, 'action' => 'typed', 'parents' => [['key' => 'counted', 'state' => ['title' => 'T']]]]);
 
     expect(masDefault($first, 'typed'))->toBe('NONE')
@@ -281,7 +262,7 @@ it('reads the parent for a closure inside a repeater item, which is where the pa
     $envelope = $this->get('/mas-review', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
     $scope = masScope($this, '/mas-review', ['state' => ['note' => 'x'], 'updated' => 'note', 'action' => 'rows-child', 'parents' => [['key' => 'rows-parent', 'state' => ['title' => 'March']]]]);
 
-    expect(masFind($envelope, 'rows-child')['props']['readsParent'] ?? false)->toBeTrue()
+    expect(nodeWithKey($envelope, 'rows-child')['props']['readsParent'] ?? false)->toBeTrue()
         ->and(json_encode($scope))->toContain('ROW:March');
 });
 

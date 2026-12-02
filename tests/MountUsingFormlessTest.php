@@ -103,25 +103,6 @@ function mufMountPass(string $action, array $parentState): array
     ];
 }
 
-/**
- * @param  array<mixed>  $tree
- * @return array<string, mixed>|null
- */
-function mufFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = mufFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 beforeEach(function (): void {
     MufSpy::$mounted = [];
     Page::route('muf', MufPage::class);
@@ -131,7 +112,7 @@ it('wires a confirmation and a content modal for a mount pass, and runs nothing 
     $envelope = $this->get('/muf', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
 
     foreach (['archive-plan', 'preview-plan', 'grouped-archive'] as $key) {
-        $props = mufFind($envelope, $key)['props'];
+        $props = nodeWithKey($envelope, $key)['props'];
 
         expect($props['opensAfterMount'] ?? null)->toBeTrue()
             ->and($props['reactive'] ?? null)->toEndWith('/muf/'.Page::REACTIVE_SEGMENT)
@@ -139,13 +120,13 @@ it('wires a confirmation and a content modal for a mount pass, and runs nothing 
             ->and($props)->not->toHaveKey('readsParent');
     }
 
-    expect(mufFind($envelope, 'archive-plan')['props']['confirm'])->toBeTrue()
+    expect(nodeWithKey($envelope, 'archive-plan')['props']['confirm'])->toBeTrue()
         ->and(MufSpy::$mounted)->toBe([]);
 });
 
 it('leaves a confirmation without mountUsing() unwired, the positive control', function (): void {
     $envelope = $this->get('/muf', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $plain = mufFind($envelope, 'plain-archive')['props'];
+    $plain = nodeWithKey($envelope, 'plain-archive')['props'];
 
     expect($plain)->not->toHaveKey('reactive')
         ->and($plain)->not->toHaveKey('opensAfterMount')

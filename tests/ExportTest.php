@@ -187,22 +187,6 @@ function xptColumnMap(array $overrides = []): array
     ], $overrides);
 }
 
-/** @return array<string, mixed>|null the first node carrying this key, depth first */
-function xptFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = xptFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 function xptCsv(Export $export): string
 {
     $disk = $export->getFileDisk();
@@ -285,7 +269,7 @@ beforeEach(function (): void {
 
 it('draws v5\'s modal: a ticked box and a label per visible column, the hidden one left out', function (): void {
     $envelope = $this->get('/xpt', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $export = xptFind($envelope, ExportAction::KEY);
+    $export = nodeWithKey($envelope, ExportAction::KEY);
 
     $names = [];
     array_walk_recursive($export, function (mixed $value, string|int $key) use (&$names): void {
@@ -479,7 +463,7 @@ it('answers a live field\'s Precognition validation without writing an export', 
 it('draws the modal without the round trip where no page wires it, validating the submit the same way', function (): void {
     $action = ExportAction::make()->exporter(XptMemberExporter::class)->action('/x');
     $node = $action->toNode();
-    $label = xptFind($node, 'columnMap.name.label') ?? collect($node['children'][0]['children'] ?? [])->flatMap(fn (array $flex): array => $flex['children'])->firstWhere('props.name', 'columnMap.name.label');
+    $label = nodeWithKey($node, 'columnMap.name.label') ?? collect($node['children'][0]['children'] ?? [])->flatMap(fn (array $flex): array => $flex['children'])->firstWhere('props.name', 'columnMap.name.label');
 
     expect(json_encode($node))->not->toContain('"live"')
         ->and($label['props'])->not->toHaveKeys(['disabled', 'required']);

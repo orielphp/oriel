@@ -142,25 +142,6 @@ function muMountPass(string $action, array $parentState, bool $mounting = true):
     ];
 }
 
-/**
- * @param  array<mixed>  $tree
- * @return array<string, mixed>|null
- */
-function muFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = muFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 beforeEach(function (): void {
     MuSpy::$mounted = [];
     MuSpy::$ownerDefaults = 0;
@@ -171,12 +152,12 @@ beforeEach(function (): void {
 
 it('tells the renderer a nested action opens only after its page mounts it, and runs nothing at first paint', function (): void {
     $envelope = $this->get('/mu', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $assign = muFind($envelope, 'assign-owner');
+    $assign = nodeWithKey($envelope, 'assign-owner');
 
     expect($assign['props']['opensAfterMount'])->toBeTrue()
         ->and($assign['props']['reactive'])->toEndWith('/mu/'.Page::REACTIVE_SEGMENT)
         ->and($assign['props']['readsParent'])->toBeTrue()
-        ->and(muFind($envelope, 'create-invoice')['props'])->not->toHaveKey('opensAfterMount')
+        ->and(nodeWithKey($envelope, 'create-invoice')['props'])->not->toHaveKey('opensAfterMount')
         ->and(MuSpy::$mounted)->toBe([]);
 });
 

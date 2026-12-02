@@ -62,22 +62,6 @@ class AscPage extends Page
     }
 }
 
-/** @return array<string, mixed>|null */
-function ascFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = ascFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 beforeEach(function (): void {
     AscSpy::$calls = [];
     Schema::create('asc_projects', function (Blueprint $table): void {
@@ -105,7 +89,7 @@ it('draws a header action\'s modal form from its schema closure, asked once with
 it('draws a page header action\'s closure form and runs the closure against it on the call route, validated by its fields', function (): void {
     $envelope = $this->get('/asc', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
 
-    expect(ascFind($envelope, 'draft')['children'][0]['props']['name'] ?? null)->toBe('title');
+    expect(nodeWithKey($envelope, 'draft')['children'][0]['props']['name'] ?? null)->toBe('title');
 
     $this->flushSession()->from('/asc')->post('/asc/'.Page::CALL_SEGMENT.'/draft', ['title' => ''])->assertSessionHasErrors(['title']);
     $this->flushSession()->from('/asc')->post('/asc/'.Page::CALL_SEGMENT.'/draft', ['title' => 'Plan'])->assertSessionHasNoErrors();
@@ -117,7 +101,7 @@ it('withholds a row action\'s closure form that asks for the record, never askin
     $apollo = AscProject::create(['name' => 'Apollo']);
 
     $envelope = $this->get('/asc', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $rename = ascFind($envelope, 'rename');
+    $rename = nodeWithKey($envelope, 'rename');
 
     expect($rename['props']['record'] ?? null)->toBe('{key}')
         ->and($rename)->not->toHaveKey('children')

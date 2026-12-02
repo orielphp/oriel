@@ -102,28 +102,6 @@ class AmsRegionPage extends Page
 }
 
 /**
- * The first node, depth first, carrying this key anywhere in a serialized tree,
- * including a table's record actions, which ride its props.
- *
- * @param  array<mixed>  $tree
- * @return array<string, mixed>|null
- */
-function amsFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = amsFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
-/**
  * @param  array<string, mixed>  $node
  * @return list<string>
  */
@@ -153,18 +131,18 @@ beforeEach(function (): void {
 it('wires the page\'s endpoint onto a keyed action whose modal reads state, and onto nothing else', function (): void {
     $envelope = $this->get('/ams', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
 
-    $estimate = amsFind($envelope, 'estimate');
-    $refund = amsFind($envelope, 'refund');
+    $estimate = nodeWithKey($envelope, 'estimate');
+    $refund = nodeWithKey($envelope, 'refund');
     $rename = collect($envelope['schema']['children'])->first(fn (array $node): bool => ($node['props']['label'] ?? null) === 'Rename');
 
     expect($estimate['props']['reactive'])->toEndWith('/ams/'.Page::REACTIVE_SEGMENT)
         ->and($refund['props']['reactive'])->toEndWith('/ams/'.Page::REACTIVE_SEGMENT)
         ->and($rename['props'])->not->toHaveKey('reactive')
-        ->and(amsFind($envelope, 'secret'))->toBeNull();
+        ->and(nodeWithKey($envelope, 'secret'))->toBeNull();
 });
 
 it('paints a reactive modal first against its literal defaults', function (): void {
-    $estimate = amsFind($this->get('/ams', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->json('props.envelope'), 'estimate');
+    $estimate = nodeWithKey($this->get('/ams', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->json('props.envelope'), 'estimate');
 
     expect(amsFieldNames($estimate))->toBe(['method', 'eta'])
         ->and($estimate['props'])->not->toHaveKey('reactiveWrites');

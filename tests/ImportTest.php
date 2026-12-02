@@ -464,22 +464,6 @@ class ImpPage extends Page
     }
 }
 
-/** @return array<string, mixed>|null the first node carrying this key, depth first */
-function impFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = impFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 /** @return list<string> every field name under a node */
 function impNames(array $node): array
 {
@@ -593,7 +577,7 @@ beforeEach(function (): void {
 
 it('draws v5\'s modal: the file with its upload route, the example link, and no mapper until a file names headers', function (): void {
     $envelope = $this->get('/imp', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $import = impFind($envelope, ImportAction::KEY);
+    $import = nodeWithKey($envelope, ImportAction::KEY);
     $file = collect($import['children'])->firstWhere('props.name', 'file');
 
     expect($import['props']['label'])->toBe('Import imp members')
@@ -919,7 +903,7 @@ it('wires a resource list\'s import to the three routes the resource registers',
     ImpMemberResource::routes('imp-members');
     $this->actingAs($this->uploader);
 
-    $import = impFind($this->get('/imp-members', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), ImportAction::KEY);
+    $import = nodeWithKey($this->get('/imp-members', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), ImportAction::KEY);
     $file = collect($import['children'])->firstWhere('props.name', 'file');
 
     expect($import['props']['action'])->toBe('/imp-members/import/import')
@@ -1077,7 +1061,7 @@ it('wires an import action added after the table\'s import url resolver', functi
         ->importUrlUsing(static fn (string $action): string => "/late/import/{$action}")
         ->headerActions([ImportAction::make()->importer(ImpMemberImporter::class)]);
 
-    $import = impFind($table->toNode(), ImportAction::KEY);
+    $import = nodeWithKey($table->toNode(), ImportAction::KEY);
 
     expect($import['props']['action'])->toBe('/late/import/import')
         ->and(collect($import['children'])->firstWhere('props.name', 'file')['props']['uploadUrl'])->toBe('/late/import/import/upload');
@@ -1424,7 +1408,7 @@ it('wires an import action in the list page\'s header to the routes the resource
     $this->actingAs($this->uploader);
 
     $envelope = $this->get('/imp-header-members', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $import = impFind($envelope, ImportAction::KEY);
+    $import = nodeWithKey($envelope, ImportAction::KEY);
 
     expect($import['props']['action'])->toBe('/imp-header-members/import/import')
         ->and(substr_count((string) json_encode($envelope), '"key":"import"'))->toBe(1);

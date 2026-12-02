@@ -283,3 +283,19 @@ function enforceCsrf(): void
             }
         });
 }
+
+/** @return array<string, mixed>|null */
+function nodeWithKey(array $tree, string $key): ?array
+{
+    if (($tree['key'] ?? null) === $key) {
+        return $tree;
+    }
+
+    foreach ($tree as $value) {
+        if (is_array($value) && ($found = nodeWithKey($value, $key)) !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}

@@ -81,25 +81,6 @@ function murScope(mixed $test, array $payload): ?array
     ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
 }
 
-/**
- * @param  array<mixed>  $tree
- * @return array<string, mixed>|null
- */
-function murFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = murFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 beforeEach(function (): void {
     MurSpy::$mounted = [];
     Schema::create('mur_projects', function (Blueprint $table): void {
@@ -118,19 +99,19 @@ it('draws the row modal whole when only a nested mountUsing() reads the record, 
     MurProject::create(['name' => 'Apollo']);
 
     $envelope = $this->get('/mur?plain=1', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    $rename = murFind($envelope, 'rename');
+    $rename = nodeWithKey($envelope, 'rename');
 
     expect($rename['props'])->not->toHaveKey('record')
         ->and($rename['children'])->not->toBeEmpty()
-        ->and(murFind($rename, 'audit')['props']['record'])->toBe('{key}')
+        ->and(nodeWithKey($rename, 'audit')['props']['record'])->toBe('{key}')
         // Withheld until its row is named, it still opens only on its mount pass.
-        ->and(murFind($rename, 'audit')['props']['opensAfterMount'] ?? false)->toBeTrue();
+        ->and(nodeWithKey($rename, 'audit')['props']['opensAfterMount'] ?? false)->toBeTrue();
 });
 
 it('still withholds the row modal for a closure it draws, when the same closure is also the mount', function (): void {
     MurProject::create(['name' => 'Apollo']);
 
-    $tag = murFind($this->get('/mur', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'tag');
+    $tag = nodeWithKey($this->get('/mur', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'tag');
 
     expect($tag['props']['record'] ?? null)->toBe('{key}');
 });

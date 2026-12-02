@@ -147,22 +147,6 @@ class ListMrsPaged extends ListRecords
 
 const MRS_INERTIA = ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'];
 
-/** @return array<string, mixed>|null */
-function mrsFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = mrsFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 beforeEach(function (): void {
     MrsBrandPolicy::$create = true;
     MrsBrandPolicy::$update = true;
@@ -185,12 +169,12 @@ afterEach(function (): void {
 it('draws a simple resource\'s Create, Edit and View as modals of its form and infolist', function (): void {
     $envelope = $this->get('/mrs-brands', MRS_INERTIA)->assertOk()->json('props.envelope');
 
-    expect(mrsFind($envelope, 'create')['props']['action'] ?? null)->toBe('/mrs-brands/'.Page::CALL_SEGMENT.'/create')
-        ->and(json_encode(mrsFind($envelope, 'create')['children'] ?? []))->toContain('"name":"name"')
-        ->and(mrsFind($envelope, 'create')['props']['label'] ?? null)->toBe('New mrs brand')
-        ->and(mrsFind($envelope, 'edit')['props']['action'] ?? null)->toBe('/mrs-brands/'.Page::CALL_SEGMENT.'/edit/{key}')
+    expect(nodeWithKey($envelope, 'create')['props']['action'] ?? null)->toBe('/mrs-brands/'.Page::CALL_SEGMENT.'/create')
+        ->and(json_encode(nodeWithKey($envelope, 'create')['children'] ?? []))->toContain('"name":"name"')
+        ->and(nodeWithKey($envelope, 'create')['props']['label'] ?? null)->toBe('New mrs brand')
+        ->and(nodeWithKey($envelope, 'edit')['props']['action'] ?? null)->toBe('/mrs-brands/'.Page::CALL_SEGMENT.'/edit/{key}')
         // The infolist reads the row's record, so it is drawn on the modal's mount pass.
-        ->and(mrsFind($envelope, 'view')['props']['opensAfterMount'] ?? null)->toBeTrue();
+        ->and(nodeWithKey($envelope, 'view')['props']['opensAfterMount'] ?? null)->toBeTrue();
 });
 
 it('creates and edits through the modals on the page\'s call route', function (): void {
@@ -206,7 +190,7 @@ it('asks the resource\'s create and update abilities, hiding the refused preset 
 
     $envelope = $this->get('/mrs-brands', MRS_INERTIA)->assertOk()->json('props.envelope');
 
-    expect(mrsFind($envelope, 'create'))->toBeNull();
+    expect(nodeWithKey($envelope, 'create'))->toBeNull();
 
     $this->post('/mrs-brands/'.Page::CALL_SEGMENT.'/create', ['name' => 'Globex'])->assertForbidden();
     $this->post('/mrs-brands/'.Page::CALL_SEGMENT.'/edit/1', ['name' => 'Acme Corp'])->assertForbidden();
@@ -217,7 +201,7 @@ it('asks the resource\'s create and update abilities, hiding the refused preset 
 it('sends a list\'s CreateAction to the create page where the resource declares one', function (): void {
     MrsPagedResource::routes();
 
-    $create = mrsFind($this->get('/mrs-paged', MRS_INERTIA)->assertOk()->json('props.envelope'), 'create');
+    $create = nodeWithKey($this->get('/mrs-paged', MRS_INERTIA)->assertOk()->json('props.envelope'), 'create');
 
     expect($create['props']['url'] ?? null)->toBe('/mrs-paged/create')
         ->and($create)->not->toHaveKey('children');

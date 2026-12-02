@@ -143,22 +143,6 @@ afterEach(function (): void {
 });
 
 /** @return array<string, mixed>|null */
-function pdarFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = pdarFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
-/** @return array<string, mixed>|null */
 function pdarTable(array $tree): ?array
 {
     if (($tree['type'] ?? null) === 'table') {
@@ -187,18 +171,18 @@ function pdarPage(mixed $test, string $uri): array
 }
 
 it('heads a record page\'s bare delete by the page\'s record title, as v5\'s DeleteAction does', function (): void {
-    expect(pdarFind(pdarPage($this, '/pdar-brands/1/edit'), 'delete')['props']['modal']['heading'] ?? null)->toBe('Delete Alder & Pine');
+    expect(nodeWithKey(pdarPage($this, '/pdar-brands/1/edit'), 'delete')['props']['modal']['heading'] ?? null)->toBe('Delete Alder & Pine');
 });
 
 it('heads the owner\'s delete on a related records page by the owner, and the table\'s row delete by its row', function (): void {
     $page = pdarPage($this, '/pdar-brands/1/lines');
     $table = pdarTable($page);
 
-    expect(pdarFind(pdarWithoutTable($page), 'delete')['props']['modal']['heading'] ?? null)->toBe('Delete Alder & Pine')
+    expect(nodeWithKey(pdarWithoutTable($page), 'delete')['props']['modal']['heading'] ?? null)->toBe('Delete Alder & Pine')
         // A table's action is not the page's: v5 answers it no default title (ManageRelatedRecords.php:241-243).
         ->and(json_encode($table, JSON_UNESCAPED_SLASHES))->not->toContain('Alder & Pine');
 });
 
 it('authorizes a list page\'s header action outside any table against the resource\'s model', function (): void {
-    expect(pdarFind(pdarPage($this, '/pdar-brands'), 'make'))->not->toBeNull();
+    expect(nodeWithKey(pdarPage($this, '/pdar-brands'), 'make'))->not->toBeNull();
 });

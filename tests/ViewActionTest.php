@@ -58,26 +58,10 @@ afterEach(function (): void {
     Schema::dropIfExists('vw_comments');
 });
 
-/** @return array<string, mixed>|null */
-function vwFind(array $tree, string $key): ?array
-{
-    if (($tree['key'] ?? null) === $key) {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = vwFind($value, $key)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 it('draws a gray View row action whose modal is withheld until it names its row, with no submit and a Close control', function (): void {
     VwComment::create(['title' => 'First', 'body' => 'Hello']);
 
-    $view = vwFind($this->get('/vw', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'view');
+    $view = nodeWithKey($this->get('/vw', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'view');
 
     expect($view['props'])->toMatchArray(['label' => 'View', 'color' => 'gray', 'record' => '{key}', 'formless' => true, 'opensAfterMount' => true])
         ->and((array) $view['props']['modal'])->toMatchArray(['submitAction' => false, 'cancelLabel' => 'Close'])
@@ -105,7 +89,7 @@ it('draws a schema closure\'s entries against the row named, as v5\'s getSchema(
     VwComment::create(['title' => 'First', 'body' => 'Hello']);
     $second = VwComment::create(['title' => 'Second', 'body' => 'World']);
 
-    expect(vwFind($this->get('/vw-closure', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'view')['props']['record'] ?? null)->toBe('{key}');
+    expect(nodeWithKey($this->get('/vw-closure', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'view')['props']['record'] ?? null)->toBe('{key}');
 
     $scope = $this->post('/vw-closure/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'view', Page::REACTIVE_RECORD_KEY => (string) $second->getKey(), Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]], [
         'X-Inertia' => 'true',
