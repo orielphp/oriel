@@ -193,3 +193,7 @@ The renderer drew an action's modal with no `modalWidth()` at `lg`, and a slide-
 ## Amendment (2026-12-02, round 24): the shared bag takes what it draws
 
 An effect, a created option or an updated option sent while an answer was built was drawn on that answer and left in the session flash, so the next request drew it again, as a toast did until the shared bag began to pull it. The bag now takes the effects (`Effect::pull()`) and both option channels (`OptionResult::pull()`) out of the session as it draws them. One sent before a redirect still arrives once on the visit that follows. `flashed()` still reads without taking. Falsifier: `tests/FlashChannelsAcrossRequestsTest.php`, two requests in a row through the web group, read from the answers.
+
+## Amendment (2026-12-02, round 25): the halt is taken too
+
+The `halted` prop (the flash a halt leaves, `ActionLifecycle::HALTED_FLASH_KEY`) was read with `session()->get()`, so a halt whose answer was built in the same request was drawn on that answer and again on the next, which kept the next form modal open. `ActionLifecycle::pullHalted()` (was `halted()`, internal) takes it as the shared bag draws it. A halt sent before a redirect still arrives once. Falsifier: `tests/FlashChannelsAcrossRequestsTest.php` ("draws the halt of an answer on that answer only").

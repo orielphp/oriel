@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Results\UpdatedOption;
+use Oriel\Oriel\Support\Exceptions\Halt;
 
 /*
  * Each side channel rides one answer. Sent while an answer is built it is drawn there, and the
@@ -28,6 +31,11 @@ beforeEach(function (): void {
             UpdatedOption::make(8, 'Eight')->send();
 
             return redirect('/fc-plain');
+        });
+        Route::get('/fc-halt', function () {
+            ActionLifecycle::run(null, DB::connection(), static fn () => throw new Halt);
+
+            return Inertia::render('Probe');
         });
         Route::get('/fc-plain', fn () => Inertia::render('Probe'));
     });
@@ -58,3 +66,8 @@ it('draws a channel sent before a redirect on the visit that follows, once', fun
     expect(fcBag('/fc-plain')[$channel])->toBe($sent)
         ->and(fcBag('/fc-plain')[$channel])->toBe([]);
 })->with('channels');
+
+it('draws the halt of an answer on that answer only', function (): void {
+    expect(fcBag('/fc-halt')['halted'] ?? false)->toBeTrue()
+        ->and(fcBag('/fc-plain')['halted'] ?? false)->toBeFalse();
+});

@@ -128,7 +128,7 @@ class OrielServiceProvider extends PackageServiceProvider
             'notifications' => session()->pull(Notification::FLASH_KEY, []),
             'effects' => Effect::pull(),
             // Only after a halt: the form modal that submitted stays open.
-            ...(ActionLifecycle::halted() ? ['halted' => true] : []),
+            ...(ActionLifecycle::pullHalted() ? ['halted' => true] : []),
             // A created option concerns one field and an effect concerns the page, so it rides its
             // own key. The edited counterpart rides a separate key rather than a mode on this one,
             // because appending a pair and replacing one are different instructions.

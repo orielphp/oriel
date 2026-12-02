@@ -66,9 +66,9 @@ final class ActionLifecycle
         return true;
     }
 
-    /** Whether the response being built follows a halt. */
-    public static function halted(): bool
+    /** Whether the response being built follows a halt. Taken, so a halt drawn on this answer is not drawn again on the next. */
+    public static function pullHalted(): bool
     {
-        return session()->get(self::HALTED_FLASH_KEY) === true;
+        return session()->pull(self::HALTED_FLASH_KEY) === true;
     }
 }
