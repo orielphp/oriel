@@ -35,6 +35,7 @@ use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Navigation\Concerns\HasNavigation;
+use Oriel\Oriel\Navigation\OrielNavigation;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -3078,9 +3079,7 @@ abstract class Page implements HasMiddleware
             return null;
         }
 
-        $route = collect(RouteFacade::getRoutes()->getRoutes())->first(static fn (Route $route): bool => in_array('GET', $route->methods(), true) && $route->getActionName() === static::class.'@__invoke');
-
-        return $route === null || $route->parameterNames() !== [] ? null : '/'.ltrim($route->uri(), '/');
+        return OrielNavigation::urlFor(static::class);
     }
 
     /**

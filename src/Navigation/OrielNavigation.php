@@ -177,6 +177,19 @@ final class OrielNavigation
     }
 
     /**
+     * The url a routed page opens at, as the sidebar lists it, or null when no GET route binds it
+     * without a required parameter. Served from the same memo.
+     *
+     * @internal
+     *
+     * @param  class-string<Page>  $page
+     */
+    public static function urlFor(string $page): ?string
+    {
+        return (self::$routed ??= ComponentCache::pages() ?? self::routedPages())[$page] ?? null;
+    }
+
+    /**
      * The listable pages and their urls: the explicit `oriel.navigation.pages` list when it is not
      * empty, else every routed page that declares a navigation static.
      *

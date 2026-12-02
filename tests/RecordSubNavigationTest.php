@@ -8,6 +8,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Navigation\OrielNavigation;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -286,3 +287,18 @@ it('lands a manager\'s write back on the related records, view or edit page it w
     'another host' => ['https://elsewhere.test/rsn-posts/1/comments', 'http://localhost/rsn-posts/1/comments'],
     'no referer' => ['', 'http://localhost/rsn-posts/1/edit'],
 ]);
+
+class RsnReportsPage extends Page
+{
+    protected function content(): array
+    {
+        return [];
+    }
+}
+
+it('leads a plain page\'s sub navigation item to its route with an optional parameter left off, as the sidebar does', function (): void {
+    Page::route('/rsn-reports/{year?}', RsnReportsPage::class);
+    OrielNavigation::flush();
+
+    expect(RsnReportsPage::getSubNavigationUrl())->toBe('/rsn-reports');
+});
