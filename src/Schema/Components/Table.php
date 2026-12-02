@@ -2732,7 +2732,7 @@ final class Table extends Component implements DefersLoading
             return;
         }
 
-        $query = '?'.http_build_query(['action' => $key, 'row' => $record->getKey()]);
+        $query = '?'.http_build_query(['action' => $key, 'row' => $this->resolveRowKey($record)]);
 
         foreach ($this->selectFieldsIn($action->componentChildren()) as $select) {
             $name = $select->propValue('name');

@@ -807,6 +807,54 @@ it('builds a row modal\'s options url naming the row and its action, once the pa
     expect($answer['children'][0]['props']['optionsUrl'])->toBe('/rij-row-options/options/owner?action=rename&row='.$apollo->getKey());
 });
 
+class RijRowKeyOptionsResource extends Resource
+{
+    protected static ?string $model = RijProject::class;
+
+    protected static ?string $slug = 'rij-row-key-options';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    /** A table whose rows are identified by `code`, as a duplicates allowed manager's are by the pivot key. */
+    public static function table(Table $table): Table
+    {
+        return $table->query(RijProject::query())->recordKey('code', 'code')->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')
+                ->key('rename')
+                ->action('/rij-row-key-options/rename/{key}')
+                ->schema([
+                    Select::make('owner')->searchable()->getSearchResultsUsing(fn (string $search, ?RijProject $record): array => ['rec' => $record?->getAttribute('name') ?? 'none']),
+                ]),
+        ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => parent::getPages()['index']];
+    }
+}
+
+it('names the row by the table\'s own row key in a row action\'s options url, so the search finds the same row', function (): void {
+    RijRowKeyOptionsResource::routes();
+    // Each row's id is the other row's code: the model key and the row key point at different rows.
+    $apollo = RijProject::create(['id' => 1, 'name' => 'Apollo', 'code' => '2']);
+    RijProject::create(['id' => 2, 'name' => 'Voyager', 'code' => '1']);
+
+    $url = $this->post('/rij-row-key-options/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'action' => 'rename', Page::REACTIVE_RECORD_KEY => '2']], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP.'.children.0.props.optionsUrl');
+
+    expect($url)->toBe('/rij-row-key-options/options/owner?action=rename&row=2');
+
+    $this->getJson($url.'&search=a')->assertOk()->assertExactJson([['value' => 'rec', 'label' => $apollo->getAttribute('name')]]);
+});
+
 it('answers a row action\'s search against the row the request names, resolved through the table\'s own query', function (): void {
     RijRowOptionsResource::routes();
     $apollo = RijProject::create(['name' => 'Apollo', 'team' => 'a']);
