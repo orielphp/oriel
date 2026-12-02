@@ -223,24 +223,13 @@ final class Form extends Component
      */
     private function fillComponents(array $components, array $state): void
     {
-        foreach ($components as $component) {
-            if ($component instanceof Action) {
-                continue;
+        Component::walkComponents($components, function (Component $component) use ($state): void {
+            $name = $component instanceof Field ? $component->propValue('name') : null;
+
+            if (is_string($name) && array_key_exists($name, $state)) {
+                $this->fillField($component, $state[$name]);
             }
-
-            if ($component instanceof Field) {
-                $name = $component->propValue('name');
-
-                if (is_string($name) && array_key_exists($name, $state)) {
-                    $this->fillField($component, $state[$name]);
-                }
-
-                continue;
-            }
-
-            $this->fillComponents($component->componentChildren(), $state);
-            $this->fillComponents($component->slotComponents(), $state);
-        }
+        }, Component::STOP_AT_ACTION | Component::STOP_AT_FIELD);
     }
 
     /**
