@@ -226,8 +226,16 @@ final class Form extends Component
         Component::walkComponents($components, function (Component $component) use ($state): void {
             $name = $component instanceof Field ? $component->propValue('name') : null;
 
-            if (is_string($name) && array_key_exists($name, $state)) {
-                $this->fillField($component, $state[$name]);
+            if (! is_string($name)) {
+                return;
+            }
+
+            // The exact key first, then the nested path: a record's attributesToArray() holds a
+            // JSON attribute as one array, which a dotted field name reaches into.
+            $value = array_key_exists($name, $state) ? $state[$name] : Arr::get($state, $name);
+
+            if (array_key_exists($name, $state) || $value !== null) {
+                $this->fillField($component, $value);
             }
         }, Component::STOP_AT_ACTION | Component::STOP_AT_FIELD);
     }

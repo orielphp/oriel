@@ -165,3 +165,12 @@ it('returns the components schema() declared from getComponents(), the default s
     expect(Form::make('/f')->schema([$name, $email])->getComponents())->toBe([$name, $email])
         ->and(Form::make('/f')->getComponents())->toBe([]);
 });
+
+it('fills a dotted field from the nested array a record hands over, and from an exact dotted key first', function (): void {
+    $node = fn (array $state): array => Form::make('/x')->schema([TextInput::make('meta.nickname'), TextInput::make('meta.motto')])->fill($state)->toNode();
+
+    // EditRecord hands attributesToArray(), where a JSON attribute is one nested array.
+    expect(fillFieldProps($node(['meta' => ['nickname' => 'Whiskers']]), 'meta.nickname')['default'])->toBe('Whiskers')
+        ->and(fillFieldProps($node(['meta' => ['nickname' => 'Whiskers']]), 'meta.motto'))->not->toHaveKey('default')
+        ->and(fillFieldProps($node(['meta.nickname' => 'Exact', 'meta' => ['nickname' => 'Nested']]), 'meta.nickname')['default'])->toBe('Exact');
+});
