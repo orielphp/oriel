@@ -137,6 +137,20 @@ describe('dates and numbers reach default() and the date bounds as a fill alread
         expect($fields[0]->toNode()['props']['default'])->toBe('2026-08-14 13:45');
     });
 
+    it('seeds a form\'s state with the formatted date instance default, as the draw formats it', function (): void {
+        $moment = new DateTimeImmutable('2026-08-14 13:45:30');
+        $form = Form::make('/save')->schema([DateTimePicker::make('at')->default($moment)->seconds(false)]);
+
+        expect($form->callState([])->get('at'))->toBe('2026-08-14 13:45');
+    });
+
+    it('hands a closure the formatted date instance default as its state when no state was posted', function (): void {
+        $moment = new DateTimeImmutable('2026-08-14 13:45:30');
+        $field = DateTimePicker::make('at')->default($moment)->seconds(false)->label(static fn (mixed $state): string => 'At '.$state);
+
+        expect($field->toNode()['props']['label'])->toBe('At 2026-08-14 13:45');
+    });
+
     it('stringifies a number or a Stringable default on a text field', function (): void {
         expect(TextInput::make('qty')->default(5)->toNode()['props']['default'])->toBe('5')
             ->and(TextInput::make('rate')->default(2.5)->toNode()['props']['default'])->toBe('2.5')
