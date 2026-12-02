@@ -394,6 +394,17 @@ class NrRecordsResource extends NrTaskResource
     }
 }
 
+class NrActionedTaskResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-actioned-tasks';
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(NrTask::query())->columns([TextColumn::make('title')])->defaultPaginationPageOption(25)
+            ->recordActions([static::deleteAction(), static::restoreAction(), static::forceDeleteAction()]);
+    }
+}
+
 class NrOptedOutProjectResource extends NrProjectResource
 {
     public static function authorizeMutation(string $ability, ?Model $record = null): void {}
@@ -411,6 +422,9 @@ class NrPolicy
     /** @var list<string> */
     public static array $denied = [];
 
+    /** How often the parent's `update` was asked. */
+    public static int $updateAsked = 0;
+
     public function view(?object $user, Model $record): bool
     {
         return ! in_array('view', self::$denied, true);
@@ -418,6 +432,8 @@ class NrPolicy
 
     public function update(?object $user, Model $record): bool
     {
+        self::$updateAsked++;
+
         return ! in_array('update', self::$denied, true);
     }
 }
@@ -475,6 +491,7 @@ beforeEach(function (): void {
     NrUnscopedSubtaskResource::routes();
 
     NrPolicy::$denied = [];
+    NrPolicy::$updateAsked = 0;
     NrTaskPolicy::$denied = [];
 });
 
@@ -871,4 +888,19 @@ it('lets a relationship field on another relation through, and a plain nested fo
 
 it('leaves a resource that is not nested free to relate to anything', function (): void {
     expect(NrProjectResource::authorForm(Form::make()))->toBeInstanceOf(Form::class);
+});
+
+it('asks the parent\'s update once for a request, not once per row and preset (C4-07)', function (): void {
+    NrActionedTaskResource::routes();
+    Gate::policy(NrProject::class, NrPolicy::class);
+    NrTask::insert(array_map(static fn (int $id): array => ['id' => $id, 'project_id' => 1, 'title' => 'Task '.$id], range(100, 123)));
+    NrPolicy::$updateAsked = 0;
+
+    $response = $this->get('/nr-projects/1/nr-actioned-tasks', ['X-Inertia' => 'true'])->assertOk();
+    $rows = $response->json('props.envelope.schema.children.1.props.rows');
+
+    // Delete is drawn on every row and the two soft delete presets stay hidden (the model has no
+    // trash): the memo changed no answer.
+    expect(count($rows))->toBe(25)->and($rows[0]['_hiddenActions'])->toBe(['restore', 'forceDelete'])
+        ->and(NrPolicy::$updateAsked)->toBe(1);
 });

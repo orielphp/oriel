@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Resources;
 use BackedEnum;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +20,7 @@ use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route as LaravelRoute;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -110,6 +112,11 @@ abstract class Resource
      * @var WeakMap<Request, array<class-string, Model>>|null
      */
     private static ?WeakMap $parentRecords = null;
+
+    /**
+     * @var WeakMap<Request, array<class-string, array{0: Authenticatable|null, 1: Model, 2: AuthorizationException|null}>>|null
+     */
+    private static ?WeakMap $parentUpdateAnswers = null;
 
     /** The mutation routes routes() can leave unbound. */
     public const array OPTIONAL_ROUTES = ['destroy', 'restore', 'forceDelete'];
@@ -1083,10 +1090,42 @@ abstract class Resource
         if (static::isNested()) {
             $parent = static::getParentRecord() ?? $record?->getRelationValue(static::getInverseRelationshipName());
 
-            static::getParentResource()::authorizeMutation('update', $parent instanceof Model ? $parent : self::requireParentRecord('write'));
+            self::authorizeParentUpdate($parent instanceof Model ? $parent : self::requireParentRecord('write'));
         }
 
         static::authorizeMutation($ability, $record);
+    }
+
+    /**
+     * The parent's `update`, asked once for a request and reader and parent record, however many
+     * rows and presets ask it; a refusal is kept and thrown again. Per parent resource class, as the
+     * parent memo is, so a hook override on one level never answers for another.
+     */
+    private static function authorizeParentUpdate(Model $parent): void
+    {
+        $request = request();
+        $user = Auth::user();
+        $class = static::getParentResource();
+
+        self::$parentUpdateAnswers ??= new WeakMap;
+        $held = self::$parentUpdateAnswers[$request] ?? [];
+        $answer = $held[$class] ?? null;
+
+        if ($answer === null || $answer[0] !== $user || $answer[1] !== $parent) {
+            try {
+                $class::authorizeMutation('update', $parent);
+                $answer = [$user, $parent, null];
+            } catch (AuthorizationException $refusal) {
+                $answer = [$user, $parent, $refusal];
+            }
+
+            $held[$class] = $answer;
+            self::$parentUpdateAnswers[$request] = $held;
+        }
+
+        if ($answer[2] !== null) {
+            throw $answer[2];
+        }
     }
 
     /**

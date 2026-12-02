@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Support;
 
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use WeakMap;
 
@@ -48,6 +49,17 @@ final class RequestMemo
 
         /** @var T */
         return $held[2];
+    }
+
+    /**
+     * What a per record answer was computed from: the record, and for a model its attributes as
+     * they stand, so a model changed between two asks in one request is asked again.
+     *
+     * @return array{0: mixed, 1: array<string, mixed>|null}
+     */
+    public static function subject(mixed $record): array
+    {
+        return [$record, $record instanceof Model ? $record->getAttributes() : null];
     }
 
     public function forget(): void

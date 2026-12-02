@@ -7,11 +7,16 @@ namespace Oriel\Oriel\Schema\Concerns;
 use BackedEnum;
 use Closure;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use LogicException;
+use Oriel\Oriel\Support\RequestMemo;
 use UnitEnum;
+use WeakMap;
 
 /**
  * v5's `Filament\Actions\Concerns\CanBeAuthorized` (`actions/src/Concerns/CanBeAuthorized.php`):
@@ -44,6 +49,15 @@ trait CanBeAuthorized
      */
     private ?array $defaultAuthorizationAnswer = null;
 
+    /**
+     * The Gate's answer for the last subject asked, per request and reader. One row is asked three
+     * to five times in a row (visibility, disabled, tooltip), so one slot holds it; a table or an
+     * action can outlive its request, so the request and the user are part of the key.
+     *
+     * @var WeakMap<Request, array{0: Authenticatable|null, 1: array{0: mixed, 1: array<string, mixed>|null}, 2: Response}>|null
+     */
+    private ?WeakMap $explicitAuthorizationAnswers = null;
+
     /** Set by the call route, which asks authorization apart from visibility and answers 403. */
     private bool $authorizationAskedApart = false;
 
@@ -56,6 +70,7 @@ trait CanBeAuthorized
         $this->authorization = is_string($abilities) || $abilities instanceof UnitEnum || is_array($abilities)
             ? ['type' => 'all', 'abilities' => self::abilityNames($abilities), 'arguments' => Arr::wrap($arguments)]
             : $abilities;
+        $this->explicitAuthorizationAnswers = null;
 
         return $this;
     }
@@ -67,6 +82,7 @@ trait CanBeAuthorized
     public function authorizeAny(string|UnitEnum|array $abilities, Model|array|null $arguments = null): static
     {
         $this->authorization = ['type' => 'any', 'abilities' => self::abilityNames($abilities), 'arguments' => Arr::wrap($arguments)];
+        $this->explicitAuthorizationAnswers = null;
 
         return $this;
     }
@@ -143,21 +159,42 @@ trait CanBeAuthorized
 
         // v5's parseAuthorizationArguments(): the record first, else the model class.
         $subject = $this->getRecord() ?? $this->getModel();
-        $arguments = $subject === null ? $this->authorization['arguments'] : [$subject, ...$this->authorization['arguments']];
+        $request = request();
+        $user = Auth::user();
+        $this->explicitAuthorizationAnswers ??= new WeakMap;
+        $answer = $this->explicitAuthorizationAnswers[$request] ?? null;
 
-        foreach ($this->authorization['abilities'] as $ability) {
+        $asked = RequestMemo::subject($subject);
+
+        if ($answer !== null && $answer[0] === $user && $answer[1] === $asked) {
+            return $answer[2];
+        }
+
+        $response = $this->askGate($subject);
+        $this->explicitAuthorizationAnswers[$request] = [$user, $asked, $response];
+
+        return $response;
+    }
+
+    private function askGate(mixed $subject): Response
+    {
+        /** @var array{type: 'all'|'any', abilities: list<string>, arguments: array<mixed>} $authorization */
+        $authorization = $this->authorization;
+        $arguments = $subject === null ? $authorization['arguments'] : [$subject, ...$authorization['arguments']];
+
+        foreach ($authorization['abilities'] as $ability) {
             $response = Gate::inspect($ability, $arguments);
 
-            if ($this->authorization['type'] === 'any' && $response->allowed()) {
+            if ($authorization['type'] === 'any' && $response->allowed()) {
                 return $response;
             }
 
-            if ($this->authorization['type'] === 'all' && $response->denied()) {
+            if ($authorization['type'] === 'all' && $response->denied()) {
                 return $response;
             }
         }
 
-        return $this->authorization['type'] === 'any' && $this->authorization['abilities'] !== [] ? Response::deny() : Response::allow();
+        return $authorization['type'] === 'any' && $authorization['abilities'] !== [] ? Response::deny() : Response::allow();
     }
 
     /** The refusal with `authorizationMessage()` over the policy's own; one with neither is refused. */

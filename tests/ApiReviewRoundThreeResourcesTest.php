@@ -632,6 +632,8 @@ it('asks a nested resource\'s write of the record\'s own parent outside a route 
     expect(R3aTaskResource::canWrite('update', $task))->toBeTrue();
 
     R3aProjectPolicy::$deniedRecords = ['update' => 'Apollo'];
+    // The parent's update is asked once per request (C4-07), so the policy's change is read by the next one.
+    app()->instance('request', Request::create('/'));
 
     expect(R3aTaskResource::canWrite('update', $task))->toBeFalse();
 });
