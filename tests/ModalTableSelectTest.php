@@ -354,6 +354,20 @@ it('hands the form\'s record to a tableArguments() and a maxItems() closure on a
         ->and(array_unique($seen))->toBe([$post->getKey()]);
 });
 
+it('hands a picker inside a relation container that container\'s record, not the form\'s', function (): void {
+    $post = MtsPost::create(['title' => 'Hello']);
+    $cover = MtsCover::create(['post_id' => $post->getKey(), 'name' => 'Front']);
+    $picker = ModalTableSelect::make('post_id')
+        ->relationship('post', 'title')
+        ->tableConfiguration(MtsCategoriesTable::class)
+        ->tableArguments(fn (?Model $record): array => ['label' => 'Owner '.($record === null ? 'none' : $record::class.$record->getKey())]);
+
+    $node = mtsForm([Section::make('Cover')->relationship('cover')->schema([$picker])], $post)->fill([])->toNode();
+    $table = $node['children'][0]['children'][0]['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0]['slots']['modal-content'][0]['props'];
+
+    expect($table['columns'][0]['label'])->toBe('Owner '.MtsCover::class.$cover->getKey());
+});
+
 it('lets selectAction() restyle the action and its modal', function (): void {
     $action = mtsNode(mtsCategoryPicker()->selectAction(fn (Action $action): Action => $action->label('Choose')->modalHeading('Find a category')->modalSubmitActionLabel('Use it')->slideOver(false)))['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0];
 
