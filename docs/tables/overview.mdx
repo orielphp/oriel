@@ -50,7 +50,7 @@ Table::make('projects')
     ])
 ```
 
-`records()` accepts an array of rows you already have. The table shows them on a single page, as given, which suits a fixed list: it does not sort, search, filter or page them. So it draws no search box, column search or filters, even where columns are `searchable()` or filters are declared, and a search or filter in the address changes neither its rows nor a bulk action's selection. Feed it a query or a closure when the reader should search or filter. Each row is an associative array keyed by your column keys.
+`records()` accepts an array of rows you already have. The table shows them on a single page, as given, which suits a fixed list: it does not sort, search, filter or page them. So it draws no search box, column search or filters, even where columns are `searchable()` or filters are declared, no "Rows per page" select and no sortable header, even where columns are `sortable()` and `defaultSort()` is set (it reports no active sort), and a search or filter in the address changes neither its rows nor a bulk action's selection. Feed it a query or a closure when the reader should search or filter. Each row is an associative array keyed by your column keys.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;

@@ -31,12 +31,6 @@
         "pagination": {
             "lastPage": 1,
             "page": 1,
-            "pageOptions": [
-                5,
-                10,
-                25,
-                50
-            ],
             "perPage": 10,
             "total": 1
         },
@@ -60,9 +54,7 @@
             "paginationMore": "More pages",
             "paginationNext": "Next page",
             "paginationPrevious": "Previous page",
-            "paginationSummary": "Showing :first to :last of :total results",
-            "perPage": "Rows per page",
-            "perPageAll": "All"
+            "paginationSummary": "Showing :first to :last of :total results"
         }
     },
     "type": "table"

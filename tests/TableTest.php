@@ -88,7 +88,7 @@ it('normalises the default sort direction and emits it on the wire', function ()
     $node = Table::make('members')
         ->columns([TextColumn::make('name')->sortable()])
         ->defaultSort('name', 'DESC')
-        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->records(onePage([['_key' => '1', 'name' => 'Ada']]))
         ->toNode();
 
     expect($node['props']['sort'])->toBe(['column' => 'name', 'direction' => 'desc']);
@@ -109,7 +109,8 @@ it('serializes only declared column keys plus the row key', function () {
 
 it('omits rows and sort when empty but always carries the translated defaults', function () {
     // Rows, sort, and the empty-state description stay minimized when empty, but the empty-state
-    // heading and the per-page label are always-present translated defaults.
+    // heading is an always-present translated default. A records() array sends no Rows per page
+    // select, so no page options and no per-page label (ADR-0011 amendment, round 27).
     $node = Table::make('members')
         ->columns([TextColumn::make('name')])
         ->records([])
@@ -125,12 +126,9 @@ it('omits rows and sort when empty but always carries the translated defaults', 
                 'perPage' => 10,
                 'total' => 0,
                 'lastPage' => 1,
-                'pageOptions' => [5, 10, 25, 50],
             ],
             'emptyStateHeading' => 'No records',
             'translations' => [
-                'perPage' => 'Rows per page',
-                'perPageAll' => 'All',
                 'paginationPrevious' => 'Previous page',
                 'paginationNext' => 'Next page',
                 'paginationMore' => 'More pages',

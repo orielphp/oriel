@@ -33,7 +33,7 @@ it('keeps the leaf column list flat and puts each group beside it, naming its me
             TextColumn::make('tax')->label('Tax'),
         ]),
         ColumnGroup::make('Place', [TextColumn::make('city')->label('City')]),
-    ]));
+    ])->records(onePage([['_key' => '1', 'name' => 'Ada', 'net' => 10, 'tax' => 2, 'city' => 'London']])));
 
     expect(array_column($props['columns'], 'key'))->toBe(['name', 'net', 'tax', 'city'])
         ->and($props['columns'][1])->toBe(['key' => 'net', 'label' => 'Net', 'sortable' => true])
@@ -132,7 +132,13 @@ it('reads members through every leaf capability: sort whitelist, summaries and t
         ColumnGroup::make('Amounts', [TextColumn::make('net')->sortable()->summarize(Sum::make())]),
     ])->defaultSort('net'));
 
-    expect($props['sort'])->toMatchArray(['column' => 'net'])
+    // A records() array sends no sort (ADR-0011 amendment, round 27), so the whitelist is read on a closure source.
+    $sorted = columnGroupProps(columnGroupTable([
+        TextColumn::make('name'),
+        ColumnGroup::make('Amounts', [TextColumn::make('net')->sortable()]),
+    ])->defaultSort('net')->records(onePage([['_key' => '1', 'name' => 'Ada', 'net' => 4]])));
+
+    expect($sorted['sort'])->toMatchArray(['column' => 'net'])
         ->and($props['summaries'][0]['values'])->toHaveKey('net')
         ->and(fn () => columnGroupTable([
             TextColumn::make('net'),

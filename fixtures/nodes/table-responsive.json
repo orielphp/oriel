@@ -8,8 +8,7 @@
             },
             {
                 "key": "name",
-                "label": "Member",
-                "sortable": true
+                "label": "Member"
             },
             {
                 "badge": true,
@@ -34,12 +33,6 @@
         "pagination": {
             "lastPage": 1,
             "page": 1,
-            "pageOptions": [
-                5,
-                10,
-                25,
-                50
-            ],
             "perPage": 10,
             "total": 2
         },
@@ -77,8 +70,6 @@
             "paginationNext": "Next page",
             "paginationPrevious": "Previous page",
             "paginationSummary": "Showing :first to :last of :total results",
-            "perPage": "Rows per page",
-            "perPageAll": "All",
             "summary": "Summary"
         }
     },

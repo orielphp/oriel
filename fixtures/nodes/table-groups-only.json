@@ -112,8 +112,6 @@
         ],
         "emptyStateHeading": "No records",
         "translations": {
-            "perPage": "Rows per page",
-            "perPageAll": "All",
             "paginationPrevious": "Previous page",
             "paginationNext": "Next page",
             "paginationMore": "More pages",

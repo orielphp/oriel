@@ -65,7 +65,7 @@ it('configures a table with a global default that a fixture-shaped instance carr
 
     $pagination = Table::make('users')
         ->columns([TextColumn::make('name')])
-        ->records([])
+        ->records(onePage([]))
         ->toNode()['props']['pagination'];
 
     expect($pagination['pageOptions'])->toBe([15, 30, 50]);

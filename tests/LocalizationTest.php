@@ -52,6 +52,6 @@ it('resolves the confirm dialog labels through the app locale', function (): voi
 
 it('keeps the English defaults under the default locale', function (): void {
     expect(Form::make('/contact')->toNode()['props']['submitLabel'])->toBe('Submit')
-        ->and(Table::make('t')->columns([TextColumn::make('name')])->records([])->toNode()['props']['translations']['perPage'])
+        ->and(Table::make('t')->columns([TextColumn::make('name')])->records(onePage([]))->toNode()['props']['translations']['perPage'])
         ->toBe('Rows per page');
 });

@@ -2835,11 +2835,12 @@ function membersTable(): Table
         ->defaultSort('name')
         ->emptyStateHeading('No members yet')
         ->emptyStateDescription('Members you add will appear here.')
-        ->records([
+        // A closure, not an array: this fixture shows the controls a records() array does not send, the Rows per page select and the sortable header (ADR-0011 amendment, round 27).
+        ->records(parityPage([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin'],
             ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member'],
-        ]);
+        ]));
 }
 
 /**

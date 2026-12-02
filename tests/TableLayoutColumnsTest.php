@@ -280,7 +280,7 @@ it('emits a structured cell from inside a container', function () {
 it('whitelists a sort declared on a column inside a container', function () {
     $props = layoutTable([
         Split::make([TextColumn::make('title'), TextColumn::make('when')->sortable()]),
-    ])->defaultSort('when')->toNode()['props'];
+    ])->defaultSort('when')->records(onePage(inboxRows()))->toNode()['props'];
 
     expect($props['sort'])->toBe(['column' => 'when', 'direction' => 'asc'])
         ->and($props['columns'][0]['children'][1])->toHaveKey('sortable', true);

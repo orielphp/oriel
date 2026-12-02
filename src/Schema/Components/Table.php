@@ -251,8 +251,8 @@ final class Table extends Component implements DefersLoading
             // for it; a container keeps its place and drops its hidden children. A group's members
             // are leaves in their own right, so the group flattens here and travels beside them.
             'columns' => array_values(array_map(
-                static fn (Column|LayoutComponent $column): array => $requestBlind && $column instanceof Column
-                    ? array_diff_key($column->toArray(), ['searchable' => true, 'individuallySearchable' => true])
+                static fn (Column|LayoutComponent $column): array => $requestBlind
+                    ? self::withoutRequestControls($column->toArray())
                     : $column->toArray(),
                 array_filter(
                     array_merge(...array_map(
@@ -710,13 +710,17 @@ final class Table extends Component implements DefersLoading
 
         if ($this->isPaginated()) {
             $translations = [
-                'perPage' => $this->chrome('tables.per_page'),
-                'perPageAll' => $this->chrome('tables.per_page_all'),
                 'paginationPrevious' => $this->chrome('tables.pagination_previous'),
                 'paginationNext' => $this->chrome('tables.pagination_next'),
                 'paginationMore' => $this->chrome('tables.pagination_more'),
                 'paginationSummary' => $this->chrome('tables.pagination_summary'),
             ];
+
+            // A records() array never reads perPage, so it draws no select (ADR-0011 amendment, round 27).
+            if ($this->records === null) {
+                $translations['perPage'] = $this->chrome('tables.per_page');
+                $translations['perPageAll'] = $this->chrome('tables.per_page_all');
+            }
 
             if ($this->hasExtremePaginationLinks()) {
                 $translations['paginationFirst'] = $this->chrome('tables.pagination_first');
@@ -844,7 +848,7 @@ final class Table extends Component implements DefersLoading
 
         // Only when the layout has something to sort, as in v5.
         if ($this->hasColumnsLayout()) {
-            if ($this->hasSortableColumn()) {
+            if ($this->records === null && $this->hasSortableColumn()) {
                 $translations['sortBy'] = $this->chrome('tables.sort_by');
                 // Replaces the localized string, like the search placeholder.
                 $translations['sortNone'] = $this->resolvedDefaultSortOptionLabel() ?? $this->chrome('tables.sort_none');
@@ -1037,6 +1041,24 @@ final class Table extends Component implements DefersLoading
         $query = $this->searchedAndFilteredQuery($request) ?? $this->requireTabbedQuery($request);
 
         return $export->startExport($request, $this->exportOrder($query, $state));
+    }
+
+    /**
+     * A request blind table's column node without the flags of the controls it does not draw: its
+     * search inputs and its sortable header, a container's children included.
+     *
+     * @param  array<string, mixed>  $node
+     * @return array<string, mixed>
+     */
+    private static function withoutRequestControls(array $node): array
+    {
+        if (isset($node['children']) && is_array($node['children'])) {
+            /** @var list<array<string, mixed>> $children */
+            $children = $node['children'];
+            $node['children'] = array_map(self::withoutRequestControls(...), $children);
+        }
+
+        return array_diff_key($node, ['searchable' => true, 'individuallySearchable' => true, 'sortable' => true]);
     }
 
     /** An action and every member of a group, asked for authorization apart from their other conditions. */
@@ -1490,7 +1512,6 @@ final class Table extends Component implements DefersLoading
                 'perPage' => $this->getDefaultPaginationPageOption(),
                 'total' => count($records),
                 'lastPage' => 1,
-                'pageOptions' => $this->resolvedPaginationPageOptions(),
             ];
 
             // Keeps one pagination shape across sources; a single page never draws these controls.
@@ -1515,7 +1536,8 @@ final class Table extends Component implements DefersLoading
 
         return [
             'rows' => $rows,
-            'sort' => $this->defaultSortState(),
+            // The rows stay in the order given, so no sort is active (ADR-0011 amendment, round 27).
+            'sort' => null,
             'group' => $this->groupState($grouping),
             // A single page, so no run continues.
             'groups' => $grouping !== null && $this->hasSummarizedColumn()

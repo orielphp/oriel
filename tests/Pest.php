@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
@@ -239,4 +240,17 @@ function regionPartialRequest(array $only, array $query = [], string $component 
         'HTTP_X_INERTIA_PARTIAL_DATA' => implode(',', $only),
         'HTTP_X_INERTIA_PARTIAL_COMPONENT' => $component,
     ]);
+}
+
+/**
+ * A records() closure's one page of rows. A records() array sends no Rows per page select and no
+ * sortable header, so a test of either feeds the table through a closure, which reads the request
+ * (ADR-0011 amendment, round 27).
+ *
+ * @param  list<array<string, mixed>>  $rows
+ * @return Closure(int|string|null): LengthAwarePaginator<int, array<string, mixed>>
+ */
+function onePage(array $rows): Closure
+{
+    return static fn (int|string|null $perPage): LengthAwarePaginator => new LengthAwarePaginator($rows, count($rows), is_int($perPage) ? $perPage : 10, 1);
 }

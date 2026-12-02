@@ -77,7 +77,7 @@ it('takes it out of the SORT whitelist, which the columns-layout sort control is
             TextColumn::make('name')->label('Name'),
             TextColumn::make('budget')->label('Budget')->sortable()->hidden(),
         ])])
-        ->records([['_key' => '1', 'name' => 'Ada', 'budget' => 5]]);
+        ->records(onePage([['_key' => '1', 'name' => 'Ada', 'budget' => 5]]));
 
     expect($hidden->toNode()['props']['translations'])->not->toHaveKey('sortBy');
 
@@ -87,7 +87,7 @@ it('takes it out of the SORT whitelist, which the columns-layout sort control is
             TextColumn::make('name')->label('Name'),
             TextColumn::make('budget')->label('Budget')->sortable(),
         ])])
-        ->records([['_key' => '1', 'name' => 'Ada', 'budget' => 5]]);
+        ->records(onePage([['_key' => '1', 'name' => 'Ada', 'budget' => 5]]));
 
     expect($shown->toNode()['props']['translations'])->toHaveKey('sortBy');
 });

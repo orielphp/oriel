@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\Layout\Stack;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Table;
@@ -104,4 +106,47 @@ it('sends the strings on the same table fed by a records() closure, the positive
         ->toNode()['props']['translations'];
 
     expect($translations)->toHaveKeys(['search', 'filteredEmptyHeading', 'filters']);
+});
+
+/*
+ * Decision D11 (ADR-0011 amendment 2026-12-02, round 27): a records() array never reads perPage or
+ * sort, so its "Rows per page" select and sortable headers do nothing. It sends neither, and
+ * defaultSort() reports no active sort, as the rows stay in the order given.
+ */
+function raicSortableTable(): Table
+{
+    return Table::make('crew')
+        ->columns([TextColumn::make('name')->sortable(), TextColumn::make('status')->sortable()])
+        ->defaultSort('name')
+        ->paginated();
+}
+
+it('sends no Rows per page select and no sortable header on a records() array table, and no active sort', function (): void {
+    $props = raicSortableTable()->records([['_key' => 'a', 'name' => 'Apollo', 'status' => 'active']])->toNode()['props'];
+
+    expect($props['pagination'])->not->toHaveKey('pageOptions')
+        ->and($props['pagination'])->toHaveKeys(['page', 'perPage', 'total', 'lastPage'])
+        ->and($props)->not->toHaveKey('sort')
+        ->and(array_column($props['columns'], 'sortable'))->toBe([])
+        ->and(array_keys($props['translations']))->not->toContain('perPage', 'perPageAll')
+        ->and(array_keys($props['translations']))->toContain('paginationSummary');
+});
+
+it('sends no sortable flag and no sort strings for a columns layout fed by a records() array either', function (): void {
+    $props = Table::make('crew')
+        ->columns([Stack::make([TextColumn::make('name')->sortable()->searchable()])])
+        ->records([['_key' => 'a', 'name' => 'Apollo']])
+        ->toNode()['props'];
+
+    expect(json_encode($props['columns']))->not->toContain('sortable')->not->toContain('searchable')
+        ->and(array_keys($props['translations']))->not->toContain('sortBy', 'sortNone', 'sortAscending');
+});
+
+it('sends the select, the sortable headers and the active sort on the same table fed by a records() closure, the positive control', function (): void {
+    $props = raicSortableTable()->records(static fn (): LengthAwarePaginator => new LengthAwarePaginator([['_key' => 'a', 'name' => 'Apollo', 'status' => 'active']], 1, 10))->toNode()['props'];
+
+    expect($props['pagination'])->toHaveKey('pageOptions')
+        ->and($props['sort'])->toBe(['column' => 'name', 'direction' => 'asc'])
+        ->and(array_column($props['columns'], 'sortable'))->toBe([true, true])
+        ->and(array_keys($props['translations']))->toContain('perPage', 'perPageAll');
 });

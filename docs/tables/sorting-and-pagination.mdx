@@ -22,7 +22,7 @@ Table::make('members')
     ])
 ```
 
-The table keeps its sort, page and page size in the query string, so a sorted, paged view is a link you can share. Only a column marked `sortable()` can be sorted from its header or the URL, and a sort that names any other column is ignored. Sorting and paging apply to `query()` tables and `records()` closures; a `records()` array is shown as given.
+The table keeps its sort, page and page size in the query string, so a sorted, paged view is a link you can share. Only a column marked `sortable()` can be sorted from its header or the URL, and a sort that names any other column is ignored. Sorting and paging apply to `query()` tables and `records()` closures; a `records()` array is shown as given, so it sends no sortable header, no active sort and no "Rows per page" select, and a `defaultSort()` on one reports nothing.
 
 ## Setting the default sort
 

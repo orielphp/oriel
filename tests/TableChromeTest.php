@@ -59,7 +59,7 @@ it('replaces the columns-layout default sort label in place', function () {
     // layout container rather than by a flag.
     $table = fn (): Table => Table::make('projects')
         ->columns([LayoutStack::make([TextColumn::make('name')->sortable()])])
-        ->records([['_key' => '1', 'name' => 'Ada']]);
+        ->records(onePage([['_key' => '1', 'name' => 'Ada']]));
 
     expect($table()->defaultSortOptionLabel('No order')->toNode()['props']['translations']['sortNone'])->toBe('No order')
         ->and($table()->toNode()['props']['translations']['sortNone'])->toBe('Default order');

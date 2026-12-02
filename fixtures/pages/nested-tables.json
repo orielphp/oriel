@@ -20,8 +20,7 @@
                     "columns": [
                         {
                             "key": "name",
-                            "label": "Name",
-                            "sortable": true
+                            "label": "Name"
                         },
                         {
                             "key": "status",
@@ -44,18 +43,10 @@
                         "page": 1,
                         "perPage": 10,
                         "total": 2,
-                        "lastPage": 1,
-                        "pageOptions": [
-                            5,
-                            10,
-                            25,
-                            50
-                        ]
+                        "lastPage": 1
                     },
                     "emptyStateHeading": "No records",
                     "translations": {
-                        "perPage": "Rows per page",
-                        "perPageAll": "All",
                         "paginationPrevious": "Previous page",
                         "paginationNext": "Next page",
                         "paginationMore": "More pages",
@@ -76,8 +67,7 @@
                             "columns": [
                                 {
                                     "key": "title",
-                                    "label": "Title",
-                                    "sortable": true
+                                    "label": "Title"
                                 },
                                 {
                                     "key": "due_date",
@@ -101,18 +91,10 @@
                                 "page": 1,
                                 "perPage": 10,
                                 "total": 2,
-                                "lastPage": 1,
-                                "pageOptions": [
-                                    5,
-                                    10,
-                                    25,
-                                    50
-                                ]
+                                "lastPage": 1
                             },
                             "emptyStateHeading": "No records",
                             "translations": {
-                                "perPage": "Rows per page",
-                                "perPageAll": "All",
                                 "paginationPrevious": "Previous page",
                                 "paginationNext": "Next page",
                                 "paginationMore": "More pages",

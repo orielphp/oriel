@@ -98,10 +98,11 @@ it('does not gate the sort, the search or the summary, which the screen has no s
     $plan = collect(responsiveColumns($table))->firstWhere('key', 'plan');
 
     // The column is still on the wire, still sortable and searchable: the data is there, the
-    // viewport is not.
-    expect($plan['sortable'])->toBeTrue()
-        // A records() array sends no search (ADR-0011 amendment 2026-12-02), so the search is read on a closure source.
-        ->and(collect(responsiveColumns(Table::make('members')->columns([TextColumn::make('plan')->searchable()->hiddenFrom('md')])->records(fn (): array => [])))->firstWhere('key', 'plan')['searchable'])->toBeTrue()
+    // viewport is not. A records() array sends no search and no sortable header (ADR-0011 amendments of 2026-12-02), so both are read on a closure source.
+    $closure = collect(responsiveColumns(Table::make('members')->columns([TextColumn::make('plan')->sortable()->searchable()->hiddenFrom('md')])->records(onePage([]))))->firstWhere('key', 'plan');
+
+    expect($closure['sortable'])->toBeTrue()
+        ->and($closure['searchable'])->toBeTrue()
         ->and($plan['hiddenFrom'])->toBe('md')
         ->and($table->toNode()['props'])->toHaveKey('summaries')
         // POSITIVE CONTROL: hidden() is the author's drop, and does take the column off all of it.
