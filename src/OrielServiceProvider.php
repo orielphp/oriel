@@ -117,10 +117,6 @@ class OrielServiceProvider extends PackageServiceProvider
             $this->optimizes(optimize: 'oriel:cache-components', clear: 'oriel:clear-cached-components', key: 'oriel');
         }
 
-        if (! class_exists(Inertia::class)) {
-            return;
-        }
-
         Inertia::share('oriel', Inertia::always(fn (): array => [
             // Taken, not read: a toast, effect or option sent while this answer was built is drawn
             // now, and left in the flash it would be drawn again on the next request.
