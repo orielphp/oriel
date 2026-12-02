@@ -9,6 +9,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
+use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
@@ -344,6 +345,28 @@ it('reads a container closure that needs form state as enabled where no state is
 
     expect($stateful->isDisabledWithoutState())->toBeFalse()
         ->and($literal->isDisabledWithoutState())->toBeTrue();
+});
+
+/** No other closure reads state, so only the container's own disabled() can make this form reactive. */
+class DccStateDisabledPage extends Page
+{
+    protected function content(): array
+    {
+        return [Form::make('/dcc')->schema([
+            Section::make('S')->disabled(fn (Get $get): bool => (bool) $get('locked'))->schema([TextInput::make('a')]),
+        ])];
+    }
+}
+
+it('draws a page whose only state reader is a container disabled() closure', function (): void {
+    Page::route('dcc-state', DccStateDisabledPage::class);
+
+    $props = $this->get('/dcc-state', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props');
+
+    $section = $props['envelope']['schema']['children'][0]['children'][0];
+
+    expect($section['children'][0]['props']['name'])->toBe('a')
+        ->and($section['children'][0]['props'] ?? [])->not->toHaveKey('disabled');
 });
 
 it('evaluates a container condition on the cloned container once a subtree is cloned', function (): void {

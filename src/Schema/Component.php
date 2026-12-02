@@ -738,7 +738,7 @@ abstract class Component
     public function needsReactivity(): bool
     {
         return array_any(
-            [$this->visibleCondition, $this->hiddenCondition, ...array_values($this->props), ...array_merge(...array_values($this->slotEntries) ?: [[]])],
+            [$this->visibleCondition, $this->hiddenCondition, $this->declaredDisabled(), ...array_values($this->props), ...array_merge(...array_values($this->slotEntries) ?: [[]])],
             static fn (mixed $value): bool => $value instanceof Closure && self::readsState($value),
         );
     }
