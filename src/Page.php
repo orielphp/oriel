@@ -425,6 +425,16 @@ abstract class Page implements HasMiddleware
     }
 
     /**
+     * v5's (`Resources/Pages/Page.php:406-438`): where an action with no url, modal or work of its
+     * own links to. Nothing on a plain page; a resource page links an EditAction or ViewAction to
+     * the record's own page.
+     */
+    public function getDefaultActionUrl(Action $action): ?string
+    {
+        return null;
+    }
+
+    /**
      * v5's: the per record check `authorizeIndividualRecords(true)` asks, receiving `$record`. None
      * by default; a resource's pages ask `delete`, `forceDelete` or `restore` for the bulk presets.
      *

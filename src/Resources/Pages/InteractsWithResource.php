@@ -88,6 +88,27 @@ trait InteractsWithResource
         return $this->resource($this->request())::getModel();
     }
 
+    /**
+     * v5's (`Resources/Pages/Page.php:406-434`): an EditAction on any page but the edit page links
+     * to the edit page, a ViewAction on any page but the view page to the view page, for the record
+     * it holds, where the resource declares that page and the action's model is the resource's.
+     * A list gives its rows' actions this url itself.
+     */
+    public function getDefaultActionUrl(Action $action): ?string
+    {
+        $resource = $this->resource($this->request());
+        $record = $action->getRecord();
+        $page = match (true) {
+            $action instanceof EditAction && ! $this instanceof EditRecord => 'edit',
+            $action instanceof ViewAction && ! $this instanceof ViewRecord => 'view',
+            default => null,
+        };
+
+        return $page !== null && $record instanceof Model && is_a($record, $resource::getModel()) && $resource::hasPage($page)
+            ? $resource::getUrl($page, ['record' => $record])
+            : null;
+    }
+
     /** v5's: the bulk presets' `authorizeIndividualRecords(true)` asks each record's own ability. */
     public function getDefaultActionIndividualRecordAuthorizationResponseResolver(Action $action): ?Closure
     {

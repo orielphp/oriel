@@ -404,6 +404,8 @@ The destroy route deletes the record, flashes "Deleted" and redirects to the ind
 
 `DeleteAction` hides itself when the page's record is trashed. `RestoreAction` and `ForceDeleteAction` show only then, so a header can offer all three and draw the ones that fit the record.
 
+A bare `ViewAction::make()` in the Edit page's header links to the record's view page, and a bare `EditAction::make()` in the view page's header to its edit page, as in Filament. Each is asked the `view` or `update` ability of the page's record, so a reader the policy refuses sees no link. An action with a `url()` of its own keeps it.
+
 An action that is hidden takes no space, and a header row with no visible actions draws only the heading.
 
 ## Placing relation managers
