@@ -128,7 +128,7 @@ TextInput::make('saved_at')
 
 ## Writing the controller
 
-Oriel checks who may save and which fields the save may name. Your controller writes the record.
+Oriel checks who may save and which fields the save may name, writes the record and answers. `respondToSave()` runs the whole server side of a save.
 
 ```php
 use App\Http\Requests\WorkspaceSettingFormRequest;
@@ -141,29 +141,38 @@ class WorkspaceSettingSaveController
 {
     public function __invoke(WorkspaceSettingFormRequest $request, WorkspaceSetting $setting): JsonResponse
     {
-        $form = WorkspaceSettingsPage::form($setting);
+        return WorkspaceSettingsPage::form($setting)->respondToSave(
+            $request,
+            $setting,
+            write: function (WorkspaceSetting $record, array $state): array {
+                $record->forceFill($state)->save();
 
-        $state = $form->validateSave($request, $setting);
-
-        $setting->forceFill($state)->save();
-
-        return response()->json([
-            'state' => ['saved_at' => $setting->updated_at?->format('H:i:s')],
-            'oriel' => ['notifications' => [
-                Notification::make()->title('Workspace saved')->success()->toArray(),
-            ]],
-        ]);
+                return ['saved_at' => $record->updated_at?->format('H:i:s')];
+            },
+            with: [Notification::make()->title('Workspace saved')->success()],
+        );
     }
 }
 ```
 
+`respondToSave(Request $request, mixed $record = null, ?Closure $write = null, array $with = [])` authorizes the save with `validateSave()`, writes the values it returns, and answers one of four ways. The write is `forceFill()->save()` on a model unless you pass a closure, which may ask for `$record`, `$state` and `$request`. An array the closure returns is sent as the answer's `state`. `$with` is a list of `Notification` and `Effect` objects sent beside the answer.
+
+| Outcome | Status | Body |
+| --- | --- | --- |
+| Accepted | 200 | `{state?, oriel?}`, an empty object when there is neither |
+| Rejected by validation | 422 | `{message, errors, oriel}`: Laravel's error bag and a danger toast titled "Could not save" |
+| Refused | 403 | `{message, oriel}`: a danger toast titled "Not saved" carrying the exception message |
+| Crashed | 500 | Whatever Laravel answers, which no client shows |
+
+A form request type-hinted on the route answers its own `422` before the method runs, in Laravel's shape without a toast, and the renderer shows the messages beside the fields. A `ValidationException` thrown from your write closure is answered with the toast as well. An `AuthorizationException` comes from the form's own check, from a key naming no field, or from your closure.
+
 Three details matter here.
 
-**Build the same form you rendered.** `validateSave()` reads which fields are writable, and who may write them, off that schema. Build the form in one place and call it from both the page and the controller, so the declaration that drew the affordance is the declaration that guards the write.
+**Build the same form you rendered.** The save reads which fields are writable, and who may write them, off that schema. Build the form in one place and call it from both the page and the controller, so the declaration that drew the affordance is the declaration that guards the write.
 
-**Send the notification in the response body.** Nothing navigated, so a flashed notification would surface later on an unrelated page. The `oriel` key carries it inline.
+**Send the notification in the response body.** Nothing navigated, so a flashed notification would surface later on an unrelated page. `$with` carries it inline.
 
-**`validateSave()` throws rather than returning a failure.** An `AuthorizationException` renders as a `403`, which the renderer recognises and tells the reader about. A `ValidationException` from your form request renders as the usual `422`, and the messages land beside the fields.
+**`validateSave()` throws rather than returning a failure.** Call it yourself, as the ordinary submit does, when the answer must be different. An `AuthorizationException` renders as a `403`, which the renderer recognises and tells the reader about, and a `ValidationException` from your form request renders as the usual `422`.
 
 ## Authorizing the save
 
@@ -241,6 +250,7 @@ A debounced autosave, a timer that commits quietly while the reader works, is no
 - `authorizeSaveUsing(Closure $callback)` Server side check run before a save; only a literal `true` allows it.
 - `saveWithoutAuthorization()` State that the save needs no check.
 - `validateSave(Request $request, mixed $record = null)` Authorize a save and return the validated values of the fields it may write.
+- `respondToSave(Request $request, mixed $record = null, ?Closure $write = null, array $with = [])` Authorize, write and answer a save in the one response shape.
 
 ### Fields
 

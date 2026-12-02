@@ -6,16 +6,22 @@ namespace Oriel\Oriel\Schema\Components\Form\Concerns;
 
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Oriel\Oriel\Effects\Effect;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Support\WriteResponse;
 
 /**
  * A form that commits without a page visit, shaped like the cell edit and the record reorder: a
@@ -138,6 +144,43 @@ trait CanSaveWithoutNavigating
         }
 
         return self::validatedPaths($state, (array) $request->validated());
+    }
+
+    /**
+     * The whole server side of a save, and the one answer to it, the twin of Table::respondToEdit():
+     * validateSave(), the write, then the response. A success is 200 with `{state?, oriel?}` (an
+     * empty object when there is neither); a ValidationException (your write's, since a FormRequest
+     * type-hinted on the route has already answered its own 422) is 422 with `message`, `errors`
+     * and a danger toast; an AuthorizationException (the form's check, a key naming no field, your
+     * write) is 403 with `message` and a toast; anything else propagates as a 500, whose body no
+     * client shows.
+     *
+     * The write defaults to forceFill()->save() on a model. A closure replaces it and may ask for
+     * `$record`, `$state` and `$request`; an array it returns is the answer's `state`, which the
+     * renderer writes back over the named fields. `$with` is a list of `Notification` and `Effect`
+     * objects carried in the answer's inline `oriel` bag.
+     *
+     * @param  list<Notification|Effect>  $with
+     */
+    public function respondToSave(Request $request, mixed $record = null, ?Closure $write = null, array $with = []): JsonResponse
+    {
+        try {
+            $state = $this->validateSave($request, $record);
+
+            if ($write !== null) {
+                $answer = $this->evaluate($write, ['record' => $record, 'state' => $state, 'request' => $request]);
+            } elseif ($record instanceof Model) {
+                $record->forceFill($state)->save();
+            } else {
+                throw new InvalidArgumentException('respondToSave() writes a model by default. Pass a write closure for a record that is not one.');
+            }
+        } catch (ValidationException $exception) {
+            return WriteResponse::invalid($exception, __('oriel::forms.save_rejected_title'), __('oriel::forms.save_rejected_body'));
+        } catch (AuthorizationException $exception) {
+            return WriteResponse::forbidden($exception);
+        }
+
+        return WriteResponse::accepted(is_array($answer ?? null) && $answer !== [] ? ['state' => $answer] : [], $with);
     }
 
     /**
