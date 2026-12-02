@@ -318,3 +318,19 @@ function nodeOfTypeAnywhere(array $tree, string $type): ?array
 
     return null;
 }
+
+/** @return array<string, mixed>|null */
+function firstTableNode(array $tree): ?array
+{
+    if (($tree['type'] ?? null) === 'table') {
+        return $tree;
+    }
+
+    foreach ($tree as $value) {
+        if (is_array($value) && ($found = firstTableNode($value)) !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}

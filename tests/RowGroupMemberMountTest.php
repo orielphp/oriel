@@ -81,25 +81,6 @@ function rgmScope(mixed $test, string $action, ?Model $record): ?array
     ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
 }
 
-/**
- * @param  array<mixed>  $tree
- * @return array<string, mixed>|null
- */
-function rgmTable(array $tree): ?array
-{
-    if (($tree['type'] ?? null) === 'table') {
-        return $tree;
-    }
-
-    foreach ($tree as $value) {
-        if (is_array($value) && ($found = rgmTable($value)) !== null) {
-            return $found;
-        }
-    }
-
-    return null;
-}
-
 beforeEach(function (): void {
     Schema::create('rgm_projects', function (Blueprint $table): void {
         $table->id();
@@ -117,7 +98,7 @@ it('names the members a row hides in its reserved key, and only on that row', fu
     RgmProject::create(['name' => 'Apollo']);
     RgmProject::create(['name' => 'Secret', 'code' => 'secret']);
 
-    $rows = rgmTable($this->get('/rgm', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'))['props']['rows'];
+    $rows = firstTableNode($this->get('/rgm', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'))['props']['rows'];
 
     expect($rows[0])->not->toHaveKey('_hiddenActions')
         ->and($rows[1]['_hiddenActions'])->toBe(['rename', 'more', 'locked-menu']);
