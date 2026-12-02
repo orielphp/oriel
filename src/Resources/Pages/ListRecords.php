@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\Pages;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\ViewAction;
+use Oriel\Oriel\Support\RequestMemo;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -45,7 +47,7 @@ class ListRecords extends Page
         $resource = $this->resource($this->request());
 
         $actions = $this->getHeaderActions();
-        $table = $resource::getTable()->pageHeaderActions($actions);
+        $table = $this->pageTable()->pageHeaderActions($actions);
 
         // View before edit, as in v5, each only for a reader that page would let in. An explicit
         // recordUrl() always wins over this default, and a url wins over the default record action.
@@ -67,6 +69,26 @@ class ListRecords extends Page
         }
 
         return $this->withHeader([$table], $actions);
+    }
+
+    private ?RequestMemo $tableMemo = null;
+
+    /** The resource's table, built once for this request: the content draws it and a header widget reads its query. */
+    private function pageTable(): Table
+    {
+        return ($this->tableMemo ??= new RequestMemo)->remember(fn (): Table => $this->resource($this->request())::getTable(), request: $this->request());
+    }
+
+    /**
+     * v5's `getFilteredTableQuery()` (tables/src/Concerns/HasRecords.php, which a widget reads through
+     * InteractsWithPageTable): the page table's query with the request's search, filters and tab
+     * applied, sort and pagination left out. A clone each time. Null for a table fed by records().
+     *
+     * @return Builder<covariant Model>|null
+     */
+    public function getFilteredTableQuery(): ?Builder
+    {
+        return $this->pageTable()->filteredQuery($this->request());
     }
 
     /**
