@@ -450,3 +450,11 @@ function firstChildNodeOfType(array $node, string $type): ?array
 
     return null;
 }
+
+/** @return array<string, mixed> */
+function tableProps(Table $table, Request $request = new Request): array
+{
+    app()->instance('request', $request);
+
+    return $table->toNode()['props'];
+}

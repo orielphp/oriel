@@ -43,14 +43,6 @@ beforeEach(function () {
     ]);
 });
 
-/** @return array<string, mixed> The serialized props of a table. */
-function identityProps(Table $table, Request $request = new Request): array
-{
-    app()->instance('request', $request);
-
-    return $table->toNode()['props'];
-}
-
 function identityTable(?string $identifier): Table
 {
     $table = Table::make('tasks')
@@ -82,7 +74,7 @@ function appliedStatus(array $props): mixed
 // control for every test below.
 
 it('reads bare parameters when no identity is declared', function () {
-    $props = identityProps(
+    $props = tableProps(
         identityTable(null),
         Request::create('/tasks?sort=-title&page=2&per_page=3&search=a&filter[status][value]=open'),
     );
@@ -97,7 +89,7 @@ it('reads bare parameters when no identity is declared', function () {
 it('ignores the namespaced parameters of another table when it has no identity', function () {
     // The other half of additivity: a bare table must not START reading a namespace just because
     // one exists on the URL.
-    $props = identityProps(
+    $props = tableProps(
         identityTable(null),
         Request::create('/tasks?tasks[sort]=-title&tasks[per_page]=3'),
     );
@@ -107,14 +99,14 @@ it('ignores the namespaced parameters of another table when it has no identity',
 });
 
 it('emits the identity on the wire once declared', function () {
-    expect(identityProps(identityTable('tasks'))['queryStringIdentifier'])->toBe('tasks');
+    expect(tableProps(identityTable('tasks'))['queryStringIdentifier'])->toBe('tasks');
 });
 
 it('reads every parameter family from under its own namespace', function () {
     // sort, per_page, search, filter. The page family narrows the result set, so it gets its own
     // test below rather than being asserted against a set these filters have already shrunk to
     // one page.
-    $props = identityProps(
+    $props = tableProps(
         identityTable('tasks'),
         Request::create('/p?tasks[sort]=-title&tasks[per_page]=3&tasks[search]=a&tasks[filter][status][value]=open'),
     );
@@ -128,7 +120,7 @@ it('reads every parameter family from under its own namespace', function () {
 });
 
 it('reads the page family from under its own namespace', function () {
-    $props = identityProps(identityTable('tasks'), Request::create('/p?tasks[page]=3'));
+    $props = tableProps(identityTable('tasks'), Request::create('/p?tasks[page]=3'));
 
     expect($props['pagination']['page'])->toBe(3)
         ->and($props['pagination']['lastPage'])->toBe(3)
@@ -139,7 +131,7 @@ it('ignores bare parameters once an identity is declared', function () {
     // A namespaced table reads ONLY its own namespace. Were it to fall back to the bare keys, the
     // parent table's sort would silently drive the nested one, which is the exact collision the
     // identity exists to prevent.
-    $props = identityProps(
+    $props = tableProps(
         identityTable('tasks'),
         Request::create('/p?sort=-title&per_page=3&search=a&filter[status][value]=open'),
     );
@@ -153,8 +145,8 @@ it('ignores bare parameters once an identity is declared', function () {
 it('resolves two tables independently from one request', function () {
     $request = Request::create('/p?sort=-title&tasks[sort]=title&tasks[filter][status][value]=done');
 
-    $parent = identityProps(identityTable(null), $request);
-    $nested = identityProps(identityTable('tasks'), $request);
+    $parent = tableProps(identityTable(null), $request);
+    $nested = tableProps(identityTable('tasks'), $request);
 
     expect($parent['sort'])->toBe(['column' => 'title', 'direction' => 'desc'])
         ->and(appliedStatus($parent))->toBeNull()
@@ -168,8 +160,8 @@ it('resolves two tables independently from one request', function () {
 it('paginates two namespaced tables independently', function () {
     $request = Request::create('/p?left[page]=2&right[page]=1');
 
-    $left = identityProps(identityTable('left'), $request);
-    $right = identityProps(identityTable('right'), $request);
+    $left = tableProps(identityTable('left'), $request);
+    $right = tableProps(identityTable('right'), $request);
 
     expect($left['pagination']['page'])->toBe(2)
         ->and($right['pagination']['page'])->toBe(1);
@@ -196,7 +188,7 @@ it('ignores a foreign namespace in the ride-along', function () {
 it('reads a malformed namespace as no state rather than throwing', function () {
     // `?tasks=oops` puts a string where the reader expects an array. It is a client-supplied value,
     // so it is dropped exactly as an unwhitelisted sort is, not raised.
-    $props = identityProps(identityTable('tasks'), Request::create('/p?tasks=oops'));
+    $props = tableProps(identityTable('tasks'), Request::create('/p?tasks=oops'));
 
     expect($props)->not->toHaveKey('sort')
         ->and($props['pagination']['page'])->toBe(1);
@@ -210,14 +202,14 @@ it('refuses an identifier that could not round-trip', function () {
 it('restores the bare keys when the identity is set back to null', function () {
     $table = identityTable('tasks')->queryStringIdentifier(null);
 
-    expect(identityProps($table, Request::create('/p?sort=-title'))['sort'])
+    expect(tableProps($table, Request::create('/p?sort=-title'))['sort'])
         ->toBe(['column' => 'title', 'direction' => 'desc']);
 });
 
 it('keeps the whitelist under a namespace', function () {
     // Namespacing does not weaken the sort whitelist: a non-sortable column is still refused, from
     // under the identity.
-    $props = identityProps(
+    $props = tableProps(
         identityTable('tasks'),
         Request::create('/p?tasks[sort]=status&tasks[filter][status][value]=hacker'),
     );

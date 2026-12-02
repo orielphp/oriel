@@ -50,14 +50,6 @@ afterEach(function (): void {
     Schema::dropIfExists('viewed_members');
 });
 
-/** @return array<string, mixed> */
-function viewProps(Table $table, Request $request = new Request): array
-{
-    app()->instance('request', $request);
-
-    return $table->toNode()['props'];
-}
-
 function viewTable(): Table
 {
     return Table::make('members')
@@ -75,11 +67,11 @@ function viewTable(): Table
 
 it('emits nothing for a table that declares no saved views', function (): void {
     // The suppression half. Its positive control is the very next test.
-    expect(viewProps(viewTable()))->not->toHaveKey('savedViews');
+    expect(tableProps(viewTable()))->not->toHaveKey('savedViews');
 });
 
 it('emits the picker for a table that declares one, minimised', function (): void {
-    $props = viewProps(viewTable()->savedViews([
+    $props = tableProps(viewTable()->savedViews([
         SavedView::make('admins', 'Admins first')->parameters(['sort' => '-role']),
     ]));
 
@@ -89,7 +81,7 @@ it('emits the picker for a table that declares one, minimised', function (): voi
 });
 
 it('rides the two scope flags only when they are set', function (): void {
-    $props = viewProps(viewTable()->savedViews([
+    $props = tableProps(viewTable()->savedViews([
         SavedView::make('team', 'Team wide')->shared()->parameters(['sort' => 'name']),
         SavedView::make('mine', 'My default')->default()->parameters(['sort' => 'name']),
     ]));
@@ -99,7 +91,7 @@ it('rides the two scope flags only when they are set', function (): void {
 });
 
 it('emits the two endpoints as the shipped {url, method} pair, omitting a default verb', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()
             ->savedViews([SavedView::make('a', 'A')->parameters(['sort' => 'name'])])
             ->saveViewUsing('/views')
@@ -112,7 +104,7 @@ it('emits the two endpoints as the shipped {url, method} pair, omitting a defaul
 });
 
 it('carries a non-default verb when the author states one', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()
             ->saveViewUsing('/views', 'put')
             ->deleteViewUsing('/views/{key}', 'post')
@@ -159,18 +151,18 @@ it('refuses a verb the transport cannot express', function (): void {
 })->throws(InvalidArgumentException::class, 'uses one of post, put, patch');
 
 it('refuses to serialize a save endpoint whose authorization was never stated', function (): void {
-    viewProps(viewTable()->saveViewUsing('/views'));
+    tableProps(viewTable()->saveViewUsing('/views'));
 })->throws(InvalidArgumentException::class, 'authorizeSavedViewsUsing()');
 
 it('serializes once the author states who may write', function (): void {
     // The positive control for the refusal above: the same table, one line added.
-    $props = viewProps(viewTable()->saveViewUsing('/views')->savedViewsWithoutAuthorization());
+    $props = tableProps(viewTable()->saveViewUsing('/views')->savedViewsWithoutAuthorization());
 
     expect($props['savedViews']['save'])->toBe(['url' => '/views']);
 });
 
 it('carries column state only when a view opts in', function (): void {
-    $props = viewProps(viewTable()->savedViews([
+    $props = tableProps(viewTable()->savedViews([
         SavedView::make('plain', 'Plain')->parameters(['sort' => 'name']),
         SavedView::make('trimmed', 'Trimmed')->columns(['role', 'name', 'team'], ['team']),
     ]));
@@ -183,7 +175,7 @@ it('carries column state only when a view opts in', function (): void {
 });
 
 it('treats an empty column declaration as "reset to declared" rather than absence', function (): void {
-    $props = viewProps(viewTable()->savedViews([
+    $props = tableProps(viewTable()->savedViews([
         SavedView::make('reset', 'Reset')->columns([], []),
     ]));
 
@@ -191,7 +183,7 @@ it('treats an empty column declaration as "reset to declared" rather than absenc
 });
 
 it('expands an applied view into table state', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('desc', 'By role')->parameters(['sort' => '-role', 'search' => 'Ada']),
         ]),
@@ -205,7 +197,7 @@ it('expands an applied view into table state', function (): void {
 });
 
 it('lets the request override one family and reports the view as modified', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('desc', 'By role')->parameters(['sort' => '-role', 'search' => 'Ada']),
         ]),
@@ -219,7 +211,7 @@ it('lets the request override one family and reports the view as modified', func
 });
 
 it('applies the default view on arrival', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('unverified', 'Unverified')->default()->parameters(['sort' => '-name']),
         ]),
@@ -231,7 +223,7 @@ it('applies the default view on arrival', function (): void {
 });
 
 it('does not apply the default view once the request states any state of its own', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('unverified', 'Unverified')->default()->parameters(['sort' => '-name']),
         ]),
@@ -243,7 +235,7 @@ it('does not apply the default view once the request states any state of its own
 });
 
 it('reports a view key naming nothing, and does not quietly fall back to the default', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('unverified', 'Unverified')->default()->parameters(['sort' => '-name']),
         ]),
@@ -260,7 +252,7 @@ it('reports a view key naming nothing, and does not quietly fall back to the def
 it('expands under a query string identity, so a view stores logical keys', function (): void {
     // The whole portability claim: the stored parameters are un-namespaced, and
     // the same row is correct for a namespaced table.
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->queryStringIdentifier('members')->savedViews([
             SavedView::make('desc', 'By role')->parameters(['sort' => '-role']),
         ]),
@@ -286,7 +278,7 @@ it('resolves a bulk action riding ?view= against the view own matching set (ADR-
 it('gives a records() table the picker but never claims an active view', function (): void {
     // A records() table is request blind: serializeRecords() never reads the state, so no view is
     // applied to its rows and saying one was would be a lie the reader could see.
-    $props = viewProps(
+    $props = tableProps(
         Table::make('members')
             ->columns([TextColumn::make('name')->sortable()])
             ->records([['_key' => '1', 'name' => 'Ada Lovelace']])
@@ -300,7 +292,7 @@ it('gives a records() table the picker but never claims an active view', functio
 });
 
 it('surfaces a stored sort naming a column that is no longer sortable', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('legacy', 'Legacy scoring')->parameters(['sort' => '-score']),
         ]),
@@ -314,7 +306,7 @@ it('surfaces a stored sort naming a column that is no longer sortable', function
 });
 
 it('surfaces a PARTIAL filter drift, which a presence check would miss', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('two', 'Two roles')->parameters([
                 'filter' => ['role' => ['values' => ['admin', 'retired']]],
@@ -330,7 +322,7 @@ it('surfaces a PARTIAL filter drift, which a presence check would miss', functio
 
 it('stays quiet when every stored family resolves', function (): void {
     // The positive control for both surfacing tests above.
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('clean', 'Clean')->parameters([
                 'sort' => '-role',
@@ -344,7 +336,7 @@ it('stays quiet when every stored family resolves', function (): void {
 });
 
 it('does not report a family the reader overrode as drift', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('legacy', 'Legacy')->parameters(['sort' => '-score']),
         ]),
@@ -375,7 +367,7 @@ it('CONTAINS the one family that throws, instead of 422-ing the page load', func
             ]),
         ]);
 
-    $props = viewProps($table, Request::create('/members?view=legacy'));
+    $props = tableProps($table, Request::create('/members?view=legacy'));
 
     // The page rendered, the surviving family applied, and the reader is told.
     expect($props['rows'])->toHaveCount(3)
@@ -392,13 +384,13 @@ it('still refuses a crafted rule tree that arrives on the REQUEST rather than fr
         ->columns([TextColumn::make('name')->sortable()])
         ->filters([QueryBuilder::make('q')->constraints([TextConstraint::make('name')])]);
 
-    expect(fn (): array => viewProps($table, Request::create(
+    expect(fn (): array => tableProps($table, Request::create(
         '/members?filter[q][rules][0][type]=salary&filter[q][rules][0][operator]=above&filter[q][rules][0][settings][number]=1',
     )))->toThrow(InvalidRuleTree::class);
 });
 
 it('surfaces a stored group naming an undeclared group', function (): void {
-    $props = viewProps(
+    $props = tableProps(
         viewTable()->savedViews([
             SavedView::make('byoffice', 'By office')->parameters(['group' => 'office']),
         ]),
