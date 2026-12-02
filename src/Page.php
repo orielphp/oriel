@@ -577,8 +577,7 @@ abstract class Page implements HasMiddleware
         $this->prepareReactiveForms($content);
         $this->prepareActionCalls($content, region: null);
         $this->prepareOptionsRoute($content, region: null);
-        $this->prepareColumnPersistence($content, region: null);
-        $this->prepareTabBadges($content, region: null);
+        $this->prepareTableEndpoints($content, region: null);
         $this->prepareDeferredNodes($content, inDeferredRegion: false);
 
         return Envelope::make(
@@ -1402,54 +1401,29 @@ abstract class Page implements HasMiddleware
 
     /**
      * Names the columns endpoint for every table of this scope that persists its column state, and
-     * refuses two such tables one id, which the endpoint could not tell apart. Only when the
-     * endpoint is routed to this page; otherwise such a table refuses to serialize.
+     * the tab badges endpoint for every table with a lazy badge. Only when the endpoint is routed
+     * to this page; otherwise such a table refuses to serialize.
      *
      * @param  array<Component>  $components
      */
-    private function prepareColumnPersistence(array $components, ?string $region): void
+    private function prepareTableEndpoints(array $components, ?string $region): void
     {
-        $request = $this->requestInstance;
-
-        if ($request === null) {
-            return;
-        }
-
-        $tables = array_filter(self::scopeTables($components), static fn (Table $table): bool => $table->persistsColumns());
-
-        if ($tables === []) {
-            return;
-        }
-
-        $host = $request->getSchemeAndHttpHost();
-        $base = Str::after(self::pageUrl($request), $host).'/'.self::COLUMNS_SEGMENT.'/';
-
-        if (! self::routesTo(Request::create($host.$base.'table', 'POST'), static::class.'@persistColumns')) {
-            return;
-        }
-
-        $ids = [];
-
-        foreach ($tables as $table) {
-            $id = $table->deferredLoadingKey();
-
-            if (isset($ids[$id])) {
-                throw new LogicException(sprintf('Two tables persisting their columns answer to the id "%s" in one scope (the page\'s content or one region). The columns endpoint finds a table by its id, so give each its own.', $id));
-            }
-
-            $ids[$id] = true;
-            $table->columnPersistenceUrl($base.rawurlencode($id).($region === null ? '' : '/'.$region));
-        }
+        $this->prepareTableEndpoint($components, $region, self::COLUMNS_SEGMENT, 'POST', 'persistColumns', 'persisting their columns', 'columns',
+            static fn (Table $table): bool => $table->persistsColumns(),
+            static fn (Table $table, string $url): Table => $table->columnPersistenceUrl($url));
+        $this->prepareTableEndpoint($components, $region, self::TAB_BADGES_SEGMENT, 'GET', 'tabBadges', 'with lazy tab badges', 'tab badges',
+            static fn (Table $table): bool => $table->hasLazyLoadedTabBadges(),
+            static fn (Table $table, string $url): Table => $table->tabBadgesUrl($url));
     }
 
     /**
-     * Names the tab badges endpoint for every table of this scope with a lazy badge, as
-     * prepareColumnPersistence() names the columns endpoint; otherwise such a table refuses to
-     * serialize.
+     * Refuses two such tables one id, which the endpoint could not tell apart.
      *
      * @param  array<Component>  $components
+     * @param  Closure(Table): bool  $answers
+     * @param  Closure(Table, string): Table  $name
      */
-    private function prepareTabBadges(array $components, ?string $region): void
+    private function prepareTableEndpoint(array $components, ?string $region, string $segment, string $method, string $endpoint, string $tables, string $label, Closure $answers, Closure $name): void
     {
         $request = $this->requestInstance;
 
@@ -1457,30 +1431,30 @@ abstract class Page implements HasMiddleware
             return;
         }
 
-        $tables = array_filter(self::scopeTables($components), static fn (Table $table): bool => $table->hasLazyLoadedTabBadges());
+        $found = array_filter(self::scopeTables($components), $answers);
 
-        if ($tables === []) {
+        if ($found === []) {
             return;
         }
 
         $host = $request->getSchemeAndHttpHost();
-        $base = Str::after(self::pageUrl($request), $host).'/'.self::TAB_BADGES_SEGMENT.'/';
+        $base = Str::after(self::pageUrl($request), $host).'/'.$segment.'/';
 
-        if (! self::routesTo(Request::create($host.$base.'table', 'GET'), static::class.'@tabBadges')) {
+        if (! self::routesTo(Request::create($host.$base.'table', $method), static::class.'@'.$endpoint)) {
             return;
         }
 
         $ids = [];
 
-        foreach ($tables as $table) {
+        foreach ($found as $table) {
             $id = $table->deferredLoadingKey();
 
             if (isset($ids[$id])) {
-                throw new LogicException(sprintf('Two tables with lazy tab badges answer to the id "%s" in one scope (the page\'s content or one region). The tab badges endpoint finds a table by its id, so give each its own.', $id));
+                throw new LogicException(sprintf('Two tables %s answer to the id "%s" in one scope (the page\'s content or one region). The %s endpoint finds a table by its id, so give each its own.', $tables, $id, $label));
             }
 
             $ids[$id] = true;
-            $table->tabBadgesUrl($base.rawurlencode($id).($region === null ? '' : '/'.$region));
+            $name($table, $base.rawurlencode($id).($region === null ? '' : '/'.$region));
         }
     }
 
@@ -1494,18 +1468,7 @@ abstract class Page implements HasMiddleware
     {
         $this->enterEndpoint($request);
 
-        $id = $request->route(self::COLUMNS_TABLE);
-        $region = $request->route(self::COLUMNS_REGION);
-
-        abort_unless(is_string($id) && $id !== '' && $this->declaresRegion($region), 404);
-
-        foreach (self::scopeTables($region === null ? $this->content() : $this->regionComponents($region)) as $table) {
-            if ($table->deferredLoadingKey() === $id && $table->hasLazyLoadedTabBadges()) {
-                return new JsonResponse((object) $table->lazyTabBadges());
-            }
-        }
-
-        abort(404);
+        return new JsonResponse((object) $this->endpointTable($request, static fn (Table $table): bool => $table->hasLazyLoadedTabBadges())->lazyTabBadges());
     }
 
     /**
@@ -1544,16 +1507,26 @@ abstract class Page implements HasMiddleware
     {
         $this->enterEndpoint($request);
 
+        $this->endpointTable($request, static fn (Table $table): bool => $table->persistsColumns())->saveColumnState($request);
+
+        return response()->noContent();
+    }
+
+    /**
+     * The table a columns or tab badges request names by id and region, or a 404.
+     *
+     * @param  Closure(Table): bool  $answers
+     */
+    private function endpointTable(Request $request, Closure $answers): Table
+    {
         $id = $request->route(self::COLUMNS_TABLE);
         $region = $request->route(self::COLUMNS_REGION);
 
         abort_unless(is_string($id) && $id !== '' && $this->declaresRegion($region), 404);
 
         foreach (self::scopeTables($region === null ? $this->content() : $this->regionComponents($region)) as $table) {
-            if ($table->deferredLoadingKey() === $id && $table->persistsColumns()) {
-                $table->saveColumnState($request);
-
-                return response()->noContent();
+            if ($table->deferredLoadingKey() === $id && $answers($table)) {
+                return $table;
             }
         }
 
@@ -2384,8 +2357,7 @@ abstract class Page implements HasMiddleware
         $this->prepareReactiveForms($components);
         $this->prepareActionCalls($components, $region);
         $this->prepareOptionsRoute($components, $region);
-        $this->prepareColumnPersistence($components, $region);
-        $this->prepareTabBadges($components, $region);
+        $this->prepareTableEndpoints($components, $region);
         $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);
 
         $loaded = $this->requestInstance === null ? [] : $this->loadedKeys($this->requestInstance);
@@ -2954,8 +2926,7 @@ abstract class Page implements HasMiddleware
         $this->prepareReactiveForms($checked);
         $this->prepareActionCalls($checked, $name);
         $this->prepareOptionsRoute($checked, $name);
-        $this->prepareColumnPersistence($checked, $name);
-        $this->prepareTabBadges($checked, $name);
+        $this->prepareTableEndpoints($checked, $name);
         $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);
         // A region drawn inside a form saves that form, as the renderer draws it in place, so the
         // content is walked for its placement only once an orphan is found.
