@@ -897,6 +897,16 @@ function fixtureBuilders(): array
 
             return $builder;
         },
+        // The field frame on a rule builder: label, helper text, the required marker, the hint
+        // family and the wrapper bag, which a renderer draws around the editor like any field's.
+        'nodes/rule-builder-frame.json' => fn (): Component => RuleBuilder::make('rules')
+            ->label('Rules')
+            ->helperText('Every rule must hold.')
+            ->hint('Optional')
+            ->hintIcon('circle-question-mark', 'Narrows the list.')
+            ->required()
+            ->extraFieldWrapperAttributes(['data-probe' => 'rules'])
+            ->constraints([TextConstraint::make('name')]),
         // The item-container flags off together: a fixed list moved with the buttons alone, so the
         // wire carries the four flags and the button pair's two words, and neither the add label,
         // the grip's word nor the remove word.

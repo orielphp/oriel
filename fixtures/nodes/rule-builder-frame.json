@@ -1,0 +1,101 @@
+{
+    "props": {
+        "constraints": [
+            {
+                "label": "Name",
+                "name": "name",
+                "operators": [
+                    {
+                        "inverseLabel": "Does not contain",
+                        "label": "Contains",
+                        "name": "contains",
+                        "settings": [
+                            {
+                                "props": {
+                                    "label": "Text",
+                                    "name": "text",
+                                    "required": true
+                                },
+                                "type": "text-input"
+                            }
+                        ]
+                    },
+                    {
+                        "inverseLabel": "Does not start with",
+                        "label": "Starts with",
+                        "name": "startsWith",
+                        "settings": [
+                            {
+                                "props": {
+                                    "label": "Text",
+                                    "name": "text",
+                                    "required": true
+                                },
+                                "type": "text-input"
+                            }
+                        ]
+                    },
+                    {
+                        "inverseLabel": "Does not end with",
+                        "label": "Ends with",
+                        "name": "endsWith",
+                        "settings": [
+                            {
+                                "props": {
+                                    "label": "Text",
+                                    "name": "text",
+                                    "required": true
+                                },
+                                "type": "text-input"
+                            }
+                        ]
+                    },
+                    {
+                        "inverseLabel": "Does not equal",
+                        "label": "Equals",
+                        "name": "equals",
+                        "settings": [
+                            {
+                                "props": {
+                                    "label": "Text",
+                                    "name": "text",
+                                    "required": true
+                                },
+                                "type": "text-input"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "extraFieldWrapperAttributes": {
+            "data-probe": "rules"
+        },
+        "helperText": "Every rule must hold.",
+        "hint": "Optional",
+        "hintIcon": "circle-question-mark",
+        "hintIconTooltip": "Narrows the list.",
+        "label": "Rules",
+        "maxNestingDepth": 3,
+        "maxRules": 25,
+        "name": "rules",
+        "required": true,
+        "translations": {
+            "addGroup": "Add rule group",
+            "addRule": "Add rule",
+            "and": "And",
+            "constraintPicker": "Choose an attribute",
+            "empty": "No rules yet.",
+            "group": "Rule group",
+            "incompleteRule": "Incomplete",
+            "incompleteRules": ":count incomplete rules are not applied.",
+            "maxRulesReached": "This query builder allows at most 25 rules.",
+            "operatorLabel": "Condition",
+            "or": "Or",
+            "removeGroup": "Remove group :position",
+            "removeRule": "Remove rule :position",
+            "rule": "Rule :position"
+        }
+    },
+    "type": "rule-builder"
+}
