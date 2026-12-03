@@ -155,7 +155,7 @@ final class ClosureInjectionRule implements Rule
                 continue;
             }
 
-            $declared = $param->type === null ? new MixedType : $scope->getFunctionType($param->type, false, $param->variadic);
+            $declared = $param->type === null ? new MixedType : $scope->getFunctionType($param->type, false, false);
             $injected = self::typeOf($names[$name]);
 
             if (self::disjoint($declared, $injected)) {

@@ -41,6 +41,7 @@ TextInput::make('a')->visible(fn (Request $request): bool => true);
 TextInput::make('a')->visible(fn (?Request $anything): bool => true);
 TextInput::make('a')->visible(fn (?Request $anything): bool => true);
 TextInput::make('a')->visible(fn (Get $anything, Set $other): bool => true);
+TextInput::make('a')->visible(fn (Get ...$get): bool => true);
 TextInput::make('a')->visible(fn ($typo = 5): bool => true);
 TextInput::make('a')->visible(fn (?string $typo = null): bool => true);
 
