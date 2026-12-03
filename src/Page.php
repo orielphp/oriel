@@ -572,6 +572,26 @@ abstract class Page implements HasMiddleware
     }
 
     /**
+     * Wires one scope (the page's content or one region) before anything reads it. A scope that
+     * serializes also gets its tables' endpoints and its deferred nodes decided; one that only
+     * finds an action to run or re-evaluate (the call route, a modal's reactive pass) never draws
+     * the page, so it skips both.
+     *
+     * @param  array<Component>  $components
+     */
+    private function prepare(array $components, ?string $region, bool $serializes): void
+    {
+        $this->prepareReactiveForms($components);
+        $this->prepareActionCalls($components, $region);
+        $this->prepareOptionsRoute($components, $region);
+
+        if ($serializes) {
+            $this->prepareTableEndpoints($components, $region);
+            $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);
+        }
+    }
+
+    /**
      * `content()` wrapped in an implicit root `Stack::make()->gap(6)`. Public so a parity test can
      * assert the built tree without an HTTP round trip. The declared region names travel with it
      * so serialization can check the placeholders against them both ways.
@@ -580,11 +600,7 @@ abstract class Page implements HasMiddleware
     {
         $content = $this->content();
 
-        $this->prepareReactiveForms($content);
-        $this->prepareActionCalls($content, region: null);
-        $this->prepareOptionsRoute($content, region: null);
-        $this->prepareTableEndpoints($content, region: null);
-        $this->prepareDeferredNodes($content, inDeferredRegion: false);
+        $this->prepare($content, region: null, serializes: true);
 
         return Envelope::make(
             Stack::make()->gap(6)->schema($content),
@@ -1181,9 +1197,7 @@ abstract class Page implements HasMiddleware
 
         $components = $region === null ? $this->content() : $this->regionComponents($region);
 
-        $this->prepareReactiveForms($components);
-        $this->prepareActionCalls($components, $region);
-        $this->prepareOptionsRoute($components, $region);
+        $this->prepare($components, $region, serializes: false);
 
         $callable = array_values(array_filter(self::callableActions($components), static fn (array $pair): bool => $pair[0]->requireCallKey() === $key));
         $kinds = array_map(static fn (array $pair): string => self::callKind($pair[0], $pair[1]), $callable);
@@ -1712,9 +1726,7 @@ abstract class Page implements HasMiddleware
 
         $components = $region === null ? $this->content() : $this->regionComponents($region);
 
-        $this->prepareReactiveForms($components);
-        $this->prepareActionCalls($components, $region);
-        $this->prepareOptionsRoute($components, $region);
+        $this->prepare($components, $region, serializes: false);
 
         $candidates = $this->reactiveModalActions($components);
         $names = self::reactiveNames($candidates);
@@ -2281,11 +2293,7 @@ abstract class Page implements HasMiddleware
 
         $components = $region === null ? $this->content() : $this->regionComponents($region);
 
-        $this->prepareReactiveForms($components);
-        $this->prepareActionCalls($components, $region);
-        $this->prepareOptionsRoute($components, $region);
-        $this->prepareTableEndpoints($components, $region);
-        $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);
+        $this->prepare($components, $region, serializes: true);
 
         $loaded = $this->requestInstance === null ? [] : $this->loadedKeys($this->requestInstance);
 
@@ -2844,17 +2852,12 @@ abstract class Page implements HasMiddleware
      */
     private function regionNodes(string $name): array
     {
-        $declaration = $this->regionDeclaration($name);
         $checked = $this->regionComponents($name);
 
         // A region's forms are wired for reactivity as content()'s are; unwired, a reactive form
         // in any region threw on its first `$get()`. After the element check so it gets real
         // components, and before serialization because serialization reads the wiring.
-        $this->prepareReactiveForms($checked);
-        $this->prepareActionCalls($checked, $name);
-        $this->prepareOptionsRoute($checked, $name);
-        $this->prepareTableEndpoints($checked, $name);
-        $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);
+        $this->prepare($checked, $name, serializes: true);
         // A region drawn inside a form saves that form, as the renderer draws it in place, so the
         // content is walked for its placement only once an orphan is found.
         if (($orphan = Action::saveTriggerOutsideForms($checked)) !== null && ! $this->regionSitsInForm($name)) {
