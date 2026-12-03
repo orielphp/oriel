@@ -245,7 +245,7 @@ A modal's prefill fetch and a live validating field are not page visits. When on
 - A 429 means the request was throttled, and the toast tells the reader to wait. Nothing retries automatically.
 - A 403 means the reader may not make the change, and the toast says so.
 
-A validation error, a server error and a dead network raise no toast there, and the surface shows its own error state. An [inline cell edit](/tables/columns/editable) toasts every rejected edit the server did not explain with a notification of its own. Rate limiting is your application's job, because the routes are yours.
+A validation error, a server error and a dead network raise no toast there, and the surface shows its own error state. An [inline cell edit](/tables/columns/editable) toasts every rejected edit the server did not explain with a notification of its own. A write that fails with a 4xx that is no refusal and no validation error, such as a 404 or a 409, shows the generic "Could not save your changes." (`oriel::notifications.failed`). Rate limiting is your application's job, because the routes are yours.
 
 ## Method reference
 

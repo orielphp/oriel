@@ -95,5 +95,7 @@ it('shares the toast container name and the non-visit failure strings', function
 
     expect($oriel['toasts']['container'])->toBe('Notifications')
         ->and($oriel['errors'])->toHaveKeys(['expired', 'throttled'])
-        ->and($oriel['errors']['expired'])->toContain('expired');
+        ->and($oriel['errors']['expired'])->toContain('expired')
+        ->and($oriel['errors']['forbidden'])->toBe('You are not allowed to make that change.')
+        ->and($oriel['errors']['failed'])->toBe('Could not save your changes.');
 });
