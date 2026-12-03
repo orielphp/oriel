@@ -235,6 +235,8 @@ The picker asks the same closure for each view when the page is built, with the 
 
 Hide the views a reader should not see at all by scoping what you pass to `savedViews()`.
 
+When a save or a delete is refused (403) or answered 404 or 409, the reader sees a toast and no error dialog: "You are not allowed to make that change." for a 403, "Could not save your changes." for the others, or your own notification alone when the response carries one (`oriel.errors.forbidden` and `oriel.errors.failed` name the strings). The menu and the name dialog stay as they were, so the reader can try again. A 500, a 419 and a 429 keep Inertia's error dialog.
+
 ## Deleting a view
 
 `deleteViewUsing()` declares the delete endpoint. The URL must contain a `{key}` placeholder, which the picker replaces with the view's key. The method defaults to `delete`, and `post` is the only alternative.
