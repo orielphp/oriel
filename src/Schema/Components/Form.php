@@ -1352,7 +1352,7 @@ final class Form extends Component
             }
         }
 
-        return array_filter($seed, static fn (string|int $path): bool => isset($names[(string) $path]) || isset($names[explode('.', (string) $path)[0]]), ARRAY_FILTER_USE_KEY);
+        return array_filter($seed, static fn (string|int $path): bool => isset($names[(string) $path]) || isset($names[StatePath::owner((string) $path)]), ARRAY_FILTER_USE_KEY);
     }
 
     /**
