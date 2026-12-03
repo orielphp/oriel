@@ -56,7 +56,7 @@ final readonly class ReactivePayload
         $held = $request->attributes->get(self::HELD);
 
         if ($held !== null) {
-            return $held === false ? null : $held;
+            return $held instanceof self ? $held : null;
         }
 
         $payload = self::parse($request->input(Page::REACTIVE_KEY));
