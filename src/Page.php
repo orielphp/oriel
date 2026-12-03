@@ -681,7 +681,7 @@ abstract class Page implements HasMiddleware
         // The same holds between page forms: one form's state handed to another rebuilds it
         // against the wrong entries, losing the fields its reader revealed. A payload naming
         // no form reaches none, and an empty name is a name no form answers to.
-        $formScope = $scope === null ? $payload?->form : null;
+        $formScope = $payload?->pageForm();
 
         $verified = false;
         $forms = [];
@@ -2267,10 +2267,9 @@ abstract class Page implements HasMiddleware
     private function formScope(): ?array
     {
         $payload = ReactivePayload::fromRequest($this->requestInstance);
-        $key = $payload?->form;
+        $key = $payload?->pageForm();
 
-        // A payload naming an action is a modal's, whatever else it names.
-        if ($payload === null || $key === null || $key === '' || $payload->namesAction) {
+        if ($payload === null || $key === null || $key === '') {
             return null;
         }
 

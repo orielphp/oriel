@@ -43,6 +43,15 @@ final readonly class ReactivePayload
         public ?int $callItem,
     ) {}
 
+    /**
+     * The page form this body re-evaluates. A body naming an action, even an empty or a non
+     * string one, is a modal's and reaches no page form, so a forged name cannot be read as none.
+     */
+    public function pageForm(): ?string
+    {
+        return $this->namesAction ? null : $this->form;
+    }
+
     /** Held on the request, `false` for none, so the steps of one request share one parse. */
     private const string HELD = 'oriel.reactivePayload';
 
