@@ -36,6 +36,7 @@ use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Navigation\Concerns\HasNavigation;
 use Oriel\Oriel\Navigation\OrielNavigation;
+use Oriel\Oriel\Pages\ReactivePayload;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -672,7 +673,15 @@ abstract class Page implements HasMiddleware
 
         $url = self::pageUrl($request).'/'.self::REACTIVE_SEGMENT;
 
-        [$state, $scope, $formScope] = self::reactivePayloadScopes($request);
+        $payload = ReactivePayload::fromRequest($request);
+        $state = $payload === null ? null : FormState::make($payload->state ?? [], $payload->updated, $payload->callAction, $payload->callItem, $payload->callField);
+        // A modal's state belongs to that modal alone: handed to a page form, it would answer
+        // that form's `$get` with fields the form does not have.
+        $scope = $payload?->action;
+        // The same holds between page forms: one form's state handed to another rebuilds it
+        // against the wrong entries, losing the fields its reader revealed. A payload naming
+        // no form reaches none, and an empty name is a name no form answers to.
+        $formScope = $scope === null ? $payload?->form : null;
 
         $verified = false;
         $forms = [];
@@ -720,43 +729,6 @@ abstract class Page implements HasMiddleware
                 $action->state($state);
             }
         }
-    }
-
-    /**
-     * The posted state and the scope it answers: the modal action it names, else the page form
-     * it names. All null when the request carries no re-evaluation.
-     *
-     * @return array{?FormState, ?string, ?string}
-     */
-    private static function reactivePayloadScopes(Request $request): array
-    {
-        $payload = $request->input(self::REACTIVE_KEY);
-
-        if (! is_array($payload)) {
-            return [null, null, null];
-        }
-
-        $rawState = $payload['state'] ?? [];
-        $updated = $payload['updated'] ?? null;
-        $action = $payload[self::REACTIVE_ACTION_KEY] ?? null;
-        $form = $payload[self::REACTIVE_FORM_KEY] ?? null;
-        $call = $payload[self::REACTIVE_CALL_KEY] ?? null;
-        $called = is_array($call) && is_string($call['action'] ?? null) ? $call['action'] : null;
-        $item = is_array($call) ? filter_var($call['item'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0], 'flags' => FILTER_NULL_ON_FAILURE]) : null;
-        $field = is_array($call) && is_string($call['field'] ?? null) ? $call['field'] : null;
-
-        // A modal's state belongs to that modal alone: handed to a page form, it would answer
-        // that form's `$get` with fields the form does not have.
-        $scope = is_string($action) && $action !== '' ? $action : null;
-
-        // The same holds between page forms: one form's state handed to another rebuilds it
-        // against the wrong entries, losing the fields its reader revealed. A payload naming
-        // no form reaches none.
-        return [
-            FormState::make(is_array($rawState) ? $rawState : [], is_string($updated) ? $updated : null, $called, $item, $field),
-            $scope,
-            $scope === null && is_string($form) && $form !== '' ? $form : null,
-        ];
     }
 
     /**
@@ -1167,31 +1139,15 @@ abstract class Page implements HasMiddleware
     /**
      * The form state a call posts, as the reactive round trip posts it (`_oriel_reactive` with the
      * form's name and its state), and for an item action the field and the item's position. Null
-     * when the request carries none.
-     *
-     * @return array{form: ?string, state: array<string, mixed>, field: ?string, item: ?int}|null
+     * when the request carries none, or carries a state that is not an array or a form name that
+     * is not a string.
      */
-    private static function callPayload(Request $request): ?array
+    private static function callPayload(Request $request): ?ReactivePayload
     {
-        $payload = $request->input(self::REACTIVE_KEY);
-        $form = is_array($payload) ? ($payload[self::REACTIVE_FORM_KEY] ?? null) : null;
+        $payload = ReactivePayload::fromRequest($request);
 
         // A form with no key posts its state unnamed, as the renderer names a form only by them.
-        if (! is_array($payload) || ($form !== null && ! is_string($form)) || ! is_array($payload['state'] ?? null)) {
-            return null;
-        }
-
-        $call = $payload[self::REACTIVE_CALL_KEY] ?? null;
-        /** @var array<string, mixed> $state */
-        $state = $payload['state'];
-        $item = is_array($call) && is_scalar($call['item'] ?? null) ? filter_var($call['item'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0], 'flags' => FILTER_NULL_ON_FAILURE]) : null;
-
-        return [
-            'form' => $form,
-            'state' => $state,
-            'field' => is_array($call) && is_string($call['field'] ?? null) ? $call['field'] : null,
-            'item' => is_int($item) ? $item : null,
-        ];
+        return $payload === null || $payload->formMalformed || $payload->state === null ? null : $payload;
     }
 
     /**
@@ -1242,10 +1198,10 @@ abstract class Page implements HasMiddleware
         };
         $position = $request->query(self::CALL_FORM);
         // The form the posted state names, else the keyless form at the url's position.
-        $address = $payload['form'] ?? (is_string($position) && ctype_digit($position) ? '#'.$position : null);
+        $address = $payload->form ?? (is_string($position) && ctype_digit($position) ? '#'.$position : null);
         $index = $kind === self::CALL_ITEM
             // The item action of the field and form the posted state names.
-            ? array_find_key($callable, static fn (array $pair): bool => $pair[0]->callNamesItem() && $payload !== null && self::formAddress(self::callForm($pair[1]), $callable) === $address && ($field = end($pair[1])) instanceof Field && $field->stateName() === $payload['field'])
+            ? array_find_key($callable, static fn (array $pair): bool => $pair[0]->callNamesItem() && $payload !== null && self::formAddress(self::callForm($pair[1]), $callable) === $address && ($field = end($pair[1])) instanceof Field && $field->stateName() === $payload->callField)
             : array_search($kind, $kinds, true);
         $found = $index === false || $index === null ? null : $callable[$index];
 
@@ -1254,7 +1210,7 @@ abstract class Page implements HasMiddleware
         [$action, $ancestors] = $found;
         $form = self::callForm($ancestors);
         // The reader's own input, cut as the save cuts it; a call posting none for this form reads an empty state, as the reactive endpoint reads one.
-        $formState = $form?->callState($payload !== null && $payload['form'] === $form->reactiveScopeKey() ? $payload['state'] : []);
+        $formState = $form?->callState($payload !== null && $payload->form === $form->reactiveScopeKey() ? $payload->state ?? [] : []);
 
         // Authorization answers apart, with 403 or its notification, once the record is held.
         $action->askAuthorizationApart();
@@ -1270,9 +1226,9 @@ abstract class Page implements HasMiddleware
 
             abort_unless($payload !== null && ($field instanceof Repeater || $field instanceof Builder) && ! $field->isDisabled(), 404);
 
-            $action = $field->itemActionCalled($key, $payload['item'] ?? -1) ?? abort(404);
+            $action = $field->itemActionCalled($key, $payload->callItem ?? -1) ?? abort(404);
             // Its authorization reads the item, as v5 mounts the item's action with it.
-            $action->mergeArguments(['item' => (string) $payload['item']]);
+            $action->mergeArguments(['item' => (string) $payload->callItem]);
         }
 
         // What a form draws is asked by formAnswers(), with the form's state.
@@ -1329,7 +1285,7 @@ abstract class Page implements HasMiddleware
 
         if ($rateLimit !== null) {
             // v5 keys the limit by the component, the mounted actions with their arguments and context (an item's included, InteractsWithActions.php:300-302) and the reader's address.
-            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $kind ?? '', $region ?? '', $recordKey ?? '', (string) json_encode($request->query(self::CALL_OUTER)), (string) json_encode($arguments), $field === null ? '' : (string) json_encode([$payload['form'] ?? null, $payload['field'] ?? null]), $request->ip() ?? '']));
+            $limiterKey = 'oriel-action:'.sha1(implode('|', [static::class, $key, $kind ?? '', $region ?? '', $recordKey ?? '', (string) json_encode($request->query(self::CALL_OUTER)), (string) json_encode($arguments), $field === null ? '' : (string) json_encode([$payload->form, $payload->callField]), $request->ip() ?? '']));
 
             if (RateLimiter::tooManyAttempts($limiterKey, $rateLimit)) {
                 $action->sendRateLimitedNotification(RateLimiter::availableIn($limiterKey));
@@ -1358,14 +1314,14 @@ abstract class Page implements HasMiddleware
             $named = [...$named, 'component' => $owner, 'schemaComponent' => $owner, 'state' => $formState->get($name), 'schemaComponentState' => $formState->get($name)];
 
             if ($field !== null) {
-                $named['arguments'] = [...(array) $named['arguments'], 'item' => (string) ($payload['item'] ?? '')];
+                $named['arguments'] = [...(array) $named['arguments'], 'item' => (string) ($payload->callItem ?? '')];
                 $field->resolveItemStateUsing(static fn (string $item): array => $form->validatedItemState($name, $item, $formState));
             }
         }
 
         // v5's `$schemaState` (actions/src/Action.php:626-653): an item action's item through getItemState(), else the form's state. Asked only when named, as getItemState() may stop the action.
         if ($formState !== null && $action->callbackAsks('schemaState')) {
-            $named['schemaState'] = $field !== null ? $field->getItemState((string) ($payload['item'] ?? '')) : $formState->all();
+            $named['schemaState'] = $field !== null ? $field->getItemState((string) ($payload->callItem ?? '')) : $formState->all();
         }
 
         if ($action instanceof BulkAction || $action->accessesSelectedRecords()) {
@@ -1741,13 +1697,14 @@ abstract class Page implements HasMiddleware
      */
     private function actionScope(): ?array
     {
-        $payload = $this->requestInstance?->input(self::REACTIVE_KEY);
-        $key = is_array($payload) ? ($payload[self::REACTIVE_ACTION_KEY] ?? null) : null;
-        $region = is_array($payload) ? ($payload[self::REACTIVE_REGION_KEY] ?? null) : null;
+        $payload = ReactivePayload::fromRequest($this->requestInstance);
+        $key = $payload?->action;
 
-        if (! is_string($key) || $key === '') {
+        if ($payload === null || $key === null) {
             return null;
         }
+
+        $region = $payload->region;
 
         if (! $this->declaresRegion($region)) {
             return null;
@@ -1773,13 +1730,11 @@ abstract class Page implements HasMiddleware
         self::lendPinnedRecords($ancestors);
 
         // The chain names every outer row, so each is found and lent before the row inside it.
-        $chain = $payload[self::REACTIVE_OUTER_RECORDS_KEY] ?? null;
-
-        if ($chain !== null && ! $this->outerRowsAnswer($ancestors, is_array($chain) ? json_encode($chain) : null)) {
+        if ($payload->namesOuterRecords && ! $this->outerRowsAnswer($ancestors, $payload->outerRecordsJson)) {
             return null;
         }
 
-        if ($chain === null && self::readsBeyondOuterRow($ancestors)) {
+        if (! $payload->namesOuterRecords && self::readsBeyondOuterRow($ancestors)) {
             return null;
         }
 
@@ -1787,9 +1742,9 @@ abstract class Page implements HasMiddleware
 
         // A row action refused per row is asked of the row its mount pass names.
         if ($action->namesItsRow() || ($action->authorizationLeftForRow() && $action->mountsForRefusal())) {
-            $row = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null) ?? $this->arrayRow($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
+            $row = $this->rowRecord($ancestors, $payload->record) ?? $this->arrayRow($ancestors, $payload->record);
 
-            if ($row === null || ($chain === null && array_find(array_reverse($ancestors), static fn (Component $component): bool => $component instanceof Table)?->namesOuterRow() === true)) {
+            if ($row === null || (! $payload->namesOuterRecords && array_find(array_reverse($ancestors), static fn (Component $component): bool => $component instanceof Table)?->namesOuterRow() === true)) {
                 return null;
             }
         }
@@ -1820,7 +1775,7 @@ abstract class Page implements HasMiddleware
 
         // Refused at mount with the refusal as a toast, as v5 refuses it.
         if (($refusal = $action->refusedUnderNotification()) !== null) {
-            if (($payload[self::REACTIVE_MOUNTING_KEY] ?? null) === true) {
+            if ($payload->mounting) {
                 $action->sendUnauthorizedNotification($refusal);
             }
 
@@ -1835,7 +1790,7 @@ abstract class Page implements HasMiddleware
 
         // A mount pass runs mountUsing() before the modal's pass, over a chain whose parents it
         // may judge.
-        if (($payload[self::REACTIVE_MOUNTING_KEY] ?? null) === true && $action->hasMountUsing()) {
+        if ($payload->mounting && $action->hasMountUsing()) {
             $errors = $action->mountErrors($this->mountedChain($action, $ancestors, $payload, mounting: true) ?? []);
 
             if ($errors !== null) {
@@ -1843,10 +1798,9 @@ abstract class Page implements HasMiddleware
             }
         }
 
-        $opening = $payload[self::REACTIVE_OPENING_KEY] ?? [];
         self::resolveModalSelects($action, $ancestors);
 
-        return $action->mountedActions($chain, is_array($opening) ? array_values(array_filter($opening, 'is_string')) : [])->toNode();
+        return $action->mountedActions($chain, $payload->opening)->toNode();
     }
 
     /**
@@ -2007,10 +1961,9 @@ abstract class Page implements HasMiddleware
      * On a mount pass each parent may be judged, at its place in the chain nearest first.
      *
      * @param  list<Component>  $ancestors
-     * @param  array<array-key, mixed>  $payload
      * @return list<MountedAction>|null
      */
-    private function mountedChain(Action $action, array $ancestors, array $payload, bool $mounting = false): ?array
+    private function mountedChain(Action $action, array $ancestors, ReactivePayload $payload, bool $mounting = false): ?array
     {
         // A modal reading no parent needs no chain, and its parents need no key.
         if (! $action->modalReadsParent()) {
@@ -2018,7 +1971,7 @@ abstract class Page implements HasMiddleware
         }
 
         try {
-            $posted = MountedAction::entries($payload[self::REACTIVE_PARENTS_KEY] ?? []);
+            $posted = MountedAction::entries($payload->parents);
         } catch (ValidationException) {
             return null;
         }
@@ -2050,9 +2003,7 @@ abstract class Page implements HasMiddleware
             $chain[] = $mounting ? MountedAction::forMount($parent, $state, count($parents) - 1 - $index) : MountedAction::forScope($parent, $state);
         }
 
-        $own = $payload['state'] ?? [];
-
-        return [...$chain, MountedAction::forScope($action, is_array($own) ? $own : [])];
+        return [...$chain, MountedAction::forScope($action, $payload->state ?? [])];
     }
 
     /**
@@ -2315,15 +2266,15 @@ abstract class Page implements HasMiddleware
      */
     private function formScope(): ?array
     {
-        $payload = $this->requestInstance?->input(self::REACTIVE_KEY);
-        $key = is_array($payload) ? ($payload[self::REACTIVE_FORM_KEY] ?? null) : null;
-        $region = is_array($payload) ? ($payload[self::REACTIVE_REGION_KEY] ?? null) : null;
-        // A payload naming an action is a modal's, whatever else it names.
-        $action = is_array($payload) ? ($payload[self::REACTIVE_ACTION_KEY] ?? null) : null;
+        $payload = ReactivePayload::fromRequest($this->requestInstance);
+        $key = $payload?->form;
 
-        if (! is_string($key) || $key === '' || $action !== null) {
+        // A payload naming an action is a modal's, whatever else it names.
+        if ($payload === null || $key === null || $key === '' || $payload->namesAction) {
             return null;
         }
+
+        $region = $payload->region;
 
         if (! $this->declaresRegion($region)) {
             return null;
