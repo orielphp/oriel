@@ -67,6 +67,15 @@ beforeEach(function (): void {
         WriteRow::findOrFail($id),
         write: fn () => throw new AuthorizationException('Not yours.'),
     ));
+    Route::post('/wr/edit-returning/{id}', fn (Request $request, string $id) => $table()->respondToEdit(
+        $request,
+        WriteRow::findOrFail($id),
+        write: function (WriteRow $record, mixed $state): array {
+            $record->forceFill(['title' => $state])->save();
+
+            return ['cell' => 'ignored'];
+        },
+    ));
     Route::post('/wr/edit-hidden/{id}', fn (Request $request, string $id) => $table()->respondToEdit(
         $request,
         WriteRow::findOrFail($id),
@@ -158,6 +167,12 @@ it('answers a refused edit with 403 and a toast, and writes nothing', function (
         ->and($answer->json('oriel.notifications.0.body'))->toBe('Not yours.')
         ->and($answer->json('oriel.notifications.0.status'))->toBe('danger')
         ->and(WriteRow::find(1)->title)->toBe('alpha');
+});
+
+it('reads nothing from the write closure\'s return, the cell always being the record\'s own after the write', function (): void {
+    $answer = $this->postJson('/wr/edit-returning/1', ['column' => 'title', 'value' => 'zulu'])->assertOk();
+
+    expect($answer->json('cell'))->not->toBe('ignored')->and(WriteRow::find(1)->title)->toBe('zulu');
 });
 
 it('answers an edit a policy refuses as not found exactly as a record that is not there, with no toast', function (): void {

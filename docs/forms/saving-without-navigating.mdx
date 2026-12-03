@@ -155,7 +155,7 @@ class WorkspaceSettingSaveController
 }
 ```
 
-`respondToSave(Request $request, mixed $record = null, ?Closure $write = null, array $with = [])` authorizes the save with `validateSave()`, writes the values it returns, and answers one of four ways. The write is `forceFill()->save()` on a model unless you pass a closure, which may ask for `$record`, `$state` and `$request`. An array the closure returns is sent as the answer's `state`. `$with` is a list of `Notification` and `Effect` objects sent beside the answer.
+`respondToSave(Request $request, mixed $record = null, ?Closure $write = null, array $with = [])` authorizes the save with `validateSave()`, writes the values it returns, and answers one of four ways. The write is `forceFill()->save()` on a model unless you pass a closure, which may ask for `$record`, `$state` and `$request`. An array the closure returns is sent as the answer's `state`; a value that is not an array, and an empty array, send none, as `respondToEdit()` reads no return value of its closure at all (its cell always comes from the record after the write). `$with` is a list of `Notification` and `Effect` objects sent beside the answer.
 
 | Outcome | Status | Body |
 | --- | --- | --- |

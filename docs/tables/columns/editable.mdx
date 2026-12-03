@@ -453,7 +453,7 @@ class ProjectCellController extends Controller
 }
 ```
 
-`respondToEdit(Request $request, mixed $record, ?Closure $write = null, array $with = [])` reads `column` and `value` from the request. The write is `forceFill()->save()` on a model unless you pass a closure, which may ask for `$record`, `$state` and `$column`. `$with` is a list of `Notification` and `Effect` objects sent beside the answer, such as `Effect::refresh('tasks')` to reload a summary region.
+`respondToEdit(Request $request, mixed $record, ?Closure $write = null, array $with = [])` reads `column` and `value` from the request. The write is `forceFill()->save()` on a model unless you pass a closure, which may ask for `$record`, `$state` and `$column`; its return value is not read, since the cell in the answer always comes from the record after the write (`Form::respondToSave()` sends an array its closure returns as `state`). `$with` is a list of `Notification` and `Effect` objects sent beside the answer, such as `Effect::refresh('tasks')` to reload a summary region.
 
 The answer is one of four, and the renderer reads nothing else:
 

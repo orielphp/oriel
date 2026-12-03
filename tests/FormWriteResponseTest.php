@@ -76,6 +76,16 @@ beforeEach(function (): void {
             return ['name' => strtoupper($record->name)];
         },
     ));
+    Route::patch('/fs/returns/{value}', fn (Request $request, string $value) => $form()->respondToSave(
+        $request,
+        SaveSettingRow::find(1),
+        write: fn () => match ($value) {
+            'true' => true,
+            'string' => 'saved',
+            'empty' => [],
+            default => ['name' => 'ZULU'],
+        },
+    ));
     Route::patch('/fs/denied', fn (Request $request) => $form(false)->respondToSave($request, SaveSettingRow::find(1)));
     Route::patch('/fs/refused', fn (Request $request) => $form()->respondToSave(
         $request,
@@ -114,6 +124,15 @@ it('answers an accepted save with 200 and an empty object, and writes the valida
 
     expect(SaveSettingRow::find(1)->only(['name', 'notify']))->toBe(['name' => 'zulu', 'notify' => 1]);
 });
+
+it('reads the write closure\'s return as the answer\'s state only when it is a non empty array, as respondToEdit() reads no return at all', function (string $value, array $answer): void {
+    $this->patchJson('/fs/returns/'.$value, ['name' => 'zulu'])->assertOk()->assertExactJson($answer);
+})->with([
+    'true' => ['true', []],
+    'a string' => ['string', []],
+    'an empty array' => ['empty', []],
+    'an array' => ['array', ['state' => ['name' => 'ZULU']]],
+]);
 
 it('carries the toast and the effects the handler asked for', function (): void {
     $answer = $this->patchJson('/fs/with', ['name' => 'zulu'])->assertOk();
