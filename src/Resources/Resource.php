@@ -46,6 +46,7 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
+use Oriel\Oriel\Schema\Support\SoftDeleteState;
 use RuntimeException;
 use Stringable;
 use WeakMap;
@@ -510,6 +511,13 @@ abstract class Resource
             ->visible(static fn (?Model $record): bool => $record === null || static::canWrite('delete', $record));
     }
 
+    private static function assertSoftDeletes(string $route): void
+    {
+        if (! SoftDeleteState::usesSoftDeletes(static::getModel())) {
+            throw new LogicException(sprintf('%s has no "%s" url: its model does not use the SoftDeletes trait, so the route is not bound.', static::class, $route));
+        }
+    }
+
     /** v5's "{verb} :label" with the record's title, asked per row. */
     protected static function recordConfirmationHeading(string $key): Closure
     {
@@ -519,6 +527,8 @@ abstract class Resource
     /** Pointed at this resource's restore route, for the list table's rows. */
     public static function restoreAction(): RestoreAction
     {
+        self::assertSoftDeletes('restore');
+
         return RestoreAction::make()
             ->action(static::rowRouteUrl('restore'))
             ->modalHeading(static::recordConfirmationHeading('actions.restore_title'))
@@ -528,6 +538,8 @@ abstract class Resource
     /** Pointed at this resource's forceDelete route, for the list table's rows. */
     public static function forceDeleteAction(): ForceDeleteAction
     {
+        self::assertSoftDeletes('forceDelete');
+
         return ForceDeleteAction::make()
             ->action(static::rowRouteUrl('forceDelete'))
             ->modalHeading(static::recordConfirmationHeading('actions.force_delete_title'))
@@ -815,8 +827,9 @@ abstract class Resource
      * names.
      *
      * Every mutation route is bound whether or not an action points at it, since a declared action
-     * lives on a table or page the resource cannot see. `except` names the ones an application
-     * draws no action for and leaves unbound: "destroy", "restore" and "forceDelete".
+     * lives on a table or page the resource cannot see, except that "restore" and "forceDelete" are
+     * bound only for a model that soft deletes. `except` names the ones an application draws no
+     * action for and leaves unbound: "destroy", "restore" and "forceDelete".
      *
      * @param  list<string>  $except
      */
@@ -904,19 +917,20 @@ abstract class Resource
                 // The soft-delete family's endpoints ride the edit page beside destroy(): each is
                 // a mutation on one resolved record with no page of its own.
                 //
-                // Registered unconditionally rather than gated on the model soft deleting. A route
-                // that 404s on an unopenable record looks the same as one never registered, and
-                // gating would read the model's traits at registration, making a boot-time
-                // question of a runtime one. The handlers refuse loudly instead.
+                // Bound only when the model soft deletes, as a relation manager binds its own: the
+                // question is read when the routes file runs, so route:cache bakes the answer in.
+                // On a model that does not, a request to either url finds no route and answers 404.
                 //
                 // Their paths are literal segments under {record}, placed before the bare-{record}
                 // view route so it cannot swallow them.
-                if (! in_array('restore', $except, true)) {
-                    Route::put('/{record}/restore', [$pages['edit'], 'restore'])->name("{$slug}.restore")->defaults('resource', $resource);
-                }
+                if (SoftDeleteState::usesSoftDeletes($resource::getModel())) {
+                    if (! in_array('restore', $except, true)) {
+                        Route::put('/{record}/restore', [$pages['edit'], 'restore'])->name("{$slug}.restore")->defaults('resource', $resource);
+                    }
 
-                if (! in_array('forceDelete', $except, true)) {
-                    Route::delete('/{record}/force', [$pages['edit'], 'forceDestroy'])->name("{$slug}.forceDelete")->defaults('resource', $resource);
+                    if (! in_array('forceDelete', $except, true)) {
+                        Route::delete('/{record}/force', [$pages['edit'], 'forceDestroy'])->name("{$slug}.forceDelete")->defaults('resource', $resource);
+                    }
                 }
             }
 

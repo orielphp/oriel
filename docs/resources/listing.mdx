@@ -114,7 +114,7 @@ Table::make('projects')
 
 The default applies to a table fed by `query()`. A table fed by `records()` sets its own `recordUrl()`.
 
-A Delete row action is not added for you. Add `ProjectResource::deleteAction()` to the table's row actions: a [prebuilt](/actions/prebuilt) `DeleteAction` already pointed at the destroy route, with `restoreAction()` and `forceDeleteAction()` beside it. Each hides on a row whose ability the [policy](/resources/authorization-and-tenancy#hiding-buttons-the-viewer-may-not-use) refuses. `rowRouteUrl('destroy')` builds the same `/projects/{key}` path for an action of your own. The destroy, restore and force delete routes also honour what is drawn: when the list table's row actions or the edit or view page's header actions send to the route, a write is refused with a 403 for a record on which every such action is hidden or disabled.
+A Delete row action is not added for you. Add `ProjectResource::deleteAction()` to the table's row actions: a [prebuilt](/actions/prebuilt) `DeleteAction` already pointed at the destroy route, with `restoreAction()` and `forceDeleteAction()` beside it for a model that uses `SoftDeletes` (they throw a `LogicException` on any other, since their routes are not bound). Each hides on a row whose ability the [policy](/resources/authorization-and-tenancy#hiding-buttons-the-viewer-may-not-use) refuses. `rowRouteUrl('destroy')` builds the same `/projects/{key}` path for an action of your own. The destroy, restore and force delete routes also honour what is drawn: when the list table's row actions or the edit or view page's header actions send to the route, a write is refused with a 403 for a record on which every such action is hidden or disabled.
 
 ## Setting the header actions
 

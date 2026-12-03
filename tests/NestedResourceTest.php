@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -394,13 +395,20 @@ class NrRecordsResource extends NrTaskResource
     }
 }
 
+class NrTrashableTask extends NrTask
+{
+    use SoftDeletes;
+}
+
 class NrActionedTaskResource extends NrTaskResource
 {
+    protected static ?string $model = NrTrashableTask::class;
+
     protected static ?string $slug = 'nr-actioned-tasks';
 
     public static function table(Table $table): Table
     {
-        return $table->query(NrTask::query())->columns([TextColumn::make('title')])->defaultPaginationPageOption(25)
+        return $table->query(NrTrashableTask::query())->columns([TextColumn::make('title')])->defaultPaginationPageOption(25)
             ->recordActions([static::deleteAction(), static::restoreAction(), static::forceDeleteAction()]);
     }
 }
@@ -458,6 +466,7 @@ beforeEach(function (): void {
         $table->id();
         $table->foreignId('project_id');
         $table->string('title');
+        $table->softDeletes();
     });
     Schema::create('nr_comments', function (Blueprint $table): void {
         $table->id();
@@ -899,8 +908,8 @@ it('asks the parent\'s update once for a request, not once per row and preset (C
     $response = $this->get('/nr-projects/1/nr-actioned-tasks', ['X-Inertia' => 'true'])->assertOk();
     $rows = $response->json('props.envelope.schema.children.1.props.rows');
 
-    // Delete is drawn on every row and the two soft delete presets stay hidden (the model has no
-    // trash): the memo changed no answer.
+    // Delete is drawn on every row and the two soft delete presets stay hidden (no row is
+    // trashed): the memo changed no answer.
     expect(count($rows))->toBe(25)->and($rows[0]['_hiddenActions'])->toBe(['restore', 'forceDelete'])
         ->and(NrPolicy::$updateAsked)->toBe(1);
 });

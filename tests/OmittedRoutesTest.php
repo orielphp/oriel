@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +24,8 @@ use Oriel\Oriel\Schema\Components\Table;
  */
 class OrProject extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'or_projects';
 
     protected $guarded = [];
@@ -131,6 +134,7 @@ beforeEach(function (): void {
     Schema::create('or_projects', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
+        $table->softDeletes();
     });
     Schema::create('or_members', function (Blueprint $table): void {
         $table->id();

@@ -75,7 +75,7 @@ Route::middleware(['auth'])->group(function () {
 
 Register resources from a routes file, never from a service provider's `boot()`. Registration has to run when `route:cache` does, and a provider's `boot()` is skipped once the route cache is active.
 
-`routes()` registers one set of named routes per declared page. The names are `{slug}.index`, `{slug}.create`, `{slug}.store`, `{slug}.view`, `{slug}.edit`, `{slug}.update` and `{slug}.destroy`, with `{slug}.restore` and `{slug}.forceDelete` beside them. The paths sit under the slug, and `{record}` is the model's key:
+`routes()` registers one set of named routes per declared page. The names are `{slug}.index`, `{slug}.create`, `{slug}.store`, `{slug}.view`, `{slug}.edit`, `{slug}.update` and `{slug}.destroy`, with `{slug}.restore` and `{slug}.forceDelete` beside them when the model uses `SoftDeletes`. The paths sit under the slug, and `{record}` is the model's key:
 
 | Route name | Method and path |
 | --- | --- |
@@ -100,7 +100,7 @@ Route::middleware(['auth'])->group(function () {
 
 The parameter names `record` and `resource` are reserved on resource routes.
 
-The mutation routes are bound whether or not an action points at them, because the action that reaches a route lives on a table or page the resource cannot see. A resource that draws no delete, restore or force delete action can leave those routes unbound with `except`. It accepts `destroy`, `restore` and `forceDelete`, and any other name throws an `InvalidArgumentException`.
+The mutation routes are bound whether or not an action points at them, because the action that reaches a route lives on a table or page the resource cannot see. The restore and force delete routes are the exception: they are bound only when the resource's model uses `SoftDeletes`, as a relation manager binds its own, and a request to their urls on any other model answers 404. A resource that draws no delete, restore or force delete action can leave those routes unbound with `except`. It accepts `destroy`, `restore` and `forceDelete` (the last two are a no op on a model that does not soft delete), and any other name throws an `InvalidArgumentException`.
 
 ```php
 use App\Resources\ProjectResource;
@@ -316,13 +316,13 @@ Override `resolveRecord()` to find records by a column other than the key.
 
 ### Routes and urls
 
-- `routes(?string $prefix = null, array $except = []): void` Registers the resource's routes. `except` accepts `destroy`, `restore` and `forceDelete`.
+- `routes(?string $prefix = null, array $except = []): void` Registers the resource's routes. `except` accepts `destroy`, `restore` and `forceDelete`. The last two are bound only for a model that uses `SoftDeletes`.
 - `getUrl(string $page = 'index', array $parameters = []): string` The relative url of a page.
 - `routeUrl(string $name, array $parameters = [], ?Model $parent = null): string` The relative url of any named route of the resource.
 - `rowRouteUrl(string $name, array $parameters = [], ?Model $parent = null): string` A record route with `{key}` in place of the record, for a row action.
 - `deleteAction(): DeleteAction` A `DeleteAction` pointed at the destroy route, for the list table's rows. Hidden on a row whose `delete` the policy refuses, as the next two are for theirs.
-- `restoreAction(): RestoreAction` A `RestoreAction` pointed at the restore route.
-- `forceDeleteAction(): ForceDeleteAction` A `ForceDeleteAction` pointed at its force delete route.
+- `restoreAction(): RestoreAction` A `RestoreAction` pointed at the restore route. Throws a `LogicException` when the model does not use `SoftDeletes`, since the route is not bound.
+- `forceDeleteAction(): ForceDeleteAction` A `ForceDeleteAction` pointed at its force delete route. Throws the same `LogicException` on a model that does not soft delete.
 - `getRoutePrefix(): string` The path the routes sit under by default.
 - `getRegisteredRoutePrefix(): string` The path the index route registered under, which nested children and relation managers registered after it default to.
 - `getSlug(): string` The slug.

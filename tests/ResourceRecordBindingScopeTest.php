@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
@@ -133,6 +134,11 @@ class RbImposterResource extends RbQueryResource
     {
         return $table->query(RbImposter::query())->columns([TextColumn::make('name')]);
     }
+}
+
+class RbMissingModelResource extends RbQueryResource
+{
+    protected static ?string $model = 'RbNoSuchModel';
 }
 
 class RbLimitedResource extends RbQueryResource
@@ -336,12 +342,58 @@ it('does not restore a live record, flash success or fire a restore event', func
         ->and(Notification::flashed())->not->toBe([]);
 });
 
-it('refuses restore and force delete on a model that only borrows the method names, not the trait', function (string $verb, string $suffix): void {
+it('binds no restore or force delete route for a model that does not soft delete, and answers 404 on their urls', function (string $verb, string $suffix): void {
     RbImposterResource::routes();
-    $this->withoutExceptionHandling();
+    Route::getRoutes()->refreshNameLookups();
     RbImposter::$restored = 0;
 
-    expect(fn () => $this->{$verb}("/rb-imposters/{$this->mine->id}/{$suffix}"))->toThrow(RuntimeException::class, 'does not use the SoftDeletes trait');
+    expect(Route::has('rb-imposters.restore'))->toBeFalse()
+        ->and(Route::has('rb-imposters.forceDelete'))->toBeFalse();
+
+    $this->{$verb}("/rb-imposters/{$this->mine->id}/{$suffix}")->assertNotFound();
+
     expect(RbImposter::$restored)->toBe(0)
         ->and(RbProject::find($this->mine->id))->not->toBeNull();
 })->with([['put', 'restore'], ['delete', 'force']]);
+
+it('binds both routes for a model that soft deletes', function (): void {
+    RbQueryResource::routes();
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(Route::has('rb-queries.restore'))->toBeTrue()
+        ->and(Route::has('rb-queries.forceDelete'))->toBeTrue();
+});
+
+it('keeps except working as a no op where the model leaves the two routes unbound', function (): void {
+    RbImposterResource::routes(except: ['restore', 'forceDelete']);
+    Route::getRoutes()->refreshNameLookups();
+
+    $this->delete("/rb-imposters/{$this->mine->id}")->assertRedirect();
+    expect(Route::has('rb-imposters.restore'))->toBeFalse();
+});
+
+it('refuses to draw a restore or force delete action for a model that does not soft delete, and draws them for one that does', function (): void {
+    RbQueryResource::routes();
+    RbImposterResource::routes();
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(RbQueryResource::restoreAction()->toNode()['props']['action'])->toBe('/rb-queries/{key}/restore')
+        ->and(RbQueryResource::forceDeleteAction()->toNode()['props']['action'])->toBe('/rb-queries/{key}/force')
+        ->and(fn () => RbImposterResource::restoreAction())->toThrow(LogicException::class, 'RbImposterResource has no "restore" url')
+        ->and(fn () => RbImposterResource::forceDeleteAction())->toThrow(LogicException::class, 'RbImposterResource has no "forceDelete" url');
+});
+
+it('still refuses loudly, rather than flashing success, when a route reaches the handler of a model that only borrows the method names', function (string $verb, string $suffix, string $handler): void {
+    RbImposterResource::routes();
+    Route::{$verb}("/rb-imposters/{record}/forced-{$suffix}", [RbImposterResource::getPages()['edit'], $handler])->defaults('resource', RbImposterResource::class);
+    $this->withoutExceptionHandling();
+    RbImposter::$restored = 0;
+
+    expect(fn () => $this->{$verb}("/rb-imposters/{$this->mine->id}/forced-{$suffix}"))->toThrow(RuntimeException::class, 'does not use the SoftDeletes trait');
+    expect(RbImposter::$restored)->toBe(0)
+        ->and(RbProject::find($this->mine->id))->not->toBeNull();
+})->with([['put', 'restore', 'restore'], ['delete', 'force', 'forceDestroy']]);
+
+it('fails at registration, as a relation manager does, for a model class that cannot be loaded', function (): void {
+    expect(fn () => RbMissingModelResource::routes())->toThrow(ErrorException::class, 'RbNoSuchModel');
+});

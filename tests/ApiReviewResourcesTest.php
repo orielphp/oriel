@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,8 @@ use Oriel\Oriel\Schema\Components\Table;
 
 class ArrProject extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'arr_projects';
 
     protected $guarded = [];
@@ -204,6 +207,7 @@ beforeEach(function (): void {
     Schema::create('arr_projects', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
+        $table->softDeletes();
     });
     Schema::create('arr_tasks', function (Blueprint $table): void {
         $table->id();

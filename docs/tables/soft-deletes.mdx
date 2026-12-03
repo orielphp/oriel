@@ -136,7 +136,7 @@ Registering a resource's routes adds two endpoints beside `destroy`:
 | `PUT` | `{slug}/{record}/restore` | `{slug}.restore` |
 | `DELETE` | `{slug}/{record}/force` | `{slug}.forceDelete` |
 
-Both throw on a model that does not use `SoftDeletes`. Leave one unbound with `routes(except: ['restore', 'forceDelete'])`.
+Both are bound only when the resource's model uses `SoftDeletes`, checked when the routes file runs (so `route:cache` bakes the answer in), as a relation manager does for its own. On any other model the routes do not exist: their urls answer 404, `route()` finds no such name, and `restoreAction()` and `forceDeleteAction()` throw a `LogicException`. Leave one unbound on a soft deleting model with `routes(except: ['restore', 'forceDelete'])`, which is a no op on a model that does not soft delete.
 
 ## Acting on a selection
 

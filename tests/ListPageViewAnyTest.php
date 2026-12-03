@@ -412,7 +412,6 @@ it('places every route a resource and its relation managers register', function 
         'PUT lv-projects/{record}/restore',
     ])->and($registered(LvTaskResource::class))->toBe([
         'DELETE lv-projects/{lv_project}/lv-tasks/{record}',
-        'DELETE lv-projects/{lv_project}/lv-tasks/{record}/force',
         'GET|HEAD lv-projects/{lv_project}/lv-tasks',
         'GET|HEAD lv-projects/{lv_project}/lv-tasks/_oriel/tab-badges/{orielTable}/{orielRegion?}',
         'GET|HEAD lv-projects/{lv_project}/lv-tasks/create',
@@ -432,7 +431,6 @@ it('places every route a resource and its relation managers register', function 
         'POST lv-projects/{lv_project}/lv-tasks/{record}/edit/_oriel/call/{orielAction}/{orielRecord?}',
         'POST lv-projects/{lv_project}/lv-tasks/{record}/edit/_oriel/reactive',
         'PUT lv-projects/{lv_project}/lv-tasks/{record}',
-        'PUT lv-projects/{lv_project}/lv-tasks/{record}/restore',
     ]);
 });
 

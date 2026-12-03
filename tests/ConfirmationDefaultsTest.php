@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Schema;
@@ -28,7 +29,10 @@ use Oriel\Oriel\Schema\Components\Table;
  * record's name, submit with their verb and draw their own glyph.
  */
 
-class ConfirmationDefaultsInvoice extends Model {}
+class ConfirmationDefaultsInvoice extends Model
+{
+    use SoftDeletes;
+}
 
 /** @return array<string, mixed> */
 function confirmationModal(Component $component): array
@@ -125,7 +129,7 @@ it('heads a resource preset with the record title, asked per row', function (str
 ]);
 
 it('heads a bare DeleteBulkAction with its table\'s plural model label, as v5\'s getTitleCasePluralModelLabel() does', function (): void {
-    Schema::create((new ConfirmationDefaultsInvoice)->getTable(), fn (Blueprint $table) => [$table->id(), $table->string('number')]);
+    Schema::create((new ConfirmationDefaultsInvoice)->getTable(), fn (Blueprint $table) => [$table->id(), $table->string('number'), $table->softDeletes()]);
     $table = fn (DeleteBulkAction $action): Table => Table::make('invoices')->query(ConfirmationDefaultsInvoice::query())->columns([TextColumn::make('number')])->toolbarActions([$action]);
     $heading = fn (DeleteBulkAction $action): ?string => collect(json_decode(json_encode($table($action)->toNode(), JSON_THROW_ON_ERROR), true)['props']['toolbarActions'] ?? [])->first()['props']['modal']['heading'] ?? null;
 
