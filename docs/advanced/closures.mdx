@@ -137,7 +137,7 @@ A closure is not reactive. It does not run again until the next request that ser
 
 A misspelled parameter name does not fail where you wrote it. `fn ($gett)` throws "Unable to resolve closure parameter" when the page is served, and a nullable one, `fn (?string $operaton)`, is quietly handed `null`. Oriel ships a PHPStan rule that reports these while you analyse your code. Your closures stay as they are, and the evaluator does not change.
 
-The rule looks at a closure or arrow function written in place as an argument to a builder setter that takes a value or a closure (`bool|Closure`, `string|Closure|null`), and reports three things.
+The rule looks at a closure or arrow function written in place as an argument to a builder setter that takes a value or a closure (`bool|Closure`, `string|Closure|null`), and reports three things. It also checks the parameters (not the return) of a closure passed to a callback setter that Oriel calls by name, such as `afterStateUpdated()`, `before()`, `after()`, `mountUsing()`, `modifyQueryUsing()`, `searchUsing()`, `formatStateUsing()` and `query()`.
 
 | Identifier | Reports |
 | --- | --- |
@@ -176,7 +176,7 @@ Use the identifier, as with any PHPStan error:
 
 ### What it cannot see
 
-The rule reads the receiver's type, so a closure held in a variable, a first class callable and a call on a value of unknown type are skipped. A builder's names are the union of what its setters can receive, so `$record` passes on a column's `sortable()` even though that closure has no record. A setter that takes only a closure (`afterStateUpdated()`, `formatStateUsing()`) is not checked, because some of those are called with positional arguments, not by name. `Action::action()` and the filter trigger setters that hand their default positionally are left out for the same reason.
+The rule reads the receiver's type, so a closure held in a variable, a first class callable and a call on a value of unknown type are skipped. A builder's names are the union of what its setters can receive, so `$record` passes on a column's `sortable()` even though that closure has no record. A setter that takes only a closure is checked only when Oriel calls it by name. The ones it calls with positional arguments are left out, because the names do not matter there: `configureUsing()`, `walk()`, `recordLabelUsing()`, the `filtersTriggerAction()` and `columnManagerTriggerAction()` family, `modifyUngroupedRecordActionsUsing()`, the url setters and `pageDefaults()`. `Action::action()` and the filter apply, reset and remove buttons, which hand their default positionally, are left out for the same reason, and so are `Action::using()` and `process()`, which take the caller's own parameters. A callback that is checked reports a wrong parameter name or type and nothing else: its return is never judged, because these callbacks answer anything or nothing.
 
 ## Reference
 
