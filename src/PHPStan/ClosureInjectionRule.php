@@ -17,10 +17,7 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\NullableType;
 use PhpParser\Node\Param;
-use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\UnionType as AstUnionType;
-use PhpParser\NodeFinder;
-use PhpParser\ParserFactory;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ExtendedMethodReflection;
 use PHPStan\Reflection\ExtendedParameterReflection;
@@ -62,9 +59,6 @@ use PHPStan\Type\VerbosityLevel;
  */
 final class ClosureInjectionRule implements Rule
 {
-    /** @var array<string, array<Node\Stmt>> */
-    private array $parsed = [];
-
     public function __construct(private readonly ReflectionProvider $reflectionProvider) {}
 
     #[\Override]
@@ -193,7 +187,7 @@ final class ClosureInjectionRule implements Rule
     {
         $expected = TypeCombinator::remove($parameter->getType(), new ObjectType(Closure::class));
 
-        if (! self::isScalarOrNull($expected) || $this->isCastWhereRead(TypeCombinator::removeNull($expected), $receiver, $method, $parameter)) {
+        if (! self::isScalarOrNull($expected) || $this->isCastWhereRead(TypeCombinator::removeNull($expected), $receiver, $method)) {
             return [];
         }
 
@@ -215,34 +209,13 @@ final class ClosureInjectionRule implements Rule
     }
 
     /**
-     * A bool option is cast where it is read, so a closure may answer anything truthy (D29). Not
-     * the setters that read the answer strictly (`ClosureBags::UNCAST_BOOL`), nor the ones whose
-     * answer goes on the wire as given: those pass the parameter to `prop()`, which the rule reads
-     * from the setter's own source.
+     * A bool option is cast where it is read, so a closure may answer anything truthy (D29): in
+     * `Component::resolveProps()` for a prop on the wire, and at each reader. Not the setters
+     * that read the answer as it is (`ClosureBags::UNCAST_BOOL`).
      */
-    private function isCastWhereRead(Type $expected, Type $receiver, ExtendedMethodReflection $method, ExtendedParameterReflection $parameter): bool
+    private function isCastWhereRead(Type $expected, Type $receiver, ExtendedMethodReflection $method): bool
     {
-        return $expected->isBoolean()->yes()
-            && ! $this->listed(ClosureBags::UNCAST_BOOL, $receiver, $method)
-            && ! $this->reachesWire($method, $parameter->getName());
-    }
-
-    private function reachesWire(ExtendedMethodReflection $method, string $parameter): bool
-    {
-        $native = $method->getDeclaringClass()->getNativeReflection()->getMethod($method->getName());
-        $file = $native->getFileName();
-
-        if ($file === false) {
-            return false;
-        }
-
-        $finder = new NodeFinder;
-        $this->parsed[$file] ??= (new ParserFactory)->createForNewestSupportedVersion()->parse((string) file_get_contents($file)) ?? [];
-
-        return array_any($finder->findInstanceOf($this->parsed[$file], ClassMethod::class), static fn (ClassMethod $setter): bool => $setter->getStartLine() <= $native->getStartLine() && $native->getStartLine() <= $setter->getEndLine()
-            && array_any($finder->findInstanceOf($setter->stmts ?? [], MethodCall::class), static fn (MethodCall $call): bool => $call->name instanceof Identifier
-                && in_array($call->name->name, ['prop', 'propUnless', 'propUnlessResolved'], true)
-                && array_any($call->getArgs(), static fn (Arg $arg): bool => $arg->value instanceof Node\Expr\Variable && $arg->value->name === $parameter)));
+        return $expected->isBoolean()->yes() && ! $this->listed(ClosureBags::UNCAST_BOOL, $receiver, $method);
     }
 
     /**

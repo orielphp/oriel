@@ -11,7 +11,6 @@ use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
-use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
@@ -31,14 +30,11 @@ Select::make('a')->options(fn (?string $serach): array => []);
 Action::make('a')->visible(fn (string $record): bool => true);
 TextInput::make('a')->visible(fn (Get $set): bool => true);
 TextInput::make('a')->visible(fn (int $operation): bool => true);
-Section::make('a')->secondary(fn (Get $get): string => 'no');
-TextInput::make('a')->disabled(fn () => 'no');
 TextInput::make('a')->label(fn (): int => 5);
+Table::make('a')->selectable(fn (): string => 'no');
 Select::make('a')->searchDebounce(fn (): string => 'slow');
 TextInput::make('a')->visible(fn (self $typo): bool => true);
 TextInput::make('a')->visible(fn (parent $typo): bool => true);
-Section::make('a')->disabled(fn (): string => 'no');
-TextInput::make('a')->integer(fn (): string => 'no');
 
 // A callback the builder calls by name: its names and declared types, never its return.
 TextInput::make('a')->afterStateUpdated(fn ($stat) => null);
