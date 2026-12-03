@@ -52,6 +52,13 @@ jobs:
             stability: prefer-lowest
             php: '8.5'
             os: ubuntu-latest
+          # The same floor on Laravel 13 (13.43, the first 13.x release composer's
+          # advisory blocking lets install: 13.42 and below carry PKSA-nbbk-znnv-3y2b).
+          - laravel: '^13.43'
+            testbench: '11.*'
+            stability: prefer-lowest
+            php: '8.5'
+            os: ubuntu-latest
 
     name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }}
 

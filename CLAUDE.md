@@ -16,4 +16,4 @@ Server-driven UI for Laravel. PHP schema builders serialise to a canonical JSON 
 - A change the renderer consumes (builder or serialisation output) needs the playground browser suite green before the session ends: `composer test:browser` in `../oriel-playground` (testing layers: ADR-0009).
 
 ## Continuous integration
-CI mirrors the local green bar; a local green that fails CI is a CI bug to fix. `run-tests.yml` runs Pest on PHP 8.5 with Laravel 12 and 13, plus a prefer-lowest leg on 12 that proves the `composer.json` floors; `phpstan.yml` runs Larastan; `fix-php-code-style-issues.yml` applies Pint. This repository needs no sibling checkout.
+CI mirrors the local green bar; a local green that fails CI is a CI bug to fix. `run-tests.yml` runs Pest on PHP 8.5 with Laravel 12 and 13, plus a prefer-lowest leg on each of 12 and 13 that proves the `composer.json` floors; `phpstan.yml` runs Larastan; `fix-php-code-style-issues.yml` applies Pint. This repository needs no sibling checkout.
