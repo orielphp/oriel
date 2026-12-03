@@ -40,12 +40,14 @@ jobs:
             testbench: '10.*'
           - laravel: '13.*'
             testbench: '11.*'
-          # Minimum-constraint floor on the lowest declared Laravel (12.71, the
-          # first 12.x release composer's advisory blocking lets install), so the
+          # Minimum-constraint floor on the lowest declared Laravel (12.74, the
+          # first 12.x release composer's advisory blocking lets install: 12.71 to
+          # 12.73 carry PKSA-nbbk-znnv-3y2b and PKSA-273f-gxck-7gpy; no package
+          # blocks them, only the advisory policy), so the
           # composer lower bounds are proven to resolve and pass. Deprecation
           # notices are expected here (old transitive deps) and do not fail the
           # suite: phpunit.xml.dist sets failOnWarning but not failOnDeprecation.
-          - laravel: '^12.71'
+          - laravel: '^12.74'
             testbench: '10.*'
             stability: prefer-lowest
             php: '8.5'
