@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -125,4 +126,12 @@ it('leaves the slot field of a modal\'s field to the modal, not to the form that
         ->and($form->declaredFieldNames())->toBe(['title', 'team'])
         ->and(array_keys($action->modalSchemaForm()->getValidationRules(request())))->toBe(['inModal', 'deep'])
         ->and($action->drawnStateKeys())->toBe(['inModal', 'deep']);
+});
+
+it('leaves a repeater\'s item template out of the form\'s state once the form is drawn', function (): void {
+    $form = Form::make('/fss')->schema([Repeater::make('items')->schema([TextInput::make('label')->required()])]);
+    $form->toNode();
+
+    expect($form->declaredFieldNames())->toBe(['items'])
+        ->and(array_keys($form->getValidationRules(request())))->toBe(['items', 'items.*']);
 });

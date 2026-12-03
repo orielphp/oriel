@@ -1073,3 +1073,11 @@ it('writes the relationships a field\'s slot draws in a container and a repeater
         ->and(rsyTagIds(1))->toBe([2, 4])
         ->and(RsyAuthor::query()->where('name', 'Fresh')->exists())->toBeTrue();
 });
+
+it('syncs the relationship a relationship field\'s own slot draws, as the form\'s own', function (): void {
+    $post = RsyPost::findOrFail(1);
+    $owner = Select::make('labels')->multiple()->relationship(titleAttribute: 'name')->belowErrorMessage([rsyTags()]);
+    $form = rsyForm([$owner], $post);
+
+    expect($form->relationshipSyncFieldNames())->toBe(['tags', 'labels']);
+});

@@ -728,6 +728,9 @@ final class Form extends Component
             if ($component instanceof CanSaveThroughRelationship) {
                 $component->resolveUsingModel($model);
 
+                // A field in its slots is form state, resolved on the same model (D16).
+                $component instanceof Field && $this->resolveSelectsUsing($component->stateSlotComponents(), $model);
+
                 continue;
             }
 
