@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
@@ -81,6 +82,17 @@ beforeEach(function (): void {
         SaveSettingRow::find(1),
         write: fn () => throw new AuthorizationException('Not yours.'),
     ));
+    Route::patch('/fs/hidden/{id}', fn (Request $request, string $id) => $form()->respondToSave(
+        $request,
+        SaveSettingRow::findOrFail($id),
+        write: fn () => Response::denyAsNotFound('Hidden.')->authorize(),
+    ));
+    Route::patch('/fs/plain/{id}', fn (Request $request, string $id) => $form()->respondToSave($request, SaveSettingRow::findOrFail($id)));
+    Route::patch('/fs/locked', fn (Request $request) => $form()->respondToSave(
+        $request,
+        SaveSettingRow::find(1),
+        write: fn () => Response::denyWithStatus(409, 'Locked.')->authorize(),
+    ));
     Route::patch('/fs/rejected', fn (Request $request) => $form()->respondToSave(
         $request,
         SaveSettingRow::find(1),
@@ -153,6 +165,23 @@ it('answers an AuthorizationException from the write with 403 and the exception 
 
     expect($answer->json('message'))->toBe('Not yours.')
         ->and($answer->json('oriel.notifications.0.body'))->toBe('Not yours.');
+});
+
+it('answers a save a policy refuses as not found exactly as a record that is not there, with no toast', function (): void {
+    $refused = $this->patchJson('/fs/hidden/1', ['name' => 'zulu'])->assertNotFound();
+
+    SaveSettingRow::destroy(1);
+    $missing = $this->patchJson('/fs/plain/1', ['name' => 'zulu'])->assertNotFound();
+
+    expect($refused->json())->toBe($missing->json())->and($refused->json())->not->toHaveKey('oriel');
+});
+
+it('answers a save a policy refuses with its own status and the toast', function (): void {
+    $answer = $this->patchJson('/fs/locked', ['name' => 'zulu'])->assertStatus(409);
+
+    expect($answer->json('message'))->toBe('Locked.')
+        ->and($answer->json('oriel.notifications.0.body'))->toBe('Locked.')
+        ->and(SaveSettingRow::find(1)->name)->toBe('alpha');
 });
 
 it('does not disguise a crash as a validation failure or a refusal', function (): void {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -66,6 +67,19 @@ beforeEach(function (): void {
         WriteRow::findOrFail($id),
         write: fn () => throw new AuthorizationException('Not yours.'),
     ));
+    Route::post('/wr/edit-hidden/{id}', fn (Request $request, string $id) => $table()->respondToEdit(
+        $request,
+        WriteRow::findOrFail($id),
+        write: fn () => Response::denyAsNotFound('Hidden.')->authorize(),
+    ));
+    Route::post('/wr/edit-locked/{id}', fn (Request $request, string $id) => $table()->respondToEdit(
+        $request,
+        WriteRow::findOrFail($id),
+        write: fn () => Response::denyWithStatus(409, 'Locked.')->authorize(),
+    ));
+    Route::post('/wr/reorder-hidden', fn (Request $request) => $table()->respondToReorder($request, write: fn () => Response::denyAsNotFound('Hidden.')->authorize()));
+    Route::post('/wr/reorder-locked', fn (Request $request) => $table()->respondToReorder($request, write: fn () => Response::denyWithStatus(409, 'Locked.')->authorize()));
+    Route::post('/wr/reorder-missing', fn () => abort(404));
     Route::post('/wr/edit-crash/{id}', fn (Request $request, string $id) => $table()->respondToEdit(
         $request,
         WriteRow::findOrFail($id),
@@ -146,6 +160,24 @@ it('answers a refused edit with 403 and a toast, and writes nothing', function (
         ->and(WriteRow::find(1)->title)->toBe('alpha');
 });
 
+it('answers an edit a policy refuses as not found exactly as a record that is not there, with no toast', function (): void {
+    $refused = $this->postJson('/wr/edit-hidden/1', ['column' => 'title', 'value' => 'zulu'])->assertNotFound();
+
+    WriteRow::destroy(1);
+    $missing = $this->postJson('/wr/edit/1', ['column' => 'title', 'value' => 'zulu'])->assertNotFound();
+
+    expect($refused->json())->toBe($missing->json())->and($refused->json())->not->toHaveKey('oriel');
+});
+
+it('answers an edit a policy refuses with its own status and the toast', function (): void {
+    $answer = $this->postJson('/wr/edit-locked/1', ['column' => 'title', 'value' => 'zulu'])->assertStatus(409);
+
+    expect($answer->json('message'))->toBe('Locked.')
+        ->and($answer->json('oriel.notifications.0.title'))->toBe('Not saved')
+        ->and($answer->json('oriel.notifications.0.body'))->toBe('Locked.')
+        ->and(WriteRow::find(1)->title)->toBe('alpha');
+});
+
 it('does not disguise a crash as a validation failure or a refusal', function (): void {
     $this->postJson('/wr/edit-crash/1', ['column' => 'title', 'value' => 'zulu'])->assertStatus(500);
 });
@@ -178,6 +210,21 @@ it('answers a refused reorder with 403 and a toast, and writes nothing', functio
 
     expect($answer->json('oriel.notifications.0.title'))->toBe('Not saved')
         ->and($answer->json('oriel.notifications.0.body'))->toBe('Not yours.')
+        ->and(WriteRow::query()->orderBy('id')->pluck('position')->all())->toBe([10, 20, 30]);
+});
+
+it('answers a reorder a policy refuses as not found exactly as a route that is not there, with no toast', function (): void {
+    $refused = $this->postJson('/wr/reorder-hidden', ['keys' => ['3', '1', '2']])->assertNotFound();
+    $missing = $this->postJson('/wr/reorder-missing', ['keys' => ['3', '1', '2']])->assertNotFound();
+
+    expect($refused->json())->toBe($missing->json())->and($refused->json())->not->toHaveKey('oriel')
+        ->and(WriteRow::query()->orderBy('id')->pluck('position')->all())->toBe([10, 20, 30]);
+});
+
+it('answers a reorder a policy refuses with its own status and the toast', function (): void {
+    $answer = $this->postJson('/wr/reorder-locked', ['keys' => ['3', '1', '2']])->assertStatus(409);
+
+    expect($answer->json('oriel.notifications.0.body'))->toBe('Locked.')
         ->and(WriteRow::query()->orderBy('id')->pluck('position')->all())->toBe([10, 20, 30]);
 });
 

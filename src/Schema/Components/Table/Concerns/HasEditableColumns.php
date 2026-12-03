@@ -205,7 +205,7 @@ trait HasEditableColumns
         } catch (ValidationException $exception) {
             return WriteResponse::invalid($exception, __('oriel::tables.write_edit_rejected_title'), __('oriel::tables.write_edit_rejected_body'));
         } catch (AuthorizationException $exception) {
-            return WriteResponse::forbidden($exception);
+            return WriteResponse::forbidden($exception, $record);
         }
 
         return WriteResponse::accepted($this->completeEdit($columnName, $value, $record), $with);

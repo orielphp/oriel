@@ -161,7 +161,7 @@ class WorkspaceSettingSaveController
 | --- | --- | --- |
 | Accepted | 200 | `{state?, oriel?}`, an empty object when there is neither |
 | Rejected by validation | 422 | `{message, errors, oriel}`: Laravel's error bag and a danger toast titled "Could not save" |
-| Refused | 403 | `{message, oriel}`: a danger toast titled "Not saved" carrying the exception message |
+| Refused | 403, or its own | `{message, oriel}`: a danger toast titled "Not saved" carrying the exception message. A refusal that carries its own status (`Response::denyWithStatus(409)`) answers that status with the same body. One that asks for 404 (`Response::denyAsNotFound()`) answers as a record that is not there does (the model's own message when `$record` is a model), with no toast. |
 | Crashed | 500 | Whatever Laravel answers, which no client shows |
 
 A form request type-hinted on the route answers its own `422` before the method runs, in Laravel's shape without a toast, and the renderer shows the messages beside the fields. A `ValidationException` thrown from your write closure is answered with the toast as well. An `AuthorizationException` comes from the form's own check, from a key naming no field, or from your closure.

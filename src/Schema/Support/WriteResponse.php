@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Support;
 
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use stdClass;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The one answer to a write that navigates nowhere (a cell edit, a reorder), as the response the
@@ -40,14 +43,29 @@ final class WriteResponse
         ], 422);
     }
 
-    public static function forbidden(AuthorizationException $exception): JsonResponse
+    /**
+     * A refusal answers the status it asks for, as Laravel's handler reads it (Response::denyWithStatus(),
+     * denyAsNotFound()), else 403, with the toast. A 404 is thrown so the handler answers it as it
+     * answers a record that is not there (the model's own message when one is at hand), and no toast
+     * tells the two apart.
+     */
+    public static function forbidden(AuthorizationException $exception, mixed $record = null): JsonResponse
     {
+        $status = $exception->status() ?? 403;
+
+        if ($status === 404) {
+            /** @var int|string $key */
+            $key = $record instanceof Model ? $record->getKey() : '';
+
+            throw $record instanceof Model ? (new ModelNotFoundException)->setModel($record::class, $key) : new NotFoundHttpException;
+        }
+
         $body = $exception->getMessage() ?: __('oriel::tables.write_forbidden_body');
 
         return response()->json([
             'message' => $body,
             ...self::bag([Notification::make()->title(__('oriel::tables.write_forbidden_title'))->body($body)->danger()]),
-        ], 403);
+        ], $status >= 400 ? $status : 403);
     }
 
     /**

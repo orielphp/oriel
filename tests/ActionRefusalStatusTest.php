@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -291,6 +292,18 @@ it('answers 403 for a header action authorize() refuses, whatever asks it, and r
 })->with(['closure' => 'deny', 'policy' => 'policy'])->with([
     'a record edit page' => '/ars-projects/1/edit/_oriel/call/poke',
     'a record view page' => '/ars-projects/1/_oriel/call/poke',
+    'a list page' => '/ars-projects/_oriel/call/poke',
+]);
+
+it('answers 403 for a header action whose policy asked for its own status, as authorize() is a boolean there (D14)', function (string $url): void {
+    ArsFlag::$mode = 'policy';
+    Gate::define('ars-refused', fn (): Response => Response::denyAsNotFound('Hidden.'));
+
+    $this->post($url)->assertForbidden();
+
+    expect(ArsFlag::$ran)->toBe([]);
+})->with([
+    'a record edit page' => '/ars-projects/1/edit/_oriel/call/poke',
     'a list page' => '/ars-projects/_oriel/call/poke',
 ]);
 

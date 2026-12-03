@@ -177,7 +177,7 @@ trait CanSaveWithoutNavigating
         } catch (ValidationException $exception) {
             return WriteResponse::invalid($exception, __('oriel::forms.save_rejected_title'), __('oriel::forms.save_rejected_body'));
         } catch (AuthorizationException $exception) {
-            return WriteResponse::forbidden($exception);
+            return WriteResponse::forbidden($exception, $record);
         }
 
         return WriteResponse::accepted(is_array($answer ?? null) && $answer !== [] ? ['state' => $answer] : [], $with);

@@ -72,7 +72,7 @@ Route::patch('books/{book}/chapters/reorder', ChapterReorderController::class);
 | --- | --- | --- |
 | Accepted | `200` | `{}` and an `oriel` bag when you passed `$with` |
 | Refused claim | `422` | `{message, errors, oriel}`. The error sits under `keys`, and a danger toast is titled "Could not save the new order". |
-| Refused reader | `403` | `{message, oriel}`. An `AuthorizationException` thrown inside the write closure, shown as "Not saved". |
+| Refused reader | `403` | `{message, oriel}`. An `AuthorizationException` thrown inside the write closure, shown as "Not saved". A refusal that carries its own status (`Response::denyWithStatus(409)`) answers that status with the same body. One that asks for 404 (`Response::denyAsNotFound()`) answers as a missing route does, with no toast. |
 | Crashed | `500` | Whatever Laravel answers. The renderer never shows its message. |
 
 `validateReorder()` throws a `ValidationException` when it refuses the claim, which `respondToReorder()` turns into the 422 above. It refuses the whole claim, never part of it, in four cases:
