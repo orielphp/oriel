@@ -33,6 +33,7 @@ use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
+use Oriel\Oriel\Schema\Support\StatePath;
 use SplObjectStorage;
 
 final class Form extends Component
@@ -1056,7 +1057,7 @@ final class Form extends Component
             return;
         }
 
-        $paths = array_flip([...$written, ...array_map(static fn (string $path): string => explode('.', $path)[0], $written)]);
+        $paths = array_flip([...$written, ...array_map(StatePath::owner(...), $written)]);
 
         foreach ($this->subtreeComponents() as $component) {
             if (! $component instanceof DefersLoading || $component instanceof Table) {
