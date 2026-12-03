@@ -66,6 +66,12 @@ TextInput::make('a')->label(fn (): ?string => null);
 TextInput::make('a')->label(function (): void {});
 TextInput::make('a')->label(fn () => 'x'.'y');
 TextInput::make('a')->label(fn (mixed $state) => $state);
+// A bool option is cast where it is read, so any answer is fine there (visible, hidden, a table column's flags).
+TextInput::make('a')->visible(fn (): string => 'x');
+TextInput::make('a')->visible(fn (Get $get) => $get('status'));
+TextInput::make('a')->hidden(fn (): int => 1);
+Action::make('a')->visible(fn (Row $record) => $record->getAttribute('status'));
+TextColumn::make('a')->hidden(fn (): string => 'x');
 Select::make('a')->options(fn (): string => 'wide, so the rule says nothing');
 Action::make('a')->action(fn (): Notification => Notification::make());
 Table::make('a')->filtersApplyAction(fn ($default): string => 'Apply '.$default);

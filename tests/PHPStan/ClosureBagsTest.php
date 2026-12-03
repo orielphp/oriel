@@ -225,3 +225,48 @@ it('is touched by nothing a running application loads', function (): void {
         ->and($composer['autoload'])->not->toHaveKey('files')
         ->and($composer['extra']['laravel'])->toBe(['providers' => ['Oriel\\Oriel\\OrielServiceProvider']]);
 });
+
+it('lists only real bool setters among those whose answer is not cast', function (): void {
+    $classes = array_keys(closureBagSourceNames());
+    $stale = [];
+
+    foreach (ClosureBags::UNCAST_BOOL as $root => $methods) {
+        foreach ($methods as $method) {
+            $takesBool = array_any($classes, static fn (string $class): bool => is_a($class, $root, true) && method_exists($class, $method) && array_any(
+                (new ReflectionMethod($class, $method))->getParameters(),
+                static fn (ReflectionParameter $parameter): bool => str_contains((string) $parameter->getType(), 'bool') && str_contains((string) $parameter->getType(), 'Closure'),
+            ));
+
+            if (! $takesBool) {
+                $stale[] = $root.'::'.$method;
+            }
+        }
+    }
+
+    expect($stale)->toBe([]);
+});
+
+it('knows every place the source reads a closure answer strictly against a bool', function (): void {
+    $parser = new ParserFactory()->createForNewestSupportedVersion();
+    $sites = 0;
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../../src', FilesystemIterator::SKIP_DOTS)) as $file) {
+        if (! str_ends_with((string) $file, '.php') || str_contains((string) $file, '/src/PHPStan/')) {
+            continue;
+        }
+
+        foreach (new NodeFinder()->findInstanceOf($parser->parse((string) file_get_contents((string) $file)) ?? [], Node\Expr\BinaryOp::class) as $comparison) {
+            if (! $comparison instanceof Node\Expr\BinaryOp\Identical && ! $comparison instanceof Node\Expr\BinaryOp\NotIdentical) {
+                continue;
+            }
+
+            foreach ([[$comparison->left, $comparison->right], [$comparison->right, $comparison->left]] as [$answer, $literal]) {
+                $sites += (int) ($answer instanceof MethodCall && $answer->name instanceof Node\Identifier && str_starts_with($answer->name->name, 'evaluate') && $literal instanceof Node\Expr\ConstFetch && in_array(strtolower($literal->name->toString()), ['true', 'false'], true));
+            }
+        }
+    }
+
+    // A new strict read of a bool answer means its setter belongs in ClosureBags::UNCAST_BOOL (or the
+    // answer reaches prop(), which the rule finds). Review it, then move this number.
+    expect($sites)->toBe(28);
+});

@@ -19,12 +19,14 @@ use Oriel\Oriel\Schema\Components\Actions;
 use Oriel\Oriel\Schema\Components\Fields\Builder as BuilderField;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Flex;
@@ -256,7 +258,26 @@ final class ClosureBags
     ];
 
     /**
-     * Whether a method is listed for a class, in one of the two lists above.
+     * Bool setters whose answer is NOT cast where it is read, so the return check stays: a strict
+     * `=== true` or `is_bool()` on the answer, or a setter that hands its parameter on to one that
+     * puts it on the wire as given. (A setter that passes the parameter to `prop()` itself is found
+     * by the rule, not listed.) Receiver root class => method names. `ClosureBagsTest` ties it.
+     */
+    public const array UNCAST_BOOL = [
+        Component::class => ['disabled'],
+        Field::class => ['rule', 'rules', 'nestedRecursiveRule', 'nestedRecursiveRules', 'accepted', 'declined', 'distinct', 'fixIndistinctState', 'dehydrated', 'uniqueValidationIgnoresRecordByDefault'],
+        TextInput::class => ['numeric', 'integer', 'email', 'url', 'tel', 'password'],
+        ModalTableSelect::class => ['multiple'],
+        MorphToSelect::class => ['required', 'searchable', 'typeSelectToggleButtons'],
+        RichEditor::class => ['disableAllToolbarButtons', 'fileAttachments'],
+        MarkdownEditor::class => ['disableAllToolbarButtons', 'fileAttachments'],
+        Table::class => ['selectable'],
+        BuilderField::class => ['blockHeaders', 'truncateBlockLabel'],
+        Repeater::class => ['itemHeaders', 'truncateItemLabel'],
+    ];
+
+    /**
+     * Whether a method is listed for a class, in one of the lists above.
      *
      * @param  array<class-string, list<string>>  $list
      * @param  callable(string, string): bool  $is

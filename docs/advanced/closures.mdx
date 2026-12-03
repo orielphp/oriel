@@ -143,13 +143,17 @@ The rule looks at a closure or arrow function written in place as an argument to
 | --- | --- |
 | `oriel.closureParameter` | A parameter name nothing injects there, unless Oriel would still resolve it: it has a default value, or it is typed with one class, which Oriel resolves by type or from the container. A nullable or untyped parameter with an unknown name is reported too, since it would receive `null` or throw. |
 | `oriel.closureParameterType` | A parameter with a known name whose declared type cannot hold the injected value, such as `string $record` or `Get $set`. A narrower model (`Project $record`), a union and `mixed` all pass. |
-| `oriel.closureReturn` | A declared return type, or the type PHPStan infers for an arrow function, that no value of the setter's own type matches, such as a `string` for `visible()`. A closure that returns `null` or nothing is left alone, since it leaves the option unset. |
+| `oriel.closureReturn` | A declared return type, or the type PHPStan infers for an arrow function, that no value of the setter's own type matches, such as a `string` for `visible()`. A closure that returns `null` or nothing is left alone, since it leaves the option unset. A bool option is checked only where the answer is not cast to a bool (see below). |
 
 ```text
 The closure passed to Component::visible() takes $gett, a name the evaluator does not inject there (allowed: $get, $set, $operation, ...). It throws at request time.
 ```
 
 Each message names the setter and lists the names allowed for that kind of builder.
+
+### Returns on bool options
+
+`visible()`, `hidden()` and most other `bool|Closure` setters accept any return type, because Oriel casts the answer to a bool where it reads it. `visible(fn ($record) => $record->status)` is fine, as it is in Filament. The return check stays on the ones that do not cast: those that compare the answer strictly (`=== true`, so `'yes'` would not count), and those that put the answer on the wire as given. For these a `string` is reported, because `'yes'` would not mean what you wrote. They include `disabled()` and `required()` on fields, `disabled()` on layout containers, the validation shortcuts (`email()`, `integer()`, `numeric()`, `accepted()`), `contained()` on tabs, and most flags a field sends to the browser, the file upload ones included. Return a real `bool` from these, or write `(bool)` yourself.
 
 ### Turning it on
 
