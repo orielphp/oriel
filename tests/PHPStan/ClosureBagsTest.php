@@ -270,3 +270,135 @@ it('knows every place the source reads a closure answer strictly against a bool'
     // answer reaches prop(), which the rule finds). Review it, then move this number.
     expect($sites)->toBe(28);
 });
+
+/** Every builder class under src the rule knows, by the class name its path spells. */
+function closureBagBuilderClasses(): array
+{
+    $classes = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../../src', FilesystemIterator::SKIP_DOTS)) as $file) {
+        $path = (string) $file->getRealPath();
+        $class = 'Oriel\\Oriel\\'.str_replace('/', '\\', substr($path, strlen((string) realpath(__DIR__.'/../../src')) + 1, -4));
+
+        if (str_ends_with($path, '.php') && ! str_contains($path, '/src/PHPStan/') && class_exists($class) && ! (new ReflectionClass($class))->isTrait() && ClosureBags::forClass($class, static fn (string $candidate, string $root): bool => is_a($candidate, $root, true)) !== null) {
+            $classes[] = $class;
+        }
+    }
+
+    return $classes;
+}
+
+/** Whether a parameter's native type holds a Closure, alone (`pure`) or beside something else. */
+function closureBagParameterKind(ReflectionParameter $parameter): ?string
+{
+    $type = $parameter->getType();
+    $names = $type instanceof ReflectionUnionType ? array_map(static fn (ReflectionNamedType $member): string => $member->getName(), array_filter($type->getTypes(), static fn (ReflectionType $member): bool => $member instanceof ReflectionNamedType)) : ($type instanceof ReflectionNamedType ? [$type->getName()] : []);
+
+    if (! in_array('Closure', $names, true)) {
+        return null;
+    }
+
+    return array_diff($names, ['Closure', 'null']) === [] ? 'pure' : 'value';
+}
+
+it('puts every callback setter of a builder in exactly one of the two lists', function (): void {
+    $is = static fn (string $candidate, string $root): bool => is_a($candidate, $root, true);
+    $unsorted = [];
+
+    foreach (closureBagBuilderClasses() as $class) {
+        foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            if ($method->class !== $class || ! array_any($method->getParameters(), static fn (ReflectionParameter $parameter): bool => closureBagParameterKind($parameter) === 'pure')) {
+                continue;
+            }
+
+            $byName = ClosureBags::lists(ClosureBags::CALLED_BY_NAME, $class, $method->name, $is);
+            $byPosition = ClosureBags::lists(ClosureBags::POSITIONAL, $class, $method->name, $is);
+
+            if ($byName === $byPosition) {
+                $unsorted[] = $class.'::'.$method->name.($byName ? ' is in both lists' : ' is in neither list');
+            }
+        }
+    }
+
+    expect(closureBagBuilderClasses())->toContain(Table::class, TextColumn::class)
+        ->and($unsorted)->toBe([]);
+});
+
+it('lists no callback setter that a builder no longer has', function (): void {
+    $stale = [];
+
+    foreach (['CALLED_BY_NAME' => ClosureBags::CALLED_BY_NAME, 'POSITIONAL' => ClosureBags::POSITIONAL] as $list => $entries) {
+        foreach ($entries as $root => $methods) {
+            foreach ($methods as $method) {
+                $exists = array_any(closureBagBuilderClasses(), static fn (string $class): bool => is_a($class, $root, true) && method_exists($class, $method) && array_any((new ReflectionMethod($class, $method))->getParameters(), static fn (ReflectionParameter $parameter): bool => closureBagParameterKind($parameter) !== null));
+
+                if (! $exists) {
+                    $stale[] = $list.': '.$root.'::'.$method;
+                }
+            }
+        }
+    }
+
+    expect($stale)->toBe([]);
+});
+
+it('holds every name the action lifecycle and the action call hand the hooks', function (): void {
+    $parser = new ParserFactory()->createForNewestSupportedVersion();
+    $finder = new NodeFinder;
+    $handed = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../../src', FilesystemIterator::SKIP_DOTS)) as $file) {
+        if (! str_ends_with((string) $file, '.php') || str_contains((string) $file, '/src/PHPStan/')) {
+            continue;
+        }
+
+        $ast = $parser->parse((string) file_get_contents((string) $file)) ?? [];
+        $keys = static function (Array_ $array) use (&$handed, &$keys): void {
+            foreach ($array->items as $item) {
+                if ($item->key instanceof String_) {
+                    $handed[$item->key->value] = true;
+                }
+
+                if ($item->value instanceof Array_) {
+                    $keys($item->value);
+                }
+            }
+        };
+
+        foreach ($finder->findInstanceOf($ast, Node\Expr\Assign::class) as $assign) {
+            if ($assign->var instanceof Node\Expr\Variable && $assign->var->name === 'named' && $assign->expr instanceof Array_) {
+                $keys($assign->expr);
+            }
+
+            if ($assign->var instanceof Node\Expr\ArrayDimFetch && $assign->var->var instanceof Node\Expr\Variable && $assign->var->var->name === 'named' && $assign->var->dim instanceof String_) {
+                $handed[$assign->var->dim->value] = true;
+            }
+        }
+
+        foreach ($finder->findInstanceOf($ast, Node\Arg::class) as $arg) {
+            if ($arg->name?->name === 'named' && $arg->value instanceof Array_) {
+                $keys($arg->value);
+            }
+        }
+    }
+
+    expect($handed)->not->toBe([])
+        ->and(array_values(array_diff(array_keys($handed), array_keys(closureBagNames(Action::class)))))->toBe([]);
+});
+
+it('holds the names the table hands a column search closure, which the column never evaluates itself', function (): void {
+    $handed = [];
+    $parser = new ParserFactory()->createForNewestSupportedVersion();
+
+    foreach (new NodeFinder()->findInstanceOf($parser->parse((string) file_get_contents(__DIR__.'/../../src/Schema/Components/Table/Concerns/CanSearchRecords.php')) ?? [], MethodCall::class) as $call) {
+        $first = $call->getArgs()[0]->value ?? null;
+        $named = $call->getArgs()[1]->value ?? null;
+
+        if ($call->name instanceof Node\Identifier && str_starts_with($call->name->name, 'evaluate') && $first instanceof MethodCall && $first->name instanceof Node\Identifier && $first->name->name === 'searchQueryClosure' && $named instanceof Array_) {
+            array_push($handed, ...array_map(static fn (Node\ArrayItem $item): string => $item->key instanceof String_ ? $item->key->value : '', $named->items));
+        }
+    }
+
+    expect($handed)->not->toBe([])
+        ->and(array_values(array_diff($handed, array_keys(closureBagNames(TextColumn::class)))))->toBe([]);
+});

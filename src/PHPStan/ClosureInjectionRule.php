@@ -54,8 +54,9 @@ use PHPStan\Type\VerbosityLevel;
  *
  * It mirrors {@see EvaluatesClosures::evaluate()} step by step and
  * stays silent for anything it cannot prove: a closure in a variable, a first class callable, a
- * receiver of unknown type, a pure callback (a setter taking `Closure` alone, some of which the
- * builder calls positionally).
+ * receiver of unknown type. A pure callback (a setter taking `Closure` alone) is checked for its
+ * parameters, never its return, and only where `ClosureBags::CALLED_BY_NAME` says the builder
+ * calls it by name; the rest it calls with positional arguments.
  *
  * @implements Rule<CallLike>
  */
@@ -97,6 +98,7 @@ final class ClosureInjectionRule implements Rule
         }
 
         $returnsChecked = ! $this->listed(ClosureBags::UNTYPED_RESULT, $receiver, $method);
+        $callbacksChecked = $this->listed(ClosureBags::CALLED_BY_NAME, $receiver, $method);
 
         $args = $node->getArgs();
         $variants = $method->getVariants();
@@ -116,7 +118,13 @@ final class ClosureInjectionRule implements Rule
 
             $parameter = $this->parameterFor($arg, $position, $parameters);
 
-            if ($parameter === null || ! $this->isValueOrClosure($parameter)) {
+            if ($parameter === null) {
+                continue;
+            }
+
+            $valueOrClosure = $this->isValueOrClosure($parameter);
+
+            if (! $valueOrClosure && ! ($callbacksChecked && $this->isPureCallback($parameter))) {
                 continue;
             }
 
@@ -126,7 +134,7 @@ final class ClosureInjectionRule implements Rule
                 continue;
             }
 
-            array_push($errors, ...$this->checkParameters($closure, $scope, $method, $names), ...($returnsChecked ? $this->checkReturn($closureType, $parameter, $method, $receiver) : []));
+            array_push($errors, ...$this->checkParameters($closure, $scope, $method, $names), ...($returnsChecked && $valueOrClosure ? $this->checkReturn($closureType, $parameter, $method, $receiver) : []));
         }
 
         return $errors;
@@ -305,6 +313,15 @@ final class ClosureInjectionRule implements Rule
         $rest = TypeCombinator::remove($native, new ObjectType(Closure::class));
 
         return ! $rest->equals($native) && ! TypeCombinator::removeNull($rest) instanceof NeverType;
+    }
+
+    /** A native type that is `Closure` or `?Closure` and nothing else. */
+    private function isPureCallback(ExtendedParameterReflection $parameter): bool
+    {
+        $native = $parameter->getNativeType();
+        $rest = TypeCombinator::remove($native, new ObjectType(Closure::class));
+
+        return ! $rest->equals($native) && TypeCombinator::removeNull($rest) instanceof NeverType;
     }
 
     /** @return array<string, string>|null */

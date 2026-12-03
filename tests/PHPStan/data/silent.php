@@ -9,10 +9,12 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Columns\Summarizers\Count;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Filters\Filter;
@@ -76,6 +78,25 @@ Select::make('a')->options(fn (): string => 'wide, so the rule says nothing');
 Action::make('a')->action(fn (): Notification => Notification::make());
 Table::make('a')->filtersApplyAction(fn ($default): string => 'Apply '.$default);
 
-// A pure callback is not judged: some are called with positional arguments.
-TextInput::make('a')->afterStateUpdated(fn ($whatever) => null);
+// A pure callback the builder calls by position is not judged, whatever its parameters are named.
 Table::make('a')->recordLabelUsing(fn ($whatever): string => 'x');
+Table::make('a')->filtersTriggerAction(fn ($weird) => $weird);
+Table::make('a')->modifyUngroupedRecordActionsUsing(fn ($action) => $action);
+TextInput::make('a')->walk(fn ($anything) => null);
+Action::make('a')->using(fn ($unknown) => null);
+Action::make('a')->pageDefaults(fn ($weird) => 'x', fn ($odd) => 'y');
+
+// One the builder calls by name: every name it injects, in any order and any subset, a class the
+// container builds, a default, and a return the rule never judges.
+TextInput::make('a')->afterStateUpdated(fn (Get $get, Set $set, $state, $old, ?string $operation) => null);
+TextInput::make('a')->afterStateUpdated(fn () => null);
+TextInput::make('a')->afterStateUpdated(fn (Request $request, $typo = 5) => null);
+TextInput::make('a')->afterStateUpdated(fn (): string => 'anything');
+Action::make('a')->after(fn (Row $record, array $arguments, $records, array $data, Action $action, $page) => null);
+Action::make('a')->before(fn () => null);
+Table::make('a')->modifyQueryUsing(fn ($query, bool $isResolvingRecord) => null);
+Table::make('a')->searchUsing(fn ($query, ?string $search) => $query);
+TextColumn::make('a')->formatStateUsing(fn ($state, $record, TextColumn $column) => 'x');
+TextInputColumn::make('a')->afterStateUpdated(fn ($state, $record) => null);
+Filter::make('a')->query(fn ($query, array $data, $state) => $query);
+Group::make('a')->getTitleFromRecordUsing(fn ($record, $key) => 'x');

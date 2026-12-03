@@ -13,9 +13,12 @@ use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Summarizer;
+use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Actions;
+use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\Fields\Builder as BuilderField;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -35,6 +38,7 @@ use Oriel\Oriel\Schema\Components\FusedGroup;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
+use Oriel\Oriel\Schema\Components\ReplicateAction;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Table;
@@ -45,8 +49,10 @@ use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Entries\Entry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn as EntryTableColumn;
+use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
 /**
  * The names a closure passed to a builder may take, per receiver family, with the type each one
@@ -193,6 +199,8 @@ final class ClosureBags
             'direction' => 'string',
             'file' => 'string',
             'index' => 'int',
+            'query' => 'object',
+            'search' => 'string',
         ],
         SelectColumn::class => [
             'value' => 'mixed',
@@ -241,11 +249,61 @@ final class ClosureBags
     ];
 
     /**
-     * Setters whose closure the builder calls with positional arguments, not by name: the rule
-     * checks nothing there. Receiver root class => method names.
+     * Setters whose closure the builder calls with positional arguments, or in a way the rule
+     * cannot follow: it checks nothing there. Every callback setter of a builder is in exactly one of
+     * this list and {@see CALLED_BY_NAME} (`ClosureBagsTest` fails otherwise). Receiver root class
+     * => method names.
      */
     public const array POSITIONAL = [
-        Table::class => ['filtersApplyAction', 'filtersResetAction', 'filtersRemoveAllAction'],
+        Action::class => ['defaultAuthorizationUsing', 'defaultIndividualRecordAuthorizationUsing', 'pageDefaults', 'process', 'using'],
+        ActionGroup::class => ['eachAction'],
+        BaseFilter::class => ['configureUsing', 'makeWith'],
+        Column::class => ['cellState', 'configureUsing'],
+        ColumnGroup::class => ['configureUsing'],
+        Component::class => ['configureUsing', 'walk', 'walkComponents'],
+        Entry::class => ['cellState'],
+        Field::class => ['resolveItemStateUsing'],
+        LayoutComponent::class => ['configureUsing'],
+        ModalTableSelect::class => ['tableSelect'],
+        Summarizer::class => ['configureUsing'],
+        Table::class => ['columnManagerTriggerAction', 'exportUrlUsing', 'filtersApplyAction', 'filtersRemoveAllAction', 'filtersResetAction', 'filtersTriggerAction', 'importUrlUsing', 'modifyUngroupedRecordActionsUsing', 'recordLabelUsing', 'reorderPivot'],
+    ];
+
+    /**
+     * The callback setters (a parameter typed `Closure` or `?Closure`, nothing else) whose closure
+     * ends in `EvaluatesClosures::evaluate()` with a fixed bag, so a parameter name must be one the
+     * family injects and its declared type must hold the injected value. The return is never
+     * checked: these callbacks answer anything or nothing. Where the call site passes names of its
+     * own (`old`, `query`, the action hooks' `$named`), the family's set holds them, which
+     * `ClosureBagsTest` ties. Receiver root class => method names.
+     */
+    public const array CALLED_BY_NAME = [
+        ExportColumn::class => ['formatStateUsing'],
+        ImportColumn::class => ['castStateUsing', 'fillRecordUsing', 'saveRelationshipsUsing'],
+        Column::class => ['afterStateUpdated', 'beforeStateUpdated', 'formatStateUsing', 'searchable', 'sortable'],
+        SelectColumn::class => ['getOptionLabelFromRecordUsing', 'getOptionLabelUsing', 'optionsRelationship'],
+        Summarizer::class => ['using'],
+        TextColumn::class => ['getFileAttachmentUrlUsing'],
+        Component::class => ['mutateRelationshipDataBeforeCreateUsing', 'mutateRelationshipDataBeforeFillUsing', 'mutateRelationshipDataBeforeSaveUsing'],
+        Action::class => ['after', 'afterFormFilled', 'afterFormValidated', 'before', 'beforeFormFilled', 'beforeFormValidated', 'hiddenForRecord', 'modifyQueryUsing', 'mountUsing', 'visibleForRecord'],
+        CreateAction::class => ['relationship'],
+        CheckboxList::class => ['getOptionDescriptionFromRecordUsing'],
+        Field::class => ['addAction', 'afterStateUpdated', 'cloneAction', 'deleteAction', 'exists', 'getOptionLabelFromRecordUsing', 'getOptionLabelUsing', 'getOptionLabelsUsing', 'relationship', 'scopedExists', 'scopedUnique', 'unique'],
+        ModalTableSelect::class => ['getSelectedRecordUsing', 'selectAction'],
+        MorphToSelect::class => ['modifyKeySelectUsing', 'modifyTypeSelectUsing'],
+        RichEditor::class => ['getFileAttachmentUrlUsing'],
+        Select::class => ['createOptionUsing', 'getSearchResultsUsing', 'modifyWhenResolvedUsing', 'optionsUrlQueryUsing'],
+        Form::class => ['authorizeSaveUsing', 'respondToSave'],
+        ReplicateAction::class => ['afterReplicaSaved', 'beforeReplicaSaved', 'mutateRecordDataUsing'],
+        Table::class => ['authorizeSavedViewsUsing', 'checkIfRecordIsSelectableUsing', 'modifyQueryUsing', 'persistColumnsUsing', 'reorderRecordsTriggerAction', 'resolveSelectedRecordsUsing', 'respondToEdit', 'respondToReorder', 'searchUsing'],
+        Group::class => ['getDescriptionFromRecordUsing', 'getKeyFromRecordUsing', 'getTitleFromRecordUsing'],
+        Tab::class => ['modifyQueryUsing', 'query'],
+        Wizard::class => ['nextAction', 'previousAction'],
+        Entry::class => ['formatStateUsing'],
+        TextEntry::class => ['getFileAttachmentUrlUsing'],
+        BaseFilter::class => ['indicateUsing', 'query'],
+        SelectFilter::class => ['getOptionLabelUsing', 'getSearchResultsUsing', 'relationship'],
+        TernaryFilter::class => ['queries'],
     ];
 
     /**
