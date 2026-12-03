@@ -210,19 +210,19 @@ final class ClosureInjectionRule implements Rule
         return $param->default !== null || self::isSingleClassType($param->type);
     }
 
-    /** A `ReflectionNamedType` that is not a builtin: `Foo`, `?Foo`, `Foo|null`. */
+    /** A `ReflectionNamedType` that is not a builtin: `Foo`, `?Foo`, `Foo|null`. `self` and `parent` are no class the container can build. */
     private static function isSingleClassType(Node\ComplexType|Identifier|Name|null $type): bool
     {
         if ($type instanceof Name) {
-            return true;
+            return ! in_array($type->toLowerString(), ['self', 'parent'], true);
         }
 
         if ($type instanceof NullableType) {
-            return $type->type instanceof Name;
+            return self::isSingleClassType($type->type);
         }
 
         if ($type instanceof AstUnionType && count($type->types) === 2) {
-            $class = array_values(array_filter($type->types, static fn (Node $member): bool => $member instanceof Name));
+            $class = array_values(array_filter($type->types, static fn (Node $member): bool => $member instanceof Name && self::isSingleClassType($member)));
             $null = array_values(array_filter($type->types, static fn (Node $member): bool => $member instanceof Identifier && strtolower($member->name) === 'null'));
 
             return count($class) === 1 && count($null) === 1;

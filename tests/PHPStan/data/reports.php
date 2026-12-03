@@ -30,3 +30,5 @@ TextInput::make('a')->visible(fn (Get $get): string => 'no');
 TextInput::make('a')->visible(fn () => 'no');
 TextInput::make('a')->label(fn (): int => 5);
 Select::make('a')->searchDebounce(fn (): string => 'slow');
+TextInput::make('a')->visible(fn (self $typo): bool => true);
+TextInput::make('a')->visible(fn (parent $typo): bool => true);

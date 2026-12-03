@@ -45,6 +45,8 @@ final class ClosureInjectionRuleTest extends RuleTestCase
             ['The closure passed to Component::visible() returns string, but the setter takes bool.', 30],
             ['The closure passed to Field::label() returns int, but the setter takes string.', 31],
             ['The closure passed to Select::searchDebounce() returns string, but the setter takes int.', 32],
+            [self::unknown('Component::visible', 'typo', TextInput::class, throws: true), 33],
+            [self::unknown('Component::visible', 'typo', TextInput::class, throws: true), 34],
         ]);
     }
 
