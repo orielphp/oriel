@@ -254,7 +254,7 @@ function documentedThrowsExpectations(): array
  * serialize cleanly. A drop below this measured floor means the capture or the serialization step
  * silently stopped exercising snippets it used to cover.
  */
-const DOC_SNIPPET_SERIALIZED_FLOOR = 514;
+const DOC_SNIPPET_SERIALIZED_FLOOR = 738;
 
 /**
  * Tokens that mark a block as an app-integration fragment (a controller method,
