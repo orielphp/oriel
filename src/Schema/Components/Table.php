@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Generator;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
@@ -2689,6 +2690,31 @@ final class Table extends Component implements DefersLoading
         return $found;
     }
 
+    /**
+     * Every Action under `$actions`, groups entered, keyed to whether each group around it draws.
+     * A group is asked only while the groups above it draw, so nothing under a hidden group is
+     * asked. The caller asks the action itself with the same `$draws`: it alone knows which of its
+     * own targets it asks, and an action it never targets stays unasked.
+     *
+     * @param  array<Component>  $actions
+     * @param  Closure(Action|ActionGroup): bool  $draws
+     * @return Generator<Action, bool>
+     */
+    private static function walkActions(array $actions, Closure $draws): Generator
+    {
+        $walk = static function (array $nodes, bool $drawn) use (&$walk, $draws): Generator {
+            foreach ($nodes as $node) {
+                if ($node instanceof ActionGroup) {
+                    yield from $walk($node->componentChildren(), $drawn && $draws($node));
+                } elseif ($node instanceof Action) {
+                    yield $node => $drawn;
+                }
+            }
+        };
+
+        return $walk($actions, true);
+    }
+
     /** The prefill read's twin: refused when every action prefilling from this path draws hidden or disabled for the row. */
     public function refusesRowPrefill(string $path, string $key, mixed $record): bool
     {
@@ -2702,18 +2728,13 @@ final class Table extends Component implements DefersLoading
     private function refusesRow(Closure $targets, mixed $record, array $alsoDrawn = []): bool
     {
         $allowed = [];
-        $walk = static function (array $actions, bool $drawn) use (&$walk, &$allowed, $targets, $record): void {
-            foreach ($actions as $action) {
-                if ($action instanceof ActionGroup) {
-                    $walk($action->componentChildren(), $drawn && $action->isVisible() && $action->isVisibleForRecord($record));
-                } elseif ($action instanceof Action && $targets($action)) {
-                    $allowed[] = $drawn && $action->isVisible() && $action->isVisibleForRecord($record) && ! $action->isDisabledForRecord($record) && $action->refusedUnderNotificationForRecord($record) === null;
-                }
-            }
-        };
+        $draws = static fn (Action|ActionGroup $node): bool => $node->isVisible() && $node->isVisibleForRecord($record);
 
-        $walk($this->recordActions, true);
-        $walk($alsoDrawn, true);
+        foreach (self::walkActions([...$this->recordActions, ...$alsoDrawn], $draws) as $action => $groupsDraw) {
+            if ($targets($action)) {
+                $allowed[] = $groupsDraw && $draws($action) && ! $action->isDisabledForRecord($record) && $action->refusedUnderNotificationForRecord($record) === null;
+            }
+        }
 
         return $allowed !== [] && ! in_array(true, $allowed, true);
     }
