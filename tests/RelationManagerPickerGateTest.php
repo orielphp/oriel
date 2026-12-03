@@ -204,3 +204,36 @@ class PkrReadOnlyTagsManager extends PkrTagsManager
 {
     protected static bool $readOnly = true;
 }
+
+class PkrBareTagsManager extends PkrTagsManager
+{
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('title')]);
+    }
+}
+
+class PkrProjectPolicy
+{
+    public function update(?object $user): bool
+    {
+        return false;
+    }
+}
+
+it('asks the policy itself when the table draws no attach action to ask', function (): void {
+    PkrBareTagsManager::routes(PkrProjectResource::class, except: ['store', 'update', 'destroy', 'bulkDestroy']);
+
+    $this->getJson('/pk-projects/1/tags/attachable')->assertOk()->assertJsonFragment(['label' => 'Free tag']);
+
+    PkrPolicy::$allowLink = false;
+
+    $this->getJson('/pk-projects/1/tags/attachable')->assertForbidden()->assertJsonMissing(['label' => 'Free tag']);
+});
+
+it('answers 403 when the parent resource refuses the owner its update, with no action drawn to ask', function (): void {
+    PkrBareTagsManager::routes(PkrProjectResource::class, except: ['store', 'update', 'destroy', 'bulkDestroy']);
+    Gate::policy(PkrProject::class, PkrProjectPolicy::class);
+
+    $this->getJson('/pk-projects/1/tags/attachable')->assertForbidden()->assertJsonMissing(['label' => 'Free tag']);
+});
