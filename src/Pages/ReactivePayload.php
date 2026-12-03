@@ -43,11 +43,30 @@ final readonly class ReactivePayload
         public ?int $callItem,
     ) {}
 
+    /** Held on the request, `false` for none, so the steps of one request share one parse. */
+    private const string HELD = 'oriel.reactivePayload';
+
     /** Null when the request carries no reactive body, or one that is not an array. */
     public static function fromRequest(?Request $request): ?self
     {
-        $body = $request?->input(Page::REACTIVE_KEY);
+        if ($request === null) {
+            return null;
+        }
 
+        $held = $request->attributes->get(self::HELD);
+
+        if ($held !== null) {
+            return $held === false ? null : $held;
+        }
+
+        $payload = self::parse($request->input(Page::REACTIVE_KEY));
+        $request->attributes->set(self::HELD, $payload ?? false);
+
+        return $payload;
+    }
+
+    private static function parse(mixed $body): ?self
+    {
         if (! is_array($body)) {
             return null;
         }

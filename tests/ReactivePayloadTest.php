@@ -55,3 +55,11 @@ it('reads a state that is not an array as absent, and an empty action as none na
         ->and($payload->action)->toBeNull()
         ->and($payload->namesAction)->toBeTrue();
 });
+
+it('parses the body once for every step of one request', function (): void {
+    $request = Request::create('/', 'POST', [Page::REACTIVE_KEY => ['state' => ['name' => 'Ada']]]);
+    $first = ReactivePayload::fromRequest($request);
+
+    expect($first)->not->toBeNull()
+        ->and(ReactivePayload::fromRequest($request))->toBe($first);
+});
