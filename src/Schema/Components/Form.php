@@ -535,7 +535,8 @@ final class Form extends Component
                 $found[$name] = $component;
             }
 
-            return false;
+            // Enter the repeater's state slots (a field in them is form state, D16); its item template is not one.
+            return null;
         }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY);
 
         return $found;

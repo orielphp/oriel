@@ -972,3 +972,17 @@ it('validates an item field against the item\'s own record and the related model
 
     expect($validator->errors()->keys())->toBe(['tasks.0.title']);
 });
+
+it('lists and fills a relationship repeater placed in another repeater\'s state slot, as form state (D16)', function (): void {
+    [$ours] = rrSeed();
+    $inner = rrRepeater();
+    $outer = Repeater::make('outer')->schema([TextInput::make('label')])->belowErrorMessage([$inner]);
+    $form = Form::make('/p')->schema([$outer]);
+
+    $form->fillRelationships($ours);
+
+    expect(array_keys($form->relationshipState($ours)))->toBe(['tasks'])
+        ->and(array_column($inner->toNode()['children'], 'type'))->toBe(['repeater-item', 'repeater-item', 'repeater-item'])
+        // POSITIVE CONTROL: the same repeater placed in a field's slot is found.
+        ->and(array_keys(Form::make('/q')->schema([TextInput::make('owner')->belowErrorMessage([rrRepeater()])])->relationshipState($ours)))->toBe(['tasks']);
+});
