@@ -98,6 +98,8 @@ class CkRecordPage extends Page
     }
 }
 
+class CkRecordTwinPage extends CkRecordPage {}
+
 beforeEach(function (): void {
     Schema::create('ck_projects', function (Blueprint $table): void {
         $table->id();
@@ -113,6 +115,7 @@ beforeEach(function (): void {
     Page::route('ck', CkPage::class);
     Page::route('ck-twin', CkTwinPage::class);
     Page::route('ck-record/{id}', CkRecordPage::class);
+    Page::route('ck-twin-record/{id}', CkRecordTwinPage::class);
 });
 
 /** @return array<string, array<string, mixed>> the page's tables' props by id */
@@ -155,4 +158,10 @@ it('sends the same key for a manager\'s table drawn on two record pages', functi
     $key = fn (int $id): ?string => $this->get("/ck-record/{$id}", ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.regions.tasks.0.props.columnManager.key');
 
     expect($key(1))->toBeString()->and($key(2))->toBe($key(1));
+});
+
+it('sends one key for a manager\'s table drawn by two different pages, as v5 keys the manager class', function (): void {
+    $key = fn (string $uri): ?string => $this->get($uri, ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.regions.tasks.0.props.columnManager.key');
+
+    expect($key('/ck-record/1'))->toBeString()->and($key('/ck-twin-record/1'))->toBe($key('/ck-record/1'));
 });
