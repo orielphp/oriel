@@ -1,0 +1,5 @@
+services:
+	-
+		class: Oriel\Oriel\PHPStan\ClosureInjectionRule
+		tags:
+			- phpstan.rules.rule

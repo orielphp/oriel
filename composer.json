@@ -38,6 +38,7 @@
         "pestphp/pest-plugin-arch": "^4.0||^5.0",
         "pestphp/pest-plugin-laravel": "^4.0||^5.0",
         "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-phpunit": "^2.0"
     },
@@ -90,6 +91,11 @@
         "laravel": {
             "providers": [
                 "Oriel\\Oriel\\OrielServiceProvider"
+            ]
+        },
+        "phpstan": {
+            "includes": [
+                "extension.neon"
             ]
         }
     },
