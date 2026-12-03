@@ -13,6 +13,7 @@ use LogicException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
@@ -716,7 +717,7 @@ abstract class Component
             return $found;
         }
 
-        foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
+        foreach ([...$this->componentChildren(), ...$this->stateSlotComponents()] as $child) {
             foreach ($child->seedComponents() as $descendant) {
                 $found[] = $descendant;
             }
@@ -1239,6 +1240,18 @@ abstract class Component
     }
 
     /**
+     * The slots whose components are state of the form that holds this one, as v5's child schemas
+     * are (`getFlatComponents()`): every slot but the ones that post elsewhere, a Select's option
+     * forms and the item template a Repeater or Builder expands once per row.
+     *
+     * @return list<Component>
+     */
+    protected function stateSlotComponents(): array
+    {
+        return array_merge(...array_values(array_diff_key($this->slots, array_flip(['template', Select::CREATE_OPTION_SLOT, Select::EDIT_OPTION_SLOT]))) ?: [[]]);
+    }
+
+    /**
      * Where a page looks next for an action whose modal re-evaluates: the children and the slots.
      * A component that renders actions elsewhere, as a table does in its props, adds them; a form
      * and an action narrow it, since neither's fields are a place such an action may sit.
@@ -1277,8 +1290,8 @@ abstract class Component
 
     public const int STOP_AT_ACTION = 2;
 
-    /** The walk's leaf rules: the component is visited and not entered. */
-    public const int STOP_AT_FIELD = 4;
+    /** The walk's field rule and leaf rule. */
+    public const int STATE_SLOTS_ONLY = 4;
 
     public const int STOP_AT_RELATION_CONTAINER = 8;
 
@@ -1286,8 +1299,9 @@ abstract class Component
      * Visits every component below this one, in document order, children before named slots. The
      * one place a tree walk decides where it ends. A boundary (`STOP_AT_FORM`, `STOP_AT_ACTION`:
      * a form inside this one posts its own state, an action's modal posts outside the form that
-     * holds the action) is skipped whole, unvisited. A leaf (`STOP_AT_FIELD`, a field's slots
-     * are not form state; `STOP_AT_RELATION_CONTAINER`, a container that saves its own record) is
+     * holds the action) is skipped whole, unvisited. `STATE_SLOTS_ONLY` enters a field through the
+     * slots that hold its form state (v5's child schemas) and not through the ones that post
+     * elsewhere; `STOP_AT_RELATION_CONTAINER`, a container that saves its own record, is a leaf,
      * visited and not entered. A visitor returning false stops below that one component, for a
      * rule the walk does not name, such as visibility.
      *
@@ -1312,12 +1326,17 @@ abstract class Component
             }
 
             if ($visit($component) === false
-                || ($stops & self::STOP_AT_FIELD && $component instanceof Field)
                 || ($stops & self::STOP_AT_RELATION_CONTAINER && $component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null)) {
                 continue;
             }
 
-            self::walkComponents([...$component->componentChildren(), ...$component->slotComponents()], $visit, $stops);
+            self::walkComponents(
+                $stops & self::STATE_SLOTS_ONLY && $component instanceof Field
+                    ? $component->stateSlotComponents()
+                    : [...$component->componentChildren(), ...$component->slotComponents()],
+                $visit,
+                $stops,
+            );
         }
     }
 

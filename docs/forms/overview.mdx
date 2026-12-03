@@ -212,6 +212,8 @@ TextInput::make('api_key')
     ])
 ```
 
+A field placed in one of these positions is a field of the form, as in Filament: it is validated, filled from the record, saved and synced like any other, under its own name, and it is hidden with the field that holds it. Only an option form of a Select and a Repeater's item template, which post elsewhere, are not the form's own. A field in a position of a field inside an action's modal belongs to that modal.
+
 ## Setting a default value
 
 You may give a field a starting value using `default()`:

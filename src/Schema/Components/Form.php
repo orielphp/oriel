@@ -237,7 +237,7 @@ final class Form extends Component
             if (array_key_exists($name, $state) || $value !== null) {
                 $this->fillField($component, $value);
             }
-        }, Component::STOP_AT_ACTION | Component::STOP_AT_FIELD);
+        }, Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY);
     }
 
     /**
@@ -480,6 +480,9 @@ final class Form extends Component
             }
 
             if ($component instanceof CanSaveThroughRelationship && $component instanceof Field) {
+                // A field in its slots is form state too.
+                $found = [...$found, ...self::relationshipFieldsWithin($component->stateSlotComponents(), $contained, $offeredOnly)];
+
                 if (! $component->savesThroughRelationship() || ($offeredOnly && ($component->isDisabled() || ! $component->isDehydrated()))) {
                     continue;
                 }
@@ -497,13 +500,8 @@ final class Form extends Component
                 continue;
             }
 
-            // A field's slots are not form state: the validation walks stop here too.
-            if ($component instanceof Field) {
-                continue;
-            }
-
             $found = [...$found, ...self::relationshipFieldsWithin(
-                [...$component->componentChildren(), ...$component->slotComponents()],
+                $component instanceof Field ? $component->stateSlotComponents() : [...$component->componentChildren(), ...$component->slotComponents()],
                 $contained || ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null),
                 $offeredOnly,
             )];
@@ -538,7 +536,7 @@ final class Form extends Component
             }
 
             return false;
-        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_FIELD);
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY);
 
         return $found;
     }
@@ -583,7 +581,7 @@ final class Form extends Component
             }
 
             return null;
-        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_FIELD | Component::STOP_AT_RELATION_CONTAINER);
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY | Component::STOP_AT_RELATION_CONTAINER);
 
         return $found;
     }
@@ -634,7 +632,7 @@ final class Form extends Component
             if ($relationship !== null && $relationship[2] !== null) {
                 $found[] = ['kind' => $relationship[0], 'name' => $relationship[1], 'relationship' => $relationship[2]];
             }
-        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_FIELD);
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY);
 
         return $found;
     }
@@ -682,7 +680,7 @@ final class Form extends Component
             }
 
             return null;
-        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_FIELD | Component::STOP_AT_RELATION_CONTAINER);
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY | Component::STOP_AT_RELATION_CONTAINER);
 
         return $found;
     }

@@ -249,7 +249,7 @@ trait CanBeValidated
             if ($component instanceof Field) {
                 $fields[] = $component;
             }
-        }, Component::STOP_AT_ACTION | Component::STOP_AT_FIELD);
+        }, Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY);
 
         return $fields;
     }
@@ -437,6 +437,8 @@ trait CanBeValidated
                 continue;
             }
 
+            $paths = [...$paths, ...$this->unwritablePaths($component->stateSlotComponents(), $hidden, $data, $keepUndehydrated)];
+
             $name = $component->propValue('name');
 
             if (! is_string($name) || $name === '') {
@@ -482,36 +484,47 @@ trait CanBeValidated
                 continue;
             }
 
-            $name = $component->propValue('name');
+            $this->collectFieldRules($component, $hidden, $rules);
 
-            if (! is_string($name) || $name === '') {
-                continue;
-            }
+            // The slot fields are the form's own state, hidden with their owner.
+            $this->collectRules($component->stateSlotComponents(), $hidden, $rules);
+        }
+    }
 
-            // Hidden, under a hidden container, or not dehydrated: the key is excluded.
-            if ($hidden || ! $component->isDehydrated()) {
-                $rules[$name] = ['exclude'];
+    /**
+     * @param  array<string, mixed>  $rules
+     */
+    private function collectFieldRules(Field $component, bool $hidden, array &$rules): void
+    {
+        $name = $component->propValue('name');
 
-                continue;
-            }
+        if (! is_string($name) || $name === '') {
+            return;
+        }
 
-            $rules[$name] = $component->getValidationRules();
+        // Hidden, under a hidden container, or not dehydrated: the key is excluded.
+        if ($hidden || ! $component->isDehydrated()) {
+            $rules[$name] = ['exclude'];
 
-            if ($component instanceof OwnsSubtreeState) {
-                $max = $component->getMaxItems();
+            return;
+        }
 
-                $rules[$name.'.*'] = new ItemRules(
-                    fn (mixed $row, string $attribute): array => $this->itemRulesFor($component, $name, $row, $attribute, $max),
-                );
+        $rules[$name] = $component->getValidationRules();
 
-                continue;
-            }
+        if ($component instanceof OwnsSubtreeState) {
+            $max = $component->getMaxItems();
 
-            $nested = $component->getNestedRecursiveValidationRules();
+            $rules[$name.'.*'] = new ItemRules(
+                fn (mixed $row, string $attribute): array => $this->itemRulesFor($component, $name, $row, $attribute, $max),
+            );
 
-            if ($nested !== []) {
-                $rules[$name.'.*'] = $nested;
-            }
+            return;
+        }
+
+        $nested = $component->getNestedRecursiveValidationRules();
+
+        if ($nested !== []) {
+            $rules[$name.'.*'] = $nested;
         }
     }
 
@@ -601,6 +614,6 @@ trait CanBeValidated
             if ($component instanceof OwnsSubtreeState) {
                 $this->collectAttributesAndMessages([$component->itemSchemaFor(Repeater::INDEX_WILDCARD, [])], $attributes, $messages);
             }
-        }, Component::STOP_AT_ACTION | Component::STOP_AT_FIELD);
+        }, Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY);
     }
 }

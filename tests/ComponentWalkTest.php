@@ -10,7 +10,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 
 // The one tree walk: where it ends is named once, as a boundary (another scope's own, skipped whole)
-// or a leaf (visited, not entered).
+// or a leaf (visited, not entered). A field's own slots are form state, as in v5.
 
 /** @return array{Section, array<string, Component>} a section holding a field with a slot, an action with a modal field, an inner form, and a relation container */
 function cwTree(): array
@@ -51,10 +51,10 @@ it('skips a boundary whole and enters nothing below it', function (): void {
         ->not->toContain('Action', 'inModal', 'Form', 'inForm');
 });
 
-it('visits a leaf and does not enter it', function (): void {
+it('enters a field through its form state slots, and a leaf not at all', function (): void {
     [$root] = cwTree();
 
-    expect(cwNames($root, Component::STOP_AT_FIELD))->toContain('below', 'plain', 'inContainer')->not->toContain('inSlot');
+    expect(cwNames($root, Component::STATE_SLOTS_ONLY))->toContain('below', 'inSlot', 'plain', 'inContainer');
     expect(cwNames($root, Component::STOP_AT_RELATION_CONTAINER))->toContain('Section', 'inSlot')->not->toContain('inContainer');
 });
 

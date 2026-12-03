@@ -1588,7 +1588,7 @@ class Action extends Component
             $names[] = $name;
 
             return false;
-        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_RELATION_CONTAINER);
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY | Component::STOP_AT_RELATION_CONTAINER);
 
         return $names;
     }
@@ -1651,7 +1651,7 @@ class Action extends Component
             }
 
             return null;
-        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STOP_AT_FIELD | Component::STOP_AT_RELATION_CONTAINER);
+        }, Component::STOP_AT_FORM | Component::STOP_AT_ACTION | Component::STATE_SLOTS_ONLY | Component::STOP_AT_RELATION_CONTAINER);
 
         return $keys;
     }
