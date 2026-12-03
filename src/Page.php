@@ -1020,15 +1020,26 @@ abstract class Page implements HasMiddleware
                     $component->applyReactiveContext(ReactiveContext::recordOnly($component->getRecord(), $component->getOperation()));
                 }
 
-                $walk([...match (true) {
-                    $component instanceof Table => [...$component->actionSearchChildren(), ...$component->columnActions()],
-                    $component instanceof Form => $component->callSearchChildren(),
-                    default => $component->actionSearchChildren(),
-                }, ...($component instanceof Repeater || $component instanceof Builder ? $component->callableItemActions() : [])], $component instanceof Table ? $component : $table);
+                $walk([...self::callWalkChildren($component), ...($component instanceof Repeater || $component instanceof Builder ? $component->callableItemActions() : [])], $component instanceof Table ? $component : $table);
             }
         };
 
         $walk($components);
+    }
+
+    /**
+     * What the call walk descends into from a component: a column's cell action is the table's, as
+     * v5 caches it among the table's actions. Shared by the authorization wiring and callableActions().
+     *
+     * @return array<Component>
+     */
+    private static function callWalkChildren(Component $component): array
+    {
+        return match (true) {
+            $component instanceof Table => [...$component->actionSearchChildren(), ...$component->columnActions()],
+            $component instanceof Form => $component->callSearchChildren(),
+            default => $component->actionSearchChildren(),
+        };
     }
 
     /**
@@ -1053,12 +1064,7 @@ abstract class Page implements HasMiddleware
                 $component->applyReactiveContext(ReactiveContext::recordOnly($component->getRecord(), $component->getOperation()));
             }
 
-            // A column's cell action is the table's, as v5 caches it among the table's actions.
-            $children = match (true) {
-                $component instanceof Table => [...$component->actionSearchChildren(), ...$component->columnActions()],
-                $component instanceof Form => $component->callSearchChildren(),
-                default => $component->actionSearchChildren(),
-            };
+            $children = self::callWalkChildren($component);
 
             // A page form's repeater or builder, not one a modal draws: its item actions (ADR-0172).
             if (($component instanceof Repeater || $component instanceof Builder) && self::callForm($ancestors) !== null && ! array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Action)) {
@@ -1668,6 +1674,7 @@ abstract class Page implements HasMiddleware
                 $component->applyReactiveContext(ReactiveContext::recordOnly($component->getRecord(), $component->getOperation()));
             }
 
+            // Not callWalkChildren(): a column's cell action stays outside this walk, so CanReevaluateModal refuses a table inside its modal.
             $children = $component instanceof Form ? $component->callSearchChildren() : $component->actionSearchChildren();
 
             foreach ($this->reactiveModalActions($children, [...$ancestors, $component], $inForm || $component instanceof Form) as $path) {
