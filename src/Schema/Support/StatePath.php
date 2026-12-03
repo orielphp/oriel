@@ -43,4 +43,10 @@ final readonly class StatePath
 
         return ltrim($path, './') === '' ? $prefix : $prefix.'.'.$path;
     }
+
+    /** The name of the field that owns a path: its first segment, the whole path when it has no dot. */
+    public static function owner(string $path): string
+    {
+        return explode('.', $path, 2)[0];
+    }
 }

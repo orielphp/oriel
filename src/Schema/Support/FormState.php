@@ -124,7 +124,7 @@ final class FormState
         foreach ($values as $path => $value) {
             $path = (string) $path;
 
-            if (array_key_exists($path, $this->state) || array_key_exists(explode('.', $path)[0], $this->state)) {
+            if (array_key_exists($path, $this->state) || array_key_exists(StatePath::owner($path), $this->state)) {
                 continue;
             }
 
