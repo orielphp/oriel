@@ -22,7 +22,8 @@ final class DownloadExport
     {
         $model = OwnedDownload::authorize($request, Export::class, $export);
 
-        $format = ExportFormat::tryFrom((string) $request->query('format'));
+        $format = $request->query('format');
+        $format = is_string($format) ? ExportFormat::tryFrom($format) : null;
 
         abort_unless($format !== null && in_array($format, $model->getExporter([], [])->getFormats(), true), 404);
 

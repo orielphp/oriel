@@ -399,6 +399,16 @@ it('downloads for its own reader only, through the signed link, in either format
     $this->get($csv)->assertUnauthorized();
 });
 
+it('answers an unknown format with a 404 when the format arrives as an array, not a server error', function (): void {
+    $this->actingAs($this->reader)->post('/xpt/export/export?sort=name', ['columnMap' => xptColumnMap()]);
+    $export = Export::query()->sole();
+
+    $this->actingAs($this->reader)->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'web', 'export' => $export->id, 'format' => ['csv']], absolute: false))->assertNotFound();
+
+    // The positive control: the same export with the format as a string downloads.
+    $this->actingAs($this->reader)->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'web', 'export' => $export->id, 'format' => 'csv'], absolute: false))->assertOk();
+});
+
 it('notifies a queued export\'s reader through the database, its download links stored as actions and as data', function (): void {
     $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()]);
     $export = Export::query()->sole();
