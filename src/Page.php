@@ -742,7 +742,7 @@ abstract class Page implements HasMiddleware
         $form = $payload[self::REACTIVE_FORM_KEY] ?? null;
         $call = $payload[self::REACTIVE_CALL_KEY] ?? null;
         $called = is_array($call) && is_string($call['action'] ?? null) ? $call['action'] : null;
-        $item = is_array($call) ? filter_var($call['item'] ?? null, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE) : null;
+        $item = is_array($call) ? filter_var($call['item'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0], 'flags' => FILTER_NULL_ON_FAILURE]) : null;
         $field = is_array($call) && is_string($call['field'] ?? null) ? $call['field'] : null;
 
         // A modal's state belongs to that modal alone: handed to a page form, it would answer

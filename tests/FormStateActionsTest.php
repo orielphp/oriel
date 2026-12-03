@@ -293,6 +293,33 @@ it('runs the closure of the field a call names when two fields carry an action o
         ->and($pass(['action' => 'clear', 'field' => 'third']))->not->toHaveKey('reactiveWrites');
 });
 
+it('reads a negative item as no item, as the call route reads it, so a forged one does not unname the field', function (): void {
+    Page::route('fsa-twins', FsaTwinPage::class);
+
+    $pass = fn (array $call): array => $this->post('/fsa-twins/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'twins', 'state' => ['first' => 'a', 'second' => 'b'], 'updated' => null, Page::REACTIVE_CALL_KEY => $call]], [
+        ...FSA_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
+    ])->assertOk()->json('props.'.Page::FORM_SCOPE_PROP.'.props');
+
+    // A field that carries no such action runs nothing, beside a forged item as without one.
+    expect($pass(['action' => 'clear', 'field' => 'third']))->not->toHaveKey('reactiveWrites')
+        ->and($pass(['action' => 'clear', 'field' => 'third', 'item' => -1]))->not->toHaveKey('reactiveWrites')
+        // The positive control: a named field still runs its own action beside a negative item.
+        ->and($pass(['action' => 'clear', 'field' => 'second', 'item' => -1])['reactiveWrites'])->toBe(['second']);
+});
+
+it('answers a re-evaluation naming a form with an empty name with no form, and the form it names with its own', function (): void {
+    $pass = fn (string $form): mixed => $this->post('/fsa/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => $form, 'state' => ['items' => []], 'updated' => null]], [
+        ...FSA_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => Page::FORM_SCOPE_PROP,
+    ])->assertOk()->json('props.'.Page::FORM_SCOPE_PROP);
+
+    expect($pass(''))->toBeNull()
+        ->and($pass('order'))->not->toBeNull();
+});
+
 class FsaGroupedTwinPage extends Page
 {
     protected function content(): array

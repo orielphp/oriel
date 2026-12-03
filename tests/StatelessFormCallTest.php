@@ -67,6 +67,8 @@ it('runs a page form action called without its state against an empty state', fu
     'payload without state' => [[Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'sfc']]],
     'state not an array' => [[Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'sfc', 'state' => 'x']]],
     'another form\'s state' => [[Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'other', 'state' => ['name' => 'Eve']]]],
+    // An empty name is a name no form answers to, not "no name": it reaches no state, as another form's does.
+    'a form named empty' => [[Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => '', 'state' => ['name' => 'Eve']]]],
 ]);
 
 it('answers 404 to an item action called without its state, as for an item its state does not hold', function (string $key, string $query, array $body): void {
@@ -75,5 +77,6 @@ it('answers 404 to an item action called without its state, as for an item its s
     expect(SfcLog::$ran)->toBe([]);
 })->with([
     'item action, no payload' => ['ping', '?item=1', []],
+    'item action, form named empty' => ['ping', '?item=1', [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => '', 'state' => ['members' => [['email' => 'a@b.c']]], Page::REACTIVE_CALL_KEY => ['field' => 'members', 'item' => 0]]]],
     'item action, payload without state' => ['ping', '?item=1', [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'sfc', Page::REACTIVE_CALL_KEY => ['field' => 'members', 'item' => 0]]]],
 ]);
