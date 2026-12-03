@@ -2459,6 +2459,18 @@ class Action extends Component
         // v5 fills the schema, which keeps only its fields' state: no other value rides the node.
         if ($this->prefillIsData && is_array($prefill) && $this->hasForm) {
             $prefill = $this->valuesByFieldName($prefill);
+
+            // With the record at hand an upload is filled as a row's is, so its token names it.
+            if ($this->record instanceof Model) {
+                foreach ($this->modalFields() as $field) {
+                    $name = $field->propValue('name');
+
+                    if ($field instanceof FileUpload && is_string($name) && array_key_exists($name, $prefill)) {
+                        $this->fillModalField($field, $prefill[$name]);
+                        unset($prefill[$name]);
+                    }
+                }
+            }
         }
 
         return match (true) {
@@ -2522,14 +2534,19 @@ class Action extends Component
             $name = $field->propValue('name');
 
             if (is_string($name) && Arr::has($data, $name)) {
-                // The row the modal fills from, so an upload's retained token names it (ADR-0042 amendment, round 27).
-                if ($field instanceof FileUpload) {
-                    $field->retainedFor($this->record instanceof Model ? $this->record : null);
-                }
-
-                $field->fillDefault(self::enumsAsValues(Arr::get($data, $name)));
+                $this->fillModalField($field, Arr::get($data, $name));
             }
         }
+    }
+
+    /** The record the modal fills from, so an upload's retained token names it (ADR-0042 amendments, rounds 27 and 28). */
+    private function fillModalField(Field $field, mixed $value): void
+    {
+        if ($field instanceof FileUpload) {
+            $field->retainedFor($this->record instanceof Model ? $this->record : null);
+        }
+
+        $field->fillDefault(self::enumsAsValues($value));
     }
 
     #[\Override]

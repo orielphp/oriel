@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Actions;
 use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Table;
@@ -36,6 +37,10 @@ class AmuPage extends Page
         $field = static fn (): array => [FileUpload::make('file')->disk('public')->uploadUrl('/amu/upload')];
 
         return [
+            Actions::make([
+                Action::make('Header replace')->key('header-replace')->action('/amu/header')->record(AmuDoc::query()->find(2))->fillForm(['file' => 'docs/b.pdf'])->schema($field()),
+                Action::make('Header create')->key('header-create')->action('/amu/header-create')->fillForm(['file' => 'docs/c.pdf'])->schema($field()),
+            ]),
             Table::make('docs')->query(AmuDoc::query())->columns([TextColumn::make('name')])->recordActions([
                 Action::make('Replace')->key('replace')->action('/amu/{key}/file')->fillForm(static fn (AmuDoc $record): array => ['file' => $record->getAttribute('file')])->schema($field()),
                 EditAction::make()->key('edit')->action('/amu/{key}/edit')->schema($field()),
@@ -86,4 +91,40 @@ it('answers Upload::isRetained() for a retained token only, not a pending one, a
         ->and(Upload::isRetained($pending, 'file'))->toBeFalse()
         ->and(Upload::isRetained($retained, 'other'))->toBeFalse()
         ->and(Upload::isRetained('forged', 'file'))->toBeFalse();
+});
+
+/** The header action's node, as the page sends it. */
+function amuHeaderNode(string $key): array
+{
+    $schema = test()->get('/amu', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope.schema');
+    $found = null;
+    $walk = function (array $node) use (&$walk, &$found, $key): void {
+        if (($node['key'] ?? null) === $key) {
+            $found = $node;
+        }
+
+        foreach ($node['children'] ?? [] as $child) {
+            $walk($child);
+        }
+    };
+    $walk($schema);
+
+    return $found ?? throw new RuntimeException('No action '.$key);
+}
+
+it('names the record in the retained token of an upload in a header action\'s modal filled by fillForm(), so another record cannot claim it', function (): void {
+    $node = amuHeaderNode('header-replace');
+    $token = $node['children'][0]['props']['default'];
+
+    expect($node['props']['modal'] ?? [])->not->toHaveKey('prefill')
+        ->and($token)->toBeString()
+        ->and(Upload::claim($token, 'file', 'public', 'docs', AmuDoc::query()->findOrFail(2)))->toBe('docs/b.pdf')
+        ->and(fn (): string => Upload::claim($token, 'file', 'public', 'docs', AmuDoc::query()->findOrFail(1)))->toThrow(InvalidArgumentException::class, 'another record')
+        ->and(fn (): string => Upload::claim($token, 'file', 'public', 'docs'))->toThrow(InvalidArgumentException::class, 'names a record');
+});
+
+it('leaves the fill of an action with no record as it was, the stored path riding the node unbound', function (): void {
+    $node = amuHeaderNode('header-create');
+
+    expect($node['props']['modal']['prefill'])->toBe(['file' => 'docs/c.pdf']);
 });
