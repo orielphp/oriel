@@ -106,7 +106,7 @@ trait InteractsWithToolbarButtons
     {
         $declared = $this->evaluate($this->toolbarButtons);
 
-        $groups = $this->evaluate($this->disableAllToolbarButtons) === true
+        $groups = $this->evaluate($this->disableAllToolbarButtons)
             ? []
             : $this->normalizeGroups(is_array($declared) ? $declared : $this->defaultToolbarButtons());
 

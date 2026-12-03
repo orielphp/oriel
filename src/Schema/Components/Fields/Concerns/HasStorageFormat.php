@@ -60,7 +60,7 @@ trait HasStorageFormat
     /** seconds() omits the prop at its true default, so absent means shown. */
     protected function secondsAreShown(): bool
     {
-        return $this->evaluate($this->propValue('seconds')) !== false;
+        return (bool) ($this->evaluate($this->propValue('seconds')) ?? true);
     }
 
     /**

@@ -99,7 +99,7 @@ final class Currency extends Field
             $rules[] = 'decimal:0,'.$places;
         }
 
-        if ($this->evaluate($this->propValue('allowNegative')) !== true) {
+        if (! $this->evaluate($this->propValue('allowNegative'))) {
             $rules[] = 'min:0';
         }
 

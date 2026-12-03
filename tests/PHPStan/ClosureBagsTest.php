@@ -266,9 +266,10 @@ it('knows every place the source reads a closure answer strictly against a bool'
         }
     }
 
-    // A new strict read of a bool answer means its setter belongs in ClosureBags::UNCAST_BOOL (or the
-    // answer reaches prop(), which the rule finds). Review it, then move this number.
-    expect($sites)->toBe(28);
+    // A new strict read of a bool answer is a setter that does not cast, so it belongs in
+    // ClosureBags::UNCAST_BOOL only where v5 does not cast either. Review it, then move this number.
+    // The two left: Table::selectable() (listed) and Form::authorizeSaveUsing(), a callback whose strict true is documented.
+    expect($sites)->toBe(2);
 });
 
 /** Every builder class under src the rule knows, by the class name its path spells. */

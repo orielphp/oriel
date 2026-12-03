@@ -1125,7 +1125,7 @@ final class Select extends Field implements CanSaveThroughRelationship
     #[\Override]
     protected function holdsManyRecords(): bool
     {
-        return $this->evaluate($this->propValue('multiple')) === true;
+        return (bool) $this->evaluate($this->propValue('multiple'));
     }
 
     /**

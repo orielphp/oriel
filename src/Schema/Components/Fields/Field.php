@@ -142,7 +142,7 @@ abstract class Field extends Component
      */
     public function isDisabled(): bool
     {
-        return $this->evaluate($this->propValue('disabled')) === true || $this->isDisabledByContainer();
+        return (bool) $this->evaluate($this->propValue('disabled')) || $this->isDisabledByContainer();
     }
 
     #[\Override]
@@ -172,7 +172,7 @@ abstract class Field extends Component
         }
 
         try {
-            return $this->evaluate($disabled) === true;
+            return (bool) $this->evaluate($disabled);
         } catch (TypeError) {
             return true;
         }

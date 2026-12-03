@@ -476,7 +476,7 @@ final class FileUpload extends Field
         $types = $this->evaluate($this->propValue('acceptedFileTypes'));
         $types = is_array($types) ? array_values(array_filter($types, is_string(...))) : [];
 
-        if ($types === [] && $this->evaluate($this->propValue('image')) === true) {
+        if ($types === [] && $this->evaluate($this->propValue('image'))) {
             $types = ['image/*'];
         }
 
@@ -995,7 +995,7 @@ final class FileUpload extends Field
      */
     private function isMultiple(): bool
     {
-        return $this->evaluate($this->propValue('multiple')) === true;
+        return (bool) $this->evaluate($this->propValue('multiple'));
     }
 
     private function resolvedVisibility(): string

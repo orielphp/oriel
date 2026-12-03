@@ -227,7 +227,7 @@ abstract class Component
         }
 
         try {
-            return $this->evaluate($declared) === true;
+            return (bool) $this->evaluate($declared);
         } catch (TypeError) {
             return true;
         }
@@ -1427,8 +1427,13 @@ abstract class Component
         $props = array_map(fn (mixed $value): mixed => $this->evaluate($value), $this->resolvableProps());
 
         // A prop declared with a default drops a closure's null as it drops the default itself. A
-        // plain prop() closure resolving to null still serializes null.
+        // plain prop() closure resolving to null still serializes null. A bool default makes the
+        // prop a bool option, whose closure may answer anything truthy, as v5 casts it.
         foreach ($this->propDefaults as $name => $default) {
+            if (is_bool($default) && isset($props[$name])) {
+                $props[$name] = (bool) $props[$name];
+            }
+
             if (array_key_exists($name, $props) && ($props[$name] === $default || $props[$name] === null)) {
                 unset($props[$name]);
             }

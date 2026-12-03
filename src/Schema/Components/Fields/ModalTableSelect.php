@@ -86,7 +86,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
 
     public function isMultiple(): bool
     {
-        return $this->evaluate($this->isMultiple) === true;
+        return (bool) $this->evaluate($this->isMultiple);
     }
 
     public function minItems(int|Closure|null $count): static

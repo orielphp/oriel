@@ -132,14 +132,14 @@ final class TextInput extends TextField
     #[\Override]
     public function castsStateToInteger(): bool
     {
-        return $this->evaluate($this->isInteger) === true;
+        return (bool) $this->evaluate($this->isInteger);
     }
 
     private function whenOn(bool|Closure $condition, string|int $value): string|int|Closure
     {
         return $condition === true
             ? $value
-            : fn (): string|int|null => $this->evaluate($condition) === true ? $value : null;
+            : fn (): string|int|null => $this->evaluate($condition) ? $value : null;
     }
 
     /**
@@ -154,7 +154,7 @@ final class TextInput extends TextField
 
         $this->inputType($condition === true
             ? $type
-            : fn (): string => $this->evaluate($condition) === true ? $type : 'text');
+            : fn (): string => $this->evaluate($condition) ? $type : 'text');
 
         return $rule === null ? $this : $this->rule($rule, $condition);
     }
@@ -222,7 +222,7 @@ final class TextInput extends TextField
         // Before the bounds, as v5's numeric() and integer() come before minValue() and maxValue(),
         // so a value that is no number is answered as such rather than as out of range.
         foreach (['numeric' => $this->isNumeric, 'integer' => $this->isInteger] as $rule => $condition) {
-            if ($this->evaluate($condition) === true) {
+            if ($this->evaluate($condition)) {
                 $rules[] = $rule;
             }
         }

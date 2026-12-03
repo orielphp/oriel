@@ -16,6 +16,6 @@ trait CanBeAutofocused
 
     public function isAutofocused(): bool
     {
-        return $this->evaluate($this->propValue('autofocus')) === true;
+        return (bool) $this->evaluate($this->propValue('autofocus'));
     }
 }

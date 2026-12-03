@@ -53,7 +53,7 @@ trait CanBeValidated
 
     public function isRequired(): bool
     {
-        return $this->evaluate($this->propValue('required')) === true;
+        return (bool) $this->evaluate($this->propValue('required'));
     }
 
     public function rule(mixed $rule, bool|Closure $condition = true): static
@@ -305,7 +305,7 @@ trait CanBeValidated
 
     public function shouldUniqueValidationIgnoreRecordByDefault(): bool
     {
-        return $this->evaluate($this->shouldUniqueValidationIgnoreRecordByDefault) === true;
+        return (bool) $this->evaluate($this->shouldUniqueValidationIgnoreRecordByDefault);
     }
 
     /**
@@ -423,7 +423,7 @@ trait CanBeValidated
 
         $dehydrated = $this->evaluate($this->dehydrated);
 
-        return $dehydrated === null ? ! $this->isDisabled() : $dehydrated === true;
+        return $dehydrated === null ? ! $this->isDisabled() : (bool) $dehydrated;
     }
 
     /** Whether a posted numeric string is validated as the number it spells, as in v5. */
@@ -488,7 +488,7 @@ trait CanBeValidated
         $rules = [];
 
         foreach ($declared as [$rule, $condition]) {
-            if ($this->evaluate($condition) !== true) {
+            if (! $this->evaluate($condition)) {
                 continue;
             }
 

@@ -89,8 +89,8 @@ trait HasFileAttachments
     {
         $explicit = $this->evaluate($this->fileAttachments);
 
-        if (is_bool($explicit)) {
-            return $explicit;
+        if ($explicit !== null) {
+            return (bool) $explicit;
         }
 
         return $this->propValue('fileAttachmentsUrl') !== null;

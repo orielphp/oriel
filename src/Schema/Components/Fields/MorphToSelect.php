@@ -242,10 +242,10 @@ final class MorphToSelect extends Component
             $byAlias[$type->resolvedAlias()] = $type;
         }
 
-        $searchesServer = $this->evaluate($this->searchable) === true
+        $searchesServer = (bool) $this->evaluate($this->searchable)
             && array_filter($byAlias, static fn (Type $type): bool => $type->readsModel()) !== [];
 
-        $typeSelect = $this->evaluate($this->typeSelectToggleButtons) === true
+        $typeSelect = (bool) $this->evaluate($this->typeSelectToggleButtons)
             ? ToggleButtons::make($typeColumn)
                 ->label(fn (): string => $this->ownLabel())
                 ->hiddenLabel()
@@ -253,7 +253,7 @@ final class MorphToSelect extends Component
                 // Inlined, as in v5. searchable() is not forwarded: a segmented control has no
                 // search.
                 ->inline()
-                ->required(fn (): bool => $this->evaluate($this->required) === true)
+                ->required(fn (): bool => (bool) $this->evaluate($this->required))
                 ->live()
                 ->afterStateUpdated(function (Set $set) use ($keyColumn): void {
                     $set($keyColumn, null);
@@ -264,8 +264,8 @@ final class MorphToSelect extends Component
                 // each hidden label stays its control's accessible name.
                 ->hiddenLabel()
                 ->options(array_map(static fn (Type $type): string => $type->resolvedLabel(), $byAlias))
-                ->required(fn (): bool => $this->evaluate($this->required) === true)
-                ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
+                ->required(fn (): bool => (bool) $this->evaluate($this->required))
+                ->searchable(fn (): bool => (bool) $this->evaluate($this->searchable))
                 ->live()
             // As in v5, a changed type leaves the old key pointing at the wrong class, so it is
             // cleared.
@@ -289,8 +289,8 @@ final class MorphToSelect extends Component
             ->hiddenLabel()
             ->options(fn (Get $get): array|Closure => $this->embeddedOptions($chosen($get), $searchesServer))
             ->getOptionLabelUsing(fn (Get $get, mixed $value): ?string => $this->labelOf($chosen($get), $value))
-            ->required(fn (Get $get): bool => $this->evaluate($this->required) === true && $chosen($get) !== null)
-            ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
+            ->required(fn (Get $get): bool => (bool) $this->evaluate($this->required) && $chosen($get) !== null)
+            ->searchable(fn (): bool => (bool) $this->evaluate($this->searchable))
             // Disabled rather than hidden, and still written: clearing the type must
             // clear the key, and with no options only null passes.
             ->disabled(fn (Get $get): bool => $chosen($get) === null)

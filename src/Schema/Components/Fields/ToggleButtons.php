@@ -209,6 +209,6 @@ final class ToggleButtons extends Field
     #[\Override]
     protected function validatesOptionsPerItem(): bool
     {
-        return $this->evaluate($this->propValue('multiple')) === true;
+        return (bool) $this->evaluate($this->propValue('multiple'));
     }
 }

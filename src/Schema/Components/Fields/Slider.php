@@ -307,6 +307,11 @@ final class Slider extends Field
         $props = parent::resolveProps();
         $handles = $this->handleCount();
 
+        // Null is unset here, so its default is no bool and the shared cast does not see it.
+        if (isset($props['rtl'])) {
+            $props['rtl'] = (bool) $props['rtl'];
+        }
+
         $step = $this->resolve('step');
 
         if ((is_int($step) || is_float($step)) && $step <= 0) {

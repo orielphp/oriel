@@ -66,7 +66,7 @@ trait HasDateTuners
     /** Inert on a native input, whose panel the browser owns. */
     public function closeOnDateSelection(bool|Closure $condition = true): static
     {
-        return $this->propUnless('closeOnDateSelection', $condition, false);
+        return $this->propUnlessResolved('closeOnDateSelection', $condition, false);
     }
 
     public function defaultFocusedDate(string|DateTimeInterface|Closure $date): static
