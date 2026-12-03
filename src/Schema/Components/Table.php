@@ -2664,26 +2664,19 @@ final class Table extends Component implements DefersLoading
      */
     public function drawnActionFor(string|array $url, string $method, mixed $record = null, array $alsoDrawn = []): ?Action
     {
-        $found = null;
-        $walk = static function (array $actions, bool $forRow) use (&$walk, &$found, $url, $method, $record): void {
-            foreach ($actions as $action) {
-                if ($found !== null || ! ($action instanceof Action || $action instanceof ActionGroup) || ! $action->isVisible() || ($forRow && ! $action->isVisibleForRecord($record))) {
-                    continue;
-                }
+        $sets = [[$this->recordActions, true], [$alsoDrawn, $record !== null], [[...$this->headerActions, ...$this->toolbarActions], false]];
 
-                if ($action instanceof ActionGroup) {
-                    $walk($action->componentChildren(), $forRow);
-                } elseif (in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method) && ! ($forRow ? $action->isDisabledForRecord($record) : $action->isDisabled())) {
-                    $found = $action;
+        foreach ($sets as [$actions, $forRow]) {
+            $draws = static fn (Action|ActionGroup $node): bool => $node->isVisible() && (! $forRow || $node->isVisibleForRecord($record));
+
+            foreach (self::walkActions($actions, $draws) as $action => $groupsDraw) {
+                if ($groupsDraw && $draws($action) && in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method) && ! ($forRow ? $action->isDisabledForRecord($record) : $action->isDisabled())) {
+                    return $action;
                 }
             }
-        };
+        }
 
-        $walk($this->recordActions, true);
-        $walk($alsoDrawn, $record !== null);
-        $walk([...$this->headerActions, ...$this->toolbarActions], false);
-
-        return $found;
+        return null;
     }
 
     /**
