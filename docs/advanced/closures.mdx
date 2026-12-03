@@ -133,6 +133,47 @@ Most closures read a value once, at that moment. Closures that receive a table r
 
 A closure is not reactive. It does not run again until the next request that serializes the page. A value that must change as the reader types belongs in a field with `live()`; see [reactivity](/advanced/reactivity).
 
+## Checking closures with PHPStan
+
+A misspelled parameter name does not fail where you wrote it. `fn ($gett)` throws "Unable to resolve closure parameter" when the page is served, and a nullable one, `fn (?string $operaton)`, is quietly handed `null`. Oriel ships a PHPStan rule that reports these while you analyse your code. Your closures stay as they are, and the evaluator does not change.
+
+The rule looks at a closure or arrow function written in place as an argument to a builder setter that takes a value or a closure (`bool|Closure`, `string|Closure|null`), and reports three things.
+
+| Identifier | Reports |
+| --- | --- |
+| `oriel.closureParameter` | A parameter name nothing injects there, unless Oriel would still resolve it: it has a default value, or it is typed with one class, which Oriel resolves by type or from the container. A nullable or untyped parameter with an unknown name is reported too, since it would receive `null` or throw. |
+| `oriel.closureParameterType` | A parameter with a known name whose declared type cannot hold the injected value, such as `string $record` or `Get $set`. A narrower model (`Project $record`), a union and `mixed` all pass. |
+| `oriel.closureReturn` | A declared return type, or the type PHPStan infers for an arrow function, that no value of the setter's own type matches, such as a `string` for `visible()`. A closure that returns `null` or nothing is left alone, since it leaves the option unset. |
+
+```text
+The closure passed to Component::visible() takes $gett, a name the evaluator does not inject there (allowed: $get, $set, $operation, ...). It throws at request time.
+```
+
+Each message names the setter and lists the names allowed for that kind of builder.
+
+### Turning it on
+
+With [phpstan/extension-installer](https://github.com/phpstan/extension-installer) the rule is on as soon as Oriel is installed, because the package declares its `extension.neon`. Without the installer, include it in your `phpstan.neon`:
+
+```text
+includes:
+    - vendor/oriel/oriel/extension.neon
+```
+
+PHPStan is a development dependency, so an application without it never loads the rule.
+
+### Silencing a line
+
+Use the identifier, as with any PHPStan error:
+
+```text
+// @phpstan-ignore oriel.closureParameter
+```
+
+### What it cannot see
+
+The rule reads the receiver's type, so a closure held in a variable, a first class callable and a call on a value of unknown type are skipped. A builder's names are the union of what its setters can receive, so `$record` passes on a column's `sortable()` even though that closure has no record. A setter that takes only a closure (`afterStateUpdated()`, `formatStateUsing()`) is not checked, because some of those are called with positional arguments, not by name. `Action::action()` and the filter trigger setters that hand their default positionally are left out for the same reason.
+
 ## Reference
 
 Names are matched against parameter names, so `$record` and `$state` must be spelled exactly. A parameter typed with a class also matches by type, as described in [how a closure resolves](#how-a-closure-resolves).
