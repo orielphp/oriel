@@ -201,3 +201,12 @@ The ADR-0011 D3 security boundary is unchanged by that. The reserved set is stil
 ## Amended by ADR-0162 (2026-11-26)
 
 The amendment above called a v5 manager over a through relationship read only in practice. It is not: v5's `CreateAction` saves a through record with a plain save (`actions/src/CreateAction.php:87-93`), and edit and delete are authorized with no through branch. What holds is that neither attach nor associate applies, and ADR-0162 keeps both refused on a through manager.
+
+## Amendment (2026-12-03, round 29, decision D17): the pickers ask what the write they feed asks
+
+The attach and associate pickers (`GET attachable`, `GET associatable`, one `pickable()` handler) answered anyone who could view the parent, so a reader who may not attach listed every unattached related record's title. In v5 the options are reachable only through the mounted attach action: `AttachAction` and `AssociateAction` set them as the record select's `getSearchResultsUsing()` closure (`actions/src/AttachAction.php:316`, `AssociateAction.php:294`), inside the action's modal schema, and `mountAction()` returns early for an action that is disabled, which counts hidden or unauthorized (`CanBeDisabled`, `InteractsWithActions`).
+
+The picker route now refuses with 403 unless the write it feeds would be accepted: the parent is the writable one (`writableParent()`, so a read only manager, a resource with no edit page and the owner's `update` refuse), the related model's policy allows `attach` (a pivot manager) or `associate` (a foreign key manager) through `authorizeMutation()`, and the table does not draw the attach or associate action hidden, disabled or refused by its own `authorize()` (the same `refusesUnauthorizedWrite()` check the write routes ask). The related model's `viewAny` is no longer asked of a picker, because the write it feeds never asked it either.
+
+BREAKING for a reader or an author who relied on the open read: a picker answers 403 where it answered the list. Nothing changes for a reader who may attach or associate and sees the action drawn.
+

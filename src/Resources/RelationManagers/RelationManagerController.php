@@ -454,13 +454,19 @@ final class RelationManagerController
 
     /**
      * The picker's options route, in the pairs encoding so the client is the shipped async Select.
-     * A read-only GET under the app's own route-group middleware.
+     * A read-only GET under the app's own route-group middleware that asks what the write it feeds
+     * asks (decision D17): the writable parent, the policy's attach or associate, and the action
+     * drawn, as v5 reaches the options only through the mounted action.
      */
     public function pickable(Request $request): JsonResponse
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $this->readableParent($manager, $resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
+        $ability = $manager::getRelationship($parent) instanceof BelongsToMany ? 'attach' : 'associate';
+
+        $manager::authorizeMutation($parent, $ability);
+        $this->refuseUnauthorized($manager, $resource, $parent, $ability, $request, 'post');
 
         $search = $request->query('search');
 
@@ -875,14 +881,14 @@ final class RelationManagerController
 
     /**
      * A forged header or bulk write whose action authorize() refuses answers 403, as a row's does
-     * through refuseUndrawn() (decision D10).
+     * through refuseUndrawn() (decision D10). A picker's GET names the write it feeds by `$method`.
      *
      * @param  class-string<RelationManager>  $manager
      * @param  class-string<resource>  $resource
      */
-    private function refuseUnauthorized(string $manager, string $resource, Model $parent, string $route, Request $request): void
+    private function refuseUnauthorized(string $manager, string $resource, Model $parent, string $route, Request $request, ?string $method = null): void
     {
-        abort_if($manager::getTable($parent)->refusesUnauthorizedWrite($manager::getUrl($resource, $route, $parent), $request->method()), 403);
+        abort_if($manager::getTable($parent)->refusesUnauthorizedWrite($manager::getUrl($resource, $route, $parent), $method ?? $request->method()), 403);
     }
 
     /**

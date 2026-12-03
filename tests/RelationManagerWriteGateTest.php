@@ -277,9 +277,10 @@ it('answers every write route as before on a resource with an edit page, the pos
     $this->json($method, $url, $payload)->assertRedirect('/wg-edit/1/edit');
 })->with(wgWrites('wg-edit'));
 
-it('still answers the reads of a manager on a view only resource', function (): void {
+it('still answers the reads of a manager on a view only resource, but not its picker, which feeds a refused write', function (): void {
     $this->getJson('/wg-view/1/tasks/10')->assertOk();
-    $this->getJson('/wg-view/1/tasks/associatable')->assertOk();
+    $this->getJson('/wg-view/1/tasks/associatable')->assertForbidden();
+    $this->getJson('/wg-edit/1/tasks/associatable')->assertOk();
 });
 
 it('writes through a manager a related records page names, and redirects back to that page', function (): void {

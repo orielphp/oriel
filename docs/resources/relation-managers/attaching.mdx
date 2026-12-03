@@ -344,7 +344,7 @@ Every attach and associate route asks the related model's policy, and a model wi
 | dissociate | `dissociate` | the user and the child |
 | bulk dissociate | `dissociateAny` | the user |
 
-The picker's options route asks `viewAny`. [Authorizing the routes](/resources/relation-managers#authorizing-the-routes) covers the parent's own `update` check and the hooks that change any of this. A manager marked read-only hides all of these actions and answers 403 on their routes.
+The picker's options route asks what the write it feeds asks: the parent's `update`, the related policy's `attach` or `associate`, and that the action is drawn for the reader, and it answers 403 otherwise. [Authorizing the routes](/resources/relation-managers#authorizing-the-routes) covers the parent's own `update` check and the hooks that change any of this. A manager marked read-only hides all of these actions and answers 403 on their routes.
 
 ## Reference
 

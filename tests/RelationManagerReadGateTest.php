@@ -158,7 +158,6 @@ function rgReads(): array
 {
     return [
         'the prefill read' => [fn ($t) => $t->getJson('/rg-projects/1/tasks/10')],
-        'the associate picker' => [fn ($t) => $t->getJson('/rg-projects/1/tasks/associatable')],
         'the options route' => [fn ($t) => $t->getJson('/rg-projects/1/tasks/options/kind')],
     ];
 }

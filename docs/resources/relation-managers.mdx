@@ -211,10 +211,10 @@ Reads ask the related model's policy too, and a refusal answers 404, the same as
 
 | Route | Policy method | Arguments |
 | --- | --- | --- |
-| the options route, the attach and associate pickers, an export submit, an import example | `viewAny` | the user |
+| the options route, an export submit, an import example | `viewAny` | the user |
 | the prefill read of one child | `viewAny`, then `view` | the user, then the user and the child |
 
-A write never asks the related model's `viewAny`, because it asks its own ability. `canViewAny($parent)` and `canView($parent, $record)` give you the same two answers, so you can hide a region or a row action with them.
+The attach and associate pickers are not reads. They ask what the write they feed asks, and answer 403 unless the parent is writable, the policy's `attach` (pivot managers) or `associate` (foreign key managers) allows it and the table draws that action, so a reader who may not attach lists no titles. A write never asks the related model's `viewAny`, because it asks its own ability. `canViewAny($parent)` and `canView($parent, $record)` give you the same two answers, so you can hide a region or a row action with them.
 
 Override `authorizeMutation(Model $parent, string $ability, ?Model $record = null)` on a manager to answer differently, or give it an empty body to opt the manager out. `authorizeView()` is the matching hook for reads.
 

@@ -291,8 +291,13 @@ it('answers a missing parent 404 before the switch refuses', function (): void {
     $this->post('/ro-projects/99/tasks', ['title' => 'New'])->assertNotFound();
 });
 
-it('still answers every read with the switch on', function (): void {
+it('still answers every read but the pickers with the switch on, and the pickers 403 until it is off', function (): void {
     $this->getJson('/ro-projects/1/tasks/10')->assertOk();
+    $this->getJson('/ro-projects/1/tasks/associatable')->assertForbidden();
+    $this->getJson('/ro-projects/1/tags/attachable')->assertForbidden();
+
+    RoTasksManager::$locked = false;
+
     $this->getJson('/ro-projects/1/tasks/associatable')->assertOk();
     $this->getJson('/ro-projects/1/tags/attachable')->assertOk();
 });

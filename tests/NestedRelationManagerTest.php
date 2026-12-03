@@ -583,7 +583,6 @@ function nmReads(): array
     return [
         'show' => ['GET', '/1000', []],
         'options' => ['GET', '/options/sibling', []],
-        'associatable' => ['GET', '/associatable', []],
     ];
 }
 
@@ -610,6 +609,20 @@ it('refuses every read 403 when the parent allows neither view nor update, and a
 
     nmCall($method, '/nm-projects/1/nm-tasks/10/nm-comments'.$path, $payload)->assertOk();
 })->with(nmReads());
+
+it('refuses the associate picker 403 unless the parent allows update, as the associate it feeds is (D17)', function (): void {
+    Gate::policy(NmProject::class, NmProjectPolicy::class);
+    $url = '/nm-projects/1/nm-tasks/10/nm-comments/associatable';
+
+    NmPolicy::$denied[NmProjectPolicy::class] = ['view', 'update'];
+    nmCall('GET', $url)->assertForbidden();
+
+    NmPolicy::$denied[NmProjectPolicy::class] = ['update'];
+    nmCall('GET', $url)->assertForbidden();
+
+    NmPolicy::$denied[NmProjectPolicy::class] = ['view'];
+    nmCall('GET', $url)->assertOk();
+});
 
 it('refuses every write 403 when the parent allows view alone or nothing, and when the owner refuses update, writing nothing', function (string $method, string $path, array $payload): void {
     Gate::policy(NmProject::class, NmProjectPolicy::class);
