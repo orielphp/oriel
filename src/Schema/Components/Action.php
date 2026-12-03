@@ -46,6 +46,7 @@ use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
+use Oriel\Oriel\Schema\Support\StatePath;
 use Oriel\Oriel\Support\Exceptions\Cancel;
 use Oriel\Oriel\Support\Exceptions\Halt;
 use Oriel\Oriel\Support\RequestMemo;
@@ -1647,7 +1648,7 @@ class Action extends Component
             $name = $component instanceof Field ? $component->propValue('name') : null;
 
             if (is_string($name) && $name !== '') {
-                $keys[] = explode('.', $name, 2)[0];
+                $keys[] = StatePath::owner($name);
             }
 
             return null;
