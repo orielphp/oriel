@@ -46,6 +46,8 @@ trait HasColumnManager
 
     private ?string $columnPersistenceUrl = null;
 
+    private ?string $columnPreferenceOwner = null;
+
     public function deferColumnManager(bool|Closure $condition = true): static
     {
         $this->deferColumnManager = $condition;
@@ -112,6 +114,17 @@ trait HasColumnManager
     public function persistsColumns(): bool
     {
         return $this->saveColumnsUsing !== null;
+    }
+
+    /**
+     * @internal The class that declares this table, the first to name it: a relation manager's
+     * getTable() before the page that draws it, as v5 keys a column choice on the component class.
+     */
+    public function columnPreferenceOwner(string $class): static
+    {
+        $this->columnPreferenceOwner ??= $class;
+
+        return $this;
     }
 
     /** @internal The page names its columns endpoint for this table as it serves it. */
@@ -211,14 +224,16 @@ trait HasColumnManager
     }
 
     /**
-     * Only on a table with a manager. Every key is omitted at its default except `deferred`, which
-     * travels at its opt-out.
+     * Only on a table with a manager. Every key is omitted at its default except `key` and
+     * `deferred`, which travels at its opt-out. `key` names the reader's stored choice: a short hash
+     * of the declaring class and the table's id, shared by every record the table is drawn for (v5
+     * keys it on the component class alone, `HasColumnManager::getTableColumnsSessionKey()`).
      *
      * @return array<string, mixed>
      */
     private function columnManagerProps(): array
     {
-        $props = [];
+        $props = ['key' => substr(md5($this->columnPreferenceOwner.'|'.$this->id), 0, 12)];
 
         if (! (bool) $this->evaluate($this->deferColumnManager)) {
             $props['deferred'] = false;

@@ -262,7 +262,7 @@ A table with no toggleable column and no `reorderableColumns()` has no layout to
 
 Unless you call `persistColumnsUsing()`, the reader's order and visibility are stored in their browser's `localStorage`, per table. They are not in the URL, the session or on the server, so a shared link never carries them, and they never change what your table definition declares for other readers. The sort, search, filters and page stay in the query string as before. To give readers a shareable arrangement, use [saved views](/advanced/saved-views).
 
-The storage key is built from the page path, the table's id and the column keys, so a table that gains or loses a column starts again from your defaults. Reset to default clears the stored preference.
+The storage key is a short hash that Oriel sends with the table, built from the class that declares it (the page, or the relation manager) and the table's id. It names no record and no address, so a relation manager's table keeps one preference across every parent record, as v5 does. Two tables on one page, or one id on two pages, keep separate preferences. A table that gains or loses a column keeps its choice, and a new column appears as you declared it. Reset to default clears the stored preference.
 
 ## Understanding what the screen takes away
 

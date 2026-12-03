@@ -1426,6 +1426,10 @@ abstract class Page implements HasMiddleware
      */
     private function prepareTableEndpoints(array $components, ?string $region): void
     {
+        foreach (self::scopeTables($components) as $table) {
+            $table->columnPreferenceOwner(static::class);
+        }
+
         $this->prepareTableEndpoint($components, $region, self::COLUMNS_SEGMENT, 'POST', 'persistColumns', 'persisting their columns', 'columns',
             static fn (Table $table): bool => $table->persistsColumns(),
             static fn (Table $table, string $url): Table => $table->columnPersistenceUrl($url));

@@ -16,6 +16,9 @@
             {
                 "type": "table",
                 "props": {
+                    "columnManager": {
+                        "key": "7dea476f6bf2"
+                    },
                     "id": "members",
                     "columns": [
                         {

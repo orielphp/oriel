@@ -1,6 +1,7 @@
 {
     "props": {
         "columnManager": {
+            "key": "197c120d09c8",
             "persist": {
                 "state": {
                     "hidden": [

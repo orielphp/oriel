@@ -1,5 +1,8 @@
 {
     "props": {
+        "columnManager": {
+            "key": "bbace574f599"
+        },
         "columns": [
             {
                 "key": "name",

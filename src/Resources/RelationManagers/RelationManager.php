@@ -644,7 +644,7 @@ abstract class RelationManager
                 $table->recordTitleAttribute(static::$recordTitleAttribute);
             }
 
-            $table = $manager->table($table)->defaultRecordAction();
+            $table = $manager->table($table)->defaultRecordAction()->columnPreferenceOwner(static::class);
         } finally {
             self::$drawingReadOnly = false;
         }
