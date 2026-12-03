@@ -220,3 +220,30 @@ it('heads a manager\'s view modal as v5\'s ViewAction does, with the row\'s titl
     expect(dwTableProps($this, DwViewedTasksRelationManager::class)['recordActions'][0]['props']['modal']['heading'])->toBe('View task')
         ->and(dwTableProps($this, DwTitledViewedTasksRelationManager::class)['rows'][0]['_actionProps']['view']['modal']['heading'])->toBe('View Open');
 });
+
+class DwHiddenProjectResource extends DwProjectResource
+{
+    protected static ?string $slug = 'dw-hidden';
+}
+
+class DwHiddenHeaderTasksRelationManager extends DwTasksRelationManager
+{
+    public function table(Table $table): Table
+    {
+        $owner = $this->getOwnerRecord();
+
+        return $table->columns([TextColumn::make('title')])
+            ->headerActions([static::createAction(DwHiddenProjectResource::class, $owner)->hidden(fn (): bool => DwTask::count() < 100)])
+            ->toolbarActions([static::deleteBulkAction(DwHiddenProjectResource::class, $owner)->hidden(fn (): bool => DwTask::count() < 100)]);
+    }
+}
+
+it('refuses a header create and a bulk delete the table draws hidden, as v5 refuses a hidden action', function (): void {
+    Route::get('/dw-hidden/{record}/edit', fn (): string => '')->name('dw-hidden.edit');
+    DwHiddenHeaderTasksRelationManager::routes(DwHiddenProjectResource::class);
+
+    $this->post('/dw-hidden/1/tasks', ['title' => 'Forged'])->assertForbidden();
+    $this->post('/dw-hidden/1/tasks/bulk-destroy', ['mode' => 'explicit', 'records' => ['1']])->assertForbidden();
+
+    expect(DwTask::pluck('title')->all())->toBe(['Open', 'Locked', 'Kept', 'Sealed']);
+});

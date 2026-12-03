@@ -2511,26 +2511,27 @@ final class Table extends Component implements DefersLoading
 
     /**
      * Whether the header and toolbar actions that send to this url with this method all refuse the
-     * reader by authorize(), as v5's mountAction() refuses an unauthorized action. A write route
-     * answers it with 403 (decision D10); a url no such action sends to answers false, and hidden()
-     * alone refuses nothing here, as on a row it is ADR-0162's undrawn check.
+     * reader: hidden (alone or by a hidden group), disabled, or refused by authorize(), as v5's
+     * mountAction() refuses such an action (isDisabled() counts isHidden()). A write route answers
+     * it with 403, as a row's does (decision D10, ADR-0162 amendment); a url no such action sends
+     * to answers false, leaving its route to the policy.
      *
      * @param  string|list<string>  $url
      */
     public function refusesUnauthorizedWrite(string|array $url, string $method): bool
     {
         $allowed = [];
-        $walk = static function (array $actions) use (&$walk, &$allowed, $url, $method): void {
+        $walk = static function (array $actions, bool $drawn) use (&$walk, &$allowed, $url, $method): void {
             foreach ($actions as $action) {
                 if ($action instanceof ActionGroup) {
-                    $walk($action->componentChildren());
+                    $walk($action->componentChildren(), $drawn && $action->isVisible());
                 } elseif ($action instanceof Action && in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method)) {
-                    $allowed[] = $action->isAuthorized();
+                    $allowed[] = $drawn && $action->isVisible() && ! $action->isDisabled() && $action->isAuthorized();
                 }
             }
         };
 
-        $walk([...$this->headerActions, ...$this->toolbarActions]);
+        $walk([...$this->headerActions, ...$this->toolbarActions], true);
 
         return $allowed !== [] && ! in_array(true, $allowed, true);
     }
