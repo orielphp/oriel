@@ -2522,17 +2522,13 @@ final class Table extends Component implements DefersLoading
     public function refusesUnauthorizedWrite(string|array $url, string $method): bool
     {
         $allowed = [];
-        $walk = static function (array $actions, bool $drawn) use (&$walk, &$allowed, $url, $method): void {
-            foreach ($actions as $action) {
-                if ($action instanceof ActionGroup) {
-                    $walk($action->componentChildren(), $drawn && $action->isVisible());
-                } elseif ($action instanceof Action && in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method)) {
-                    $allowed[] = $drawn && $action->isVisible() && ! $action->isDisabled() && $action->isAuthorized();
-                }
-            }
-        };
+        $draws = static fn (Action|ActionGroup $node): bool => $node->isVisible();
 
-        $walk([...$this->headerActions, ...$this->toolbarActions], true);
+        foreach (self::walkActions([...$this->headerActions, ...$this->toolbarActions], $draws) as $action => $groupsDraw) {
+            if (in_array($action->propValue('action'), (array) $url, true) && ($action->propValue('method') ?? 'post') === strtolower($method)) {
+                $allowed[] = $groupsDraw && $draws($action) && ! $action->isDisabled() && $action->isAuthorized();
+            }
+        }
 
         return $allowed !== [] && ! in_array(true, $allowed, true);
     }
