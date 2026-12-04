@@ -157,6 +157,38 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
 To drop a page entirely, leave it out of `getPages()`. A resource with only `index` registers no create, edit or view routes and none of their write routes.
 
+## Your own routes beside a resource
+
+A route you register yourself next to a resource, such as an upload, a cell edit, a reorder or an archive endpoint, is not part of `routes()`. It is covered by the middleware you give it and by nothing else: the resource's `viewAny` check, its `canAccess()` and its policy do not reach it, even if its url sits under the resource's. A route without a gate is open to anyone the surrounding middleware lets through.
+
+`AuthorizeResourceAccess` is the gate every resource route carries. It asks the resource model's `viewAny` and answers 403 when the policy refuses, and for a nested resource it asks the parent boundary first. Give it the resource as its parameter:
+
+```php routes/web.php
+use App\Resources\ProjectResource;
+use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Resources\AuthorizeResourceAccess;
+
+Route::post('/projects/{project}/archive', ArchiveProjectController::class)
+    ->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
+```
+
+A route group takes the same parameter, which is the form to use when several routes share one resource:
+
+```php routes/web.php
+use App\Resources\ProjectResource;
+use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Resources\AuthorizeResourceAccess;
+
+Route::middleware(['auth', AuthorizeResourceAccess::class.':'.ProjectResource::class])->group(function (): void {
+    Route::post('/projects/{project}/archive', ArchiveProjectController::class);
+    Route::post('/projects/reorder', ReorderProjectsController::class);
+});
+```
+
+The gate checks `viewAny` only. Your handler still asks the ability it needs, such as `update` on the record, with `Gate::authorize()` or `ProjectResource::authorizeWrite('update', $record)`. Register a route with a literal segment before `ProjectResource::routes()`, or the resource's `/{record}` routes match it first.
+
+The older spelling, `->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class)`, still works, and a route group cannot carry it because a group has no `defaults()`. Give a route the parameter or the default, not two different resources: a route that names both and disagrees throws a `LogicException` when it is requested. A parameter that is not a `Resource` class throws an `InvalidArgumentException` naming the route, and so does a route that has the gate and names no resource. The parameter survives `route:cache`.
+
 ## Knowing what the policy check does not cover
 
 These stay yours to authorize, because Oriel cannot see what they do:
