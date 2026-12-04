@@ -26,8 +26,9 @@ use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
- * A record write that did not happen does not say it did (ALIGN-1). Every assertion reads the
- * redirect the write answers and the toasts of the page it lands on.
+ * A record write that did not happen does not say it did (ALIGN-1), and the page's own header
+ * delete, restore and force delete honour the drawn action's outcome (ALIGN-2). Every assertion
+ * reads the redirect the write answers and the toasts of the page it lands on.
  */
 class WfOwner extends Model
 {
@@ -359,3 +360,42 @@ it('ignores the failure settings of an action whose write succeeded', function (
 
     expect(wfToasts($write))->toBe([WF_FIXED[$verb]]);
 })->with('wf writes');
+
+/*
+ * ALIGN-2. The page's own header action goes through the page call route, which ends through
+ * v5's own sequence: the action's success notification, then its success redirect, else the page's
+ * default.
+ */
+dataset('wf header actions', [
+    'delete' => ['delete', 1, 'live'],
+    'restore' => ['restore', 2, 'trashed'],
+    'force delete' => ['forceDelete', 3, 'trashed-two'],
+]);
+
+it('answers a page header action with its own success title and redirect, as the row routes do', function (string $key, int $id, string $name): void {
+    WfMode::$mode = 'outcome';
+
+    $write = test()->post("/wf-items/{$id}/edit/_oriel/call/{$key}")->assertRedirect();
+
+    expect($write->headers->get('Location'))->toEndWith("/wf-items?gone={$id}")
+        ->and(wfToasts($write))->toBe(["Gone {$name}"]);
+})->with('wf header actions');
+
+it('answers a page header action that sets nothing with the preset\'s own title and the page\'s default redirect', function (string $key, int $id): void {
+    $write = test()->post("/wf-items/{$id}/edit/_oriel/call/{$key}")->assertRedirect();
+
+    expect(wfToasts($write))->not->toBe([]);
+})->with([
+    'delete' => ['delete', 1],
+    'force delete' => ['forceDelete', 3],
+]);
+
+it('answers a page header action whose write was vetoed with its failure title and redirect, not success', function (string $key, int $id, string $name): void {
+    WfMode::$veto = true;
+    WfMode::$mode = 'failure';
+
+    $write = test()->post("/wf-items/{$id}/edit/_oriel/call/{$key}")->assertRedirect();
+
+    expect($write->headers->get('Location'))->toEndWith("/wf-items?kept={$id}")
+        ->and(wfToasts($write))->toBe(["Kept {$name}"]);
+})->with('wf header actions');
