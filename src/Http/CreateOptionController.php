@@ -34,6 +34,11 @@ final class CreateOptionController
         $field = $request->route('field');
         $key = $request->route('record');
 
+        // The route names no page: the pages that draw this form host the write, and a refusal that depends on no row confirms nothing about one.
+        $hosts = array_intersect_key($resource::getPages(), array_flip(is_string($key) ? ['edit', 'index'] : ['create', 'index']));
+
+        abort_if($hosts !== [] && array_filter($hosts, static fn (string $page): bool => $page::canAccess()) === [], 403);
+
         abort_unless(is_string($field) && $field !== '', 404);
 
         $record = is_string($key) ? $resource::resolveRecord($key) : null;
