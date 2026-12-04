@@ -533,13 +533,17 @@ final class RelationManagerController
 
         $action = $this->drawnAction($manager, $resource, $parent, 'destroy', $request, $record);
 
-        if (! ActionLifecycle::run($action, $record->getConnection(), static fn (): ?bool => $record->delete(), named: ['record' => $record])) {
+        $deleted = false;
+
+        if (! ActionLifecycle::run($action, $record->getConnection(), static function () use ($record, &$deleted): void {
+            $deleted = (bool) $record->delete();
+        }, named: ['record' => $record])) {
             return back();
         }
 
-        $url = ActionLifecycle::succeeded($action, ['record' => $record], $manager::sendDeletedNotification(...));
+        $url = ActionLifecycle::ended($action, $deleted, ['record' => $record], $manager::sendDeletedNotification(...));
 
-        return $url === null ? $manager::redirectAfterMutation($resource, $parent) : redirect()->to($url);
+        return $this->endedAt($url, $deleted, $manager, $resource, $parent);
     }
 
     /**
@@ -612,13 +616,17 @@ final class RelationManagerController
 
         $action = $this->drawnAction($manager, $resource, $parent, 'restore', $request, $record);
 
-        if (! ActionLifecycle::run($action, $record->getConnection(), static fn (): bool => SoftDeleteState::restore($record), named: ['record' => $record])) {
+        $restored = false;
+
+        if (! ActionLifecycle::run($action, $record->getConnection(), static function () use ($record, &$restored): void {
+            $restored = SoftDeleteState::restore($record);
+        }, named: ['record' => $record])) {
             return back();
         }
 
-        $url = ActionLifecycle::succeeded($action, ['record' => $record], $manager::sendRestoredNotification(...));
+        $url = ActionLifecycle::ended($action, $restored, ['record' => $record], $manager::sendRestoredNotification(...));
 
-        return $url === null ? $manager::redirectAfterMutation($resource, $parent) : redirect()->to($url);
+        return $this->endedAt($url, $restored, $manager, $resource, $parent);
     }
 
     /** Permanently removes one trashed child, the endpoint `ForceDeleteAction` points at. */
@@ -636,13 +644,17 @@ final class RelationManagerController
 
         $action = $this->drawnAction($manager, $resource, $parent, 'forceDelete', $request, $record);
 
-        if (! ActionLifecycle::run($action, $record->getConnection(), static fn (): ?bool => $record->forceDelete(), named: ['record' => $record])) {
+        $deleted = false;
+
+        if (! ActionLifecycle::run($action, $record->getConnection(), static function () use ($record, &$deleted): void {
+            $deleted = (bool) $record->forceDelete();
+        }, named: ['record' => $record])) {
             return back();
         }
 
-        $url = ActionLifecycle::succeeded($action, ['record' => $record], $manager::sendForceDeletedNotification(...));
+        $url = ActionLifecycle::ended($action, $deleted, ['record' => $record], $manager::sendForceDeletedNotification(...));
 
-        return $url === null ? $manager::redirectAfterMutation($resource, $parent) : redirect()->to($url);
+        return $this->endedAt($url, $deleted, $manager, $resource, $parent);
     }
 
     /**
@@ -909,6 +921,22 @@ final class RelationManagerController
     private function drawnAction(string $manager, string $resource, Model $parent, string $route, Request $request, ?Model $record = null): ?Action
     {
         return $manager::getTable($parent)->drawnActionFor($manager::getUrl($resource, $route, $parent), $request->method(), $record);
+    }
+
+    /**
+     * Where a record write lands: the action's own url, else back to the page for a write that did
+     * not take effect, else the manager's own redirect.
+     *
+     * @param  class-string<RelationManager>  $manager
+     * @param  class-string<resource>  $resource
+     */
+    private function endedAt(?string $url, bool $succeeded, string $manager, string $resource, Model $parent): RedirectResponse
+    {
+        return match (true) {
+            $url !== null => redirect()->to($url),
+            $succeeded => $manager::redirectAfterMutation($resource, $parent),
+            default => back(),
+        };
     }
 
     /**

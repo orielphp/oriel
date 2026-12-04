@@ -67,16 +67,25 @@ final class ActionLifecycle
     }
 
     /**
-     * The end of a record write that answers a redirect, as v5 ends an action that succeeded: the
-     * drawn action's own success notification when its author set one (else `$fixedNotification`
-     * sends the write's own), then the action's own success redirect url, which is returned.
-     * Closures are given `$named`, the values the action's hooks got on the same route.
+     * The end of a record write that answers a redirect, as v5 ends an action. A write that took
+     * effect ends as `success()`: the drawn action's own success notification when its author set
+     * one (else `$fixedNotification` sends the write's own), then the action's own success redirect
+     * url. A write that did not (a veto, a falsy result) ends as `failure()`: the action's failure
+     * notification, which is sent only when it carries a title, then its failure redirect url, and
+     * never the fixed success toast. The url is returned, null for none. Closures are given
+     * `$named`, the values the action's hooks got on the same route.
      *
      * @param  array<string, mixed>  $named
      * @param  Closure(): mixed  $fixedNotification
      */
-    public static function succeeded(?Action $action, array $named, Closure $fixedNotification): ?string
+    public static function ended(?Action $action, bool $succeeded, array $named, Closure $fixedNotification): ?string
     {
+        if (! $succeeded) {
+            $action?->sendFailureNotification($named);
+
+            return $action?->resolveFailureRedirectUrl($named);
+        }
+
         if ($action?->hasAuthoredSuccessNotification()) {
             $action->sendSuccessNotification($named);
         } else {
