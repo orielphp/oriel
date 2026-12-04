@@ -256,7 +256,7 @@ class CrewPage extends Page
 
 The renderer posts each new layout to a columns endpoint that [`Page::route()`](/pages/overview#binding-a-page-to-a-route) registers beside the page, and `Resource::routes()` registers one for a resource's list page. A table that calls `persistColumnsUsing()` on a page served any other way throws a `LogicException` as the page renders. The endpoint finds the table by its id, so two tables persisting their columns in one page need different ids. Oriel drops a key that names no column and a hidden key the reader cannot toggle, as it does for a [saved view](/advanced/saved-views), from what the load closure returns and from what it hands the save closure. A stored order that would split a [column group](/tables/columns/groups) gives way to the declared layout.
 
-A table with no toggleable column and no `reorderableColumns()` has no layout to keep, so `persistColumnsUsing()` throws there. If a save fails, the reader keeps the layout until they leave the page and is told it was not saved.
+A table with no toggleable column and no `reorderableColumns()` has no layout to keep, so `persistColumnsUsing()` throws there. If a save fails, the reader keeps the layout until they leave the page and is told it was not saved, in the words a failed cell edit and a failed reorder use: the first validation message for a `422`, a reload for an expired session, a wait for a `429`, a refusal for a `403`. A notification in the response, returned inline under the `oriel` key, is shown alone in place of those words for a `403`, `429` or `500`, and is delivered on a save that succeeded.
 
 ## Understanding where the preference lives
 

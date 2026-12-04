@@ -534,7 +534,7 @@ A hook on a column with no `updateStateUsing()` throws when the table serializes
 
 The cell updates as soon as the reader acts. When the server rejects the edit, the cell returns to its previous value and a toast shows the first validation message. The cell is inert while its edit is in flight.
 
-An expired session (a `419` or `401`) rolls the cell back and tells the reader to reload the page. A `429` rolls it back and tells the reader to wait. Neither is retried, and rate limiting the route is up to you.
+An expired session (a `419` or `401`) rolls the cell back and tells the reader to reload the page. A `429` rolls it back and tells the reader to wait, unless the answer carries your own toast, which then shows alone. Neither is retried, and rate limiting the route is up to you.
 
 To show your own toast, return the notification inline under an `oriel` key, as `['oriel' => ['notifications' => [$notification->toArray()]]]`, on a success or a `422`. A notification you flash with `send()` appears on the next page visit instead, which may be a different page.
 
