@@ -66,6 +66,26 @@ final class ActionLifecycle
         return true;
     }
 
+    /**
+     * The end of a record write that answers a redirect, as v5 ends an action that succeeded: the
+     * drawn action's own success notification when its author set one (else `$fixedNotification`
+     * sends the write's own), then the action's own success redirect url, which is returned.
+     * Closures are given `$named`, the values the action's hooks got on the same route.
+     *
+     * @param  array<string, mixed>  $named
+     * @param  Closure(): mixed  $fixedNotification
+     */
+    public static function succeeded(?Action $action, array $named, Closure $fixedNotification): ?string
+    {
+        if ($action?->hasAuthoredSuccessNotification()) {
+            $action->sendSuccessNotification($named);
+        } else {
+            $fixedNotification();
+        }
+
+        return $action?->resolveSuccessRedirectUrl($named);
+    }
+
     /** Whether the response being built follows a halt. Taken, so a halt drawn on this answer is not drawn again on the next. */
     public static function pullHalted(): bool
     {

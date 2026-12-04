@@ -163,16 +163,15 @@ class EditRecord extends Page
         $resource::authorizeWrite('delete', $record);
         $this->refuseUndrawn($resource, $record, 'destroy', $request);
 
-        if (! ActionLifecycle::run($this->drawnAction($resource, $record, 'destroy', $request), $record->getConnection(), static fn (): ?bool => $record->delete(), named: ['record' => $record])) {
+        $action = $this->drawnAction($resource, $record, 'destroy', $request);
+
+        if (! ActionLifecycle::run($action, $record->getConnection(), static fn (): ?bool => $record->delete(), named: ['record' => $record])) {
             return back();
         }
 
-        Notification::make()
-            ->title($this->chrome('resources.deleted'))
-            ->success()
-            ->send();
+        $url = ActionLifecycle::succeeded($action, ['record' => $record], fn () => Notification::make()->title($this->chrome('resources.deleted'))->success()->send());
 
-        return redirect()->to($resource::getUrl('index'));
+        return redirect()->to($url ?? $resource::getUrl('index'));
     }
 
     /**
@@ -201,17 +200,16 @@ class EditRecord extends Page
         $resource::authorizeWrite('restore', $record);
         $this->refuseUndrawn($resource, $record, 'restore', $request);
 
-        if (! ActionLifecycle::run($this->drawnAction($resource, $record, 'restore', $request), $record->getConnection(), static fn (): bool => SoftDeleteState::restore($record), named: ['record' => $record])) {
+        $action = $this->drawnAction($resource, $record, 'restore', $request);
+
+        if (! ActionLifecycle::run($action, $record->getConnection(), static fn (): bool => SoftDeleteState::restore($record), named: ['record' => $record])) {
             return back();
         }
 
-        Notification::make()
-            ->title($this->chrome('resources.restored'))
-            ->success()
-            ->send();
+        $url = ActionLifecycle::succeeded($action, ['record' => $record], fn () => Notification::make()->title($this->chrome('resources.restored'))->success()->send());
 
-        // v5's restore names no redirect: the list row and the record page each stay where they are.
-        return back();
+        // v5's restore names no redirect of its own: the list row and the record page each stay where they are.
+        return $url === null ? back() : redirect()->to($url);
     }
 
     /**
@@ -232,16 +230,15 @@ class EditRecord extends Page
         $resource::authorizeWrite('forceDelete', $record);
         $this->refuseUndrawn($resource, $record, 'forceDelete', $request);
 
-        if (! ActionLifecycle::run($this->drawnAction($resource, $record, 'forceDelete', $request), $record->getConnection(), static fn (): ?bool => $record->forceDelete(), named: ['record' => $record])) {
+        $action = $this->drawnAction($resource, $record, 'forceDelete', $request);
+
+        if (! ActionLifecycle::run($action, $record->getConnection(), static fn (): ?bool => $record->forceDelete(), named: ['record' => $record])) {
             return back();
         }
 
-        Notification::make()
-            ->title($this->chrome('resources.force_deleted'))
-            ->success()
-            ->send();
+        $url = ActionLifecycle::succeeded($action, ['record' => $record], fn () => Notification::make()->title($this->chrome('resources.force_deleted'))->success()->send());
 
-        return redirect()->to($resource::getUrl('index'));
+        return redirect()->to($url ?? $resource::getUrl('index'));
     }
 
     /**

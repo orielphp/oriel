@@ -280,6 +280,7 @@ class Action extends Component
         // static:: so a subclass's instantiate() override (a preset) is used.
         $action = static::instantiate();
         $action->confirmationIsDefault = $action->requiresConfirmation;
+        $action->successNotificationIsDefault = true;
 
         if ($label !== null) {
             $action->label($label);

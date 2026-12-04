@@ -400,7 +400,7 @@ class EditProject extends EditRecord
 }
 ```
 
-The destroy route deletes the record, flashes "Deleted" and redirects to the index. Leave it out of the resource with `routes(except: ['destroy'])`. Authorization for the delete is covered on [authorization and tenancy](/resources/authorization-and-tenancy).
+The destroy route deletes the record, flashes "Deleted" and redirects to the index, unless the action that sends the request sets its own: `successNotificationTitle()` (or `successNotification()`, with `successNotification(null)` sending nothing) and `successRedirectUrl()` on the drawn `DeleteAction`, `RestoreAction` or `ForceDeleteAction` replace them, and their closures receive `$record`. A restore stays on the page it came from unless `successRedirectUrl()` names another. The preset's own title is not an override, so an action that sets nothing answers as before. A hidden or disabled action never gets this far: its write is refused first. Leave the route out of the resource with `routes(except: ['destroy'])`. Authorization for the delete is covered on [authorization and tenancy](/resources/authorization-and-tenancy).
 
 `DeleteAction` hides itself when the page's record is trashed. `RestoreAction` and `ForceDeleteAction` show only then, so a header can offer all three and draw the ones that fit the record.
 

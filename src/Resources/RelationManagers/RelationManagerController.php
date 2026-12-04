@@ -531,13 +531,15 @@ final class RelationManagerController
         $manager::authorizeMutation($parent, 'delete', $record);
         $this->refuseUndrawn($manager, $resource, $parent, $record, 'destroy', $request);
 
-        if (! ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'destroy', $request, $record), $record->getConnection(), static fn (): ?bool => $record->delete(), named: ['record' => $record])) {
+        $action = $this->drawnAction($manager, $resource, $parent, 'destroy', $request, $record);
+
+        if (! ActionLifecycle::run($action, $record->getConnection(), static fn (): ?bool => $record->delete(), named: ['record' => $record])) {
             return back();
         }
 
-        $manager::sendDeletedNotification();
+        $url = ActionLifecycle::succeeded($action, ['record' => $record], $manager::sendDeletedNotification(...));
 
-        return $manager::redirectAfterMutation($resource, $parent);
+        return $url === null ? $manager::redirectAfterMutation($resource, $parent) : redirect()->to($url);
     }
 
     /**
@@ -608,13 +610,15 @@ final class RelationManagerController
         $manager::authorizeMutation($parent, 'restore', $record);
         $this->refuseUndrawn($manager, $resource, $parent, $record, 'restore', $request);
 
-        if (! ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'restore', $request, $record), $record->getConnection(), static fn (): bool => SoftDeleteState::restore($record), named: ['record' => $record])) {
+        $action = $this->drawnAction($manager, $resource, $parent, 'restore', $request, $record);
+
+        if (! ActionLifecycle::run($action, $record->getConnection(), static fn (): bool => SoftDeleteState::restore($record), named: ['record' => $record])) {
             return back();
         }
 
-        $manager::sendRestoredNotification();
+        $url = ActionLifecycle::succeeded($action, ['record' => $record], $manager::sendRestoredNotification(...));
 
-        return $manager::redirectAfterMutation($resource, $parent);
+        return $url === null ? $manager::redirectAfterMutation($resource, $parent) : redirect()->to($url);
     }
 
     /** Permanently removes one trashed child, the endpoint `ForceDeleteAction` points at. */
@@ -630,13 +634,15 @@ final class RelationManagerController
         $manager::authorizeMutation($parent, 'forceDelete', $record);
         $this->refuseUndrawn($manager, $resource, $parent, $record, 'forceDelete', $request);
 
-        if (! ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, 'forceDelete', $request, $record), $record->getConnection(), static fn (): ?bool => $record->forceDelete(), named: ['record' => $record])) {
+        $action = $this->drawnAction($manager, $resource, $parent, 'forceDelete', $request, $record);
+
+        if (! ActionLifecycle::run($action, $record->getConnection(), static fn (): ?bool => $record->forceDelete(), named: ['record' => $record])) {
             return back();
         }
 
-        $manager::sendForceDeletedNotification();
+        $url = ActionLifecycle::succeeded($action, ['record' => $record], $manager::sendForceDeletedNotification(...));
 
-        return $manager::redirectAfterMutation($resource, $parent);
+        return $url === null ? $manager::redirectAfterMutation($resource, $parent) : redirect()->to($url);
     }
 
     /**

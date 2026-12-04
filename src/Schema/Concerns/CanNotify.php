@@ -25,6 +25,9 @@ trait CanNotify
 
     private string|Closure|null $successNotificationTitle = null;
 
+    /** True until an author calls a success setter: a preset's own title is not the author's choice. */
+    private bool $successNotificationIsDefault = true;
+
     private string|Closure|null $failureNotificationTitle = null;
 
     private string|Closure|null $failureNotificationBody = null;
@@ -45,6 +48,7 @@ trait CanNotify
     {
         $this->successNotification = $notification;
         $this->isSuccessNotificationDisabled = $notification === null;
+        $this->successNotificationIsDefault = false;
 
         return $this;
     }
@@ -52,8 +56,21 @@ trait CanNotify
     public function successNotificationTitle(string|Closure|null $title): static
     {
         $this->successNotificationTitle = $title;
+        $this->successNotificationIsDefault = false;
 
         return $this;
+    }
+
+    /**
+     * Whether the author set the success toast, by title, notification or turning it off. A
+     * preset's default title is not the author's, so a write that has its own fixed toast keeps it
+     * unless this is true.
+     *
+     * @internal
+     */
+    public function hasAuthoredSuccessNotification(): bool
+    {
+        return ! $this->successNotificationIsDefault;
     }
 
     public function failureNotification(Notification|Closure|null $notification): static
