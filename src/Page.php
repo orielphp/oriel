@@ -345,14 +345,21 @@ abstract class Page implements HasMiddleware
 
     /**
      * Laravel's controller middleware: every route bound to a page keeps a background read off the
-     * session's flash, a plain `Route::get()` included. An override merges `parent::middleware()`.
+     * session's flash, a plain `Route::get()` included, and asks the page's `canAccess()` before
+     * any handler runs, so a write route added later cannot forget it. The page's own endpoints ask
+     * it again in `enterEndpoint()`, which a host's `withoutMiddleware()` cannot skip. An override
+     * merges `parent::middleware()`.
      *
-     * @return list<string>
+     * @return list<string|Closure>
      */
     #[\Override]
     public static function middleware(): array
     {
-        return [SkipUnchangedSessionWrite::class];
+        return [SkipUnchangedSessionWrite::class, static function (Request $request, Closure $next): SymfonyResponse {
+            abort_unless(static::canAccess(), 403);
+
+            return $next($request);
+        }];
     }
 
     /**

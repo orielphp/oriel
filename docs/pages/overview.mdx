@@ -71,7 +71,7 @@ A page also checks the routes its forms validate against. A `live()` field, a [w
 
 ## Authorizing the page
 
-Override the static `canAccess()` to decide who may read the page. The page asks it before it builds anything, on its own `GET` and on both endpoints `Page::route()` registers, and answers 403 when it returns `false`. The reactive endpoint re-renders the page's content over `POST`, so an authorizer that names the ability after the HTTP verb would ask for a write there. `canAccess()` asks for the read on every request instead, so a reader who may create but not view cannot read the page through a re-evaluation. It returns `true` by default, which leaves the decision to your route middleware.
+Override the static `canAccess()` to decide who may read the page. The page asks it before it builds anything, on its own `GET` and on every route bound to the page class, and answers 403 when it returns `false`. A resource page's write routes are bound to the page class too, so a `CreateRecord` or `EditRecord` whose `canAccess()` returns `false` also refuses its `store`, `update`, `destroy`, `restore` and `forceDestroy` routes, before the record is looked up and before anything is written, and a relation manager's writes ask the `canAccess()` of the pages that host it. The reactive endpoint re-renders the page's content over `POST`, so an authorizer that names the ability after the HTTP verb would ask for a write there. `canAccess()` asks for the read on every request instead, so a reader who may create but not view cannot read the page through a re-evaluation. It returns `true` by default, which leaves the decision to your route middleware.
 
 ```php app/Pages/LedgerPage.php
 use Illuminate\Support\Facades\Gate;
@@ -374,7 +374,7 @@ Mount one Oriel app per page. Each app generates its own ids, so two on the same
 ## Method reference
 
 - `static route(string $uri, string $page, ?string $name = null)` Registers the page's `GET`, its reactive `POST` twin, its options `GET`, its columns `POST` and its tab badges `GET`. Returns a `PageRoutes` whose `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to all five.
-- `static canAccess(): bool` Whether the reader may read the page, asked on the page's `GET` and on both endpoints. `true` by default.
+- `static canAccess(): bool` Whether the reader may read the page, asked on the page's `GET` and on every route bound to it, a resource page's write routes included. `true` by default.
 - `protected static ?string $title` The document title. Defaults to the class name as a headline.
 - `getTitle()` The title the page sends: `$title`, or the class name as a headline without its `Page` suffix.
 - `protected function content(): array` The page body as a flat list of components. Required.

@@ -144,6 +144,8 @@ The edit and view pages look the record up first, so a missing record answers 40
 
 A reader the policy refuses `viewAny` gets the 403 before the record is looked up, so a record key that does not exist answers 403 too, not 404.
 
+Every page also asks its own static `canAccess()`, and so does every route bound to its class: a `CreateRecord` page whose `canAccess()` returns `false` answers its `store` route 403, and an `EditRecord` page's refusal covers `update`, `destroy`, `restore` and `forceDestroy`, before the record is looked up and before anything is written. A relation manager's write routes name no page, so they ask the `canAccess()` of every page that hosts the manager for writes (the edit page, a related records page naming the manager, and every page of the resource when the manager sets `$writableOnAnyPage`) and answer 403 when none allows. A page that does not override `canAccess()` answers as before.
+
 Add any other guard, such as a signed in user, where you register the resource, with middleware on the route group. Call `routes()` from a routes file, not a service provider, so the registration survives `route:cache`.
 
 ```php routes/web.php

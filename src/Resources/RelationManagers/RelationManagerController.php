@@ -828,8 +828,8 @@ final class RelationManagerController
     }
 
     /**
-     * The parent a write acts under. A read only manager refuses first, once the parent resolves.
-     * The owner's `update` is asked next, as an owner edit asks it, since a manager is reached from
+     * The parent a write acts under. A manager no page that allows `canAccess()` hosts for writes
+     * refuses first, before the parent resolves; a read only manager refuses once it does. The owner's `update` is asked next, as an owner edit asks it, since a manager is reached from
      * the owner's edit page: a nested owner's parent `update` first, then the owner's, each through
      * its resource's own hook.
      *
@@ -838,9 +838,12 @@ final class RelationManagerController
      */
     private function writableParent(string $manager, string $resource, Request $request): Model
     {
+        // Before the parent is looked up: a refusal that depends on no row confirms nothing about one.
+        abort_unless($manager::isWritableOn($resource), 403);
+
         $parent = $manager::resolveParent($resource, $request);
 
-        abort_if($manager::isReadOnly() || ! $manager::isWritableOn($resource), 403);
+        abort_if($manager::isReadOnly(), 403);
 
         $resource::authorizeWrite('update', $parent);
 

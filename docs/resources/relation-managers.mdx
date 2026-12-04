@@ -481,7 +481,7 @@ Every write route then answers 403 after the parent resolves and before the rela
 
 ### Where a manager may write
 
-A manager's write routes name no page, so the resource decides: they answer 403, before anything is written, unless the resource declares an edit page (v5 makes a manager on a view page read only, and its Livewire snapshot names the page) or a [related records page](/resources/sub-navigation#a-page-for-a-relationship) that names this manager. A resource with only index and view pages therefore leaves its managers read only. A manager drawn on a custom page of such a resource, which is meant to write, sets the opt-in:
+A manager's write routes name no page, so the resource decides: they answer 403, before anything is written, unless the resource declares an edit page (v5 makes a manager on a view page read only, and its Livewire snapshot names the page) or a [related records page](/resources/sub-navigation#a-page-for-a-relationship) that names this manager. A resource with only index and view pages therefore leaves its managers read only. The write also asks `canAccess()` of those pages, before the owner is looked up: it answers 403 when none of the pages that may host it allows access, so an edit page whose `canAccess()` returns `false` refuses the manager's writes too, while a related records page that names the manager and allows access is enough to host them. A manager drawn on a custom page of such a resource, which is meant to write, sets the opt-in:
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 class TasksRelationManager extends RelationManager
@@ -711,7 +711,7 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 
 - `protected static bool $readOnly = false` Refuses every write route and hides the action factories.
 - `protected static bool $writableOnAnyPage = false` Lets the write routes answer on a resource that declares no edit page and no related records page naming this manager.
-- `public static function isWritableOn(string $resource): bool` Whether the write routes may answer under a resource.
+- `public static function isWritableOn(string $resource): bool` Whether the write routes may answer under a resource: a page that hosts the manager for writes allows its own `canAccess()`.
 - `public static function isReadOnly(): bool` Override to decide read-only at run time.
 - `ViewRecord::relationTable(string $manager): Table` Draws a manager's table on a view page without its reorder toggle.
 - `protected static function recordRouteBindingWithoutScopes(): array` Global scopes to drop when resolving a row, such as `SoftDeletingScope`.

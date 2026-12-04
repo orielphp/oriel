@@ -1607,19 +1607,21 @@ abstract class RelationManager
     }
 
     /**
-     * Whether a write through this manager's routes may land under the resource: it declares an
-     * edit page, or a related records page naming this manager, or the manager opts in.
+     * Whether a write through this manager's routes may land under the resource: a page that hosts
+     * it for writes declares and allows `canAccess()`. The write routes name no page, so any host
+     * that allows is enough and a write is refused when none does. The hosts are the edit page,
+     * a related records page naming this manager, and every page when the manager opts in.
      *
      * @param  class-string<resource>  $resource
      */
     public static function isWritableOn(string $resource): bool
     {
-        if (static::$writableOnAnyPage) {
-            return true;
-        }
-
         foreach ($resource::getPages() as $page) {
-            if (is_a($page, EditRecord::class, true) || (is_subclass_of($page, ManageRelatedRecords::class) && self::namesThisManager($page))) {
+            $hosts = static::$writableOnAnyPage
+                || is_a($page, EditRecord::class, true)
+                || (is_subclass_of($page, ManageRelatedRecords::class) && self::namesThisManager($page));
+
+            if ($hosts && $page::canAccess()) {
                 return true;
             }
         }
