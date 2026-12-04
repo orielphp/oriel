@@ -346,13 +346,7 @@ final class RelationManagerController
 
         $keys = $this->memberKeys($manager, $resource, $parent, 'detach', $request);
 
-        if (! $this->runLinkWrite($manager, $resource, $parent, 'detach', $request, $keys, static fn (): int => $manager::handleDetach($relation, $keys))) {
-            return back();
-        }
-
-        $manager::sendDetachedNotification();
-
-        return $manager::redirectAfterMutation($resource, $parent);
+        return $this->linkWrite($manager, $resource, $parent, 'detach', $request, $keys, static fn (): int => $manager::handleDetach($relation, $keys), $manager::sendDetachedNotification(...));
     }
 
     public function bulkDetach(Request $request): RedirectResponse
@@ -414,13 +408,7 @@ final class RelationManagerController
 
         $keys = $this->memberKeys($manager, $resource, $parent, 'dissociate', $request);
 
-        if (! $this->runLinkWrite($manager, $resource, $parent, 'dissociate', $request, $keys, static fn (): int => $manager::handleDissociate($relation, $keys))) {
-            return back();
-        }
-
-        $manager::sendDissociatedNotification();
-
-        return $manager::redirectAfterMutation($resource, $parent);
+        return $this->linkWrite($manager, $resource, $parent, 'dissociate', $request, $keys, static fn (): int => $manager::handleDissociate($relation, $keys), $manager::sendDissociatedNotification(...));
     }
 
     public function bulkDissociate(Request $request): RedirectResponse
@@ -940,17 +928,26 @@ final class RelationManagerController
     }
 
     /**
-     * A detach or dissociate of one row through the lifecycle of the action drawn for it.
+     * A detach or dissociate of one row through the lifecycle of the action drawn for it, ended as
+     * v5 ends it: the action's own success notification and redirect, else the fixed ones.
      *
      * @param  class-string<RelationManager>  $manager
      * @param  class-string<resource>  $resource
      * @param  list<string>  $keys  what memberKeys() resolved: none for a row that is gone
+     * @param  Closure(): mixed  $write
+     * @param  Closure(): mixed  $fixedNotification
      */
-    private function runLinkWrite(string $manager, string $resource, Model $parent, string $route, Request $request, array $keys, Closure $write): bool
+    private function linkWrite(string $manager, string $resource, Model $parent, string $route, Request $request, array $keys, Closure $write, Closure $fixedNotification): RedirectResponse
     {
         $record = $keys === [] ? null : $manager::resolveRecord($parent, $keys[0]);
+        $action = $record === null ? null : $this->drawnAction($manager, $resource, $parent, $route, $request, $record);
+        $named = $record === null ? [] : ['record' => $record];
 
-        return ActionLifecycle::run($record === null ? null : $this->drawnAction($manager, $resource, $parent, $route, $request, $record), $manager::getRelationship($parent)->getRelated()->getConnection(), $write, named: $record === null ? [] : ['record' => $record]);
+        if (! ActionLifecycle::run($action, $manager::getRelationship($parent)->getRelated()->getConnection(), $write, named: $named)) {
+            return back();
+        }
+
+        return $this->endedAt(ActionLifecycle::ended($action, true, $named, $fixedNotification), true, $manager, $resource, $parent);
     }
 
     /**

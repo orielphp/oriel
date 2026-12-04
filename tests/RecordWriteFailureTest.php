@@ -27,7 +27,8 @@ use Oriel\Oriel\Schema\Components\Table;
 
 /*
  * A record write that did not happen does not say it did (ALIGN-1), and the page's own header
- * delete, restore and force delete honour the drawn action's outcome (ALIGN-2). Every assertion
+ * delete, restore and force delete honour the drawn action's outcome (ALIGN-2), and so do a
+ * manager's single detach and dissociate (ALIGN-3). Every assertion
  * reads the redirect the write answers and the toasts of the page it lands on.
  */
 class WfOwner extends Model
@@ -399,3 +400,38 @@ it('answers a page header action whose write was vetoed with its failure title a
     expect($write->headers->get('Location'))->toEndWith("/wf-items?kept={$id}")
         ->and(wfToasts($write))->toBe(["Kept {$name}"]);
 })->with('wf header actions');
+
+/*
+ * ALIGN-3. v5's DetachAction and DissociateAction send the action's own success notification
+ * (successNotificationTitle) and follow its redirect; the fixed wording is the fallback.
+ */
+dataset('wf link writes', [
+    'detach' => ['DELETE', '/wf-owners/1/tags/1/detach', 'Detached'],
+    'dissociate' => ['DELETE', '/wf-owners/1/items/1/dissociate', 'Dissociated'],
+]);
+
+it('answers a detach or dissociate with the fixed wording when the action sets none', function (string $method, string $url, string $fixed): void {
+    $write = test()->withHeader('referer', 'http://localhost/wf-items')->call($method, $url)->assertRedirect();
+
+    expect(wfToasts($write))->toBe([$fixed]);
+})->with('wf link writes');
+
+it('speaks a detach or dissociate action\'s own title and follows its redirect', function (string $method, string $url): void {
+    WfMode::$mode = 'outcome';
+
+    $write = test()->withHeader('referer', 'http://localhost/wf-items')->call($method, $url)->assertRedirect();
+
+    expect($write->headers->get('Location'))->toEndWith('/wf-items?gone=1')
+        ->and(wfToasts($write))->toBe(['Gone '.(str_contains($url, 'tags') ? 'tag' : 'live')]);
+})->with([
+    'detach' => ['DELETE', '/wf-owners/1/tags/1/detach'],
+    'dissociate' => ['DELETE', '/wf-owners/1/items/1/dissociate'],
+]);
+
+it('keeps a bulk detach on its fixed wording, the documented limit', function (): void {
+    WfMode::$mode = 'outcome';
+
+    $write = test()->withHeader('referer', 'http://localhost/wf-items')->post('/wf-owners/1/tags/bulk-detach', ['mode' => 'explicit', 'records' => ['1']])->assertRedirect();
+
+    expect(wfToasts($write))->not->toContain('Gone tag');
+});
