@@ -127,6 +127,28 @@ Stat::make('Open projects', 42)
     ->action(Action::make('View all')->url('/projects'))
 ```
 
+An action with a closure runs on the page's call route, as a table column's cell action does. The tile sits in the page's content or in a declared region, and the closure receives the page, the action's arguments and its modal form's data. A tile has no record, so a closure asking for `$record` gets none. A hidden or disabled action answers 404, and one whose `authorize()` refuses answers 403. A stat is Oriel's own surface here: Filament v5's `Stat` has no `action()`.
+
+```php app/Pages/ProjectsDashboard.php
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Stat;
+
+class ProjectsDashboard extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Grid::make(3)->schema([
+                Stat::make('Open projects', 42)
+                    ->action(Action::make('Archive all')->requiresConfirmation()->action(fn () => Project::query()->update(['archived' => true]))),
+            ]),
+        ];
+    }
+}
+```
+
 ## Placing stats in a grid
 
 There is no stats container. Put the tiles in a [grid](/schemas/grid), which decides the columns. Each tile draws its own card. `Grid::make(3)` gives three columns from the `lg` breakpoint up and one below it, so a row of stats stacks on a phone without further work. `columnSpan()` makes a tile wider than its neighbours.

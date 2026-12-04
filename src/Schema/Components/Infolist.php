@@ -141,6 +141,15 @@ final class Infolist extends Component
         foreach ($this->subtreeComponents() as $component) {
             if ($component instanceof Entry) {
                 $component->record($this->record);
+
+                // The action a click on the value fires reads the record the entry shows, as a column's reads its row.
+                if (($cell = $component->cellAction()) !== null && $cell->getRecord() === null) {
+                    match (true) {
+                        $this->record instanceof Model => $cell->record($this->record),
+                        is_array($this->record) => $cell->record(array_filter($this->record, is_string(...), ARRAY_FILTER_USE_KEY)),
+                        default => null,
+                    };
+                }
             } elseif ($component instanceof Action && $this->record instanceof Model && $component->getRecord() === null) {
                 // v5's schema component action reads its schema's record, so its call holds it too.
                 $component->record($this->record);

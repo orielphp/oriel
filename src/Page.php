@@ -58,11 +58,13 @@ use Oriel\Oriel\Schema\Components\ReplicateAction;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
+use Oriel\Oriel\Schema\Entries\Entry;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
@@ -1036,7 +1038,7 @@ abstract class Page implements HasMiddleware
 
     /**
      * What the call walk descends into from a component: a column's cell action is the table's, as
-     * v5 caches it among the table's actions. Shared by the authorization wiring and callableActions().
+     * v5 caches it among the table's actions, and an entry's or a stat's is the component's own. Shared by the authorization wiring and callableActions().
      *
      * @return array<Component>
      */
@@ -1045,6 +1047,7 @@ abstract class Page implements HasMiddleware
         return match (true) {
             $component instanceof Table => [...$component->actionSearchChildren(), ...$component->columnActions()],
             $component instanceof Form => $component->callSearchChildren(),
+            $component instanceof Entry || $component instanceof Stat => [...$component->actionSearchChildren(), ...(($cell = $component->cellAction()) === null ? [] : [$cell])],
             default => $component->actionSearchChildren(),
         };
     }
@@ -1069,6 +1072,11 @@ abstract class Page implements HasMiddleware
             // A slot closure in the form resolves once, so it resolves with the form's record.
             if ($component instanceof Form) {
                 $component->applyReactiveContext(ReactiveContext::recordOnly($component->getRecord(), $component->getOperation()));
+            }
+
+            // An entry's or a stat's action names no row unless a table draws it: an infolist on a page holds the record already.
+            if (($component instanceof Entry || $component instanceof Stat) && ($cell = $component->cellAction()) !== null && $cell->hasCallback() && ! array_any($ancestors, static fn (Component $ancestor): bool => $ancestor instanceof Table)) {
+                $cell->placeholderScope(PlaceholderScope::Standalone, array_find(array_reverse($ancestors), static fn (Component $ancestor): bool => $ancestor instanceof Action));
             }
 
             $children = self::callWalkChildren($component);
