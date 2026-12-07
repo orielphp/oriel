@@ -226,7 +226,8 @@ The renderer tells the reader about the failures they can do something about, an
 | `422` | The messages land beside the fields, and the reader's input is kept so they can fix it. |
 | `401`, `419` | The change is put back and the reader is told to reload. |
 | `429` | The change is put back and the reader is told to wait, unless the answer carries your own notification, which then shows alone. |
-| Any other status, no network | The change is put back, silently. |
+| Any other `4xx` | The change is put back and the reader sees the generic failure, unless the answer carries your own notification, which then shows alone. |
+| `5xx`, no network | The change is put back, silently. |
 
 Only fields the reader has not touched since the request left are put back, so a keystroke that raced the response survives it.
 
