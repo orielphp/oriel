@@ -300,6 +300,8 @@ An action takes `icon()`, `iconPosition()` (`before` or `after`), `iconSize()`, 
 
 `size()` and `badgeSize()` take `xs`, `sm`, `md`, `lg` or `xl`, and `iconSize()` takes those plus `2xl`. Each setter accepts the string or the matching enum case from `Oriel\Oriel\Schema\Enums\Size` and `Oriel\Oriel\Schema\Enums\IconSize`.
 
+When a result action's request fails, the reader sees the refusal, the wait for a `429` or the generic failure toast, unless the response carries a notification of your own, which then shows alone. An expired session always speaks.
+
 A result action cannot confirm, open a modal or hold a form, and it has no keyboard shortcut. Put actions that need those on the record's own page.
 
 ## Limiting the results

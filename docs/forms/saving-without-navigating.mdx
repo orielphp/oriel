@@ -222,10 +222,10 @@ The renderer tells the reader about the failures they can do something about, an
 | Response | What happens |
 | --- | --- |
 | `200` | The `state` answer is written into the named fields, and your notification shows. |
-| `403` | The change is put back and the reader is told they are not allowed. |
+| `403` | The change is put back and the reader is told they are not allowed, unless the answer carries your own notification, which then shows alone. |
 | `422` | The messages land beside the fields, and the reader's input is kept so they can fix it. |
 | `401`, `419` | The change is put back and the reader is told to reload. |
-| `429` | The change is put back and the reader is told to wait. |
+| `429` | The change is put back and the reader is told to wait, unless the answer carries your own notification, which then shows alone. |
 | Any other status, no network | The change is put back, silently. |
 
 Only fields the reader has not touched since the request left are put back, so a keystroke that raced the response survives it.
