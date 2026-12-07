@@ -10,7 +10,7 @@ Server-driven UI for Laravel. PHP schema builders serialise to a canonical JSON 
 - Group a new capability into a Filament v5-named concern trait (table capabilities under `Schema/Components/Table/Concerns/`, cross-builder ones under `Schema/Concerns/`), keeping the serialization spine and the ADR-0011 D3 security boundary on the class. Assemble canonical form with `prop()`, `propUnless()` and `propUnlessResolved()` on `Component`; `chrome()` (in `ResolvesChrome`) resolves node-owned translatable strings. Validate invariants at construction. Full conventions: ADR-0016.
 
 ## Green bar (all pass before any report)
-- `composer test`: Pest twice, `pest -p` then serial `pest --ci`, which is what CI runs (`-p` hides compile warnings that `failOnWarning` turns into exit 1).
+- `composer test`: `pest -p`. CI runs serial `pest --ci`, which also fails on compile warnings that `-p` hides (`failOnWarning`); `tests/NoGlobalUseTest.php` guards the known case. Run `vendor/bin/pest --ci` once before a final report.
 - `composer analyse` (Larastan, level 9, zero baseline) and `composer format` (Pint, laravel preset plus `declare_strict_types`).
 - `tests/BuilderParityTest.php` fails until a new fixture has a matching builder. That red then green is the intended signal.
 - A change the renderer consumes (builder or serialisation output) needs the playground browser suite green before the session ends: `composer test:browser` in `../oriel-playground` (testing layers: ADR-0009).

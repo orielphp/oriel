@@ -68,8 +68,7 @@
         "parity:html": "@php bin/build-parity-dashboard.php",
         "test": [
             "@guard:php",
-            "@php vendor/bin/pest -p",
-            "@php vendor/bin/pest --ci"
+            "@php vendor/bin/pest -p"
         ],
         "test-coverage": [
             "@guard:php",
