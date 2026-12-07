@@ -430,7 +430,7 @@ abstract class Component
                 return null;
             }
 
-            $arguments[$parameter->getName()] = $operation;
+            $arguments[] = $operation;
         }
 
         return (bool) $condition(...$arguments);

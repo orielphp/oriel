@@ -381,6 +381,13 @@ it('draws a badge only when asked, with its colour', function (): void {
         ->and(mtsNode(mtsCategoryPicker()->badge()->badgeColor('success'))['props'])->toMatchArray(['badge' => true, 'badgeColor' => 'success']);
 });
 
+it('fills a list of keys and ignores a list holding anything else', function (): void {
+    $picker = fn (): ModalTableSelect => ModalTableSelect::make('category_id')->tableConfiguration(MtsActiveCategoriesTable::class)->multiple();
+
+    expect(mtsNode($picker(), ['category_id' => [1, '2']])['props']['default'])->toBe([1, '2'])
+        ->and(mtsNode($picker(), ['category_id' => [[1], null]])['props'])->not->toHaveKey('default');
+});
+
 it('picks from the table\'s own query without a relationship, and labels through the record', function (): void {
     $picker = ModalTableSelect::make('category_id')->tableConfiguration(MtsActiveCategoriesTable::class)
         ->getOptionLabelFromRecordUsing(fn (MtsCategory $record): string => $record->name);

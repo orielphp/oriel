@@ -223,8 +223,14 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     #[\Override]
     protected function fillDefault(mixed $value): void
     {
-        if (is_string($value) || is_int($value) || (is_array($value) && array_is_list($value))) {
+        if (is_string($value) || is_int($value)) {
             $this->default($value);
+        } elseif (is_array($value) && array_is_list($value)) {
+            $keys = array_filter($value, static fn (mixed $key): bool => is_string($key) || is_int($key));
+
+            if (count($keys) === count($value)) {
+                $this->default($keys);
+            }
         }
     }
 
