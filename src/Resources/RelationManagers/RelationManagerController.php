@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Actions\BulkProcessingReport;
+use Oriel\Oriel\Actions\BulkProcessingStatus;
 use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Components\Action;
@@ -535,53 +536,15 @@ final class RelationManagerController
     }
 
     /**
-     * Bulk delete over the selection envelope. The keys are resolved against the manager's own
-     * table, whose query is the parent's relation and whose filters read the manager's own query
-     * string namespace, so neither a foreign key nor the parent table's filter state can widen
-     * what this deletes.
+     * Bulk delete over the selection envelope, record by record as v5's DeleteBulkAction does, so
+     * model events and a veto apply. The keys are resolved against the manager's own table, whose
+     * query is the parent's relation and whose filters read the manager's own query string
+     * namespace, so neither a foreign key nor the parent table's filter state can widen what this
+     * deletes.
      */
     public function bulkDestroy(Request $request): RedirectResponse
     {
-        [$manager, $resource] = $this->context($request);
-
-        $parent = $this->writableParent($manager, $resource, $request);
-
-        $manager::authorizeMutation($parent, 'deleteAny');
-        $this->refuseUnauthorized($manager, $resource, $parent, 'bulkDestroy', $request);
-
-        $table = $manager::getTable($parent);
-
-        $relation = $manager::getRelationship($parent);
-
-        $this->refuseDuplicateKeys($manager, $relation, 'bulk delete');
-
-        $keys = $this->selectedKeys($request, $table);
-        $deleted = 0;
-
-        // A through relation's query joins the intermediate table, which a DELETE cannot carry, so
-        // its keys are resolved through the owner first.
-        $action = $this->drawnAction($manager, $resource, $parent, 'bulkDestroy', $request);
-        $completed = ActionLifecycle::run($action, $relation->getRelated()->getConnection(), static function () use (&$deleted, $keys, $relation, $manager, $parent): void {
-            $deleted = match (true) {
-                $keys === [] => 0,
-                $relation instanceof HasOneOrManyThrough => $relation->getRelated()->newQuery()->whereKey($manager::resolveRecords($parent, $keys)->map(static fn (Model $record): mixed => $record->getKey())->all())->delete(),
-                default => $relation->whereKey($keys)->delete(),
-            };
-        }, named: $action === null ? [] : ['records' => $keys === [] ? new EloquentCollection : $manager::resolveRecords($parent, $keys)]);
-
-        if (! $completed) {
-            return back();
-        }
-
-        // After the delete, never before: reconciliation resolves against the state the action
-        // left, so running it first would hand back the rows just removed. Without it every
-        // deleted key stays selected, the banner keeps counting them, and the next bulk action
-        // posts keys the server throws away.
-        $table->reconcileSelection($request);
-
-        $manager::sendBulkDeletedNotification(is_numeric($deleted) ? (int) $deleted : 0);
-
-        return $manager::redirectAfterMutation($resource, $parent);
+        return $this->bulkEach($request, 'deleteAny', 'deleted', static fn (Model $record): bool => (bool) $record->delete());
     }
 
     /**
@@ -652,16 +615,22 @@ final class RelationManagerController
      */
     public function bulkRestore(Request $request): RedirectResponse
     {
-        return $this->bulkSoftDelete($request, 'restoreAny', 'restored', static fn (Model $record): bool => SoftDeleteState::isTrashed($record) && SoftDeleteState::restore($record));
+        return $this->bulkEach($request, 'restoreAny', 'restored', static fn (Model $record): bool => SoftDeleteState::isTrashed($record) && SoftDeleteState::restore($record));
     }
 
     public function bulkForceDelete(Request $request): RedirectResponse
     {
-        return $this->bulkSoftDelete($request, 'forceDeleteAny', 'force deleted', static fn (Model $record): bool => SoftDeleteState::isTrashed($record) && $record->forceDelete() === true);
+        return $this->bulkEach($request, 'forceDeleteAny', 'force deleted', static fn (Model $record): bool => SoftDeleteState::isTrashed($record) && $record->forceDelete() === true);
     }
 
-    /** @param  Closure(Model): bool  $operation */
-    private function bulkSoftDelete(Request $request, string $ability, string $verb, Closure $operation): RedirectResponse
+    /**
+     * The selection one record at a time, the way v5's bulk delete, restore and force delete do: a
+     * record the operation declines (a model event vetoing it) is counted in the report and stays,
+     * and so stays selected, as reconcileSelection() keeps every key that still resolves.
+     *
+     * @param  Closure(Model): bool  $operation
+     */
+    private function bulkEach(Request $request, string $ability, string $verb, Closure $operation): RedirectResponse
     {
         [$manager, $resource] = $this->context($request);
 
@@ -671,11 +640,17 @@ final class RelationManagerController
 
         $relation = $manager::getRelationship($parent);
 
-        if (! SoftDeleteState::usesSoftDeletes($relation->getRelated())) {
+        [$noun, $route] = match ($ability) {
+            'deleteAny' => ['delete', 'bulkDestroy'],
+            'restoreAny' => ['restore', 'bulkRestore'],
+            default => ['force delete', 'bulkForceDelete'],
+        };
+
+        if ($ability !== 'deleteAny' && ! SoftDeleteState::usesSoftDeletes($relation->getRelated())) {
             throw $this->notSoftDeleting($relation->getRelated(), $verb);
         }
-        $this->refuseDuplicateKeys($manager, $relation, 'bulk '.($ability === 'restoreAny' ? 'restore' : 'force delete'));
-        $this->refuseUnauthorized($manager, $resource, $parent, $ability === 'restoreAny' ? 'bulkRestore' : 'bulkForceDelete', $request);
+        $this->refuseDuplicateKeys($manager, $relation, 'bulk '.$noun);
+        $this->refuseUnauthorized($manager, $resource, $parent, $route, $request);
 
         $table = $manager::getTable($parent);
         $keys = $this->selectedKeys($request, $table);
@@ -684,7 +659,7 @@ final class RelationManagerController
         $records = $resolved->keyBy->getKey()->all();
         $report = BulkProcessingReport::for(count($keys));
 
-        $completed = ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, $ability === 'restoreAny' ? 'bulkRestore' : 'bulkForceDelete', $request), $relation->getRelated()->getConnection(), static function () use ($keys, $records, $operation, $report): void {
+        $completed = ActionLifecycle::run($this->drawnAction($manager, $resource, $parent, $route, $request), $relation->getRelated()->getConnection(), static function () use ($keys, $records, $operation, $report): void {
             foreach ($keys as $key) {
                 $record = $records[(string) $key] ?? null;
 
@@ -699,7 +674,13 @@ final class RelationManagerController
         }
 
         $table->reconcileSelection($request);
-        $report->notify();
+
+        // A whole success keeps the manager's own, overridable bulk deleted toast.
+        if ($ability === 'deleteAny' && $report->status() === BulkProcessingStatus::Success) {
+            $manager::sendBulkDeletedNotification($report->succeeded());
+        } else {
+            $report->notify();
+        }
 
         return $manager::redirectAfterMutation($resource, $parent);
     }

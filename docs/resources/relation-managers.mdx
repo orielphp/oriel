@@ -207,6 +207,8 @@ A row route also honours what the row draws. When the manager's table has a row 
 
 A bulk route asks its `Any` ability once and never asks about each selected record. To refuse one record inside a bulk delete, scope the manager's table so the record is not selectable.
 
+A bulk delete, restore and force delete act on one selected record at a time, as Filament's do, so the related model's events and observers fire for each, and a `deleting` event that returns `false` keeps that record. The toast then says how many were processed ("Processed 2 of 3 records"), or that none could be, and a kept record stays selected. The cost is one query per record where a single `delete()` was one query in all.
+
 Reads ask the related model's policy too, and a refusal answers 404, the same as a row outside the scope.
 
 | Route | Policy method | Arguments |
