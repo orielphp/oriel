@@ -1,6 +1,6 @@
 ---
 title: "Testing"
-description: "Test what your pages and schemas declare: assert which components a component, an envelope or a page serializes, and which state they carry."
+description: "Test what your pages and schemas declare: assert which components, table records and text a component, an envelope, a page or a response draws, and which state they carry."
 ---
 
 Oriel serializes a schema to a node, a plain array, so a test can ask the node whether a component exists and what state it carries, without walking children and slots by position. The assertions live on `SchemaAssertions`. Their first argument is the schema: a serialized node, or the component, envelope or page that serializes to one.
@@ -36,6 +36,25 @@ it('offers an email field', function () {
 ```
 
 A node is still accepted, which is what `toNode()` returns and what `toArray()['schema']` holds on an envelope. Serialize once and pass the node when a test makes several assertions about the same schema.
+
+## Asserting on a response
+
+Pass the `TestResponse` of an Oriel page and every helper on this page reads the schema out of the response's Inertia page props. A full page load and an Inertia visit both work, so the test is the HTTP test you already write.
+
+```php tests/Feature/OrdersPageTest.php
+namespace Tests\Feature;
+
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+it('lists the orders', function () {
+    $response = $this->get('/orders')->assertOk();
+
+    SchemaAssertions::assertCountTableRecords($response, 2);
+    SchemaAssertions::assertSchemaSeeText($response, 'Orders overview');
+});
+```
+
+A response that is not an Oriel page fails with a message saying so. So does a partial reload that did not ask for the `envelope` prop, since it carries no schema.
 
 ## Finding a component
 
@@ -120,6 +139,105 @@ SchemaAssertions::assertSchemaComponentStateSet($form, 'title', 'Hello World');
 SchemaAssertions::assertSchemaStateSet($form, fn (array $state): array => ['slug' => Str::slug($state['title'])]);
 ```
 
+## Asserting on tables
+
+The table helpers take the schema first, then the table's id when the schema draws more than one. With one table the id is optional. With several and none named, the assertion fails and lists the table ids.
+
+A record is a model or its row key. A model is read through its key, so a table that sets `recordKey()` to something else is addressed by that row key instead.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+$orders = Table::make('orders')
+    ->records([
+        ['_key' => 'a1', 'reference' => 'ORD-1', 'status' => 'Shipped'],
+        ['_key' => 'a2', 'reference' => 'ORD-2', 'status' => 'Pending'],
+    ])
+    ->columns([
+        TextColumn::make('reference'),
+        TextColumn::make('status'),
+    ]);
+
+SchemaAssertions::assertCanSeeTableRecords($orders, ['a1', 'a2']);
+SchemaAssertions::assertCanNotSeeTableRecords($orders, ['a3']);
+SchemaAssertions::assertCountTableRecords($orders, 2);
+SchemaAssertions::assertTableColumnExists($orders, 'reference');
+SchemaAssertions::assertTableColumnDoesNotExist($orders, 'secret');
+SchemaAssertions::assertTableColumnStateSet($orders, 'status', 'Shipped', 'a1');
+SchemaAssertions::assertTableColumnStateNotSet($orders, 'status', 'Pending', 'a1');
+```
+
+The assertions read what the node carries, so they describe the page the request drew:
+
+- `assertCountTableRecords()` counts the records on the drawn page. A paginated table draws one page, so it is not the total.
+- `assertCanSeeTableRecords()` and `assertCanNotSeeTableRecords()` check the drawn page too. A record on another page is not seen.
+- A column hidden at serialization is not on the node, so `assertTableColumnDoesNotExist()` passes for it.
+- A column's state is the cell as drawn, so what its formatting produced. A decorated cell reads as its value, and an array is compared as JSON.
+
+`assertTableColumnExists()` and `assertTableColumnDoesNotExist()` take a closure that receives the serialized column. With a closure, `assertTableColumnDoesNotExist()` allows the column to exist as long as the closure returns `false` for it.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+$orders = Table::make('orders')
+    ->records([['_key' => 'a1', 'reference' => 'ORD-1']])
+    ->columns([TextColumn::make('reference')->label('Order reference')]);
+
+SchemaAssertions::assertTableColumnExists(
+    $orders,
+    'reference',
+    fn (array $column): bool => $column['label'] === 'Order reference',
+);
+```
+
+## Asserting on text
+
+`assertSchemaSeeText()`, `assertSchemaDontSeeText()` and `assertSchemaSeeTextInOrder()` check the text a reader would read in the drawn tree. They take one string or a list. The match is a case sensitive substring of the drawn text, so `Open orders` matches inside `Open orders today`. `assertSchemaSeeTextInOrder()` looks for each text after the end of the previous one.
+
+```php
+use Oriel\Oriel\Schema\Components\Callout;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+$page = Stack::make()->schema([
+    Heading::make('Orders overview'),
+    Callout::make('Delay expected')->description('Carriers are slow.'),
+    Stat::make('Open orders', 42),
+]);
+
+SchemaAssertions::assertSchemaSeeText($page, ['Orders overview', 'Carriers are slow.']);
+SchemaAssertions::assertSchemaDontSeeText($page, 'Cancelled orders');
+SchemaAssertions::assertSchemaSeeTextInOrder($page, ['Orders overview', 'Delay expected', 'Open orders']);
+```
+
+The text set comes from the props the renderer prints, never from a key, a url, a class name or an icon name. `schemaText()` returns it piece by piece in document order, which is what a failed assertion prints.
+
+What counts:
+
+- The `content`, `heading`, `description`, `helperText` and `hint` of any component, which covers texts, headings, sections, callouts, empty states, charts and fields.
+- A label that is drawn: a field's, an entry's, a stat's, an action's, a tab's and a step's.
+- A stat's value, an entry's value and a code entry's value, including each member of a list and the text of an HTML value with its tags stripped.
+- A badge's text, a tab's badge and an action's badge.
+- A sub navigation's item labels, a wizard's `submitLabel` and `cancelLabel`, and a form's submit label.
+- A table's tab and group titles, its column labels, the cells of its text columns (or the column's placeholder where a cell is empty), its header, record and toolbar action labels, and its empty state heading, description and actions while it has no row.
+
+What does not count:
+
+- A component that is not visible, because it is not on the node.
+- A field's value or placeholder, a select's options, a tooltip, an image's alt text, and the cells of an icon, color, image, select, input, toggle or checkbox column.
+- A label the renderer keeps for assistive technology: a field with `hiddenLabel()`, an icon button action, the steps of a wizard with `hiddenHeader()`, and the label of a tabs, sub navigation, icon or wizard container.
+- A toggleable column the table starts hidden, and a table's column labels when it uses a columns layout, which draws no header row.
+- A table's summary rows, pagination and filter controls, a modal's content, and a bulk action, which a reader sees only once rows are selected.
+- A machine value such as a key, a url, a class name or an icon name.
+
+The content of a collapsed section and of an inactive tab counts, because the renderer draws it and the reader can open it.
+
 ## Asserting hidden components
 
 A component that is not visible is left out of the serialized node, so there is no separate visible or hidden assertion. Use `assertSchemaComponentDoesNotExist()` to prove a component was not sent.
@@ -156,13 +274,24 @@ Factories and tests can build realistic rich and markdown content with Faker. Se
 
 ## Method reference
 
-`SchemaAssertions` (all static). Wherever a method takes `$schema`, pass an array node, a `Component`, an `Envelope` or a `Page`.
+`SchemaAssertions` (all static). Wherever a method takes `$schema`, pass an array node, a `Component`, an `Envelope`, a `Page` or the `TestResponse` of an Oriel page.
 
-- `assertSchemaComponentExists(array|Component|Envelope|Page $schema, string $name, ?Closure $checkComponentUsing = null)` Asserts a component with this name or key exists, and optionally that your closure accepts it.
-- `assertSchemaComponentDoesNotExist(array|Component|Envelope|Page $schema, string $name)` Asserts no component with this name or key was serialized.
-- `assertSchemaStateSet(array|Component|Envelope|Page $schema, array|Closure $state)` Asserts each named field serializes the expected default. A closure receives every serialized default by name and returns the map.
-- `assertSchemaComponentStateSet(array|Component|Envelope|Page $schema, string $name, mixed $state)` Asserts the component exists and serializes this default.
-- `assertSchemaComponentStateNotSet(array|Component|Envelope|Page $schema, string $name, mixed $state)` Asserts the component exists and does not carry this state.
-- `schemaComponent(array|Component|Envelope|Page $schema, string $name)` Returns the serialized component, or `null`.
-- `schemaComponentNames(array|Component|Envelope|Page $schema)` Returns every addressable name in the node.
-- `schemaComponentsOfType(array|Component|Envelope|Page $schema, string $type)` Returns every component of one type, in document order.
+- `assertSchemaComponentExists(array|Component|Envelope|Page|TestResponse $schema, string $name, ?Closure $checkComponentUsing = null)` Asserts a component with this name or key exists, and optionally that your closure accepts it.
+- `assertSchemaComponentDoesNotExist(array|Component|Envelope|Page|TestResponse $schema, string $name)` Asserts no component with this name or key was serialized.
+- `assertSchemaStateSet(array|Component|Envelope|Page|TestResponse $schema, array|Closure $state)` Asserts each named field serializes the expected default. A closure receives every serialized default by name and returns the map.
+- `assertSchemaComponentStateSet(array|Component|Envelope|Page|TestResponse $schema, string $name, mixed $state)` Asserts the component exists and serializes this default.
+- `assertSchemaComponentStateNotSet(array|Component|Envelope|Page|TestResponse $schema, string $name, mixed $state)` Asserts the component exists and does not carry this state.
+- `schemaComponent(array|Component|Envelope|Page|TestResponse $schema, string $name)` Returns the serialized component, or `null`.
+- `schemaComponentNames(array|Component|Envelope|Page|TestResponse $schema)` Returns every addressable name in the node.
+- `schemaComponentsOfType(array|Component|Envelope|Page|TestResponse $schema, string $type)` Returns every component of one type, in document order.
+- `schemaText(array|Component|Envelope|Page|TestResponse $schema)` Returns every piece of text the tree draws, in document order.
+- `assertSchemaSeeText(array|Component|Envelope|Page|TestResponse $schema, string|array $text)` Asserts every given text is drawn.
+- `assertSchemaDontSeeText(array|Component|Envelope|Page|TestResponse $schema, string|array $text)` Asserts none of the given texts is drawn.
+- `assertSchemaSeeTextInOrder(array|Component|Envelope|Page|TestResponse $schema, array $texts)` Asserts the texts are drawn in this order.
+- `assertCanSeeTableRecords(array|Component|Envelope|Page|TestResponse $schema, iterable $records, ?string $table = null)` Asserts each record (a model or its row key) is on the drawn page.
+- `assertCanNotSeeTableRecords(array|Component|Envelope|Page|TestResponse $schema, iterable $records, ?string $table = null)` Asserts no given record is on the drawn page.
+- `assertCountTableRecords(array|Component|Envelope|Page|TestResponse $schema, int $count, ?string $table = null)` Asserts the drawn page holds this many records.
+- `assertTableColumnExists(array|Component|Envelope|Page|TestResponse $schema, string $name, ?Closure $checkColumnUsing = null, ?string $table = null)` Asserts the table has this column, and optionally that your closure accepts it.
+- `assertTableColumnDoesNotExist(array|Component|Envelope|Page|TestResponse $schema, string $name, ?Closure $checkColumnUsing = null, ?string $table = null)` Asserts the table has no such column, or that your closure rejects it.
+- `assertTableColumnStateSet(array|Component|Envelope|Page|TestResponse $schema, string $column, mixed $state, mixed $record, ?string $table = null)` Asserts the record's cell in this column is drawn as this state.
+- `assertTableColumnStateNotSet(array|Component|Envelope|Page|TestResponse $schema, string $column, mixed $state, mixed $record, ?string $table = null)` Asserts the record's cell is not drawn as this state.

@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Testing;
 
 use Closure;
+use Illuminate\Contracts\View\View;
+use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Envelope;
+use Oriel\Oriel\Testing\Concerns\AssertsSeeText;
+use Oriel\Oriel\Testing\Concerns\AssertsTables;
 use PHPUnit\Framework\Assert;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Test-facing assertions over a serialized envelope or node, so a test addresses a component by
@@ -28,19 +33,24 @@ use PHPUnit\Framework\Assert;
  * it simply draws nothing.
  *
  * Every method takes the schema as a serialized node, or as the Component, Envelope or Page
- * that serializes to one, so a page test passes the page.
+ * that serializes to one, so a page test passes the page. It also takes the TestResponse of an
+ * Oriel page, from which the schema is read out of the Inertia page props: a full visit and an
+ * `X-Inertia` visit alike.
  */
 final class SchemaAssertions
 {
+    use AssertsSeeText;
+    use AssertsTables;
+
     /**
      * The component addressed by `$name`, anywhere beneath `$schema`. A component's addressable
      * identity is its `name` prop, also its rule key: the name is what a test, a validation message
      * and an error bag all agree on.
      *
-     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page|TestResponse<Response>  $schema
      * @return array<string, mixed>|null
      */
-    public static function schemaComponent(array|Component|Envelope|Page $schema, string $name): ?array
+    public static function schemaComponent(array|Component|Envelope|Page|TestResponse $schema, string $name): ?array
     {
         $schema = self::serialized($schema);
 
@@ -65,10 +75,10 @@ final class SchemaAssertions
      * Every component of `$type` beneath `$schema`, in document order. A depth test asks which
      * types reached this far.
      *
-     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page|TestResponse<Response>  $schema
      * @return list<array<string, mixed>>
      */
-    public static function schemaComponentsOfType(array|Component|Envelope|Page $schema, string $type): array
+    public static function schemaComponentsOfType(array|Component|Envelope|Page|TestResponse $schema, string $type): array
     {
         $schema = self::serialized($schema);
 
@@ -85,10 +95,10 @@ final class SchemaAssertions
      * The schema comes first because it cannot be implied. The closure receives the serialized node
      * and keeps an existence assertion from being satisfied by the wrong component.
      *
-     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page|TestResponse<Response>  $schema
      * @param  (Closure(array<string, mixed>): bool)|null  $checkComponentUsing
      */
-    public static function assertSchemaComponentExists(array|Component|Envelope|Page $schema, string $name, ?Closure $checkComponentUsing = null): void
+    public static function assertSchemaComponentExists(array|Component|Envelope|Page|TestResponse $schema, string $name, ?Closure $checkComponentUsing = null): void
     {
         $schema = self::serialized($schema);
 
@@ -116,9 +126,9 @@ final class SchemaAssertions
     /**
      * Also the spelling of `assertSchemaComponentHidden()` on this wire (see the class docblock).
      *
-     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page|TestResponse<Response>  $schema
      */
-    public static function assertSchemaComponentDoesNotExist(array|Component|Envelope|Page $schema, string $name): void
+    public static function assertSchemaComponentDoesNotExist(array|Component|Envelope|Page|TestResponse $schema, string $name): void
     {
         Assert::assertNull(
             self::schemaComponent($schema, $name),
@@ -134,10 +144,10 @@ final class SchemaAssertions
      * The closure form receives every serialized default keyed by the name that addresses it and
      * returns the expected map, so a field with no default is absent from the map.
      *
-     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page|TestResponse<Response>  $schema
      * @param  array<string, mixed>|Closure(array<string, mixed>): array<string, mixed>  $state
      */
-    public static function assertSchemaStateSet(array|Component|Envelope|Page $schema, array|Closure $state): void
+    public static function assertSchemaStateSet(array|Component|Envelope|Page|TestResponse $schema, array|Closure $state): void
     {
         $schema = self::serialized($schema);
 
@@ -153,9 +163,9 @@ final class SchemaAssertions
     /**
      * The component exists and its serialized `default` equals `$state`.
      *
-     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page|TestResponse<Response>  $schema
      */
-    public static function assertSchemaComponentStateSet(array|Component|Envelope|Page $schema, string $name, mixed $state): void
+    public static function assertSchemaComponentStateSet(array|Component|Envelope|Page|TestResponse $schema, string $name, mixed $state): void
     {
         $component = self::schemaComponent($schema, $name);
 
@@ -176,9 +186,9 @@ final class SchemaAssertions
     /**
      * The component exists and its serialized `default` differs from `$state`.
      *
-     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page|TestResponse<Response>  $schema
      */
-    public static function assertSchemaComponentStateNotSet(array|Component|Envelope|Page $schema, string $name, mixed $state): void
+    public static function assertSchemaComponentStateNotSet(array|Component|Envelope|Page|TestResponse $schema, string $name, mixed $state): void
     {
         $component = self::schemaComponent($schema, $name);
 
@@ -200,10 +210,10 @@ final class SchemaAssertions
      * Every addressable name beneath `$schema`, which makes a failed existence assertion
      * diagnosable.
      *
-     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page|TestResponse<Response>  $schema
      * @return list<string>
      */
-    public static function schemaComponentNames(array|Component|Envelope|Page $schema): array
+    public static function schemaComponentNames(array|Component|Envelope|Page|TestResponse $schema): array
     {
         $schema = self::serialized($schema);
 
@@ -223,17 +233,37 @@ final class SchemaAssertions
     }
 
     /**
-     * @param  array<string, mixed>|Component|Envelope|Page  $schema
+     * @param  array<string, mixed>|Component|Envelope|Page|TestResponse<Response>  $schema
      * @return array<string, mixed>
      */
-    private static function serialized(array|Component|Envelope|Page $schema): array
+    private static function serialized(array|Component|Envelope|Page|TestResponse $schema): array
     {
         return match (true) {
+            $schema instanceof TestResponse => self::responseSchema($schema),
             $schema instanceof Component => $schema->toNode(),
             $schema instanceof Page => $schema->envelope()->toArray()['schema'],
             $schema instanceof Envelope => $schema->toArray()['schema'],
             default => $schema,
         };
+    }
+
+    /**
+     * @param  TestResponse<Response>  $response
+     * @return array<string, mixed>
+     */
+    private static function responseSchema(TestResponse $response): array
+    {
+        $page = match (true) {
+            $response->headers->has('X-Inertia') => $response->json(),
+            $response->original instanceof View => $response->original->getData()['page'] ?? null,
+            default => null,
+        };
+
+        $schema = is_array($page) || is_object($page)
+            ? self::asSchemaNode(data_get(json_decode(json_encode($page, JSON_THROW_ON_ERROR), true), 'props.envelope.schema'))
+            : null;
+
+        return $schema ?? Assert::fail('Failed asserting that the response is an Oriel page: it carries no Inertia page props with an envelope. A partial reload that does not ask for the envelope carries none.');
     }
 
     /**
