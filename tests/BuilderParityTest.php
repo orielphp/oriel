@@ -25,6 +25,7 @@ use Oriel\Oriel\RichContent\TextColor;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\CustomColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\Layout\Grid as LayoutGrid;
@@ -1668,6 +1669,7 @@ function fixtureBuilders(): array
         'nodes/table-filters-placement.json' => fn (): Component => parityPlacedFiltersTable(),
         'nodes/table-column-search.json' => fn (): Component => parityColumnSearchTable(),
         'nodes/color-column.json' => fn (): Component => paletteTable(),
+        'nodes/custom-column.json' => fn (): Component => parityCustomColumnTable(),
         // v5's minValue() and maxValue(): the input's min and max, the rules staying server side (ADR-0164).
         'nodes/text-input-bounds.json' => fn (): Component => TextInput::make('quantity')->integer()->minValue(1)->maxValue(99),
         // v5's plain pattern mask (ADR-0164).
@@ -2508,6 +2510,32 @@ function paletteTable(): Table
         ->records([
             ['_key' => '1', 'name' => 'Slate', 'hex' => '#0f172a', 'accent' => '#ffffff'],
             ['_key' => '2', 'name' => 'Amber', 'hex' => '#f59e0b', 'accent' => '#0a0a0a'],
+        ]);
+}
+
+/**
+ * The application-owned column. `done` carries static props, `stock` a per-record closure beside a
+ * tooltip, so the fixture pins both prop sources and the cell shape the renderer hands the
+ * registered component.
+ */
+function parityCustomColumnTable(): Table
+{
+    return Table::make('orders')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            CustomColumn::make('done')
+                ->label('Done')
+                ->component('acme:progress-bar')
+                ->props(['max' => 100]),
+            CustomColumn::make('stock')
+                ->label('Stock')
+                ->component('acme:level-dots')
+                ->props(fn (mixed $state, array $record): array => ['label' => $record['name'].' stock', 'of' => 5])
+                ->tooltip(fn (mixed $state): string => $state.' of 5'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Slate', 'done' => 40, 'stock' => 2],
+            ['_key' => '2', 'name' => 'Amber', 'done' => 100, 'stock' => 5],
         ]);
 }
 

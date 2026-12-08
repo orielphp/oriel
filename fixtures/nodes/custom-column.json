@@ -1,0 +1,75 @@
+{
+    "type": "table",
+    "props": {
+        "id": "orders",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "done",
+                "label": "Done",
+                "type": "custom",
+                "component": "acme:progress-bar"
+            },
+            {
+                "key": "stock",
+                "label": "Stock",
+                "type": "custom",
+                "component": "acme:level-dots"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Slate",
+                "done": {
+                    "value": 40,
+                    "props": {
+                        "max": 100
+                    }
+                },
+                "stock": {
+                    "value": 2,
+                    "props": {
+                        "label": "Slate stock",
+                        "of": 5
+                    },
+                    "tooltip": "2 of 5"
+                }
+            },
+            {
+                "_key": "2",
+                "name": "Amber",
+                "done": {
+                    "value": 100,
+                    "props": {
+                        "max": 100
+                    }
+                },
+                "stock": {
+                    "value": 5,
+                    "props": {
+                        "label": "Amber stock",
+                        "of": 5
+                    },
+                    "tooltip": "5 of 5"
+                }
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
+        }
+    }
+}

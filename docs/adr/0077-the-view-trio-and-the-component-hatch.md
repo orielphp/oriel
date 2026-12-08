@@ -189,3 +189,15 @@ The tenth election's bundle 2, and the last of the M sizing. D4's notice shipped
 ## Amended by ADR-0145 (2026-10-19)
 
 A `CustomComponent` or `CustomField` subclass whose `nodeType()` is invalid throws when it is built, through a `configure()` override in `GuardsApplicationNode`, and not only when it serializes.
+
+## Amendment 2026-12-07 (the hatch's table cell: CustomColumn)
+
+The hatch had a display branch and a field branch and no table cell, so an application that wanted a progress bar or a sparkline in a column had to build a column type of its own. `Oriel\Oriel\Schema\Columns\CustomColumn` is the table cell twin of `Custom` and `CustomField`, and it adds one member without opening a new record, because the decision is the one this ADR already took: markup never crosses the wire, and the application registers a Vue component.
+
+The column names its component with `component('acme:progress-bar')` under the same namespace rule and the same refusal as the other two, through `guardType()`, which moved with `guardPropValue()` into a shared `GuardsApplicationValues` trait that `GuardsApplicationNode` now uses. `CustomColumn` is a `Column` and not a `Component`, so it could not use the node trait whole. Per row data comes from `props(array|Closure)`, evaluated once per row with `state`, `record` and `column`, and held to the wire rules of a `Custom` node. Two additions follow from where the props travel: a closure nested inside a props array is refused because nothing resolves it, and the names `value` and `rowKey` are refused because the renderer passes the cell state and the row key under them.
+
+The column serialises as `{ "type": "custom", "component": "acme:progress-bar" }` and its cell as `{ "value": <formatted state>, "props"?: {...} }` plus the usual per record decoration. `fixtures/nodes/custom-column.json` pins both prop sources. Everything a column has works unchanged because the class adds no special case: it extends `Column` and overrides only `toArray()` and `serializeCell()`.
+
+The renderer resolves the named component through the same node renderer the hatch uses, so an unregistered key fails the same loud way, with the development placeholder and the production notice of the 2026-09-08 amendment. A custom cell may hold interactive controls, so a column that does calls `disabledClick()` to keep the row link off it.
+
+The parity inventory gains the `Custom columns (ViewColumn)` row in Tables: columns, status `full`, with the Vue for Blade substitution as its divergence.

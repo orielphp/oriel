@@ -111,6 +111,10 @@ final class StatCard extends CustomComponent
 
 `StatCard::make()->label('Revenue')->value('$1,240')->trend('up', 12)` serializes to the same props as the one-off above. A global default for your type is available through `StatCard::configureUsing()`, as on every Oriel component.
 
+## Drawing a table cell
+
+A table column can be drawn by your own component too. `CustomColumn::make('progress')->component('acme:progress-bar')->props(['max' => 100])` follows the same namespace rule, and your registered component receives the cell state as `value`, the row key as `rowKey` and each prop beside them. See [the custom column](/tables/columns/custom).
+
 ## Registering a component
 
 Create a registry that holds your component beside the core ones, then give it to the renderer. `createDefaultRegistry()` returns a registry that already knows every core type, and the map you pass adds yours on top.
@@ -390,5 +394,7 @@ Whatever you add travels on the same wire as the core components. A node has a `
 - `make(?string $name = null)` Starts a field. Throws on an empty name.
 - `nodeType()` Abstract and protected. Returns the namespaced type, which `make()` checks.
 - `prop(string $name, mixed $value)` Protected. Call it from your typed setters.
+
+`CustomColumn` is documented on [its own page](/tables/columns/custom#method-reference).
 
 Every other method on these classes is shared with all components, or with all fields: see the [schema method reference](/schemas/overview#method-reference).

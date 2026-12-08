@@ -56,6 +56,7 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 - [Icon column](tables/columns/icon.mdx)
 - [Image column](tables/columns/image.mdx)
 - [Color column](tables/columns/color.mdx)
+- [Custom column](tables/columns/custom.mdx)
 - [Relationships and aggregates](tables/columns/relationships.mdx)
 - [Editable columns](tables/columns/editable.mdx)
 - [Column groups](tables/columns/groups.mdx)

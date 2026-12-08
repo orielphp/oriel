@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 278 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 279 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_278 rows: 192 full, 10 partial, 1 missing, 18 rejected, 31 settled, 26 oriel-only._
+_279 rows: 193 full, 10 partial, 1 missing, 18 rejected, 31 settled, 26 oriel-only._
 
 ## How to read the numbers
 
@@ -26,9 +26,9 @@ _24 rows: 15 full, 1 partial, 0 missing, 3 rejected, 3 settled, 2 oriel-only._
 
 ## Tables: columns
 
-_45 rows: 35 full, 1 partial, 0 missing, 2 rejected, 4 settled, 3 oriel-only._
+_46 rows: 36 full, 1 partial, 0 missing, 2 rejected, 4 settled, 3 oriel-only._
 
-**Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, the responsive layout (columns that leave at a breakpoint, rows that stack on a phone, a grid of cards), `pushColumns()`, and nodes of the host's own at both ends of the toolbar and before and after the records, typed nodes where v5 injects markup through render hooks. A footer region after the pagination is Oriel's own.
+**Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, CustomColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, the responsive layout (columns that leave at a breakpoint, rows that stack on a phone, a grid of cards), `pushColumns()`, and nodes of the host's own at both ends of the toolbar and before and after the records, typed nodes where v5 injects markup through render hooks. A footer region after the pagination is Oriel's own.
 
 **Gap.** One `partial` row: list page tabs (ADR-0157), on `badgeTooltip()`, `badgeIconPosition()`, the column manager reset on a tab change, `RelationManager::getTabs()` and lazy badges on a manager's table. `ColumnGroup` is `settled`: headings over runs of columns, a whole group moved by its heading and toggled together in the manager, with an `Htmlable` label refused. `SelectColumn` is `settled` too: built through its relationship family and small setters, with `optionsSearchPrompt()` and four inert or markup members refused.
 

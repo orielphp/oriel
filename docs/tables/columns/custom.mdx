@@ -1,0 +1,92 @@
+---
+title: "Custom column"
+description: "Draw a table cell with your own Vue component: name the component in PHP, pass per row props, and register it with the renderer."
+---
+
+`CustomColumn` draws each cell of a column with a Vue component your application registers. It is the table cell form of [your own components](/advanced/extending): the column carries data and your component decides how it looks.
+
+```php
+use Oriel\Oriel\Schema\Columns\CustomColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('orders')
+    ->records([
+        ['name' => 'Slate', 'done' => 40],
+        ['name' => 'Amber', 'done' => 100],
+    ])
+    ->columns([
+        TextColumn::make('name'),
+        CustomColumn::make('done')
+            ->label('Done')
+            ->component('acme:progress-bar')
+            ->props(['max' => 100]),
+    ])
+```
+
+`component()` takes the registry key of your Vue component. It follows the same rule as `Custom` and `CustomField`: a lowercase kebab-case name behind a vendor namespace, such as `acme:progress-bar`. A name without a colon belongs to Oriel and throws. A column that never calls `component()` throws when the table serializes.
+
+## Passing props per row
+
+`props()` takes an array, or a closure that runs once for each row. The closure may ask for `$state`, `$record` and `$column`.
+
+```php
+use App\Models\Order;
+use Oriel\Oriel\Schema\Columns\CustomColumn;
+
+CustomColumn::make('stock')
+    ->component('acme:level-dots')
+    ->props(fn (int $state, Order $record): array => [
+        'label' => $record->name.' stock',
+        'of' => $record->capacity,
+    ])
+```
+
+Props follow the wire rules of a `Custom` node: scalars, arrays, backed enums and `JsonSerializable` values. A prop that cannot cross the wire throws and names the prop. A closure nested inside a props array throws too, because nothing would resolve it. Return the value from a `props()` closure instead.
+
+A prop named `value` or `rowKey` throws, because the renderer passes the cell state and the row key under those names.
+
+## Registering the component
+
+Register the component under the same key, in the registry you give the renderer, as described in [registering a component](/advanced/extending#registering-a-component).
+
+```ts
+import { createDefaultRegistry } from '@orielphp/vue3';
+import ProgressBar from './ProgressBar.vue';
+
+export const registry = createDefaultRegistry({
+    'acme:progress-bar': ProgressBar,
+});
+```
+
+Your component receives the cell state as `value`, the row key as `rowKey`, and each prop from `props()` as a prop of its own. Declare every prop you expect, because the renderer passes only declared props.
+
+```vue resources/js/components/ProgressBar.vue
+<script setup lang="ts">
+defineProps<{
+    value: number | null;
+    rowKey: string;
+    max?: number;
+}>();
+</script>
+
+<template>
+    <progress :value="value ?? 0" :max="max ?? 100" :aria-label="`${value ?? 0} of ${max ?? 100}`" />
+</template>
+```
+
+A column whose component is not registered draws the same notice as any unregistered node. Development names the key, and a production build says that part of the page could not be displayed.
+
+## Everything else still works
+
+A custom column is an ordinary column. `label()`, `sortable()`, `searchable()`, `toggleable()`, `alignment()`, `width()`, `hidden()`, `formatStateUsing()`, `tooltip()` and `url()` behave as on any column, and the column appears in the column manager and in saved views. It works in the stacked layout on a small screen and in a relation manager's table.
+
+The state your component receives is the value after `formatStateUsing()`. A custom cell may hold interactive controls, and a control cannot sit inside the row link, so call `disabledClick()` on a column that does.
+
+## Method reference
+
+- `make(string $key)` Create a custom column that reads the attribute or array key.
+- `component(string $type)` The namespaced registry key of the Vue component that draws the cell. Throws on a name without a vendor namespace.
+- `props(array|Closure $props)` Data passed to the component for each row. A closure receives `$state`, `$record` and `$column`.
+
+Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).

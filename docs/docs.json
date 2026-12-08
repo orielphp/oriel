@@ -92,6 +92,7 @@
                             "tables/columns/icon",
                             "tables/columns/image",
                             "tables/columns/color",
+                            "tables/columns/custom",
                             "tables/columns/relationships",
                             "tables/columns/editable",
                             "tables/columns/groups",

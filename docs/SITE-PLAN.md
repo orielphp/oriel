@@ -85,6 +85,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `tables/columns/icon` | Icon column | 10-tables/02-columns | `/oriel-users` | S | done |
 | `tables/columns/image` | Image column, stacked, circular | 10-tables/02-columns | `/oriel-users` | S | done |
 | `tables/columns/color` | Color column | 10-tables/02-columns | `/oriel-projects` | XS | done |
+| `tables/columns/custom` | Custom column | 10-tables/02-columns | `/oriel-projects` | XS | done |
 | `tables/columns/relationships` | Relationship paths and aggregates | 10-tables/02-columns | `/oriel-projects` | S | done |
 | `tables/columns/editable` | Toggle, checkbox, select and text input columns, server side edits | 10-tables/02-columns | `/oriel-select-cells`, `/oriel-projects` | M | done |
 | `tables/columns/groups` | Column groups | 10-tables/02-columns | `/oriel-column-groups` | S | done |
