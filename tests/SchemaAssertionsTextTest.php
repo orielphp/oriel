@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Columns\ColorColumn;
+use Oriel\Oriel\Schema\Columns\Layout\Split;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Callout;
 use Oriel\Oriel\Schema\Components\EmptyState;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -151,4 +153,21 @@ it('reads a column placeholder where the cell is empty', function (): void {
     $table = Table::make('notes')->records([['_key' => '1', 'body' => null]])->columns([TextColumn::make('body')->placeholder('No notes.')]);
 
     SchemaAssertions::assertSchemaSeeText($table, 'No notes.');
+});
+
+it('does not see a bulk action, drawn only once rows are selected, and sees the other toolbar actions', function (): void {
+    $table = Table::make('notes')
+        ->records([['_key' => '1', 'body' => 'Hello']])
+        ->columns([TextColumn::make('body')])
+        ->toolbarActions([BulkAction::make('Archive selected')->action('/notes/archive'), Action::make('Export notes')->url('/notes/export')]);
+
+    SchemaAssertions::assertSchemaSeeText($table, 'Export notes');
+    SchemaAssertions::assertSchemaDontSeeText($table, 'Archive selected');
+});
+
+it('does not see column labels of a columns layout table, which draws no header row, and sees them otherwise', function (): void {
+    $records = [['_key' => '1', 'title' => 'Slate']];
+
+    SchemaAssertions::assertSchemaDontSeeText(Table::make('a')->records($records)->columns([Split::make([TextColumn::make('title')->label('Product title')])]), 'Product title');
+    SchemaAssertions::assertSchemaSeeText(Table::make('b')->records($records)->columns([TextColumn::make('title')->label('Product title')]), 'Product title');
 });
