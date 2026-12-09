@@ -103,6 +103,22 @@ class UsersPage extends Page
 
 Left unset, `getTitle()` derives a title from the class name without its `Page` suffix, so `UsersPage` reads as "Users". A class named only `Page`, or ending in lower case `page` such as `Homepage`, keeps its whole name.
 
+## Setting the content width
+
+Inside [the application shell](/pages/shell#limiting-the-content-width) a page is held to 80rem and centred. Set `$maxContentWidth` on a page, or override `getMaxContentWidth()`, to a `Width` case for a different limit, as in Filament. `Width::Full` removes the limit.
+
+```php app/Pages/ReportPage.php
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Enums\Width;
+
+class ReportPage extends Page
+{
+    protected Width|string|null $maxContentWidth = Width::Full;
+}
+```
+
+The page sends the value beside the envelope as the `maxContentWidth` prop, and the shell reads it over its own `max-content-width`. The value is a `Width` case or its string, such as `'5xl'`. Any other string throws an `InvalidArgumentException` when the page renders. A page that declares nothing sends nothing, so the shell's width applies. A [simple page](#drawing-a-page-without-the-shell) uses the same property for its card.
+
 ## Reading the request
 
 `content()` takes no parameters. Read the current request through `request()`, which returns the request the page was invoked with.
@@ -380,6 +396,7 @@ Mount one Oriel app per page. Each app generates its own ids, so two on the same
 - `protected function content(): array` The page body as a flat list of components. Required.
 - `protected function regions(): array` Region name to a closure returning that region's components, or to a `DeferredRegion`. See [regions](/pages/regions).
 - `protected function extraProps(): array` Extra Inertia props, merged after the page's own.
+- `protected Width|string|null $maxContentWidth` and `getMaxContentWidth()` The page's content width in the shell, a `Width` case or its string. None by default, so the shell's applies. See [setting the content width](#setting-the-content-width).
 - `getBreadcrumbs(): array` The trail above the page, URLs to labels, the page itself last. Empty by default. See [navigation and breadcrumbs](/pages/navigation).
 - `protected function request(): Request` The request the page was invoked with.
 

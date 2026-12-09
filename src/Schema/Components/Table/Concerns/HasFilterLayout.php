@@ -38,6 +38,7 @@ trait HasFilterLayout
         Width::ExtraSmall,
         Width::SevenExtraLarge,
         Width::Screen,
+        Width::Full,
     ];
 
     /**

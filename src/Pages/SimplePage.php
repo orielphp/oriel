@@ -27,16 +27,9 @@ abstract class SimplePage extends Page
     /** v5's `HasMaxWidth`: the card's width, before maxContentWidth, else v5's Large. */
     protected Width|string|null $maxWidth = null;
 
-    protected Width|string|null $maxContentWidth = null;
-
     public function getMaxWidth(): Width|string|null
     {
         return $this->maxWidth;
-    }
-
-    public function getMaxContentWidth(): Width|string|null
-    {
-        return $this->maxContentWidth;
     }
 
     /** v5's hook, false on a simple page and true on its Login: the page's form buttons share the card's width. */

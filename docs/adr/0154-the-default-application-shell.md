@@ -526,3 +526,6 @@ The two state theme button becomes v5's light, dark and system choice, a `user` 
 
 R9's 24rem minimum (`resultsMinWidth`, Q6) is for the 16rem desktop column. In the phone sheet, about 18rem wide, it pushed the results panel out of the sheet and past a 390px screen's edge (round 20 phone review, `open/global-search.png`). The shell now passes the minimum only off a phone; in the sheet the panel takes the field's width. Test: renderer `tests/shell.test.ts` "keeps the search results inside the sheet, with no desktop minimum width".
 
+## Amendment (2026-12-09): the content width
+
+The shell's main area is held to a maximum width, 7xl by default, set by the `maxContentWidth` prop and per page by the page's own declaration, with `full` for no limit (ADR-0173). The prop joins the shell's public contract (ADR-0052 D2). BREAKING for the look of every application on the default shell. The design specification above, which draws the page at the inset's full width, reads as amended.

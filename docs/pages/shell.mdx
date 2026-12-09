@@ -96,6 +96,20 @@ Cmd or Ctrl plus B collapses and expands the sidebar. While focus is in a field 
 
 Cmd or Ctrl plus K focuses the search field from anywhere, including from inside a field, and opens the collapsed sidebar or the phone sheet first. A field that already uses the chord keeps it: in the markdown editor it inserts a link. Pass your own `keyBindings` in `search` to use other chords, or `[]` to claim none. The hint at the end of the field shows the first binding; set `keyBindingSuffix` to `false` in `search` to hide it.
 
+## Limiting the content width
+
+The shell holds the page to 80rem and centres it in the panel, as Filament does, so a table or a form does not stretch across a wide screen. The header row stays full width. Pass `max-content-width` a `Width` token to change the limit for every page, or `full` for none.
+
+```vue
+<OrielShell max-content-width="5xl">
+    <slot />
+</OrielShell>
+```
+
+The tokens are `xs`, `sm`, `md`, `lg`, `xl`, `2xl`, `3xl`, `4xl`, `5xl`, `6xl`, `7xl` (the default), `screen` and `full`, the values of the PHP `Width` enum. A token outside that list is put on the wrapper as a class string, which your Tailwind build must see.
+
+A page declares its own width, which wins over the shell's. See [setting the content width](/pages/overview#setting-the-content-width).
+
 ## Adding a theme button
 
 Bind `v-model:appearance` to draw a theme button in the header, beside the bell. It takes `light`, `dark` or `system` and shows the current one as a sun, a moon or a monitor. Each press moves to the next mode, light to dark to system and back to light, and emits it. Its screen reader name says both, for example "Theme: Light, Enable dark theme", and a press is announced in a status region. Saving the choice and setting the `dark` class are your app's job, as the starter kit's `useAppearance` does. Without the binding the shell draws no theme button.
@@ -249,6 +263,7 @@ Props:
 | `open` | none | The sidebar's state, with `v-model:open`. |
 | `navigation` | the `orielNavigation` prop | The groups the sidebar draws. |
 | `breadcrumbs` | the `orielBreadcrumbs` prop | The trail the header draws. |
+| `maxContentWidth` | `7xl` | The widest the page may be, a `Width` token such as `5xl`, or `full` for no limit. A page's own width wins. |
 | `mountHosts` | `true` | Mount `OrielModalHost` and `OrielToaster`. |
 | `toaster` | `{}` | Passed to the toaster: `alignment` and `verticalAlignment`. |
 | `labels` | English | The shell's own strings, by key. |

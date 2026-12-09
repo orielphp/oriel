@@ -250,7 +250,7 @@ Table::make('members')
     ->query(User::query())
 ```
 
-A form needs room for its fields, so the widths from `Width::Small` to `Width::SixExtraLarge` are accepted. `Width::ExtraSmall`, `Width::SevenExtraLarge` and `Width::Screen` throw an `InvalidArgumentException`.
+A form needs room for its fields, so the widths from `Width::Small` to `Width::SixExtraLarge` are accepted. `Width::ExtraSmall`, `Width::SevenExtraLarge`, `Width::Screen` and `Width::Full` throw an `InvalidArgumentException`.
 
 `AboveContent`, `AboveContentCollapsible` and `BelowContent` draw the form inline at the full width of the table, so there is no box to bound. Setting a width on one of them throws an `InvalidArgumentException` when the table is serialized. When a table configuration default sets a width that an inline layout cannot use, `filtersFormWidth(null)` clears it.
 

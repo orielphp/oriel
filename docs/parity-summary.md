@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 279 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 280 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_279 rows: 193 full, 10 partial, 1 missing, 18 rejected, 31 settled, 26 oriel-only._
+_280 rows: 194 full, 10 partial, 1 missing, 18 rejected, 31 settled, 26 oriel-only._
 
 ## How to read the numbers
 
@@ -98,7 +98,7 @@ _17 rows: 11 full, 0 partial, 0 missing, 1 rejected, 1 settled, 4 oriel-only._
 
 ## Pages and panels
 
-_33 rows: 18 full, 3 partial, 0 missing, 5 rejected, 4 settled, 3 oriel-only._
+_34 rows: 19 full, 3 partial, 0 missing, 5 rejected, 4 settled, 3 oriel-only._
 
 **Whole.** The Page primitive with v5's `canAccess()` asked on every endpoint, Resources building List/Create/View/Edit from one class with v5's header and widget hooks (opt in on any Page), RelationManagers with pivot data, the associate family and create, edit and delete factories over `form()`, Oriel's own actions left out where the route's policy would refuse, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, application-owned node and field types, and breadcrumbs in v5's shape with its `$breadcrumb` rename. Widget lazy loading and chart chrome is `settled`. Record sub navigation in v5's three positions and the related records page (ADR-0167). v5's simple page for a login form and the account and info widgets (ADR-0171).
 

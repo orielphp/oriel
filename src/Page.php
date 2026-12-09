@@ -27,6 +27,7 @@ use Inertia\OptionalProp;
 use Inertia\Rescuable;
 use Inertia\Response;
 use Inertia\Support\Header;
+use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Actions\ActionStatus;
@@ -66,6 +67,7 @@ use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Entries\Entry;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
+use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 use Oriel\Oriel\Schema\Support\FormState;
@@ -93,6 +95,9 @@ abstract class Page implements HasMiddleware
      * suffix, so `UsersPage` reads "Users".
      */
     protected static ?string $title = null;
+
+    /** v5's `$maxContentWidth`: this page's content width in the shell, else the shell's own (7xl by default). */
+    protected Width|string|null $maxContentWidth = null;
 
     private ?Request $requestInstance = null;
 
@@ -570,14 +575,33 @@ abstract class Page implements HasMiddleware
         return $component;
     }
 
+    public function getMaxContentWidth(): Width|string|null
+    {
+        return $this->maxContentWidth;
+    }
+
     /**
-     * Props a page layout reads beside the envelope (the simple page's heading).
+     * Props a page layout reads beside the envelope (the simple page's heading, the shell's
+     * content width).
      *
      * @return array<string, mixed>
      */
     protected function layoutProps(): array
     {
-        return [];
+        $width = $this->getMaxContentWidth();
+
+        if ($width === null) {
+            return [];
+        }
+
+        $width = $width instanceof Width ? $width : Width::tryFrom($width) ?? throw new InvalidArgumentException(sprintf(
+            '%s declares the content width "%s", which is not one of %s.',
+            static::class,
+            $width,
+            implode(', ', array_map(static fn (Width $case): string => $case->value, Width::cases())),
+        ));
+
+        return ['maxContentWidth' => $width->value];
     }
 
     /**

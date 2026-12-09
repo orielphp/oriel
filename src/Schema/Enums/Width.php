@@ -8,7 +8,8 @@ namespace Oriel\Oriel\Schema\Enums;
  * A bounded width vocabulary under v5's Width member names. The case value is the size token on
  * the wire, mapped to the renderer's max-width scale. Shared by a modal's `modal.width` and a
  * table's `filtersFormWidth`, which refuses the two ends of the scale (see
- * `HasFilterLayout::filtersFormWidth()`).
+ * `HasFilterLayout::filtersFormWidth()`). `Full` is no limit: a page's content width, or a simple
+ * page's card, at the full width of its container.
  */
 enum Width: string
 {
@@ -23,6 +24,7 @@ enum Width: string
     case FiveExtraLarge = '5xl';
     case SixExtraLarge = '6xl';
     case SevenExtraLarge = '7xl';
+    case Full = 'full';
     case Screen = 'screen';
 
     /**

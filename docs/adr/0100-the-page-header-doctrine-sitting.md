@@ -167,3 +167,7 @@ D1's line that the base Page takes no header member still holds. ADR-0147 D32 ge
 ## Amended by ADR-0154 (2026-11-25)
 
 "What is Panel-only, and stays refused under every answer" (`docs/adr/0100-the-page-header-doctrine-sitting.md:33`) no longer covers breadcrumbs, and the Panel's definition (`:13`) is read without "breadcrumbs" in its parenthesis; the decision text stays as written. v5 derives them from resource registration under the Panel; Oriel derives them in `Page::getBreadcrumbs()` and the resource pages, sends them as the `orielBreadcrumbs` page prop and draws them in a Vue component, so no Panel gates them. Sub navigation, the render hook injection points and the page table widget bridge stay refused.
+
+## Amended by ADR-0173 (2026-12-09)
+
+D1's line that `$maxContentWidth` is reached "through `extraProps()` to the application's own layout" (`docs/adr/0100-the-page-header-doctrine-sitting.md:33`) is superseded: a `Page` now declares `$maxContentWidth` and `getMaxContentWidth()` as v5 does, and sends the value as the page prop `maxContentWidth`, which `OrielShell` reads over its own `maxContentWidth` prop (default 7xl). An `extraProps()` entry of that name still works, since extra props are spread last. The decision text stays as written.

@@ -234,6 +234,7 @@ it('takes the form width as a case, a string, a Closure or null, and a configure
 
     expect(fn () => reviewFilteredTable()->filtersFormWidth(Width::Screen))->toThrow(InvalidArgumentException::class, 'Width::Screen is not a usable filters form width')
         ->and(fn () => reviewFilteredTable()->filtersFormWidth('7xl'))->toThrow(InvalidArgumentException::class, 'Width::SevenExtraLarge is not a usable')
+        ->and(fn () => reviewFilteredTable()->filtersFormWidth(Width::Full))->toThrow(InvalidArgumentException::class, 'Width::Full is not a usable')
         ->and(fn () => reviewFilteredTable()->filtersFormWidth('wide'))->toThrow(InvalidArgumentException::class, 'The filters form width "wide" is not one of')
         ->and(fn () => reviewProps(reviewFilteredTable()->filtersFormWidth(fn (): string => 'screen')))->toThrow(InvalidArgumentException::class, 'Width::Screen is not a usable');
 });
