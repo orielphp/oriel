@@ -177,6 +177,8 @@ The icon is decorative. A screen reader announces the heading and skips the icon
 
 You may place components at the end of the header row, beside the heading, using `headerActions()`. `afterHeader()` is the same region under another name, so calling both keeps the last call.
 
+When the header is too narrow to hold the region beside the title and description (a phone, a modal, a grid column), the region wraps below them at its own width instead of squeezing them, as in Filament.
+
 ```php
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Section;
