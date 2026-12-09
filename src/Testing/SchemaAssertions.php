@@ -35,7 +35,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Every method takes the schema as a serialized node, or as the Component, Envelope or Page
  * that serializes to one, so a page test passes the page. It also takes the TestResponse of an
  * Oriel page, from which the schema is read out of the Inertia page props: a full visit and an
- * `X-Inertia` visit alike.
+ * `X-Inertia` visit alike, with the regions the response carries read in the place their
+ * `Region` placeholder holds. A region addressed by name is a node holding its own content, so
+ * passing it scopes an assertion to that region.
  */
 final class SchemaAssertions
 {
@@ -248,6 +250,11 @@ final class SchemaAssertions
     }
 
     /**
+     * The envelope schema with every region the response carries grafted into its placeholder, so
+     * every reader sees the page as drawn. A region with no placeholder in what the response
+     * carries (a partial reload that asks only for regions) is kept under a `region` node of its
+     * own, beneath a `regions` root. A placeholder whose region is not in the response stays empty.
+     *
      * @param  TestResponse<Response>  $response
      * @return array<string, mixed>
      */
@@ -259,11 +266,84 @@ final class SchemaAssertions
             default => null,
         };
 
-        $schema = is_array($page) || is_object($page)
-            ? self::asSchemaNode(data_get(json_decode(json_encode($page, JSON_THROW_ON_ERROR), true), 'props.envelope.schema'))
+        $props = is_array($page) || is_object($page)
+            ? data_get(json_decode(json_encode($page, JSON_THROW_ON_ERROR), true), 'props')
             : null;
 
-        return $schema ?? Assert::fail('Failed asserting that the response is an Oriel page: it carries no Inertia page props with an envelope. A partial reload that does not ask for the envelope carries none.');
+        $schema = is_array($props) ? self::asSchemaNode(data_get($props, 'envelope.schema')) : null;
+        $regions = is_array($props) ? data_get($props, Page::REGIONS_PROP) : null;
+
+        if ($schema === null && ! is_array($regions)) {
+            Assert::fail('Failed asserting that the response is an Oriel page: it carries no Inertia page props with an envelope or regions. A partial reload that asks for neither carries none.');
+        }
+
+        $carried = [];
+
+        foreach (is_array($regions) ? $regions : [] as $name => $nodes) {
+            if (is_string($name) && is_array($nodes)) {
+                $carried[$name] = $nodes;
+            }
+        }
+
+        $schema = $schema === null ? null : self::graftRegions($schema, $carried);
+
+        $unplaced = array_map(
+            static fn (string $name, array $nodes): array => ['type' => 'region', 'props' => ['name' => $name], 'children' => $nodes],
+            array_keys($carried),
+            $carried,
+        );
+
+        return match (true) {
+            $schema === null => ['type' => 'regions', 'children' => $unplaced],
+            $unplaced === [] => $schema,
+            default => ['type' => 'regions', 'children' => [$schema, ...$unplaced]],
+        };
+    }
+
+    /**
+     * Each region placeholder takes its region's nodes as children, taking them out of `$carried`
+     * so what remains is the regions that found no placeholder.
+     *
+     * @param  array<string, mixed>  $node
+     * @param  array<string, array<mixed>>  $carried
+     * @return array<string, mixed>
+     */
+    private static function graftRegions(array $node, array &$carried): array
+    {
+        $props = self::asSchemaNode($node['props'] ?? null) ?? [];
+        $name = $props['name'] ?? null;
+
+        if (($node['type'] ?? null) === 'region' && is_string($name) && isset($carried[$name])) {
+            $node['children'] = $carried[$name];
+            unset($carried[$name]);
+        }
+
+        $children = [];
+
+        foreach ((array) ($node['children'] ?? []) as $child) {
+            $children[] = self::graftChild($child, $carried);
+        }
+
+        $slots = [];
+
+        foreach ((array) ($node['slots'] ?? []) as $slot => $members) {
+            foreach ((array) $members as $member) {
+                $slots[$slot][] = self::graftChild($member, $carried);
+            }
+        }
+
+        // An absent key stays absent: a node carries children or slots only when it has some.
+        $node = [...$node, ...($children === [] ? [] : ['children' => $children]), ...($slots === [] ? [] : ['slots' => $slots])];
+
+        return $node;
+    }
+
+    /** @param  array<string, array<mixed>>  $carried */
+    private static function graftChild(mixed $child, array &$carried): mixed
+    {
+        $node = self::asSchemaNode($child);
+
+        return $node === null ? $child : self::graftRegions($node, $carried);
     }
 
     /**

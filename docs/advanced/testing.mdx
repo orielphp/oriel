@@ -39,7 +39,7 @@ A node is still accepted, which is what `toNode()` returns and what `toArray()['
 
 ## Asserting on a response
 
-Pass the `TestResponse` of an Oriel page and every helper on this page reads the schema out of the response's Inertia page props. A full page load and an Inertia visit both work, so the test is the HTTP test you already write.
+Pass the `TestResponse` of an Oriel page and every helper on this page reads the schema and the regions out of the response's Inertia page props. A full page load and an Inertia visit both work, so the test is the HTTP test you already write.
 
 ```php tests/Feature/OrdersPageTest.php
 namespace Tests\Feature;
@@ -54,7 +54,56 @@ it('lists the orders', function () {
 });
 ```
 
-A response that is not an Oriel page fails with a message saying so. So does a partial reload that did not ask for the `envelope` prop, since it carries no schema.
+A response that is not an Oriel page fails with a message saying so. So does a partial reload that asks for neither the `envelope` nor a region, since it carries no schema.
+
+### Regions
+
+A page that draws content in [regions](/pages/regions) sends it under `props.regions`, not in the envelope. Every helper on this page reads those regions too: each one is read in the place its `Region::make()` placeholder holds in the page, so document order and the text assertions follow what the reader sees.
+
+```php tests/Feature/DashboardPageTest.php
+namespace Tests\Feature;
+
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+it('draws the tasks region', function () {
+    $response = $this->get('/dashboard')->assertOk();
+
+    SchemaAssertions::assertCountTableRecords($response, 2);
+    SchemaAssertions::assertSchemaSeeText($response, 'Three tasks open');
+});
+
+it('reloads one region', function () {
+    $response = $this->get('/dashboard', [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => 'regions.tasks',
+    ])->assertOk();
+
+    SchemaAssertions::assertCanSeeTableRecords($response, ['t1']);
+    SchemaAssertions::assertSchemaDontSeeText($response, 'Three tasks open');
+});
+```
+
+The helpers see what the response carries and nothing more:
+
+- A [deferred region](/advanced/deferred-regions) is absent from the first response, so its content is not seen until a partial reload that names it. A placeholder whose region is not in the response stays empty.
+- A partial reload that carries only regions has no envelope, so only the regions it names are seen. Anything outside them, such as a heading in the envelope, is not.
+
+To assert on one region, address it by name and pass the node it returns. The region placeholder holds its content, so the assertion reads that region alone.
+
+```php tests/Feature/DashboardRegionTest.php
+namespace Tests\Feature;
+
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+it('keeps the summary out of the tasks region', function () {
+    $tasks = SchemaAssertions::schemaComponent($this->get('/dashboard'), 'tasks');
+
+    SchemaAssertions::assertSchemaSeeText($tasks, 'Write the ADR');
+    SchemaAssertions::assertSchemaDontSeeText($tasks, 'Three tasks open');
+});
+```
 
 ## Finding a component
 
@@ -237,6 +286,8 @@ What does not count:
 - A machine value such as a key, a url, a class name or an icon name.
 
 The content of a collapsed section and of an inactive tab counts, because the renderer draws it and the reader can open it.
+
+An application's own component is opaque to these assertions. Oriel cannot know which props of a [`Custom`](/advanced/extending) node are text, so only the props that carry text on every component (`label`, `heading`, `content`, `description`, `helperText` and `hint`) are read, and the cell of a custom column is never read. Assert on that state through the node itself, with `schemaComponent()`.
 
 ## Asserting hidden components
 

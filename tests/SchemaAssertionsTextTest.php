@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Columns\ColorColumn;
+use Oriel\Oriel\Schema\Columns\CustomColumn;
 use Oriel\Oriel\Schema\Columns\Layout\Split;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Callout;
+use Oriel\Oriel\Schema\Components\Custom;
 use Oriel\Oriel\Schema\Components\EmptyState;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -170,4 +172,16 @@ it('does not see column labels of a columns layout table, which draws no header 
 
     SchemaAssertions::assertSchemaDontSeeText(Table::make('a')->records($records)->columns([Split::make([TextColumn::make('title')->label('Product title')])]), 'Product title');
     SchemaAssertions::assertSchemaSeeText(Table::make('b')->records($records)->columns([TextColumn::make('title')->label('Product title')]), 'Product title');
+});
+
+it('treats an application component as opaque: a Custom node and a CustomColumn cell contribute no props as text', function (): void {
+    $page = Stack::make()->schema([
+        Custom::make('acme:stat-card')->prop('amount', 'Hidden amount')->prop('unit', 'Hidden unit'),
+        Table::make('orders')
+            ->records([['_key' => 'a1', 'reference' => 'ORD-1', 'progress' => 'Hidden cell']])
+            ->columns([TextColumn::make('reference'), CustomColumn::make('progress')->component('acme:progress-bar')]),
+    ]);
+
+    SchemaAssertions::assertSchemaSeeText($page, 'ORD-1');
+    SchemaAssertions::assertSchemaDontSeeText($page, ['Hidden amount', 'Hidden unit', 'Hidden cell']);
 });
