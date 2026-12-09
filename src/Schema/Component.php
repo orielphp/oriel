@@ -170,7 +170,7 @@ abstract class Component
      *
      * @param  array<Component>  $components
      */
-    private function adopt(array $components, bool $rebind = false): void
+    protected function adopt(array $components, bool $rebind = false): void
     {
         foreach ($components as $component) {
             if ($rebind || $component->container === null) {

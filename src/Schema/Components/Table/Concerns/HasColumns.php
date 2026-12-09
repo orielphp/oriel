@@ -354,6 +354,18 @@ trait HasColumns
     #[\Override]
     protected function slotComponents(): array
     {
+        $this->adoptColumnFooters();
+
         return [...parent::slotComponents(), ...array_merge(...array_map(static fn (Column $column): array => $column->footerComponents(), $this->flatColumns))];
+    }
+
+    /**
+     * A footer component is held by this table as a region's is, so a disabled container above the
+     * table reaches it. Adopted when read, because a column has no table: footer() may run before
+     * or after columns(), and the table may reach its own container later still.
+     */
+    private function adoptColumnFooters(): void
+    {
+        $this->adopt(array_merge(...array_map(static fn (Column $column): array => $column->footerComponents(), $this->declaredFlatColumns)));
     }
 }

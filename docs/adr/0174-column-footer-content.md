@@ -34,3 +34,7 @@ So v5 has no counterpart, and nothing here can be done through its own seam: the
 ## Tests
 
 Core: `tests/TableColumnFooterTest.php` (the wire for a declared, an absent and a hidden column, a footer action reachable through the call route with no row key and a hidden column's footer a 404, summary rows unchanged by a footer, the layout and bulk refusals). Renderer: `tests/table-column-footer.test.ts`. Playground: `tests/Browser/OrielColumnFooterTest.php`, one test for the geometry of a centred column and for a footer action doing its work.
+
+## Amendment (2026-12-09): a footer component is adopted by its table
+
+A footer component had no container, so a field in one did not see a disabled section above the table, which a region component does. The table now adopts the footers of its declared columns, as `slot()` adopts a region, when it serializes and when a walk reads them (`HasColumns::adoptColumnFooters()`). It adopts on read because a column has no table, so `footer()` may run before or after `columns()`, and the table may reach its own container after both. Test: `tests/TableColumnFooterTest.php` "holds a footer component as a region holds one".

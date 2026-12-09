@@ -13,6 +13,8 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 
@@ -140,4 +142,20 @@ it('refuses a footer beside layout columns, and a bulk action in one', function 
 
     expect(fn () => TextColumn::make('feature')->footer([ActionGroup::make([BulkAction::make('Archive')->action('/archive')])]))
         ->toThrow(InvalidArgumentException::class);
+});
+
+it('holds a footer component as a region holds one, so a disabled container above the table reaches it', function (): void {
+    $seats = TextColumn::make('seats');
+
+    $table = footerMatrix([TextColumn::make('feature')->footer([TextInput::make('before')]), $seats])
+        ->footer([TextInput::make('region')]);
+
+    // Declared after columns(), the other order; and the table reaches its container last.
+    $seats->footer([TextInput::make('after')]);
+
+    $section = Section::make('Locked')->disabled()->schema([$table])->toNode()['children'][0]['props'];
+
+    expect($section['columns'][0]['footer'][0]['props']['disabled'])->toBeTrue()
+        ->and($section['columns'][1]['footer'][0]['props']['disabled'])->toBeTrue()
+        ->and($table->contentRegionComponents()[0]->isDisabled())->toBeTrue();
 });

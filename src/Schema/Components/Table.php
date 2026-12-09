@@ -233,6 +233,8 @@ final class Table extends Component implements DefersLoading
 
         $this->prepareForSerialization();
 
+        $this->adoptColumnFooters();
+
         $state = match (true) {
             $this->records !== null => $this->serializeRecords(),
             $this->isWithheld() => $this->serializeWithheldQuery(request()),
