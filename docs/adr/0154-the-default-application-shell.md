@@ -529,3 +529,7 @@ R9's 24rem minimum (`resultsMinWidth`, Q6) is for the 16rem desktop column. In t
 ## Amendment (2026-12-09): the content width
 
 The shell's main area is held to a maximum width, 7xl by default, set by the `maxContentWidth` prop and per page by the page's own declaration, with `full` for no limit (ADR-0173). The prop joins the shell's public contract (ADR-0052 D2). BREAKING for the look of every application on the default shell. The design specification above, which draws the page at the inset's full width, reads as amended.
+
+## Amendment (2026-12-09): a fourth ground for vendored edits
+
+Rule 2 (`docs/agents.md`) now allows a vendored edit on a fourth ground, defect repair: repairing a functional defect the source ships, when a test fails without the edit. The first edit to use it is in `src/components/ui/sidebar/SidebarProvider.vue`: with a controlled model the provider only emits `update:open`, so it wrote the `sidebar_state` cookie from the stale model value and a reload restored the opposite state. The cookie now takes the value being set (renderer 0fccd92, registered in `tests/vendored-edits.test.ts`). The maintainer elected the ground on 2026-12-09. D8's STOP condition names three grounds as they stood on 2026-11-25 and is left as written.
