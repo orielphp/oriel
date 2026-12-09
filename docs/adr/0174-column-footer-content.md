@@ -33,4 +33,4 @@ So v5 has no counterpart, and nothing here can be done through its own seam: the
 
 ## Tests
 
-Core: `tests/TableColumnFooterTest.php` (the wire for a declared, an absent and a hidden column, a footer action reachable through the call route with no row key and a hidden column's footer a 404, summary rows unchanged by a footer, the layout and bulk refusals). Renderer: `tests/tableColumnFooter.test.ts`. Playground: `tests/Browser/OrielColumnFooterTest.php`, one test for the geometry of a centred column and for a footer action doing its work.
+Core: `tests/TableColumnFooterTest.php` (the wire for a declared, an absent and a hidden column, a footer action reachable through the call route with no row key and a hidden column's footer a 404, summary rows unchanged by a footer, the layout and bulk refusals). Renderer: `tests/table-column-footer.test.ts`. Playground: `tests/Browser/OrielColumnFooterTest.php`, one test for the geometry of a centred column and for a footer action doing its work.
