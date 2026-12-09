@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Concerns\CanAggregateRelatedModels;
 use Oriel\Oriel\Schema\Columns\Concerns\CanBeHiddenResponsively;
 use Oriel\Oriel\Schema\Columns\Concerns\CanBeSummarized;
+use Oriel\Oriel\Schema\Columns\Concerns\HasFooter;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\Configurable;
@@ -51,6 +52,7 @@ abstract class Column
     use HasDisplayLabel;
     use HasDisplayPresentation;
     use HasExtraAttributes;
+    use HasFooter;
     use ResolvesChrome;
     use SerializesDisplayValue;
 
@@ -762,6 +764,10 @@ abstract class Column
         // top of its own cell link, nesting anchors. The flag says cells may carry a url, never
         // the url itself.
         $column += $this->displayInteractionProps();
+
+        if (($footer = $this->footerNodes()) !== []) {
+            $column['footer'] = $footer;
+        }
 
         return $column;
     }

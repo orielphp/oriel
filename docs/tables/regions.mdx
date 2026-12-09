@@ -1,6 +1,6 @@
 ---
 title: "Regions"
-description: "Draw your own nodes inside a table: at either end of its toolbar, above and below its records and in a footer, and place a filter in one of those regions."
+description: "Draw your own nodes inside a table: at either end of its toolbar, above and below its records and in a footer, put content under a column in the footer row, and place a filter in one of those regions."
 ---
 
 A table has five regions that draw nodes of your own inside it: either end of the toolbar, above the records, below them and a footer. You reach for one when something belongs to the table rather than to the page around it, such as an export menu on the search row or a note about what the records exclude.
@@ -147,6 +147,47 @@ Table::make('crew')
 
 A placed filter leaves the filter layout, and when every filter of a table is placed the toolbar draws no filter trigger. A placed filter's chips still appear in the chip row. A filter can only be placed inside its own table; to draw a control elsewhere on the page, use a [link](/actions/overview) that writes the table's query string.
 
+## Adding to a column's footer
+
+`footer()` on a column draws nodes in the table's footer row, each one under its own column. You reach for it when a column needs a control that acts on the whole column, such as a matrix of features and plans with "Enable all" under each plan.
+
+```php
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
+
+Table::make('features')
+    ->columns([
+        TextColumn::make('feature')
+            ->footer([
+                Text::make('Whole plan'),
+            ]),
+        CheckboxColumn::make('plan_pro')
+            ->label('Pro')
+            ->alignCenter()
+            ->footer([
+                Action::make('Enable all')
+                    ->action('/plans/pro/enable')
+                    ->outlined(),
+                Action::make('Disable all')
+                    ->action('/plans/pro/disable')
+                    ->outlined(),
+            ]),
+    ])
+    ->records([
+        ['_key' => '1', 'feature' => 'Exports', 'plan_pro' => true],
+        ['_key' => '2', 'feature' => 'Audit log', 'plan_pro' => false],
+    ])
+```
+
+The footer is content, not a calculation, so search, filters, sorting, pagination and grouping never change it. For a total that follows them, use a [summary](/tables/summaries). It takes the nodes a region takes, and a [bulk action](/tables/actions/bulk) throws an `InvalidArgumentException` here too. An action in a column footer is not tied to a row: its URL carries no record key.
+
+The table draws one footer row, after any summary rows. A column with no footer draws an empty cell under it, a hidden or toggled off column draws no cell, and a reordered column takes its footer with it. Each cell follows its column's alignment, and several nodes in one cell stack vertically. A table with no column footer draws no extra row, and neither does one showing its empty state. A table that declares layout columns has no columns to put a footer under, so `footer()` on one of its columns throws an `InvalidArgumentException`.
+
+This is not the table's own `footer()` above. `Table::footer()` draws a block under the whole table, after the pagination. `Column::footer()` draws a cell in the table's last row, under one column.
+
 ## Method reference
 
 ### Table
@@ -156,6 +197,10 @@ A placed filter leaves the filter layout, and when every filter of a table is pl
 - `aboveContent(array $components)` Nodes drawn above the records.
 - `belowContent(array $components)` Nodes drawn directly below the records, above the pagination.
 - `footer(array $components)` Nodes drawn last, after the pagination.
+
+### Column
+
+- `footer(array $components)` Nodes drawn in the table's footer row, under this column.
 
 ### Filter
 

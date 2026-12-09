@@ -36,6 +36,8 @@ Table::make('projects')
 
 `summarize()` takes one summarizer or an array of them. Several on one column stack inside that column's footer cell, each under its `label()`.
 
+A summary is a computed value. To put an action or a note under a column instead, use [a column's footer](/tables/regions#adding-to-a-columns-footer).
+
 ## Choosing a summarizer
 
 `Sum` totals the column and `Average` takes its mean. Both skip empty and non numeric values, and an average over nothing leaves the cell empty. `Count` counts the records that have a value, so a `null` does not count while `0` does. `Range` shows the lowest and the highest value as one pair, and a single value when both ends are equal.

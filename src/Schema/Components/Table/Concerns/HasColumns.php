@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
+use Oriel\Oriel\Schema\Component;
 
 /**
  * The declared columns. `$columns` is what the author declared, layout containers included; only
@@ -217,6 +218,16 @@ trait HasColumns
             }
         }
 
+        // A footer cell sits under its column, which this mode has none of.
+        foreach ($this->declaredFlatColumns as $column) {
+            if ($column->hasFooter()) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column "%s" carries a footer(), but this table declares layout columns: the footer row draws a cell under each column and columns-layout mode has no columns to sit under. Use one or the other.',
+                    $column->key,
+                ));
+            }
+        }
+
         // No column manager in this mode, as in v5.
         foreach ($this->declaredFlatColumns as $column) {
             if ($column->isToggleable) {
@@ -331,5 +342,18 @@ trait HasColumns
     private function hasReorderableColumns(): bool
     {
         return ! $this->hasColumnsLayout && (bool) $this->evaluate($this->reorderableColumns);
+    }
+
+    /**
+     * The regions' nodes and the footers of the columns drawn this request, so every walk that
+     * reaches a region (the call route, the nested keys, visibility, the page's table lookups)
+     * reaches a column footer too. A hidden column leaves the wire, so its footer leaves the walks.
+     *
+     * @return list<Component>
+     */
+    #[\Override]
+    protected function slotComponents(): array
+    {
+        return [...parent::slotComponents(), ...array_merge(...array_map(static fn (Column $column): array => $column->footerComponents(), $this->flatColumns))];
     }
 }
