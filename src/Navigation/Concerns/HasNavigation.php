@@ -63,8 +63,8 @@ trait HasNavigation
     }
 
     /**
-     * One of `danger`, `gray`, `info`, `primary`, `success` or `warning`, read only when there is
-     * a badge. Null draws a neutral badge, where v5's is primary.
+     * One of `danger`, `gray`, `info`, `primary`, `success` or `warning`, or a color name the
+     * application defines as CSS tokens, read only when there is a badge. Null draws a neutral badge, where v5's is primary.
      */
     public static function getNavigationBadgeColor(): ?string
     {

@@ -120,7 +120,7 @@ Declare the tokens on `:root`, or with `@theme static` in Tailwind. A property d
 
 A package ships its colors as CSS. Document the stylesheet to import, and have it declare the same tokens. An application overrides a package color by declaring the same properties after the import. The names are global, so prefix a package color with the package's name, such as `acme-teal`.
 
-Two places do not take a color you define. A navigation badge accepts only the six names, and `getNavigationBadgeColor()` throws on any other. A notification `status()` stays one of `danger`, `info`, `success` and `warning`.
+A notification `status()` and a callout `status()` do not take a color you define. They stay one of `danger`, `info`, `success` and `warning`. A navigation badge takes a color you define through `getNavigationBadgeColor()`, and throws on a name that is neither one of the six nor a well formed color name.
 
 ## Overriding the added colors
 

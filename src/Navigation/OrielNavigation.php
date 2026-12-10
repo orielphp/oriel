@@ -30,6 +30,9 @@ final class OrielNavigation
     /** v5's six named badge colours. */
     public const array BADGE_COLORS = ['danger', 'gray', 'info', 'primary', 'success', 'warning'];
 
+    /** A color the application defines as CSS tokens (ADR-0178), which the renderer draws by this name shape. */
+    private const string CUSTOM_COLOR_PATTERN = '/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/';
+
     /** @var array<class-string<Page>, string>|null */
     private static ?array $routed = null;
 
@@ -118,12 +121,13 @@ final class OrielNavigation
         $item['badge'] = ['value' => $badge];
         $color = $class::getNavigationBadgeColor();
 
-        if ($color !== null && ! in_array($color, self::BADGE_COLORS, true)) {
+        if ($color !== null && ! in_array($color, self::BADGE_COLORS, true) && preg_match(self::CUSTOM_COLOR_PATTERN, $color) !== 1) {
             throw new InvalidArgumentException(sprintf(
-                '%s::getNavigationBadgeColor() returned "%s". A navigation badge takes one of "%s", or null for a neutral badge.',
+                '%s::getNavigationBadgeColor() returned "%s". A navigation badge takes one of "%s", a color name the application defines as CSS tokens (matching %s), or null for a neutral badge.',
                 $class,
                 $color,
                 implode('", "', self::BADGE_COLORS),
+                trim(self::CUSTOM_COLOR_PATTERN, '/'),
             ));
         }
 

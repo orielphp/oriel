@@ -30,3 +30,7 @@ Renderer: `tests/customColor.test.ts` (class strings per surface, the one rule p
 
 - A token declared on an element other than the root is not seen.
 - A token that is added to the page after the renderer first met its name draws the default until the next render of that name.
+
+## Amendment (2026-12-10): the navigation badge takes a color you define
+
+The line that names `getNavigationBadgeColor()` among the closed sets (`docs/adr/0178-custom-colors-as-css-tokens.md:23`) no longer holds. `OrielNavigation` accepts the six names or a name matching `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, the shape the renderer draws, and throws on anything else with a message that names both. The notification and callout `status()` stay closed: they are statuses, not colors. A search of `src/` for other places that refuse a color name outside the six found none: the only other color check is `FileUpload`'s `isColor()`, which validates a CSS color for the image editor's fill and is unrelated. Tests: `tests/NavigationTest.php`, red first with nine failures.

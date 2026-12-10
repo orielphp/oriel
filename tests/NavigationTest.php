@@ -633,12 +633,19 @@ it('leaves out a blank badge but sends a zero, as v5 asks filled()', function (?
     'zero' => ['0', ['value' => '0']],
 ]);
 
-it('refuses a badge colour outside the six named ones', function (): void {
-    $resource = new class extends NvClientResource
+it('refuses a badge colour that is neither one of the six nor a well formed color name, naming both', function (string $color): void {
+    $resource = new class($color) extends NvClientResource
     {
+        public static string $color = '';
+
+        public function __construct(string $color)
+        {
+            self::$color = $color;
+        }
+
         public static function getNavigationBadgeColor(): ?string
         {
-            return 'fuchsia';
+            return self::$color;
         }
 
         public static function getSlug(): string
@@ -650,8 +657,39 @@ it('refuses a badge colour outside the six named ones', function (): void {
     config()->set('oriel.search.resources', [$resource::class]);
     SearchRegistry::flush();
 
-    expect(fn () => nvPayload())->toThrow(InvalidArgumentException::class, '"fuchsia"');
-});
+    expect(fn () => nvPayload())->toThrow(InvalidArgumentException::class, '"'.$color.'"')
+        ->and(fn () => nvPayload())->toThrow(InvalidArgumentException::class, '"danger", "gray", "info", "primary", "success", "warning"')
+        ->and(fn () => nvPayload())->toThrow(InvalidArgumentException::class, '^[a-z][a-z0-9]*(-[a-z0-9]+)*$');
+})->with(['upper case' => 'Fuchsia', 'space' => 'acme teal', 'underscore' => 'acme_teal', 'leading digit' => '1teal', 'trailing dash' => 'acme-', 'a style' => 'red;x']);
+
+it('sends a badge color the app defines as CSS tokens, with the same name pattern as every other component', function (string $color): void {
+    $resource = new class($color) extends NvClientResource
+    {
+        public static string $color = '';
+
+        public function __construct(string $color)
+        {
+            self::$color = $color;
+        }
+
+        public static function getNavigationBadgeColor(): ?string
+        {
+            return self::$color;
+        }
+
+        public static function getSlug(): string
+        {
+            return 'nv-clients';
+        }
+    };
+
+    config()->set('oriel.search.resources', [$resource::class]);
+    SearchRegistry::flush();
+
+    $badges = collect(nvPayload()['groups'])->flatMap(fn (array $group): array => $group['items'])->pluck('badge.color')->filter()->all();
+
+    expect($badges)->toContain($color);
+})->with(['one word' => 'teal', 'with a dash' => 'acme-teal', 'with digits' => 'brand2-dark']);
 
 it('replaces the route scan with the explicit page list, which needs no navigation static', function (): void {
     config()->set('oriel.navigation.pages', [NvPlainPage::class, NvSettingsPage::class]);
