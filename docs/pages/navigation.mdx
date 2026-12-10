@@ -4,7 +4,7 @@ description: "Build the sidebar menu from resources and pages: labels, icons, gr
 keywords: ["menu", "sidebar", "badge", "count", "navigation group", "breadcrumbs", "order items"]
 ---
 
-Oriel's [application shell](/pages/shell), `OrielShell` in `@orielphp/vue3`, draws a sidebar of your resources and pages and a breadcrumb trail above each page. The server sends both as plain data: the navigation as one shared Inertia prop, and the trail as a prop of each page. PHP draws nothing, so you may replace the shell with your own layout and keep the data.
+Oriel's [application shell](/pages/shell), `OrielShell` in `@orielphp/vue3`, draws a sidebar of your resources and pages and a breadcrumb trail above each page. The server sends both as plain data: the navigation as one shared Inertia prop, and the trail as a prop of each page. PHP draws nothing, so you may replace the shell with your own layout and keep the data. The shell draws the navigation in the sidebar, or in the top bar when you set its `topNavigation` prop, and mirrors for right to left pages. See [using top navigation](/pages/shell#using-top-navigation).
 
 ## Sharing the navigation
 

@@ -36,7 +36,7 @@ A table escapes the `%` and `_` that a reader types into a search or a query bui
 Each group below names what to do instead.
 
 - **The panel layer.** Oriel has no `Panel` class, no plugins, no tenancy API and no framework owned authorization. Use Laravel's route groups, policies and middleware, scope queries for tenancy, and mount [the application shell](/pages/shell) as your layout.
-- **Shell navigation.** Clusters, a top navigation bar and right to left layout are not built. See [navigation](/pages/navigation).
+- **Shell navigation.** Clusters are not built. The shell has a top navigation bar and a right to left layout. See [navigation](/pages/navigation).
 - **Markup you write.** There is no `Layout\View`, `ViewEntry` or JavaScript expression on the wire. Draw your own markup with a [custom column](/tables/columns/custom) or a [custom component](/advanced/extending).
 - **Broadcast notifications.** Oriel stores notifications in Laravel's own table and has no broadcast channel. See [database notifications](/notifications/database).
 - **Table state in the session.** Table state lives in the URL. For a reusable state, use [saved views](/advanced/saved-views).

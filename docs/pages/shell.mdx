@@ -67,6 +67,28 @@ The breadcrumb trail needs no setup: every Oriel page sends its own.
 
 The item whose path matches the current URL, or is the longest prefix of it at a `/`, is marked as the current page. A resource's item stays current on its create, edit and view pages. The query string and hash are ignored, and an item at `/` matches only itself.
 
+## Using top navigation
+
+If you would like the navigation in the top bar instead of the sidebar, set the `topNavigation` prop:
+
+```vue
+<OrielShell brand-name="Acme" top-navigation>
+    <slot />
+</OrielShell>
+```
+
+The bar holds the brand, the navigation, global search, the notification bell, the theme button and the user menu. An ungrouped item is a link. A group with a label is a button that opens a menu of its items. Items draw the same icons, badges, badge colors and badge tooltips as the sidebar, and the current item is marked in the bar and in its group's menu.
+
+The breadcrumb trail moves from the header to the top of the page content. The `user` slot draws in the bar, with `collapsed` set to `true`, and your `header` slot replaces the bar's content.
+
+On a phone the bar has no navigation. The sidebar sheet opens from a button in the bar, as it does without `topNavigation`. A list too long for the bar scrolls sideways. The `variant` prop only styles the sidebar, so it has no effect here.
+
+## Using a right to left layout
+
+Set `dir="rtl"` on the `html` element and the shell mirrors itself. The sidebar sits on the right, the page sits beside it, and the collapsed rail, the phone sheet and the notification panel open from the matching edge. The top bar, the badges and the menus mirror too. The shell follows the attribute as it changes, so a language switch needs no remount.
+
+The shell reads `dir` on the `html` element only. A `dir` on another element, or `direction` set in CSS, does not move the sidebar.
+
 ## Keeping the sidebar's state
 
 When a reader collapses or expands the sidebar, the shell stores the choice in a cookie named `sidebar_state` for seven days, at the root path. Without `default-open`, the shell reads that cookie in the browser when your app loads, which is all a client rendered app needs.
@@ -247,7 +269,6 @@ It returns `groups`, in order with the ungrouped items first. It returns `active
 
 ## Limitations
 
-- Right to left is not supported. The sidebar is drawn on the left whatever the page's direction.
 - The sidebar widths are in rem, so they scale with an app whose root font size is not 16px.
 - While focus is in a field, your own window listener for Cmd or Ctrl plus B never hears the chord. In a plain input the browser's own shortcut for it runs.
 - On a phone the sidebar trigger does not name the sheet it opens with `aria-controls`.
@@ -259,7 +280,8 @@ Props:
 
 | Prop | Default | What it does |
 | --- | --- | --- |
-| `variant` | `inset` | `inset`, or `sidebar` for a bordered sidebar. |
+| `variant` | `inset` | `inset`, or `sidebar` for a bordered sidebar. Ignored with `topNavigation`. |
+| `topNavigation` | `false` | Draw the navigation in the top bar. A labelled group opens as a menu. A phone keeps the sidebar sheet. |
 | `brandName` | none | The name in the brand row, and its first letter in the tile. |
 | `brandSubtitle` | none | A line under the brand name. |
 | `homeUrl` | `/` | Where the brand row links. |
