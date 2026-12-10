@@ -57,11 +57,12 @@ Several hooks on one point draw in the order you registered them. A hook that is
 
 A closure returns one node, a list of nodes, or `null` for none. Any other value throws when the page resolves the hook, a string included. The wire carries no markup that the host wrote, so build the output with [components](/schemas/overview) such as `Text`, `Callout` or `Action`.
 
-A closure may declare the values below. Declare the name, or the class where it is a class:
+A closure may declare the values below. Declare the name, or a type the value is an instance of. A parameter typed by a parent class or an interface of the page receives the page, whatever the parameter is named:
 
 - `$page` is the page that draws the hook.
 - `$record` is the page's record, on a page that has one.
 - `$table` is the table, on a table hook.
+- `$relationManager` is the relation manager's class name, on a relation manager hook.
 
 Nodes in a hook follow the same rules as nodes you write on the page. A [bulk action](/tables/actions/bulk) in a table region throws, as it does in your own region. An action with an `action()` closure that a hook returns is routed and called like one you wrote, with the same authorization and the same `404` when it is hidden.
 
@@ -129,6 +130,25 @@ class AppServiceProvider extends ServiceProvider
 ```
 
 A hooked node survives a table's sort, search and page change, and a reload of the [region](/pages/regions) the table sits in, as the nodes you write do.
+
+## Relation manager hooks
+
+`PanelsRenderHook::ResourceRelationManagerBefore` and `ResourceRelationManagerAfter` draw around the table of a relation manager, on any page that draws the table you get from the manager's `getTable()`. Scope the hook to the manager class with `scopes`, to a page or to a resource, or test `$relationManager` in the closure. The closure receives `$relationManager`, the manager's class name, and `$table`:
+
+```php app/Providers/AppServiceProvider.php
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Support\OrielView;
+use Oriel\Oriel\Support\PanelsRenderHook;
+
+OrielView::registerRenderHook(
+    PanelsRenderHook::ResourceRelationManagerBefore,
+    fn (string $relationManager): ?Text => str_ends_with($relationManager, 'CommentsRelationManager')
+        ? Text::make('Comments are moderated.')
+        : null,
+);
+```
+
+Filament draws these two points as siblings of the manager. Oriel draws them inside the table's own regions, above and below its records, because the table is the whole of what a manager draws. They sit within the table's card, after the nodes you wrote in `aboveContent()` and `belowContent()`.
 
 ## Testing with hooks
 

@@ -1,0 +1,369 @@
+---
+title: "Building a package"
+description: "Ship Oriel features as a Composer package with an npm companion: routes, resources, pages, custom nodes, icons, colors and a plugin object the application installs."
+keywords: ["package", "plugin", "composer package", "npm package", "service provider", "vendor", "createOriel", "OrielPlugin", "third party"]
+---
+
+A package ships Oriel features as two halves. A Composer package holds the PHP: resources, pages, node types, defaults and translations. An npm package holds the Vue components, icons and styles that draw them. The application installs the Composer half through its service providers and the npm half with one `app.use()` call.
+
+```ts resources/js/app.ts
+import { acme } from '@acme/oriel-invoices';
+import { createOriel } from '@orielphp/vue3';
+
+createInertiaApp({
+    setup({ el, App, props, plugin }) {
+        createApp({ render: () => h(App, props) })
+            .use(plugin)
+            .use(createOriel({ plugins: [acme] }))
+            .mount(el);
+    },
+    // ...
+});
+```
+
+## Laying out a package
+
+Name the Composer package and the npm package after the same vendor, such as `acme/oriel-invoices` and `@acme/oriel-invoices`. Use that vendor, here `acme`, as the prefix of everything the package puts on the wire: node types, icon names and color names. Two packages then cannot claim the same name.
+
+List the service provider in `composer.json` so Laravel discovers it:
+
+```json composer.json
+{
+    "name": "acme/oriel-invoices",
+    "require": {
+        "oriel/oriel": "^1.0"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Acme\\Invoices\\InvoicesServiceProvider"
+            ]
+        }
+    }
+}
+```
+
+The npm package exports the plugin object, and the stylesheet files the application imports:
+
+```json package.json
+{
+    "name": "@acme/oriel-invoices",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        },
+        "./tokens.css": "./styles/tokens.css"
+    },
+    "peerDependencies": {
+        "@orielphp/vue3": "^1.0",
+        "vue": "^3.5"
+    }
+}
+```
+
+List `@orielphp/vue3` and `vue` as peer dependencies and never bundle them. A second copy of Vue gives your components a different reactivity system than the renderer's.
+
+## Writing the service provider
+
+The service provider is where the PHP half meets the application. It merges your config, loads your translations, sets defaults for your own node types and registers render hooks:
+
+```php src/InvoicesServiceProvider.php
+namespace Acme\Invoices;
+
+use Acme\Invoices\Resources\InvoiceResource;
+use Acme\Invoices\Schema\StatCard;
+use Illuminate\Support\ServiceProvider;
+use Oriel\Oriel\Schema\Components\Callout;
+use Oriel\Oriel\Support\OrielView;
+use Oriel\Oriel\Support\PanelsRenderHook;
+
+class InvoicesServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/../config/invoices.php', 'invoices');
+    }
+
+    public function boot(): void
+    {
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'invoices');
+
+        StatCard::configureUsing(
+            fn (StatCard $card): StatCard => $card->label(__('invoices::messages.revenue')),
+        );
+
+        OrielView::registerRenderHook(
+            PanelsRenderHook::PageStart,
+            fn (): Callout => Callout::make(__('invoices::messages.overdue')),
+            scopes: InvoiceResource::class,
+        );
+    }
+}
+```
+
+Set a default with `configureUsing()` on your own types and not on a core component such as `Badge`. A default on a core type changes every badge in the application, including the ones your package does not own. See [configuration](/advanced/configuration#setting-a-default-for-a-builder).
+
+A hook placed from `boot()` applies to every request. The [render hooks](/advanced/render-hooks#registering-from-a-package) page covers the hook names, the scopes and what a hook may return.
+
+Oriel's own strings live in the `oriel` translation namespace, and the application translates them as [localization](/advanced/localization) describes. Your package's strings belong in your own namespace. Oriel sends a string to the browser as the server resolved it, so every string your package shows is translated in PHP.
+
+## Registering routes
+
+Do not register the package's routes from the service provider. The application decides which middleware group guards them, so expose a static method it calls from its own routes file:
+
+```php src/Invoices.php
+namespace Acme\Invoices;
+
+use Acme\Invoices\Pages\InvoiceSummaryPage;
+use Acme\Invoices\Resources\InvoiceResource;
+use Oriel\Oriel\Page;
+
+final class Invoices
+{
+    public static function routes(): void
+    {
+        InvoiceResource::routes();
+        Page::route('/invoices/summary', InvoiceSummaryPage::class, 'invoices.summary');
+    }
+}
+```
+
+The application calls it inside the group it chooses. Every route the resource and the page register inherits that group's middleware:
+
+```php routes/web.php
+use Acme\Invoices\Invoices;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth'])->group(function (): void {
+    Invoices::routes();
+});
+```
+
+`Resource::routes()` binds the resource's list, create, view and edit routes and the endpoints behind them. `Page::route()` binds a page and the endpoints that rebuild its content, and returns a registrar so a `middleware()` call reaches all of them.
+
+## Reaching the navigation
+
+The sidebar lists a page when a GET route without a required parameter binds it and it declares one of `$navigationLabel`, `$navigationIcon`, `$navigationGroup` or `$navigationSort`. Oriel finds the route by scanning the route table, so a page your package binds appears with no further step. See [navigation](/pages/navigation).
+
+A resource is different. Oriel finds resources by scanning one directory, the `search.path` in `config/oriel.php`, which is the application's own `app/Resources`. A resource that lives in your package's `vendor` directory is not found, so it appears in neither the sidebar nor [global search](/advanced/global-search). Ask the application to list it:
+
+```php config/oriel.php
+use Acme\Invoices\Resources\InvoiceResource;
+use App\Resources\ProjectResource;
+
+return [
+    'search' => [
+        'resources' => [
+            ProjectResource::class,
+            InvoiceResource::class,
+        ],
+    ],
+];
+```
+
+A non-empty `resources` list replaces the scan, so the application lists its own resources beside yours. The list feeds the sidebar and global search alike, and it needs the resource's routes registered or the navigation throws. A resource that declares no searchable attributes appears in the sidebar and stays out of search.
+
+Laravel's `config:cache` already caches the list. `oriel:cache-components` replaces only the scans, so it has nothing to add for a listed resource. See [deploying](/advanced/deploying#caching-components).
+
+## Shipping a custom node type
+
+A node type needs a PHP class that serializes it and a Vue component that draws it. Declare the type with your vendor prefix. Core types have no colon, and a custom type without one throws:
+
+```php src/Schema/StatCard.php
+namespace Acme\Invoices\Schema;
+
+use Oriel\Oriel\Schema\CustomComponent;
+
+final class StatCard extends CustomComponent
+{
+    public function label(string $label): static
+    {
+        return $this->prop('label', $label);
+    }
+
+    public function value(string $value): static
+    {
+        return $this->prop('value', $value);
+    }
+
+    protected function nodeType(): string
+    {
+        return 'acme:stat-card';
+    }
+}
+```
+
+Write the component in your npm package, declaring every prop it expects. [Extending](/advanced/extending#receiving-props-children-and-slots) explains why:
+
+```vue src/StatCard.vue
+<script setup lang="ts">
+defineProps<{
+    label?: string;
+    value?: string;
+}>();
+</script>
+
+<template>
+    <article class="rounded-lg border border-border bg-card p-4 text-card-foreground">
+        <p class="text-sm text-muted-foreground">{{ label }}</p>
+        <p class="text-2xl font-semibold">{{ value }}</p>
+    </article>
+</template>
+```
+
+A custom field follows the same two halves. Extend `CustomField` in PHP, bind the control with `useOrielField()` in Vue, and register the component as an object with a `fieldDefault` so the form seeds its value. See [writing a custom field](/advanced/extending#writing-a-custom-field). A custom table cell works the same way through `CustomColumn`. See [the custom column](/tables/columns/custom).
+
+## Shipping icons and colors
+
+An icon is a Vue component registered under a name. The PHP side passes the name to `icon()`, and an icon that is not registered draws nothing and warns in development. Prefix each name with your vendor, such as `acme-invoice`, so it cannot replace another package's icon.
+
+A color is two CSS custom properties, and nothing is registered in PHP or JavaScript. Ship them in a stylesheet:
+
+```css styles/tokens.css
+:root {
+    --color-acme-paid: oklch(0.6 0.15 150);
+    --color-acme-paid-foreground: oklch(0.985 0 0);
+}
+
+.dark {
+    --color-acme-paid: oklch(0.75 0.15 150);
+    --color-acme-paid-foreground: oklch(0.2 0.05 150);
+}
+```
+
+A color name accepts only lowercase letters and digits joined by single dashes, so it cannot carry a colon. The vendor prefix `acme-` does the same job there. See [defining your own color](/advanced/theming#defining-your-own-color) for the optional text token.
+
+The application imports your stylesheet beside Oriel's. If your components use Tailwind classes, it also tells Tailwind to scan your built files, because Tailwind skips `node_modules` by default:
+
+```css resources/css/app.css
+@import 'tailwindcss';
+
+@import '@orielphp/vue3/oriel.css';
+@import '@acme/oriel-invoices/tokens.css';
+
+@source '../../node_modules/@acme/oriel-invoices/dist';
+```
+
+## Writing the plugin object
+
+The plugin object lists what your npm package registers. Export one object, typed as `OrielPlugin`:
+
+```ts src/index.ts
+import type { OrielPlugin } from '@orielphp/vue3';
+import { FileText } from '@lucide/vue';
+import StatCard from './StatCard.vue';
+
+export const acme: OrielPlugin = {
+    name: 'acme',
+    components: {
+        'acme:stat-card': StatCard,
+    },
+    icons: {
+        'acme-invoice': FileText,
+    },
+};
+```
+
+`name` is your vendor name, which the renderer uses in its warnings. `components` maps a type to a component, or to an object holding the `component` and its `fieldDefault`, as a custom field does. `icons` maps a name to a component. `chartPlugins` takes Chart.js plugins, as `registerChartPlugins()` does.
+
+## Installing plugins in an application
+
+The application installs any number of plugins with one `createOriel()` call, as the example at the top of this page shows. It also takes the application's own `components`, which replace a plugin's or a core component without a warning:
+
+```ts resources/js/app.ts
+import { acme } from '@acme/oriel-invoices';
+import { createOriel } from '@orielphp/vue3';
+import AppStatCard from './AppStatCard.vue';
+
+const oriel = createOriel({
+    plugins: [acme],
+    components: {
+        'acme:stat-card': AppStatCard,
+    },
+});
+```
+
+`createOriel()` builds one registry from the core types, then each plugin in the order you list them, then the application's own components. The later layer wins, so the order of `plugins` decides a conflict between two packages. Pass `oriel` to `app.use()`.
+
+The registry is provided to the whole Vue app. A modal draws its content outside the page's renderer, and it resolves your types through the same registry. Pass `oriel.registry` as the `registry` prop of `OrielRenderer` or `OrielPage` to hand a registry to one tree. A `registry` prop wins over the installed one.
+
+`createDefaultRegistry()` and `registerIcons()` keep working as [extending](/advanced/extending#registering-a-component) describes, so an application that registers by hand needs no change.
+
+### Handling a duplicate type
+
+Two plugins may register the same type. The one listed later wins, and development logs a warning that names both plugins. A plugin that registers a core type, such as `section`, replaces the core component and logs a warning too. A plugin type that is not `vendor:name` registers and logs a warning that it should be namespaced.
+
+A production build logs none of these. The application's own `components` replace either without a warning, because that replacement is deliberate. A plugin icon that replaces an icon registered earlier, from the core set or another package, logs a warning in the same way.
+
+## Testing a package
+
+A package's PHP tests boot a Laravel application, as Oriel's own tests do with Orchestra Testbench. List Oriel's provider and yours:
+
+```php tests/TestCase.php
+namespace Acme\Invoices\Tests;
+
+use Acme\Invoices\InvoicesServiceProvider;
+use Orchestra\Testbench\TestCase as Orchestra;
+use Oriel\Oriel\OrielServiceProvider;
+
+abstract class TestCase extends Orchestra
+{
+    protected function getPackageProviders($app): array
+    {
+        return [OrielServiceProvider::class, InvoicesServiceProvider::class];
+    }
+}
+```
+
+A test then asserts on your page with the helpers [testing](/advanced/testing#asserting-on-a-page) describes:
+
+```php tests/InvoiceSummaryPageTest.php
+namespace Acme\Invoices\Tests;
+
+use Acme\Invoices\Pages\InvoiceSummaryPage;
+use Oriel\Oriel\Testing\SchemaAssertions;
+
+it('shows the revenue card', function () {
+    SchemaAssertions::assertSchemaComponentExists(new InvoiceSummaryPage, 'revenue');
+});
+```
+
+Test the npm half by installing the plugin on the component you mount and drawing a wire tree:
+
+```ts tests/plugin.test.ts
+import { createOriel, OrielRenderer } from '@orielphp/vue3';
+import { mount } from '@vue/test-utils';
+import { expect, it } from 'vitest';
+import { acme } from '../src';
+
+it('draws the stat card', () => {
+    const wrapper = mount(OrielRenderer, {
+        props: {
+            envelope: {
+                protocol: 1,
+                schema: { type: 'acme:stat-card', props: { label: 'Revenue', value: '$1,240' } },
+            },
+        },
+        global: { plugins: [createOriel({ plugins: [acme] })] },
+    });
+
+    expect(wrapper.text()).toContain('$1,240');
+});
+```
+
+## Method reference
+
+`OrielPlugin`:
+
+- `name: string` The vendor name, used in warnings.
+- `components?: Record<string, Component | OrielRegistryEntry>` Types the plugin draws, keyed `vendor:name`.
+- `icons?: Record<string, Component>` Icons by wire name.
+- `chartPlugins?: unknown[]` Chart.js plugins.
+
+`createOriel(options)`:
+
+- `plugins?: OrielPlugin[]` Plugins to install, in the order that decides a conflict.
+- `components?: Record<string, Component | OrielRegistryEntry>` The application's own components, which win over every plugin.
+- `registry` The registry the call built.
+- `install(app)` Provides the registry to the app and registers every plugin's icons and chart plugins. `app.use()` calls it.

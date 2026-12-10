@@ -184,6 +184,7 @@ function docSnippetNoComponentReasons(): array
     return [
         'advanced/deferred-regions.mdx#d24d3125a7' => 'no-component:config-object',
         'advanced/deferred-regions.mdx#134fbe11d6' => 'no-component:config-object',
+        'advanced/render-hooks.mdx#40335f0741' => 'no-component:config-object',
         'advanced/testing.mdx#03795a8dee' => 'no-component:test-assertions',
         'advanced/testing.mdx#c18dfa2ca7' => 'no-component:test-assertions',
         'advanced/testing.mdx#703c0a040b' => 'no-component:test-assertions',

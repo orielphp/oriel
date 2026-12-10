@@ -228,6 +228,7 @@
                     "advanced/extra-attributes",
                     "advanced/extending",
                     "advanced/render-hooks",
+                    "advanced/packages",
                     "advanced/configuration"
                 ]
             },
