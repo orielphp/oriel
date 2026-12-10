@@ -3,7 +3,7 @@ title: "Regions"
 description: "Draw your own content inside a table: at either end of the toolbar, above and below the records, in a footer or under a column, and place a filter in a region."
 ---
 
-A table has five regions that draw nodes of your own inside it: either end of the toolbar, above the records, below them and a footer. You reach for one when something belongs to the table and not to the page around it, such as an export menu on the search row or a note about what the records exclude. This page covers a table's regions. [Page regions](/pages/regions) covers the regions of a page:
+A table has five regions that draw nodes of your own inside it: either end of the toolbar, above the records, below them and a footer. You reach for one when something belongs to the table and not to the page around it. Examples are an export menu on the search row and a note about what the records exclude. This page covers a table's regions. [Page regions](/pages/regions) covers the regions of a page:
 
 ```php
 use App\Models\User;
@@ -149,7 +149,7 @@ A placed filter leaves the filter layout. When every filter of a table is placed
 
 ## Adding to a column's footer
 
-You may draw nodes in the table's footer row, each one under its own column, using `footer()` on a column. You reach for it when a column needs a control that acts on the whole column, such as a matrix of features and plans with "Enable all" under each plan:
+You may draw nodes in the table's footer row, each one under its own column, using `footer()` on a column. You reach for it when a column needs a control that acts on the whole column. An example is a matrix of features and plans with "Enable all" under each plan:
 
 ```php
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
@@ -184,7 +184,7 @@ Table::make('features')
 
 The footer is content and not a calculation, so search, filters, sorting, pagination and grouping never change it. For a total that follows them, use a [summary](/tables/summaries). It takes the nodes that a region takes, and a [bulk action](/tables/actions/bulk) throws an `InvalidArgumentException` here too. An action in a column footer is not tied to a row. Its URL carries no record key.
 
-The table draws one footer row, after any summary rows. A column with no footer draws an empty cell under it, a hidden or toggled off column draws no cell, and a reordered column takes its footer with it. Each cell follows its column's alignment, and several nodes in one cell stack vertically. A table with no column footer draws no extra row, and neither does one that shows its empty state. A table that declares layout columns has no columns to put a footer under, so `footer()` on one of its columns throws an `InvalidArgumentException`.
+The table draws one footer row, after any summary rows. A column with no footer draws an empty cell under it. A hidden or toggled off column draws no cell, and a reordered column takes its footer with it. Each cell follows its column's alignment, and several nodes in one cell stack vertically. A table with no column footer draws no extra row, and neither does one that shows its empty state. A table that declares layout columns has no columns to put a footer under, so `footer()` on one of its columns throws an `InvalidArgumentException`.
 
 This is not the table's own `footer()` above. `Table::footer()` draws a block under the whole table, after the pagination. `Column::footer()` draws a cell in the table's last row, under one column.
 

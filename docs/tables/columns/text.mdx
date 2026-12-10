@@ -3,7 +3,7 @@ title: "Text column"
 description: "Show a value as text in a table column. Format dates, numbers and money, show a badge, truncate, add an icon, copy to the clipboard, or render sanitized HTML and markdown."
 ---
 
-`TextColumn` shows a value as text. You reach for it first, because it formats dates, numbers and money, turns a value into a colored badge, truncates long values, adds an icon and copies the value on click.
+`TextColumn` shows a value as text. You reach for it first. It formats dates, numbers and money, turns a value into a colored badge, truncates long values, adds an icon and copies the value on click.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -293,13 +293,13 @@ TextColumn::make('summary')
 - `dateTime(string $format = 'M j, Y H:i')` Format as a date and time.
 - `time(string $format = 'H:i')` Format as a time of day.
 - `since()` Format as relative time, kept current in the browser.
-- `timezone(?string $timezone)` Timezone for the date formatters; the application timezone by default.
+- `timezone(?string $timezone)` Timezone for the date formatters. Defaults to the application timezone.
 - `dateTooltip(string $format = 'M j, Y')` Date shown on hover.
 - `dateTimeTooltip(string $format = 'M j, Y H:i')` Date and time shown on hover.
 - `timeTooltip(string $format = 'H:i')` Time shown on hover.
 - `sinceTooltip()` Relative time shown on hover.
 - `numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null)` Format as a number.
-- `money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null)` Format as currency; `divideBy` converts minor units.
+- `money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null)` Format as currency. `divideBy` converts minor units.
 - `limit(int|Closure $length)` Truncate to a number of characters.
 - `words(int|Closure $count)` Truncate to a number of words.
 - `badge(bool|Closure $condition = true)` Show the value as a pill.

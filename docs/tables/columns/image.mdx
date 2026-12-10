@@ -161,10 +161,10 @@ ImageColumn::make('avatar')
 - `height(int|string|Closure|null $height)` Deprecated alias of `imageHeight()`.
 - `size(int|string|Closure|null $size)` Deprecated alias of `imageSize()`.
 - `disk(string|Closure|null $disk)` Disk a stored path is read from.
-- `visibility(string|Closure|null $visibility)` `public` or `private`; a private file gets a signed URL.
+- `visibility(string|Closure|null $visibility)` `public` or `private`. A private file gets a signed URL.
 - `defaultImageUrl(string|Closure|null $url)` Image drawn for a blank value or a missing file.
 - `checkFileExistence(bool|Closure $condition = true)` Check that a stored file exists before building its URL. On by default.
-- `alt(string|Closure $alt)` Alternative text; the column label by default.
+- `alt(string|Closure $alt)` Alternative text. Defaults to the column label.
 - `stacked(bool|Closure $condition = true)` Draw a list of sources as an overlapping row.
 - `limit(int $limit = 3)` Show at most this many images. Throws without `stacked()`.
 - `limitedRemainingText(bool|Closure $condition = true)` Show a `+N` counter for the images `limit()` hid.

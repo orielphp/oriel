@@ -100,7 +100,7 @@ TextColumn::make('email')
     ->searchable()
 ```
 
-`searchable()` also takes the targets to search instead of the column's own key, a closure that replaces the search clause, and `isIndividual` and `isGlobal` flags that give the column its own search box or keep it out of the global term. [Search](/tables/search) covers all of these.
+`searchable()` also takes the targets to search instead of the column's own key and a closure that replaces the search clause. Its `isIndividual` and `isGlobal` flags give the column its own search box or keep it out of the global term. [Search](/tables/search) covers all of these.
 
 ## Letting the reader hide a column
 

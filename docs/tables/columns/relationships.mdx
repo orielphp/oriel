@@ -3,7 +3,7 @@ title: "Relationships and aggregates"
 description: "Show a related model's value or a JSON key in a table column with a dot path, and show counts, sums, averages or existence of related rows with aggregate columns."
 ---
 
-A column can show data that does not live in the row's own attributes: a value on a related model, a key inside a JSON attribute, or a number computed from related rows. You reach into a relationship or a JSON attribute with a dot path, and compute a number with an aggregate method.
+A column can show data that does not live in the row's own attributes. That includes a value on a related model, a key inside a JSON attribute and a number computed from related rows. Reach into a relationship or a JSON attribute with a dot path, and compute a number with an aggregate method.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -56,7 +56,7 @@ A path over a `records()` source reads nested array keys the same way. Sorting a
 
 ### Declaring a JSON attribute behind a class cast
 
-A class cast such as `AsArrayObject`, `AsCollection` or a cast you wrote yourself is not recognized as JSON, so a path over it throws when you sort or search. Declare the attribute using the `jsonPath()` method:
+A class cast such as `AsArrayObject`, `AsCollection` or a cast you wrote yourself is not recognized as JSON, so a path over it throws when you sort or search. To use one, declare the attribute using the `jsonPath()` method:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -104,7 +104,7 @@ TextColumn::make('tasks_count')
     ->counts('tasks')
 ```
 
-The column's key must be the name Laravel gives the aggregate, because the value arrives under that name. A count of `tasks` is `tasks_count`. A column with any other key throws when you call `counts()`, and the message gives the key to use.
+The column's key must be the name Laravel gives the aggregate, because the value arrives under that name. A count of `tasks` is `tasks_count`. A column with any other key throws when you call `counts()`, and the message gives the key to use. The check is skipped when you pass a closure as the relationship, or an expression or closure as the aggregated column, because the alias is then unknown until the query is built.
 
 Aggregates need a `query()` source over an Eloquent model, because the relationship lives on the model.
 

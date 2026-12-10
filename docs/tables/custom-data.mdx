@@ -4,7 +4,7 @@ description: "Feed a table from a closure when rows do not come from Eloquent, s
 keywords: ["api data","array rows","closure table","non eloquent","remote data","collection"]
 ---
 
-`records()` takes a closure for rows that do not come from an Eloquent query. You reach for it with an external API, a search index or a report that your own code assembles. The table reads the reader's sort, search, filters and page from the address bar, checks each against what the table declares, and hands that state to your closure. The closure applies it and returns one page of rows:
+`records()` takes a closure for rows that do not come from an Eloquent query. You reach for it with an external API, a search index or a report that your own code assembles. The table reads the reader's sort, search, filters and page from the address bar and checks each against what the table declares. It then hands that state to your closure. The closure applies it and returns one page of rows:
 
 ```php
 use Illuminate\Pagination\LengthAwarePaginator;

@@ -384,7 +384,13 @@ Route::get('projects/owner-options', function (Request $request) {
 
 The route answers up to 50 options unless you set `optionsLimit()`, and a `%` or `_` in the term matches itself. Use `searchableOptions(['name', 'email'])` to search several columns, where a dot reaches into a relationship. Call `preloadOptions()` to embed the list in the page, up to the same limit, and not fetch it. `forceOptionsSearchCaseInsensitive()` compares lowercased text. It is on by default on PostgreSQL and off elsewhere.
 
-These combinations throw, each with a message naming the fix: `options()` beside `optionsRelationship()`; `preloadOptions()`, `searchableOptions([...])` or `forceOptionsSearchCaseInsensitive()` without `optionsRelationship()`; a searchable relationship column with neither `optionsUrl()` nor `preloadOptions()`; `preloadOptions()` beside `optionsUrl()`; and `searchableOptions([...])` or `forceOptionsSearchCaseInsensitive()` without `optionsUrl()`.
+These combinations throw, each with a message naming the fix:
+
+- `options()` beside `optionsRelationship()`
+- `preloadOptions()`, `searchableOptions([...])` or `forceOptionsSearchCaseInsensitive()` without `optionsRelationship()`
+- a searchable relationship column with neither `optionsUrl()` nor `preloadOptions()`
+- `preloadOptions()` beside `optionsUrl()`
+- `searchableOptions([...])` or `forceOptionsSearchCaseInsensitive()` without `optionsUrl()`
 
 ### Changing the messages
 
@@ -454,7 +460,7 @@ class ProjectCellController extends Controller
 }
 ```
 
-`respondToEdit(Request $request, mixed $record, ?Closure $write = null, array $with = [])` reads `column` and `value` from the request. The write is `forceFill()->save()` on a model unless you pass a closure, which may ask for `$record`, `$state` and `$column`; its return value is not read, since the cell in the answer always comes from the record after the write (`Form::respondToSave()` sends an array its closure returns as `state`). `$with` is a list of `Notification` and `Effect` objects sent beside the answer, such as `Effect::refresh('tasks')` to reload a summary region.
+`respondToEdit(Request $request, mixed $record, ?Closure $write = null, array $with = [])` reads `column` and `value` from the request. The write is `forceFill()->save()` on a model unless you pass a closure. The closure may ask for `$record`, `$state` and `$column`. Oriel does not read its return value, because the cell in the answer always comes from the record after the write. `$with` is a list of `Notification` and `Effect` objects sent beside the answer, such as `Effect::refresh('tasks')` to reload a summary region.
 
 The answer is one of four, and the renderer reads nothing else:
 
@@ -523,9 +529,9 @@ SelectColumn::make('status')
     })
 ```
 
-The before hook runs at the end of `validateEdit()`, after every other check, so the column is declared and editable and a select value is one the row was offered. Throw a `ValidationException` from it to refuse the write. Your `catch` turns it into the same `422` a failed rule gives, and the reader sees a message and the cell reverts. The record still holds the previous value inside the hook.
+The before hook runs at the end of `validateEdit()`, after every other check. The column is then declared and editable, and a select value is one the row was offered. Throw a `ValidationException` from it to refuse the write. Your `catch` turns it into the same `422` a failed rule gives, and the reader sees a message and the cell reverts. The record still holds the previous value inside the hook.
 
-The after hook runs when you call `completeEdit()`, after your save, so `$record` already holds the new value. Capture the old value in the before hook if you need both. Oriel catches nothing around it: when the hook throws, the row is saved but your route fails, so the cell rolls back although the new value is stored. Catch or queue any work that can fail.
+The after hook runs when you call `completeEdit()`, after your save, so `$record` already holds the new value. Capture the old value in the before hook if you need both. Oriel catches nothing around it. If the hook throws, the row is saved but your route fails, so the cell rolls back although the new value is stored. Catch or queue any work that can fail.
 
 The response carries only the edited cell. A hook that writes a different column changes what the reader sees on the next render, not immediately.
 

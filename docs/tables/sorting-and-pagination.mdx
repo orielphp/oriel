@@ -185,7 +185,7 @@ An expression combines with a reader's click the same way a plain column does:
 A table's `query()` may already carry an `ORDER BY`, from a scope, from a relationship such as `notifications()` that applies `latest()`, or from an `orderBy()` call. The table owns the ordering whenever it has one to state:
 
 - If the table resolves a sort, from `defaultSort()` or from a header click, that sort replaces the base query's ordering.
-- If the table resolves no sort, because there is no `defaultSort()` and no request sort naming a `sortable()` column, the base query's ordering is kept, with the primary key behind it.
+- If the table resolves no sort, the base query's ordering is kept, with the primary key behind it. That happens with no `defaultSort()` and no request sort naming a `sortable()` column.
 
 ```php
 use App\Models\Notification;
@@ -260,7 +260,7 @@ Table::make('members')
 
 If you set the options and not the default, the table starts on ten when your options offer it and on your first option otherwise. So `paginationPageOptions([15, 30, 50])` starts on fifteen. A default your options do not offer throws an `InvalidArgumentException` when the page renders.
 
-The pagination bar sits beneath the table. A summary such as "Showing 1 to 10 of 57 results" reads on the leading edge, the page size selector sits in the middle, and the numbered pager sits on the trailing edge. A `per_page` the table did not offer resolves to the default.
+The pagination bar sits beneath the table. A summary such as "Showing 1 to 10 of 57 results" reads on the leading edge. The page size selector sits in the middle, and the numbered pager sits on the trailing edge. A `per_page` the table did not offer resolves to the default.
 
 ### Offering every row on one page
 
@@ -393,11 +393,11 @@ Table::make('ledger')
 
 Both modes draw a Previous and a Next control beside the page size selector, each only where there is a page in that direction. Neither draws numbered pages, because neither knows how many there are.
 
-A cursor is part of the URL like a page number. It travels as an opaque token on the table's page key, which is `page`, or `ledger[page]` under a [query string identifier](/tables/overview#showing-several-tables-on-one-page). A cursor page can be bookmarked and shared. Changing the sort, search or filters starts again from the first page. A token you edit by hand that no longer matches the table's order starts at the first page, and so does a simple page number past the end.
+A cursor is part of the URL like a page number. It travels as an opaque token on the table's page key, which is `page`, or `ledger[page]` under a [query string identifier](/tables/overview#showing-several-tables-on-one-page). A cursor page can be bookmarked and shared. Changing the sort, search or filters starts again from the first page. A token you edit by hand that no longer matches the table's order starts at the first page. So does a simple page number past the end.
 
 These limits apply:
 
-- A cursor orders only by plain columns on the table. A sortable column (or an entry in its `sortable()` list), a default sort or a group over a relationship or a JSON path, or an order with null placement or `coalesce()`, throws a `LogicException` when the page renders, and the message names the column. Simple mode has no such limit.
+- A cursor orders only by plain columns on the table. These throw a `LogicException` when the page renders, and the message names the column: a sortable column, an entry in its `sortable()` list, a default sort or a group over a relationship or a JSON path, and an order with null placement or `coalesce()`. Simple mode has no such limit.
 - `extremePaginationLinks()` on a simple or cursor table throws a `LogicException`, because neither knows the last page.
 - A table with a selection still runs the count, because "select all matching" needs the matching total. Call [`selectCurrentPageOnly()`](/tables/actions/bulk) to avoid it.
 - A simple or cursor `paginationMode()` on a table fed by an array in `records()` throws a `LogicException`, because there is nothing to page.
@@ -422,10 +422,10 @@ These limits apply:
 
 ### Pagination
 
-- `paginated(Closure|array|bool $condition = true)` Turns the pagination bar on or off, or sets page sizes from an array.
+- `paginated(bool|array|Closure $condition = true)` Turns the pagination bar on or off, or sets page sizes from an array.
 - `paginationPageOptions(array|Closure $options)` Sets the page sizes the selector offers.
-- `defaultPaginationPageOption(string|int|Closure $option)` Sets the starting page size.
+- `defaultPaginationPageOption(int|string|Closure $option)` Sets the starting page size.
 - `paginationMode(PaginationMode|Closure|null $mode)` Chooses between the numbered pager and the simple or cursor pager.
-- `extremePaginationLinks(Closure|bool $condition = true)` Adds jump-to-first and jump-to-last controls.
+- `extremePaginationLinks(bool|Closure $condition = true)` Adds jump-to-first and jump-to-last controls.
 
 The data source, header, empty state and row methods are on [the tables overview](/tables/overview#method-reference).

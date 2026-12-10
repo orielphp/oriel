@@ -3,7 +3,7 @@ title: "Query builder"
 description: "Let readers build their own table filter with nested AND and OR rules. Covers text, number, date, boolean, select and relationship constraints, relative dates and aggregates."
 ---
 
-A select filter asks one question. You reach for the `QueryBuilder` filter when readers need to ask their own. They pick an attribute, pick a comparison, fill in a value, and add as many of those rules as they need. Rules combine with AND, and a rule group offers alternatives joined by OR. The reader can then build "name contains api, and either the budget is at least 90000 or the status is planned", which you did not have to anticipate.
+A select filter asks one question. You reach for the `QueryBuilder` filter when readers need to ask their own. They pick an attribute, pick a comparison, fill in a value, and add as many of those rules as they need. Rules combine with AND, and a rule group offers alternatives joined by OR. The reader can build a query such as "name contains api, and either the budget is at least 90000 or the status is planned". You do not have to anticipate it.
 
 ```php
 use App\Models\Project;
@@ -80,7 +80,7 @@ Every constraint extends the same base. Its name is the column it filters, unles
 | `SelectConstraint` | is |
 | `RelationshipConstraint` | has minimum, has maximum, has, is empty, contains or is |
 
-Every comparison also reads backwards. "Contains" and "does not contain" are one choice in the reader's comparison list, not two rules, so a negation costs nothing to express. The number comparisons invert to their opposite ("is minimum" becomes "is less than"), and "is true" inverts to "is false".
+Every comparison also reads backwards. "Contains" and "does not contain" are one choice in the reader's comparison list, not two rules, so a negation costs nothing to express. The number comparisons invert to their opposite, so "is minimum" becomes "is less than". "Is true" inverts to "is false".
 
 By default, the label is the name with its separators turned into spaces, so `created_at` reads "Created at". You may set it using the `label()` method:
 
@@ -185,7 +185,7 @@ An unknown name, or an empty list, throws as you build the constraint. `isFilled
 
 ## Using relative dates
 
-A date constraint offers three shapes of "is after" and three of "is before". "Is after" takes a specific date. "Is after (preset)" takes a named period such as "Past month" or "Today". "Is after (custom)" takes a tense, a number and a unit, for example "past 3 weeks". "Is before" has the same three. "Is date", "is month" and "is year" take one date, month or year:
+A date constraint offers three shapes of "is after" and three of "is before". "Is after" takes a specific date. "Is after (preset)" takes a named period such as "Past month" or "Today". "Is after (custom)" takes a tense, a number and a unit, such as "past 3 weeks". "Is before" has the same three. "Is date", "is month" and "is year" take one date, month or year:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
@@ -197,7 +197,7 @@ DateConstraint::make('due_date')
 
 There are 23 presets, from "Past decade" to "Next decade". The units are days, weeks, months, quarters and years. Both measure from the moment the query runs.
 
-You may make the constraint time aware using the `time()` method. The specific date becomes a date and time picker, six presets that name a moment and not a day appear ("Past hour", "This minute" and so on), and the custom comparison gains seconds, minutes and hours as units:
+You may make the constraint time aware using the `time()` method. The specific date becomes a date and time picker. Six presets that name a moment and not a day appear, such as "Past hour" and "This minute". The custom comparison gains seconds, minutes and hours as units:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
@@ -393,7 +393,7 @@ The interface is a list of rules, and the reader builds it one rule at a time. *
 
 Picking an attribute adds a rule with its first comparison already selected. The comparison is a dropdown that holds both directions of every comparison the attribute offers. Whatever the comparison needs appears beside it, and only then. "Is filled" needs nothing, "is month" shows a month list and "is after" shows a date field.
 
-**Add rule group** adds an OR group. A group holds two alternatives, shown one above the other and separated by "Or", and each alternative is its own list of rules joined by AND. An **Or** button adds a further alternative. Groups can hold groups, up to the nesting limit, and each is labelled with its position (for example "Rule group 2", or "Rule group 2.1.1" for a group inside it).
+**Add rule group** adds an OR group. A group holds two alternatives, shown one above the other and separated by "Or". Each alternative is its own list of rules joined by AND. An **Or** button adds a further alternative. Groups can hold groups, up to the nesting limit. Each is labelled with its position, such as "Rule group 2", or "Rule group 2.1.1" for a group inside it.
 
 <Frame>
   <img className="block dark:hidden" src="/images/tables/filters/query-builder/nested-groups.png" alt="Query builder with a Name contains api rule followed by a rule group of two alternatives, Budget is minimum 90000 or Status is Planned" />
@@ -438,7 +438,7 @@ The top level list is level one, so `maxNestingDepth(1)` allows no OR groups at 
 A query builder is the one filter where the reader composes the query, so the server checks all of it:
 
 - **A reader never names a column.** A rule names one of your constraints, and the constraint names the column.
-- **An unrecognised query is refused whole.** A rule that names an undeclared constraint, a comparison the constraint does not offer, a setting the comparison does not take or a value that does not fit makes the server answer 422 and apply nothing. It does not drop the bad rule, because dropping one of several ANDed rules would return more rows than the reader asked for.
+- **An unrecognized query is refused whole.** The server answers 422 and applies nothing when a rule names an undeclared constraint, a comparison the constraint does not offer, a setting the comparison does not take or a value that does not fit. It does not drop the bad rule, because dropping one of several ANDed rules would return more rows than the reader asked for.
 - **Values are checked against what you declared.** A select rule may only name one of its options, an `integer()` rule refuses a fraction, and a date must be a real `Y-m-d`.
 - **Text is escaped.** A reader who types `%` searches for a percent sign instead of matching every row.
 

@@ -62,7 +62,7 @@ The clipboard needs a secure context. Copying works over `https` and on `localho
 ## Method reference
 
 - `make(string $key)` Create a color column that reads the attribute or array key.
-- `alt(string|Closure|null $alt)` Accessible name of the swatch; the color value by default.
+- `alt(string|Closure|null $alt)` Accessible name of the swatch. Defaults to the color value.
 - `copyable(bool|Closure $condition = true)` Copy the color value on click.
 - `copyMessage(string|Closure|null $message)` Confirmation shown after copying.
 

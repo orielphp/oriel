@@ -56,9 +56,9 @@ Deferral applies when a page serializes the table, so it works on a table placed
 
 ## Painting the table before its rows
 
-On every full response, the table sends its heading, its toolbar (the search box, the filters trigger, saved views and the column manager), its header row and the reader's current sort, search, filters and grouping. It withholds its rows, its pagination, its group runs, its summaries and its poll. None of the table's own query, search or filter closures run.
+On every full response, the table sends its heading, its toolbar, its header row and the reader's current sort, search, filters and grouping. The toolbar holds the search box, the filters trigger, saved views and the column manager. It withholds its rows, its pagination, its group runs, its summaries and its poll. None of the table's own query, search or filter closures run.
 
-The renderer paints skeleton rows under the real header row while it waits. The table is marked `aria-busy`, and a polite live region announces "Loading..." for a reader who cannot see the shimmer. The renderer then fetches the rows through the same request that a sort would make. A sort, search or filter that the reader applies before the rows arrive simply fills the table and does not wait for a separate load.
+The renderer paints skeleton rows under the real header row while it waits. The table is marked `aria-busy`, and a polite live region announces "Loading..." for a reader who cannot see the shimmer. The renderer then fetches the rows through the same request that a sort would make. A sort, search or filter that the reader applies before the rows arrive fills the table and does not wait for a separate load.
 
 <Frame>
   <img className="block dark:hidden" src="/images/tables/deferred-loading/loading.png" alt="Projects table showing its header row and toolbar above placeholder skeleton rows while the records load" />
@@ -104,7 +104,7 @@ Table::make('orders')
 
 A table fed by a [closure](/tables/custom-data) defers too. The first response carries no rows. Your closure runs on the follow up request, so a slow API call no longer holds up the page.
 
-A table fed by a `records()` array throws an `InvalidArgumentException` when it serializes, because its rows exist before the page is built and deferring them would withhold no work. Feed the table with `query()` or a closure, or drop `deferLoading()`.
+A table fed by a `records()` array throws an `InvalidArgumentException` when it serializes. Its rows exist before the page is built, so deferring them would withhold no work. Feed the table with `query()` or a closure, or drop `deferLoading()`.
 
 ## Placing a deferred table
 
@@ -123,6 +123,6 @@ To defer a container and not a table, use each container's own `deferLoading()` 
 
 ### Deferral
 
-- `deferLoading(Closure|bool $condition = true, bool $whenVisible = false)` Withholds the table's rows from the first response and fetches them on a second request. A closure decides per request. `whenVisible: true` waits for the table to scroll into view before asking, as a relation manager does by default.
+- `deferLoading(bool|Closure $condition = true, bool $whenVisible = false)` Withholds the table's rows from the first response and fetches them on a second request. A closure decides per request. `whenVisible: true` waits for the table to scroll into view before asking, as a relation manager does by default.
 - `queryStringIdentifier(string|Closure|null $identifier)` Namespaces the table's query string. A table in a region sets it to the region's name.
 - `pollingInterval(string|Closure|null $interval)` Refreshes the table on a timer, which starts once a deferred table's rows arrive.

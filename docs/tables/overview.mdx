@@ -75,7 +75,7 @@ Calling both `query()` and `records()` throws an `InvalidArgumentException`.
 
 ## Narrowing the query
 
-You may add a scope to the table's query using the `modifyQueryUsing()` method. The closure receives the builder as `$query` and narrows it in place. The table runs the scope wherever it reads its own query: the rows and their count, search, filters, summaries, selection, reordering, export and the lookup of a single row for a modal:
+You may add a scope to the table's query using the `modifyQueryUsing()` method. The closure receives the builder as `$query` and narrows it in place. The table runs the scope wherever it reads its own query. That covers the rows and their count, search, filters, summaries, selection, reordering, export and the lookup of a single row for a modal:
 
 ```php
 use App\Models\Project;
@@ -191,7 +191,7 @@ Table::make('users')
     ->records([])
 ```
 
-By default, the heading names the table's model in the plural, such as "No projects" for a table over `Project::query()` and "No records" for a table with no model. Choose the noun with `modelLabel()` and `pluralModelLabel()`. A table with a `create` action is described "Create a project to get started." unless you set the line yourself.
+By default, the heading names the table's model in the plural. A table over `Project::query()` reads "No projects", and a table with no model reads "No records". Choose the noun with `modelLabel()` and `pluralModelLabel()`. A table with a `create` action is described "Create a project to get started." unless you set the line yourself.
 
 You may also draw an icon above the heading using `emptyStateIcon()`. A table shows no icon until you name one. Place actions under the description using `emptyStateActions()`. They are ordinary `Action` components:
 
@@ -316,7 +316,7 @@ A table carries actions as well as columns. Register a [row action](/tables/acti
 
 - `make(?string $id = null)` Creates the table. The id is required.
 - `query(Builder $query)` Sets an Eloquent query as the data source.
-- `records(Closure|array $records)` Sets an array of rows, or a closure that returns a page of rows, as the data source.
+- `records(array|Closure $records)` Sets an array of rows, or a closure that returns a page of rows, as the data source.
 - `modifyQueryUsing(Closure $callback)` Adds a scope to the query.
 
 ### Columns
@@ -326,23 +326,23 @@ A table carries actions as well as columns. Register a [row action](/tables/acti
 
 ### Header
 
-- `heading(Closure|string|null $heading)` Sets the table's heading.
-- `description(Closure|string|null $description)` Sets the line beneath the heading.
+- `heading(string|Closure|null $heading)` Sets the table's heading.
+- `description(string|Closure|null $description)` Sets the line beneath the heading.
 - `headerActions(array $actions, HeaderActionsPosition|Closure|null $position = null)` Sets the actions beside the heading.
 - `headerActionsPosition(HeaderActionsPosition|Closure|null $position)` Sets where the header actions sit.
 
 ### Empty state
 
-- `emptyStateHeading(Closure|string $heading)` Sets the empty state's heading.
-- `modelLabel(Closure|string|null $label)` and `pluralModelLabel(Closure|string|null $label)` Name the table's records, for the empty state and the record titles.
-- `emptyStateDescription(Closure|string $description)` Sets the line beneath the empty state's heading.
-- `emptyStateIcon(Closure|string $icon)` Names the icon above the empty state's heading.
+- `emptyStateHeading(string|Closure $heading)` Sets the empty state's heading.
+- `modelLabel(string|Closure|null $label)` and `pluralModelLabel(Closure|string|null $label)` Name the table's records, for the empty state and the record titles.
+- `emptyStateDescription(string|Closure $description)` Sets the line beneath the empty state's heading.
+- `emptyStateIcon(string|Closure $icon)` Names the icon above the empty state's heading.
 - `emptyStateActions(array $actions)` Sets the actions under the empty state's description.
 
 ### Rows
 
-- `striped(Closure|bool $condition = true)` Tints every second row.
-- `recordClasses(Closure|array|string|null $classes)` Adds CSS classes to a row.
+- `striped(bool|Closure $condition = true)` Tints every second row.
+- `recordClasses(array|string|Closure|null $classes)` Adds CSS classes to a row.
 
 ### Query string identity
 

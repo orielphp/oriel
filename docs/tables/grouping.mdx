@@ -353,7 +353,7 @@ Table::make('timesheets')
 
 The summary rows appear whenever a column is summarized, even after `summaries(pageCondition: false, allTableCondition: false)` has turned the footer off. The footer under a grouped table still totals the whole filtered set.
 
-Group summaries cost a fixed number of queries however many groups the page shows. A `using()` summarizer adds one query per group on the page. On a `query()` table that summarizes a column, a group keyed by `getKeyFromRecordUsing()` or an accessor is refused with an `InvalidArgumentException`, because the database computes the totals over the stored value. A `records()` table keeps either.
+Group summaries cost a fixed number of queries however many groups the page shows. A `using()` summarizer adds one query per group on the page. A `query()` table that summarizes a column refuses a group keyed by `getKeyFromRecordUsing()` or an accessor, with an `InvalidArgumentException`. The database computes the totals over the stored value. A `records()` table keeps either.
 
 Two limits follow from the database computing the groups:
 
@@ -412,7 +412,7 @@ No record is fetched. The rows come from the same grouped query the summary rows
 
 You may declare reordering and grouping on one table, and they take turns. While the reader is in reorder mode, the table follows its sequence column, so grouping stands aside and its control disappears. Leaving the mode brings both back. [Reordering](/tables/reordering) covers the mode.
 
-Grouping is not available on a table whose columns are layout components such as `Stack`, `Split` or `Grid`, because there is no row for a heading to sit between. [Column layout](/tables/layout) covers those components. Declaring both throws an `InvalidArgumentException` when the table serializes.
+Grouping is not available on a table whose columns are layout components such as `Stack`, `Split` or `Grid`. There is no row for a heading to sit between. [Column layout](/tables/layout) covers those components. Declaring both throws an `InvalidArgumentException` when the table serializes.
 
 ## Method reference
 

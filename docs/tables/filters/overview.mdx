@@ -107,7 +107,7 @@ SelectFilter::make('activity')
     })
 ```
 
-The closure receives the builder as `$query` and the choice as `$data`, with `$state` as an alias. A single select hands over `['value' => 'recent']`, and a `multiple()` select hands over `['values' => ['recent', 'dormant']]`. The closure runs only while the filter has a value, and that value is always one of the declared options, so a forged query string never reaches it. The options themselves, a relationship's included, stay as declared. A closure that returns anything other than a builder or nothing throws an `InvalidArgumentException` that names the filter.
+The closure receives the builder as `$query` and the choice as `$data`, with `$state` as an alias. A single select hands over `['value' => 'recent']`, and a `multiple()` select hands over `['values' => ['recent', 'dormant']]`. The closure runs only while the filter has a value. That value is always one of the declared options, so a forged query string never reaches it. The options themselves, a relationship's included, stay as declared. A closure that returns anything other than a builder or nothing throws an `InvalidArgumentException` that names the filter.
 
 A `query()` select cannot work against a `records()` array or feed a `records()` closure, because they have no builder for it to shape. The table throws.
 
@@ -282,7 +282,7 @@ Table::make('users')
 
 ### Answering the search with your own closure
 
-If the options come from a source that is not a relationship, such as an autocomplete over a repository, answer the typed text with a closure using the `getSearchResultsUsing()` method. The closure receives `$search` and returns an array of labels keyed by value, cut to `optionsLimit()`. No list travels with the page. The filter asks the page's options endpoint, which `Page::route()` and a resource register, so the closure runs on the server with the page's own authorization.
+If the options come from a source that is not a relationship, such as an autocomplete over a repository, use the `getSearchResultsUsing()` method to answer the typed text with a closure. The closure receives `$search` and returns an array of labels keyed by value, cut to `optionsLimit()`. No list travels with the page. The filter asks the page's options endpoint, which `Page::route()` and a resource register, so the closure runs on the server with the page's own authorization.
 
 `getOptionLabelUsing()` receives an applied `$value` and returns its label, which the control and the chip show. The filter must be `searchable()`:
 
@@ -311,7 +311,7 @@ As with an endpoint, nothing checks an applied value against a list. It is bound
 
 ### Loading options from an endpoint
 
-If the set is too large to send at all, point the filter at an endpoint using the `optionsUrl()` method. After the reader types at least one character and pauses for 1000 milliseconds, the filter sends a `GET` request to the URL with the text in a `search` query parameter. The endpoint answers with a JSON array of `{value, label}` objects. A searchable relationship filter also asks for its first page when the panel opens. [The select field](/forms/select#loading-options-from-the-server) describes the same contract:
+If the set is too large to send at all, point the filter at an endpoint using the `optionsUrl()` method. The reader types at least one character and pauses for 1000 milliseconds. The filter then sends a `GET` request to the URL with the text in a `search` query parameter. The endpoint answers with a JSON array of `{value, label}` objects. A searchable relationship filter also asks for its first page when the panel opens. [The select field](/forms/select#loading-options-from-the-server) describes the same contract:
 
 ```php
 use App\Models\User;
@@ -559,7 +559,7 @@ Table::make('users')
 
 ## Writing your own chips
 
-You may change the prefix a filter's chip reads with using the `indicator()` method, or pass it a whole `Indicator` to use as the chip as it stands. You may replace the filter's chips with your own using `indicateUsing()`. It receives the applied state as `$data` (and `$state`, the same array) and returns one chip, a list of chips or nothing.
+You may change the prefix a filter's chip reads using the `indicator()` method. You may also pass it a whole `Indicator` to use as the chip as it stands. You may replace the filter's chips with your own using `indicateUsing()`. It receives the applied state as `$data` (and `$state`, the same array) and returns one chip, a list of chips or nothing.
 
 A string key names the field that the chip's removal clears, so a date range can offer one chip for each end:
 

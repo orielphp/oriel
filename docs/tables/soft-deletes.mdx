@@ -3,7 +3,7 @@ title: "Soft deletes"
 description: "Show, restore and permanently delete soft deleted records in a table with the trashed filter, restore and force delete row actions and their bulk versions."
 ---
 
-A soft deleted record is still in the database, just hidden. You reach for the soft delete pieces when readers need to recover or purge records. They turn Laravel's `SoftDeletes` trait into a filter that switches between live and deleted records, row actions that restore or permanently remove one record, and bulk versions of both. The model must already use `Illuminate\Database\Eloquent\SoftDeletes`. Oriel adds no column of its own:
+A soft deleted record is still in the database but hidden. You reach for the soft delete pieces when readers need to recover or purge records. They turn Laravel's `SoftDeletes` trait into a filter that switches between live and deleted records, row actions that restore or permanently remove one record, and bulk versions of both. The model must already use `Illuminate\Database\Eloquent\SoftDeletes`. Oriel adds no column of its own:
 
 ```php
 use App\Models\Project;
@@ -106,11 +106,11 @@ Two rules apply. The table throws an `InvalidArgumentException` for either:
 
 A group hides itself on a row when every action inside it is hidden there, and a group with a per record member or condition needs a `key()` of its own.
 
-Outside a table the same closure is asked against the record in scope: a record page's header lends the page's record, and a row action's modal lends its row. `visibleForRecord()` and `hiddenForRecord()` are deprecated names for `visible()` and `hidden()`.
+Outside a table, the same closure is asked against the record in scope. A record page's header lends the page's record, and a row action's modal lends its row. `visibleForRecord()` and `hiddenForRecord()` are deprecated names for `visible()` and `hidden()`.
 
 ## Opening deleted records
 
-A deleted record returns a 404 on view, edit, restore and force delete, because Laravel's soft delete scope is on the query that resolves the `{record}` route parameter. You may opt in with one override on the resource:
+A deleted record returns a 404 on view, edit, restore and force delete. Laravel's soft delete scope is on the query that resolves the `{record}` route parameter. You may opt in with one override on the resource:
 
 ```php
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -198,4 +198,5 @@ A key with no row behind it never reaches your handler, so the report describes 
 - `reportFailure(int $records = 1)` Counts records that could not be processed.
 - `status()` Returns the `BulkProcessingStatus`.
 - `notify(?string $success = null, ?string $partial = null, ?string $failure = null)` Sends the outcome notification.
+- `notification(?string $success = null, ?string $partial = null, ?string $failure = null)` Returns that notification unsent, to add a body or an action before you call `send()`.
 - `total()`, `failed()` and `succeeded()` Return the counts.

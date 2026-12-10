@@ -27,7 +27,7 @@ The `recordActions()` method replaces any actions already declared. `pushRecordA
 
 ## Pointing an action at a row
 
-One action definition serves every row, so it names its record with the `{key}` placeholder. The renderer replaces `{key}` with that row's key, URL encoded, so `/users/{key}` becomes `/users/1` for the first row and a key with reserved characters stays a single path segment. The placeholder works in `url()`, `action()` and the `prefill()` url of a form modal.
+One action definition serves every row, so it names its record with the `{key}` placeholder. The renderer replaces `{key}` with that row's key, URL encoded. `/users/{key}` becomes `/users/1` for the first row, and a key with reserved characters stays a single path segment. The placeholder works in `url()`, `action()` and the `prefill()` url of a form modal.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -40,7 +40,7 @@ Action::make('Deactivate')
     ->modalSubmitActionLabel('Yes, deactivate')
 ```
 
-When the route binds another attribute than the key, such as a slug, give `url()` a closure that asks for `$record`. The table resolves it for each row on the server, so the attribute need not be a column, and the selection and the row key stay the record's key. A closure that does not ask for the record is resolved once for the table and may still carry `{key}`. The action needs a key to be named by, which a literal label gives it.
+When the route binds another attribute than the key, such as a slug, give `url()` a closure that asks for `$record`. The table resolves it for each row on the server, so the attribute need not be a column. The selection and the row key stay the record's key. A closure that does not ask for the record is resolved once for the table and may still carry `{key}`. The action needs a key to be named by, which a literal label gives it.
 
 ```php
 use App\Models\Product;
@@ -143,7 +143,7 @@ An action or group that varies by record must carry a `key()`, because a row nam
 On a table backed by `query()` the closure receives the model, so `fn (User $user): bool` works there. On a `records()` table it receives the row array.
 
 <Warning>
-`visible()` and `hidden()` hide a button and nothing more. The server refuses to open the modal of an action hidden for a record, but an action's own url or route is yours, so it must authorize the request itself.
+`visible()` and `hidden()` hide a button and nothing more. The server refuses to open the modal of an action hidden for a record. An action's own url or route is yours, so it must authorize the request itself.
 </Warning>
 
 ## Changing an action for one record
@@ -201,7 +201,7 @@ Table::make('members')
 
 A closure that returns `null` leaves that row unlinked. `openRecordUrlInNewTab()` opens the link in a new tab and applies to the whole table, since a single row does not vary it.
 
-The link goes on the first column that can hold one. A column is skipped when it has its own `url()` or `action()`, is `copyable()`, is editable or has `disabledClick()`, because a link or control inside the row's link is invalid markup. An image or icon column is used only when no text column qualifies.
+The link goes on the first column that can hold one. The link skips a column that has its own `url()` or `action()`, is `copyable()`, is editable or has `disabledClick()`. A link or control inside the row's link is invalid markup. An image or icon column is used only when no text column qualifies.
 
 Row actions and a record url coexist. Clicking an action button, including opening a menu, fires the action and never navigates the row. The same holds for an editable cell.
 
@@ -390,10 +390,16 @@ Selection and toolbar actions are on [the bulk actions page](/tables/actions/bul
 
 ## Opening a row action from the address
 
-A list page opens a row action's modal for one record when its address names them, with Filament v5's parameters: `/departments?tableAction=view&tableActionRecord=7` opens the `view` action for record 7. Closing the modal takes the two parameters out of the address without reloading the page.
+A list page opens a row action's modal for one record when its address names them. `/departments?tableAction=view&tableActionRecord=7` opens the `view` action for record 7. Closing the modal takes the two parameters out of the address without reloading the page.
 
-Nothing opens when the record is not one the table shows, when the action is hidden or disabled for it, or when the action has neither a modal nor a confirmation (an action that only posts), so a link cannot run an action without the reader. A confirmation opens its dialog, and the action runs only when the reader confirms.
+Nothing opens in three cases:
 
-`tableActionArguments` reaches the action as Filament hands it over: `?tableActionArguments[color]=red` gives the action `$arguments['color']`, merged over the arguments it declares with `arguments()`, so the link's value wins. The reader chooses these values, so validate them in the closure before you use them (`Validator::make($arguments, [...])->validate()`). The server seals them to the action's request when the page draws the opened action, so they cannot change between the link and the submit. The opened action's own closures read them too: its modal heading and description, `fillForm()` and its visibility, as in Filament v5. A parameter that is not a map of names to values, or holds bytes that are not UTF-8, opens nothing. An action that reads its record before its modal opens, as `ViewAction` does, opens once that read answers. Only the page's own table reads the parameters, not a relation manager's.
+- The record is not one the table shows.
+- The action is hidden or disabled for it.
+- The action has neither a modal nor a confirmation, such as an action that only posts.
 
-A global search result of a resource without a view or edit page links here: to the `view` action when the reader may view the record, else to the `edit` action when they may update it.
+A link therefore cannot run an action without the reader. A confirmation opens its dialog, and the action runs only when the reader confirms.
+
+`tableActionArguments` reaches the action like this: `?tableActionArguments[color]=red` gives the action `$arguments['color']`, merged over the arguments it declares with `arguments()`, so the link's value wins. The reader chooses these values, so validate them in the closure before you use them (`Validator::make($arguments, [...])->validate()`). The server seals them to the action's request when the page draws the opened action, so they cannot change between the link and the submit. The opened action's own closures read them too: its modal heading and description, `fillForm()` and its visibility, as in Filament v5. A parameter that is not a map of names to values, or holds bytes that are not UTF-8, opens nothing. An action that reads its record before its modal opens, as `ViewAction` does, opens once that read answers. Only the page's own table reads the parameters, not a relation manager's.
+
+A global search result of a resource without a view or edit page links here. It opens the `view` action when the reader may view the record, and otherwise the `edit` action when they may update it.

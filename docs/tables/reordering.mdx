@@ -3,7 +3,7 @@ title: "Reordering records"
 description: "Let readers drag a table's rows into their own order. Name the sequence column and your route, validate and apply the new order, and rename the reorder toggle."
 ---
 
-A reader can drag a table's rows into the order they want, and Oriel hands your route the new order to persist in a column on your model. You reach for it when position carries meaning, such as chapters or priorities. Reordering is a mode. The reader switches it on, moves rows and switches it off again:
+A reader can drag a table's rows into the order they want. Oriel hands your route the new order to persist in a column on your model. You reach for it when position carries meaning, such as chapters or priorities. Reordering is a mode. The reader switches it on, moves rows and switches it off again:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -29,11 +29,11 @@ Two calls turn it on, and they say different things. `reorderable()` names the c
 
 `reorderable()` takes the column, then a condition, then the direction the sequence runs. The direction is `'asc'` by default, or `'desc'` when the largest value should sort first. If you leave the condition alone, name the direction, as in `reorderable('position', direction: 'desc')`. The column name may hold only letters, digits and underscores. `reorderable()` throws an `InvalidArgumentException` for anything else, or for a direction other than `asc` or `desc`. A string in the second position also throws an `InvalidArgumentException`, which names the call to write instead.
 
-Both calls are required. A table that declares one without the other throws an `InvalidArgumentException` when it serializes, because half a declaration is either a handle that can never save or an endpoint with nowhere to write.
+Both calls are required. A table that declares one without the other throws an `InvalidArgumentException` when it serializes. Half a declaration is either a handle that can never save or an endpoint with nowhere to write.
 
 While the mode is on, the table orders its rows by the sequence column. Outside the mode, the table uses the reader's sort or your base order. Order your query by the same column if the list should always reflect the saved sequence. [Sorting and pagination](/tables/sorting-and-pagination#understanding-the-base-query-order) covers the base order.
 
-The condition is a boolean or a closure. When it is or resolves to `false`, the table is not reorderable and the toggle is not drawn, which suits a mode that only some readers may use. `authorizeReorder()` is not supported. Your route is the gate, so check the same permission there.
+The condition is a boolean or a closure. When it is or resolves to `false`, the table is not reorderable and the toggle is not drawn. This suits a mode that only some readers may use. `authorizeReorder()` is not supported. Your route is the gate, so check the same permission there.
 
 ## Handling the request
 
@@ -117,7 +117,7 @@ Leave gaps. Seeding 10, 20, 30 and not 1, 2, 3 costs nothing and keeps the spaci
 
 `applyReorder()` permutes the sequence values that the claimed rows already hold. It does not number them 1, 2, 3. Suppose a reader filters a hundred chapters down to three that hold 40, 90 and 210, then drags the last one to the top. Afterwards those three rows still hold 40, 90 and 210, in their new arrangement. The ninety-seven rows the reader never saw are untouched. A reorder under a search, under a filter or on page two is therefore always safe.
 
-Rows that hold `null` take values above the table's current maximum, in the order the reader dropped them, so a column nobody has populated works from the first drag. If two people reorder the same rows at once, the second write wins. A row deleted between the claim and the write is skipped and the rest are still written.
+Rows that hold `null` take values above the table's current maximum, in the order the reader dropped them. A column nobody has populated works from the first drag. If two people reorder the same rows at once, the second write wins. A row deleted between the claim and the write is skipped and the rest are still written.
 
 ## Reordering as a reader
 
@@ -138,7 +138,7 @@ Each step is announced to screen readers: which row was lifted, which position i
 
 A drag or a lifted row saves once, on drop, so walking a row across ten positions costs one request, and cancelling saves nothing. The rows move at once and are restored if the server refuses.
 
-The mode lives in the page URL as `reordering=1` (nested under the table's name, as in `?tasks[reordering]=1`, when the table has a `queryStringIdentifier()`), so it survives the back button and can be shared.
+The mode lives in the page URL as `reordering=1`, so it survives the back button and can be shared. When the table has a `queryStringIdentifier()`, the parameter nests under its name, as in `?tasks[reordering]=1`.
 
 ## Renaming the toggle
 

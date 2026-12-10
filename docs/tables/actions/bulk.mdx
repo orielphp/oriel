@@ -97,7 +97,7 @@ The selection is kept after a bulk action completes, so a reader can run a secon
 
 ### Selecting all matching records
 
-Once something is selected and more records match than are selected, the banner offers "Select all N". N is every record that matches the active search and filters across all pages. Taking it switches the selection to all mode. The banner reads "All N selected", every row reads selected, and unticking a row excludes just that row. The "Clear selection" control resets the selection in both modes.
+Once something is selected and more records match than are selected, the banner offers "Select all N". N is every record that matches the active search and filters across all pages. Taking it switches the selection to all mode. The banner reads "All N selected", every row reads selected, and unticking a row excludes only that row. The "Clear selection" control resets the selection in both modes.
 
 <Frame>
   <img className="block dark:hidden" src="/images/tables/actions/bulk/select-all.png" alt="Selection banner reading All selected with a Clear selection button" />
@@ -278,7 +278,7 @@ public function deactivate(Request $request)
 }
 ```
 
-`selectedKeys()` holds both modes to the same checks. The record must exist, match the current search and filters, and be selectable under `checkIfRecordIsSelectableUsing()`. A posted `records` list is only a claim by the client, and an `exists` rule proves just that the rows exist. The keys come back in posted order without duplicates, and a missing or unknown `mode` reads as `explicit`. A table with `deselectAllRecordsWhenFiltered(false)` skips the search and filter checks, because its selection is meant to outlive them.
+`selectedKeys()` holds both modes to the same checks. The record must exist, match the current search and filters, and be selectable under `checkIfRecordIsSelectableUsing()`. A posted `records` list is only a claim by the client, and an `exists` rule proves only that the rows exist. The keys come back in posted order without duplicates, and a missing or unknown `mode` reads as `explicit`. A table with `deselectAllRecordsWhenFiltered(false)` skips the search and filter checks, because its selection is meant to outlive them.
 
 The method decides which records are selected. It does not decide whether this user may act on them, so keep validating and authorizing.
 
@@ -354,7 +354,7 @@ public function deactivate(Request $request)
 
 ### Reconciling the selection afterwards
 
-The reader keeps their selection through a bulk action's redirect, so it can hold keys for records that the action deleted or moved out of the filtered set. You may prune it using `reconcileSelection(Request $request)`. Call it in your handler after the work, and never before, because it resolves against the state your action left behind:
+The reader keeps their selection through a bulk action's redirect. It can hold keys for records that the action deleted or moved out of the filtered set. You may prune it using `reconcileSelection(Request $request)`. Call it in your handler after the work, and never before, because it resolves against the state your action left behind:
 
 ```php
 use App\Models\User;

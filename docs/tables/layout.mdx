@@ -3,7 +3,7 @@ title: "Table layout"
 description: "Turn a table into a list of record blocks with the Split, Stack, Grid and Panel layout columns. Covers growing, nesting, collapsible panels, sorting and row links."
 ---
 
-Layout columns turn a table into a list of records. Each row becomes a block you compose yourself. You reach for them when rows are things a person reads, such as an inbox, a feed or an activity log. A block might hold a title over its detail on the left, a status and a timestamp trailing on the right, and a panel of extra fields that opens on demand. It stays readable on a phone. It does not suit a spreadsheet:
+Layout columns turn a table into a list of records. Each row becomes a block you compose yourself. You reach for them when rows are things a person reads, such as an inbox, a feed or an activity log. A block might hold a title over its detail on the left, a status and a timestamp trailing on the right, and a panel of extra fields that opens on demand. It stays readable on a phone but does not suit a spreadsheet:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Layout\Split;
@@ -211,7 +211,7 @@ With no header row, sorting moves to a "Sort by" control and a direction toggle 
 
 ## Linking the row
 
-If the table sets `recordUrl()`, the link does not wrap the whole block. It goes on the first eligible text column in document order, wherever that column sits in the tree. A column is not eligible when it has its own `url()` or `action()`, calls `disabledClick()`, is an [editable column](/tables/columns/editable) or is a copyable swatch, because each would put a link or a control inside the link. When no text column is eligible, the first eligible column of any type carries it. When nothing is eligible, the row has no link. The selection checkbox and the row actions sit outside the link.
+If the table sets `recordUrl()`, the link does not wrap the whole block. It goes on the first eligible text column in document order, wherever that column sits in the tree. A column is not eligible when it has its own `url()` or `action()`, calls `disabledClick()`, is an [editable column](/tables/columns/editable) or is a copyable swatch. Each would put a link or a control inside the link. When no text column is eligible, the first eligible column of any type carries it. When nothing is eligible, the row has no link. The selection checkbox and the row actions sit outside the link.
 
 ## Limitations
 
