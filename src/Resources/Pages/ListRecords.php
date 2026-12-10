@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -196,6 +195,6 @@ class ListRecords extends Page
     #[\Override]
     public function getTitle(): string
     {
-        return static::$title ?? Str::headline($this->resource($this->request())::getPluralModelLabel());
+        return static::$title ?? $this->resource($this->request())::getTitleCasePluralModelLabel();
     }
 }

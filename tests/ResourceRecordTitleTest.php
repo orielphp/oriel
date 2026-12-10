@@ -109,6 +109,13 @@ class RtSearchOverrideResource extends RtTitledResource
     }
 }
 
+class RtAcronymResource extends RtBaseResource
+{
+    protected static ?string $slug = 'rt-acronym';
+
+    protected static ?string $pluralModelLabel = 'API keys';
+}
+
 class RtSilentResource extends RtTitledResource
 {
     protected static ?string $slug = 'rt-silent';
@@ -122,7 +129,7 @@ beforeEach(function () {
         $table->string('name')->nullable();
     });
 
-    foreach ([RtPlainResource::class, RtTitledResource::class, RtOverriddenResource::class, RtSearchOverrideResource::class, RtSilentResource::class] as $resource) {
+    foreach ([RtPlainResource::class, RtTitledResource::class, RtOverriddenResource::class, RtSearchOverrideResource::class, RtSilentResource::class, RtAcronymResource::class] as $resource) {
         $resource::routes();
     }
 
@@ -183,6 +190,21 @@ it('heads the create page and the untitled resource with the title case model la
     expect(rtPage('/rt-titled/create')['title'])->toBe('Create Rt Item')
         ->and(rtPage("/rt-plain/{$item->id}/edit")['title'])->toBe('Edit Rt Item')
         ->and(rtPage("/rt-plain/{$item->id}")['title'])->toBe('View Rt Item');
+});
+
+it('heads the list page with the title case plural label, keeping an acronym, as v5 does', function () {
+    $page = rtPage('/rt-acronym');
+
+    expect($page['title'])->toBe('API Keys')
+        ->and(rtPage('/rt-plain')['title'])->toBe('Rt Items');
+
+    RtAcronymResource::titleCaseModelLabel(false);
+
+    try {
+        expect(rtPage('/rt-acronym')['title'])->toBe('API keys');
+    } finally {
+        RtAcronymResource::titleCaseModelLabel();
+    }
 });
 
 it('keeps the lower case model label where a resource opts out of title case', function () {
