@@ -26,7 +26,8 @@
                 "pages": [
                     "introduction/overview",
                     "introduction/getting-started",
-                    "introduction/coming-from-filament"
+                    "introduction/coming-from-filament",
+                    "introduction/release-notes"
                 ]
             },
             {

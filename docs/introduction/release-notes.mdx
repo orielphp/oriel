@@ -1,0 +1,55 @@
+---
+title: "Release notes"
+description: "What Oriel 1.0 promises, which PHP, Laravel, Node and renderer versions it needs, what it does not include, and how versions and breaking changes are tracked."
+keywords: ["1.0", "version", "requirements", "upgrade", "upgrading", "breaking changes", "changelog", "versioning policy", "not included"]
+---
+
+Oriel 1.0 is not released yet, and no version tag exists. This page says what 1.0 promises, what it needs, what it leaves out and where breaking changes are recorded. It carries no release date.
+
+## What 1.0 promises
+
+The wire protocol between the server and the renderer is versioned. Every envelope carries the protocol version as an integer, and the current version is 1. A breaking change bumps the integer. An additive change adds a changelog entry and keeps the integer. See [the wire protocol](/advanced/wire-protocol).
+
+Ship the server package and the renderer together. A renderer ignores a prop it does not know, so an older renderer under a newer server can draw a page incompletely. A renderer rejects a protocol version it does not support.
+
+## Requirements
+
+The PHP package `oriel/oriel` needs:
+
+- PHP 8.5 or newer.
+- Laravel 12.74 or newer, or Laravel 13.43 or newer.
+- Inertia for Laravel 3.1 or newer (`inertiajs/inertia-laravel`).
+- Node to build the renderer. Neither package declares a minimum Node version, and the renderer's CI runs Node 22.
+
+The renderer package `@orielphp/vue3` needs `vue` 3.5 or newer, `@inertiajs/vue3` 3.7 or newer, `shadcn-vue`, and `tw-animate-css`. The first two are required, and the last two are declared as optional peer dependencies in `package.json`. [Getting started](/introduction/getting-started) installs both packages.
+
+Six widgets load a third party library only when a page uses them. Install a library when you use its widget:
+
+| Widget | Package |
+| --- | --- |
+| Markdown editor | `easymde` |
+| Rich editor | the `@tiptap` packages |
+| Charts and sparklines | `chart.js` |
+| Currency field | `vue-currency-input` |
+| Slider | `nouislider` |
+| Image editor | `cropperjs` |
+
+Each package is an optional peer dependency. An application that draws none of these widgets installs none of the packages.
+
+## What 1.0 does not include
+
+These parts are not built. Each line names what to do instead.
+
+- A code editor field. Use a textarea. A code entry shows highlighted code read only.
+- A free form schema for the filter form (`filtersFormSchema()`). Filters still choose a [layout](/tables/filters/layout).
+- Deferred loading inside a repeater item or a builder block. [Defer the whole repeater](/forms/repeater) instead.
+- A modal table select inside a modal, a repeater item or a builder block. Use a searchable relationship select there.
+- Some relation manager and nested resource members. See [relation managers](/resources/relation-managers) and [nested resources](/resources/nested).
+- Some extra attribute setters. See [extra attributes](/advanced/extra-attributes).
+- The panel layer: a `Panel` class, plugins and a tenancy API. See [coming from Filament](/introduction/coming-from-filament) for the replacements.
+
+## Upgrading
+
+Oriel is before 1.0, and its PHP API can still change. Pin a version in `composer.json` and in `package.json` while the API settles.
+
+A breaking change to the wire protocol bumps the protocol integer at any stage. [The changelog](/advanced/wire-protocol#changelog) lists every change with a migration note for an older server or renderer. Read it before you move a server or a renderer to a newer version.
