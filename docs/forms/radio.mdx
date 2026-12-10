@@ -1,6 +1,7 @@
 ---
 title: "Radio"
-description: "A group of radio buttons for choosing exactly one option, with option descriptions, an inline layout and a yes or no shorthand."
+description: "Group of radio buttons for choosing exactly one option, submitted as a scalar. Covers option descriptions, an inline layout, disabled options and a yes or no shorthand."
+keywords: ["radio buttons", "single choice", "yes no"]
 ---
 
 The radio group presents a fixed list of options as round buttons and lets the user pick exactly one. The value in form state and in the request your server receives is a single scalar, the value of the chosen option.
@@ -13,11 +14,11 @@ Radio::make('plan')
     ->options(['free' => 'Free', 'pro' => 'Pro'])
 ```
 
-The argument to `make()` is the field's name, the key the value is submitted under and the key your form request validates. Labels, helper text and the other options every field shares are covered in [the forms overview](/forms/overview).
+The argument to `make()` is the field's name. It is the key the value is submitted under. [The forms overview](/forms/overview) covers the labels, helper text and other options every field shares.
 
 ## Defining the options
 
-You may pass `options()` the same shapes a [select](/forms/select#defining-the-options) accepts: a map of value to label, a plain list of strings, a list of `value` and `label` pairs, or a closure returning any of them.
+You may pass the `options()` method the same shapes a [select](/forms/select#defining-the-options) accepts: a map of value to label, a plain list of strings, a list of `value` and `label` pairs, a closure returning any of them, or an enum class.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -26,11 +27,11 @@ Radio::make('size')
     ->options(['sm' => 'Small', 'md' => 'Medium', 'lg' => 'Large'])
 ```
 
-The values you declare become an implicit `in` rule, so a value nobody was offered fails validation without you writing the list twice.
+The values you declare become an implicit `in` rule. A value nobody was offered fails validation without you writing the list twice.
 
 ## Describing each option
 
-You may draw a line of text under an option's label using `descriptions()`, an array keyed by option value. With [an enum](/advanced/enums) as the options, unset descriptions come from its cases.
+You may draw a line of text under an option's label using the `descriptions()` method, an array keyed by option value. With [an enum](/advanced/enums) as the options, unset descriptions come from its cases.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -51,7 +52,7 @@ Radio::make('contact_preference')
 
 ## Setting an initial selection
 
-You may select an option before the user touches the field using `default()`. The value must match one of the option values. Without it, no option is selected.
+You may select an option before the user touches the field using the `default()` method. The value must match one of the option values. Without a default, no option is selected.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -63,7 +64,7 @@ Radio::make('plan')
 
 ## Laying the options out inline
 
-The options are stacked by default. You may place them side by side using `inline()`.
+By default, the options are stacked. You may place them side by side using the `inline()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -75,7 +76,7 @@ Radio::make('plan')
 
 ## Disabling options
 
-You may grey out individual options using `disableOptionWhen()`. The closure receives each option's `$value` and `$label`, and a disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
+You may grey out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -87,7 +88,7 @@ Radio::make('plan')
 
 ## Using the yes or no shorthand
 
-You may use `boolean()` for a two option yes or no group. It declares the options `1` and `0`, labelled with the localized "Yes" and "No". Pass a true label and a false label to replace them.
+You may offer a yes or no group using the `boolean()` method. It declares the options `1` and `0`, labelled with the localized "Yes" and "No". To replace the labels, pass a true label and a false label:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -103,12 +104,15 @@ The values are the integers `1` and `0`. A composing request derives the `boolea
 
 ## Method reference
 
-- `options(array|Closure $options)` The options to choose from.
+- `options(array|string|Closure $options)` The options to choose from, or an enum class.
+- `enum(string $enum)` Take the options from an enum class.
 - `default(string|int|float|Closure $default)` The option value selected initially.
 - `descriptions(array|Closure $descriptions)` A line under each option, keyed by option value.
 - `inline(bool|Closure $inline = true)` Place the options side by side.
 - `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Disable the options the condition holds for. Pass `merge: true` to add a condition rather than replace them.
 - `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null)` Offer `1` and `0` labelled Yes and No, or with your labels.
+- `disableOptionsWhenSelectedInSiblingRepeaterItems()` Inside a repeater, disable what the other rows chose. Implies `distinct()` and `live()`.
+- `fixIndistinctState(bool|Closure $condition = true)` Inside a repeater, clear a chosen value from the other rows. Implies `distinct()` and `live()`.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes added to each radio input.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

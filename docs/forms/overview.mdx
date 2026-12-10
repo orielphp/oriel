@@ -1,6 +1,7 @@
 ---
 title: "Forms"
 sidebarTitle: "Overview"
+keywords: ["field options", "default value", "disable field", "hidden field", "form submit", "placeholder"]
 description: "Build a form in PHP that submits to your route, and set the options every field shares: label, placeholder, helper text, hint, default value, required, disabled, hidden and inline label."
 ---
 
@@ -258,7 +259,7 @@ If you would like an editable field whose value stays out of `validated()`, call
 
 ## Hiding a field
 
-You may hide a field using the `hidden()` method, or show it only when a condition holds using `visible()`. Both accept a closure. When your form request composes its rules from the schema, a hidden field is left out of validation and of `validated()`.
+You may hide a field using the `hidden()` method, or show it only when a condition holds using `visible()`. Both accept a closure, which may read another field and react as the user types. [Reactivity](/advanced/reactivity#showing-a-field-only-when-it-applies) covers showing a field only when another field has a value. When your form request composes its rules from the schema, a hidden field is left out of validation and of `validated()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;

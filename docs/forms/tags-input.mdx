@@ -1,9 +1,10 @@
 ---
 title: "Tags input"
-description: "A field for building a short list of free text tags, with suggestions, custom split keys, styled and reorderable tags, submitted as an array of strings."
+keywords: ["chips", "tokens", "multi value text", "comma separated"]
+description: "Field for a short list of free text tags, submitted as an array of strings. Covers suggestions, split keys, colored and reorderable tags and per tag validation."
 ---
 
-The tags input collects a small open list of short strings, such as skills or keywords, that the user adds one at a time. The value in form state and in the request your server receives is always an array of strings.
+The tags input collects a small open list of short strings, such as skills or keywords, that the user adds one at a time. The value is always an array of strings.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -13,11 +14,11 @@ TagsInput::make('skills')
     ->placeholder('Add a skill and press Enter')
 ```
 
-The user types a tag and presses Enter or a comma to add it. Each tag appears as a chip with a remove button, and a tag that is already in the list is not added again. The label, helper text, validation and visibility methods are shared by every field and live on [the forms overview](/forms/overview).
+The user types a tag and presses Enter or a comma to add it. Each tag appears as a chip with a remove button. The field does not add a tag that is already in the list. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares.
 
 ## Offering suggestions
 
-You may offer candidate tags using `suggestions()`. They appear in a list anchored to the input and filter as the user types. The arrow keys move a highlight through the list and Enter adds the highlighted suggestion. A plain Enter adds whatever the user typed, so a tag outside the list is always allowed. A tag that is already chosen drops off the list.
+You may offer candidate tags using the `suggestions()` method. They appear in a list anchored to the input and filter as the user types. The arrow keys move a highlight through the list and Enter adds the highlighted suggestion. A plain Enter adds whatever the user typed, so a tag outside the list is always allowed. A chosen tag drops off the list.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -36,11 +37,11 @@ TagsInput::make('skills')
   <img className="hidden dark:block" src="/images/forms/tags-input/suggestions-dark.png" alt="Tags input labelled Skills with its suggestions list open below the field" />
 </Frame>
 
-The list scrolls rather than growing the form once it holds more than about eight candidates.
+The list scrolls once it holds more than about eight candidates.
 
 ### Hiding suggestions until the user types
 
-By default, the list opens with every candidate as soon as the field is focused. You may keep it closed until the user types a character by passing `false` to `showSuggestionsWhenEmpty()`. This suits a long list where showing every option at once is noise.
+By default, the list opens with every candidate as soon as the field is focused. If you would like it closed until the user types a character, pass `false` to `showSuggestionsWhenEmpty()`. This suits a long list.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -52,7 +53,7 @@ TagsInput::make('skills')
 
 ## Setting initial tags
 
-You may start the field with tags already added using `default()`. Without it, the field starts empty.
+You may start the field with tags already added using the `default()` method. Without a default, the field starts empty.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -63,7 +64,7 @@ TagsInput::make('skills')
 
 ## Choosing the keys that add a tag
 
-Enter and the comma add a tag by default. You may replace the comma with your own keys using `splitKeys()`, naming each key as the browser reports it in `KeyboardEvent.key`, such as `','`, `' '` or `'Tab'`. Enter always adds a tag, whether you list it or not.
+By default, Enter and the comma add a tag. You may replace the comma with your own keys using the `splitKeys()` method. Name each key as the browser reports it in `KeyboardEvent.key`, such as `','`, `' '` or `'Tab'`. Enter always adds a tag.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -72,11 +73,11 @@ TagsInput::make('keywords')
     ->splitKeys([';', 'Tab'])
 ```
 
-Pasted text is split on the keys that are a single character. `'Tab'` adds a typed tag but does not split a paste. When nothing is typed, `'Tab'` moves focus to the next field as usual. With no single character key listed, the comma keeps splitting.
+The field splits pasted text on the keys that are a single character. `'Tab'` adds a typed tag but does not split a paste. When nothing is typed, `'Tab'` moves focus to the next field. With no single character key listed, the comma keeps splitting.
 
 ## Styling the tags
 
-You may show text before and after each tag using `tagPrefix()` and `tagSuffix()`, and color the chips using `color()`. The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. Chips use a neutral surface by default. The prefix and suffix are only drawn: the stored tag is exactly what the user typed.
+You may show text before and after each tag using the `tagPrefix()` and `tagSuffix()` methods, and color the chips using `color()`. The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. By default, chips use a neutral surface. The prefix and suffix are only drawn. The stored tag is exactly what the user typed.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -98,7 +99,7 @@ TagsInput::make('labels')
 
 ## Adding a prefix or a suffix
 
-You may put text on either side of the field using `prefix()` and `suffix()`, or an icon using `prefixIcon()` and `suffixIcon()`. `prefixIconColor()` and `suffixIconColor()` color the icons. These sit beside the whole box, unlike `tagPrefix()`, which repeats on every tag.
+You may put text on either side of the field using the `prefix()` and `suffix()` methods. You may also put an icon there using `prefixIcon()` and `suffixIcon()`, and color it using `prefixIconColor()` and `suffixIconColor()`. These sit beside the whole box, unlike `tagPrefix()`, which repeats on every tag. `prefixAction()` and `suffixAction()` work as on the [text input](/forms/text-input#adding-an-action-beside-the-field).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -116,7 +117,7 @@ TagsInput::make('keywords')
 
 ## Making tags reorderable
 
-You may let the user drag tags into a new order using `reorderable()`. The stored array follows the order on screen.
+You may let the user drag tags into a new order using the `reorderable()` method. The stored array follows the order on screen.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -127,7 +128,7 @@ TagsInput::make('skills')
 
 ## Validating each tag
 
-The field validates as a list, so put a rule for the list on the field's own key and rules for each tag under `{name}.*`. `nestedRecursiveRules()` adds the second kind. See [validation](/forms/validation#validating-compound-fields) for how a composing form request derives both.
+The field validates as a list. Put a rule for the list on the field's own key and rules for each tag under `{name}.*`. `nestedRecursiveRules()` adds the second kind. [Validation](/forms/validation#validating-compound-fields) covers how a composing form request derives both.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -136,11 +137,11 @@ TagsInput::make('skills')
     ->nestedRecursiveRules(['string', 'distinct', 'max:30'])
 ```
 
-A failure on one tag, keyed `skills.1`, is shown under the field. With `live()`, only the rules on the list itself run as the user edits. The per tag rules run on submit.
+The field shows a failure on one tag, keyed `skills.1`, under the field. With `live()`, only the rules on the list itself run as the user edits. The per tag rules run on submit.
 
 ## Storing tags as a delimited string
 
-There is no `separator()` method. The field always submits an array, so join it yourself before you store it.
+The field has no `separator()` method. It always submits an array, so join the array yourself before you store it:
 
 ```php
 $project->update(['skills' => implode(',', $request->validated('skills'))]);
@@ -163,6 +164,10 @@ $project->update(['skills' => implode(',', $request->validated('skills'))]);
 - `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
 - `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
 - `placeholder(string|Closure $placeholder)` Prompt shown while the input is empty.
+- `prefixAction(Action|Closure $action)` Button before the field.
+- `prefixActions(array $actions)` Several buttons before the field.
+- `suffixAction(Action|Closure $action)` Button after the field.
+- `suffixActions(array $actions)` Several buttons after the field.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the input element.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

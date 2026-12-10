@@ -1,10 +1,10 @@
 ---
 title: "Select"
 description: "Dropdown field for choosing one or several options. Covers static, enum, searchable, server loaded and Eloquent relationship options, and modals that create or edit an option."
-keywords: ["dropdown", "combobox", "autocomplete", "belongsTo", "multiple select", "enum options"]
+keywords: ["dropdown", "combobox", "dependent select", "belongs to many", "multiple select", "searchable select", "options from database", "async options", "enum options"]
 ---
 
-The select presents a list of options and stores the one the user picks, or a list of values when you allow several. Reach for it when the choices are known up front, come from an enum or a relationship, or can be searched on the server.
+The select presents a list of options and stores the one the user picks, or a list of values when you allow several. Reach for it when the choices are known up front, come from an enum or a relationship, or can be searched on the server. To attach many records with a pivot table, see also the [checkbox list](/forms/checkbox-list) and [attaching records in a relation manager](/resources/relation-managers/attaching).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -77,7 +77,7 @@ Select::make('priority')
 
 ### Deferring the options
 
-You may pass a closure instead of an array when the options are not known until the field is sent to the browser, such as a list read from configuration. The closure runs once on the server and returns any of the shapes above.
+You may pass a closure instead of an array when the options are not known until the field is sent to the browser, such as a list read from configuration. The closure runs once on the server and returns any of the shapes above. To make the options depend on another field, see [reactivity](/advanced/reactivity#making-options-depend-on-another-field).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;

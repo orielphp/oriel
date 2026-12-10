@@ -1,9 +1,10 @@
 ---
 title: "Toggle buttons"
-description: "A segmented control that offers one or several options as buttons, with colors, icons, tooltips, grid and joined layouts, sizes and a yes or no shorthand."
+description: "Options drawn as buttons, for one choice or several. Covers colors, icons, tooltips, grid, inline and joined layouts, sizes and a yes or no shorthand."
+keywords: ["segmented control", "button group", "pill select"]
 ---
 
-The toggle buttons field offers the same options as a [radio](/forms/radio) or a [checkbox list](/forms/checkbox-list), drawn as buttons. Use it where the choices are few and short enough to read at a glance and the choice deserves visual weight.
+The toggle buttons field offers the same options as a [radio](/forms/radio) or a [checkbox list](/forms/checkbox-list), drawn as buttons. Reach for it when the choices are few and short enough to read at a glance.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -13,13 +14,13 @@ ToggleButtons::make('status')
     ->options(['draft' => 'Draft', 'reviewing' => 'In review', 'published' => 'Published'])
 ```
 
-The argument to `make()` is the field's name, the key the value is submitted under and the key your form request validates. Labels, helper text and the other options every field shares are covered in [the forms overview](/forms/overview).
+The argument to `make()` is the field's name. It is the key the value is submitted under. [The forms overview](/forms/overview) covers the labels, helper text and other options every field shares.
 
-Underneath the buttons are native inputs: radios in a `radiogroup` when the field takes one value, checkboxes in a group when it takes several. Each button is the label of its own input, so clicking, Tab and the arrow keys behave as they do in any radio group, and a screen reader announces the right kind of choice.
+Underneath the buttons are native inputs: radios in a `radiogroup` when the field takes one value, and checkboxes in a group when it takes several. Each button is the label of its own input. Clicking, Tab and the arrow keys behave as they do in any radio group.
 
 ## Choosing one value or several
 
-By default the user picks one option and the value is a scalar. You may allow several using `multiple()`. The value becomes a list, and `default()` must be a list to match.
+By default, the user picks one option and the value is a scalar. You may allow several using the `multiple()` method. The value becomes a list, and `default()` must be a list to match.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -43,7 +44,7 @@ ToggleButtons::make('digest_days')
 
 ## Adding colors, icons and tooltips
 
-You may style the options with `colors()`, `icons()` and `tooltips()`. Each is an array keyed by option value, kept apart from `options()`. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. Icon names come from the renderer's icon registry. With [an enum](/advanced/enums) as the options, unset colors and icons come from its cases.
+You may style the options using the `colors()`, `icons()` and `tooltips()` methods. Each is an array keyed by option value. The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. Icon names come from the renderer's icon registry. With [an enum](/advanced/enums) as the options, unset colors and icons come from its cases.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -67,13 +68,13 @@ ToggleButtons::make('visibility')
   <img className="hidden dark:block" src="/images/forms/toggle-buttons/colors-icons-tooltips-dark.png" alt="Joined toggle buttons labelled Profile visibility with Team only selected in a warning color and a check icon on Public" />
 </Frame>
 
-A color shows only on the selected option. The other buttons draw as outlines, so the color tells you which one is active. An unknown color name draws the default style and logs a warning in the development build.
+A color shows only on the selected option. The other buttons draw as outlines. An unknown color name draws the default style and logs a warning in the development build.
 
-A tooltip shows when the user hovers or focuses the button. On a disabled field, a button with a tooltip is not disabled in the DOM and carries `aria-disabled` instead, because a disabled element cannot show a tooltip.
+A tooltip shows when the user hovers or focuses the button. On a disabled field, a button with a tooltip carries `aria-disabled` instead of the `disabled` attribute, because a disabled element cannot show a tooltip.
 
 ## Choosing a layout
 
-Three layouts are available, and they are alternatives. By default the buttons fill a grid whose width you set with `columns()`. `grouped()` joins the buttons into one segmented bar. `inline()` lays them out as a wrapping row of separate buttons. `grouped()` and `inline()` ignore `columns()`.
+Three layouts are available, and they are alternatives. By default, the buttons fill a grid whose width you set using `columns()`. `grouped()` joins the buttons into one segmented bar. `inline()` lays them out as a wrapping row of separate buttons. `grouped()` and `inline()` ignore `columns()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -96,15 +97,15 @@ ToggleButtons::make('priority')
   <img className="hidden dark:block" src="/images/forms/toggle-buttons/columns-dark.png" alt="Toggle buttons labelled Default priority in two columns with Normal selected and a long label cut off at the end of its column" />
 </Frame>
 
-The buttons fill down each column before the next. You may fill across each row instead using `gridDirection('row')`. A button is as wide as its word, and a word longer than its column is cut off to fit.
+The buttons fill down each column before the next. If you would like them to fill across each row, call `gridDirection('row')`. A button is as wide as its word, and the field cuts off a word longer than its column.
 
 ### Stretching the buttons
 
-You may stretch each button using `fullWidth()`. In a grid each button fills its column, in an inline row the buttons fill the row, and a joined bar fills the width of the field.
+You may stretch each button using the `fullWidth()` method. In a grid each button fills its column, in an inline row the buttons fill the row, and a joined bar fills the width of the field.
 
 ### Setting the size
 
-You may set the button size using `size()`, which takes `xs`, `sm`, `md`, `lg` or `xl`. The default is `md`, and any other value throws.
+You may set the button size using the `size()` method, which takes `xs`, `sm`, `md`, `lg` or `xl`. By default, the size is `md`. Any other value throws.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -127,7 +128,7 @@ ToggleButtons::make('density')
 
 ### Hiding the button labels
 
-You may drop the visible word and let the icon carry the button using `hiddenButtonLabels()`. The word stays as the button's accessible name. Pair it with `icons()`, or the buttons are blank.
+You may drop the visible word and let the icon carry the button using the `hiddenButtonLabels()` method. The word stays as the button's accessible name. Pair it with `icons()`, or the buttons are blank.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -141,7 +142,7 @@ ToggleButtons::make('review')
 
 ## Using the yes or no shorthand
 
-You may use `boolean()` for a yes or no choice. It declares the options `1` and `0` with the localized "Yes" and "No" labels, a success color and a check icon for yes, and a danger color and a cross icon for no. Call `colors()` or `icons()` after it to change them. Each replaces the whole map, so give both `1` and `0`.
+You may offer a yes or no choice using the `boolean()` method. It declares the options `1` and `0` with the localized "Yes" and "No" labels, a success color and a check icon for yes, and a danger color and a cross icon for no. Call `colors()` or `icons()` after it to change them. Each replaces the whole map, so give both `1` and `0`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -157,7 +158,7 @@ The values are the integers `1` and `0`. A composing request derives the `boolea
 
 ## Validating the choice
 
-The values you declare become an implicit `in` rule, so a value nobody was offered fails validation without you writing the list twice. Under `multiple()` the rule applies to each chosen value, as `digest_days.*`, rather than to the array.
+The values you declare become an implicit `in` rule. A value nobody was offered fails validation without you writing the list twice. Under `multiple()`, the rule applies to each chosen value, as `digest_days.*`, rather than to the array.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -170,7 +171,7 @@ ToggleButtons::make('status')
 
 ## Disabling options
 
-You may grey out individual options using `disableOptionWhen()`. The closure receives each option's `$value` and `$label`, and a disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too. A disabled option with a tooltip keeps its tooltip reachable.
+You may grey out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen, and it keeps its tooltip. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
@@ -182,7 +183,8 @@ ToggleButtons::make('plan')
 
 ## Method reference
 
-- `options(array|Closure $options)` The options to choose from.
+- `options(array|string|Closure $options)` The options to choose from, or an enum class.
+- `enum(string $enum)` Take the options from an enum class.
 - `default(array|string|int|float|Closure $default)` The option value selected initially, or a list under `multiple()`.
 - `multiple(bool|Closure $condition = true)` Allow several options; the value becomes a list.
 - `colors(array|Closure $colors)` Color of the selected button, keyed by option value.
@@ -197,6 +199,8 @@ ToggleButtons::make('plan')
 - `size(Size|string|Closure $size)` One of `xs`, `sm`, `md`, `lg` or `xl`. Defaults to `md`.
 - `hiddenButtonLabels(bool|Closure $condition = true)` Hide the visible word and keep it as the accessible name.
 - `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null)` Offer `1` and `0` as Yes and No with colors and icons.
+- `disableOptionsWhenSelectedInSiblingRepeaterItems()` Inside a repeater, disable what the other rows chose. Implies `distinct()` and `live()`.
+- `fixIndistinctState(bool|Closure $condition = true)` Inside a repeater, clear a chosen value from the other rows. Implies `distinct()` and `live()`.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes added to each input.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

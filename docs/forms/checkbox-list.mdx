@@ -1,9 +1,10 @@
 ---
 title: "Checkbox list"
-description: "A group of checkboxes for choosing any number of options, with columns, option descriptions, client side search, select all and BelongsToMany relationship syncing."
+description: "Group of checkboxes for choosing any number of options, submitted as an array. Covers columns, option descriptions, search, select all and BelongsToMany syncing."
+keywords: ["many to many", "belongs to many", "multiple checkboxes", "pivot", "permissions list"]
 ---
 
-The checkbox list presents a fixed list of options as checkboxes and lets the user tick any number of them. The value in form state and in the request your server receives is always an array of the selected option values.
+The checkbox list presents a fixed list of options as checkboxes and lets the user tick any number of them. The value in form state and in the request your server receives is always an array of the selected option values. A multiple [select](/forms/select) stores the same array, and [attaching records in a relation manager](/resources/relation-managers/attaching) is the other way to fill a many to many relationship.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -13,11 +14,11 @@ CheckboxList::make('interests')
     ->options(['news' => 'News', 'offers' => 'Offers'])
 ```
 
-The argument to `make()` is the field's name, the key the value is submitted under and the key your form request validates. Labels, helper text and the other options every field shares are covered in [the forms overview](/forms/overview).
+The argument to `make()` is the field's name. It is the key the value is submitted under. [The forms overview](/forms/overview) covers the labels, helper text and other options every field shares.
 
 ## Defining the options
 
-You may pass `options()` the same shapes a [select](/forms/select#defining-the-options) accepts: a map of value to label, a plain list of strings, a list of `value` and `label` pairs, or a closure returning any of them.
+You may pass the `options()` method the same shapes a [select](/forms/select#defining-the-options) accepts: a map of value to label, a plain list of strings, a list of `value` and `label` pairs, a closure returning any of them, or an enum class.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -26,11 +27,13 @@ CheckboxList::make('interests')
     ->options(['news' => 'News', 'offers' => 'Offers', 'updates' => 'Updates'])
 ```
 
-The values you declare become an implicit `in` rule on each submitted value, so a value nobody was offered fails validation without you writing the list twice.
+The values you declare become an implicit `in` rule on each submitted value. A value nobody was offered fails validation without you writing the list twice.
 
 ## Laying the options out in columns
 
-By default the options form one stacked list. You may use `columns()` to spread them over several columns from the `lg` breakpoint up, as in Filament; below it the list stays one column. The options read down each column and then across, so with two columns the first half of the list is the first column. `gridDirection()` takes `row` (or the `GridDirection::Row` case) to fill across each row instead.
+By default, the options form one stacked list. You may spread them over several columns using the `columns()` method. A single number draws the columns from the `lg` breakpoint up, and the list stays one column below it.
+
+The options read down each column and then across, so with two columns the first half of the list is the first column. If you would like the options to fill across each row, call `gridDirection()` with `row` or the `GridDirection::Row` case:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -44,7 +47,7 @@ CheckboxList::make('interests')
 
 ### Changing the columns with the screen width
 
-`columns()` also takes a count per breakpoint, the array a [grid](/schemas/grid) takes: `default`, `sm`, `md`, `lg`, `xl` and `2xl`. Below the first breakpoint you name the list is one column. Up to twelve columns are drawn per breakpoint.
+You may also pass `columns()` a count per breakpoint, the array a [grid](/schemas/grid) takes: `default`, `sm`, `md`, `lg`, `xl` and `2xl`. Below the first breakpoint you name, the list is one column.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -54,11 +57,9 @@ CheckboxList::make('channels')
     ->columns(['sm' => 2, 'lg' => 4])
 ```
 
-A plain number keeps its meaning: that many columns at every width.
-
 ## Describing each option
 
-You may draw a line of text under an option's label using `descriptions()`, an array keyed by option value. With [an enum](/advanced/enums) as the options, unset descriptions come from its cases. The checkbox is described by that text, so a screen reader announces it with the label.
+You may draw a line of text under an option's label using the `descriptions()` method, an array keyed by option value. With [an enum](/advanced/enums) as the options, unset descriptions come from its cases. A screen reader announces the text with the label.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -70,7 +71,7 @@ CheckboxList::make('channels')
 
 ## Setting the initial selections
 
-You may tick options before the user touches the field using `default()`, an array of option values. Without it, nothing is ticked.
+You may tick options before the user touches the field using the `default()` method, an array of option values. Without a default, nothing is ticked.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -84,7 +85,7 @@ CheckboxList::make('interests')
 
 ## Letting the user search the options
 
-You may add a filter box above the options using `searchable()`. The options are already on the page, so filtering happens in the browser as the user types and makes no request. It suits lists you are willing to render in full.
+You may add a filter box above the options using the `searchable()` method. The options are already on the page, so the browser filters them as the user types and makes no request. This suits lists you are willing to render in full.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -97,7 +98,7 @@ CheckboxList::make('interests')
 
 ## Selecting every option at once
 
-You may add select all and deselect all controls above the options using `bulkToggleable()`.
+You may add select all and deselect all controls above the options using the `bulkToggleable()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -120,7 +121,7 @@ CheckboxList::make('interests')
   <img className="hidden dark:block" src="/images/forms/checkbox-list/bulk-toggleable-dark.png" alt="Checkbox list labelled Interests with a search box, select all and deselect all controls, and five options" />
 </Frame>
 
-The controls act on the options the user can see. With a search active, select all ticks only the matching options and leaves any hidden selection as it was; deselect all unticks only the matching ones. After searching for "PHP" and pressing select all, PHP is added and nothing else changes. On a disabled list, both controls do nothing.
+The controls act on the options the user can see. With a search active, select all ticks only the matching options and leaves any hidden selection as it was. Deselect all unticks only the matching ones. On a disabled list, both controls do nothing.
 
 <Warning>
 `searchable()` and `bulkToggleable()` need `options()` or `relationship()`. Using either on a list with no options throws when the field is serialized.
@@ -128,9 +129,9 @@ The controls act on the options the user can see. With a search active, select a
 
 ## Loading options from a relationship
 
-You may offer the records of a `BelongsToMany` relationship as the options using `relationship()`. It takes the relation name, the attribute to show and an optional closure that receives the related query, so you can narrow or order the records. The name defaults to the field's own name. Options are ordered by the title attribute unless your closure orders them. A relationship and `options()` are mutually exclusive.
+You may offer the records of a `BelongsToMany` relationship as the options using the `relationship()` method. It takes the relation name, the attribute to show and an optional closure that receives the related query, so you can narrow or order the records. By default, the name is the field's own name, and the options are ordered by the title attribute unless your closure orders them. A relationship and `options()` are mutually exclusive.
 
-The list ticks the records the model holds and syncs the relationship when the form saves: records you untick are detached, records you tick are attached, and `pivotData()` is written on every pivot row that is kept or added. `getOptionLabelFromRecordUsing()` and `getOptionDescriptionFromRecordUsing()` build a label and a description from each record.
+The list ticks the records the model holds and syncs the relationship when the form saves. It detaches the records you untick and attaches the records you tick. `pivotData()` is written on every pivot row that is kept or added. `getOptionLabelFromRecordUsing()` and `getOptionDescriptionFromRecordUsing()` build a label and a description from each record.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -149,9 +150,9 @@ public static function form(Form $form): Form
 }
 ```
 
-Each submitted value must be a record the relationship's query returns. A record the query leaves out is never attached or detached. `searchable()` and `bulkToggleable()` work over the records as they do over declared options, and still draw while the relationship has no records.
+Each submitted value must be a record the relationship's query returns. The list never attaches or detaches a record the query leaves out. `searchable()` and `bulkToggleable()` work over the records as they do over declared options.
 
-The list needs to know which model the relation lives on. A resource supplies it, and fills and saves the relationship for you. On a standalone form, declare the model with `model()`. Your page then fills and saves the relationship itself, as the example below shows.
+The list needs to know which model the relation lives on. A resource supplies it, and fills and saves the relationship for you. On a standalone form, declare the model using `model()`. Your page then fills and saves the relationship itself:
 
 ```php
 use App\Http\Requests\ProjectRequest;
@@ -183,11 +184,13 @@ public function update(ProjectRequest $request, Project $project): RedirectRespo
 }
 ```
 
-A disabled or hidden list keeps whatever the record already has. Any other relation type, such as a `HasMany`, throws when the field is serialized.
+A disabled or hidden list keeps whatever the record already has. Any other relation type, such as a `HasMany`, throws when the field is serialized. For those, use a [select](/forms/select#saving-through-the-relationship).
 
 ## Disabling options
 
-You may grey out individual options using `disableOptionWhen()`. The closure receives each option's `$value` and `$label`, and a disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too. Select all and deselect all leave a disabled option as it is. A relationship list with `disableOptionWhen()` throws, because its options are not listed for the server to check.
+You may grey out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen, and select all and deselect all leave it as it is. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
+
+A relationship list with `disableOptionWhen()` throws, because its options are not listed for the server to check.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -199,11 +202,11 @@ CheckboxList::make('plans')
 
 ## Showing errors on a chosen value
 
-An error on one chosen value, such as `interests.1`, appears under the whole field, so you can validate each value with a rule on `interests.*`.
+An error on one chosen value, such as `interests.1`, appears under the whole field. You may validate each value with a rule on `interests.*`.
 
 ## Limiting the number of choices
 
-You may bound how many options can be ticked using `minItems()` and `maxItems()`. A [composing request](/forms/validation#composing-rules-from-the-schema) turns them into `min:` and `max:` rules beside the `array` rule; the browser does not stop the user at the limit.
+You may bound how many options can be ticked using the `minItems()` and `maxItems()` methods. A [composing request](/forms/validation#composing-rules-from-the-schema) turns them into `min:` and `max:` rules beside the `array` rule. The browser does not stop the user at the limit.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -215,7 +218,8 @@ CheckboxList::make('interests')
 
 ## Method reference
 
-- `options(array|Closure $options)` The options to choose from.
+- `options(array|string|Closure $options)` The options to choose from, or an enum class.
+- `enum(string $enum)` Take the options from an enum class.
 - `default(array|Closure $default)` Option values ticked initially.
 - `columns(int|array|Closure $columns)` Number of columns, or a count per breakpoint. Defaults to `1`.
 - `minItems(int|Closure $count)` Fewest ticked options; adds `min:` under composition.
@@ -229,6 +233,8 @@ CheckboxList::make('interests')
 - `getOptionLabelFromRecordUsing(?Closure $callback)` Build each label from its record.
 - `getOptionDescriptionFromRecordUsing(?Closure $callback)` Build each description from its record.
 - `pivotData(array|Closure $data)` Pivot columns written on every row the sync keeps or adds.
+- `disableOptionsWhenSelectedInSiblingRepeaterItems()` Inside a repeater, disable what the other rows chose. Implies `distinct()` and `live()`.
+- `fixIndistinctState(bool|Closure $condition = true)` Inside a repeater, clear a ticked value from the other rows. Implies `distinct()` and `live()`.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes added to each checkbox input.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).
