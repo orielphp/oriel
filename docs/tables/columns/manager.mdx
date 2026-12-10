@@ -260,7 +260,7 @@ Oriel drops a key that names no column and a hidden key the reader cannot toggle
 
 A table with no toggleable column and no `reorderableColumns()` has no layout to keep, so `persistColumnsUsing()` throws there.
 
-If a save fails, the reader keeps the layout until they leave the page and is told it was not saved. The words are those of a failed cell edit. A `422` shows the first validation message, an expired session asks for a reload, a `429` asks the reader to wait and a `403` shows a refusal. A notification that the response returns inline under the `oriel` key shows alone in place of those words for a `403`, `429` or `500`. It is also delivered on a save that succeeded.
+If a save fails, the reader keeps the layout until they leave the page and is told it was not saved. The words are those of a failed cell edit. A `422` shows the first validation message. An expired session asks for a reload, a `429` asks the reader to wait and a `403` shows a refusal. A notification that the response returns inline under the `oriel` key shows alone in place of those words for a `403`, `429` or `500`. It is also delivered on a save that succeeded.
 
 ## Understanding where the preference lives
 

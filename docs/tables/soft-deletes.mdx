@@ -3,7 +3,7 @@ title: "Soft deletes"
 description: "Show, restore and permanently delete soft deleted records in a table with the trashed filter, restore and force delete row actions and their bulk versions."
 ---
 
-A soft deleted record is still in the database but hidden. You reach for the soft delete pieces when readers need to recover or purge records. They turn Laravel's `SoftDeletes` trait into a filter that switches between live and deleted records, row actions that restore or permanently remove one record, and bulk versions of both. The model must already use `Illuminate\Database\Eloquent\SoftDeletes`. Oriel adds no column of its own:
+A soft deleted record is still in the database but hidden. You reach for the soft delete pieces when readers need to recover or purge records. They turn Laravel's `SoftDeletes` trait into a filter that switches between live and deleted records. They add row actions that restore or permanently remove one record, and bulk versions of both. The model must already use `Illuminate\Database\Eloquent\SoftDeletes`. Oriel adds no column of its own:
 
 ```php
 use App\Models\Project;
@@ -73,7 +73,7 @@ Table::make('projects')
     ])
 ```
 
-A deleted row only appears while the trashed filter is set to show deleted records, so a table with these actions needs the filter beside them.
+A deleted row only appears while the trashed filter is set to show deleted records. A table with these actions needs the filter beside them.
 
 ## Hiding your own action per record
 
@@ -104,7 +104,7 @@ Two rules apply. The table throws an `InvalidArgumentException` for either:
 - An action that varies by record needs `key()`, because a row names the actions it hides.
 - Keys are unique across every row action in the table, including actions inside groups. The same preset cannot appear both inline and in a menu.
 
-A group hides itself on a row when every action inside it is hidden there, and a group with a per record member or condition needs a `key()` of its own.
+A group hides itself on a row when every action inside it is hidden there. A group with a per record member or condition needs a `key()` of its own.
 
 Outside a table, the same closure is asked against the record in scope. A record page's header lends the page's record, and a row action's modal lends its row. `visibleForRecord()` and `hiddenForRecord()` are deprecated names for `visible()` and `hidden()`.
 

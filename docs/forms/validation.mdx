@@ -101,11 +101,11 @@ Each of these options contributes to the request that composes the form.
 - `scopedExists()` refuses a value no row holds: `scopedExists(model: null, column: null, modifyQueryUsing: null)`. It asks the model's own Eloquent query, so the model's global scopes apply, while soft deleted rows still count. The model defaults to the form's model and the column to the field's name. With no model, the rule is left out.
 - `validationAttribute()` names the field in Laravel's messages. By default, it is the label with its first letter lowercased, so a label of "Company name" reads as "The company name field is required."
 - `validationMessages()` sets custom messages keyed by rule name, such as `['required' => 'Name the company.']`. It replaces the whole map.
-- `maxLength()` and `minLength()` add `max:` and `min:`. A repeater, a builder, a multiple select and a checkbox list add `array` plus `min:` and `max:` from `minItems()` and `maxItems()`, and a builder enforces each block's own `maxItems()`.
+- `maxLength()` and `minLength()` add `max:` and `min:`. A repeater, a builder, a multiple select and a checkbox list add `array` plus `min:` and `max:` from `minItems()` and `maxItems()`. A builder also enforces each block's own `maxItems()`.
 - A select with a fixed list of options adds an `in` rule, and a multiple select adds it under `{name}.*`. Options loaded from a URL or a search callback add nothing, because a partial list is not a closed one. `boolean()` on a radio, a select or toggle buttons adds `boolean` instead.
 - `accepted()` and `declined()` on a checkbox or a toggle add Laravel's rules of the same name.
-- Fields whose control writes a fixed shape refuse any other. The date and time pickers add `date_format:` with their storage format, and `minDate()` and `maxDate()` add `after_or_equal:` and `before_or_equal:`. A phone field requires a `+` followed by digits, a currency field adds `numeric` and `min:0` (unless `allowNegative()`), plus `decimal:` when you set `decimalPlaces()`, and a color picker requires its declared format. A tags input and a key value field add `array`, and a range slider keeps its handles apart by `minDifference()` and `maxDifference()`.
-- An upload field adds the `SignedUpload` rule, and a multiple one adds `array` plus `min:` and `max:` from `minFiles()` and `maxFiles()`, with `SignedUpload` under `{name}.*`.
+- Fields whose control writes a fixed shape refuse any other. The date and time pickers add `date_format:` with their storage format, and `minDate()` and `maxDate()` add `after_or_equal:` and `before_or_equal:`. A phone field requires a `+` followed by digits. A currency field adds `numeric` and `min:0` (unless `allowNegative()`), plus `decimal:` when you set `decimalPlaces()`. A color picker requires its declared format. A tags input and a key value field add `array`, and a range slider keeps its handles apart by `minDifference()` and `maxDifference()`.
+- An upload field adds the `SignedUpload` rule. A multiple one adds `array` plus `min:` and `max:` from `minFiles()` and `maxFiles()`, with `SignedUpload` under `{name}.*`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -146,7 +146,7 @@ A field's rules are assembled in a fixed order, which matters when two rules spe
 
 ### Excluding fields from validation
 
-Some fields derive an `exclude` rule instead of their own rules. It drops the key from `validated()` and skips every other rule on it. The fields are those [hidden by a condition](/advanced/reactivity#showing-a-field-only-when-it-applies), those inside a hidden container, those marked `dehydrated(false)`, disabled fields that do not call `dehydrated()`, and those inside a disabled container.
+Some fields derive an `exclude` rule instead of their own rules. It drops the key from `validated()` and skips every other rule on it. These are the fields [hidden by a condition](/advanced/reactivity#showing-a-field-only-when-it-applies), those inside a hidden container and those marked `dehydrated(false)`. They also include disabled fields that do not call `dehydrated()`, and those inside a disabled container.
 
 The server decides this from the values that were posted, never from what the browser claims was visible. A `required()` field that is not on screen can never fail with an error the user cannot see. Sibling rules still read an excluded field's posted value, which is how `confirmed` works against `password_confirmation` above.
 
@@ -340,4 +340,4 @@ Every error draws beside its field, except one your request produces for a field
 Only the form that was submitted draws it. If you see it, your rules and your schema disagree about which fields exist, and the fix is in one of two places.
 
 - Scope the rule the way the schema scopes the field, or remove it.
-- Give each form its own request when two forms post to one route, so the request composes rules from the schema the user filled in.
+- Give each form its own request when two forms post to one route. The request then composes rules from the schema the user filled in.

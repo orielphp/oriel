@@ -221,7 +221,7 @@ RichEditor::make('body')
     ->activePanel('mergeTags')
 ```
 
-A user inserts a tag with the `mergeTags` toolbar button, which opens a panel where a click or a drag inserts a tag at the caret. Typing `{{` opens a list that filters as they type. `activePanel('mergeTags')` opens the panel when the field loads, and `noMergeTagSearchResultsMessage()` words the empty list. A toolbar you declare yourself must include `mergeTags` for the button to appear. Including it without declaring tags throws.
+A user inserts a tag with the `mergeTags` toolbar button. It opens a panel where a click or a drag inserts a tag at the caret. Typing `{{` opens a list that filters as they type. `activePanel('mergeTags')` opens the panel when the field loads, and `noMergeTagSearchResultsMessage()` words the empty list. A toolbar you declare yourself must include `mergeTags` for the button to appear. Including it without declaring tags throws.
 
 The label is only for the editor. The content stores an empty `<span data-type="mergeTag" data-id="name"></span>`. You cannot declare a tag id made only of digits.
 

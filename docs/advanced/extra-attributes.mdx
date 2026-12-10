@@ -208,7 +208,7 @@ A `role` you overwrite is one the component relied on, and nothing reports it. T
 These shapes throw an `InvalidArgumentException` when you build the schema or when it serializes:
 
 - A name that cannot be an attribute. `extraAttributes(['data-flag'])` is a list, so its key is the integer `0`. Write `['data-flag' => true]`. A name with whitespace, a control character or one of `" ' > / =` throws. So does a key Vue reads as a prop and not an attribute: `ref`, `ref_for`, `ref_key`, `key`, `innerHTML`, `textContent`, `outerHTML`, `className`, `modelValue` and anything starting with `onVnode` or `__`.
-- A bag with nothing to land on. Examples are a pagination bag on a table with `paginated(false)` and a modal bag on an action that opens no modal. A trigger bag on an action group that `dropdown(false)` flattens into its parent has nothing either. So do a trigger or control bag on a picker that draws no such element, and a header or cell bag on a column of a layout table.
+- A bag with nothing to land on. Examples are a pagination bag on a table with `paginated(false)` and a modal bag on an action that opens no modal. A trigger bag on an action group that `dropdown(false)` flattens into its parent has nothing either. So does a trigger or control bag on a picker that draws no such element. So does a header or cell bag on a column of a layout table.
 - A closure that asks for the record, on the column, input, image, record link, table, toolbar and pagination bags.
 
 `modalClickThrough()` removes the backdrop, so an `extraModalOverlayAttributes()` bag beside it lands on nothing and does not throw.

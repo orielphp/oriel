@@ -397,7 +397,7 @@ A cursor is part of the URL like a page number. It travels as an opaque token on
 
 These limits apply:
 
-- A cursor orders only by plain columns on the table. These throw a `LogicException` when the page renders, and the message names the column: a sortable column, an entry in its `sortable()` list, a default sort or a group over a relationship or a JSON path, and an order with null placement or `coalesce()`. Simple mode has no such limit.
+- A cursor orders only by plain columns on the table. These throw a `LogicException` when the page renders, and the message names the column. They are a sortable column or an entry in its `sortable()` list. They are also a default sort or a group over a relationship or a JSON path, and an order with null placement or `coalesce()`. Simple mode has no such limit.
 - `extremePaginationLinks()` on a simple or cursor table throws a `LogicException`, because neither knows the last page.
 - A table with a selection still runs the count, because "select all matching" needs the matching total. Call [`selectCurrentPageOnly()`](/tables/actions/bulk) to avoid it.
 - A simple or cursor `paginationMode()` on a table fed by an array in `records()` throws a `LogicException`, because there is nothing to page.
@@ -408,7 +408,7 @@ These limits apply:
 
 - `defaultSort(string|array|SortExpression $column, ?string $direction = null)` Sets the order a table uses before the reader sorts it.
 - `defaultKeySort(bool|Closure $condition = true)` Controls whether the primary key follows every order.
-- `defaultSortOptionLabel(string|Closure|null $label)` Sets the label of the option that clears the reader's sort in the sort control, which replaces the header buttons on tables with layout columns and on stacked rows.
+- `defaultSortOptionLabel(string|Closure|null $label)` Sets the label of the option that clears the reader's sort in the sort control. The sort control replaces the header buttons on tables with layout columns and on stacked rows.
 
 `SortExpression` offers `column()`, `nullness()` and `coalesce()` to start an expression, and `ascending()`, `descending()`, `nullsFirst()` and `nullsLast()` to refine one.
 

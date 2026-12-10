@@ -282,7 +282,7 @@ Table::make('users')
 
 ### Answering the search with your own closure
 
-If the options come from a source that is not a relationship, such as an autocomplete over a repository, use the `getSearchResultsUsing()` method to answer the typed text with a closure. The closure receives `$search` and returns an array of labels keyed by value, cut to `optionsLimit()`. No list travels with the page. The filter asks the page's options endpoint, which `Page::route()` and a resource register, so the closure runs on the server with the page's own authorization.
+If the options do not come from a relationship, such as an autocomplete over a repository, answer the typed text with a closure. Use the `getSearchResultsUsing()` method. The closure receives `$search` and returns an array of labels keyed by value, cut to `optionsLimit()`. No list travels with the page. The filter asks the page's options endpoint, which `Page::route()` and a resource register, so the closure runs on the server with the page's own authorization.
 
 `getOptionLabelUsing()` receives an applied `$value` and returns its label, which the control and the chip show. The filter must be `searchable()`:
 
@@ -336,7 +336,7 @@ The endpoint is a route that your application owns and authorizes. Because the d
 
 ## Combining several filters
 
-A table holds as many filters as you declare, in the order you declare them. The panel lists each filter's control in turn. A `multiple()` select has a checkbox group, a single select has a select, a ternary has a three option select and a toggle has a switch:
+A table holds as many filters as you declare, in the order you declare them. The panel lists each filter's control in turn. A `multiple()` select has a checkbox group. A single select has a select, a ternary has a three option select and a toggle has a switch:
 
 ```php
 use App\Models\User;
@@ -457,7 +457,7 @@ A filter form has no chip until you write one. See [writing your own chips](#wri
 
 ### Using compound fields in a filter form
 
-A `Repeater`, a `Builder` and a `KeyValue` work in a filter form. Each reaches your closure in its own shape. A key value field arrives as the map the reader typed, a repeater as its list of rows and a builder as its list of typed blocks:
+A `Repeater`, a `Builder` and a `KeyValue` work in a filter form. Each reaches your closure in its own shape. A key value field arrives as the map the reader typed. A repeater arrives as its list of rows and a builder as its list of typed blocks:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;

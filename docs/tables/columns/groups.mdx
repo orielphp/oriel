@@ -114,7 +114,7 @@ A member's own `hiddenFrom()` and `visibleFrom()` work inside a group too. The g
 
 ## Narrowing the heading with its columns
 
-The heading spans the members that are on screen. A member that the reader turns off in the [column manager](/tables/columns/manager), a screen size hides, or your own `hidden()` condition removes narrows the heading by one column. A group with no member left draws no heading.
+The heading spans the members that are on screen. A member that goes off screen narrows the heading by one column. The reader may turn it off in the [column manager](/tables/columns/manager), a screen size may hide it, or your own `hidden()` condition may remove it. A group with no member left draws no heading.
 
 A table that stacks its rows on small screens draws no header rows below the `sm` breakpoint, so the group heading disappears there as well.
 
@@ -159,7 +159,7 @@ If the table calls `reorderableColumns()`, readers can reorder the members of a 
 
 A hidden column never blocks a move. A hidden member travels with its group, and a hidden column beside a group stays outside it.
 
-On a reorderable table, a group whose members are only partly `fixed()` throws, because the fixed members pin to the start edge and would split the heading. Mark every member `fixed()` or none. Members your own `hidden()` condition removes are not counted, and a table that does not reorder ignores `fixed()`.
+On a reorderable table, a group whose members are only partly `fixed()` throws. The fixed members pin to the start edge and would split the heading. Mark every member `fixed()` or none. Members your own `hidden()` condition removes are not counted, and a table that does not reorder ignores `fixed()`.
 
 ## Knowing what a group cannot hold
 

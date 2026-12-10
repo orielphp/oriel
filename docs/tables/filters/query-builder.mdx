@@ -359,7 +359,7 @@ use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 TextConstraint::make('name')->icon('type')
 ```
 
-The names that suit each type are `type` (text), `hash` (numbers), `calendar` (dates), `chevrons-up-down` (a choice list), `circle-check` (a yes or no) and `waypoints` (a relation). Any name in the renderer's icon registry works.
+The names that suit each type are `type` (text), `hash` (numbers) and `calendar` (dates). The others are `chevrons-up-down` (a choice list), `circle-check` (a yes or no) and `waypoints` (a relation). Any name in the renderer's icon registry works.
 
 ## Laying out the attribute picker
 
@@ -438,8 +438,8 @@ The top level list is level one, so `maxNestingDepth(1)` allows no OR groups at 
 A query builder is the one filter where the reader composes the query, so the server checks all of it:
 
 - **A reader never names a column.** A rule names one of your constraints, and the constraint names the column.
-- **An unrecognized query is refused whole.** The server answers 422 and applies nothing when a rule names an undeclared constraint, a comparison the constraint does not offer, a setting the comparison does not take or a value that does not fit. It does not drop the bad rule, because dropping one of several ANDed rules would return more rows than the reader asked for.
-- **Values are checked against what you declared.** A select rule may only name one of its options, an `integer()` rule refuses a fraction, and a date must be a real `Y-m-d`.
+- **An unrecognized query is refused whole.** The server answers 422 and applies nothing. It does so when a rule names an undeclared constraint or a comparison the constraint does not offer. It does so too for a setting the comparison does not take or a value that does not fit. It does not drop the bad rule. Dropping one of several ANDed rules would return more rows than the reader asked for.
+- **Values are checked against what you declared.** A select rule may only name one of its options. An `integer()` rule refuses a fraction, and a date must be a real `Y-m-d`.
 - **Text is escaped.** A reader who types `%` searches for a percent sign instead of matching every row.
 
 The same checks run whether you use `QueryBuilder` or compose the field by hand.

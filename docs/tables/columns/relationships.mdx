@@ -56,7 +56,7 @@ A path over a `records()` source reads nested array keys the same way. Sorting a
 
 ### Declaring a JSON attribute behind a class cast
 
-A class cast such as `AsArrayObject`, `AsCollection` or a cast you wrote yourself is not recognized as JSON, so a path over it throws when you sort or search. To use one, declare the attribute using the `jsonPath()` method:
+A class cast such as `AsArrayObject`, `AsCollection` or a cast you wrote yourself is not recognized as JSON. A path over it throws when you sort or search. To use one, declare the attribute using the `jsonPath()` method:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -84,7 +84,7 @@ TextColumn::make('region')
     ->jsonPath()
 ```
 
-The JSON column is qualified with the model's table, so a join that brings another column of the same name does not make the order ambiguous. MySQL and MariaDB compare a value extracted from JSON byte by byte. On them, a JSON path orders under the connection's configured `collation`, as a text column does. A number stored in JSON still orders as text.
+The JSON column is qualified with the model's table. A join that brings another column of the same name does not make the order ambiguous. MySQL and MariaDB compare a value extracted from JSON byte by byte. On them, a JSON path orders under the connection's configured `collation`, as a text column does. A number stored in JSON still orders as text.
 
 `jsonPath()` also throws on a path that starts with a relationship, which needs no declaration. A relationship followed by a JSON attribute, such as `author.meta.title`, is one relationship hop and then a JSON read. It needs no declaration either.
 
@@ -104,7 +104,7 @@ TextColumn::make('tasks_count')
     ->counts('tasks')
 ```
 
-The column's key must be the name Laravel gives the aggregate, because the value arrives under that name. A count of `tasks` is `tasks_count`. A column with any other key throws when you call `counts()`, and the message gives the key to use. The check is skipped when you pass a closure as the relationship, or an expression or closure as the aggregated column, because the alias is then unknown until the query is built.
+The column's key must be the name Laravel gives the aggregate, because the value arrives under that name. A count of `tasks` is `tasks_count`. A column with any other key throws when you call `counts()`, and the message gives the key to use. The alias is unknown until the query is built when you pass a closure as the relationship. The same holds for an expression or closure as the aggregated column. The check is skipped then.
 
 Aggregates need a `query()` source over an Eloquent model, because the relationship lives on the model.
 

@@ -86,11 +86,11 @@ Route::patch('books/{book}/chapters/reorder', ChapterReorderController::class);
 
 A claim of more than 10,000 keys is answered with a 413 before any query runs.
 
-The third refusal depends on the request's query string, which is why the client sends it with the claim. `validateReorder()` resolves the same searched and filtered set that rendered the page. Build the table in your route from the same declaration that rendered it, and the allowed keys are exactly the rows the reader was looking at.
+The third refusal depends on the request's query string, which is why the client sends it with the claim. `validateReorder()` resolves the same searched and filtered set that rendered the page. Build the table in your route from the same declaration that rendered it. The allowed keys are then exactly the rows the reader was looking at.
 
 If the answer must be different, call `validateReorder()` and `applyReorder()` yourself. Pass `applyReorder()` the keys that `validateReorder()` returned. Anything else writes a claim nobody checked. `applyReorder()` writes through the table's `query()`, so a `records()` table can validate a claim but its `applyReorder()` throws a `LogicException`. Persist the order yourself there.
 
-The response decides what the reader sees. Any success response keeps the order the reader set. A refusal puts the rows back in their previous order and shows a "Could not save the new order." toast whose description is the first validation message. A notification in your response replaces that toast. The response body may also carry notifications and effects in the `oriel` key, in the same shape as a cell edit's response. A refused reorder rolls back to the last order that the server accepted, and not to the one before a quick second drag.
+The response decides what the reader sees. Any success response keeps the order the reader set. A refusal puts the rows back in their previous order. It shows a "Could not save the new order." toast whose description is the first validation message. A notification in your response replaces that toast. The response body may also carry notifications and effects in the `oriel` key, in the same shape as a cell edit's response. A refused reorder rolls back to the last order that the server accepted, and not to the one before a quick second drag.
 
 ## Authorizing reordering
 

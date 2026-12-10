@@ -200,7 +200,7 @@ Country::make('country')
 
 ## Loading options from the server
 
-You may point the field at an endpoint using the `optionsUrl()` method when the list is too large to send with the page. Once the user has typed a character and paused, the field sends a `GET` request to your URL with the text in a `search` query parameter. The endpoint answers with a JSON array of `{value, label}` objects.
+You may point the field at an endpoint using the `optionsUrl()` method when the list is too large to send with the page. Once the user has typed a character and paused, the field sends a `GET` request to your URL. The text is in a `search` query parameter. The endpoint answers with a JSON array of `{value, label}` objects.
 
 By default, the pause is 1000 milliseconds. You may change it using `searchDebounce()`. While the input is empty, the field shows any static `options()`, so you can offer a short list to browse. The field searches only text typed into the open list, never the label of the value already chosen.
 
@@ -243,7 +243,7 @@ The options an endpoint offers are presentation only. Your form request decides 
 
 ### Showing the label of a chosen value
 
-A prefilled select shows the label of its current value without fetching. If that value is not among the options sent with the page, which is usual for an async select, supply the label using the `getOptionLabelUsing()` method. Under `multiple()`, use `getOptionLabelsUsing()`. It receives the list of `$values` and returns a map of value to label. Without either, the field shows the raw value.
+A prefilled select shows the label of its current value without fetching. If that value is not among the options sent with the page, supply the label using the `getOptionLabelUsing()` method. That is usual for an async select. Under `multiple()`, use `getOptionLabelsUsing()`. It receives the list of `$values` and returns a map of value to label. Without either, the field shows the raw value.
 
 ```php
 use App\Models\User;

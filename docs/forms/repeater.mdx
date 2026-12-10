@@ -23,7 +23,7 @@ The value is a plain array of rows, such as `[['description' => 'Design', 'unit'
 
 ## Labeling items
 
-You may give each row a heading using the `itemLabel()` method. Pass a string to give every row the same heading, or a closure that receives `$state` (the row's own values) and `$index` (its zero based position). Return `null` when there is nothing to show.
+You may give each row a heading using the `itemLabel()` method. Pass a string to give every row the same heading. Pass a closure to compute it, which receives `$state` (the row's own values) and `$index` (its zero based position). Return `null` when there is nothing to show.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -203,7 +203,7 @@ Every field type works inside an item, including a file upload, a select that lo
 
 ## Putting labels beside the fields of an item
 
-To draw each item field's label in a column to its left, call `inlineLabel()` on the repeater, or on a form or layout component around it. The repeater's own label stays above it.
+To draw each item field's label in a column to its left, call `inlineLabel()`. Call it on the repeater, or on a form or layout component around it. The repeater's own label stays above it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -222,7 +222,7 @@ A field's own `inlineLabel(false)` keeps it stacked.
 
 ## Validating items
 
-You may write ordinary wildcard rules. Put the list's own rules on the field's key, such as `line_items` with `required`, `array` and `max:20`, and each row's rules under `*`, such as `line_items.*.description`. Laravel reports a failure under the position the row was submitted at, such as `line_items.2.description`, and the repeater draws the message on that row. The [validation page](/forms/validation#validating-repeater-items) has a full request and covers composing these rules from the schema.
+You may write ordinary wildcard rules. Put the list's own rules on the field's key, such as `line_items` with `required`, `array` and `max:20`. Put each row's rules under `*`, such as `line_items.*.description`. Laravel reports a failure under the position the row was submitted at, such as `line_items.2.description`, and the repeater draws the message on that row. The [validation page](/forms/validation#validating-repeater-items) has a full request and covers composing these rules from the schema.
 
 A message stays with its row when the reader reorders, duplicates or deletes rows before correcting it. If the reader deletes the row a message belongs to, the message moves to the repeater, naming the removed row and quoting what it said. A row added after a failed submit starts without errors. A rule on the repeater itself, such as `max:6`, marks the repeater and leaves every row as it was.
 

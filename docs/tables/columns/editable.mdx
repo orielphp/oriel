@@ -356,7 +356,7 @@ SelectColumn::make('owner_id')
     ->updateStateUsing('/projects/{key}/cell', 'patch')
 ```
 
-The scope decides what is listed, what a search matches and what a write may choose. The server looks the submitted key up in the scoped query, so it refuses a real record outside the scope as it refuses a forged one. The closure receives `$query` and `$search`, and never the row, because the related set is the same for every row.
+The scope decides what is listed, what a search matches and what a write may choose. The server looks the submitted key up in the scoped query. It refuses a real record outside the scope as it refuses a forged one. The closure receives `$query` and `$search`, and never the row, because the related set is the same for every row.
 
 If a title attribute is not enough, build each label from the related record using `getOptionLabelFromRecordUsing()`. The relationship must be a `BelongsTo` whose foreign key is the column, and the table must use `query()` and not `records()`. Eager load the relationship in the table's query so a long page does not run one query per row.
 
@@ -425,7 +425,7 @@ A message that the cell could never show throws. Loading and searching messages 
 
 ## Handling the edit on the server
 
-An editable column posts to an ordinary route in your `web` middleware group, so the session and the CSRF token reach it as they reach any form. Add no CSRF exception and no meta tag. Oriel sends the `XSRF-TOKEN` cookie as `X-XSRF-TOKEN` through the same HTTP client as every other visit.
+An editable column posts to an ordinary route in your `web` middleware group. The session and the CSRF token reach it as they reach any form. Add no CSRF exception and no meta tag. Oriel sends the `XSRF-TOKEN` cookie as `X-XSRF-TOKEN` through the same HTTP client as every other visit.
 
 <Warning>
 Never add the edit route to the CSRF exceptions. A 419 means the session cookie or the token did not arrive. Fix that instead, because the route changes a record from an authenticated session, which CSRF protects.
@@ -484,7 +484,7 @@ A refused cell goes back to its settled value, so a refusal of the second of two
 
 The first two refusals look identical to the caller, because both mean the column may not be written. Pass `null` for the record only when every editable select in the table has table-wide options or takes them from a relationship. A `disableOptionWhen()` closure makes a column per-row too, and so does a `disabled()` closure that asks for `$record`. A per-row column reached with `null` throws, because falling back to a wider list would let a row accept another row's values.
 
-A handler that does not use `respondToEdit()` answers a successful edit with `200` and the column's re-serialized cell under `cell`, which is exactly what `completeEdit()` returns. It serializes the cell from the record after the after hook ran, so a hook that changed the record shows in the cell. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name, or by `column` when the column may not be written.
+A handler that does not use `respondToEdit()` answers a successful edit with `200` and the column's re-serialized cell under `cell`. That is exactly what `completeEdit()` returns. It serializes the cell from the record after the after hook ran, so a hook that changed the record shows in the cell. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name, or by `column` when the column may not be written.
 
 ### Authorizing the write
 

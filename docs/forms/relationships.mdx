@@ -85,7 +85,7 @@ A form on your own create page must declare `operation(Operation::Create)`. With
 - **An existing record is updated** with the container's state, through `fill()` and `save()`, so your model's `$fillable` decides what is written.
 - **A missing `HasOne` or `MorphOne` record is created** through the relation.
 - **A missing `BelongsTo` record is created first**, and then the parent is saved again pointing at it. The parent was already saved without it, so its foreign key column must be `nullable()`.
-- **A `MorphTo` record is only updated**, unless you name the class to create with `relatedModel`, because the relation alone cannot say which type a new record should be.
+- **A `MorphTo` record is only updated**, unless you name the class to create with `relatedModel`. The relation alone cannot say which type a new record should be.
 
 ```php
 use App\Models\Organization;
@@ -162,7 +162,7 @@ A [key value](/forms/key-value) field stores one value in a column of the form's
 - A bound container inside another bound container throws.
 - A [repeater](/forms/repeater) or a [builder](/forms/builder) inside a bound container throws. Their items are their own state, saved through their own relation with the repeater's `relationship()`.
 - A relation that is not singular throws. A `HasMany` belongs to a repeater.
-- A name that is a method every model has, such as `delete` or `save`, throws, because filling or saving would call it on the parent.
+- A name that is a method every model has, such as `delete` or `save`, throws. Filling or saving would call it on the parent.
 
 ## Method reference
 
@@ -182,6 +182,6 @@ These methods exist on Section, Fieldset, Grid, Flex and Fused group.
 
 - `fillRelationships(Model $parent)` Fill every bound container, relationship field and relationship repeater from the record.
 - `withoutRelationships(array $validated)` Validated data without the state of bound containers, relationship fields and relationship repeaters.
-- `validateRelationshipClaims(?Model $record, array $validated)` Check every relationship repeater's record keys before the record is written, `null` on a create, which needs the form's `model()` or throws a `LogicException`. Writes nothing.
+- `validateRelationshipClaims(?Model $record, array $validated)` Check every relationship repeater's record keys before the record is written. Pass `null` on a create, which needs the form's `model()` or throws a `LogicException`. Writes nothing.
 - `saveRelationships(Model $parent, array $validated)` Save each bound container, relationship field and relationship repeater through its relation.
 - `relationshipState(Model $parent)` The related state by each field's full name, to merge with the record's attributes for a prefill.

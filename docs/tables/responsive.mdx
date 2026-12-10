@@ -84,9 +84,9 @@ Both methods accept a closure and `null`. Any value other than the five breakpoi
 
 The server never sees the screen, so a column that is off the screen is still part of the table for everything the server decides. This is the difference from `hidden()`, which removes the column entirely.
 
-- The column can still be sorted by and searched, and a sort the reader chose on a wider screen stays applied after the screen narrows.
+- The column can still be sorted by and searched. A sort the reader chose on a wider screen stays applied after the screen narrows.
 - Its [summaries](/tables/summaries) are still computed, and it is still included in an export.
-- A column search that the screen has taken off still narrows the rows, so its input returns above the table while it holds a term.
+- A column search that the screen has taken off still narrows the rows. Its input returns above the table while it holds a term.
 - The row link moves to the next column that is drawn, so a row never links from a cell nobody can see.
 - It beats the [column manager](/tables/columns/manager). A column the reader switched on stays off until the screen returns. The table never stores the screen's choice in the reader's preference or in a saved view.
 

@@ -138,7 +138,7 @@ Table::make('users')
     ])
 ```
 
-An action or group that varies by record must carry a `key()`, because a row names the actions it hides and does not change the action itself. Without one, the key comes from a literal label, so `Close ticket` becomes `close-ticket`. The key must be unique across every row action in the table, group members included. A missing or duplicate key throws an `InvalidArgumentException`.
+An action or group that varies by record must carry a `key()`. A row names the actions it hides and does not change the action itself. Without one, the key comes from a literal label, so `Close ticket` becomes `close-ticket`. The key must be unique across every row action in the table, group members included. A missing or duplicate key throws an `InvalidArgumentException`.
 
 On a table backed by `query()` the closure receives the model, so `fn (User $user): bool` works there. On a `records()` table it receives the row array.
 
@@ -251,7 +251,7 @@ Table::make('comments')
     ])
 ```
 
-The cell that would hold the record link draws a button that fires the action, so the row is reachable by keyboard. A row the action is hidden or disabled on is not clickable. When `recordUrl()` also resolves for a row, the url wins. A resource's list page and every relation manager default the record action to the first of the `view` and `edit` row actions that opens no url. Call `recordAction(null)` to turn that off.
+The cell that would hold the record link draws a button that fires the action, so the row is reachable by keyboard. A row the action is hidden or disabled on is not clickable. When `recordUrl()` also resolves for a row, the url wins. A resource's list page and every relation manager default the record action. The default is the first of the `view` and `edit` row actions that opens no url. Call `recordAction(null)` to turn that off.
 
 ## Styling every row action the same way
 

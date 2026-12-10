@@ -252,7 +252,7 @@ If an action makes its own selection stale, call `deselectRecordsAfterCompletion
 
 ## Handling the request
 
-A bulk action posts its selection to your route. When the reader ticked rows, the body carries `mode=explicit` and the keys in `records`. After "Select all N", it carries `mode=all` and the excluded keys in `deselected`, and the table's search, filters, sort and page ride on the query string. Only keys travel, and never row data.
+A bulk action posts its selection to your route. When the reader ticked rows, the body carries `mode=explicit` and the keys in `records`. After "Select all N", it carries `mode=all` and the excluded keys in `deselected`. The table's search, filters, sort and page ride on the query string. Only keys travel, and never row data.
 
 `selectedKeys()` turns either body into the selected keys. Validate the shape so the two modes cannot be mixed, then resolve:
 
