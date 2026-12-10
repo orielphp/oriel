@@ -18,7 +18,7 @@ H2 for a capability or a group of related methods, H3 for a variant. H4 only for
 
 ## Voice
 
-Write to "you", in the present tense and the active voice. Prefer short sentences: 20 words or fewer, 25 at most. A paragraph has two to four sentences. One instruction or one idea per sentence. State behaviour as fact. Give the consequence. Say what a thing is not when two things are easy to confuse.
+Write to "you", in the present tense and the active voice. Prefer short sentences: 20 words or fewer, 25 at most. A paragraph has at most four sentences. One instruction or one idea per sentence. State behaviour as fact. Give the consequence. Say what a thing is not when two things are easy to confuse.
 
 Name a method with its parentheses in backticks and put it in a frame: "using the `helperText()` method". Name a class, key or value in backticks too. Call each thing by one name on every page.
 
@@ -106,8 +106,8 @@ Filler and comparisons go. The frame stays.
 - After: "You may shape what the user types using the `mask()` method. A `9` takes a digit, an `a` takes a letter and a `*` takes a letter or digit. The mask writes every other character itself."
 
 - Before: "`requiresConfirmation()` opens a confirmation dialog before the action runs, which suits anything destructive."
-- After: "You may ask the user to confirm before the action runs using the `requiresConfirmation()` method:" then the snippet, then "By default, the dialog shows the action's label and offers Confirm and Cancel buttons."
+- After: "You may ask the user to confirm before the action runs using the `requiresConfirmation()` method:" then the snippet. Add a sentence only for a fact the before text carried.
 
 - Before: "`url()` turns the action into a link. Clicking it performs an ordinary GET navigation: a url on the application's own origin is visited without a full page load, and a url on another origin is followed by the browser as Filament v5's link is."
-- After: "You may link to another page using the `url()` method. A url on this application's origin loads without a full page reload. The browser follows a url on another origin."
+- After: "You may link to another page using the `url()` method. A url on this application's origin loads without a full page load. The browser follows a url on another origin, or one whose response is not an Oriel page."
 
