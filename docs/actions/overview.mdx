@@ -4,7 +4,9 @@ sidebarTitle: "Overview"
 description: "Add an action button that links to a page or posts to your route. Set its color, icon, size, badge, confirmation, keyboard shortcut, arguments and visibility."
 ---
 
-An action is a button. It navigates to a url or posts to a route you own, and your route does the work, flashes a notification and redirects back. You reach for one to link to another page or to trigger an operation, such as sending an email or resetting data, without writing a form. To run PHP code inside the action itself, see [closures](/actions/closures).
+An action is a button. It navigates to a url or posts to a route you own, and your route does the work, flashes a notification and redirects back.
+
+You reach for one to link to another page. You also reach for one to trigger an operation, such as sending an email or resetting data, without writing a form. To run PHP code inside the action itself, see [closures](/actions/closures).
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -24,7 +26,9 @@ An action is an ordinary schema component, so you place it wherever you place a 
 
 ## Navigating to a url
 
-You may link to another page using the `url()` method. Clicking the action performs an ordinary GET navigation. A url on this application's origin loads without a full page reload. The browser follows a url on another origin, or one whose response is not an Oriel page, such as a file download. Oriel requests such a same origin url twice, once by the visit and once by the browser:
+You may link to another page using the `url()` method. Clicking the action performs an ordinary GET navigation. A url on this application's origin loads without a full page reload.
+
+The browser follows a url on another origin, or one whose response is not an Oriel page, such as a file download. Oriel requests such a same origin url twice, once by the visit and once by the browser:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -60,7 +64,9 @@ A closure passed to `url()` returns the url. It runs while the page is drawn and
 
 ## Posting to a url
 
-You may make the click post to the `url()` instead of navigating using the `postToUrl()` method. The post carries the reader's CSRF token, so the url must be on this application's origin and open in the same tab. Another origin, a scheme or `openUrlInNewTab()` throws. A confirmation or a modal form posts to the same url, as `action('/url')` does. On a row, `{key}` in the url names the row, and a `url()` closure that reads `$record` resolves for each row:
+You may make the click post to the `url()` instead of navigating using the `postToUrl()` method. The post carries the reader's CSRF token, so the url must be on this application's origin and open in the same tab. Another origin, a scheme or `openUrlInNewTab()` throws.
+
+A confirmation or a modal form posts to the same url, as `action('/url')` does. On a row, `{key}` in the url names the row, and a `url()` closure that reads `$record` resolves for each row:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -265,7 +271,7 @@ Hiding a button is not authorization. A hidden action's route is still reachable
 
 ## Requiring confirmation
 
-You may ask the reader to confirm before the action runs using the `requiresConfirmation()` method. The reader must confirm to proceed, and cancelling sends nothing. By default, the dialog is headed by the action's label and asks "Are you sure you would like to do this?" It draws a warning triangle in the action's color and offers Confirm and Cancel buttons:
+You may ask the reader to confirm before the action runs using the `requiresConfirmation()` method. The reader must confirm to proceed, and cancelling sends nothing. By default, the dialog is headed by the action's label and asks "Are you sure you would like to do this?" It draws a warning triangle in the action's color. It offers Confirm and Cancel buttons:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -301,9 +307,11 @@ Action::make('Save')
 
 You may pass a list to bind more than one shortcut. A shortcut is one chord, so a sequence such as `g i` throws. The modifiers are `mod`, `ctrl`, `alt`, `shift` and `meta`. The key is a single character or a named key such as `enter`, `esc` or `f5`.
 
-A shortcut without a modifier is ignored while the reader types in a field, so a bare `n` does not fire while someone writes a name. A shortcut with `mod`, `ctrl`, `alt` or `meta` still works there. Oriel suppresses the browser's own default for the combination, so `mod+s` runs your action instead of the browser's save dialog.
+A shortcut without a modifier is ignored while the reader types in a field. A bare `n` does not fire while someone writes a name. A shortcut with `mod`, `ctrl`, `alt` or `meta` still works there. Oriel suppresses the browser's own default for the combination, so `mod+s` runs your action instead of the browser's save dialog.
 
-While a modal is open, only the actions inside it answer their shortcuts, and the shortcuts on the page beneath do nothing. A modal that keeps the page live under it (`modalClickThrough()`) leaves them working. An action inside a group answers its shortcut whether the menu is open or not, and a shortcut on an action with a confirmation opens that confirmation. A disabled action answers nothing.
+While a modal is open, only the actions inside it answer their shortcuts, and the shortcuts on the page beneath do nothing. A modal that keeps the page live under it (`modalClickThrough()`) leaves them working.
+
+An action inside a group answers its shortcut whether the menu is open or not. A shortcut on an action with a confirmation opens that confirmation. A disabled action answers nothing.
 
 A table refuses `keyBindings()` on a row action, because every row would bind the same key. Put the shortcut on a header or toolbar action instead.
 
@@ -343,17 +351,19 @@ public function destroy(Request $request): RedirectResponse
 }
 ```
 
-The reader can read the arguments but cannot change them. The server seals them to the request the action makes (its method and url), and the renderer posts the seal back with every request the action makes. These requests are its click, its confirmed visit, its modal's submit and a bulk action's selection. `argumentsFromRequest()` rejects a seal that the reader changed or that was issued for another route.
+The reader can read the arguments but cannot change them. The server seals them to the request the action makes (its method and url). The renderer posts the seal back with every request the action makes.
+
+These requests are its click, its confirmed visit, its modal's submit and a bulk action's selection. `argumentsFromRequest()` rejects a seal that the reader changed or that was issued for another route.
 
 - The seal is not authorization. The handler still decides whether this reader may delete this post.
-- A request with no seal reads as an empty map, and a reader can always send none, so never treat a missing argument as "all".
+- A request with no seal reads as an empty map. A reader can always send none, so never treat a missing argument as "all".
 - A GET carries no arguments, because a query string is logged. Put what a GET needs in its url.
 - Values are plain JSON, so pass a model's key rather than the model.
 - Keep the `action()` url independent of the arguments. The handler rebuilds it without them, and a url that changes with them is rejected.
 
 ## Placing actions in a layout
 
-The container an action lands in decides how the action is drawn. A [stack](/schemas/stack) and a page's own content lay their children out in a column, so a bare action stretches across the full width. A [flex](/schemas/flex) row lays actions out side by side. Every flex child grows to fill the free space, so give each action `grow(false)` to keep it at its own width:
+The container an action lands in decides how the action is drawn. A [stack](/schemas/stack) lays its children out in a column, so a bare action stretches across the full width. A [flex](/schemas/flex) row lays actions out side by side. Every flex child grows to fill the free space, so give each action `grow(false)` to keep it at its own width:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;

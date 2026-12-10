@@ -61,7 +61,7 @@ The renderer carries effects out through `OrielModalHost`, which you mount once 
 
 ## Closing modals
 
-The renderer closes the modal that submitted a form once its route answers successfully, so most handlers send no close effect. You may close a modal yourself using the `Effect::closeModal()` method, for a handler that did not come from a modal or one that closes a different modal:
+The renderer closes the modal that submitted a form once its route answers successfully, so most handlers send no close effect. You may close a modal yourself using the `Effect::closeModal()` method. Use it in a handler that did not come from a modal, or one that closes a different modal:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -112,7 +112,7 @@ If the steps are fixed in advance, give the action `steps()` instead. A multi-st
 
 ## Refreshing a region
 
-You may reload one region of the page using the `Effect::refresh()` method. It never navigates, so the URL, the history entry and the scroll position stay put, and a form with unsaved edits elsewhere on the page is not disturbed:
+You may reload one region of the page using the `Effect::refresh()` method. It never navigates, so the URL, the history entry and the scroll position stay put. A form with unsaved edits elsewhere on the page is not disturbed:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -122,11 +122,13 @@ Effect::refresh('tasks')->send();
 
 Use it when something changed and no visit is going to deliver the new state. The usual case is an [editable column](/tables/columns/editable), which posts on its own without navigating. The edited cell comes back fresh, but a summary row built from the whole filtered query does not. You do not need it after an ordinary action, because the redirect after a write already carries fresh props.
 
-The name must match a region the page declares. Pass an identity wherever one exists, such as a relation manager's `getQueryStringIdentifier()`. A malformed name throws an `InvalidArgumentException`. The renderer ignores a name that the current page does not declare, with a warning in development, because an effect can outlive the page that raised it.
+The name must match a region the page declares. Pass an identity wherever one exists, such as a relation manager's `getQueryStringIdentifier()`. A name that is not kebab-case throws an `InvalidArgumentException`.
+
+The renderer ignores a name that the current page does not declare, because an effect can outlive the page that raised it. It warns in development.
 
 ## Dispatching a browser event
 
-You may dispatch a `CustomEvent` on `window` using the `Effect::event()` method. Oriel renders nothing from it. The event hands a fact to JavaScript that Oriel knows nothing about, such as a chart you mounted yourself, an analytics call or a third party widget:
+You may dispatch a `CustomEvent` on `window` using the `Effect::event()` method. Oriel renders nothing from it. The event hands a fact to JavaScript that Oriel knows nothing about. Examples are a chart you mounted yourself, an analytics call or a third party widget:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -144,7 +146,9 @@ window.addEventListener('shop:cart-updated', (event) => {
 
 The payload is arbitrary JSON and arrives exactly as you built it. Nothing in it executes, so what it can reach is whatever your listener does with it. If a listener writes `event.detail.label` into `innerHTML` or assigns `event.detail.url` to `location`, sanitize the value first.
 
-The name must start with a letter and use only letters, digits, `-`, `_` or `:`. Anything else throws an `InvalidArgumentException`, which keeps a name from shadowing a native event such as `click`. Namespace your names, as the example does. The payload is optional, and an event sent without one carries an empty `detail`:
+The name must start with a letter and use only letters, digits, `-`, `_` or `:`. Anything else throws an `InvalidArgumentException` when you call `event()`. A bare name such as `click` passes, and the browser delivers it to every listener of that name. Namespace your names, as the example does.
+
+The payload is optional, and an event sent without one carries an empty `detail`:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -181,7 +185,7 @@ use Oriel\Oriel\Effects\Effect;
 Effect::closeNotification('sticky-notice')->send();
 ```
 
-Closing an id that is not on screen does nothing and reports nothing, because the reader may have dismissed the toast by hand a moment earlier. Sending the same notification again after closing it works normally.
+Closing an id that is not on screen does nothing and reports nothing. The reader may have dismissed the toast by hand a moment earlier. Sending the same notification again after closing it works normally.
 
 ## Method reference
 

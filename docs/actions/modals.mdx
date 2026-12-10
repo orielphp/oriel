@@ -24,7 +24,9 @@ Action::make('Edit')
 
 ### Building the form from the record or the arguments
 
-Sometimes you may need to build the fields from the record or the arguments. `schema()` also takes a closure that returns the fields. The closure receives the action's `$record` and `$arguments`. Oriel runs it when it draws the modal, or in a table when a row's modal opens. A closure that declares `$record` waits until the action holds one, so a row action's modal is built against its own row. An `action()` closure reads the same `$record` and the submitted `$data` on the page's call route:
+Sometimes you may need to build the fields from the record or the arguments. `schema()` also takes a closure that returns the fields. The closure receives the action's `$record` and `$arguments`. Oriel runs it when it draws the modal, or in a table when a row's modal opens.
+
+A closure that declares `$record` waits until the action holds one, so a row action's modal is built against its own row. An `action()` closure reads the same `$record` and the submitted `$data` on the page's call route:
 
 ```php
 use App\Models\Project;
@@ -65,7 +67,9 @@ Action::make('Edit')
 
 ## Showing an icon in the header
 
-You may draw a registered icon in a tinted disc above or beside the heading using the `modalIcon()` method. It works in a confirmation and in a form modal. `modalIconColor()` sets its color. By default, the icon takes the action's color, or `primary` when the action has none. A confirmation draws a warning triangle when you set no icon, and `modalIconColor()` colors that too. `modalIconColor()` on a modal that draws no icon throws:
+You may draw a registered icon in a tinted disc in the header using the `modalIcon()` method. It works in a confirmation and in a form modal. `modalIconColor()` sets its color. By default, the icon takes the action's color, or `primary` when the action has none.
+
+A confirmation draws a warning triangle when you set no icon, and `modalIconColor()` colors that too. `modalIconColor()` on a modal that draws no icon throws:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -433,13 +437,14 @@ if ($request->wantsJson()) {
 }
 ```
 
-When the fetch fails, the modal shows a "could not be loaded" state, because the form has no values to show:
+When the fetch fails, the form has no values to show. The modal reacts to the status. The error state says the form "could not be loaded" and offers a retry:
 
 | Failure | What the reader sees |
 |---|---|
 | 401 or 419 | The error state, plus a notification telling them to reload. |
 | 429 | The error state, plus a notification telling them to wait. |
-| 403 | The error state, plus a notification saying they may not make that change. |
+| 403 | The modal closes, and a notification says they may not make that change. |
+| 404 | The modal closes with no notification. |
 | Server error or network failure | The error state only. |
 
 Rate limiting the route is up to you.
@@ -469,7 +474,7 @@ Action::make('Edit the saved draft')
 
 Nested data works, so you can prefill a form that holds a repeater whole. A field the data does not name keeps its default, and a key that names no field is ignored.
 
-A later `prefill()` replaces an earlier one, so an action prefills from an array or from a url, not both. Data that depends on the clicked row or on a table selection cannot be an array, because the table describes the action once before the reader chooses. Use the url form for those.
+A later `prefill()` replaces an earlier one, so an action prefills from an array or from a url, not both. Data that depends on the clicked row or on a table selection cannot be an array. The table describes the action once, before the reader chooses. Use the url form for those.
 
 `fillForm()` takes data only, an array or a closure that returns one. A closure that returns a url throws, because fetching belongs to `prefill()`. Only the values of the modal's own fields reach the page, so `fn (Model $record): array => $record->attributesToArray()` sends no other column.
 
@@ -534,7 +539,9 @@ To keep the modal open from one extra button rather than from the main submit, c
 
 ## Reacting to changes inside the modal
 
-A modal's fields react the way a page form's do. `live()`, a `visible()` or `disabled()` closure that reads `$get`, and `afterStateUpdated()` with `$set` all work in `schema()`. The modal's requests name the action by its `key()`, which Oriel derives from a literal label when you set none. An action whose label is a closure needs an explicit key, or the page refuses to build. The example below is a whole page, because a closure that reads `$get` needs a page to answer it:
+A modal's fields react the way a page form's do. `live()`, a `visible()` or `disabled()` closure that reads `$get`, and `afterStateUpdated()` with `$set` all work in `schema()`. The modal's requests name the action by its `key()`, which Oriel derives from a literal label when you set none. An action whose label is a closure needs an explicit key, or the page refuses to build.
+
+The example below is a whole page, because a closure that reads `$get` needs a page to answer it:
 
 ```php app/Pages/OrdersPage.php
 use Oriel\Oriel\Page;

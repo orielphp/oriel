@@ -38,7 +38,7 @@ With a form, the order is `beforeFormValidated()`, the form request validates, `
 
 Authorization runs first. A policy that refuses answers 403 before any hook runs, and an action drawn hidden or disabled for the record is refused the same way.
 
-Oriel injects each hook, by name or by type, with `$action`, the validated `$data` (from `afterFormValidated()` on), the `$record` of a row or record action and the `$records` of a bulk action.
+Oriel injects each hook by name or by type. A hook may declare `$action` and the validated `$data`, which exists from `afterFormValidated()` on. It may also declare the `$record` of a row or record action and the `$records` of a bulk action.
 
 ## Stopping an action
 
@@ -60,7 +60,7 @@ Action::make('Approve')
 
 ## Limits
 
-- A confirmation modal closes when the reader confirms, before the request is sent. If a hook halts there, the page stays as it was, with your notification.
+- A confirmation closes when the reader confirms, before the request is sent. If a hook or the closure calls `halt()`, the confirmation opens again with your notification. After `cancel()` it stays closed.
 - A halt or a cancel in a fill hook answers the read with a 409, which the modal shows as its loading failure.
 - Oriel does not dispatch `ActionCalling` or `ActionCalled` events.
 

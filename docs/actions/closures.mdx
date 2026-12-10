@@ -32,7 +32,7 @@ An action that posts to a route you own, `action('/url')`, keeps working as befo
 
 Oriel resolves each parameter by name and by type:
 
-- `$record`, or any parameter typed as your model or `Model`, is the row of a row action, or the page's record on a record page.
+- `$record`, or any parameter typed as your model or `Model`, is the row of a row action. On a record page, it is the page's record.
 - `$records`, or a parameter typed `Collection`, is a bulk action's selection, explicit or all matching.
 - `$data` is the modal form's data, validated by the form's own rules and cut to its fields.
 - `$arguments` is the action's arguments.
@@ -55,7 +55,9 @@ Action::make('Notify owner')
     })
 ```
 
-The state is the reader's own unsaved input. Treat it as input, and authorize what the closure does with the page's record. A field the reader may not write never reaches the closure from the request. That covers a hidden field, a field under a hidden container, a disabled field and a `dehydrated(false)` field. For such a field, `$get` reads the record's value, or else the field's default. A condition that reads `$get` is answered from the reader's input, so it is not authorization. A call that posts no state runs without it.
+The state is the reader's own unsaved input. Treat it as input, and authorize what the closure does with the page's record. A condition that reads `$get` is answered from the reader's input, so it is not authorization. A call that posts no state runs without it.
+
+A field the reader may not write never reaches the closure from the request. That covers a hidden field, a field under a hidden container, a disabled field and a `dehydrated(false)` field. For such a field, `$get` reads the record's value, or else the field's default.
 
 ## What runs first
 
@@ -64,13 +66,15 @@ Oriel runs these steps in order before the closure:
 1. The page's own authorization: `canAccess()`, and on a resource page its ability, such as `update` on the edit page.
 2. Finding the action again from the page's own definition by its key. The request names only the action, the row and the region.
 3. Finding the row through the table's own query, with the filters and search the reader sees. The call url carries the page's query string, so scopes, a relation manager's owner and soft deletes apply.
-4. Checking that every component around the action is visible, that the action that opened its modal is enabled, and that the action is visible and enabled for that row. A hidden or disabled action answers as a missing one (404).
+4. Visibility of every component around the action, and whether the action that opened its modal is enabled. The action must also be visible and enabled for that row. A hidden or disabled action answers as a missing one (404).
 5. The action's authorization, described below. A refusal answers 403, or with `authorizationNotification()` a danger toast. Then `rateLimit()` runs, and the next call past the limit answers with a "Too many attempts" toast.
 6. The lifecycle hooks and the form's validation, in one transaction: `beforeFormValidated()`, the validation, `afterFormValidated()`, `before()`, the closure and `after()`. See [lifecycle hooks](/actions/lifecycle-hooks).
 
 ## Authorization
 
-You may restrict who can run an action using the `authorize()` method. It takes a Gate ability, a list of abilities, or a closure that answers a bool or an authorization `Response`. Oriel passes the action's record to the ability first, or else the action's model class, which is `model()` or the class of the table that draws it. `authorizeAny()` passes when one ability does. A refused action is hidden, on a table row by row, and its call answers 403:
+You may restrict who can run an action using the `authorize()` method. It takes a Gate ability, a list of abilities, or a closure that answers a bool or an authorization `Response`. `authorizeAny()` passes when one ability does.
+
+Oriel passes the action's record to the ability first. Without a record, it passes the action's model class, which is `model()` or the class of the table that draws it. A refused action is hidden, on a table row by row, and its call answers 403:
 
 ```php
 use Illuminate\Auth\Access\Response;
@@ -85,11 +89,17 @@ Action::make('Close books')
     })
 ```
 
-`authorizationTooltip()` draws a refused action disabled, with the refusal's message, or `authorizationMessage()`, as its tooltip. `authorizationNotification()` draws it enabled and answers its call with the message as a persistent danger toast, running nothing. You may change that toast using `unauthorizedNotificationTitle()`, or replace it using `unauthorizedNotification()`. An action with a modal is drawn with none of its modal content for that reader, its fields and `fillForm()` values included. The click asks the page, which answers the toast and opens nothing. Such an action is wired for that request on every page, so it needs a `key()` or a literal label.
+`authorizationTooltip()` draws a refused action disabled, with the refusal's message, or `authorizationMessage()`, as its tooltip. `authorizationNotification()` draws it enabled and answers its call with the message as a persistent danger toast, running nothing. You may change that toast using `unauthorizedNotificationTitle()`, or replace it using `unauthorizedNotification()`.
 
-On a resource's pages, the prebuilt actions ask the resource's abilities without an `authorize()` of their own. `EditAction` asks `update`. The `view`, `delete`, `replicate`, `forceDelete` and `restore` actions ask the ability of the same name. The bulk forms ask `deleteAny`, `forceDeleteAny` and `restoreAny`. On a relation manager's page, a child asks the owner's `update` and the manager's check.
+An action with a modal is drawn with none of its modal content for that reader, its fields and `fillForm()` values included. The click asks the page, which answers the toast and opens nothing. Such an action is wired for that request on every page, so it needs a `key()` or a literal label.
 
-A page of your own may override `getDefaultActionAuthorizationResponse()`. Every action on the page that has no `authorize()` of its own asks it. That includes a custom action, a cell action, a page form's component action, a repeater's or builder's item action, and an action of a table inside a row's modal. A refusal hides, disables or notifies as an `authorize()` refusal does. Return `null` for an action the page leaves alone.
+On a resource's pages, the prebuilt actions ask the resource's abilities without an `authorize()` of their own. `EditAction` asks `update`. The `view`, `delete`, `replicate`, `forceDelete` and `restore` actions ask the ability of the same name.
+
+The bulk forms ask `deleteAny`, `forceDeleteAny` and `restoreAny`. On a relation manager's page, a child asks the owner's `update` and the manager's check.
+
+A page of your own may override `getDefaultActionAuthorizationResponse()`. Every action on the page that has no `authorize()` of its own asks it. That includes a custom action, a cell action, a page form's component action and a repeater's or builder's item action. It also includes an action of a table inside a row's modal.
+
+A refusal hides, disables or notifies as an `authorize()` refusal does. Return `null` for an action the page leaves alone.
 
 You may limit how often an action runs using the `rateLimit()` method. `rateLimit(5)` allows five calls a minute per reader, action, row and arguments, so each repeater item is limited apart. You may change the "Too many attempts" toast using `rateLimitedNotificationTitle()` or `rateLimitedNotification()`. Their closures receive `$seconds` and `$minutes` until the next attempt.
 
@@ -113,11 +123,15 @@ Action::make('Publish')
     ->successRedirectUrl(fn (Model $record): string => "/posts/{$record->getKey()}")
 ```
 
-A notification sends only when it has a title. `successNotification(null)` turns it off. A closure receives the built `$notification` to change or replace. A failure notification is persistent and danger colored, or a warning when part of a bulk selection succeeded. You may give it a body using `failureNotificationBody()`.
+A notification sends only when it has a title. `successNotification(null)` turns it off. A closure receives the built `$notification` to change or replace.
+
+A failure notification is persistent and danger colored, or a warning when part of a bulk selection succeeded. You may give it a body using `failureNotificationBody()`.
 
 ## Bulk actions
 
-A bulk action's closure receives the selection. You may leave out the records that a Gate ability, or a closure that answers per `$record`, refuses using `authorizeIndividualRecords()`. Without an argument, it asks the page's own check. On a resource, the bulk presets ask `delete`, `forceDelete` or `restore`. A selection that it thinned counts as a failure, and the failure notification's body lists the refusals' messages:
+A bulk action's closure receives the selection. You may leave out the records that a Gate ability, or a closure that answers per `$record`, refuses using `authorizeIndividualRecords()`. Without an argument, it asks the page's own check. On a resource, the bulk presets ask `delete`, `forceDelete` or `restore`.
+
+A selection that it thinned counts as a failure. The failure notification's body lists the refusals' messages:
 
 ```php
 use Illuminate\Database\Eloquent\Collection;
@@ -139,6 +153,6 @@ On a table fed by `records()`, `$records` holds the selected rows. A row action'
 - A column's cell action is routed as a row action is. An entry's or a stat's own action is routed on the same walk. An entry's closure receives the record its infolist, or the row of its modal, shows. A stat's closure receives no record. A hidden or disabled action answers 404 and an unauthorized one 403. An entry inside a repeatable entry is not routed.
 - A page form's component actions are routed and receive the form's record. These are a section's header and footer actions, an `Actions` component, and a field's affix or hint action. An `action()` closure that declares `$set` writes the form's state instead, as [sections](/schemas/section#adding-header-actions) describes.
 - Every closure passed to `action()` is the code to run, whatever it returns. To post to a url resolved per row, write `url(fn ($record) => ...)->postToUrl()`, as [posting to a url](/actions/overview#posting-to-a-url) describes.
-- Two closure actions of one kind in one scope, the page's content or one region, need distinct keys. A table's bulk actions are their own kind, so a row action and a bulk action may share a key, such as `approve` and a bulk `approve`. The bulk action's url carries `?bulk=1`.
+- Two closure actions of one kind in one scope, the page's content or one region, need distinct keys. A table's bulk actions are their own kind. A row action and a bulk action may share a key, such as `approve` and a bulk `approve`, and the bulk action's url carries `?bulk=1`.
 - A page's own action and a table's action may share a key too. The table action's url then carries `?table=1`, and where its modal re-evaluates, its round trips name it `table:{key}`, sent as `reactiveKey`. An action without a `key()` takes one from its label.
 - The route is a POST under the page's url, so it passes through the page's middleware, CSRF protection included.

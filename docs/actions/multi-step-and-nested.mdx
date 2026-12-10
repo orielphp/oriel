@@ -3,7 +3,9 @@ title: "Multi-step and nested actions"
 description: "Build a multi-step action modal with a wizard, chain modals from the server, and open nested actions that read the parent modal's data."
 ---
 
-A modal can hold more than one screen. The `steps()` method puts a wizard in the modal body. A server handler can open the next modal after each submit. An action drawn inside a modal can read the values in the modal around it. This page builds on [modals](/actions/modals).
+A modal can hold more than one screen. The `steps()` method puts a wizard in the modal body. A server handler can open the next modal after each submit. An action drawn inside a modal can read the values in the modal around it.
+
+This page builds on [modals](/actions/modals).
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -44,7 +46,9 @@ Action::make('Start the setup')
 
 ## Using steps in a modal
 
-`steps()` takes `Step` components, exactly as a [wizard](/schemas/wizard) does, and the modal shows one step at a time. Next checks the current step's fields before moving on. All the steps submit together to the action's route, so one route and one form request serve every step. Every other setter in [modals](/actions/modals) keeps working, including `modalContent()`, `modalContentFooter()`, `slideOver()`, `prefill()` and `keepOpen()`. A single prefill fetch fills the fields of every step.
+`steps()` takes `Step` components, exactly as a [wizard](/schemas/wizard) does. The modal shows one step at a time, and Next checks the current step's fields before moving on. All the steps submit together to the action's route, so one route and one form request serve every step.
+
+Every other setter in [modals](/actions/modals) keeps working, including `modalContent()`, `modalContentFooter()`, `slideOver()`, `prefill()` and `keepOpen()`. A single prefill fetch fills the fields of every step.
 
 The wizard owns the footer, because Back and Next live there. It draws the submit button on the last step, labeled by `modalSubmitActionLabel()`. For the same reason, an action with `steps()` cannot declare `extraModalFooterActions()`, and the combination throws.
 
@@ -66,7 +70,9 @@ Without `HandlePrecognitiveRequests` on the route, the page refuses to render, b
 
 ## Chaining one modal into the next
 
-If the next step depends on what the reader submitted, open it from the server instead. The handler validates the submit and sends `Effect::openModal()` with an action it built from the answer. The client closes the modal that submitted, so the handler does not close it. The next modal opens in its place. A plain button opens the first modal the same way:
+If the next step depends on what the reader submitted, open it from the server instead. The handler validates the submit and sends `Effect::openModal()` with an action it built from the answer. The client closes the modal that submitted, so the handler does not close it. The next modal opens in its place.
+
+A plain button opens the first modal the same way:
 
 ```php app/Http/Controllers/SetupChainController.php
 use Illuminate\Http\RedirectResponse;
@@ -162,7 +168,7 @@ Use `steps()` when the shape of the form is known up front, which is the usual c
 
 ## Closing the whole chain
 
-A successful submit closes the modal it came from. You may close that modal and every modal it was opened from using the `cancelParentActions()` method, so the last step of a chain clears the stack:
+A successful submit closes the modal it came from. You may close that modal and every modal it was opened from using the `cancelParentActions()` method. The last step of a chain then clears the stack:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -291,7 +297,9 @@ class PlanPage extends Page
 
 ## Reading the parent's data
 
-Sometimes you may need a nested modal to read the parent's values. Inside a nested modal, a closure may declare `$parentAction`, the nearest parent or `null`, and `$mountedActions`, the open chain with the root first and the nested action itself last. In the page above, the "Suggest a code" prefix defaults to the initials of the title the reader typed. The modal re-evaluates as it opens, so the default is right when the reader first sees it. A value the reader has changed is kept.
+Sometimes you may need a nested modal to read the parent's values. Inside a nested modal, a closure may declare `$parentAction`, which is the nearest parent or `null`. It may also declare `$mountedActions`, which is the open chain with the root first and the nested action itself last.
+
+In the page above, the "Suggest a code" prefix defaults to the initials of the title the reader typed. The modal re-evaluates as it opens, so the default is right when the reader first sees it. A value the reader has changed is kept.
 
 <Frame>
   <img className="block dark:hidden" src="/images/actions/multi-step-and-nested/default-from-parent.png" alt="Suggest a code modal with the Prefix field already filled from the parent's title" />
@@ -332,7 +340,9 @@ You may name any action in the chain, not only the direct parent. Pass the grand
 
 ## Checking the parent before the nested modal opens
 
-A nested modal often makes sense only for a valid parent. You may check the parent when the nested action is clicked, before its modal opens, by declaring `mountUsing()` on the nested action and calling `$parentAction->getValidatedData()` inside it. If the parent is invalid, the modal stays closed and the parent's own fields show what is wrong. In the page above, "Request a review" and "Share the plan" both do this, so neither opens while the title is empty.
+A nested modal often makes sense only for a valid parent. You may check the parent when the nested action is clicked, before its modal opens. Declare `mountUsing()` on the nested action and call `$parentAction->getValidatedData()` inside it. If the parent is invalid, the modal stays closed and the parent's own fields show what is wrong.
+
+In the page above, "Request a review" and "Share the plan" both do this, so neither opens while the title is empty.
 
 <Frame>
   <img className="block dark:hidden" src="/images/actions/multi-step-and-nested/mount-refused.png" alt="Plan a task modal with a required error on the Title field after Request a review was clicked with no title" />
@@ -345,7 +355,7 @@ A nested modal often makes sense only for a valid parent. You may check the pare
 
 The handler should still validate the parent when the nested form is submitted, because a request can reach it without a mount before it.
 
-A nested action cannot see a modal it is not drawn inside, a form on the page, a table's selection or a field its parent does not declare. `$parentAction` carries no record. In a table row's modal, the row is the nested action's own `$record`.
+A nested action cannot see a modal it is not drawn inside, a form on the page or a table's selection. It cannot see a field its parent does not declare either. `$parentAction` carries no record. In a table row's modal, the row is the nested action's own `$record`.
 
 ## Method reference
 

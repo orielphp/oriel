@@ -3,9 +3,11 @@ title: "Prebuilt actions"
 description: "Use prebuilt actions for delete, restore, force delete, replicate, view, edit and create, plus bulk delete and restore, with the label, color and confirmation set."
 ---
 
-A prebuilt action is an ordinary action with its label, color, request method and confirmation already chosen. The delete, force delete and restore actions and their bulk twins also carry their own work. On a page registered with `Page::route()` or on a resource's pages, `DeleteAction::make()` with nothing else deletes the row on the page's call route and says "Deleted". `DeleteBulkAction::make()` deletes each selected record and says "Deleted", or "Deleted 1 of 2" when some could not be. Its body lines are "1 could not be deleted." and "You don't have permission to delete 1.", and `missingBulkProcessingFailureNotificationMessage()` and `missingBulkAuthorizationFailureNotificationMessage()` replace them. See [running an action's code](/actions/closures).
+A prebuilt action is an ordinary action with its label, color, request method and confirmation already chosen. The delete, force delete and restore actions and their bulk twins also carry their own work. On a page registered with `Page::route()` or on a resource's pages, a bare `DeleteAction::make()` deletes the row on the page's call route and says "Deleted".
 
-`using()` replaces that work. `action('/url')` points a preset at a route of yours instead, and the route does the work. The soft delete presets hide themselves on rows where they make no sense, so a table offers exactly one of delete, restore and force delete per record.
+`DeleteBulkAction::make()` deletes each selected record and says "Deleted", or "Deleted 1 of 2" when some could not be. Its body lines are "1 could not be deleted." and "You don't have permission to delete 1." `missingBulkProcessingFailureNotificationMessage()` and `missingBulkAuthorizationFailureNotificationMessage()` replace them. See [running an action's code](/actions/closures).
+
+`using()` replaces that work. `action('/url')` points a preset at a route of yours instead, and the route does the work. The soft delete presets hide themselves on rows where they make no sense. A live record offers delete, and a deleted record offers restore and force delete.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -44,7 +46,9 @@ Each preset sets the values below. Everything else about it is a normal action, 
 | `ForceDeleteAction` | Force delete | `delete` | `danger` | Yes | Deleted records |
 | `ReplicateAction` | Replicate | `post` | Default | No | Every record |
 
-Each preset draws an icon according to where it is drawn. It uses `tableIcon()` in a table's row, header or toolbar, `groupedIcon()` in an action group's menu, and nothing elsewhere, such as a page header. `DeleteAction` and `ForceDeleteAction` draw a trash can, `RestoreAction` an undo arrow, `ReplicateAction` two stacked squares and `ViewAction` an eye. The bulk counterparts draw theirs everywhere through `icon()`. `ImportAction` draws an upload arrow in a menu only, and `ExportAction` draws none. Your own `icon()` wins over both, and `icon(null)` draws none. The labels come from Oriel's translations, so they follow the application locale:
+Each preset draws an icon according to where it is drawn. It uses `tableIcon()` in a table's row, header or toolbar, `groupedIcon()` in an action group's menu, and nothing elsewhere, such as a page header. `DeleteAction` and `ForceDeleteAction` draw a trash can, `RestoreAction` an undo arrow, `ReplicateAction` two stacked squares and `ViewAction` an eye.
+
+The bulk counterparts draw theirs everywhere through `icon()`. `ImportAction` draws an upload arrow in a menu only, and `ExportAction` draws none. Your own `icon()` wins over both, and `icon(null)` draws none. The labels come from Oriel's translations, so they follow the application locale:
 
 ```php
 use Oriel\Oriel\Schema\Components\DeleteAction;
@@ -55,7 +59,9 @@ DeleteAction::make()->action('/projects/{key}')->icon(null);
 
 ## Deleting a record
 
-`DeleteAction` asks the reader to confirm, then sends a `DELETE` request to the route you give it. The confirmation is headed "Delete" and the record's model label, such as "Delete project". It asks "Are you sure you would like to do this?", draws a trash icon and offers Delete and Cancel buttons. `RestoreAction` and `ForceDeleteAction` head theirs "Restore" and "Force delete" the same way, and submit with Restore and Delete. The bulk presets are headed by their own label, "Delete selected". A resource's or relation manager's preset names the record by its title instead:
+`DeleteAction` asks the reader to confirm, then sends a `DELETE` request to the route you give it. The confirmation is headed "Delete" and the record's model label, such as "Delete project". It asks "Are you sure you would like to do this?", draws a trash icon and offers Delete and Cancel buttons.
+
+`RestoreAction` and `ForceDeleteAction` head theirs "Restore" and "Force delete" the same way, and submit with Restore and Delete. The bulk presets are headed by their own label, "Delete selected". A resource's or relation manager's preset names the record by its title instead:
 
 ```php
 use Oriel\Oriel\Schema\Components\DeleteAction;
@@ -83,7 +89,9 @@ DeleteAction::make()
 
 The action hides itself on a record that is already deleted, because deleting it again does nothing. In a `query()` table, a record counts as deleted when its model reports `trashed()`, and a model without the `SoftDeletes` trait never does. In a `records()` table, a row counts as deleted when its `deleted_at` value is not null.
 
-The check is a `hidden()` closure that reads `$record`. A row asks it of its own record, and a record page's header asks it of the page's record, so the presets work in an edit page header too. Your own `hidden()` replaces the check. On `RestoreAction` and `ForceDeleteAction`, whose check is a `visible()` closure, your own `visible()` replaces it.
+The check is a `hidden()` closure that reads `$record`. A row asks it of its own record. A record page's header asks it of the page's record, so the presets work in an edit page header too.
+
+Your own `hidden()` replaces the check. On `RestoreAction` and `ForceDeleteAction`, whose check is a `visible()` closure, your own `visible()` replaces it.
 
 On a row action, `{key}` in the route becomes that row's key. [Row actions](/tables/actions/row) covers the placeholder and hiding actions per record. A [resource](/resources/listing) builds all three already pointed at its routes: `ProjectResource::deleteAction()`, `restoreAction()` and `forceDeleteAction()`.
 
@@ -115,7 +123,9 @@ A force delete cannot be undone. Keep the confirmation, and reword it with `moda
 
 ## Viewing a record
 
-`ViewAction` opens a read only modal over a record. The modal shows the entries you pass to `schema()`, drawn against the row's record in a table and against the page's record in a record page's header. It has a Close control and nothing to submit. The modal is headed "View" and the record's title, as the table names it, unless you set `modalHeading()`. The action's key is `view`, so a table's `recordAction('view')` opens it from a row click:
+`ViewAction` opens a read only modal over a record. The modal shows the entries you pass to `schema()`. They draw against the row's record in a table, and against the page's record in a record page's header.
+
+It has a Close control and nothing to submit. The modal is headed "View" and the record's title, as the table names it, unless you set `modalHeading()`. The action's key is `view`, so a table's `recordAction('view')` opens it from a row click:
 
 ```php
 use App\Models\Comment;
@@ -137,11 +147,15 @@ Table::make('comments')
     ])
 ```
 
-A page must draw the table, because the page fetches the row as the modal opens. A `records()` table's row is its array. `schema()` also takes a closure, given the modal's `Infolist` as `$schema` and the row's `$record`, which returns the entries or the infolist filled with `components()`. A relation manager builds one over its `infolist()` with `viewAction()`. On a resource's list page, a `ViewAction` without `schema()` opens the resource's view page when it has one.
+A page must draw the table, because the page fetches the row as the modal opens. A `records()` table's row is its array. `schema()` also takes a closure. It is given the modal's `Infolist` as `$schema` and the row's `$record`, and it returns the entries or the infolist filled with `components()`.
+
+A relation manager builds one over its `infolist()` with `viewAction()`. On a resource's list page, a `ViewAction` without `schema()` opens the resource's view page when it has one.
 
 ## Editing a record
 
-`EditAction` is labeled Edit, is `primary` and has the pencil icon. On a resource's list page, a bare `EditAction` opens the resource's edit page when it has one. Given a `schema()`, it opens a modal form filled from the record. The submit updates the record on the page's call route and says Saved. The action's key is `edit`:
+`EditAction` is labeled Edit and is `primary`. It has the pencil icon in a table and in a menu. On a resource's list page, a bare `EditAction` opens the resource's edit page when it has one.
+
+Given a `schema()`, it opens a modal form filled from the record. The submit updates the record on the page's call route and says Saved. The action's key is `edit`:
 
 ```php
 use App\Models\Comment;
@@ -166,9 +180,13 @@ Table::make('comments')
 
 ## Creating a record
 
-`CreateAction` is labeled "New :label" after its model, and has a plus icon in a menu. It opens a modal of its `schema()`. The submit fills a new record of its `model()` and saves it on the page's call route, through its `relationship()` when it has one, then says Created. A second submit, "Create & create another", keeps the modal open for the next record. `createAnother(false)` hides it.
+`CreateAction` is labeled "New :label" after its model, and has a plus icon in a menu. It opens a modal of its `schema()`. The submit fills a new record of its `model()`. It saves the record on the page's call route, through its `relationship()` when it has one, then says Created.
 
-On a related records page, the action saves through the record's relation and draws the page's `form()` by default. On a resource's list page, it takes the resource's model. It links to the create page where the resource declares one, and otherwise draws the resource's `form()`, as [a simple resource](/resources/listing#a-simple-resource) describes. `url()` makes it a link. The action's key is `create`:
+A second submit, "Create & create another", keeps the modal open for the next record. `createAnother(false)` hides it.
+
+On a related records page, the action saves through the record's relation and draws the page's `form()` by default. On a resource's list page, it takes the resource's model. It links to the create page where the resource declares one, and otherwise draws the resource's `form()`, as [a simple resource](/resources/listing#a-simple-resource) describes.
+
+`url()` makes it a link. The action's key is `create`:
 
 ```php
 use App\Models\Comment;
@@ -184,7 +202,9 @@ CreateAction::make()
 
 ## Copying a record
 
-`ReplicateAction` copies the record. Oriel runs its code on the page's call route, replicates the record without the attributes you exclude, saves the copy and sends "Replicated". It asks for no confirmation. If you give it `requiresConfirmation()` or a `schema()`, its modal is headed "Replicate" and the record's title. See [running an action's code](/actions/closures).
+`ReplicateAction` copies the record. Oriel runs its code on the page's call route, replicates the record without the attributes you exclude, saves the copy and sends "Replicated". It asks for no confirmation.
+
+If you give it `requiresConfirmation()` or a `schema()`, its modal is headed "Replicate" and the record's title. See [running an action's code](/actions/closures).
 
 ```php
 use Illuminate\Database\Eloquent\Model;
@@ -259,7 +279,9 @@ Table::make('projects')
 
 A bulk action is drawn once for the whole table, so there is no row for it to hide against. All three always show. To show one only while the trash is on screen, give it a `visible()` closure that reads the request.
 
-The table's search, filters and sort ride on the query string of the request the renderer sends, so a route sees the same selection the reader did. Do not append the query string to the action's url yourself, because the renderer does it and a second copy corrupts the filter value. A parameter you put on the url, such as `?reason=audit`, is kept and wins over an inherited parameter of the same name. [Bulk actions](/tables/actions/bulk#handling-the-request) covers resolving the keys in your route.
+The table's search, filters and sort ride on the query string of the request the renderer sends. A route sees the same selection the reader did. Do not append the query string to the action's url yourself, because the renderer does it and a second copy corrupts the filter value. A parameter you put on the url, such as `?reason=audit`, is kept and wins over an inherited parameter of the same name.
+
+[Bulk actions](/tables/actions/bulk#handling-the-request) covers resolving the keys in your route.
 
 ## Reporting what a bulk operation did
 
@@ -296,15 +318,19 @@ public function __invoke(Request $request): RedirectResponse
 }
 ```
 
-`notify()` sends a success, a warning that names both counts, or a failure, depending on how much of the selection was processed. A run that skipped half its records says so instead of flashing a bare success. For your own wording, read `status()`, a `BulkProcessingStatus` of `Success`, `Partial` or `Failure`, and build the notification yourself. You may also pass titles to `notify()`, and each title may use `:count` and `:total`. `notification()` takes the same titles and returns the notification unsent, so you can add a body or an action before you call `send()`.
+`notify()` sends a success, a warning that names both counts, or a failure, depending on how much of the selection was processed. A run that skipped half its records says so instead of flashing a bare success. For your own wording, read `status()`, a `BulkProcessingStatus` of `Success`, `Partial` or `Failure`, and build the notification yourself.
+
+You may also pass titles to `notify()`, and each title may use `:count` and `:total`. `notification()` takes the same titles and returns the notification unsent. You can add a body or an action before you call `send()`.
 
 Only records that exist, match the current filters and are selectable reach `selectedKeys()`, so the report describes the selection that survived. A per record failure must be one your operation refuses. The query above drops the soft delete scope, because a restore acts on rows that scope hides.
 
 ## Showing deleted records
 
-A table lists live rows only, until you say otherwise. Add `TrashedFilter::make()` to `filters()`, and the reader can switch between three states: **Without deleted records** (the default), **With deleted records** and **Only deleted records**. The default is a real query, so adding the filter to an existing table never leaks deleted rows. The filter requires a model that uses `SoftDeletes` and refuses one that does not. [Filters](/tables/filters/overview) covers the options every filter accepts.
+A table lists live rows only, until you say otherwise. Add `TrashedFilter::make()` to `filters()`, and the reader can switch between three states: **Without deleted records** (the default), **With deleted records** and **Only deleted records**.
 
-A deleted record returns a 404 when a route resolves it, which blocks Restore and Force delete. A resource opts in with its `recordRouteBindingWithoutScopes()` hook, which returns `SoftDeletingScope::class`. [Resources](/resources/overview#understanding-which-records-a-route-can-reach) covers it.
+The default is a real query, so adding the filter to an existing table never leaks deleted rows. The filter requires a model that uses `SoftDeletes` and refuses one that does not. [Filters](/tables/filters/overview) covers the options every filter accepts.
+
+A deleted record returns a 404 when a route resolves it, which blocks Restore and Force delete. A resource opts in with its `recordRouteBindingWithoutScopes()` hook, which returns `[SoftDeletingScope::class]`. [Resources](/resources/overview#understanding-which-records-a-route-can-reach) covers it.
 
 ## Authorization
 
@@ -312,7 +338,9 @@ A prebuilt action draws a button and nothing more, so hiding or showing one does
 
 A resource registers the endpoints these actions point at, and they ask the model's policy before writing. `delete` guards `DELETE /{slug}/{record}`, `restore` guards `PUT /{slug}/{record}/restore` and `forceDelete` guards `DELETE /{slug}/{record}/force`. A model with no policy allows the request.
 
-On a resource page, every prebuilt action asks its ability before it is drawn and again before it writes. The abilities are `create` for `CreateAction`, `update` for `EditAction`, `delete`, `replicate`, `forceDelete` and `restore`, and `deleteAny`, `forceDeleteAny` and `restoreAny` for the bulk twins. The action is hidden, row by row, for a reader the policy refuses. Oriel does not check routes you write yourself, including every bulk route, so call your policy there. For a bulk route, check the ability on each record in the selection.
+On a resource page, every prebuilt action asks its ability before it is drawn and again before it writes. The abilities are `create` for `CreateAction`, `update` for `EditAction`, `delete`, `replicate`, `forceDelete` and `restore`, and `deleteAny`, `forceDeleteAny` and `restoreAny` for the bulk twins. The action is hidden, row by row, for a reader the policy refuses.
+
+Oriel does not check routes you write yourself, including every bulk route, so call your policy there. For a bulk route, check the ability on each record in the selection.
 
 <Warning>
 Oriel never runs your policies over a selection. Filter the records a user may not act on out of the selection before you process it, and count them as failures in the report.
@@ -324,7 +352,7 @@ Oriel never runs your policies over a selection. Filter the records a user may n
 
 ## Method reference
 
-Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so each takes the methods in [the action reference](/actions/overview#method-reference) and [the bulk actions reference](/tables/actions/bulk#method-reference). Beyond `make()`, the classes below add only the methods listed.
+Every preset is an `Action`, or a `BulkAction` for the bulk counterparts. Each takes the methods in [the action reference](/actions/overview#method-reference) and [the bulk actions reference](/tables/actions/bulk#method-reference). Beyond `make()`, the classes below add only the methods listed.
 
 ### Record actions
 
@@ -338,7 +366,7 @@ Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so eac
 - `afterReplicaSaved(?Closure $callback)` Runs after the copy is saved.
 - `getReplica()` The saved copy.
 - `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control. With no schema on a resource list, the view page.
-- `CreateAction::make()` Label "New :label", a modal of its schema that creates a record of its model on the page's call route, through its relationship when it has one, and says Created. 
+- `CreateAction::make()` Label "New :label", a modal of its schema that creates a record of its model on the page's call route and says Created. It saves through its relationship when it has one.
 - `model(string|Closure|null $model)` The model the action creates.
 - `relationship(?Closure $relationship)` Save through a relation.
 - `modelLabel(?string $label)` The label in "New :label".
