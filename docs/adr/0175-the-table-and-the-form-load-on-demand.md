@@ -63,3 +63,16 @@ Renderer: `tests/lazy-families.test.ts` (a tree with no table and no form reques
 
 - An in app visit to a page that needs a family not yet downloaded shows the shell with an empty content area until the chunk lands, because Inertia mounts the page component again and nothing remains to keep. The first such visit per family per session pays it; the renderer cannot request the chunk earlier, since the destination's tree is not known before the response.
 - The failed chunk retry relies on the host bundler's dynamic import: some browsers cache a failed module request for the page's life, in which case only a reload recovers.
+
+## Amendment (2026-12-10): the families are fetched when the browser is idle
+
+The decision of the same day, the orchestrator's, recorded as such. Measured in an application after this record: a table that arrives inside a deferred region requested the table family only after the region's response had landed, 238 ms into the load against 117 ms for a family the first tree named, so that region waited one more round trip behind its skeleton. The build also recorded that an in app visit to a page whose family is not downloaded yet shows an empty content area until the chunk lands (the first doubt below).
+
+**Decision.** After a page's first draw, when the browser is idle (`requestIdleCallback`, with a one second timer where it does not exist), the renderer requests both families if they are not loaded or in flight. It skips this when the browser reports the save data preference (`navigator.connection.saveData`). It is not an option and adds no API. The first draw does not wait for it and does not schedule it until the page can draw, and the entry's static graph does not grow (`check:families` stays green). The six adapters with chunks of their own are not fetched ahead: their libraries are heavy and an application may never draw them.
+
+**Cost.** An application that never draws a form still downloads the form chunk (51,577 B gzip in the playground's build, plus the shared chunks it needs), after its first draw and off the critical path, and a reader on a metered connection who has not set save data pays for it too. The family request starts the hold bound for a chunk that is slow to arrive (`LAZY_HOLD_BOUND_MS`), so a visit made while it is still in flight draws placeholders past the bound rather than an empty area.
+
+**Where it lives.** Renderer only: `OrielPage` calls `fetchFamiliesWhenIdle()` (`src/lib/idleFamilies.ts`) when its chunks are ready, and cancels it on unmount. A host that mounts `OrielRenderer` without `OrielPage` keeps the on demand behaviour alone. Red first: `tests/idle-families.test.ts` (each family requested once at idle, nothing before the first draw, nothing when both are loaded or in flight, nothing under save data, the timer fallback).
+
+**The modal.** A modal drew the registry's lazy form entry directly, which renders nothing until its chunk lands, so a modal opened after the chunk failed, or past the hold bound, had an empty body and no notice. Until the form is loaded the modal draws what the node renderer draws for a lazy member (`drawUnloaded()`): the unloadable notice after a failure, else the form's placeholder, and the next open's chunk request is the retry. Red first: `tests/modal-family-state.test.ts`.
+
