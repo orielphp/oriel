@@ -1,9 +1,10 @@
 ---
 title: "Importing records"
-description: "Let readers upload a CSV and write each row to a record in the background: the importer class, import columns, the import action, the upload dialog and column mapper, validation and failed rows, queued chunks, events and the completion notification."
+description: "Let readers upload a CSV and import each row as a record in the background: write an importer, map columns, validate rows, download failed rows and get notified on completion."
+keywords: ["CSV", "upload spreadsheet", "bulk create", "queue import", "bulk import", "failed rows"]
 ---
 
-`ImportAction` reads a CSV the reader uploads, maps its headers to your importer's columns, and writes each row to a record in the background. The rows it refuses are kept, and the reader downloads them with the reason for each. You describe what a file can fill once, in an importer class.
+`ImportAction` reads a CSV the reader uploads, maps its headers to your importer's columns, and writes each row to a record in the background. Oriel keeps the rows it refuses, and the reader downloads them with the reason for each. You describe what a file can fill once, in an importer class. Only CSV files are supported. To write records out, see [exporting](/advanced/exports).
 
 ```php
 use App\Imports\ProjectImporter;
@@ -21,11 +22,11 @@ public static function table(Table $table): Table
   <img className="hidden dark:block" src="/images/advanced/imports/modal-dark.png" alt="Import Projects dialog with a Download example CSV file link, a file upload area and the Import button" />
 </Frame>
 
-The action is labelled "Import projects" after the importer's model, and it opens a dialog titled "Import Projects".
+The action is labeled "Import projects" after the importer's model, and it opens a dialog titled "Import Projects".
 
 ## Defining an importer
 
-An importer names the model and the columns a file can fill. Each column is named by the attribute it writes.
+You may describe what a file can fill by extending `Importer`. An importer names the model and the columns a file can fill. Each column is named by the attribute it writes:
 
 ```php
 use App\Enums\ProjectStatus;
@@ -63,11 +64,11 @@ final class ProjectImporter extends Importer
 
 `getColumns()` and `getCompletedNotificationBody()` are the two methods every importer implements. The body is the text of the notification the reader receives when the import finishes. `getCompletedNotificationTitle()` and `modifyCompletedNotification()` adjust the rest of that notification.
 
-A row passes through six steps: it is remapped from the file's headers to your columns, cast, resolved to a record, validated against each column's `rules()`, filled and saved.
+A row passes through six steps. Oriel remaps it from the file's headers to your columns, casts it, resolves it to a record, validates it against each column's `rules()`, fills the record and saves it.
 
 ## Choosing the record a row writes
 
-`resolveRecord()` decides which record a row writes. Return a new model to create one, find an existing one to update it, or return `null` to skip the row, which still counts toward `successful_rows`.
+The `resolveRecord()` method decides which record a row writes. Return a new model to create one, find an existing one to update it, or return `null` to skip the row, which still counts toward `successful_rows`:
 
 ```php
 use App\Models\Project;
@@ -80,7 +81,7 @@ public function resolveRecord(): Project
 
 `$this->data` holds the row after casting, keyed by your column names.
 
-The default `resolveRecord()` finds a record by its key column across the whole model, so a row naming any key updates that record, including records your list never shows. A row with no key fails with a message saying so. An importer that may only touch some records returns its scope from `modifyQuery()`, and the default resolution searches through it: a row whose key falls outside the scope is skipped.
+The default `resolveRecord()` finds a record by its key column across the whole model. A row naming any key updates that record, including records your list never shows. A row with no key fails with a message saying so. An importer that may only touch some records returns its scope from `modifyQuery()`. The default resolution searches through it, and skips a row whose key falls outside the scope:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -95,13 +96,13 @@ public static function modifyQuery(Builder $query): Builder
 Without `modifyQuery()` the default resolution is unscoped. Scope it whenever the importer targets existing rows.
 </Warning>
 
-Resolution runs through the model's own scopes, so a soft deleted record is not found. Ask for `withTrashed()` in your own `resolveRecord()` to reach it.
+Resolution runs through the model's own scopes, so it does not find a soft deleted record. Ask for `withTrashed()` in your own `resolveRecord()` to reach it.
 
 ## Running code around a row
 
-Declare any of these methods on the importer to run code between the steps: `beforeValidate()`, `afterValidate()`, `beforeFill()`, `afterFill()`, `beforeSave()`, `afterSave()`, `beforeCreate()`, `afterCreate()`, `beforeUpdate()` and `afterUpdate()`. The create and update hooks run according to whether the record already existed. Hooks take no arguments, so read `$this->record`, `$this->data` and `$this->options`.
+You may run code between the steps by declaring any of these methods on the importer: `beforeValidate()`, `afterValidate()`, `beforeFill()`, `afterFill()`, `beforeSave()`, `afterSave()`, `beforeCreate()`, `afterCreate()`, `beforeUpdate()` and `afterUpdate()`. The create and update hooks run according to whether the record already existed. Hooks take no arguments, so read `$this->record`, `$this->data` and `$this->options`.
 
-Throw `RowImportFailedException` from any of them to refuse the row with your own message.
+Throw `RowImportFailedException` from any of them to refuse the row with your own message:
 
 ```php
 use Oriel\Oriel\Imports\Exceptions\RowImportFailedException;
@@ -120,9 +121,9 @@ No step checks a policy. An importer that must authorize a row does it in `resol
 
 ## Describing a column
 
-A column is named by the attribute it writes, and it reads the file header the reader maps to it. These methods describe it.
+A column is named by the attribute it writes, and it reads the file header the reader maps to it. These methods describe it:
 
-- `label()` names the column in the mapper. It defaults to a headline of the attribute.
+- `label()` names the column in the mapper. By default, it is a headline of the attribute.
 - `rules()` and `nestedRecursiveRules()` validate the cast value, as a list of Laravel rules or a rule string.
 - `requiredMapping()` makes the reader map the column before the import can start. `requiredMappingForNewRecordsOnly()` asks for it only when a row would create a record.
 - `guess()` lists extra header names the mapper starts on.
@@ -138,7 +139,7 @@ Under `multiple()` the separator may be anything but an empty string, a space in
 
 ### Casting numbers
 
-`numeric()`, `integer()` and `boolean()` cast the cell. A numeric cell is cast as a numeric form field's value is, so `1e2` is `100`. A cell that is not a number keeps the clean up of currency symbols and separators when that leaves a number, so `$1,234.50` is `1234.5`. Otherwise the cell stays as written for the column's rules to refuse.
+The `numeric()`, `integer()` and `boolean()` methods cast the cell. A numeric cell is cast as a numeric form field's value is, so `1e2` is `100`. A cell that is not a number loses its currency symbols and separators when that leaves a number, so `$1,234.50` is `1234.5`. Otherwise the cell stays as written for the column's rules to refuse:
 
 ```php
 use Oriel\Oriel\Imports\ImportColumn;
@@ -155,7 +156,7 @@ public static function getColumns(): array
 
 ### Restricting a column to an enum
 
-`enum()` takes a backed enum. It refuses a cell that is not one of the enum's values, before the model's cast would throw on it, and it lists the values in the example file.
+The `enum()` method takes a backed enum. It refuses a cell that is not one of the enum's values, before the model's cast would throw on it, and it lists the values in the example file:
 
 ```php
 use App\Enums\ProjectStatus;
@@ -169,13 +170,13 @@ public static function getColumns(): array
 }
 ```
 
-A blank cell passes, so add a `required` rule to refuse one. Under `multiple()` each value is checked. The cell is written as read, and the model's own cast turns it into a case. An int-backed case must be written as its own digits, so `1.5`, `01` and `+1` are refused.
+A blank cell passes, so add a `required` rule to refuse one. Under `multiple()` each value is checked. The cell is written as read, and the model's own cast turns it into a case. An int backed case must be written as its own digits, so `1.5`, `01` and `+1` are refused.
 
-`examples()` replaces the listed values, and `examples([])` or `example(null)` lists none. An enum given as a closure lists nothing, since it may depend on the row.
+`examples()` replaces the listed values, and `examples([])` or `example(null)` lists none. An enum given as a closure lists nothing, because it may depend on the row.
 
 ### Matching related records
 
-`relationship()` fills a `BelongsTo` or a `BelongsToMany` from a cell. By default the cell is the related record's key. Name the related columns in `resolveUsing`, or pass a closure that finds the record.
+You may fill a `BelongsTo` or a `BelongsToMany` from a cell using the `relationship()` method. By default, the cell is the related record's key. Name the related columns in `resolveUsing`, or pass a closure that finds the record:
 
 ```php
 use Oriel\Oriel\Imports\ImportColumn;
@@ -191,7 +192,7 @@ public static function getColumns(): array
 
 ### Keeping values out of the failed rows file
 
-`sensitive()` removes a column's value from the failed rows file the reader downloads.
+You may remove a column's value from the failed rows file the reader downloads using the `sensitive()` method:
 
 ```php
 use Oriel\Oriel\Imports\ImportColumn;
@@ -208,16 +209,16 @@ public static function getColumns(): array
 
 Put `ImportAction` in a table's header actions, as the opening example shows, or in a resource list page's `getHeaderActions()`, as [listing](/resources/listing#setting-the-header-actions) shows. The dialog asks for the file and links to an example file with each column's header and examples.
 
-Once the reader uploads a file, the dialog shows a select per column listing the file's headers. Each select starts on a guess: the header matching the column's label, its name or one of its `guess()` values, ignoring case and treating spaces, dashes and underscores alike. A column marked `requiredMapping()` must be mapped.
+Once the reader uploads a file, the dialog shows a select per column listing the file's headers. Each select starts on a guess. The guess is the header matching the column's label, its name or one of its `guess()` values, ignoring case and treating spaces, dashes and underscores alike. A column marked `requiredMapping()` must be mapped.
 
-A file whose headers repeat, or whose content is not text, is refused. The file is read as UTF-8, or converted from the first of a set of common encodings (including Shift JIS, EUC-KR, ISO-8859-1 and Windows-1252) that its opening lines are valid in. A hidden or disabled import action answers none of its routes.
+Oriel refuses a file whose headers repeat, or whose content is not text. It reads the file as UTF-8, or converts it from the first of a set of common encodings that its opening lines are valid in. The set includes Shift JIS, EUC-KR, ISO-8859-1 and Windows-1252. A hidden or disabled import action answers none of its routes.
 
 A dialog drawn outside a page has no mapper. Its submit maps each column by the same guess, and refuses a file that has no header for a required column.
 
 ## Limiting and tuning the import
 
 - `maxRows()` refuses a longer file.
-- `chunkSize()` sets how many rows each queued job imports, 100 by default.
+- `chunkSize()` sets how many rows each queued job imports. The default is 100.
 - `headerOffset()` skips rows above the header row.
 - `csvDelimiter()` fixes the delimiter, which the action otherwise guesses.
 - `fileRules()` adds rules the uploaded file must pass.
@@ -239,15 +240,15 @@ public static function importAction(): ImportAction
 }
 ```
 
-`getOptionsFormComponents()` on the importer draws extra fields under the mapper. Their values reach every row as `$options` too. The `getJob*()` methods on the importer, such as `getJobQueue()` and `getJobConnection()`, tune the queued jobs.
+The importer's `getOptionsFormComponents()` method draws extra fields under the mapper. Their values reach every row as `$options` too. The `getJob*()` methods on the importer, such as `getJobQueue()` and `getJobConnection()`, tune the queued jobs.
 
 ## Importing from a relation manager or your own page
 
-On a resource's list table the action posts to routes the resource registers, so there is nothing more to wire.
+On a resource's list table, the action posts to routes the resource registers, so there is nothing more to wire.
 
-In a relation manager, give the action the manager's route with `action()`, as its other actions have: `static::getUrl($resource, 'import', $parent)`. Put the parent's key in `options()` for the importer to write. A manager whose owner is a nested resource's record has no import routes, and neither has a nested resource, because the importer writes in a queued job that does not carry the parent chain.
+In a relation manager, give the action the manager's route with `action()`, as its other actions have: `static::getUrl($resource, 'import', $parent)`. Put the parent's key in `options()` for the importer to write. A manager whose owner is a nested resource's record has no import routes, and neither has a nested resource. The importer writes in a queued job that does not carry the parent chain.
 
-For a table on your own page, the action answers three routes under the URL you give it: the submit, `/upload` for the file and `/example` for the example file. `OrielImports::tableRoutes()` registers all three, each ending in the action's key. Give it the URL without the key and a closure that builds the table, which runs on every request.
+For a table on your own page, the action answers three routes under the URL you give it: the submit, `/upload` for the file and `/example` for the example file. `OrielImports::tableRoutes()` registers all three, each ending in the action's key. Give it the URL without the key and a closure that builds the table. The closure runs on every request:
 
 ```php
 use App\Pages\ProjectsPage;
@@ -257,7 +258,7 @@ OrielImports::tableRoutes('/projects/import', fn () => ProjectsPage::projectsTab
     ->middleware('auth');
 ```
 
-`middleware()`, `withoutMiddleware()`, `where()` and `defaults()` on the result apply to all three routes, so none is left open. `name()` names the submit and gives the other two the suffixes `upload` and `example`. The closure receives the request, for a table that depends on a route parameter.
+The `middleware()`, `withoutMiddleware()`, `where()` and `defaults()` methods on the result apply to all three routes, so none is left open. `name()` names the submit and gives the other two the suffixes `upload` and `example`. The closure receives the request, for a table that depends on a route parameter.
 
 ## Preparing the application
 
@@ -277,7 +278,7 @@ php artisan vendor:publish --tag=oriel-migrations
 php artisan migrate
 ```
 
-An application whose readers are more than one model calls `Import::polymorphicUserRelationship()` in a service provider's `boot()`, which makes the import's `user` a morph relation. Replace the published migration's `user_id` column with `$table->morphs('user')` first. Without it, an import made under a guard whose user is not the configured users model is refused.
+If your readers are more than one model, call `Import::polymorphicUserRelationship()` in a service provider's `boot()`. It makes the import's `user` a morph relation. Replace the published migration's `user_id` column with `$table->morphs('user')` first. Without it, Oriel refuses an import made under a guard whose user is not the configured users model.
 
 An import belongs to the reader who uploaded the file, so its routes must sit behind authentication. Register the failed rows download in the same middleware group:
 
@@ -287,15 +288,15 @@ use Oriel\Oriel\Imports\OrielImports;
 OrielImports::routes();
 ```
 
-The uploaded file is capped at 12 MB. Change the cap with `oriel.imports.max_file_size` in the published config, in kilobytes. The upload route sits in your own middleware group, so put `throttle` there to bound how many files one reader parks. Schedule `oriel:prune-uploads` as [file upload](/forms/file-upload) describes, since the package never schedules anything. A file that `maxRows()` refuses is deleted at once.
+The uploaded file is capped at 12 MB. Change the cap with `oriel.imports.max_file_size` in the published config, in kilobytes. The upload route sits in your own middleware group, so put `throttle` there to bound how many files one reader parks. Schedule `oriel:prune-uploads` as [file upload](/forms/file-upload) describes, because the package never schedules anything. Oriel deletes a file that `maxRows()` refuses at once.
 
 ## Telling the reader when the import finishes
 
-A queued import tells its reader with a [database notification](/notifications/database). It is a success when every row imported, a warning when some rows failed and a danger when all did. When rows failed, the notification carries v5's button to download them, opening the signed link in a new tab and marking the notification read in the shell's panel, and stores the same link as `downloads` for a table of notifications. A synchronous import flashes the same notification as a toast with a download button.
+A queued import tells its reader with a [database notification](/notifications/database). It is a success when every row imported, a warning when some rows failed and a danger when all did. When rows failed, the notification carries a button to download them. The button opens the signed link in a new tab and marks the notification read in the shell's panel. The notification also stores the same link as `downloads` for a table of notifications. A synchronous import flashes the same notification as a toast with a download button.
 
-Only the reader who uploaded the file can download its failed rows, the same model and not only the same id, unless an `ImportPolicy` with a `view()` method says otherwise.
+Only the reader who uploaded the file can download its failed rows. The check compares the model as well as the id, unless an `ImportPolicy` with a `view()` method says otherwise.
 
-The failed rows file carries each refused row as uploaded, without its sensitive columns, and an `error` column with the reason. A cell starting with `=`, `+`, `-` or `@` can be read as a formula by spreadsheet software. The file is meant to be corrected and uploaded again, so it is written as uploaded unless `preventFormulaInjection()` is called, which prefixes those cells with a quote. The switch is one static on the `Importer` base, as in Filament, so calling it on any importer turns it on for every importer that does not declare its own `$shouldPreventFormulaInjection`. Call it on the base in a service provider.
+The failed rows file carries each refused row as uploaded, without its sensitive columns, and an `error` column with the reason. Spreadsheet software can read a cell starting with `=`, `+`, `-` or `@` as a formula. The file is meant to be corrected and uploaded again, so Oriel writes it as uploaded unless you call `preventFormulaInjection()`. That call prefixes those cells with a quote. The switch is one static on the `Importer` base, so calling it on any importer turns it on for every importer that does not declare its own `$shouldPreventFormulaInjection`. Call it on the base in a service provider:
 
 ```php
 use Oriel\Oriel\Imports\Importer;
@@ -306,7 +307,7 @@ public function boot(): void
 }
 ```
 
-To turn it on for one importer only, declare the property on that importer.
+To turn it on for one importer only, declare the property on that importer:
 
 ```php
 protected static bool $shouldPreventFormulaInjection = true;
@@ -314,13 +315,13 @@ protected static bool $shouldPreventFormulaInjection = true;
 
 ## Listening for events
 
-Three events tell the application about an import's life. Each is dispatched through Laravel's `event()`, so a listener sits in your own service provider.
+Three events tell the application about an import's life. Oriel dispatches each through Laravel's `event()`, so a listener sits in your own service provider:
 
 - `ImportStarted` fires when the reader confirms the column map and the import is created.
 - `ImportChunkProcessed` fires after each queued chunk, with `getProcessedRows()` and `getSuccessfulRows()` for that chunk.
 - `ImportCompleted` fires once the last chunk is done, just before the reader is told.
 
-All three live in `Oriel\Oriel\Imports\Events` and carry `getImport()`, `getColumnMap()` and `getOptions()`.
+All three live in `Oriel\Oriel\Imports\Events` and carry `getImport()`, `getColumnMap()` and `getOptions()`:
 
 ```php
 use Illuminate\Support\Facades\Event;
@@ -336,7 +337,7 @@ public function boot(): void
 
 ## Testing an importer
 
-`Importer::test()` runs one row through your importer the way a job does, from the remap to the save, hooks included, and asserts how it ended.
+`Importer::test()` runs one row through your importer the way a job does, from the remap to the save, hooks included, and asserts how it ended:
 
 ```php
 use App\Imports\ProjectImporter;
@@ -355,7 +356,7 @@ it('imports a project and refuses a bad budget', function () {
 });
 ```
 
-Each column reads the header of its own name unless you pass a map, `test(['name' => 'Project name'])`. The `options` you pass reach every hook as `$options`. The row is really saved, so the test needs the model's table.
+Each column reads the header of its own name unless you pass a map, `test(['name' => 'Project name'])`. The `options` you pass reach every hook as `$options`. The test saves the row, so it needs the model's table.
 
 `assertImported()` and `assertSkipped()` tell a saved row from one `resolveRecord()` skipped. `assertHasRowFailure()` catches a `RowImportFailedException`, with or without its message. `assertHasErrors()`, `assertOnlyHasErrors()` and `assertHasNoErrors()` read the row's validation by key, by rule or by message. A rule object is named by its class, so an `enum()` failure is `assertHasErrors(['status' => Illuminate\Validation\Rules\Enum::class])`. `errors()`, `failedRules()` and `getRecord()` return what the row left.
 
@@ -372,7 +373,7 @@ Importer, implemented by your class:
 - `resolveRecord(): ?Model` The record a row writes, or `null` to skip it.
 - `modifyQuery(Builder $query): Builder` Scope the default `resolveRecord()`.
 - `getOptionsFormComponents(): array` Extra fields in the dialog.
-- `preventFormulaInjection(bool $condition = true)` Quote formula-like cells in the failed rows file.
+- `preventFormulaInjection(bool $condition = true)` Quote formula like cells in the failed rows file.
 - `getFailedRowsDownloader(): Downloader` The writer of the failed rows file.
 - `getJobMiddleware()`, `getJobRetryUntil()`, `getJobBackoff()`, `getJobTags()`, `getJobQueue()`, `getJobConnection()`, `getJobBatchName()` Tune the queued jobs.
 - `test(?array $columnMap = null, array $options = [], ?Import $import = null)` Run one row in a test.

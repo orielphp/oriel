@@ -1,13 +1,13 @@
 ---
 title: "Enums"
-description: "Use a PHP enum as the options of a choice field, filter or select column, and as the label, colour, icon and description a field, column or entry draws for each case."
+description: "Use a PHP enum as the options of a select, radio, checkbox list, toggle buttons, filter or select column, with a label, color, icon and description for each case."
 ---
 
-A PHP enum can be the single source of a set of choices. Give it Oriel's contracts and every surface that offers or displays the choice reads the same labels, colours, icons and descriptions from it, as in Filament.
+A PHP enum can be the single source of a set of choices. Give it Oriel's contracts, and every surface that offers or displays the choice reads the same labels, colors, icons and descriptions from it. Reach for it when a status or type appears in a form, a table and a filter.
 
 ## Describing the cases
 
-Implement any of the four contracts in `Oriel\Oriel\Support\Contracts`. Each method returns a string or `null`: `getLabel()` the text, `getColor()` a colour from the shared set (`primary`, `danger`, `gray`, `success`, `warning`, `info`), `getIcon()` an icon name from the registry, and `getDescription()` a line drawn under the option.
+You may describe each case by implementing any of the four contracts in `Oriel\Oriel\Support\Contracts`. Each method returns a string or `null`. `getLabel()` returns the text. `getColor()` returns a color from the shared set: `primary`, `danger`, `gray`, `success`, `warning` or `info`. `getIcon()` returns an icon name from the registry. `getDescription()` returns a line drawn under the option:
 
 ```php
 namespace App\Enums;
@@ -49,11 +49,11 @@ enum OrderStatus: string implements HasColor, HasDescription, HasIcon, HasLabel
 }
 ```
 
-An enum with none of the contracts still works: each case is labelled by its name. A case is stored and submitted as its backing value, and a pure enum (one without backing values) by its case name.
+An enum with none of the contracts still works, and each case is labelled by its name. A case is stored and submitted as its backing value, and a pure enum, one without backing values, by its case name.
 
 ## Offering the cases as options
 
-Pass the enum class to `options()` on `Select`, `Radio`, `CheckboxList` or `ToggleButtons`. Every case becomes an option, in the order the enum declares them, and the field refuses a submitted value that is not one of them.
+You may offer the cases by passing the enum class to `options()` on `Select`, `Radio`, `CheckboxList` or `ToggleButtons`. Every case becomes an option, in the order the enum declares them. The field refuses a submitted value that is not one of them:
 
 ```php
 use App\Enums\OrderStatus;
@@ -70,11 +70,11 @@ Radio::make('status')->options(OrderStatus::class);
 
 A searchable enum select filters its cases in the browser, as any static options do, so it needs no options route.
 
-`ToggleButtons` takes each button's colour and icon from the enum, and `Radio` and `CheckboxList` take each option's description, unless you set `colors()`, `icons()` or `descriptions()` yourself. You may also call `enum()` beside your own `options()` to keep those maps from the enum while listing other options.
+`ToggleButtons` takes each button's color and icon from the enum. `Radio` and `CheckboxList` take each option's description. Your own `colors()`, `icons()` or `descriptions()` call wins. You may also call `enum()` beside your own `options()` to keep those maps from the enum while listing other options.
 
 ## Saving a cast attribute
 
-Cast the model attribute to the enum. The form fills with the backing value, the field validates and submits the backing value, and Eloquent's cast stores the case. Your closures and `$get()` see the backing value too, not the case.
+Cast the model attribute to the enum. The form fills with the backing value, the field validates and submits the backing value, and Eloquent's cast stores the case. Your closures and `$get()` see the backing value, not the case. Call `$get->enum('status', OrderStatus::class)` for the case:
 
 ```php
 protected function casts(): array
@@ -85,7 +85,7 @@ protected function casts(): array
 
 ## Displaying a case in a table or infolist
 
-A `TextColumn` or `TextEntry` whose state is a case draws its label, and takes its colour and icon when you set none. A closure for `color()` or `icon()` that returns `null` falls back to the case as well. `SelectFilter` and `SelectColumn` take the enum class as their options.
+A `TextColumn` or `TextEntry` whose state is a case draws its label. It takes its color and icon from the case when you set none. A closure for `color()` or `icon()` that returns `null` falls back to the case as well. `SelectFilter` and `SelectColumn` take the enum class as their options:
 
 ```php
 use App\Enums\OrderStatus;
@@ -100,8 +100,8 @@ SelectFilter::make('status')->options(OrderStatus::class);
 SelectColumn::make('status')->options(OrderStatus::class)->updateStateUsing('/orders/{key}/status');
 ```
 
-`formatStateUsing()` receives the case, and a case it returns is drawn as its label. The colour and icon always come from the case the record holds.
+`formatStateUsing()` receives the case, and a case it returns is drawn as its label. The color and icon always come from the case the record holds.
 
 ## What is not supported
 
-The contracts return strings: a label or description cannot be HTML, a colour cannot be a shade array, and an icon is a registry name rather than an icon enum. `color(false)` and `icon(false)` do not turn the fallback off. `IconColumn` and `IconEntry` hand their closures the case but take no icon or colour from it, and table grouping titles do not read the contracts yet.
+The contracts return strings. A label or description cannot be HTML, a color cannot be a shade array, and an icon is a registry name rather than an icon enum. `color(false)` and `icon(false)` do not turn the fallback off. `IconColumn` and `IconEntry` hand their closures the case but take no icon or color from it. Table grouping titles do not read the contracts.

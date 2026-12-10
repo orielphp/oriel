@@ -1,9 +1,10 @@
 ---
 title: "Closures"
-description: "Pass a closure instead of a value to defer when a setting is read, and learn which parameters Oriel injects by name and by type."
+description: "Pass a closure instead of a value to any setter and learn which parameters Oriel injects by name and type: $get, $set, $record, $state, $operation, services and more."
+keywords: ["callback", "fn", "dependency injection", "$record", "$get", "$set", "parameter injection", "dynamic value"]
 ---
 
-Most setters on schema builders, fields, columns, entries and actions accept a `Closure` in place of a plain value. Oriel runs the closure on the server while the page serializes and sends the browser only the value it returned. Reach for one when the value is not known until the request is served: a value read from configuration, a label that depends on the operation, or text that depends on the record.
+Most setters on schema builders, fields, columns, entries and actions accept a `Closure` in place of a plain value. Oriel runs the closure on the server while the page serializes and sends the browser only the value it returned. Reach for one when the value is not known until the request is served, such as a value read from configuration, a label that depends on the operation, or text that depends on the record. This page covers closures that supply a value. An action's own `action()` closure, which runs when the reader clicks, is covered in [running an action's code](/actions/closures).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -13,11 +14,11 @@ Select::make('topic')
     ->options(fn () => config('support.topics', []))
 ```
 
-A setter that takes a closure shows it in its signature (`string|Closure $label`). The method reference of each page lists which setters do.
+A setter that takes a closure shows it in its signature, such as `string|Closure $label`. The method reference of each page lists which setters do.
 
 ## Receiving injected parameters
 
-Declare only the parameters you need. Oriel fills each one by name, so the order does not matter and unused values cost nothing. A field's closure can read the operation and the record:
+Declare only the parameters you need. Oriel fills each one by name, so the order does not matter and unused values cost nothing. A field's closure may read the operation and the record:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -27,7 +28,7 @@ TextInput::make('password')
     ->helperText(fn (?string $operation): ?string => $operation === 'edit' ? 'Leave blank to keep the current password.' : null)
 ```
 
-Which names are available depends on the setter. Every closure on a schema component, including every field, can take `$get`, `$set`, `$operation`, `$context`, `$record`, `$model`, `$state`, `$rawState`, `$component` and `$parentRepeaterItemIndex`. Closures on actions add `$arguments`, and closures on columns, entries, filters and a few other setters add values that suit their job. The [reference](#reference) lists every name and where it applies.
+Which names are available depends on the setter. Every closure on a schema component, including every field, may take `$get`, `$set`, `$operation`, `$context`, `$record`, `$model`, `$state`, `$rawState`, `$component` and `$parentRepeaterItemIndex`. Closures on actions add `$arguments`. Closures on columns, entries, filters and a few other setters add values that suit their job. The [reference](#reference) lists every name and where it applies.
 
 ## How a closure resolves
 
@@ -40,13 +41,13 @@ Oriel fills each parameter with the first of these that applies:
 5. The parameter's declared default value.
 6. `null`, when the parameter's type allows it.
 
-A parameter that none of these can fill throws an exception naming it, such as `Unable to resolve closure parameter $mystery`. Oriel never passes `null` to an untyped parameter it could not resolve.
+A parameter that none of these can fill throws an exception naming it, such as `Unable to resolve closure parameter $mystery`. Oriel never passes `null` to an untyped parameter it cannot resolve.
 
-An interface or parent class that the record also satisfies goes to the container, not to the record. `fn (Authenticatable $user)` is therefore the signed in user, even on a row whose model is a user. Name the parameter `$record` to get the row whatever its type.
+An interface or parent class that the record also satisfies goes to the container, not to the record. `fn (Authenticatable $user)` is the signed in user, even on a row whose model is a user. Name the parameter `$record` to get the row whatever its type.
 
 ## Reading the record
 
-`$record` is the model the closure belongs to. A form's record is the one you set with `Form::record()`: a resource's edit page sets it to the record being edited, and its create page leaves it empty. A field inside a container bound with `relationship()` receives the related record instead. An action's record is the one you set with `Action::record()`, which the view and edit pages of a resource set to the page's record.
+`$record` is the model the closure belongs to. A form's record is the one you set with `Form::record()`. A resource's edit page sets it to the record being edited, and its create page leaves it empty. A field inside a container bound with `relationship()` receives the related record instead. An action's record is the one you set with `Action::record()`, which the view and edit pages of a resource set to the page's record:
 
 ```php
 use App\Models\User;
@@ -69,23 +70,23 @@ TextColumn::make('total')
     ->formatStateUsing(fn (int $state, Order $record): string => $record->currency.' '.number_format($state / 100, 2))
 ```
 
-A modal on a row action can read `$record` too. That needs a `schema()` and a `key()` on the action and a table served by a [page](/pages/overview). Oriel refuses the table at serialization when one is missing. On a table fed by `records()`, `$record` is the row's array, found under its key as the rows are drawn, so type it `array` there. A nested action inside that modal receives the same row unless it holds its own `record()`.
+A modal on a row action can read `$record` too. That needs a `schema()` and a `key()` on the action and a table served by a [page](/pages/overview). The table throws at serialization when one is missing. On a table fed by `records()`, `$record` is the row's array, found under its key as the rows are drawn, so type it `array` there. A nested action inside that modal receives the same row unless it holds its own `record()`.
 
 ## Reading the operation
 
-`$operation` is the operation the schema is built for, as the string `create`, `edit` or `view`, or `null` when the form has none. `$context` is the same value under another name. `visibleOn()` and `hiddenOn()` on any schema component are shortcuts for the common case; see [schemas](/schemas/overview).
+`$operation` is the operation the schema is built for, as the string `create`, `edit` or `view`, or `null` when the form has none. `$context` holds the same value. The `visibleOn()` and `hiddenOn()` methods on any schema component are shortcuts for the common case. See [schemas](/schemas/overview).
 
 ## Reading field state
 
 `$state` is the field's value. On a re-evaluation it is the posted value, with a numeric field's value cast to a number. On the first render it is the value the field draws with, its fill or its default. `$rawState` is the value as the form holds it, with no cast.
 
-A layout component receives the state of the container it sits in, as an array, and an entry receives its own value. A closure that asks for `$state` where no form state exists, such as a `Text` on a plain page, is refused by name.
+A layout component receives the state of the container it sits in, as an array, and an entry receives its own value. A closure that asks for `$state` where no form state exists, such as a `Text` on a plain page, throws.
 
-`$get` and `$set` read and write other fields. They need a page that supports reactive forms; see [reactivity](/advanced/reactivity).
+`$get` and `$set` read and write other fields. They need a page that supports reactive forms. See [reactivity](/advanced/reactivity).
 
 ## Reading the repeater row
 
-`$parentRepeaterItemIndex` is the position of the repeater row the component sits in, counted from `0`. It is `0` outside a repeater, and for nested repeaters it is the innermost row.
+`$parentRepeaterItemIndex` is the position of the repeater row the component sits in, counted from `0`. It is `0` outside a repeater, and for nested repeaters it is the innermost row:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -100,7 +101,7 @@ Repeater::make('lines')
 
 ## Injecting services
 
-A parameter typed with a class or interface the container can resolve receives that instance. This works in every closure, including ones that receive nothing by name.
+A parameter typed with a class or interface that the container can resolve receives that instance. This works in every closure, including closures that receive nothing by name:
 
 ```php
 use Illuminate\Http\Request;
@@ -113,7 +114,7 @@ Select::make('topic')
 
 ## Hiding a component conditionally
 
-Every schema component accepts `visible()` and `hidden()`. A component whose `visible()` closure returns false, or whose `hidden()` closure returns true, is left out of the tree together with everything inside it. The two are independent: a component appears only when `visible()` is true and `hidden()` is false.
+Every schema component accepts `visible()` and `hidden()`. A component whose `visible()` closure returns false, or whose `hidden()` closure returns true, is left out of the tree together with everything inside it. The two are independent. A component appears only when `visible()` is true and `hidden()` is false:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -123,7 +124,7 @@ Action::make('Reset demo data')
     ->visible(fn () => config('features.allow_demo_reset', false))
 ```
 
-A table's row actions ask the closure once for the whole table, unless it names `$record`. Then the row asks it for each record; see [row actions](/tables/actions/row). A group whose members are all hidden is left out.
+A table's row actions ask the closure once for the whole table, unless it names `$record`. Then the row asks it for each record. See [row actions](/tables/actions/row). A group whose members are all hidden is left out.
 
 ## Running once per serialization
 
@@ -131,13 +132,13 @@ A closure runs once each time the tree serializes. Oriel does not cache the resu
 
 Most closures read a value once, at that moment. Closures that receive a table row, such as `recordUrl()`, `formatStateUsing()` and a column's `color()`, run once for every row, with that row's record.
 
-A closure is not reactive. It does not run again until the next request that serializes the page. A value that must change as the reader types belongs in a field with `live()`; see [reactivity](/advanced/reactivity).
+A closure is not reactive. It does not run again until the next request that serializes the page. A value that must change as the reader types belongs in a field with `live()`. See [reactivity](/advanced/reactivity).
 
 ## Checking closures with PHPStan
 
-A misspelled parameter name does not fail where you wrote it. `fn ($gett)` throws "Unable to resolve closure parameter" when the page is served, and a nullable one, `fn (?string $operaton)`, is quietly handed `null`. Oriel ships a PHPStan rule that reports these while you analyse your code. Your closures stay as they are, and the evaluator does not change.
+A misspelled parameter name does not fail where you wrote it. `fn ($gett)` throws "Unable to resolve closure parameter" when the page is served, and a nullable one, `fn (?string $operaton)`, is quietly handed `null`. Oriel ships a PHPStan rule that reports these while you analyze your code. Your closures and the evaluator do not change.
 
-The rule looks at a closure or arrow function written in place as an argument to a builder setter that takes a value or a closure (`bool|Closure`, `string|Closure|null`), and reports three things. It also checks the parameters (not the return) of a closure passed to a callback setter that Oriel calls by name, such as `afterStateUpdated()`, `before()`, `after()`, `mountUsing()`, `modifyQueryUsing()`, `searchUsing()`, `formatStateUsing()` and `query()`.
+The rule looks at a closure or arrow function written in place as an argument to a builder setter that takes a value or a closure, such as `bool|Closure` or `string|Closure|null`. It reports three identifiers. It also checks the parameters, not the return, of a closure passed to a callback setter that Oriel calls by name. These setters are `afterStateUpdated()`, `before()`, `after()`, `mountUsing()`, `modifyQueryUsing()`, `searchUsing()`, `formatStateUsing()` and `query()`.
 
 | Identifier | Reports |
 | --- | --- |
@@ -153,11 +154,11 @@ Each message names the setter and lists the names allowed for that kind of build
 
 ### Returns on bool options
 
-`visible()`, `hidden()` and every other `bool|Closure` setter accept any return type, because Oriel casts the answer to a bool, as Filament does. `visible(fn ($record) => $record->status)` is fine, and so is `disabled(fn () => $record->locked_at)` or `contained(fn () => 'x')`: a truthy answer is on, `0`, `''`, `'0'` and `[]` are off. A closure that answers `null` leaves the option unset, so a default or an inherited setting stands (`dehydrated()` and `fileAttachments()` follow the field then). The one exception is `Table::selectable()`, which reads its answer as Filament does, with `is_bool()`: a non bool answer means the bulk actions decide, so the return check stays there and reports a `string`.
+`visible()`, `hidden()` and every other `bool|Closure` setter accept any return type, because Oriel casts the answer to a bool. `visible(fn ($record) => $record->status)` is fine, and so are `disabled(fn () => $record->locked_at)` and `contained(fn () => 'x')`. A truthy answer is on, and `0`, `''`, `'0'` and `[]` are off. A closure that answers `null` leaves the option unset, so a default or an inherited setting stands. `dehydrated()` and `fileAttachments()` follow the field then. The one exception is `Table::selectable()`, which reads its answer with `is_bool()`. A non bool answer means the bulk actions decide, so the return check stays there and reports a `string`.
 
 ### Turning it on
 
-With [phpstan/extension-installer](https://github.com/phpstan/extension-installer) the rule is on as soon as Oriel is installed, because the package declares its `extension.neon`. Without the installer, include it in your `phpstan.neon`:
+With [phpstan/extension-installer](https://github.com/phpstan/extension-installer), the rule is on as soon as Oriel is installed, because the package declares its `extension.neon`. Without the installer, include it in your `phpstan.neon`:
 
 ```text
 includes:
@@ -176,7 +177,11 @@ Use the identifier, as with any PHPStan error:
 
 ### What it cannot see
 
-The rule reads the receiver's type, so a closure held in a variable, a first class callable and a call on a value of unknown type are skipped. A builder's names are the union of what its setters can receive, so `$record` passes on a column's `sortable()` even though that closure has no record. A setter that takes only a closure is checked only when Oriel calls it by name. The ones it calls with positional arguments are left out, because the names do not matter there: `configureUsing()`, `walk()`, `recordLabelUsing()`, the `filtersTriggerAction()` and `columnManagerTriggerAction()` family, `modifyUngroupedRecordActionsUsing()`, the url setters and `pageDefaults()`. `Action::action()` and the filter apply, reset and remove buttons, which hand their default positionally, are left out for the same reason, and so are `Action::using()` and `process()`, which take the caller's own parameters. A callback that is checked reports a wrong parameter name or type and nothing else: its return is never judged, because these callbacks answer anything or nothing.
+The rule reads the receiver's type, so it skips a closure held in a variable, a first class callable and a call on a value of unknown type. A builder's names are the union of what its setters can receive, so `$record` passes on a column's `sortable()` even though that closure has no record.
+
+A setter that takes only a closure is checked only when Oriel calls it by name. The rule skips the setters that Oriel calls with positional arguments, because the names do not matter there: `configureUsing()`, `walk()`, `recordLabelUsing()`, the `filtersTriggerAction()` and `columnManagerTriggerAction()` family, `modifyUngroupedRecordActionsUsing()`, the url setters and `pageDefaults()`. It skips `Action::action()` and the filter apply, reset and remove buttons for the same reason, since they hand their default positionally. It also skips `Action::using()` and `process()`, which take the caller's own parameters.
+
+For a checked callback, the rule reports a wrong parameter name or type and nothing else. It never judges the return, because these callbacks answer anything or nothing.
 
 ## Reference
 

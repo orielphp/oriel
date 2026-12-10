@@ -1,9 +1,10 @@
 ---
 title: "Global search"
-description: "Search every resource from one field in your layout, with grouped results, details, per-result actions, scoping and authorization."
+description: "Search every resource from one field in your layout: choose searchable attributes, register the endpoint, mount the field, add result actions, scope records and authorize."
+keywords: ["search bar", "command palette", "search all resources", "spotlight", "cmd k", "search box"]
 ---
 
-Global search lets a reader type one term and find records across every resource. A single endpoint answers with results grouped by resource, each with a title, a link and optional details. You choose which resources take part, register the route, and mount the search field once in your layout.
+Global search lets a reader type one term and find records across every resource. A single endpoint answers with results grouped by resource, each with a title, a link and optional details. You choose which resources take part, register the route, and mount the search field once in your layout. To search one table's rows instead, see [searching](/tables/search).
 
 <Frame>
   <img className="block dark:hidden" src="/images/advanced/global-search/results.png" alt="Global search field in the page header with a results panel listing a project with its actions and two users with their team and role" />
@@ -28,11 +29,11 @@ final class UserResource extends Resource
 
 ## Choosing the searchable attributes
 
-`getGloballySearchableAttributes()` returns the attributes a term is matched against. A resource that returns an empty list never appears in results and never runs a query. Each attribute is matched with a `like` against the resource's own table.
+The `getGloballySearchableAttributes()` method returns the attributes a term is matched against. A resource that returns an empty list never appears in results and never runs a query. Each attribute is matched with a `like` against the resource's own table.
 
 A dot path searches a related model, so `team.name` searches the name of the related team.
 
-The default is the resource's record title. A resource that declares `$recordTitleAttribute` searches that attribute and needs no `getGloballySearchableAttributes()` of its own:
+By default, the search uses the resource's record title. A resource that declares `$recordTitleAttribute` searches that attribute and needs no `getGloballySearchableAttributes()` of its own:
 
 ```php
 use App\Models\Project;
@@ -48,7 +49,7 @@ final class ProjectResource extends Resource
 
 A term is split on whitespace and each word must match, so `nova platform` finds records matching both words, not either. A word may match any of the searchable attributes. Quoted phrases are not supported, and a term of more than 50 words is refused with a 413 response. A typed `%` or `_` is matched literally, so `%` finds records containing a percent sign.
 
-On PostgreSQL, whose `like` is case sensitive, the search folds case, as a table's search does. Set `$isGlobalSearchForcedCaseInsensitive` to `true` to fold on every driver, or to `false` to never fold.
+On PostgreSQL, whose `like` is case sensitive, the search folds case, as a table's search does. Set `$isGlobalSearchForcedCaseInsensitive` to `true` to fold on every driver, or to `false` to never fold:
 
 ```php
 use Oriel\Oriel\Resources\Resource;
@@ -74,7 +75,7 @@ Nested resources never appear in global search.
 
 ## Registering resources
 
-Oriel finds searchable resources by scanning the directory and namespace in the `search` block of `config/oriel.php`. A resource takes part once it declares searchable attributes, so the scan finds candidates rather than enrolling everything it sees. Abstract classes and unrelated files in the directory are skipped. The same scan, or the same list, feeds the [navigation](/pages/navigation), which lists every resource it finds, searchable or not.
+Oriel finds searchable resources by scanning the directory and namespace in the `search` block of `config/oriel.php`. A resource takes part once it declares searchable attributes, so the scan finds candidates and does not enroll everything it sees. It skips abstract classes and unrelated files in the directory. The same scan, or the same list, feeds the [navigation](/pages/navigation), which lists every resource it finds, searchable or not.
 
 ```php config/oriel.php
 return [
@@ -102,7 +103,7 @@ return [
 ];
 ```
 
-Every entry is validated when the list is read. A class that does not exist, or is not an Oriel resource, throws an exception naming it.
+Oriel validates every entry when it reads the list. A class that does not exist, or is not an Oriel resource, throws an exception naming it.
 
 ## Registering the endpoint
 
@@ -125,7 +126,7 @@ Register the route from a routes file, not from a service provider's `boot()`. O
 
 ## Mounting the search field
 
-The search field is the `OrielGlobalSearch` component from `@orielphp/vue3`. The [application shell](/pages/shell#adding-search) draws it in its sidebar when you pass `search-url`. Otherwise, mount it once in your persistent layout rather than on a page, so the field stays put as readers navigate. The `url` prop is required and names the endpoint you registered:
+The search field is the `OrielGlobalSearch` component from `@orielphp/vue3`. The [application shell](/pages/shell#adding-search) draws it in its sidebar when you pass `search-url`. Otherwise, mount it once in your persistent layout and not on a page, so the field stays put as readers navigate. The `url` prop is required and names the endpoint you registered:
 
 ```vue
 <script setup lang="ts">
@@ -160,7 +161,9 @@ The component exposes `focus()`, which focuses the field and opens its results. 
 
 ## Adding a keyboard shortcut
 
-On its own the field binds no shortcut; the application shell binds Cmd or Ctrl plus K for it. Pass `keyBindings` to focus the field and open the results when a reader presses one. The shortcut works from inside other fields too, except a field that already uses the chord for itself, such as the markdown editor, which inserts a link on Cmd or Ctrl plus K. A binding is the modifiers followed by a key, joined with `+`, using `meta`, `ctrl`, `alt` and `shift`, or `mod`, which is Command on a Mac and Control elsewhere. `command`, `control` and `option` are aliases. Pass two bindings to name each keyboard yourself:
+On its own, the field binds no shortcut. The application shell binds Cmd or Ctrl plus K for it. You may bind your own by passing `keyBindings`, which focuses the field and opens the results when a reader presses one. The shortcut works from inside other fields too, except a field that already uses the chord for itself. The markdown editor, for one, inserts a link on Cmd or Ctrl plus K.
+
+A binding is the modifiers followed by a key, joined with `+`. Use `meta`, `ctrl`, `alt` and `shift`, or `mod`, which is Command on a Mac and Control elsewhere. `command`, `control` and `option` are aliases. Pass two bindings to name each keyboard yourself:
 
 ```vue
 <OrielGlobalSearch
@@ -190,7 +193,7 @@ With no result active, left and right move the text caret as usual. A screen rea
 
 ## Customizing result titles and details
 
-A result is titled with the resource's record title when it declares one. Otherwise the title is the first searchable attribute, and when that has no scalar value, the model label with the record's key. Override `getGlobalSearchResultTitle()` to write your own, and `getGlobalSearchResultDetails()` to add labelled lines under the title:
+A result is titled with the resource's record title when it declares one. Otherwise the title is the first searchable attribute, and when that has no scalar value, the model label with the record's key. You may write your own title by overriding `getGlobalSearchResultTitle()`, and add labeled lines under it by overriding `getGlobalSearchResultDetails()`:
 
 ```php
 use App\Models\User;
@@ -216,11 +219,11 @@ final class UserResource extends Resource
 }
 ```
 
-Details are optional. A resource that returns none shows the title alone. Details are an array of label and value strings, and reading a relationship there is a reason to [eager load it](#eager-loading-what-details-read).
+Details are optional. A resource that returns none shows the title alone. Details are an array of label and value strings. Reading a relationship there is a reason to [eager load it](#eager-loading-what-details-read).
 
 ## Changing where a result links
 
-A result links to the resource's view page when the policy allows `view` on the record, else to its edit page when it allows `update`, else the result is dropped. A record the resource cannot route to is dropped from the results rather than shown as a dead row. Override `getGlobalSearchResultUrl()` to send readers elsewhere. Returning `null` drops the result:
+A result links to the resource's view page when the policy allows `view` on the record, else to its edit page when it allows `update`, else Oriel drops the result. Oriel also drops a record the resource cannot route to, so no dead row shows. You may send readers elsewhere by overriding `getGlobalSearchResultUrl()`. Returning `null` drops the result:
 
 ```php
 use Illuminate\Database\Eloquent\Model;
@@ -237,7 +240,7 @@ final class UserResource extends Resource
 
 ## Adding actions to a result
 
-A result may carry actions, drawn beside it in the panel. Return `GlobalSearchResultAction` objects from `getGlobalSearchResultActions()`. Each action either navigates with `url()` or sends a request with `action()`:
+You may draw actions beside a result in the panel by returning `GlobalSearchResultAction` objects from `getGlobalSearchResultActions()`. Each action either navigates with `url()` or sends a request with `action()`:
 
 ```php
 use Illuminate\Database\Eloquent\Model;
@@ -300,7 +303,7 @@ An action takes `icon()`, `iconPosition()` (`before` or `after`), `iconSize()`, 
 
 `size()` and `badgeSize()` take `xs`, `sm`, `md`, `lg` or `xl`, and `iconSize()` takes those plus `2xl`. Each setter accepts the string or the matching enum case from `Oriel\Oriel\Schema\Enums\Size` and `Oriel\Oriel\Schema\Enums\IconSize`.
 
-When a result action's request fails, the reader sees the refusal, the wait for a `429` or the generic failure toast, unless the response carries a notification of your own, which then shows alone. An expired session always speaks.
+When a result action's request fails, the reader sees the refusal, the wait for a `429` or the generic failure toast. If the response carries a notification of your own, only that shows. An expired session always speaks.
 
 A result action cannot confirm, open a modal or hold a form, and it has no keyboard shortcut. Put actions that need those on the record's own page.
 
@@ -317,11 +320,11 @@ final class UserResource extends Resource
 }
 ```
 
-The limit is enforced on the server and cannot be raised from the request. It applies before records without a URL are dropped, so a resource whose records mostly cannot be routed to returns fewer results than its limit.
+The server enforces the limit, and a request cannot raise it. It applies before Oriel drops records without a URL, so a resource whose records mostly cannot be routed to returns fewer results than its limit.
 
 ## Ordering the groups
 
-Groups are ordered by `$globalSearchSort`, lowest first, then by class name. A resource with no sort counts as `0`:
+Oriel orders groups by `$globalSearchSort`, lowest first, then by class name. A resource with no sort counts as `0`:
 
 ```php
 use Oriel\Oriel\Resources\Resource;
@@ -334,7 +337,7 @@ final class UserResource extends Resource
 
 ## Eager loading what details read
 
-`modifyGlobalSearchQuery()` runs after the term constraints and before the limit. Use it to eager load relationships that titles or details read:
+The `modifyGlobalSearchQuery()` method runs after the term constraints and before the limit. Use it to eager load relationships that titles or details read:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -351,9 +354,9 @@ final class UserResource extends Resource
 
 ## Scoping the records
 
-Global search runs `getGlobalSearchEloquentQuery()`. By default that is the resource's list table query, so a record the list scopes out is not offered as a result that would then fail to open. A table fed by `records()` has no query, and the default is the model's own. A table query with `limit()` or `offset()` is refused with a message naming this method.
+Global search runs `getGlobalSearchEloquentQuery()`. By default, that is the resource's list table query, so a record the list scopes out is not offered as a result that would then fail to open. A table fed by `records()` has no query, and the default is the model's own. A table query with `limit()` or `offset()` throws with a message naming this method.
 
-Override the method to narrow the query further. Start from `parent::`:
+You may narrow the query further by overriding the method. Start from `parent::`:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -375,7 +378,7 @@ An override replaces the default scope. The endpoint searches every registered r
 
 ## Authorizing a resource
 
-`canGloballySearch()` is checked on every request before a resource is queried. It returns `true` when the resource declares searchable attributes, is not switched off, is not nested and the model's policy allows `viewAny`. A model with no policy, or a policy without `viewAny`, is allowed unless a `Gate::before()` callback refuses. Override it to add a condition of your own:
+Oriel checks `canGloballySearch()` on every request before it queries a resource. It returns `true` when the resource declares searchable attributes, is not switched off, is not nested and the model's policy allows `viewAny`. A model with no policy, or a policy without `viewAny`, is allowed unless a `Gate::before()` callback refuses. You may add a condition of your own by overriding it:
 
 ```php
 use Illuminate\Support\Facades\Gate;
@@ -390,7 +393,7 @@ final class UserResource extends Resource
 }
 ```
 
-The middleware on the route you registered is the outermost guard, `canGloballySearch()` gates a whole resource, and `getGlobalSearchEloquentQuery()` scopes its rows. The controls are independent, so write each one your application needs.
+The middleware on the route you registered is the outermost guard. `canGloballySearch()` gates a whole resource, and `getGlobalSearchEloquentQuery()` scopes its rows. The controls are independent, so write each one your application needs.
 
 ## Method reference
 

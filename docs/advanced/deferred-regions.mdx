@@ -1,15 +1,16 @@
 ---
 title: "Deferred regions"
-description: "Paint a page before its expensive parts are ready: deferred regions, load and visible triggers, skeleton placeholders, failure and retry, polling, and deferring a table or container inside a form."
+description: "Paint a page before its slow parts are ready: defer a region, choose the load or visible trigger, shape the skeleton placeholder, handle failure and retry, and defer inside a form."
+keywords: ["lazy load", "skeleton", "slow widget", "defer", "placeholder", "load on visible"]
 ---
 
-A deferred region is a [region](/pages/regions) that the page does not build on its first paint. The page appears at once, the browser asks for the region on a second request, and a placeholder holds its space until the content arrives.
+A deferred region is a [region](/pages/regions) that the page does not build on its first paint. The page appears at once, the browser asks for the region on a second request, and a placeholder holds its space until the content arrives. To defer only one table's rows, see [deferred loading](/tables/deferred-loading) on the table.
 
-Deferral is a performance feature. Nothing a deferred region can show is unavailable in an ordinary one, so leave cheap regions alone.
+Deferral is a performance feature. An ordinary region can show everything a deferred region shows, so leave cheap regions alone.
 
 ## Declaring a deferred region
 
-Wrap the region's factory in `DeferredRegion::make()` inside the page's `regions()` method. The placeholder in `content()` is the same `Region::make()` call an ordinary region uses.
+You may defer a region by wrapping its factory in `DeferredRegion::make()` inside the page's `regions()` method. The placeholder in `content()` is the same `Region::make()` call an ordinary region uses:
 
 ```php app/Pages/ProjectRosterPage.php
 use App\Models\Project;
@@ -54,15 +55,15 @@ class ProjectRosterPage extends Page
 
 The name appears twice, in `content()` and in `regions()`, exactly as it does for an ordinary region.
 
-On the first paint the region's factory is never called. None of its queries run and its key is absent from the response. Anything the factory does as a side effect now happens later, on a second request.
+On the first paint, the region's factory never runs. None of its queries run, and its key is absent from the response. Anything the factory does as a side effect happens later, on a second request.
 
-The content that arrives is built by the same factory and rendered like any other region. A table inside it keeps its own query string, and a form inside it validates through your own form request.
+The same factory builds the content that arrives, and the renderer draws it like any other region. A table inside it keeps its own query string, and a form inside it validates through your own form request.
 
 ## Choosing when a region loads
 
-By default a region loads immediately after the page paints. Use this for content the reader is about to look at.
+By default, a region loads immediately after the page paints. Use this for content the reader is about to look at.
 
-`whenVisible()` waits until the region scrolls into view, and never loads it if the reader never gets there. Use it for content below the fold on a long page.
+You may wait until the region scrolls into view using the `whenVisible()` method. The region never loads if the reader never gets there. Use it for content below the fold on a long page:
 
 ```php
 use Oriel\Oriel\Schema\Components\Grid;
@@ -79,7 +80,7 @@ DeferredRegion::make(fn (): array => [
 
 ## Shaping the placeholder
 
-`skeleton()` on the placeholder takes a CSS height, a line count, or both. A region with no `skeleton()` call still draws a placeholder, and the hint only shapes it.
+You may shape the placeholder by calling `skeleton()` on it with a CSS height, a line count, or both. A region with no `skeleton()` call still draws a placeholder, and the hint only shapes it:
 
 ```php
 use Oriel\Oriel\Schema\Components\Region;
@@ -92,29 +93,43 @@ Region::make('roster')->skeleton(height: '26rem', lines: 5);
   <img className="hidden dark:block" src="/images/advanced/deferred-regions/skeleton-dark.png" alt="Region skeleton placeholder drawing five shimmer bars in a tall box" />
 </Frame>
 
-A height reserves that much space, which stops the page jumping when the content lands. Measure the arrived content and use that. A line count draws that many shimmer bars, which reads as a paragraph rather than a box. The bars hint at shape and promise nothing about what arrives.
+A height reserves that much space, which stops the page jumping when the content lands. Measure the arrived content and use that height. A line count draws that many shimmer bars, which reads as a paragraph rather than a box. The bars hint at shape and promise nothing about what arrives.
 
-The placeholder is announced to assistive technology as a busy status, and the bars are hidden from it.
-
-`skeleton()` on a region you did not defer is refused when the page serializes.
+Assistive technology hears the placeholder as a busy status, and the bars are hidden from it. `skeleton()` on a region you did not defer throws when the page serializes.
 
 ## Handling a failed region
 
-A deferred region runs on its own request, so it can fail after the page around it has painted. The failure is contained under either trigger. The exception goes to your application's error handling, the region draws an error message with a retry button, and the rest of the page is untouched. Retry requests that region alone and replaces the error with the content on success.
+A deferred region runs on its own request, so it can fail after the page around it has painted. The failure stays inside the region under either trigger. The exception goes to your application's error handling, the region draws an error message with a retry button, and the rest of the page is untouched. Retry requests that region alone and replaces the error with the content on success.
 
 ## Visiting the page again
 
-A region that has drawn its content keeps it when the same page is visited again with another query string, such as a page filter changing. The old content stays in place and a busy status is announced to assistive technology, and the new content replaces it when the region's request answers. The skeleton is drawn only when there is nothing to keep: on the first load, on a visit from another page, or when the path changes. A reload that fails draws the region's error and retry, never the old content. A lazy widget on a dashboard behaves the same way, so changing a dashboard filter updates the widgets in place.
+A region that has drawn its content keeps it when the same page is visited again with another query string, such as a page filter changing. The old content stays in place and assistive technology hears a busy status. The new content replaces it when the region's request answers.
+
+The skeleton is drawn only when there is nothing to keep: on the first load, on a visit from another page, or when the path changes. A reload that fails draws the region's error and retry, never the old content. A lazy widget on a dashboard behaves the same way, so changing a dashboard filter updates the widgets in place.
 
 ## Reading beside a write
 
-A deferred region often loads while another request on the same session writes, for example a form's submit flashing its validation errors. Laravel saves the whole session when a request ends and ages its flash on that save, so a read that loaded the session earlier would write the old copy back, or age the errors away before the page visit that shows them. Every route `Page::route()`, a resource's `routes()` and a relation manager's `routes()` register keeps a background read out of this: a deferred region or lazy widget loading, a table's follow-up, a poll, a region refresh, a JSON read such as an options search. Such a read neither shows nor ages anything flashed, which waits for the next page visit, and when it changed nothing it writes nothing back. It still extends the session's lifetime on the file, database and cache drivers (cache drivers from Laravel 13), so a page left open on a poll stays signed in. The cookie driver, and cache drivers on Laravel 12, cannot be extended without rewriting the session, and a background read never rewrites it (the rewrite could overwrite a write that landed meanwhile), so there a page that only polls signs out after `session.lifetime`. A page bound with a plain `Route::get()` gets none of this, so register a page with deferred regions through `Page::route()`. A read the reader causes, such as sorting a table or visiting a page, saves and shows flashed messages as any Laravel request does. An application's own background read gets the same treatment on those routes: a JSON `fetch` or XHR GET sent with `X-Requested-With: XMLHttpRequest` already counts, and an Inertia reload of its own (a poll written in the application, for example) counts when it sends the `X-Oriel-Background: 1` header, as in `router.reload({ only: ['regions.stats'], headers: { 'X-Oriel-Background': '1' }, preserveErrors: true })`. A custom route keeps reads neutral by adding `Oriel\Oriel\Http\SkipUnchangedSessionWrite` to its middleware. The renderer sends `X-Oriel-Background` on every Inertia visit, `1` on the reads nobody asked for and `0` on the reader's own, so a table sorted inside a deferred region saves and shows flashed messages like any other visit. Without the header (a client other than the renderer) the server takes an Inertia partial that asks only for deferred regions for a background read, which also takes a table sorted inside one for a background read. One case remains: a background read whose own code writes to the session saves its whole copy, so a flash it found pending can be shown twice when the visit that delivers it lands meanwhile.
+A deferred region often loads while another request on the same session writes, such as a form's submit flashing its validation errors. Laravel saves the whole session when a request ends and ages its flash on that save. A read that loaded the session earlier would write the old copy back, or age the errors away before the page visit that shows them.
 
-When a visit that leaves the page starts (a link to another page, an action posting to its own route, a form's live update), the renderer cancels its own requests still loading for the page: deferred regions, lazy widgets, polls, region refreshes and retries. Their older answers would otherwise land after that visit. A node whose load was cancelled asks again at the next response. An application's own async requests (a `router.reload()` or a poll it starts itself) follow the rule of its Inertia version: before 3.10 such a visit cancels them when it starts, from 3.10 only once its response replaces the page.
+Every route that `Page::route()`, a resource's `routes()` and a relation manager's `routes()` register keeps a background read out of this. Background reads are a deferred region or lazy widget loading, a table's follow-up, a poll, a region refresh, and a JSON read such as an options search. Such a read neither shows nor ages anything flashed, which waits for the next page visit. When the read changed nothing, it writes nothing back. A page bound with a plain `Route::get()` gets none of this, so register a page with deferred regions through `Page::route()`.
+
+A background read still extends the session's lifetime on the file, database and cache drivers, and cache drivers from Laravel 13 on, so a page left open on a poll stays signed in. The cookie driver, and cache drivers on Laravel 12, cannot be extended without rewriting the session. A background read never rewrites it, because the rewrite could overwrite a write that landed meanwhile. There, a page that only polls signs out after `session.lifetime`.
+
+A read the reader causes, such as sorting a table or visiting a page, saves and shows flashed messages as any Laravel request does. The renderer sends `X-Oriel-Background` on every Inertia visit: `1` on the reads nobody asked for, and `0` on the reader's own. A table sorted inside a deferred region therefore saves and shows flashed messages like any other visit. Without the header, which is the case for a client other than the renderer, the server takes an Inertia partial that asks only for deferred regions as a background read. That also takes a table sorted inside such a region as a background read.
+
+Your own background reads get the same treatment on those routes. A JSON `fetch` or XHR GET sent with `X-Requested-With: XMLHttpRequest` counts. An Inertia reload of your own, such as a poll, counts when it sends the `X-Oriel-Background: 1` header:
+
+```ts
+router.reload({ only: ['regions.stats'], headers: { 'X-Oriel-Background': '1' }, preserveErrors: true });
+```
+
+A custom route keeps reads neutral by adding `Oriel\Oriel\Http\SkipUnchangedSessionWrite` to its middleware. One case remains. A background read whose own code writes to the session saves its whole copy, so a flash it found pending can be shown twice when the visit that delivers it lands meanwhile.
+
+When a visit that leaves the page starts, the renderer cancels its own requests still loading for the page. Such a visit is a link to another page, an action posting to its own route, or a form's live update. The cancelled requests are deferred regions, lazy widgets, polls, region refreshes and retries. Their older answers would otherwise land after that visit. A node whose load was cancelled asks again at the next response. An application's own async requests, such as a `router.reload()` or a poll it starts itself, follow the rule of its Inertia version. Before 3.10, such a visit cancels them when it starts. From 3.10, it cancels them only once its response replaces the page.
 
 ## Loading regions in separate or shared requests
 
-Every deferred region loads in a request of its own, so cards resolve in parallel and a slow region never holds up a fast one. `group()` puts several load triggered regions into one shared request instead.
+Every deferred region loads in a request of its own, so cards resolve in parallel and a slow region never holds up a fast one. You may put several regions that load right after the paint into one shared request using the `group()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -123,11 +138,11 @@ use Oriel\Oriel\Schema\Support\DeferredRegion;
 DeferredRegion::make(fn (): array => [Text::make('Revenue')])->group('cards');
 ```
 
-The group name is kebab case, like a region name. A `whenVisible()` region cannot join a group, because it loads from its own position, and the page throws an `InvalidArgumentException` for the combination in either call order.
+The group name is kebab case, like a region name. A `whenVisible()` region cannot join a group, because it loads from its own position. The page throws an `InvalidArgumentException` for the combination in either call order.
 
 ## Polling inside a deferred region
 
-A deferred region composes with [polling](/widgets/dashboards) without any setup. The region loads, and only then do the timers its widgets declare start. A deferred region holding a live table works the same way.
+A deferred region needs no setup to work with [polling](/widgets/dashboards#refreshing-on-a-timer). The region loads, and only then do the timers its widgets declare start. A deferred region holding a live table works the same way:
 
 ```php app/Pages/DashboardPage.php
 use App\Models\Project;
@@ -181,17 +196,17 @@ class DashboardPage extends Page
 
 ## Placing a table inside a region
 
-A table inside any region, deferred or not, must set `queryStringIdentifier()` to the region's name, as in the first example. Its state parameters are namespaced by that identifier, so a [saved view](/advanced/saved-views) applied to it is addressed `?roster[view]=<key>` rather than `?view=<key>`. Share the namespaced form when you link to views.
+A table inside any region, deferred or not, must set `queryStringIdentifier()` to the region's name, as in the first example. That identifier namespaces the table's state parameters, so a [saved view](/advanced/saved-views) applied to it is addressed `?roster[view]=<key>` instead of `?view=<key>`. Share the namespaced form when you link to views.
 
 ## Deferring without a region
 
-A table or a layout container can defer its own loading without a named region. `deferLoading()` on a [table](/tables/deferred-loading) withholds its rows, and on a [section](/schemas/section), [fieldset](/schemas/fieldset), [grid](/schemas/grid), [flex row](/schemas/flex), [tabs](/schemas/tabs) tab or [wizard](/schemas/wizard) step it withholds the container's children.
+A table or a layout container can defer its own loading without a named region. Call `deferLoading()` on a [table](/tables/deferred-loading) to withhold its rows. Call it on a [section](/schemas/section), [fieldset](/schemas/fieldset), [grid](/schemas/grid), [flex row](/schemas/flex), [tabs](/schemas/tabs) tab or [wizard](/schemas/wizard) step to withhold the container's children.
 
-A table loads right after the page paints. A container loads when it scrolls into view. Either follow-up fills only the node that asked for it, and a full response (a first load, an in-app arrival, the redirect after a same-page action) withholds every deferred node again.
+A table loads right after the page paints. A container loads when it scrolls into view. Either follow-up fills only the node that asked for it. A full response withholds every deferred node again. A full response is a first load, an in app arrival or the redirect after a same page action.
 
-Every deferred node needs a key the renderer can address it by. A table uses its id, the string passed to `Table::make()`. A container needs `key()`. A tab and a wizard step derive a key from their label, so they need `key()` only if you plan to reword the label. A deferred container with no key, or two deferred nodes sharing one in the same scope (the page's content, or one region), throw a `LogicException` when the page serializes.
+Every deferred node needs a key the renderer can address it by. A table uses its id, the string passed to `Table::make()`. A container needs `key()`. A tab and a wizard step derive a key from their label, so they need `key()` only if you plan to reword the label. A deferred container with no key throws a `LogicException` when the page serializes. So do two deferred nodes that share a key in the same scope, which is the page's content or one region.
 
-These placements are not supported and are refused:
+These placements throw:
 
 - A table fed by `records()`.
 - A deferred table inside a deferred region, or inside a deferred container's children.
@@ -203,7 +218,7 @@ A table inside a form is not form state, so it may still defer. A container's na
 
 ## Deferring inside a form
 
-A section, fieldset, grid, flex row, tab or wizard step may defer inside a page form. The form paints with every field outside the container, and the container's fields arrive when its placeholder scrolls into view.
+A section, fieldset, grid, flex row, tab or wizard step may defer inside a page form. The form paints with every field outside the container, and the container's fields arrive when its placeholder scrolls into view:
 
 ```php app/Pages/ProjectEditPage.php
 use App\Models\Project;
@@ -257,27 +272,27 @@ class ProjectEditPage extends Page
   <img className="hidden dark:block" src="/images/advanced/deferred-regions/form-dark.png" alt="Project form with the Budget section loaded below the Status field" />
 </Frame>
 
-Pressing submit before every deferred container has arrived holds the submit. The form asks at once for each container still withheld, including one below the fold or in a tab nobody opened, disables its submit button, and sends the submit when they have all arrived. A [non-navigating save](/forms/saving-without-navigating) waits the same way. If a fetch fails, nothing is sent and the next press asks again.
+Pressing submit before every deferred container has arrived holds the submit. The form asks at once for each container still withheld, including one below the fold or in a tab nobody opened. It disables its submit button and sends the submit when they have all arrived. A [non-navigating save](/forms/saving-without-navigating) waits the same way. If a fetch fails, nothing is sent and the next press asks again.
 
 The server stays strict. [Validation](/forms/validation) reads the whole schema, so a request that arrives without a deferred container's fields fails every rule those fields carry.
 
-When the form is [reactive](/advanced/reactivity), a deferred container is fetched through the form's own re-evaluation, so a condition inside it sees what the reader has entered. A condition elsewhere that reads a field the reader has not been sent yet sees the field's default until it arrives.
+When the form is [reactive](/advanced/reactivity), the form's own re-evaluation fetches a deferred container, so a condition inside it sees what the reader has entered. A condition elsewhere that reads a field not yet sent sees the field's default until it arrives.
 
 A refused submit withholds the deferred containers again, but they keep the reader's entries and the server's messages. A container holding a refused field loads at once, so its message appears beside the field, or its tab is marked, even when that tab is closed.
 
 ## Deferring only inside a Page
 
-Deferral only withholds anything when a [page](/pages/overview) serializes against a real request. An envelope built by hand, or `envelope()` called directly, serializes every deferred node in full.
+Deferral withholds content only when a [page](/pages/overview) serializes against a real request. An envelope built by hand, or `envelope()` called directly, serializes every deferred node in full.
 
 ## Method reference
 
 - `DeferredRegion::make(Closure $factory)` Wraps a region's content factory in the page's `regions()` method so it is not built on the first paint.
 - `whenVisible(bool $condition = true)` Loads the region when it scrolls into view instead of after the page paints.
-- `group(string $group)` Loads this region in a shared request with the others in the same kebab case group. Not available with `whenVisible()`.
+- `group(string $group)` Loads this region in a shared request with the others in the same kebab case group. Throws with `whenVisible()`.
 
 On `Region`:
 
-- `skeleton(?string $height = null, ?int $lines = null)` The CSS height and shimmer line count of the placeholder. Refused on a region that is not deferred.
+- `skeleton(?string $height = null, ?int $lines = null)` The CSS height and shimmer line count of the placeholder. Throws on a region that is not deferred.
 
 On a table or container (`Section`, `Fieldset`, `Grid`, `Flex`, a `Tabs` tab, a wizard step):
 

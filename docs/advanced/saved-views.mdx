@@ -1,16 +1,17 @@
 ---
 title: "Saved views"
-description: "Let readers pick, save and delete named table states: the views picker, the stored parameters, shared and default views, shortcuts, carried column layouts, the save and delete endpoints, and who may use them."
+description: "Let readers save a table's sort, filters and search as a named view: list views in a picker, set default and shared views, add shortcuts, store and delete views, and authorize them."
+keywords: ["saved filters", "named filters", "presets", "save table state", "views picker"]
 ---
 
-A saved view is a named table state a reader selects from a "Views" control in the table toolbar. It stores the sort, search, filters, grouping and page size they were looking at, so "Unverified members" becomes something they pick rather than rebuild.
+A saved view is a named table state that a reader selects from a "Views" control in the table toolbar. It stores the sort, search, filters, grouping, tab and page size the reader was looking at. Reach for it so that "Unverified members" is something readers pick and do not rebuild.
 
 <Frame>
   <img className="block dark:hidden" src="/images/advanced/saved-views/picker.png" alt="Open views menu listing four saved views with Default and Shared badges, a delete control on each row and a Save current view item" />
   <img className="hidden dark:block" src="/images/advanced/saved-views/picker-dark.png" alt="Open views menu listing four saved views with Default and Shared badges, a delete control on each row and a Save current view item" />
 </Frame>
 
-Oriel draws the picker, captures the state and validates every write. Your application owns the storage: a table, a model and two routes.
+Oriel draws the picker, captures the state and validates every write. Your application owns the storage, which is a table, a model and two routes.
 
 ```php
 use App\Models\User;
@@ -37,17 +38,17 @@ Table::make('members')
 
 Choosing a view navigates to the table with that view applied, and the toolbar button then shows the view's name. The page number is never part of a view, so applying one returns the reader to the first page. "Clear view" drops the view and every other table parameter, leaving the table as you declared it.
 
-The picker appears on a table that declares views or a save endpoint, and is hidden while the table is in reorder mode. A `records()` table gets the picker, but it is request blind, so it cannot show which view is applied.
+The picker appears on a table that declares views or a save endpoint, and is hidden while the table is in reorder mode. A `records()` table gets the picker, but it cannot read the request, so it cannot show which view is applied.
 
 ## Listing a reader's views
 
-Pass the views you loaded to `savedViews()`. Each is a `SavedView` carrying a key, a label and the parameters your application stored for it. The first example above shows the shape.
+You may offer views by passing the ones you loaded to the `savedViews()` method. Each is a `SavedView` carrying a key, a label and the parameters your application stored for it. The first example above shows the shape.
 
-The key identifies the view in the URL that applies it. It must be a non-empty string without brackets, ampersands or equals signs, and unique within the table. The primary key of your stored record, cast to a string, is the natural choice. The label must not be empty.
+The key identifies the view in the URL that applies it. It must be a non-empty string without brackets, ampersands or equals signs, and unique within the table. The primary key of your stored record, cast to a string, is a natural choice. The label must not be empty.
 
 ## Storing the parameters
 
-You do not build the `parameters()` array by hand. When a reader saves a view, `validateSavedView()` hands you a canonical array. Store it as is and pass it back on the next render.
+You do not build the `parameters()` array by hand. When a reader saves a view, `validateSavedView()` hands you a canonical array. Store it as it is and pass it back on the next render:
 
 ```php
 use App\Models\SavedView as StoredView;
@@ -63,11 +64,11 @@ public function savedViews(): array
 }
 ```
 
-A view stores only six state families: `sort`, `group`, `search`, `column_search`, `filter` and `per_page`. Any other key throws an `InvalidArgumentException` when you build the view, so a storage mistake shows up immediately. The page number, the reorder mode and the applied view are never stored.
+A view stores only seven state families: `sort`, `group`, `search`, `column_search`, `filter`, `per_page` and `tab`. Any other key throws an `InvalidArgumentException` when you build the view, so a storage mistake shows up immediately. The page number, the reorder mode and the applied view are never stored.
 
 ## Marking a view as shared
 
-`shared()` tells readers that other people can see the view, and the picker draws a "Shared" badge on it.
+You may tell readers that other people can see a view using the `shared()` method. The picker draws a "Shared" badge on it:
 
 ```php
 use Oriel\Oriel\Schema\Configurations\SavedView;
@@ -77,11 +78,11 @@ SavedView::make('3', 'Team-wide review')
     ->shared();
 ```
 
-The flag is descriptive. Who may delete a shared view is decided by [your authorization closure](#saying-who-may-save-and-delete).
+The flag is descriptive. [Your authorization closure](#saying-who-may-save-and-delete) decides who may delete a shared view.
 
 ## Applying a view on arrival
 
-`default()` marks the view that applies when a reader opens the page with no table state of their own. The picker draws a "Default" badge on it.
+You may mark the view that applies when a reader opens the page with no table state of their own using the `default()` method. The picker draws a "Default" badge on it:
 
 ```php
 use Oriel\Oriel\Schema\Configurations\SavedView;
@@ -91,13 +92,13 @@ SavedView::make('2', 'Unverified members')
     ->default();
 ```
 
-Only one view may be the default. A second throws an `InvalidArgumentException`, because the choice cannot be left to ordering. A reader who arrives with any state of their own, even a page number or a sort, gets what they asked for and the default is skipped.
+Only one view may be the default. A second default throws an `InvalidArgumentException`. A reader who arrives with any state of their own, even a page number or a sort, gets what they asked for, and the default is skipped.
 
 "Clear view" returns to a URL with no state, so on a table with a default view it applies the default again.
 
 ## Showing views as shortcuts
 
-`shortcut()` draws a view as a link in a bar of shortcuts above the table's records, besides listing it in the picker, so the views a reader switches between most are one click away. The link of the applied view is marked current.
+You may draw a view as a link in a bar of shortcuts above the table's records, besides listing it in the picker, using the `shortcut()` method. The views a reader switches between most are then one click away. The link of the applied view is marked current:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -130,11 +131,11 @@ Table::make('crew')
   <img className="hidden dark:block" src="/images/advanced/saved-views/shortcuts-dark.png" alt="Bar of two saved view shortcuts, Admins marked current and Members, above a table" />
 </Frame>
 
-Each shortcut is a real link to the address that applies the view, so a reader can open it in a new tab. The bar sits above any nodes you put in the table's [above-content region](/tables/regions), and is hidden in reorder mode as the picker is.
+Each shortcut is a link to the address that applies the view, so a reader can open it in a new tab. The bar sits above any nodes you put in the table's [above-content region](/tables/regions), and is hidden in reorder mode as the picker is.
 
 ## Carrying a column layout
 
-`columns()` attaches the visible columns and their order to a view. It takes the column keys in order and the keys to hide.
+You may attach the visible columns and their order to a view using the `columns()` method. It takes the column keys in order and the keys to hide:
 
 ```php
 use Oriel\Oriel\Schema\Configurations\SavedView;
@@ -148,11 +149,11 @@ A reader's own column layout lives in their browser. A view is the opt-in way to
 
 A view records the reader's choices, never the screen's. A column hidden only because a breakpoint took it off is not in a view's hidden list, so the view does not arrive hidden on a wider screen.
 
-Passing two empty lists, `columns([], [])`, means "use the columns as declared" and resets a reader's customisation. Leaving `columns()` out means the view says nothing about columns and the reader keeps theirs.
+Two empty lists, `columns([], [])`, mean "use the columns as declared" and reset a reader's customization. Leaving `columns()` out means the view says nothing about columns and the reader keeps theirs.
 
 ## Letting readers save the current view
 
-`saveViewUsing()` declares where the picker's "Save current view" item posts. The table must have columns the reader can toggle or reorder for the dialog to offer "Include my column layout".
+You may declare where the picker's "Save current view" item posts using the `saveViewUsing()` method. The table needs columns that the reader can toggle or reorder for the dialog to offer "Include my column layout":
 
 ```php
 use App\Models\User;
@@ -175,7 +176,7 @@ Table::make('members')
   <img className="hidden dark:block" src="/images/advanced/saved-views/save-dialog-dark.png" alt="Save this view dialog with a Name field, an Include my column layout checkbox and Cancel and Save view buttons" />
 </Frame>
 
-The picker posts the name the reader typed, and the table's live query string travels on the URL. The method defaults to `post`, and a second argument changes it to `put` or `patch`. Your controller asks the table what to store.
+The picker posts the name the reader typed, and the table's live query string travels on the URL. By default, the method is `post`, and a second argument changes it to `put` or `patch`. Your controller asks the table what to store:
 
 ```php
 use App\Models\SavedView;
@@ -199,7 +200,7 @@ public function store(Request $request): RedirectResponse
 }
 ```
 
-`validateSavedView()` captures the state through the table's own resolvers, so what you store is already whitelisted. A sort on a column that is not `sortable()`, a filter you never declared and a page size you never offered cannot reach your database. It throws an `AuthorizationException` when your closure refuses. The `columns` key is present only when the reader ticked "Include my column layout", and it holds `order` and `hidden` lists bounded to columns the table declares and, for `hidden`, the reader can toggle.
+`validateSavedView()` captures the state through the table's own resolvers, so what you store is already limited to what the table allows. A sort on a column that is not `sortable()`, a filter you never declared and a page size you never offered cannot reach your database. It throws an `AuthorizationException` when your closure refuses. The `columns` key is present only when the reader ticked "Include my column layout". It holds `order` and `hidden` lists limited to columns the table declares and, for `hidden`, the reader can toggle.
 
 The captured state is the resolved one. A view saved while `defaultSort()` was `name` records that sort, so it keeps showing it if you later change the default.
 
@@ -207,7 +208,7 @@ Oriel does not check the name. Validate it in your controller like any other inp
 
 ## Saying who may save and delete
 
-A table that declares a save or delete endpoint must also say who may use it, through `authorizeSavedViewsUsing()` or `savedViewsWithoutAuthorization()`. Declaring neither throws an `InvalidArgumentException` when the table serializes, and declaring both throws as you build it.
+A table that declares a save or delete endpoint must also say who may use it, through `authorizeSavedViewsUsing()` or `savedViewsWithoutAuthorization()`. Declaring neither throws an `InvalidArgumentException` when the table serializes, and declaring both throws as you build the table:
 
 ```php
 use App\Models\User;
@@ -227,21 +228,21 @@ Table::make('members')
     })
 ```
 
-The closure receives `$viewer`, `$configuration` and `$request` by name. `$configuration` is the view being deleted, and `null` when a view is being created, which lets one closure answer both questions. Anything other than a literal `true` refuses, so a closure that returns `null` for a signed-out reader fails closed.
+The closure receives `$viewer`, `$configuration` and `$request` by name. `$configuration` is the view being deleted, and `null` when a view is being created, so one closure answers both questions. Anything other than a literal `true` refuses, so a closure that returns `null` for a signed out reader fails closed.
 
 Use `savedViewsWithoutAuthorization()` when nobody needs checking, such as a table behind an already guarded route.
 
-The picker asks the same closure for each view when the page is built, with the viewer and the request, and draws no delete control for a view it refuses. The closure still runs again when a delete request arrives, so the omitted control is a courtesy and the refusal stays the boundary. The closure runs once per view on every page render, so keep it cheap.
+The picker asks the same closure for each view when the page is built, with the viewer and the request, and draws no delete control for a view it refuses. The closure runs again when a delete request arrives, so the omitted control is a courtesy and the refusal stays the boundary. The closure runs once per view on every page render, so keep it cheap.
 
 Hide the views a reader should not see at all by scoping what you pass to `savedViews()`.
 
-When a save or a delete is refused (403) or answered 404 or 409, the reader sees a toast and no error dialog: "You are not allowed to make that change." for a 403, "Could not save your changes." for the others, or your own notification alone when the response carries one (`oriel.errors.forbidden` and `oriel.errors.failed` name the strings). The menu and the name dialog stay as they were, so the reader can try again. A 500, a 419 and a 429 keep Inertia's error dialog.
+When a save or a delete answers 403, 404 or 409, the reader sees a toast and no error dialog. A 403 reads "You are not allowed to make that change." The others read "Could not save your changes." If the response carries a notification of your own, only that toast shows. The strings are `oriel.errors.forbidden` and `oriel.errors.failed`. The menu and the name dialog stay as they were, so the reader can try again. A 500, a 419 and a 429 keep Inertia's error dialog.
 
 ## Deleting a view
 
-`deleteViewUsing()` declares the delete endpoint. The URL must contain a `{key}` placeholder, which the picker replaces with the view's key. The method defaults to `delete`, and `post` is the only alternative.
+You may declare the delete endpoint using the `deleteViewUsing()` method. The URL must contain a `{key}` placeholder, which the picker replaces with the view's key. By default, the method is `delete`, and `post` is the only alternative.
 
-If you build the URL with `route()`, generate it with a sentinel key and swap the sentinel for `{key}`, because a router cannot emit a literal brace.
+If you build the URL with `route()`, generate it with a sentinel key and swap the sentinel for `{key}`, because a router cannot emit a literal brace:
 
 ```php
 use App\Models\User;
@@ -253,7 +254,7 @@ Table::make('members')
     ->savedViewsWithoutAuthorization()
 ```
 
-Your controller resolves the key through `validateSavedViewDeletion()`. It looks the key up in the views this table served, so the endpoint cannot be pointed at a view the reader was never given. It then asks your closure, and returns the matching `SavedView` or throws an `AuthorizationException`.
+Your controller resolves the key through `validateSavedViewDeletion()`. It looks the key up in the views this table served, so the endpoint cannot be pointed at a view the reader was never given. It then asks your closure, and returns the matching `SavedView` or throws an `AuthorizationException`:
 
 ```php
 use App\Models\SavedView;
@@ -272,7 +273,7 @@ public function destroy(Request $request, string $key): RedirectResponse
 
 ## Loading only the views a reader should see
 
-Oriel serves whatever list you pass to `savedViews()`, so scoping is yours. A reader's own views plus everything shared is the usual rule.
+Oriel serves whatever list you pass to `savedViews()`, so scoping is yours. The usual rule is a reader's own views plus everything shared:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -290,7 +291,7 @@ public function scopeVisibleTo(Builder $query, string $tableKey, ?User $viewer):
 
 ## Handling views that no longer apply
 
-A view stored last quarter can name a sort column you have since removed, or a filter you dropped. Applying it does not fail. Every part that still resolves is applied, and the parts that do not are skipped and reported above the table: "Parts of "Legacy scoring view" no longer apply and were skipped: sorting."
+A view stored last quarter can name a sort column you have since removed, or a filter you dropped. Applying it does not fail. Every part that still resolves is applied. The parts that do not are skipped and reported above the table, as in "Parts of "Legacy scoring view" no longer apply and were skipped: sorting."
 
 <Frame>
   <img className="block dark:hidden" src="/images/advanced/saved-views/skipped.png" alt="Notice above a table reading Parts of Legacy scoring view no longer apply and were skipped: sorting" />
@@ -316,7 +317,7 @@ A filter that loads its options from a URL has no complete list for the server t
 ### SavedView
 
 - `SavedView::make(string $key, string $label)` Creates a view.
-- `parameters(array $parameters)` The stored table state, limited to `sort`, `group`, `search`, `column_search`, `filter` and `per_page`.
+- `parameters(array $parameters)` The stored table state, limited to `sort`, `group`, `search`, `column_search`, `filter`, `per_page` and `tab`.
 - `shared(bool $condition = true)` Draws a "Shared" badge.
 - `default(bool $condition = true)` Applies the view on arrival when the reader has no state.
 - `columns(array $order, array $hidden = [])` Attaches a column order and hidden list.

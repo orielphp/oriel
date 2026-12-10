@@ -1,9 +1,10 @@
 ---
 title: "Exporting records"
-description: "Write a table's rows to CSV and XLSX files in the background: the exporter class, export columns, the export and bulk export actions, formats, the column picker, queued processing and the signed download."
+description: "Export a table's rows to CSV and XLSX (Excel) files in the background: write an exporter, shape columns, pick formats, let readers choose columns and download the files."
+keywords: ["CSV", "XLSX", "excel", "download", "queue export", "report", "bulk export"]
 ---
 
-`ExportAction` writes a table's rows to a CSV and an XLSX file in the background and tells the reader when the files are ready. `ExportBulkAction` does the same for the selected rows. You describe the file once, in an exporter class.
+`ExportAction` writes a table's rows to a CSV and an XLSX file in the background and tells the reader when the files are ready. `ExportBulkAction` does the same for the selected rows. You describe the file once, in an exporter class. To read records in, see [importing](/advanced/imports).
 
 ```php
 use App\Exports\ProjectExporter;
@@ -28,11 +29,11 @@ public static function table(Table $table): Table
   <img className="hidden dark:block" src="/images/advanced/exports/modal-dark.png" alt="Export Projects dialog listing each exporter column with a checkbox and an editable label, in two columns, above the Export button" />
 </Frame>
 
-The header action is labelled "Export projects" after the exporter's model, and it opens a dialog titled "Export Projects". The bulk action carries the same label and appears in the toolbar once rows are selected.
+The header action is labeled "Export projects" after the exporter's model, and it opens a dialog titled "Export Projects". The bulk action carries the same label and appears in the toolbar once rows are selected.
 
 ## Defining an exporter
 
-An exporter names the model and the columns a file can carry. Each column is named by the attribute it reads, and a dotted name reads through a relation, which Oriel eager loads.
+You may describe a file by extending `Exporter`. An exporter names the model and the columns a file can carry. Each column is named by the attribute it reads, and a dotted name reads through a relation, which Oriel eager loads:
 
 ```php
 use App\Models\Project;
@@ -66,7 +67,7 @@ final class ProjectExporter extends Exporter
 
 ## Shaping a column's value
 
-A column reads its attribute and writes it as is. Shape the value with these methods.
+A column reads its attribute and writes it as it is. Shape the value with these methods:
 
 - `state()` replaces the attribute with a value or a closure that receives the record.
 - `default()` writes a fallback when the state is `null`.
@@ -88,11 +89,11 @@ public static function getColumns(): array
 }
 ```
 
-`hidden()` takes a column out of the dialog and out of the file, and `enabledByDefault(false)` leaves it in the dialog but unticked.
+The `hidden()` method takes a column out of the dialog and out of the file. `enabledByDefault(false)` leaves it in the dialog but unticked.
 
 ### Counting and aggregating relations
 
-`counts()`, `exists()`, `avg()`, `max()`, `min()` and `sum()` compute a value from a relation in the export query, so the column needs no loading of its own. `avg()`, `max()`, `min()` and `sum()` take the relation and the column to aggregate. Name the column after the value Laravel writes, such as `tasks_count`, `tasks_exists` or `tasks_sum_hours`.
+You may compute a value from a relation in the export query using `counts()`, `exists()`, `avg()`, `max()`, `min()` and `sum()`. The column needs no loading of its own. `avg()`, `max()`, `min()` and `sum()` take the relation and the column to aggregate. Name the column after the value Laravel writes, such as `tasks_count`, `tasks_exists` or `tasks_sum_hours`:
 
 ```php
 use Oriel\Oriel\Exports\ExportColumn;
@@ -109,7 +110,7 @@ public static function getColumns(): array
 
 ## Preventing formula injection
 
-A value that starts with `=`, `+`, `-` or `@` can be read as a formula by spreadsheet software. A column holding text a user typed should call `preventFormulaInjection()`, which prefixes the value with a quote.
+Spreadsheet software can read a value that starts with `=`, `+`, `-` or `@` as a formula. A column holding text a user typed should call `preventFormulaInjection()`, which prefixes the value with a quote:
 
 ```php
 use Oriel\Oriel\Exports\ExportColumn;
@@ -122,11 +123,11 @@ public static function getColumns(): array
 }
 ```
 
-The header row is handled separately. Its labels are typed by the reader in the dialog, so a label that starts with one of those characters always gets the quote, whatever your columns opt into.
+The header row is handled separately. The reader types its labels in the dialog, so a label that starts with one of those characters always gets the quote, whatever your columns opt into.
 
 ## Adding options to the dialog
 
-`getOptionsFormComponents()` on the exporter draws extra fields under the column list. Their values reach every column closure as `$options`.
+You may add fields under the column list using the exporter's `getOptionsFormComponents()` method. Their values reach every column closure as `$options`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
@@ -145,7 +146,7 @@ The action's `options()` method passes values to the same `$options` without dra
 
 `ExportAction` exports the rows the reader sees, searched, filtered and sorted, because its submit carries the page's query string. `ExportBulkAction` exports the selection in the reader's sort. A grouped table exports in the sort alone, without the grouping.
 
-`modifyQuery()` on the exporter and `modifyQueryUsing()` on the action narrow the query further. Whatever either adds to the where clause is grouped apart from the rest, so an `orWhere` cannot widen the table's own scope. Each returns the builder it was given.
+You may narrow the query further with `modifyQuery()` on the exporter and `modifyQueryUsing()` on the action. Oriel groups whatever either adds to the where clause apart from the rest, so an `orWhere` cannot widen the table's own scope. Each returns the builder it was given:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -156,7 +157,7 @@ public static function modifyQuery(Builder $query): Builder
 }
 ```
 
-`maxRows()` refuses an export larger than the number you give it. `chunkSize()` sets how many rows each background job writes, 100 by default.
+`maxRows()` refuses an export larger than the number you give it. `chunkSize()` sets how many rows each background job writes. The default is 100.
 
 <Warning>
 An export needs a table built from an Eloquent query. A table fed by `records()` throws when it is serialized.
@@ -164,7 +165,7 @@ An export needs a table built from an Eloquent query. A table fed by `records()`
 
 ## Choosing the formats and the file
 
-An exporter writes a CSV and an XLSX file. `getFormats()` on the exporter, or `formats()` on the action, picks from `ExportFormat::Csv` and `ExportFormat::Xlsx`.
+An exporter writes a CSV and an XLSX file. You may pick from `ExportFormat::Csv` and `ExportFormat::Xlsx` using `getFormats()` on the exporter, or `formats()` on the action:
 
 ```php
 use App\Exports\ProjectExporter;
@@ -181,17 +182,17 @@ public static function exportAction(): ExportAction
 }
 ```
 
-`fileName()` and `fileDisk()` on the action override `getFileName()` and `getFileDisk()` on the exporter. By default the files go to `oriel.exports.disk`, or your default filesystem disk. The public disk is replaced with the local one, since readers download files through a signed route.
+`fileName()` and `fileDisk()` on the action override `getFileName()` and `getFileDisk()` on the exporter. By default, the files go to `oriel.exports.disk`, or your default filesystem disk. Oriel replaces the public disk with the local one, because readers download files through a signed route.
 
 `csvDelimiter()` on the action sets the delimiter of that action's files, as one character or a closure returning one. It takes precedence over `getCsvDelimiter()` on the exporter, which sets it for every action that uses the exporter.
 
-The exporter also exposes `getXlsxCellStyle()`, `getXlsxHeaderCellStyle()` and `getXlsxWriterOptions()` to style the XLSX file with OpenSpout, and `getJobQueue()`, `getJobConnection()` and the other `getJob*()` methods to tune the queued jobs.
+The exporter also exposes `getXlsxCellStyle()`, `getXlsxHeaderCellStyle()` and `getXlsxWriterOptions()` to style the XLSX file with OpenSpout. Its `getJobQueue()`, `getJobConnection()` and the other `getJob*()` methods tune the queued jobs.
 
 ## Choosing columns in the dialog
 
 The dialog lists the exporter's columns with a checkbox and a label each. The reader ticks the ones they want and renames them. The label is required while its column is ticked, and an export with no column ticked is refused.
 
-`columnMapping(false)` skips the list and exports the columns enabled by default. `columnMappingColumns()` lays the list out in one to four columns, and the dialog widens to fit. `enableVisibleTableColumnsByDefault()` starts only the columns the table declares visible ticked.
+`columnMapping(false)` skips the list and exports the columns enabled by default. `columnMappingColumns()` lays the list out in one to four columns, and the dialog widens to fit. `enableVisibleTableColumnsByDefault()` starts only the columns the table declares visible as ticked:
 
 ```php
 use App\Exports\ProjectExporter;
@@ -212,11 +213,11 @@ The dialog has no select all and deselect all links.
 
 ## Exporting from a relation manager or your own page
 
-On a resource's list table the action posts to a route the resource registers, so there is nothing more to wire. The same holds for an `ExportAction` in the list page's `getHeaderActions()`, as [listing](/resources/listing#setting-the-header-actions) shows: it exports the list table as the reader sees it.
+On a resource's list table, the action posts to a route the resource registers, so there is nothing more to wire. The same holds for an `ExportAction` in the list page's `getHeaderActions()`, as [listing](/resources/listing#setting-the-header-actions) shows. It exports the list table as the reader sees it.
 
 In a relation manager, give the action the manager's route with `action()`, as its other actions have: `static::getUrl($resource, 'export', $parent)`, or `static::getUrl($resource, 'export', $parent, ExportBulkAction::KEY)` for the bulk action.
 
-For a table on your own page, `OrielExports::tableRoutes()` registers the route, ending the URL in the action's key. Give it the URL without the key and a closure that builds the table, which runs on every request.
+For a table on your own page, `OrielExports::tableRoutes()` registers the route, ending the URL in the action's key. Give it the URL without the key and a closure that builds the table. The closure runs on every request:
 
 ```php
 use App\Pages\ProjectsPage;
@@ -248,7 +249,7 @@ php artisan vendor:publish --tag=oriel-migrations
 php artisan migrate
 ```
 
-An application whose readers are more than one model calls `Export::polymorphicUserRelationship()` in a service provider's `boot()`, which makes the export's `user` a morph relation. Replace the published migration's `user_id` column with `$table->morphs('user')` first. Without it, an export made under a guard whose user is not the configured users model is refused.
+If your readers are more than one model, call `Export::polymorphicUserRelationship()` in a service provider's `boot()`. It makes the export's `user` a morph relation. Replace the published migration's `user_id` column with `$table->morphs('user')` first. Without it, Oriel refuses an export made under a guard whose user is not the configured users model.
 
 An export belongs to the reader who asked for it. Register the download route in the same middleware group as your authenticated routes:
 
@@ -260,9 +261,9 @@ OrielExports::routes();
 
 ## Delivering the files
 
-A queued export tells its reader with a [database notification](/notifications/database) with a download button per file, as in Filament v5: each opens its signed link in a new tab and marks the notification read in the shell's panel. The same links are also stored as `downloads`, which a table of notifications shows as links. A synchronous export flashes the same notification as a toast with a download button per file.
+A queued export tells its reader with a [database notification](/notifications/database) with a download button per file. Each button opens its signed link in a new tab and marks the notification read in the shell's panel. Oriel also stores the same links as `downloads`, which a table of notifications shows as links. A synchronous export flashes the same notification as a toast with a download button per file.
 
-Only the reader who made the export can download it, the same model and not only the same id, unless an `ExportPolicy` with a `view()` method says otherwise. The signed link carries no expiry because it does not authorize the download: the request must still come from a signed in reader who passes that check every time.
+Only the reader who made the export can download it. The check compares the model as well as the id, unless an `ExportPolicy` with a `view()` method says otherwise. The signed link carries no expiry because it does not authorize the download. The request must still come from a signed in reader who passes that check every time.
 
 Nothing deletes an export by default. Set `oriel.exports.retention_days` in the published config to an age in days, and schedule the prune for the model so the rows and their files go together:
 
@@ -275,7 +276,7 @@ Schedule::command('model:prune', ['--model' => [Export::class]])->daily();
 
 ## Testing an exporter
 
-`Exporter::test()` formats one record as the file writes it, through your columns.
+`Exporter::test()` formats one record as the file writes it, through your columns:
 
 ```php
 use App\Exports\ProjectExporter;
@@ -289,7 +290,7 @@ it('writes a project as the file does', function () {
 });
 ```
 
-Without a map it writes the visible columns that are enabled by default, which is what a reader gets without touching the picker. A map of column name to label writes only those columns, in that order. The record is written as you pass it, so load any count or other aggregate a column reads, as the export's own query does for the file.
+Without a map, it writes the visible columns that are enabled by default, which is what a reader gets without touching the picker. A map of column name to label writes only those columns, in that order. The test writes the record as you pass it, so load any count or other aggregate a column reads, as the export's own query does for the file.
 
 To assert that an export was queued, fake the bus. The action dispatches a chain, a `PrepareCsvExport` batch followed by the completion, which `Bus::fake()` and `Bus::assertChained()` see.
 
@@ -310,6 +311,9 @@ Exporter, implemented by your class:
 - `getXlsxCellStyle(): ?Style` The OpenSpout style of every XLSX cell.
 - `getXlsxHeaderCellStyle(): ?Style` The style of the XLSX header row.
 - `getXlsxWriterOptions(): ?Options` The OpenSpout writer options.
+- `makeXlsxRow(array $values, ?Style $style = null): Row` and `makeXlsxHeaderRow(array $values, ?Style $style = null): Row` Build a data row or the header row.
+- `configureXlsxWriterAfterOpen(Writer $writer): Writer` and `configureXlsxWriterBeforeClose(Writer $writer): Writer` Adjust the writer around the write.
+- `getVisibleColumns(): array` The columns that are not hidden.
 - `getJobMiddleware()`, `getJobRetryUntil()`, `getJobBackoff()`, `getJobTags()`, `getJobQueue()`, `getJobConnection()`, `getJobBatchName()` Tune the queued jobs.
 - `test(?array $columnMap = null, array $options = [], ?Export $export = null)` Format one record in a test.
 
@@ -329,7 +333,7 @@ Exporter, implemented by your class:
 - `prefix(string|Closure|null $prefix)` Text before the value.
 - `suffix(string|Closure|null $suffix)` Text after the value.
 - `listAsJson(bool $condition = true)` Write a list as JSON.
-- `preventFormulaInjection(bool|Closure $condition = true)` Prefix a formula-like value with a quote.
+- `preventFormulaInjection(bool|Closure $condition = true)` Prefix a formula like value with a quote.
 - `counts(Closure|array|string|null $relationships)` Count related records.
 - `exists(Closure|array|string|null $relationships)` Whether related records exist.
 - `avg(Closure|array|string|null $relationship, Expression|Closure|string|null $column)` Average a related column.
@@ -344,7 +348,7 @@ Exporter, implemented by your class:
 - `columnMappingColumns(Closure|int $columns)` Lay the column list out in columns.
 - `enableVisibleTableColumnsByDefault(Closure|bool $condition = true)` Tick only the table's visible columns.
 - `maxRows(Closure|int|null $rows)` Refuse a larger export.
-- `chunkSize(Closure|int $size)` Rows written per job, 100 by default.
+- `chunkSize(Closure|int $size)` Rows written per job. The default is 100.
 - `formats(Closure|array|null $formats)` Override the exporter's formats.
 - `fileName(Closure|string|null $name)` Override the exporter's file name.
 - `fileDisk(Closure|string|null $disk)` Override the exporter's disk.
