@@ -139,7 +139,7 @@ The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
 
 ## Adding actions
 
-You may put up to two buttons on the toast using the `actions()` method. Each is an [action](/actions/overview), so it can navigate with `url()`, post with `action()`, take a color and ask for confirmation. A button may also fire a browser event with `dispatch('name', $data)`, raised on `window` with `$data` as the event's `detail`. Or it may post to its url with `postToUrl()`, which sends the reader's CSRF token and so needs a url on the application's own origin, opened in the same tab. There is no `dispatchSelf()` or `dispatchTo()`, because Oriel has no Livewire components. Listen for the window event in your own script, or post to a route with `postToUrl()` and answer there. Files passed to `downloads()` draw after the buttons as links that open in a new tab, and count toward the two:
+You may put up to two buttons on the toast using the `actions()` method. Each is an [action](/actions/overview), so it can navigate with `url()`, post with `action()`, take a color and ask for confirmation. A button may also fire a browser event with `dispatch('name', $data)`, raised on `window` with `$data` as the event's `detail`. Or it may post to its url with `postToUrl()`. That call sends the reader's CSRF token, so it needs a url on the application's own origin, opened in the same tab. There is no `dispatchSelf()` or `dispatchTo()`, because Oriel has no Livewire components. Listen for the window event in your own script, or post to a route with `postToUrl()` and answer there. Files passed to `downloads()` draw after the buttons as links that open in a new tab, and count toward the two:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -247,7 +247,7 @@ A modal's prefill fetch and a live validating field are not page visits. When on
 
 A validation error, a server error and a dead network raise no toast there, and the surface shows its own error state.
 
-An [inline cell edit](/tables/columns/editable) toasts every rejected edit that the server did not explain with a notification of its own. A write that fails with a 4xx that is no refusal and no validation error, such as a 404 or a 409, shows the generic "Could not save your changes." (`oriel::notifications.failed`).
+An [inline cell edit](/tables/columns/editable) toasts every rejected edit that the server did not explain with a notification of its own. A write can fail with a 4xx that is no refusal and no validation error, such as a 404 or a 409. It shows the generic "Could not save your changes." (`oriel::notifications.failed`).
 
 The same holds for a form that [saves without navigating](/forms/saving-without-navigating), an item action on a repeater or builder and a global search result action. When the response carries a notification of your own, that toast shows alone, a 429 included. Only an expired session speaks regardless. Rate limiting is your application's job, because the routes are yours.
 
@@ -277,5 +277,5 @@ The same holds for a form that [saves without navigating](/forms/saving-without-
 - `getTitle()` The title, or null.
 - `sendToDatabase(Model|Authenticatable|Collection|array $recipients)` Stores the notification for one or more recipients. See [database notifications](/notifications/database).
 - `Notification::storedFor(Model|Authenticatable $notifiable)` The recipient's stored Oriel notifications, as a query.
-- `downloads(array $downloads)` Attaches label and url pairs. A toast and the shell's notifications panel draw each as a link that opens in a new tab, and a stored notification keeps them as data. A toast refuses more than two actions and downloads together, and the panel draws the first two of a stored one.
+- `downloads(array $downloads)` Attaches label and url pairs. A toast and the shell's notifications panel draw each as a link that opens in a new tab. A stored notification keeps them as data. A toast refuses more than two actions and downloads together, and the panel draws the first two of a stored one.
 - `configureUsing(Closure $callback)` Registers a default applied to every new notification.

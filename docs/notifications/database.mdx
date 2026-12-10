@@ -37,7 +37,7 @@ Oriel ships no migration for the table, because it belongs to Laravel. Publish L
 php artisan make:notifications-table
 ```
 
-The migration creates a `notifications` table with a `uuid` primary key, a `type`, a `notifiable` morph, a `text` column named `data`, a nullable `read_at` and timestamps. Run `php artisan migrate` afterwards.
+The migration creates a `notifications` table. It has a `uuid` primary key, a `type`, a `notifiable` morph and a `text` column named `data`. It also has a nullable `read_at` and timestamps. Run `php artisan migrate` afterwards.
 
 ## Reading the stored payload
 
@@ -60,9 +60,9 @@ A database notification can carry actions, which the shell's panel draws under t
 
 A stored action may also fire a browser event with `dispatch('name', $data)`. The panel raises it on `window` with `$data` as the event's `detail`, as the `event` effect does. Or the action may post to its url with `postToUrl()`. A post's url must be on the application's own origin and open in the same tab.
 
-The panel posts to `oriel/notifications/{notification}/actions/{action}`, where `{action}` is the action's position. That route reads the url from the reader's own stored row. Another reader's row answers 404, and a guest gets 403. It runs the action's close or read write, then forwards the reader's request to the url with a 307, so the target route sees the reader's own POST and CSRF token. The panel drops a stored link whose url is neither http(s) nor a path, and a post whose url left the origin, so a row edited in the database cannot send the reader elsewhere.
+The panel posts to `oriel/notifications/{notification}/actions/{action}`, where `{action}` is the action's position. That route reads the url from the reader's own stored row. Another reader's row answers 404, and a guest gets 403. It runs the action's close or read write. Then it forwards the reader's request to the url with a 307, so the target route sees the reader's own POST and CSRF token. The panel drops a stored link whose url is neither http(s) nor a path. It also drops a post whose url left the origin. A row edited in the database therefore cannot send the reader elsewhere.
 
-A stored action that posts with `action()`, asks for confirmation or opens a modal throws, because the panel draws it on whatever page the reader is on. A table reader does not draw stored actions, so declare its actions on the table:
+A stored action that posts with `action()`, asks for confirmation or opens a modal throws. The panel draws it on whatever page the reader is on. A table reader does not draw stored actions, so declare its actions on the table:
 
 ```php
 use App\Models\User;
@@ -351,7 +351,7 @@ Every other builder method is on [the notifications overview](/notifications/ove
 
 ## The bell in the shell
 
-`OrielShell` draws a bell and a slide over panel when you share the signed in reader's notifications and register the panel's routes inside your authenticated web group:
+`OrielShell` draws a bell and a slide over panel when you share the signed in reader's notifications. Register the panel's routes inside your authenticated web group:
 
 ```php
 use Illuminate\Support\Facades\Route;
@@ -371,6 +371,6 @@ public function share(Request $request): array
 }
 ```
 
-The bell shows the unread count. Its panel lists the newest fifty of the reader's Oriel notifications, with Mark all as read, Clear, a close button on each that deletes it, and each notification's stored actions. With none, it says "No notifications" and "Please check again later.".
+The bell shows the unread count. Its panel lists the newest fifty of the reader's Oriel notifications. It offers Mark all as read and Clear, and a close button on each that deletes it. Each notification's stored actions appear too. With none, it says "No notifications" and "Please check again later.".
 
 The renderer polls the prop every 30 seconds. Pass another interval, such as `DatabaseNotifications::share('60s')`, or `null` to poll never. A guest gets no bell, and every route acts only on the signed in reader's own rows. `routes()` registers five writes: mark all as read, clear, close one, and mark one as read or as unread. A stored action reaches the sixth route, which posts its url.

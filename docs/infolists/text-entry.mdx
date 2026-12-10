@@ -207,7 +207,7 @@ TextEntry::make('email')
 
 ## Running an action from the value
 
-You may make the value the trigger of an [action](/actions/overview) using the `action()` method. An action with a closure runs on the page's call route, as a table column's cell action does. The closure receives the record the infolist shows as `$record`, and its modal form data as `$data`. It works in an infolist on a page or on a record's view page, inside a section or a tab, and in the infolist of a row's modal. A hidden or disabled action answers 404, and one whose `authorize()` refuses answers 403. An entry inside a repeatable entry has no route and throws when drawn:
+You may make the value the trigger of an [action](/actions/overview) using the `action()` method. An action with a closure runs on the page's call route, as a table column's cell action does. The closure receives the record the infolist shows as `$record`, and its modal form data as `$data`. It works in an infolist on a page or on a record's view page, inside a section or a tab. It also works in the infolist of a row's modal. A hidden or disabled action answers 404, and one whose `authorize()` refuses answers 403. An entry inside a repeatable entry has no route and throws when drawn:
 
 ```php app/Pages/ProjectPage.php
 use Oriel\Oriel\Page;
@@ -262,7 +262,7 @@ The `mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` methods supp
 
 ## Displaying markdown
 
-You may render the value as markdown using the `markdown()` method. The server converts the text to HTML and sanitizes it as it does for `html()`, so a script tag or a `javascript:` link in the source comes out inert. Use it for text typed into a [markdown editor](/forms/markdown-editor):
+You may render the value as markdown using the `markdown()` method. The server converts the text to HTML and sanitizes it as it does for `html()`. A script tag or a `javascript:` link in the source comes out inert. Use it for text typed into a [markdown editor](/forms/markdown-editor):
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
