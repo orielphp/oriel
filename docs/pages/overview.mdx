@@ -126,7 +126,7 @@ By default, `getTitle()` derives a title from the class name without its `Page` 
 
 ## Setting the content width
 
-Inside [the application shell](/pages/shell#limiting-the-content-width), a page is held to 80rem and centred. You may change the limit by setting `$maxContentWidth` to a `Width` case, or by overriding `getMaxContentWidth()`. `Width::Full` removes the limit:
+Inside [the application shell](/pages/shell#limiting-the-content-width), a page is held to 80rem and centered. You may change the limit by setting `$maxContentWidth` to a `Width` case, or by overriding `getMaxContentWidth()`. `Width::Full` removes the limit:
 
 ```php app/Pages/ReportPage.php
 use Oriel\Oriel\Page;
@@ -217,7 +217,7 @@ A page draws no navigation, menus, panels or breadcrumbs. Those belong to your l
 
 ## Drawing a page without the shell
 
-Extend `SimplePage` for a page drawn alone, such as a login page. It is centred in a card, with your brand above it, the page's heading on top and no sidebar. It renders its own Inertia component, `OrielSimplePage`, named by the `oriel.inertia.simple_page_component` config key, so your layout resolver can leave the shell out for it.
+Extend `SimplePage` for a page drawn alone, such as a login page. It is centered in a card, with your brand above it, the page's heading on top and no sidebar. It renders its own Inertia component, `OrielSimplePage`, named by the `oriel.inertia.simple_page_component` config key, so your layout resolver can leave the shell out for it.
 
 Override `getHeading()`, which defaults to the title, `getSubheading()` and `hasLogo()` to change the text above the form. Set `$maxWidth` or `$maxContentWidth` to a `Width` case for the card's width. It defaults to `Width::Large`. A class string, such as `'max-w-[40rem]'`, is used as it is, and your Tailwind build must see it.
 
@@ -264,7 +264,7 @@ The wrapper page forwards `heading`, `subheading`, `hasLogo`, `hasTopbar`, `maxW
 
 ```ts resources/js/app.ts
 createInertiaApp({
-    // OrielSimplePage gets no layout: it draws its own centred card.
+    // OrielSimplePage gets no layout: it draws its own centered card.
     layout: (name) => (name === 'OrielPage' ? AppLayout : null),
     // ...
 });

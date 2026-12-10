@@ -38,8 +38,8 @@ RepeatableEntry::make('checklist.items')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/grid.png" alt="Repeatable entry labelled Steps as contained cards, showing one step card in the first of two columns" />
-  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/grid-dark.png" alt="Repeatable entry labelled Steps as contained cards, showing one step card in the first of two columns" />
+  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/grid.png" alt="Repeatable entry labeled Steps as contained cards, showing one step card in the first of two columns" />
+  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/grid-dark.png" alt="Repeatable entry labeled Steps as contained cards, showing one step card in the first of two columns" />
 </Frame>
 
 `grid()` throws for fewer than one column.
@@ -62,8 +62,8 @@ RepeatableEntry::make('checklist.items')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/uncontained.png" alt="Repeatable entry labelled Steps, uncontained, showing the steps as plain rows" />
-  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/uncontained-dark.png" alt="Repeatable entry labelled Steps, uncontained, showing the steps as plain rows" />
+  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/uncontained.png" alt="Repeatable entry labeled Steps, uncontained, showing the steps as plain rows" />
+  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/uncontained-dark.png" alt="Repeatable entry labeled Steps, uncontained, showing the steps as plain rows" />
 </Frame>
 
 ## Showing a placeholder for an empty list
@@ -99,8 +99,8 @@ RepeatableEntry::make('checklist.items')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/table.png" alt="Repeatable entry labelled Steps drawn as a table with Step and Status headings and a status badge in every row" />
-  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/table-dark.png" alt="Repeatable entry labelled Steps drawn as a table with Step and Status headings and a status badge in every row" />
+  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/table.png" alt="Repeatable entry labeled Steps drawn as a table with Step and Status headings and a status badge in every row" />
+  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/table-dark.png" alt="Repeatable entry labeled Steps drawn as a table with Step and Status headings and a status badge in every row" />
 </Frame>
 
 A column has a required label and these options.
@@ -112,7 +112,7 @@ A column has a required label and these options.
 
 The number of columns must equal the number of child entries, or serializing the schema throws and names both counts. An empty column list throws too. Leave `table()` out for the stacked layout. `table()` replaces the item layout, so combining it with `grid()` or `contained()` throws.
 
-Keep the child entries labelled. Below 640 pixels the rows stack into label and value blocks, and those labels name each value. At wider sizes the labels are hidden visually and stay available to screen readers.
+Keep the child entries labeled. Below 640 pixels the rows stack into label and value blocks, and those labels name each value. At wider sizes the labels are hidden visually and stay available to screen readers.
 
 <Note>
 The table is a presentation of read only entries. It has no sorting, searching, selection or pagination. For those, use a [table](/tables/overview).
@@ -135,7 +135,7 @@ RepeatableEntry::make('checklist.items')
     ])
 ```
 
-Hidden labels leave a narrow screen with unlabelled values. When the items have several fields, use `table()`, which keeps each value named at every width.
+Hidden labels leave a narrow screen with unlabeled values. When the items have several fields, use `table()`, which keeps each value named at every width.
 
 ## Putting the label beside the items
 
@@ -163,8 +163,8 @@ Infolist::make()
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/inline-label.png" alt="Repeatable entry labelled Steps with its label in a left column beside the items, above a second entry labelled Steps stacked with its label above the items" />
-  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/inline-label-dark.png" alt="Repeatable entry labelled Steps with its label in a left column beside the items, above a second entry labelled Steps stacked with its label above the items" />
+  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/inline-label.png" alt="Repeatable entry labeled Steps with its label in a left column beside the items, above a second entry labeled Steps stacked with its label above the items" />
+  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/inline-label-dark.png" alt="Repeatable entry labeled Steps with its label in a left column beside the items, above a second entry labeled Steps stacked with its label above the items" />
 </Frame>
 
 ## Method reference

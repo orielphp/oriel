@@ -12,8 +12,8 @@ IconEntry::make('is_featured')->label('Featured')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/entries/icon.png" alt="Icon entry labelled Featured showing a boolean icon" />
-  <img className="hidden dark:block" src="/images/infolists/entries/icon-dark.png" alt="Icon entry labelled Featured showing a boolean icon" />
+  <img className="block dark:hidden" src="/images/infolists/entries/icon.png" alt="Icon entry labeled Featured showing a boolean icon" />
+  <img className="hidden dark:block" src="/images/infolists/entries/icon-dark.png" alt="Icon entry labeled Featured showing a boolean icon" />
 </Frame>
 
 Place each in an [infolist](/infolists/overview), which supplies the record. The icon, image and color entries have table counterparts: the [icon](/tables/columns/icon), [image](/tables/columns/image) and [color](/tables/columns/color) columns.
@@ -120,8 +120,8 @@ ColorEntry::make('colour')->label('Colour')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/entries/color.png" alt="Color entry labelled Colour showing a dark swatch" />
-  <img className="hidden dark:block" src="/images/infolists/entries/color-dark.png" alt="Color entry labelled Colour showing a dark swatch" />
+  <img className="block dark:hidden" src="/images/infolists/entries/color.png" alt="Color entry labeled Colour showing a dark swatch" />
+  <img className="hidden dark:block" src="/images/infolists/entries/color-dark.png" alt="Color entry labeled Colour showing a dark swatch" />
 </Frame>
 
 By default, the swatch's accessible name is the color value. You may replace it using the `alt()` method, as a string or as a closure that receives the state and the record:
@@ -161,8 +161,8 @@ KeyValueEntry::make('checklist.meta')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/entries/key-value.png" alt="Key value entry labelled At a glance with Field and Value headings above two rows" />
-  <img className="hidden dark:block" src="/images/infolists/entries/key-value-dark.png" alt="Key value entry labelled At a glance with Field and Value headings above two rows" />
+  <img className="block dark:hidden" src="/images/infolists/entries/key-value.png" alt="Key value entry labeled At a glance with Field and Value headings above two rows" />
+  <img className="hidden dark:block" src="/images/infolists/entries/key-value-dark.png" alt="Key value entry labeled At a glance with Field and Value headings above two rows" />
 </Frame>
 
 The `keyLabel()` and `valueLabel()` methods add a heading row above the pairs. Without them, the entry shows no heading row. Every value displays as text: booleans read `true` or `false`, and a nested array or object shows as JSON. A missing or non array value shows the placeholder.
@@ -182,8 +182,8 @@ CodeEntry::make('checklist')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/entries/code.png" alt="Code entry labelled Checklist payload showing highlighted JSON" />
-  <img className="hidden dark:block" src="/images/infolists/entries/code-dark.png" alt="Code entry labelled Checklist payload showing highlighted JSON" />
+  <img className="block dark:hidden" src="/images/infolists/entries/code.png" alt="Code entry labeled Checklist payload showing highlighted JSON" />
+  <img className="hidden dark:block" src="/images/infolists/entries/code-dark.png" alt="Code entry labeled Checklist payload showing highlighted JSON" />
 </Frame>
 
 An array or a JSON column is encoded and highlighted as JSON. Any other value is highlighted as HTML. You may set the language using the `grammar()` method, which takes a `Phiki\Grammar\Grammar` case or the name it stands for. An unknown name throws:
