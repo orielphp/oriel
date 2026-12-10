@@ -20,6 +20,24 @@ You may wire it up with one line of CSS, added after Tailwind:
 
 Import it after Tailwind. It expects your application to define the shadcn base tokens (`--background`, `--foreground`, `--primary`, `--destructive`, `--border` and the rest). It also expects your own `dark` variant, as the shadcn-vue starter kits define. If you use markdown fields, import EasyMDE's stylesheet beside it with `@import 'easymde/dist/easymde.min.css';`. `oriel.css` then retargets it onto your tokens.
 
+## Changing the brand color
+
+The brand color is your application's `--primary` token, drawn with `--primary-foreground` on top of it. A button or badge with no `color()`, or with `color('primary')`, uses both. Set them for light and dark mode in your own stylesheet, after the Tailwind import:
+
+```css resources/css/app.css
+:root {
+    --primary: oklch(0.55 0.2 260);
+    --primary-foreground: oklch(0.985 0 0);
+}
+
+.dark {
+    --primary: oklch(0.72 0.15 260);
+    --primary-foreground: oklch(0.145 0 0);
+}
+```
+
+The values may be `oklch()` or `hsl()`, as the renderer's fallback tokens and the playground's stylesheet use them. Pick a foreground that keeps the text readable on the brand color. See [choosing a color](#choosing-a-color) for the other colors and [supporting dark mode](#supporting-dark-mode) for the `.dark` class.
+
 ## Choosing a color
 
 Every component that takes a color uses one vocabulary: `primary`, `gray`, `danger`, `success`, `warning` and `info`. `primary`, `gray` and `danger` map to the tokens your application already defines, which are `--primary`, `--secondary` with `--muted-foreground`, and `--destructive`. Oriel adds `success`, `warning` and `info`, because shadcn has no equivalent. To let readers pick an arbitrary color, see the [color picker](/forms/color-picker). To draw a stored color as a swatch, see the [color column](/tables/columns/color).
