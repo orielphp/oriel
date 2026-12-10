@@ -1,9 +1,10 @@
 ---
 title: "Morph-to select"
-description: "A pair of selects for a polymorphic relation: one picks the kind of record, the other picks the record, searched on the server where a kind has many."
+description: "Pair of selects for a polymorphic morphTo relation: one picks the kind of record, the other picks the record. Covers types, aliases, column names, server search and scoping."
+keywords: ["polymorphic", "morphTo", "morph map", "commentable", "assignable"]
 ---
 
-The morph-to select fills a `morphTo` relation. One control picks the kind of record, such as a person or a team, and a second picks the record of that kind. Choosing a kind rebuilds the second list.
+The morph-to select fills a `morphTo` relation. One control picks the kind of record, such as a person or a team, and a second picks the record of that kind. Choosing a kind rebuilds the second list. For a single related model, use a [select](/forms/select) instead.
 
 ```php
 use App\Models\Team;
@@ -40,11 +41,11 @@ With Person chosen, selecting the record select and typing opens the matching re
   <img className="hidden dark:block" src="/images/forms/morph-to-select/search-open-dark.png" alt="Morph-to select with Person chosen and the record select open as a listbox of people matching the typed query" />
 </Frame>
 
-The field takes a label, `hiddenLabel()`, `columns()` and the visibility methods. It has no helper text, hint or default of its own, because it is a pair of controls rather than one.
+The field takes a label, `hiddenLabel()`, `columns()` and the visibility methods. It has no helper text, hint or default, because it is a pair of controls rather than one.
 
 ## Using it in a reactive form
 
-The record select rebuilds from the kind on the server whenever the kind changes, so the field only works inside a reactive form. A form on an Oriel page or a resource is reactive already. A form you assemble by hand needs `reactive()` with the URL its state posts to, and serializing a morph-to select anywhere else throws an exception that says so.
+The record select rebuilds from the kind on the server whenever the kind changes, so the field works only inside a [reactive form](/advanced/reactivity). A form on an Oriel page or a resource is reactive already. A form you assemble by hand needs `reactive()` with the URL its state posts to. Serializing a morph-to select anywhere else throws an exception that says so.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
@@ -71,9 +72,9 @@ Form::make('/tasks/1')
 
 ## Declaring the kinds
 
-You declare the kinds the user can choose with `types()`, which takes an array of `Type` objects. It takes an array rather than a closure, and it throws when the array is empty.
+You may declare the kinds the user can choose using the `types()` method, which takes an array of `Type` objects. It takes an array rather than a closure, and it throws when the array is empty.
 
-A `Type` names a model, and `label()` sets the word the user sees. The label defaults to the model's short class name. The record select is empty and disabled until the user chooses a kind, and choosing a different kind clears the record.
+A `Type` names a model, and `label()` sets the word the user sees. By default, the label is the model's short class name. The record select is empty and disabled until the user chooses a kind. Choosing a different kind clears the record.
 
 ```php
 use App\Models\Team;
@@ -102,7 +103,7 @@ MorphToSelect::make('assignable')
 
 ### Pinning the stored alias
 
-The value stored in the type column is the model's morph alias. That is its class name unless your application registered a morph map, in which case the alias comes from the map. You may set it yourself using `alias()`. Two types with the same alias throw, because the stored column could not tell them apart.
+The value stored in the type column is the model's morph alias. That is its class name unless your application registered a morph map, in which case the alias comes from the map. You may set it yourself using the `alias()` method. Two types with the same alias throw, because the stored column could not tell them apart.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
@@ -124,7 +125,7 @@ Form::make('/tasks/1')
 
 ## Naming the columns
 
-`MorphToSelect::make('assignable')` writes `assignable_type` and `assignable_id`, Eloquent's default names. Your form request validates them as two ordinary keys. A request that composes its rules from the schema derives the type column's `in` rule from your types. In a hand-written request, write the `Rule::in()` yourself, listing the stored aliases, which are class names unless you use a morph map.
+`MorphToSelect::make('assignable')` writes `assignable_type` and `assignable_id`, Eloquent's default names. Your form request validates them as two ordinary keys. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives the type column's `in` rule from your types. In a hand written request, write the `Rule::in()` yourself and list the stored aliases. They are class names unless you use a morph map.
 
 ```php
 use App\Models\Team;
@@ -140,7 +141,7 @@ public function rules(): array
 }
 ```
 
-You may rename the columns using `columnNames()` when your relation does not follow the default naming. It takes the type column, then the key column.
+If your relation does not follow the default naming, rename the columns using the `columnNames()` method. It takes the type column, then the key column.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
@@ -163,7 +164,7 @@ Form::make('/assets/1')
 
 ## Marking the field as required
 
-You may require both controls using `required()`. The record select becomes required once a kind is chosen.
+You may require both controls using the `required()` method. The record select becomes required once a kind is chosen.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
@@ -186,7 +187,7 @@ Form::make('/tasks/1')
 
 ## Drawing the kind as buttons
 
-You may draw the kind as a row of buttons instead of a select using `typeSelectToggleButtons()`, which suits a short list of kinds. Only the kind changes. The record select stays a select, and `searchable()` reaches it but not the buttons. The first example on this page uses it.
+You may draw the kind as a row of buttons instead of a select using the `typeSelectToggleButtons()` method, which suits a short list of kinds. Only the kind changes. The record select stays a select, and `searchable()` reaches it but not the buttons. The first example on this page uses it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
@@ -217,11 +218,11 @@ A type that declares `options()` carries its records with the page. A type that 
 
 When the picker is `searchable()`, a model type is searched on the server as the user types, so a kind with thousands of records adds nothing to the page. The search matches the columns in `searchColumns()`, or the title attribute when you name none, and treats `%` and `_` as ordinary characters. It returns at most `optionsLimit()` records, 50 unless you say otherwise.
 
-The options route that serves the search exists on resources and relation managers. On a form in a page, a searchable picker with a model type throws, so give it types that use `options()`, or leave it unsearchable. A model type on an unsearchable picker carries its first `optionsLimit()` records with the page.
+The options route that serves the search exists on resources and relation managers. On a form in a page, a searchable picker with a model type throws. Give it types that use `options()`, or leave it unsearchable. A model type on an unsearchable picker carries its first `optionsLimit()` records with the page.
 
 ### Scoping the records
 
-You may shape the query a type reads using `modifyOptionsQueryUsing()`. It runs on the server for the search, the list and the validation, so a record your scope excludes is never offered or accepted.
+You may shape the query a type reads using the `modifyOptionsQueryUsing()` method. It runs on the server for the search, the list and the validation, so a record your scope excludes is never offered or accepted.
 
 ```php
 use App\Models\Team;
@@ -245,7 +246,7 @@ MorphToSelect::make('assignable')
 
 ### Labelling and searching with your own code
 
-You may label each record from the model using `getOptionLabelFromRecordUsing()` instead of the title attribute. Name `searchColumns()` as well, since there is no title attribute to search.
+You may label each record from the model using `getOptionLabelFromRecordUsing()` instead of the title attribute. Name `searchColumns()` as well, because there is no title attribute to search.
 
 You may replace the search with your own closure using `getSearchResultsUsing()`. It receives the term as `$search` and returns an array of key to label pairs. It owns its own limit, and it needs a `searchable()` picker.
 
@@ -269,7 +270,7 @@ MorphToSelect::make('assignable')
 
 ### Showing the stored record
 
-An edit screen shows the label of the stored record even when no search listed it. The label comes from the type's own query, so a stored record your scope now excludes shows as its raw key rather than its label. You may replace that lookup using `getOptionLabelUsing()`, which receives the key as `$value`, as in the example above, where a search closure leaves no query to read.
+An edit screen shows the label of the stored record even when no search listed it. The label comes from the type's own query, so a stored record your scope now excludes shows as its raw key. You may replace that lookup using `getOptionLabelUsing()`, which receives the key as `$value`. The example above uses it, because a search closure leaves no query to read.
 
 ### Validating the record
 
@@ -277,7 +278,7 @@ For a type that reads its model, the record select validates against the type's 
 
 ### Matching case in the search
 
-A type's built-in search compares with `LIKE`, whose case sensitivity depends on your database. SQLite and a typical MySQL collation ignore case, and PostgreSQL does not. Left unset, `forceSearchCaseInsensitive()` is on for PostgreSQL only. Call it with `false` to turn it off there, or without an argument to compare lowercased values everywhere. A search closure from `getSearchResultsUsing()` is never affected.
+A type's built-in search compares with `LIKE`, whose case sensitivity depends on your database. SQLite and a typical MySQL collation ignore case, and PostgreSQL does not. By default, `forceSearchCaseInsensitive()` is on for PostgreSQL only. To turn it off there, call it with `false`. To compare lowercased values everywhere, call it without an argument. It never affects a search closure from `getSearchResultsUsing()`.
 
 ```php
 use App\Models\Team;
@@ -299,7 +300,7 @@ MorphToSelect::make('assignable')
 
 ## Changing the two selects
 
-You may change the kind select with `modifyTypeSelectUsing()` and the record select with `modifyKeySelectUsing()`. Each receives the control and returns it. The kind control is `$select`, or `$toggleButtons` when the kind is drawn as buttons, and the record control is `$select`.
+You may change the kind select using `modifyTypeSelectUsing()` and the record select using `modifyKeySelectUsing()`. Each receives the control and returns it. The kind control is `$select`, or `$toggleButtons` when the kind is drawn as buttons. The record control is `$select`.
 
 Both run as the field is built, possibly more than once, before any form state exists, so they cannot read `$get`.
 
@@ -334,7 +335,7 @@ The example locks the kind once a record exists. The record select keeps searchi
 
 ### Changing the record select for one kind
 
-A type can change the record select for itself using its own `modifyKeySelectUsing()`. It receives the select as `$select` and runs after the picker's own callback. It runs against the kind the form currently holds, each time the field is serialized or validated, so choosing another kind swaps one kind's changes for the other's. It works on a copy, and it can read `$get`, `$record` and the other closure utilities. Rules such as `required()` bind that kind alone.
+A type can change the record select for itself using its own `modifyKeySelectUsing()`. It receives the select as `$select` and runs after the picker's own callback. It runs against the kind the form currently holds, each time the field is serialized or validated, so choosing another kind swaps one kind's changes for the other's. It works on a copy and can read `$get`, `$record` and the other closure utilities. Rules such as `required()` bind that kind alone.
 
 ```php
 use App\Models\Team;
@@ -365,7 +366,7 @@ A type's callback may not change `hidden()`, `visible()`, `disabled()` or `dehyd
 
 ## Knowing what is not supported
 
-`preload()`, `native()`, `allowHtml()` and a custom searching message are not supported. To send a kind's records with the page, declare them with `options()` or leave `searchable()` off.
+`preload()`, `native()`, `allowHtml()` and a custom searching message are not supported. To send a kind's records with the page, declare them using `options()` or leave `searchable()` off.
 
 ## Method reference
 

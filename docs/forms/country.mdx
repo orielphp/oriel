@@ -1,9 +1,10 @@
 ---
 title: "Country"
-description: "A select preloaded with every ISO 3166-1 country, labelled in the reader's language and submitting an uppercase alpha-2 code."
+description: "Country picker, a searchable select of every ISO 3166-1 country labelled in the reader's language, submitting an uppercase alpha-2 code. Covers limiting the list and the locale."
+keywords: ["country select", "ISO 3166", "nationality", "country code", "country list"]
 ---
 
-The country field lets the user pick one country and submits its ISO 3166-1 alpha-2 code, such as `NZ` or `GB`. `Country::make()` returns a [select](/forms/select) whose options are every assigned country, so every select method works on it.
+The country field lets the user pick one country and submits its ISO 3166-1 alpha-2 code, such as `NZ` or `GB`. `Country::make()` returns a [select](/forms/select) whose options are every assigned country, so every select method works on it. For a telephone number with a dial code, use the [phone field](/forms/phone).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Country;
@@ -18,11 +19,11 @@ Country::make('country')
   <img className="hidden dark:block" src="/images/forms/country/plain-dark.png" alt="Country field labelled Country showing the placeholder Where are you based?" />
 </Frame>
 
-The argument to `make()` is the field's name. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview). The options method belongs to the [select](/forms/select), so `required()`, `disabled()`, `multiple()`, `placeholder()` and the affixes all apply.
+The argument to `make()` is the field's name. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares. The [select](/forms/select) supplies the rest, so `required()`, `disabled()`, `multiple()`, `placeholder()` and the affixes all apply.
 
 ## Making the list searchable
 
-The field is searchable by default, because a list of 249 countries is hard to scan without a filter. The options are static, so the browser filters them as the user types. No request goes to the server. Call `searchable(false)` for a short, curated list.
+By default, the field is searchable, because a list of 249 countries is hard to scan without a filter. The options are static, so the browser filters them as the user types and sends no request. For a short, curated list, call `searchable(false)`.
 
 <Frame>
   <img className="block dark:hidden" src="/images/forms/country/searchable.png" alt="Country field with the query new typed and matching countries listed below" />
@@ -31,7 +32,7 @@ The field is searchable by default, because a list of 249 countries is hard to s
 
 ## Curating the list
 
-You may offer fewer countries by passing `Countries::only()` or `Countries::except()` to `options()`. Labels stay localized, and the list is ordered by label rather than by code. Give `only()` and `except()` the locale yourself, since `options()` replaces the list `make()` built.
+You may offer fewer countries by passing `Countries::only()` or `Countries::except()` to `options()`. Labels stay localized, and the list is ordered by label rather than by code. `options()` replaces the list `make()` built, so give `only()` and `except()` the locale yourself.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Country;
@@ -42,11 +43,11 @@ Country::make('country')
     ->options(Countries::only(['NZ', 'AU', 'GB']))
 ```
 
-An unknown code throws instead of being dropped, so a typo never leaves a country quietly missing from the list.
+An unknown code throws instead of being dropped.
 
 ## Localizing the labels
 
-Labels come from PHP's `Locale::getDisplayRegion()`, so a French list reads `Nouvelle-Zélande` without a translation table. By default the language is the application locale, `app()->getLocale()`, read when the field is built. Pass a locale as the second argument to `make()` to choose another. Filament has no country field, so the default is Oriel's own.
+Labels come from PHP's `Locale::getDisplayRegion()`, so a French list reads `Nouvelle-Zélande` without a translation table. By default, the language is the application locale, `app()->getLocale()`, read when the field is built. To choose another, pass a locale as the second argument to `make()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Country;
@@ -55,11 +56,11 @@ Country::make('pays', 'fr')
     ->label('Pays')
 ```
 
-The `intl` extension is not required. Without it the labels fall back to English names bundled with the package.
+The `intl` extension is not required. Without it, the labels fall back to English names bundled with the package.
 
 ## Validating the submitted value
 
-The submitted value is an uppercase ISO 3166-1 alpha-2 code. It is never a country name and never lowercase. A form request that composes its rules from the schema already limits the value to the field's options, and `Countries::codes()` is the full list for rules you write yourself.
+The submitted value is an uppercase ISO 3166-1 alpha-2 code. It is never a country name and never lowercase. A form request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) limits the value to the field's options. `Countries::codes()` is the full list for rules you write yourself:
 
 ```php
 use Illuminate\Validation\Rule;
@@ -75,7 +76,7 @@ public function rules(): array
 
 ## Reading the country list
 
-`Countries` holds the 249 officially assigned ISO 3166-1 alpha-2 codes. `name()`, `options()`, `only()` and `except()` take an optional locale for the labels, the application locale by default.
+`Countries` holds the 249 officially assigned ISO 3166-1 alpha-2 codes. `name()`, `options()`, `only()` and `except()` take an optional locale for the labels. By default, the locale is the application locale.
 
 | Method | Returns |
 | --- | --- |

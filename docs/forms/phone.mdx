@@ -1,9 +1,10 @@
 ---
 title: "Phone"
-description: "A telephone field with a country dial-code picker beside the number input, submitting one canonical E.164 string."
+description: "Telephone field with a country dial code picker beside the number input, submitting one E.164 string. Covers the default country, limiting countries and validating the number."
+keywords: ["telephone", "mobile number", "E.164", "dial code", "phone number"]
 ---
 
-The phone field pairs a country picker with a national number input and submits a single E.164 string such as `+64211234567`. Reach for it when you need numbers in a form your server can dial or compare.
+The phone field pairs a country picker with a national number input and submits a single E.164 string such as `+64211234567`. Reach for it when your server must dial or compare the numbers. For a plain text input with a phone pattern, use `tel()` on the [text input](/forms/text-input#using-a-type-shorthand).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Phone;
@@ -21,7 +22,7 @@ Phone::make('phone')
   <img className="hidden dark:block" src="/images/forms/phone/plain-dark.png" alt="Phone field with the New Zealand (+64) picker, the number 211234567 and helper text below" />
 </Frame>
 
-The argument to `make()` is the field's name. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview).
+The argument to `make()` is the field's name. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares.
 
 ## Understanding the submitted value
 
@@ -33,9 +34,9 @@ The submitted value is canonical E.164: a `+`, then digits, and nothing else.
 | The user types | `21 123-4567` |
 | The request carries | `+64211234567` |
 
-Spaces, dashes and parentheses are dropped as the user types, so the value the field holds and the value the request carries are the same string at every moment.
+The field drops spaces, dashes and parentheses as the user types, so the value the field holds and the value the request carries are the same string at every moment.
 
-A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) refuses any other shape. It does not check that a number is valid for its country. Validate that in your form request, with a pattern like the one below or with a package such as `propaganistas/laravel-phone` for per-country rules.
+A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) refuses any other shape. It does not check that a number is valid for its country. Validate that in your form request, using a pattern like the one below or a package such as `propaganistas/laravel-phone` for per-country rules:
 
 ```php
 public function rules(): array
@@ -48,7 +49,7 @@ public function rules(): array
 
 ## Choosing the default country
 
-You may set the country a field with no value starts on using `defaultCountry()`. It also settles which country the picker shows for a stored number whose dial code is shared, which matters for every `+1` number.
+You may set the country a field with no value starts on using the `defaultCountry()` method. It also settles which country the picker shows for a stored number whose dial code is shared, which matters for every `+1` number.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Phone;
@@ -60,7 +61,7 @@ A code that is not an assigned ISO 3166-1 alpha-2 code, or that has no calling c
 
 ## Limiting the countries
 
-The picker offers 242 countries by default, in alphabetical order. You may offer fewer using `countries()`, which takes a list of ISO codes and also throws on an unknown code or one without a calling code. A `defaultCountry()` outside that list throws when the field is serialized. The 242 are the 249 ISO countries minus seven uninhabited or near-uninhabited territories that have no calling code.
+By default, the picker offers 242 countries in alphabetical order. They are the 249 ISO countries minus seven territories that have no calling code. You may offer fewer using the `countries()` method, which takes a list of ISO codes. It throws on an empty list, an unknown code or a code without a calling code. A `defaultCountry()` outside that list throws when the field is serialized.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Phone;
@@ -72,13 +73,11 @@ Phone::make('phone')
 
 ## Changing the country
 
-Picking another country re-dials the same national number instead of clearing it, so a user correcting a wrong country keeps what they typed.
-
-A picked country holds while the number is empty, so the number typed next gets its dial code, and it also settles which country the picker shows for a dial code several countries share.
+Picking another country re-dials the same national number instead of clearing it, so a user correcting a wrong country keeps what they typed. A picked country holds while the number is empty, so the number typed next gets its dial code.
 
 ## Setting a default number
 
-You may start the field with a number using `default()`. It must be canonical E.164, a `+` followed by digits, or it throws when you build the field.
+You may start the field with a number using the `default()` method. It must be canonical E.164, a `+` followed by digits, or it throws when you build the field.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Phone;
@@ -88,9 +87,9 @@ Phone::make('phone')->default('+64211234567')
 
 ## Knowing what the picker cannot do
 
-Eleven calling codes are shared between countries, and `+1` alone covers twenty-five. When the field reads a stored number back, it picks the country by the longest matching dial code. That only decides which country the picker shows, never what is submitted, and `defaultCountry()` settles the tie for the country you care about.
+Eleven calling codes are shared between countries, and `+1` alone covers twenty-five. When the field reads a stored number back, it picks the country by the longest matching dial code. That decides only which country the picker shows, never what is submitted. `defaultCountry()` settles the tie for the country you care about.
 
-The picker is the browser's own select, so it is keyboard operable with typeahead, announced by screen readers and shown as a native list on a phone.
+The picker is the browser's own select. It supports keyboard typeahead, screen readers announce it, and a phone shows it as a native list.
 
 ## Method reference
 
