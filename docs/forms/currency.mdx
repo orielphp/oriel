@@ -1,6 +1,6 @@
 ---
 title: "Currency"
-description: "Money input that formats the amount as the user types and submits a plain decimal string in major units. Covers the currency code, locale, decimal places and negative amounts."
+description: "Currency field that formats money as the user types and submits a plain decimal string. Set the ISO 4217 code, locale, decimal places and negative amounts."
 keywords: ["money", "price", "amount", "USD", "ISO 4217", "decimal"]
 ---
 
@@ -50,9 +50,9 @@ If your application stores minor units such as cents, convert the string when yo
 
 ## Choosing the currency
 
-You may set the currency using the `currency()` method with an ISO 4217 code. The code is configuration, never a second submitted value, so the field still submits one amount. By default, the code is `USD`. A value that is not three uppercase letters throws.
+You may set the currency using the `currency()` method with an ISO 4217 code. The code is configuration, never a second submitted value, so the field still submits one amount. By default, the code is `USD`. A string that is not three uppercase letters throws when you call `currency()`.
 
-You may format the amount for a locale using `locale()`. Without it, the field uses the reader's browser locale. The browser derives the symbol, its position, the separators and the number of decimals from the code and locale, so `JPY` gets no decimals, `USD` two and `BHD` three.
+You may format the amount for a locale using `locale()`. Without it, the field uses the reader's browser locale. The browser derives the symbol, its position and the separators from the code and locale. It also derives the number of decimals, so `JPY` gets none, `USD` two and `BHD` three.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Currency;
@@ -64,7 +64,7 @@ Currency::make('price')
 
 ## Setting the decimal places
 
-You may override the precision the currency implies using the `decimalPlaces()` method. It accepts 0 to 4.
+You may override the precision the currency implies using the `decimalPlaces()` method. It accepts 0 to 4, and any other number throws when you call it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Currency;
@@ -88,7 +88,7 @@ Currency::make('adjustment')
 
 ## Setting a default amount
 
-You may pass the `default()` method a string, an integer or a float. The field uses a string as written. It converts a number to its shortest decimal string, so a float `1234.5` becomes `"1234.5"`, not `"1234.50"`.
+You may pass the `default()` method a string, an integer or a float. The field uses a string as written. It converts a number to a decimal string of at most four places with trailing zeros dropped, so a float `1234.5` becomes `"1234.5"`, not `"1234.50"`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Currency;
@@ -106,7 +106,7 @@ The live formatting comes from `vue-currency-input`, an optional peer dependency
 npm install vue-currency-input
 ```
 
-The library loads only on pages that contain a currency field. Without it, the field is a plain text input that submits whatever the user typed, with no formatting, decimal limit or negative check.
+The library loads only on pages that contain a currency field. Without it, the field is a plain text input with no formatting and no decimal or negative check in the browser. It submits whatever the user typed. A request that composes its rules from the schema still refuses a bad value.
 
 ## Method reference
 

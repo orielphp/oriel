@@ -1,6 +1,6 @@
 ---
 title: "Phone"
-description: "Telephone field with a country dial code picker beside the number input, submitting one E.164 string. Covers the default country, limiting countries and validating the number."
+description: "Phone number field with a country dial code picker that submits one E.164 string. Set the default country, limit the countries and validate the number."
 keywords: ["telephone", "mobile number", "E.164", "dial code", "phone number"]
 ---
 
@@ -34,7 +34,7 @@ The submitted value is canonical E.164: a `+`, then digits, and nothing else.
 | The user types | `21 123-4567` |
 | The request carries | `+64211234567` |
 
-The field drops spaces, dashes and parentheses as the user types, so the value the field holds and the value the request carries are the same string at every moment.
+The field drops spaces, dashes and parentheses as the user types. The value the field holds is therefore the value the request carries, at every moment.
 
 A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) refuses any other shape. It does not check that a number is valid for its country. Validate that in your form request, using a pattern like the one below or a package such as `propaganistas/laravel-phone` for per-country rules:
 
@@ -57,11 +57,11 @@ use Oriel\Oriel\Schema\Components\Fields\Phone;
 Phone::make('phone')->defaultCountry('NZ')
 ```
 
-A code that is not an assigned ISO 3166-1 alpha-2 code, or that has no calling code of its own, throws.
+A code that is not an assigned ISO 3166-1 alpha-2 code, or that has no calling code of its own, throws. Without `defaultCountry()`, the picker starts on the first country in its list.
 
 ## Limiting the countries
 
-By default, the picker offers 242 countries in alphabetical order. They are the 249 ISO countries minus seven territories that have no calling code. You may offer fewer using the `countries()` method, which takes a list of ISO codes. It throws on an empty list, an unknown code or a code without a calling code. A `defaultCountry()` outside that list throws when the field is serialized.
+By default, the picker offers 242 countries in alphabetical order. They are the 249 ISO countries minus seven territories that have no calling code. You may offer fewer using the `countries()` method, which takes a list of ISO codes. It throws on an empty list, an unknown code or a code without a calling code. The picker sorts the countries by name, whatever order you pass. A `defaultCountry()` outside that list throws when the field is serialized.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Phone;
@@ -77,7 +77,7 @@ Picking another country re-dials the same national number instead of clearing it
 
 ## Setting a default number
 
-You may start the field with a number using the `default()` method. It must be canonical E.164, a `+` followed by digits, or it throws when you build the field.
+You may start the field with a number using the `default()` method. It must be canonical E.164, a `+` followed by digits. Any other string throws when you call `default()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Phone;

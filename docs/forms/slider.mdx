@@ -1,6 +1,6 @@
 ---
 title: "Slider"
-description: "Draggable slider for picking a number or a range between two numbers. Covers min and max, steps, several handles, pips, tooltips, vertical tracks and non-linear scales."
+description: "Range slider field for picking a number or a range between two numbers. Set min, max and step, add handles, pips and tooltips, or draw a vertical track."
 keywords: ["range slider", "noUiSlider", "min max", "price range"]
 ---
 
@@ -34,7 +34,7 @@ Slider::make('rating')
 npm install nouislider@15.8.1
 ```
 
-You need no second stylesheet. The rules ship in `@orielphp/vue3/oriel.css` and follow your theme and its light and dark modes.
+If the package is missing, the slider does not draw and the browser console names it. Pages with no slider never load it. You need no second stylesheet. The rules ship in `@orielphp/vue3/oriel.css` and follow your theme and its light and dark modes.
 
 ## Setting the range and the step
 
@@ -185,7 +185,7 @@ Slider::make('budget')
     ->pipsValues([0, 250, 500, 750, 1000])
 ```
 
-- `PipsMode::Range` labels the two ends. This is the default.
+- `PipsMode::Range` labels the two ends. It is the mode `pips()` uses when you pass none.
 - `PipsMode::Steps` labels each step.
 - `PipsMode::Positions` labels the percentages that `pipsValues()` lists.
 - `PipsMode::Count` labels as many evenly spaced points as the number you give `pipsValues()`, at least 2.
@@ -232,7 +232,7 @@ Slider::make('budget')
 
 ## Using a non-linear track
 
-You may bend the track, so a part of it covers a wider span of values, using the `nonLinearPoints()` method. Each key is a point along the track as a percentage, mapped to the value there, or to that value and the step until the next point:
+You may bend the track, so a part of it covers a wider span of values, using the `nonLinearPoints()` method. Each key is a point along the track as a percentage. It maps to the value there, or to that value and the step until the next point:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -254,8 +254,8 @@ A slider changes its value when a drag ends, on a tap and on a key press, not at
 
 A slider posts a number, or a list of numbers with one per handle. When your form request [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema), the slider contributes rules that keep the value on its track:
 
-- One handle: `required`, `numeric`, `min:` and `max:` at the lowest and highest values the handle can land on, a step rule (`integer` for a step of 1 on whole numbers counted from zero, `multiple_of:` for another whole step, a custom rule counting from the minimum otherwise), then `decimal:0,n` when you set `decimalPlaces()`.
-- Several handles: `required`, `array`, `list` and `size:n` on the key, plus a spacing rule from `minDifference()` and `maxDifference()`, and `numeric`, the bounds, the step and the decimal places on each value (`budget.*`).
+- One handle: `required`, `numeric`, and `min:` and `max:` at the lowest and highest values the handle can land on. Then comes a step rule. It is `integer` for a step of 1 on whole numbers counted from zero and `multiple_of:` for another whole step. Otherwise a custom rule counts from the minimum. `decimal:0,n` follows when you set `decimalPlaces()`.
+- Several handles: `required`, `array`, `list` and `size:n` on the key, plus a spacing rule from `minDifference()` and `maxDifference()`. Each value (`budget.*`) gets `numeric`, the bounds, the step and the decimal places.
 
 Rules you add using `rule()` or `rules()` are composed after these. A request that does not compose from the schema gets none of them, so write the rules yourself.
 
@@ -269,7 +269,13 @@ Tab reaches each handle. The arrow keys move it, Page Up and Page Down move it b
 
 A slider cannot format or filter its pip labels, because the wire carries data and never code. `pipsFormatter()` and `pipsFilter()` throw. Choose where labels fall using `pips()`, `pipsDensity()` and `pipsValues()`. `tooltips()` takes booleans only.
 
-A combination the browser could not draw throws when the form builds, with a message naming the field. The combinations are a range with no room, a `step()` that is not above zero, a `fillTrack()` or `tooltips()` list of the wrong length, `Behavior::Fixed` without exactly two handles, a `maxDifference()` on one handle, unconstrained handles held apart, a padding wider than the range, and pip values that do not suit the mode.
+A combination the browser could not draw throws when Oriel serializes the page, with a message naming the field. The combinations are:
+
+- A range with no room, or a `step()` that is not above zero.
+- A `fillTrack()` or `tooltips()` list of the wrong length.
+- `Behavior::Fixed` without exactly two handles.
+- A `maxDifference()` on one handle, or unconstrained handles held apart.
+- A padding wider than the range, or pip values that do not suit the mode.
 
 ## Method reference
 
