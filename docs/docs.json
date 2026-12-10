@@ -25,7 +25,8 @@
                 "group": "Introduction",
                 "pages": [
                     "introduction/overview",
-                    "introduction/getting-started"
+                    "introduction/getting-started",
+                    "introduction/coming-from-filament"
                 ]
             },
             {

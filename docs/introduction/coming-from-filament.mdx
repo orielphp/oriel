@@ -1,0 +1,67 @@
+---
+title: "Coming from Filament"
+description: "What carries over from Filament v5 to Oriel, what differs by design, where Oriel is stricter, what is not built and where each Filament docs section lives in these pages."
+keywords: ["filament", "filament v5", "migrate from filament", "livewire", "differences from filament", "panel", "parity", "not supported"]
+---
+
+Oriel builds its PHP API after Filament v5, so a Filament developer already knows most of it. This page lists what carries over, what differs by design, what Oriel checks more strictly and what is not built. Read it before you port a resource or a form.
+
+## What is the same
+
+Components are plain classes that you create with `make()` and configure with fluent setters that use Filament's names, such as `label()`, `required()`, `columns()` and `color()`. The same classes exist for forms, tables, infolists, actions, notifications, widgets and layout schemas.
+
+A setter that takes a closure resolves its parameters by name and by type, so `$get`, `$set`, `$record`, `$state` and `$operation` work as you expect. See [closures](/advanced/closures). You set application wide defaults with `configureUsing()`. See [configuration](/advanced/configuration).
+
+A resource is one class that builds the list, create, edit and view pages, and relation managers work on the same model. See [resources](/resources/overview).
+
+## What differs by design
+
+Oriel runs on Inertia and Vue, not on Livewire and Blade. That changes four things.
+
+- **Where your code runs.** Oriel builds the page on the server and sends it to the renderer as JSON. There is no Livewire component holding state between requests. Each interaction is an ordinary request, and a live field asks the server for the new state through a round trip. See [reactivity](/advanced/reactivity).
+- **Closures that need a component.** There is no `$livewire` injection and no `Livewire::make()`. A closure reads the record, the form state and the arguments it is given.
+- **Custom components.** You write a Vue component and register it with the renderer. You do not write a Blade view, and `View::make()` is not built. See [extending](/advanced/extending).
+- **Testing.** You assert on the serialized schema with `SchemaAssertions` in Pest or PHPUnit. You do not drive a Livewire component. See [testing](/advanced/testing).
+
+An action's `action()` closure runs on a route that Oriel registers for the page, so you write no route of your own. Oriel dispatches no Laravel event around an action. Use a [lifecycle hook](/actions/lifecycle-hooks) instead.
+
+## Where Oriel is stricter
+
+A resource asks the model's policy before it opens a page or writes a record. See [authorization](/resources/authorization-and-tenancy). Global search asks the `viewAny` policy of each resource.
+
+A table escapes the `%` and `_` that a reader types into a search or a query builder text filter, so they match themselves. A table accepts only a page size that it offers, and it clamps the page number.
+
+## What is not built
+
+Each group below names what to do instead.
+
+- **The panel layer.** Oriel has no `Panel` class, no plugins, no tenancy API and no framework owned authorization. Use Laravel's route groups, policies and middleware, scope queries for tenancy, and mount [the application shell](/pages/shell) as your layout.
+- **Shell navigation.** Clusters, a top navigation bar and right to left layout are not built. See [navigation](/pages/navigation).
+- **Markup you write.** There is no `Layout\View`, `ViewEntry` or JavaScript expression on the wire. Draw your own markup with a [custom column](/tables/columns/custom) or a [custom component](/advanced/extending).
+- **Broadcast notifications.** Oriel stores notifications in Laravel's own table and has no broadcast channel. See [database notifications](/notifications/database).
+- **Table state in the session.** Table state lives in the URL. For a reusable state, use [saved views](/advanced/saved-views).
+- **A code editor field.** There is no `CodeEditor`. Use a textarea to edit code. A code entry shows highlighted code read only.
+- **Free form filter schema.** `filtersFormSchema()` is not built. Filters still choose their [layout](/tables/filters/layout).
+- **Deferral inside a repeater item.** The whole [repeater](/forms/repeater) can defer, and an item that asks to defer is refused.
+- **A modal table select in a modal.** [`ModalTableSelect`](/forms/modal-table-select) does not work inside a modal, a repeater item or a builder block. Use a searchable relationship select there.
+- **Parts of relation managers and nested resources.** See [relation managers](/resources/relation-managers) and [nested resources](/resources/nested) for each missing member.
+- **Some extra attribute setters.** See [extra attributes](/advanced/extra-attributes) for the ones that are refused.
+
+## Where to look
+
+| In the Filament docs | In these docs |
+| --- | --- |
+| Resources | [Resources](/resources/overview) |
+| Forms | [Forms](/forms/overview) |
+| Tables | [Tables](/tables/overview) |
+| Infolists | [Infolists](/infolists/overview) |
+| Actions | [Actions](/actions/overview) |
+| Schemas and layout | [Schemas](/schemas/overview) |
+| Notifications | [Notifications](/notifications/overview) |
+| Widgets and dashboards | [Dashboards](/widgets/dashboards) |
+| Navigation and custom pages | [Pages](/pages/overview) and [Navigation](/pages/navigation) |
+| Global search | [Global search](/advanced/global-search) |
+| Import and export | [Importing](/advanced/imports) and [Exporting](/advanced/exports) |
+| Styling and colors | [Theming](/advanced/theming) |
+| Testing | [Testing](/advanced/testing) |
+| Users and tenancy | [Authorization and tenancy](/resources/authorization-and-tenancy) |
