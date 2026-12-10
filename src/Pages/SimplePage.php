@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Support\PanelsRenderHook;
 
 /**
  * v5's `SimplePage`: a page drawn without the shell, centred in a card under the brand and a
@@ -26,6 +27,18 @@ abstract class SimplePage extends Page
 
     /** v5's `HasMaxWidth`: the card's width, before maxContentWidth, else v5's Large. */
     protected Width|string|null $maxWidth = null;
+
+    #[\Override]
+    protected function startHook(): PanelsRenderHook
+    {
+        return PanelsRenderHook::SimplePageStart;
+    }
+
+    #[\Override]
+    protected function endHook(): PanelsRenderHook
+    {
+        return PanelsRenderHook::SimplePageEnd;
+    }
 
     public function getMaxWidth(): Width|string|null
     {

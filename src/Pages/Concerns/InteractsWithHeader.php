@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
+use Oriel\Oriel\Support\PanelsRenderHook;
 
 /**
  * The page header and its two widget bands, under v5's names, for any Page that opts in by
@@ -129,9 +130,13 @@ trait InteractsWithHeader
         return array_values([
             $this->header($headerActions ?? $this->getHeaderActions()),
             ...$this->withSubNavigation(array_filter([
-                $this->widgets('header', $this->getHeaderWidgetsColumns()),
+                ...self::visibleOnly($this->hooked(PanelsRenderHook::PageHeaderWidgetsBefore)),
+                $this->widgets('header', $this->getHeaderWidgetsColumns(), PanelsRenderHook::PageHeaderWidgetsStart, PanelsRenderHook::PageHeaderWidgetsEnd),
+                ...self::visibleOnly($this->hooked(PanelsRenderHook::PageHeaderWidgetsAfter)),
                 ...$body,
-                $this->widgets('footer', $this->getFooterWidgetsColumns()),
+                ...self::visibleOnly($this->hooked(PanelsRenderHook::PageFooterWidgetsBefore)),
+                $this->widgets('footer', $this->getFooterWidgetsColumns(), PanelsRenderHook::PageFooterWidgetsStart, PanelsRenderHook::PageFooterWidgetsEnd),
+                ...self::visibleOnly($this->hooked(PanelsRenderHook::PageFooterWidgetsAfter)),
             ])),
         ]);
     }
@@ -151,15 +156,40 @@ trait InteractsWithHeader
         $heading = Heading::make($this->getHeading())->level(1);
         $subheading = $this->getSubheading();
 
-        $title = $subheading === null ? $heading : Stack::make()->gap(2)->schema([
+        $parts = [
+            ...self::visibleOnly($this->hooked(PanelsRenderHook::PageHeaderHeadingBefore)),
             $heading,
-            Text::make($subheading)->color('gray')->size('lg'),
-        ]);
+            ...self::visibleOnly($this->hooked(PanelsRenderHook::PageHeaderHeadingAfter)),
+            ...($subheading === null ? [] : [Text::make($subheading)->color('gray')->size('lg')]),
+        ];
+
+        $title = count($parts) === 1 ? $heading : Stack::make()->gap(2)->schema($parts);
 
         $actions = self::visibleOnly($this->withPageRecord($actions));
+        $before = $this->hookedActionNodes(PanelsRenderHook::PageHeaderActionsBefore);
+        $after = $this->hookedActionNodes(PanelsRenderHook::PageHeaderActionsAfter);
 
-        // v5's `.fi-ac` row, which wraps; grow(false) keeps it at its own width beside the title from `sm`.
-        return $actions === [] ? $title : Flex::make([$title, Actions::make($actions)->grow(false)])->from('sm');
+        if ($before === [] && $after === []) {
+            // v5's `.fi-ac` row, which wraps; grow(false) keeps it at its own width beside the title from `sm`.
+            return $actions === [] ? $title : Flex::make([$title, Actions::make($actions)->grow(false)])->from('sm');
+        }
+
+        return Flex::make([$title, Flex::make([...$before, ...($actions === [] ? [] : [Actions::make($actions)]), ...$after])->grow(false)])->from('sm');
+    }
+
+    /**
+     * The nodes a hook beside the header actions returns, its actions handed the page's record and
+     * defaults as the page's own are.
+     *
+     * @return list<Component>
+     */
+    private function hookedActionNodes(PanelsRenderHook $hook): array
+    {
+        $nodes = $this->hooked($hook);
+
+        $this->withPageRecord(array_values(array_filter($nodes, static fn (Component $node): bool => $node instanceof Action || $node instanceof ActionGroup)));
+
+        return self::visibleOnly($nodes);
     }
 
     /**
@@ -205,7 +235,7 @@ trait InteractsWithHeader
      *
      * @param  int|array<string, int>  $columns
      */
-    private function widgets(string $band, int|array $columns): ?Grid
+    private function widgets(string $band, int|array $columns, PanelsRenderHook $start, PanelsRenderHook $end): ?Grid
     {
         $widgets = $this->bandWidgets($band);
 
@@ -214,6 +244,8 @@ trait InteractsWithHeader
                 $widgets[$index] = Region::make(self::widgetRegionName($band, $index, $widget))->spanLike($widget)->placeholderFor($widget)->band('widgets-'.$band);
             }
         }
+
+        $widgets = [...self::visibleOnly($this->hooked($start)), ...$widgets, ...self::visibleOnly($this->hooked($end))];
 
         return $widgets === [] ? null : Grid::make($columns)->schema($widgets);
     }

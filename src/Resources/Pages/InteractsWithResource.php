@@ -53,6 +53,14 @@ trait InteractsWithResource
         return $resource;
     }
 
+    #[\Override]
+    public function renderHookResource(): ?string
+    {
+        $resource = $this->request()->route('resource');
+
+        return is_string($resource) && is_subclass_of($resource, Resource::class) ? $resource : null;
+    }
+
     /**
      * v5's `Resources\Pages\Page::getDefaultActionAuthorizationResponse()`: a preset asks the
      * resource's ability for its record (`update` for EditAction, `view`, `delete`, `replicate`,

@@ -74,6 +74,9 @@ use Oriel\Oriel\Schema\Support\DeferredRegion;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
+use Oriel\Oriel\Support\OrielView;
+use Oriel\Oriel\Support\PanelsRenderHook;
+use Oriel\Oriel\Support\TablesRenderHook;
 use ReflectionMethod;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -632,7 +635,7 @@ abstract class Page implements HasMiddleware
      */
     public function envelope(): Envelope
     {
-        $content = $this->content();
+        $content = $this->composedContent();
 
         $this->prepare($content, region: null, serializes: true);
 
@@ -1241,7 +1244,7 @@ abstract class Page implements HasMiddleware
 
         abort_unless(is_string($key) && $this->declaresRegion($region), 404);
 
-        $components = $region === null ? $this->content() : $this->regionComponents($region);
+        $components = $region === null ? $this->composedContent() : $this->regionComponents($region);
 
         $this->prepare($components, $region, serializes: false);
 
@@ -1562,7 +1565,7 @@ abstract class Page implements HasMiddleware
 
         abort_unless(is_string($id) && $id !== '' && $this->declaresRegion($region), 404);
 
-        foreach (self::scopeTables($region === null ? $this->content() : $this->regionComponents($region)) as $table) {
+        foreach (self::scopeTables($region === null ? $this->composedContent() : $this->regionComponents($region)) as $table) {
             if ($table->deferredLoadingKey() === $id && $answers($table)) {
                 return $table;
             }
@@ -1637,7 +1640,7 @@ abstract class Page implements HasMiddleware
         $action = $request->query('action');
         $row = $request->query('row');
 
-        $components = $region === null ? $this->content() : $this->regionComponents($region);
+        $components = $region === null ? $this->composedContent() : $this->regionComponents($region);
         // A select in the modal of an action the page's default refuses answers nothing, as its call would not.
         $this->prepareActionAuthorization($components);
 
@@ -1771,7 +1774,7 @@ abstract class Page implements HasMiddleware
             return null;
         }
 
-        $components = $region === null ? $this->content() : $this->regionComponents($region);
+        $components = $region === null ? $this->composedContent() : $this->regionComponents($region);
 
         $this->prepare($components, $region, serializes: false);
 
@@ -2239,7 +2242,7 @@ abstract class Page implements HasMiddleware
     /** Whether the region's placeholder sits inside a form in the page's content. */
     private function regionSitsInForm(string $name): bool
     {
-        foreach ($this->content() as $component) {
+        foreach ($this->composedContent() as $component) {
             foreach ($component->subtreeComponents() as $form) {
                 if (! $form instanceof Form) {
                     continue;
@@ -2338,7 +2341,7 @@ abstract class Page implements HasMiddleware
             return null;
         }
 
-        $components = $region === null ? $this->content() : $this->regionComponents($region);
+        $components = $region === null ? $this->composedContent() : $this->regionComponents($region);
 
         $this->prepare($components, $region, serializes: true);
 
@@ -2970,7 +2973,7 @@ abstract class Page implements HasMiddleware
             $checked[] = $component;
         }
 
-        return $checked;
+        return $this->withTableHooks($checked);
     }
 
     /**
@@ -3206,6 +3209,84 @@ abstract class Page implements HasMiddleware
 
         /** @var T */
         return $built[$key];
+    }
+
+    /**
+     * The nodes the render hooks registered on this page's point put there, in registration order
+     * and resolved once per request. Empty, and free, when none is registered.
+     *
+     * @param  array<string, mixed>  $named
+     * @return list<Component>
+     */
+    protected function hooked(PanelsRenderHook $hook, array $named = []): array
+    {
+        return $this->oncePerRequest('hook:'.$hook->value, function () use ($hook, $named): array {
+            $record = method_exists($this, 'getRecord') ? ['record' => $this->getRecord()] : [];
+
+            return OrielView::nodes($hook, $this, [...$record, ...$named]);
+        });
+    }
+
+    /**
+     * The resource a render hook scoped to a resource class matches this page against: none for a
+     * page that is no resource's.
+     *
+     * @internal
+     *
+     * @return class-string|null
+     */
+    public function renderHookResource(): ?string
+    {
+        return null;
+    }
+
+    /** The page's first and last hook points: the card of a simple page, else the page container. */
+    protected function startHook(): PanelsRenderHook
+    {
+        return PanelsRenderHook::PageStart;
+    }
+
+    protected function endHook(): PanelsRenderHook
+    {
+        return PanelsRenderHook::PageEnd;
+    }
+
+    /**
+     * content() between the page's start and end hooks, with the table hooks of every table it
+     * draws applied. Every walk that reads the page's content reads this, so a hooked action is
+     * routed and called as the author's own is.
+     *
+     * @return list<Component>
+     */
+    private function composedContent(): array
+    {
+        return $this->withTableHooks([...$this->hooked($this->startHook()), ...array_values($this->content()), ...$this->hooked($this->endHook())]);
+    }
+
+    /**
+     * Fills each table's regions from the table hooks, once per table: a table a memo hands back
+     * for a second walk is not filled twice.
+     *
+     * @param  list<Component>  $components
+     * @return list<Component>
+     */
+    private function withTableHooks(array $components): array
+    {
+        if (! OrielView::hasTableHooks()) {
+            return $components;
+        }
+
+        foreach (self::scopeTables($components) as $table) {
+            if (! $table->claimRenderHooks()) {
+                continue;
+            }
+
+            foreach (TablesRenderHook::cases() as $hook) {
+                $table->hookRegion($hook, OrielView::nodes($hook, $this, ['table' => $table]));
+            }
+        }
+
+        return $components;
     }
 
     /**

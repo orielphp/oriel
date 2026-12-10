@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\ViewAction;
+use Oriel\Oriel\Support\PanelsRenderHook;
 use RuntimeException;
 
 /**
@@ -120,14 +121,20 @@ class ManageRelatedRecords extends Page
         // The page's own table draws with it, as v5's does; a manager's lazy load is for a table
         // below a record's form.
         if (self::namesRelationManager()) {
-            return $this->withHeader([static::getRelationManager()::getTable($this->getRecord())->deferLoading(false)]);
+            return $this->withHeader($this->aroundTable(static::getRelationManager()::getTable($this->getRecord())->deferLoading(false)));
         }
 
         $relationship = $this->getRelationship();
         $table = $this->table(Table::make(Str::kebab(static::$relationship))->query($relationship->getQuery()->select($relationship->getRelated()->getTable().'.*')))->defaultRecordAction();
         $this->withDefaultSchemas($table->actionSearchChildren());
 
-        return $this->withHeader([$table]);
+        return $this->withHeader($this->aroundTable($table));
+    }
+
+    /** @return list<Component> */
+    private function aroundTable(Table $table): array
+    {
+        return [...$this->hooked(PanelsRenderHook::ResourcePagesManageRelatedRecordsTableBefore), $table, ...$this->hooked(PanelsRenderHook::ResourcePagesManageRelatedRecordsTableAfter)];
     }
 
     /**

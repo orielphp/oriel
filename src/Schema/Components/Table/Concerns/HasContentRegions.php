@@ -8,6 +8,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Enums\TableRegion;
+use Oriel\Oriel\Support\TablesRenderHook;
 
 /**
  * Five places inside the table node that draw the host's own nodes, where v5 injects markup
@@ -17,6 +18,8 @@ use Oriel\Oriel\Schema\Enums\TableRegion;
  */
 trait HasContentRegions
 {
+    private bool $renderHooked = false;
+
     /** @param  array<Component>  $components */
     public function toolbarStart(array $components): static
     {
@@ -45,6 +48,35 @@ trait HasContentRegions
     public function footer(array $components): static
     {
         return $this->region(TableRegion::Footer, $components);
+    }
+
+    /**
+     * True the first time it is asked: a table a memo hands back for a second walk of the page is
+     * not filled from the render hooks twice.
+     *
+     * @internal
+     */
+    public function claimRenderHooks(): bool
+    {
+        $claimed = ! $this->renderHooked;
+        $this->renderHooked = true;
+
+        return $claimed;
+    }
+
+    /**
+     * Appends what a table render hook returned to its region, after the author's own nodes. A bulk
+     * action is refused as the setters refuse it.
+     *
+     * @internal
+     *
+     * @param  array<Component>  $components
+     */
+    public function hookRegion(TablesRenderHook $hook, array $components): void
+    {
+        if ($components !== []) {
+            $this->region($hook->region(), [...$this->slotContents($hook->region()->value), ...$components]);
+        }
     }
 
     /**

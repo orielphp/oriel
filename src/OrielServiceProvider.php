@@ -17,6 +17,7 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Results\UpdatedOption;
 use Oriel\Oriel\Schema\ComponentConfiguration;
+use Oriel\Oriel\Support\OrielView;
 use Oriel\Oriel\Testing\NotificationAssertions;
 use Oriel\Oriel\Translation\LanguageFallbackLoader;
 use Oriel\Oriel\Uploads\PruneUploadsCommand;
@@ -87,6 +88,14 @@ class OrielServiceProvider extends PackageServiceProvider
         );
 
         $this->app->booted(static fn (Application $app): mixed => $app->make(ComponentConfiguration::SCOPED));
+
+        // The render hook registry, wired the same way: boot-time registrations are the singleton's, a lifecycle's own end with it.
+        $this->app->scoped(
+            OrielView::SCOPED,
+            static fn (Application $app): OrielView => clone $app->make(OrielView::class),
+        );
+
+        $this->app->booted(static fn (Application $app): mixed => $app->make(OrielView::SCOPED));
     }
 
     #[\Override]

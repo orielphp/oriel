@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\ViewAction;
+use Oriel\Oriel\Support\PanelsRenderHook;
 use Oriel\Oriel\Support\RequestMemo;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -67,7 +68,7 @@ class ListRecords extends Page
             $table->recordTitle(static fn (Model $record): string => $resource::getRecordTitle($record));
         }
 
-        return $this->withHeader([$table], $actions);
+        return $this->withHeader([...$this->hooked(PanelsRenderHook::ResourcePagesListRecordsTableBefore), $table, ...$this->hooked(PanelsRenderHook::ResourcePagesListRecordsTableAfter)], $actions);
     }
 
     private ?RequestMemo $tableMemo = null;
