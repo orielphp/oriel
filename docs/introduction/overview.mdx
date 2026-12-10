@@ -1,22 +1,25 @@
 ---
 title: "Overview"
-description: "What Oriel is, when it fits, and how a page travels from PHP schema builders through Inertia to a Vue renderer."
+description: "What Oriel is, when to use it for Laravel admin panels and data screens, and how a PHP page reaches a Vue renderer as an envelope over Inertia."
+keywords: ["introduction", "server driven UI", "what is Oriel"]
 ---
 
-Oriel is a server driven interface framework for Laravel. You describe a page in PHP, Oriel sends that description to the browser as data, and a Vue renderer turns it into a live interface. Forms, tables, actions and layouts all live on the server, so you change what users see by changing PHP.
+Oriel is a server driven interface framework for Laravel. You describe a page in PHP, Oriel sends the description to the browser as data, and a Vue renderer draws it. Forms, tables, actions and layouts all live on the server, so you change what users see by changing PHP.
 
 ## When to use Oriel
 
-Oriel fits a Laravel app built on Inertia and Vue that needs many data heavy screens: admin panels, back offices, settings pages, record lists with filters and bulk actions. You write those screens as PHP classes and keep Vue for the parts that need hand written components. Oriel pages and ordinary Inertia pages live side by side, so you can adopt it one route at a time.
+Oriel fits a Laravel app built on Inertia and Vue that has many data heavy screens, such as admin panels, back offices, settings pages and record lists with filters and bulk actions. You write those screens as PHP classes and keep Vue for the parts that need hand written components. Oriel pages and ordinary Inertia pages live side by side, so you can adopt Oriel one route at a time.
 
-If you know Filament, the PHP API will feel familiar: components are built with `make()` and configured with fluent methods of the same names.
+If you know Filament, the PHP API will feel familiar. Components are built with `make()` and configured with fluent methods of the same names.
 
 ## How a page travels
 
-1. You compose components in PHP: a section holding a form, a table with columns and filters.
+A page goes from your PHP to the browser in four steps:
+
+1. You compose components in PHP, such as a section that holds a form or a table with columns and filters.
 2. A page class returns them from `content()`. Oriel wraps them in an envelope and returns it as an Inertia prop.
-3. On the client, one Vue component receives the envelope and draws each node as a real component.
-4. When the user submits a form, sorts a table or runs an action, the request goes back to your Laravel routes, and the response carries the next envelope.
+3. One Vue component on the client receives the envelope and draws each node as a real component.
+4. When the user submits a form, sorts a table or runs an action, the request goes to your Laravel routes. The response carries the next envelope.
 
 ```php app/Pages/UsersPage.php
 namespace App\Pages;
@@ -41,15 +44,17 @@ class UsersPage extends Page
 }
 ```
 
-The envelope is plain JSON, described in [the wire protocol](/advanced/wire-protocol). Any renderer that speaks it can draw an Oriel page; `@orielphp/vue3` is the one Oriel ships.
+The envelope is plain JSON, described in [the wire protocol](/advanced/wire-protocol). Any renderer that speaks the protocol can draw an Oriel page. `@orielphp/vue3` is the renderer Oriel ships.
 
 ## The packages
 
-- `oriel/oriel` is the Composer package: the schema builders, pages, resources and the protocol.
-- `@orielphp/vue3` is the npm package: the Vue 3 renderer and the components it draws.
+Oriel has two packages:
+
+- `oriel/oriel` is the Composer package. It holds the schema builders, pages, resources and the protocol.
+- `@orielphp/vue3` is the npm package. It holds the Vue 3 renderer and the components it draws.
 
 [Getting started](/introduction/getting-started) installs both.
 
 ## Project status
 
-Oriel is before its 1.0 release, and its PHP API can still change. The wire protocol is versioned: every envelope carries the protocol integer, a breaking change bumps it, and [the changelog](/advanced/wire-protocol#changelog) records a migration note for each change. Pin to a known version while the API settles.
+Oriel is before its 1.0 release, and its PHP API can still change. The wire protocol is versioned. Every envelope carries the protocol integer, a breaking change bumps it, and [the changelog](/advanced/wire-protocol#changelog) records a migration note for each change. Pin a version while the API settles.

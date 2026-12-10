@@ -1,9 +1,9 @@
 ---
 title: "Empty state"
-description: "A block that says there is nothing here yet, with a heading, an icon and actions that would fill it."
+description: "Show an empty state when there is nothing to list yet: a heading, icon, description and actions, as a card or compact, anywhere in a schema."
 ---
 
-An empty state says there is nothing here yet and, usually, offers the action that would fill it. It is an ordinary schema component, so you can place it anywhere.
+An empty state says there is nothing here yet and usually offers the action that would fill it. It is an ordinary schema component, so you may place it anywhere.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -24,19 +24,19 @@ EmptyState::make('No invoices yet')
   <img className="hidden dark:block" src="/images/schemas/empty-state/default-dark.png" alt="Empty state with an inbox icon, a heading, a description and a button, centered" />
 </Frame>
 
-The heading is required: `make()` without one throws an `InvalidArgumentException`. It is the only thing a screen reader has to go on, because the icon is decorative. Add a description using `description()` and the buttons using `footer()`.
+The heading is required, and `make()` without one throws an `InvalidArgumentException`. A screen reader relies on the heading alone, because the icon is decorative. You may add a description using `description()` and buttons using `footer()`.
 
 ## Choosing the icon
 
-`icon()` sets the icon, `iconColor()` its color and `iconSize()` its size (`xs` to `2xl`, `xl` by default). The icon sits in a muted circle above the heading. An icon name that is not in the registry renders nothing.
+You may set the icon using the `icon()` method, its color using `iconColor()` and its size using `iconSize()`. The size runs from `xs` to `2xl`, and by default it is `xl`. The icon sits in a muted circle above the heading. An icon name that is not in the registry renders nothing.
 
 ## Drawing the surface
 
-By default the empty state draws a card around itself. `contained(false)` removes the border, background and side padding and leaves the content on the page, as in the example above. The vertical padding stays.
+By default, the empty state draws a card around itself. If you would like the content directly on the page, call `contained(false)`. It removes the border, background and side padding, as in the example above. The vertical padding stays.
 
 ## Making it compact
 
-`compact()` turns the empty state on its side: the icon moves beside the text and everything aligns to the start. It does not only tighten the padding. Use it for an empty state inside a panel rather than one that fills a page.
+You may turn the empty state on its side using the `compact()` method. The icon moves beside the text and everything aligns to the start. This suits an empty state inside a panel rather than one that fills a page:
 
 ```php
 use Oriel\Oriel\Schema\Components\EmptyState;
@@ -59,7 +59,7 @@ A [table](/tables/overview) has its own empty state, set on the table with `empt
 
 ## Method reference
 
-- `make(?string $heading = null)` Creates the empty state. A heading is required.
+- `make(?string $heading = null)` Create the empty state. A heading is required.
 - `heading(string|Closure $heading)` The title.
 - `description(string|Closure $description)` Text under the heading.
 - `icon(string|Closure|null $icon)` Icon name.

@@ -1,9 +1,9 @@
 ---
 title: "Fieldset"
-description: "A labelled, bordered group for related fields, with a two column layout by default."
+description: "Group related fields in a labelled fieldset with a legend and a two column layout. Set the columns, disable the fields or defer loading."
 ---
 
-A fieldset groups related fields inside a labelled border. It renders as a real `<fieldset>` with a `<legend>`, so assistive technology announces the grouping, and it lays its children out in two columns on large screens by default.
+A fieldset groups related fields inside a labelled border. It renders as a real `<fieldset>` with a `<legend>`, so assistive technology announces the grouping. By default, it lays its children out in two columns on large screens.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -18,7 +18,7 @@ Fieldset::make('Address')
 
 ## Setting the label
 
-Pass the label to `make()`, or set it later using `label()`. The label is drawn in the border as the legend. When you omit it, the fieldset renders as a plain bordered group.
+You may pass the label to `make()`, or set it later using the `label()` method. The renderer draws the label in the border as the legend. Without a label, the fieldset renders as a plain bordered group:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -43,7 +43,7 @@ The legend cannot be hidden: `hiddenLabel()` throws on a fieldset.
 
 ## Changing the columns
 
-You may change the two column default using `columns()`, which takes the same integer and breakpoint array shapes as [a grid](/schemas/grid). Children can span columns using `columnSpan()`.
+You may change the two column default using the `columns()` method. It takes the same integer and breakpoint array as [a grid](/schemas/grid). A child may span columns using `columnSpan()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -59,7 +59,7 @@ Fieldset::make('Address')
 
 ## Disabling a fieldset
 
-You may disable every field in the fieldset using `disabled()`. A field's own `disabled(false)` does not lift it, and a value posted for a disabled field is dropped when the form saves.
+You may disable every field in the fieldset using the `disabled()` method. A field's own `disabled(false)` does not lift it, and Oriel drops a value posted for a disabled field when the form saves:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -74,7 +74,7 @@ Fieldset::make('Address')
 
 ## Deferring the loading of content
 
-You may load the children only once the fieldset scrolls into view using `deferLoading()`. The labelled border renders at once and only the content waits. If the request fails, leaving and re-entering the viewport tries again. Some placements refuse it; [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them.
+You may load the children only when the fieldset scrolls into view using the `deferLoading()` method. The labelled border renders at once and only the content waits. If the request fails, leaving and re-entering the viewport tries again. Some placements refuse deferral, and [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fieldset;
@@ -89,7 +89,7 @@ Fieldset::make('Totals')
 ```
 
 <Warning>
-A deferred fieldset needs a `key()`. The renderer asks for the deferred content by that key, and the page throws when it is missing.
+A deferred fieldset needs a `key()`. The renderer asks for the deferred content by that key, and the page throws without one.
 </Warning>
 
 ## Method reference
@@ -97,11 +97,13 @@ A deferred fieldset needs a `key()`. The renderer asks for the deferred content 
 - `make(?string $label = null)` Create a fieldset, optionally with its label.
 - `label(string|Closure $label)` The legend text.
 - `schema(array $components)` The content.
-- `columns(array|int $columns = 2)` Content grid, two columns by default.
+- `columns(int|array $columns = 2)` Content grid, two columns by default.
 - `disabled(bool|Closure $condition = true)` Disable every field inside.
 - `disabledOn(Operation|string|array $operations)` Disable every field inside on these operations.
 - `deferLoading(bool|Closure $condition = true)` Load the content when the fieldset scrolls into view; needs `key()`.
 - `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
 - `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the children to a related record, as described in [relationships](/forms/relationships).
+- `mutateRelationshipDataBeforeFillUsing(?Closure $callback)`, `mutateRelationshipDataBeforeCreateUsing(?Closure $callback)` and `mutateRelationshipDataBeforeSaveUsing(?Closure $callback)` Reshape the related record's data.
+- `hiddenLabel(bool|Closure $condition = true)` Always throws on a fieldset, whose legend cannot be hidden.
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

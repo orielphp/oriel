@@ -1,9 +1,9 @@
 ---
 title: "Stack"
-description: "A vertical container that lays its children out one per row, with an optional gap between them."
+description: "Stack components vertically, one per row, with an optional gap. Use it to group children in a column, as a page body or inside a section or tab."
 ---
 
-A stack lays its children out vertically, one per row. It is the usual way to compose a page, and most Oriel trees begin with a stack at the root.
+A stack lays its children out vertically, one per row. You reach for it to group components in a single column, such as the body of a page or the content of a card.
 
 ```php
 use Oriel\Oriel\Schema\Components\Heading;
@@ -19,7 +19,7 @@ Stack::make()
 
 ## Adding children
 
-Pass the child components to `schema()`. They render in the order you list them, each on its own row.
+You may pass the child components to `schema()`. They render in the order you list them, each on its own row:
 
 ```php
 use Oriel\Oriel\Schema\Components\Badge;
@@ -33,11 +33,11 @@ Stack::make()
     ])
 ```
 
-A stack arranges its children in one column only. For a horizontal arrangement, use [a grid](/schemas/grid) or [a flex](/schemas/flex).
+A stack arranges its children in one column only. For a horizontal arrangement, use [a grid](/schemas/grid) or [a flex](/schemas/flex) row.
 
 ## Setting the gap
 
-You may set the space between children using `gap()`, in Tailwind spacing units: a gap of `6` is `1.5rem`. Without it the children sit directly against each other.
+You may set the space between children using the `gap()` method, in Tailwind spacing units. A gap of `6` is `1.5rem`. By default, the children sit directly against each other:
 
 ```php
 use Oriel\Oriel\Schema\Components\Stack;
@@ -51,7 +51,7 @@ Stack::make()
 
 ## Disabling the children
 
-You may disable every field in the stack using `disabled()`. A field's own `disabled(false)` does not lift it, and a value posted for a disabled field is dropped when the form saves.
+You may disable every field in the stack using the `disabled()` method. A field's own `disabled(false)` does not lift it, and Oriel drops a value posted for a disabled field when the form saves:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;

@@ -1,9 +1,9 @@
 ---
 title: "Flex"
-description: "Lay components out in a row that shares the available width, with stacking on narrow screens, alignment, a sticky option and a row of actions."
+description: "Lay components out in a flex row with unequal widths: stack on narrow screens, align, pin a sticky row and build a row of action buttons."
 ---
 
-A flex row places its children side by side and shares the available width between them. Reach for it when you want a row of unequal widths, such as a page heading beside an action, which a [grid](/schemas/grid)'s equal columns handle awkwardly.
+A flex row places its children side by side and shares the available width between them. You reach for it when you want a row of unequal widths, such as a page heading beside an action, which a [grid](/schemas/grid) handles poorly.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -28,11 +28,11 @@ Flex::make([
   <img className="hidden dark:block" src="/images/schemas/flex/header-dark.png" alt="Flex row with a heading and description on the left and a View projects button on the right" />
 </Frame>
 
-The children go straight into `make()`, and an empty row throws. Every component also accepts the methods in [the schemas overview](/schemas/overview). A page can draw this header row for you with [its header hooks](/pages/overview#composing-a-page-header).
+The children go straight into `make()`, and an empty row throws. A page can draw this header row for you with [its header hooks](/pages/overview#composing-a-page-header).
 
 ## Stacking on narrow screens
 
-By default the row stays horizontal at every width. You may name the breakpoint where it becomes horizontal using `from()`. Below that breakpoint the children stack.
+By default, the row stays horizontal at every width. You may name the breakpoint where it becomes horizontal using the `from()` method. Below that breakpoint, the children stack:
 
 ```php
 use Oriel\Oriel\Schema\Components\Flex;
@@ -44,11 +44,11 @@ Flex::make([
 ])->from('md')
 ```
 
-The breakpoints are `default`, `sm`, `md`, `lg`, `xl` and `2xl`. `from('default')` means horizontal everywhere, which is the same as leaving it unset.
+The breakpoints are `default`, `sm`, `md`, `lg`, `xl` and `2xl`. `from('default')` means horizontal everywhere, the same as leaving `from()` unset.
 
 ## Choosing which child takes the slack
 
-Every child grows to fill the free space. You may opt one out using `grow(false)`, so it takes only the width its content needs and the others absorb the rest.
+By default, every child grows to fill the free space. If you would like a child to take only the width its content needs, call `grow(false)` on it. The other children absorb the rest:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -85,7 +85,7 @@ Flex::make([
 
 ## Aligning the row
 
-`alignment()` distributes the children along the row and takes `start`, `center`, `end` or `between`, or an `Alignment` case. `align()` is a deprecated name for the same call. `verticalAlignment()` aligns them across the row and takes `start`, `center` or `end`. Both default to `start`.
+You may distribute the children along the row using the `alignment()` method. It takes `start`, `center`, `end` or `between`, or an `Alignment` case. `align()` is a deprecated name for the same method. You may align the children across the row using `verticalAlignment()`, which takes `start`, `center` or `end`. Both default to `start`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Flex;
@@ -100,11 +100,11 @@ Flex::make([
     ->verticalAlignment('center')
 ```
 
-Children grow by default, so there is no free space left to distribute. `grow(false)` on a child gives `alignment()` room to move it, as in the example. A [row of actions](#laying-out-a-row-of-actions) does that for each child.
+Children grow by default, so no free space is left to distribute. Call `grow(false)` on a child to give `alignment()` room to move it, as in the example. A [row of actions](#laying-out-a-row-of-actions) does this for each child.
 
 ## Laying out a row of actions
 
-You may lay out a row of buttons using `Actions::make()`. It is a flex row whose children keep to the width they need instead of filling the row, so `alignment()` has room to place them, and the buttons wrap onto a further line where they do not fit, as on a phone. Like a flex row it needs at least one child, and it takes `from()`, `verticalAlignment()` and `sticky()` too.
+You may lay out a row of buttons using `Actions::make()`. It is a flex row whose children keep the width they need instead of filling the row, so `alignment()` has room to place them. The buttons wrap onto a further line where they do not fit, as on a phone. Like a flex row, it needs at least one child, and it takes `from()`, `verticalAlignment()` and `sticky()` too:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -116,7 +116,7 @@ Actions::make([
 ])->alignment('end')
 ```
 
-You may let the actions share the row using `fullWidth()`, as the children of a flex row do. A full width row does not wrap. The row does not hide itself when every action inside it is hidden, so give it the same `visible()` condition.
+You may let the actions share the row using the `fullWidth()` method. A full width row does not wrap. The row does not hide itself when every action inside it is hidden, so give it the same `visible()` condition:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -130,7 +130,7 @@ Actions::make([
 
 ## Keeping a row in view
 
-You may pin the row to the bottom of the screen using `sticky()`. It stays there while the page scrolls past its place, and settles back into place once that place is in view. It suits a row of actions beneath a long form.
+You may pin the row to the bottom of the screen using the `sticky()` method. The row stays there while the page scrolls past its place, and settles back once that place is in view. This suits a row of actions beneath a long form:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -147,7 +147,7 @@ The pinned row keeps its own background, so the content behind it does not show 
 
 ## Ordering children
 
-A flex child is not a grid item, so `columnSpan()` and `columnStart()` are ignored inside a flex row. `columnOrder()` works, because ordering applies to flex children as well. A bare value applies from `lg` upward, as on [a grid](/schemas/grid#reordering-children).
+A flex child is not a grid item, so a flex row ignores `columnSpan()` and `columnStart()`. `columnOrder()` works, because ordering applies to flex children as well. A bare value applies from `lg` upward, as on [a grid](/schemas/grid#reordering-children):
 
 ```php
 use Oriel\Oriel\Schema\Components\Flex;
@@ -161,7 +161,7 @@ Flex::make([
 
 ## Deferring the loading of content
 
-You may withhold a row's children until it scrolls into view using `deferLoading()`. The row renders at once and its content arrives in a follow up request. If that request fails, leaving the viewport and returning tries again. Some placements refuse it; [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them.
+You may withhold a row's children until it scrolls into view using the `deferLoading()` method. The row renders at once and its content arrives in a follow up request. If that request fails, leaving the viewport and returning tries again. Some placements refuse deferral, and [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them:
 
 ```php
 use Oriel\Oriel\Schema\Components\Flex;
@@ -181,7 +181,7 @@ A deferred row needs a `key()`, because the renderer asks for the content by tha
 
 ### Flex
 
-- `make(array $schema)` Create the row from its children. At least one is required.
+- `make(array $schema = [])` Create the row from its children. At least one is required.
 - `from(string|Closure $breakpoint)` Breakpoint where the row becomes horizontal, stacking below it. `default`, `sm`, `md`, `lg`, `xl` or `2xl`.
 - `alignment(Alignment|string|Closure|null $alignment)` Distribution along the row: `start`, `center`, `end` or `between`. `align()` is the deprecated alias.
 - `verticalAlignment(string|Closure $alignment)` Alignment across the row: `start`, `center` or `end`.
@@ -191,10 +191,11 @@ A deferred row needs a `key()`, because the renderer asks for the content by tha
 - `disabledOn(Operation|string|array $operations)` Disable every field inside on these operations.
 - `inlineLabel(bool|Closure|null $condition = true)` Draw the labels of the fields inside beside their controls.
 - `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the children to a related record.
+- `mutateRelationshipDataBeforeFillUsing(?Closure $callback)`, `mutateRelationshipDataBeforeCreateUsing(?Closure $callback)` and `mutateRelationshipDataBeforeSaveUsing(?Closure $callback)` Reshape the related record's data.
 
 ### Actions
 
-- `make(array $actions)` Create the row from its actions. At least one is required.
+- `make(array $schema = [])` Create the row from its actions. At least one is required.
 - `fullWidth(bool|Closure $condition = true)` Let the actions share the row instead of keeping their own width.
 
 An actions row also takes every method of a flex row.

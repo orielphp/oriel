@@ -1,9 +1,9 @@
 ---
 title: "Text, heading and badge"
-description: "The three components that display plain content in a schema: inline text with color and type options, headings at six levels, and colored status badges."
+description: "Display plain content in a schema: Text with color, weight, icon, tooltip and copy button, Heading at six levels, and Badge for colored status labels."
 ---
 
-Text, heading and badge display content that is not tied to a record or a field. Use them to title a page, explain a section and label a status. Each takes its content in `make()`.
+Text, heading and badge display content that is not tied to a record or a field. You use them to title a page, explain a section and label a status. Each takes its content in `make()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Badge;
@@ -21,7 +21,7 @@ Stack::make()
 
 ## Heading
 
-A heading renders a title. Its level sets both the HTML tag and the size.
+A heading renders a title. Its level sets both the HTML tag and the size:
 
 ```php
 use Oriel\Oriel\Schema\Components\Heading;
@@ -31,7 +31,7 @@ Heading::make('Your account')
 
 ### Setting the text
 
-Pass the text to `make()`, or set it using `content()`. The two are equivalent.
+You may pass the text to `make()`, or set it using the `content()` method. The two are equivalent:
 
 ```php
 use Oriel\Oriel\Schema\Components\Heading;
@@ -42,7 +42,7 @@ Heading::make()
 
 ### Setting the level
 
-You may choose the level using `level()`, from `1` to `6`. A level of `1` renders an `h1` in the largest size. Without it, the heading renders at level `2`. The renderer clamps a value outside the range to the nearest level. A closure works too, and resolves when the schema is built.
+You may choose the level using the `level()` method, from `1` to `6`. A level of `1` renders an `h1` in the largest size. By default, the heading renders at level `2`. The renderer clamps a value outside the range to the nearest level:
 
 ```php
 use Oriel\Oriel\Schema\Components\Heading;
@@ -58,7 +58,7 @@ Heading::make('Team membership')
 
 ## Text
 
-Text renders a run of inline text. Use it for a sentence, a label or a caption inside a larger layout.
+Text renders a run of inline text. You use it for a sentence, a label or a caption inside a larger layout:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -68,7 +68,7 @@ Text::make('We will only use this to reply.')
 
 ### Setting the content
 
-Pass the content to `make()`, or set it using `content()`. The two are equivalent.
+You may pass the content to `make()`, or set it using the `content()` method. The two are equivalent:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -79,7 +79,7 @@ Text::make()
 
 ### Coloring the text
 
-You may color the text using `color()`, with one of `primary`, `gray`, `danger`, `success`, `warning` or `info`. Without a color the text keeps the color of its surroundings, so a label inside a colored badge stays readable. `primary` draws your theme's primary color, and `gray` gives muted text. A closure works too, and resolves when the schema is built.
+You may color the text using the `color()` method, with one of `primary`, `gray`, `danger`, `success`, `warning` or `info`. By default, the text keeps the color of its surroundings, so a label inside a colored badge stays readable. `primary` draws your theme's primary color, and `gray` gives muted text:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -95,7 +95,7 @@ Text::make('The node below declares a type no renderer registers.')
 
 ### Tuning the type
 
-You may set the type using `weight()`, `size()` and `fontFamily()`.
+You may set the type using the `weight()`, `size()` and `fontFamily()` methods:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -106,11 +106,11 @@ Text::make('ORD-4821')
     ->fontFamily('mono')
 ```
 
-`weight()` takes `thin`, `extralight`, `light`, `normal`, `medium`, `semibold`, `bold`, `extrabold` or `black`. `size()` takes `xs`, `sm`, `md` or `lg`, and `md` is the base size. `fontFamily()` takes `sans`, `serif` or `mono`, and `sans` is the inherited default. Each also accepts the matching enum case, and any other value throws.
+`weight()` takes `thin`, `extralight`, `light`, `normal`, `medium`, `semibold`, `bold`, `extrabold` or `black`. `size()` takes `xs`, `sm`, `md` or `lg`, and `md` is the base size. `fontFamily()` takes `sans`, `serif` or `mono`, and `sans` is the inherited default. Each also accepts the matching enum case. Any other value throws.
 
 ### Adding an icon
 
-You may put an icon beside the text using `icon()`. `iconPosition()` chooses the side, `before` (the default) or `after`, and `iconSize()` sizes the icon independently of the text, with `xs`, `sm`, `md`, `lg`, `xl` or `2xl`.
+You may put an icon beside the text using the `icon()` method. `iconPosition()` chooses the side, `before` (the default) or `after`. `iconSize()` sizes the icon independently of the text, with `xs`, `sm`, `md`, `lg`, `xl` or `2xl`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -121,11 +121,11 @@ Text::make('Overdue')
     ->iconPosition('after')
 ```
 
-The icon is decorative and carries no name of its own, since the words beside it say what it means. It takes the color of the text; there is no separate icon color.
+The icon is decorative and has no accessible name, because the words beside it say what it means. It takes the color of the text. Text has no separate icon color.
 
 ### Adding a tooltip
 
-You may add a tooltip using `tooltip()`. It opens on hover and on keyboard focus.
+You may add a tooltip using the `tooltip()` method. It opens on hover and on keyboard focus:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -138,7 +138,7 @@ Text::make('Handle with care')
 
 ### Making the text copyable
 
-You may let the reader copy the text to the clipboard using `copyable()`. `copyMessage()` sets the message shown after copying and implies `copyable()`. A copyable text renders as a button, so the keyboard can reach and press it.
+You may let the reader copy the text to the clipboard using the `copyable()` method. `copyMessage()` sets the message shown after copying and implies `copyable()`. A copyable text renders as a button, so the keyboard can reach it:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -150,7 +150,7 @@ Text::make('ORD-4821')
 
 ### Drawing the text as a badge
 
-You may draw the text as a badge using `badge()`. `color()` then colors the badge instead of the characters, and `icon()` places the icon inside it. Without a color the badge is `primary`, and a closure works too.
+You may draw the text as a badge using the `badge()` method. `color()` then colors the badge instead of the characters, and `icon()` places the icon inside it. By default, the badge is `primary`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -161,11 +161,11 @@ Text::make('Pending')
     ->icon('circle-alert')
 ```
 
-The text is the badge's label, so this is the same as putting a text inside a [badge](#badge). `weight()`, `size()`, `fontFamily()`, `tooltip()` and `copyable()` still style the label, while `grow()` and the other layout options place the badge.
+The text is the badge's label, so this is the same as putting a text inside a [badge](#badge). `weight()`, `size()`, `fontFamily()`, `tooltip()` and `copyable()` still style the label. `grow()` and the other layout options place the badge.
 
 ## Badge
 
-A badge is a small colored pill that labels a status or a category, such as "Active" or "Overdue".
+A badge is a small colored pill that labels a status or a category, such as "Active" or "Overdue":
 
 ```php
 use Oriel\Oriel\Schema\Components\Badge;
@@ -173,11 +173,11 @@ use Oriel\Oriel\Schema\Components\Badge;
 Badge::make('Active')
 ```
 
-The text you pass to `make()` becomes the label. Badge has no icon option; for one, use a [text drawn as a badge](#drawing-the-text-as-a-badge), or put a text with an `icon()` inside the badge using `schema()`.
+The text you pass to `make()` becomes the label. A badge has no icon option. For an icon, use a [text drawn as a badge](#drawing-the-text-as-a-badge), or put a text with an `icon()` inside the badge using `schema()`.
 
 ### Coloring the badge
 
-You may color the badge using `color()`, with one of `primary`, `gray`, `danger`, `success`, `warning` or `info`. The default is `primary`, and a closure works too. A badge fills its surface with the color and picks a matching text color, so `success` renders as a green pill. Text, by contrast, only tints its characters.
+You may color the badge using the `color()` method, with one of `primary`, `gray`, `danger`, `success`, `warning` or `info`. By default, the color is `primary`. A badge fills its surface with the color and picks a matching text color, so `success` renders as a green pill. Text only tints its characters:
 
 ```php
 use Oriel\Oriel\Schema\Components\Badge;
@@ -211,7 +211,7 @@ Section::make('Oriel link check')
 
 - `make(?string $content = null)` Create a text, optionally with its content.
 - `content(string|Closure $content)` The text to display.
-- `color(string|Closure $color)` `gray`, `danger`, `success`, `warning` or `info`; otherwise inherited. Colors the badge under `badge()`.
+- `color(string|Closure $color)` `primary`, `gray`, `danger`, `success`, `warning` or `info`; otherwise inherited. Colors the badge under `badge()`.
 - `weight(FontWeight|string $weight)` Font weight.
 - `size(TextSize|string $size)` `xs`, `sm`, `md` or `lg`.
 - `fontFamily(FontFamily|string $family)` `sans`, `serif` or `mono`.

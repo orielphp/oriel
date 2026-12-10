@@ -1,9 +1,9 @@
 ---
 title: "Tabs"
-description: "Split a long schema into tabs that show one panel at a time, with icons, badges, a persisted active tab, error markers and deferred content."
+description: "Split a long form or schema into tabs with one visible panel. Add icons and badges, keep the active tab in the URL, reveal errors and defer tab content."
 ---
 
-Tabs split a long schema into panels the reader moves between, showing one at a time. Each tab holds its own child schema and its own column grid.
+Tabs split a long schema into panels the reader moves between, one panel at a time. Each tab holds its own child schema and its own column grid. Tabs that filter the records of a resource's table are a different feature, covered in [listing records](/resources/listing#adding-tabs).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -23,15 +23,13 @@ Tabs::make('Account settings')
     ])
 ```
 
-The string passed to `Tabs::make()` names the tab list for assistive technology. It is not drawn on the page, so give it something a screen reader user can act on ("Account settings", not "Tabs").
+The string passed to `Tabs::make()` names the tab list for assistive technology. The page does not draw it, so give it a name a screen reader user can act on, such as "Account settings" and not "Tabs".
 
-Only `Tab` components may appear in `tabs()`. Anything else throws, because a child that is not a tab has no trigger to render.
-
-Tabs inside a form are submitted with it: every field in every tab is part of the form, whether or not its tab is open.
+Only `Tab` components may appear in `tabs()`. Anything else throws, because a child that is not a tab has no trigger to render. Tabs inside a form are submitted with it, so every field in every tab is part of the form whether or not its tab is open.
 
 ## Choosing the opening tab
 
-You may open a tab other than the first using `activeTab()`. It takes the position of the tab, counting from 1.
+You may open a tab other than the first using the `activeTab()` method. It takes the position of the tab, counting from 1:
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -47,7 +45,7 @@ Tabs::make('Account settings')
 
 ## Laying a tab out in columns
 
-You may arrange a tab's children in a grid using `columns()`. It works as it does on a [grid](/schemas/grid) or a [section](/schemas/section), and any child can span, start or reorder itself within it. A tab has one column by default.
+You may arrange a tab's children in a grid using the `columns()` method. It works as it does on a [grid](/schemas/grid) or a [section](/schemas/section), and a child may span, start or reorder itself within it. By default, a tab has one column:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -63,7 +61,7 @@ Tab::make('Profile')
     ])
 ```
 
-To give every tab the same grid, call `columns()` on `Tabs`. A tab that sets its own `columns()` keeps it, `columns(1)` included.
+If you would like every tab to have the same grid, call `columns()` on `Tabs`. A tab that sets its own `columns()` keeps it, `columns(1)` included:
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -79,7 +77,7 @@ Tabs::make('Account settings')
 
 ## Adding icons and badges
 
-You may put a registered icon beside a tab's label using `icon()`, which also takes a closure, and move it after the label using `iconPosition()` with `before` (the default) or `after`. You may add a count or a short status using `badge()`, decorated with `badgeColor()` and `badgeIcon()`.
+You may put a registered icon beside a tab's label using the `icon()` method. `iconPosition()` moves it after the label with `after`, and by default it is `before`. You may add a count or a short status using `badge()`, and style it with `badgeColor()` and `badgeIcon()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
@@ -92,7 +90,7 @@ Tab::make('Notifications')
     ->schema([])
 ```
 
-Badge colors are `primary` (the default), `danger`, `success`, `warning`, `info` and `gray`. The tab strip below shows one tab with an icon.
+Badge colors are `primary` (the default), `danger`, `success`, `warning`, `info` and `gray`. You may remove the surface around a tab strip using `contained(false)`, as the strip below does. Its first tab has an icon:
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -122,15 +120,13 @@ Tabs::make('Profile sections')
   <img className="hidden dark:block" src="/images/schemas/tabs/icons-dark.png" alt="Tab strip with three tabs, the first marked with a check icon" />
 </Frame>
 
-Icon names come from the renderer's registry. An unregistered name renders nothing and warns in development, so register the icons your application uses.
-
-A tab always shows its label. `hiddenLabel()` throws on a tab and on the tabs container; keep the label and add an icon beside it.
+Icon names come from the renderer's registry. An unregistered name renders nothing and warns in development, so register the icons your application uses. A tab always shows its label, and `hiddenLabel()` throws on a tab and on the tabs container.
 
 ## Changing the presentation
 
-By default, the tabs sit on a bordered surface, the tab list runs above the panels, and a tab list that overflows scrolls sideways. You may change each of these:
+By default, the tabs sit on a bordered surface, the tab list runs above the panels, and a tab list that overflows scrolls sideways. You may change each of these using a method:
 
-- `contained(false)` drops the bordered surface, which suits tabs already inside a section or another card.
+- `contained(false)` removes the bordered surface. This suits tabs already inside a section or another card.
 - `vertical()` puts the tab list beside the panels. The up and down arrow keys then move between tabs.
 - `scrollable(false)` wraps an overflowing tab list onto further lines instead of scrolling it.
 
@@ -145,7 +141,7 @@ Tabs::make('Account settings')
 
 ## Keeping the active tab in the URL
 
-You may write the active tab to a query parameter using `persistTabInQueryString()`. A visit to that URL opens the same tab, so a reload or a shared link lands where the reader was. Changing tab replaces the URL and adds no browser history entry.
+You may write the active tab to a query parameter using the `persistTabInQueryString()` method. A visit to that URL opens the same tab, so a reload or a shared link lands where the reader was. Changing tab replaces the URL and adds no browser history entry:
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -155,7 +151,7 @@ Tabs::make('Account settings')
     ->tabs([])
 ```
 
-The parameter is named `tab` by default. Pass your own when a page carries more than one tabbed schema.
+By default, the parameter is named `tab`. If a page carries more than one tabbed schema, pass your own name:
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -165,7 +161,7 @@ Tabs::make('Account settings')
     ->tabs([])
 ```
 
-The value written is the tab's key, which Oriel derives from a slug of its label. A parameter that names no tab on the page is ignored and `activeTab()` applies. Set `key()` on a tab when you want a stable URL that survives rewording the label.
+The value written is the tab's key, which Oriel derives from a slug of its label. A parameter that names no tab on the page is ignored, and `activeTab()` applies. If you want a URL that survives rewording the label, set `key()` on the tab:
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
@@ -177,7 +173,7 @@ Tab::make('Danger zone')
 
 ## Revealing errors in a tab you cannot see
 
-When a form submit fails, the first tab holding an error opens and every tab holding an error is marked, so a failure in a closed tab is never hidden. The marker is an icon with text that assistive technology announces, not color alone. [Validation](/forms/validation#showing-errors-in-hidden-tabs) describes when the reveal happens and how compound fields count.
+When a form submit fails, the first tab that holds an error opens and every tab that holds an error is marked, so a closed tab never hides a failure. The marker is an icon with text that assistive technology announces, not color alone. [Validation](/forms/validation#showing-errors-in-hidden-tabs) describes when the reveal happens and how compound fields count.
 
 ## Navigating with the keyboard
 
@@ -185,7 +181,7 @@ The arrow keys move between tabs and wrap at the ends, and Home and End jump to 
 
 ## Deferring the loading of content
 
-You may withhold a tab's content until the reader selects it using `deferLoading()` on the `Tab`. The tab itself, with its label, icon and badge, is in the tab list from the first response. If the fetch fails, leaving the tab and returning to it tries again. Some placements refuse it; [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them.
+You may withhold a tab's content until the reader selects the tab using the `deferLoading()` method on the `Tab`. The tab list shows the tab, with its label, icon and badge, from the first response. If the fetch fails, leaving the tab and returning to it tries again. Some placements refuse deferral, and [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them:
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -211,38 +207,41 @@ Tabs::make('Portfolio detail')
   <img className="hidden dark:block" src="/images/schemas/tabs/deferred-dark.png" alt="Tabs labelled Overview and Budget with the Overview panel open" />
 </Frame>
 
-A deferred tab needs no `key()`, because its key comes from its label. Set one yourself if you plan to reword the label, if the label is a closure, or if two deferred tabs share a label.
+A deferred tab needs no `key()`, because its key comes from its label. Set one yourself if you might reword the label, if the label is a closure, or if two deferred tabs share a label.
 
 ## Method reference
 
 `Tabs`:
 
 - `make(?string $label = null)` Create the tabs; the label names the tab list for assistive technology.
-- `label(Closure|string $label)` Set the tab list's accessible name.
+- `label(string|Closure $label)` Set the tab list's accessible name.
+- `hiddenLabel(bool|Closure $condition = true)` Always throws on the tabs container.
 - `tabs(array $tabs)` The `Tab` children; any other component throws.
-- `columns(array|int $columns = 2)` The grid of every tab that does not set its own.
-- `activeTab(Closure|int $activeTab)` Position of the opening tab, counting from 1.
-- `contained(Closure|bool $condition = true)` Draw the bordered surface (default); `false` removes it.
-- `vertical(Closure|bool $condition = true)` Put the tab list beside the panels.
-- `scrollable(Closure|bool $condition = true)` Scroll an overflowing tab list (default); `false` wraps it.
-- `persistTabInQueryString(Closure|string|null $key = 'tab')` Keep the active tab in this query parameter; `null` turns it off.
-- `disabled(Closure|bool $condition = true)` Disable every field inside.
+- `columns(int|array $columns = 2)` The grid of every tab that does not set its own.
+- `activeTab(int|Closure $activeTab)` Position of the opening tab, counting from 1.
+- `contained(bool|Closure $condition = true)` Draw the bordered surface (default); `false` removes it.
+- `vertical(bool|Closure $condition = true)` Put the tab list beside the panels.
+- `scrollable(bool|Closure $condition = true)` Scroll an overflowing tab list (default); `false` wraps it.
+- `persistTabInQueryString(string|Closure|null $key = 'tab')` Keep the active tab in this query parameter; `null` turns it off.
+- `disabled(bool|Closure $condition = true)` Disable every field inside.
 - `disabledOn(Operation|string|array $operations)` Disable every field inside on these operations.
-- `inlineLabel(Closure|bool|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
+- `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
 
 `Tabs\Tab`:
 
 - `make(?string $label = null)` Create a tab; the label is the tab's name and derives its key.
-- `label(Closure|string $label)` Set the tab's label.
-- `columns(array|int $columns = 2)` The tab's own grid. One column unless this or `Tabs::columns()` says otherwise.
+- `label(string|Closure $label)` Set the tab's label.
+- `columns(int|array $columns = 2)` The tab's own grid. One column unless this or `Tabs::columns()` says otherwise.
 - `icon(string|Closure $icon)` Registered icon beside the label.
 - `iconPosition(string $position)` `before` (default) or `after`.
-- `badge(Closure|string|int|float $badge)` Count or short status beside the label.
-- `badgeColor(string $color)` Badge color.
+- `badge(string|int|float|Closure $badge)` Count or short status beside the label.
+- `badgeColor(string|Closure $color)` Badge color.
 - `badgeIcon(string $icon)` Icon inside the badge.
-- `deferLoading(Closure|bool $condition = true)` Load the tab's content when it is selected.
-- `disabled(Closure|bool $condition = true)` Disable every field in the tab.
+- `deferLoading(bool|Closure $condition = true)` Load the tab's content when it is selected.
+- `disabled(bool|Closure $condition = true)` Disable every field in the tab.
 - `disabledOn(Operation|string|array $operations)` Disable every field in the tab on these operations.
-- `inlineLabel(Closure|bool|null $condition = true)` Labels beside their fields for every field in the tab.
+- `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field in the tab.
+- `hiddenLabel(bool|Closure $condition = true)` Always throws on a tab.
+- `query(?Closure $callback)`, `modifyQueryUsing(?Closure $callback)`, `excludeQueryWhenResolvingRecord(bool|Closure $condition = true)`, `lazyLoadedBadge(bool|Closure $condition = true)` and `deferBadge(bool|Closure $condition = true)` Only a [resource's list tabs](/resources/listing) read these. Inside `Tabs` they throw.
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

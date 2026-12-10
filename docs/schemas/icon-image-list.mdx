@@ -1,9 +1,9 @@
 ---
 title: "Icon, image and list"
-description: "Three small components for what a schema needs besides text: a standalone icon, a picture you place, and a bulleted list of components."
+description: "Add a standalone icon, an image with alt text or a bulleted list to a schema: set the icon color and size, the image size and alignment, and the list columns."
 ---
 
-An icon, an image and an unordered list are small components that are not bound to a record or a field. Use them for a status glyph, a picture or a short list inside a larger layout. For text, headings and badges see [text, heading and badge](/schemas/text-heading-badge).
+An icon, an image and an unordered list are small components that are not bound to a record or a field. You use them for a status glyph, a picture or a short list inside a larger layout. For text, headings and badges, see [text, heading and badge](/schemas/text-heading-badge).
 
 ```php
 use Oriel\Oriel\Schema\Components\Icon;
@@ -25,7 +25,7 @@ Stack::make()
 
 ## Icon
 
-An icon renders one glyph. Pass its name to `make()`; names come from the same registry as an [icon column](/tables/columns/icon), and an unknown name renders nothing.
+An icon renders one glyph. You pass its name to `make()`. Names come from the same registry as an [icon column](/tables/columns/icon), and an unknown name renders nothing:
 
 ```php
 use Oriel\Oriel\Schema\Components\Icon;
@@ -41,11 +41,11 @@ Icon::make('circle-check')
   <img className="hidden dark:block" src="/images/schemas/icon-image-list/icon-dark.png" alt="Large green check icon" />
 </Frame>
 
-`color()` takes `primary`, `danger`, `success`, `warning`, `info` or `gray`, and without a color the icon keeps the color of its surroundings. `primary` draws your theme's primary color. `size()` takes `xs`, `sm`, `md`, `lg`, `xl` or `2xl`, and defaults to `md`. Any other size throws an `InvalidArgumentException`. `tooltip()` shows text on hover and focus.
+`color()` takes `primary`, `danger`, `success`, `warning`, `info` or `gray`. By default, the icon keeps the color of its surroundings, and `primary` draws your theme's primary color. `size()` takes `xs`, `sm`, `md`, `lg`, `xl` or `2xl`, and by default it is `md`. Any other size throws an `InvalidArgumentException`. `tooltip()` shows text on hover and focus.
 
 ### Labeling the icon
 
-`label()` is how a screen reader hears the icon. With a label the icon is content and is announced as an image. Without one it is decorative and hidden. Add a label whenever the icon is the only thing conveying meaning.
+You may name the icon for a screen reader using the `label()` method. With a label, the icon is content and a screen reader announces it as an image. Without one, the icon is decorative and hidden. Add a label whenever the icon is the only thing that conveys meaning:
 
 ```php
 use Oriel\Oriel\Schema\Components\Icon;
@@ -57,7 +57,7 @@ Icon::make('circle-alert')
 
 ## Image
 
-An image renders a picture you place. Pass the URL and the alt text to `make()`; both are required, and `make()` throws an `InvalidArgumentException` without them. Pass `''` as the alt text to mark the image as decorative.
+An image renders a picture you place. You pass the URL and the alt text to `make()`. Both are required, and `make()` throws an `InvalidArgumentException` without them. Pass `''` as the alt text to mark the image as decorative:
 
 ```php
 use Oriel\Oriel\Schema\Components\Image;
@@ -71,11 +71,11 @@ Image::make('/favicon.svg', 'The Oriel mark')
   <img className="hidden dark:block" src="/images/schemas/icon-image-list/image-dark.png" alt="Small square logo image" />
 </Frame>
 
-This is not an image entry. An [infolist](/infolists/overview) image entry reads a field from a record; this component is a picture whose URL you write into the schema.
+An image is not an image entry. An [infolist](/infolists/overview) image entry reads a field from a record. This component is a picture whose URL you write into the schema.
 
 ### Setting the size
 
-`imageWidth()`, `imageHeight()` and `imageSize()` (both at once) take a number of pixels or any CSS length, so `imageWidth('12rem')` works as well as `imageWidth(192)`. Without a size the image renders at its natural size, shrinking to fit its container.
+You may set the size using `imageWidth()`, `imageHeight()` and `imageSize()`, which sets both. Each takes a number of pixels or any CSS length, so `imageWidth('12rem')` works as well as `imageWidth(192)`. By default, the image renders at its natural size and shrinks to fit its container:
 
 ```php
 use Oriel\Oriel\Schema\Components\Image;
@@ -87,7 +87,7 @@ Image::make('/img/receipt.png', 'A scanned receipt')
 
 ### Aligning the image
 
-`alignment()` places the image within its row. The renderer honors `start` (the default), `center`, `end` and `between`.
+You may place the image within its row using the `alignment()` method. The renderer honors `start` (the default), `center`, `end` and `between`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Image;
@@ -97,11 +97,11 @@ Image::make('/img/receipt.png', 'A scanned receipt')
     ->alignment('center')
 ```
 
-`tooltip()` shows text on hover and focus.
+You may also show text on hover and focus using `tooltip()`.
 
 ## UnorderedList
 
-An unordered list renders a real `ul`, so a screen reader announces how many items there are and which one it is on. It holds components, not strings, so wrap each item in `Text` or any other component.
+An unordered list renders a real `ul`, so a screen reader announces how many items there are and which one it is on. It holds components and not strings, so wrap each item in `Text` or another component:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -122,7 +122,7 @@ UnorderedList::make([
 
 ### Setting the text size
 
-`size()` sets the text size of every item: `xs`, `sm`, `md` or `lg`. The default is `md`.
+You may set the text size of every item using the `size()` method. It takes `xs`, `sm`, `md` or `lg`, and by default it is `md`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -136,7 +136,7 @@ UnorderedList::make([
 
 ### Setting the columns
 
-Items flow into two columns from the `sm` breakpoint up. `columns()` replaces that. A number gives that many columns at every width, and an array sets columns per breakpoint (`sm`, `md`, `lg`, `xl`), up to twelve.
+By default, items flow into two columns from the `sm` breakpoint up. You may change that using the `columns()` method. A number gives that many columns at every width. An array sets columns per breakpoint (`sm`, `md`, `lg`, `xl`), up to twelve:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -154,7 +154,7 @@ UnorderedList::make([
 
 ### Icon
 
-- `make(?string $icon = null)` Creates the icon from a registry name. A name is required.
+- `make(?string $icon = null)` Create the icon from a registry name. A name is required.
 - `icon(string|Closure $icon)` Replaces the icon name.
 - `color(string|Closure $color)` Icon color. Without one the icon keeps its surroundings' color.
 - `size(IconSize|string $size)` `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. Defaults to `md`.
@@ -163,7 +163,7 @@ UnorderedList::make([
 
 ### Image
 
-- `make(?string $url = null, ?string $alt = null)` Creates the image. Both arguments are required.
+- `make(?string $url = null, ?string $alt = null)` Create the image. Both arguments are required.
 - `url(string|Closure $url)` Replaces the image URL.
 - `alt(string|Closure $alt)` Alt text. `''` marks the image decorative.
 - `imageWidth(int|string|Closure $width)` Pixels or a CSS length.
@@ -174,8 +174,8 @@ UnorderedList::make([
 
 ### UnorderedList
 
-- `make(array $components = [])` Creates the list from its items.
+- `make(array $components = [])` Create the list from its items.
 - `size(TextSize|string $size)` Item text size: `xs`, `sm`, `md` (default) or `lg`.
-- `columns(array|int $columns = 2)` Column count, or counts per breakpoint. Two from `sm` by default.
+- `columns(int|array $columns = 2)` Column count, or counts per breakpoint. Two from `sm` by default.
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).
