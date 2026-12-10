@@ -46,7 +46,7 @@ Table::make('users')
     ])
 ```
 
-`defaultSort()` may name any declared column, sortable or not. A column the table does not declare throws an `InvalidArgumentException` when the page renders.
+`defaultSort()` may name any declared column, sortable or not. A column the table does not declare throws an `InvalidArgumentException` when the page renders. The one exception is the model's primary key as a tiebreaker after the first column.
 
 ### Ordering by more than one column
 

@@ -229,7 +229,7 @@ Table::make('users')
     ->searchUsing(fn (Builder $query, string $search): Builder => $query->where('name', 'like', "{$search}%"))
 ```
 
-A table fed by a `records()` array shows it unsearched. `searchUsing()`, `query` closures, closure targets and dot path targets need a `query()` data source. On a `records()` table they throw an `InvalidArgumentException`.
+A table fed by a `records()` array shows it unsearched. `searchUsing()`, the `query` closure of `searchable()` and closure targets need a `query()` data source. On a `records()` closure table they throw a `LogicException` when the table serializes. A `records()` array never applies them.
 
 ## Searching for special characters
 
