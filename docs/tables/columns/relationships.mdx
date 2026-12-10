@@ -1,9 +1,9 @@
 ---
 title: "Relationships and aggregates"
-description: "Show values from related models and JSON attributes using dot paths, and show counts, totals and averages of related rows using aggregate columns."
+description: "Show a related model's value or a JSON key in a table column with a dot path, and show counts, sums, averages or existence of related rows with aggregate columns."
 ---
 
-A column can show data that does not live in the row's own columns: a value on a related model, a key inside a JSON attribute, or a number computed from related rows. Reach into a relationship or a JSON attribute with a dot path, and compute a number with an aggregate helper.
+A column can show data that does not live in the row's own attributes: a value on a related model, a key inside a JSON attribute, or a number computed from related rows. You reach into a relationship or a JSON attribute with a dot path, and compute a number with an aggregate method.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -16,9 +16,11 @@ TextColumn::make('owner.name')
 
 ## Reading a value across a relationship
 
-Separate the relationship from the attribute with a dot. `owner.name` shows the name of the row's `owner`. A missing value, such as a row with no owner, shows as empty rather than throwing.
+Separate the relationship from the attribute with a dot. The key `owner.name` shows the name of the row's `owner`. A missing value, such as a row with no owner, shows as empty and does not throw.
 
-The table loads the relationship with its rows, as Filament does, so a column over `owner` costs one query for the page rather than one per row. Every hop of a deeper path loads too (`author.company.name` loads `author.company`), a to-many path loads its related rows, and a polymorphic `MorphTo` loads per type and stops there. The same relationships load on the [selection a bulk action reads](/tables/actions/bulk). To constrain what loads, eager load it yourself on the query you give the table, and the table keeps your declaration:
+The table loads the relationship with its rows, so a column over `owner` costs one query for the page and not one per row. Every hop of a deeper path loads too: `author.company.name` loads `author.company`. A to-many path loads its related rows, and a polymorphic `MorphTo` loads per type and stops there. The same relationships load on the [selection a bulk action reads](/tables/actions/bulk).
+
+To constrain what loads, eager load it yourself on the query you give the table. The table keeps your declaration:
 
 ```php
 use App\Models\Project;
@@ -33,13 +35,13 @@ Table::make('projects')
 
 A path over a relationship sorts and searches without any extra declaration. Sorting orders by the related value, and searching matches the related value. Paths of any depth work, so `author.company.name` walks both relationships.
 
-Two paths cannot sort. A path through a to-many relationship has several related rows per row, so there is no single value to order by. A path through a polymorphic `MorphTo` relationship has no single related table. Both throw when the table renders, and the alternative is an [aggregate column](#counting-related-rows) or a column on the table's own model. A to-many path still searches, matching rows where any related row matches.
+Two kinds of path cannot sort. A path through a to-many relationship has several related rows per row, so there is no single value to order by. A path through a polymorphic `MorphTo` relationship has no single related table. Both throw when the table renders. Use an [aggregate column](#counting-related-rows) or a column on the table's own model instead. A to-many path still searches, and matches rows where any related row matches.
 
-The derived header for a path comes from the segment before the last dot, so `owner.name` reads "Owner". Set `label()` when you want something else.
+The derived header for a path comes from the segment before the last dot, so `owner.name` reads "Owner". Set `label()` for another header.
 
 ## Reading a value from a JSON attribute
 
-A dot path also reaches into an attribute your model casts to an array or to JSON. `data.title` shows the `title` key of the `data` attribute, and `data.meta.status` goes a level deeper. A missing key shows as empty.
+A dot path also reaches into an attribute that your model casts to an array or to JSON. The key `data.title` shows the `title` key of the `data` attribute, and `data.meta.status` goes a level deeper. A missing key shows as empty:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -50,11 +52,11 @@ TextColumn::make('data.title')
     ->sortable()
 ```
 
-A path over a `records()` source reads nested array keys the same way. Sorting and searching a JSON path run in the database, and work when the model casts the attribute with `array`, `json`, `object` or `collection`.
+A path over a `records()` source reads nested array keys the same way. Sorting and searching a JSON path run in the database. They work when the model casts the attribute with `array`, `json`, `object` or `collection`.
 
 ### Declaring a JSON attribute behind a class cast
 
-A class cast such as `AsArrayObject`, `AsCollection` or a cast you wrote yourself cannot be recognized as JSON, so a path over it throws when you sort or search. Declare the attribute using `jsonPath()`.
+A class cast such as `AsArrayObject`, `AsCollection` or a cast you wrote yourself is not recognized as JSON, so a path over it throws when you sort or search. Declare the attribute using the `jsonPath()` method:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -71,7 +73,7 @@ TextColumn::make('metadata.region')
   <img className="hidden dark:block" src="/images/tables/columns/relationships/json-path-dark.png" alt="Table column showing a region read from a JSON attribute" />
 </Frame>
 
-`jsonPath()` needs a dot path and a `query()` source, and throws without them. The path may be the column's key or an attribute passed to `sortable()`, so a column whose value comes from `state()` can sort by the JSON path that value lives at:
+`jsonPath()` needs a dot path and a `query()` source, and throws without them. The path may be the column's key or an attribute passed to `sortable()`. So a column whose value comes from `state()` can sort by the JSON path that the value lives at:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -82,9 +84,9 @@ TextColumn::make('region')
     ->jsonPath()
 ```
 
-The JSON column is qualified with the model's table, so a join that brings another column of the same name does not make the order ambiguous. On MySQL and MariaDB, which compare a value extracted from JSON byte by byte, a JSON path orders under the connection's configured `collation`, the same comparison a text column gets. A number stored in JSON still orders as text.
+The JSON column is qualified with the model's table, so a join that brings another column of the same name does not make the order ambiguous. MySQL and MariaDB compare a value extracted from JSON byte by byte. On them, a JSON path orders under the connection's configured `collation`, as a text column does. A number stored in JSON still orders as text.
 
-`jsonPath()` also throws on a path that starts with a relationship, which needs no declaration. A relationship followed by a JSON attribute, such as `author.meta.title`, is one relationship hop and then a JSON read, and needs no declaration either.
+`jsonPath()` also throws on a path that starts with a relationship, which needs no declaration. A relationship followed by a JSON attribute, such as `author.meta.title`, is one relationship hop and then a JSON read. It needs no declaration either.
 
 <Warning>
 A column over a path cannot carry a summarizer, because aggregating a value extracted from JSON gives different answers on different databases.
@@ -92,7 +94,7 @@ A column over a path cannot carry a summarizer, because aggregating a value extr
 
 ## Counting related rows
 
-You may show how many related rows a row has using `counts()`. The table adds the count to its own query, so it costs one query however many rows the page shows.
+You may show how many related rows a row has using the `counts()` method. The table adds the count to its own query, so it costs one query however many rows the page shows:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -102,13 +104,13 @@ TextColumn::make('tasks_count')
     ->counts('tasks')
 ```
 
-The column's key must be the name Laravel gives the aggregate, because that is where the value arrives. A count of `tasks` is `tasks_count`. A column named anything else throws as soon as you call `counts()`, and the message gives the key to use.
+The column's key must be the name Laravel gives the aggregate, because the value arrives under that name. A count of `tasks` is `tasks_count`. A column with any other key throws when you call `counts()`, and the message gives the key to use.
 
 Aggregates need a `query()` source over an Eloquent model, because the relationship lives on the model.
 
 ## Checking, averaging and totalling related rows
 
-The other aggregates follow the same naming rule: `exists()` gives `tasks_exists`, and `avg()`, `max()`, `min()` and `sum()` take the column to aggregate and give `tasks_avg_hours`, `tasks_max_hours`, `tasks_min_hours` and `tasks_sum_hours`.
+The other aggregates follow the same naming rule. `exists()` gives `tasks_exists`. The methods `avg()`, `max()`, `min()` and `sum()` take the column to aggregate and give `tasks_avg_hours`, `tasks_max_hours`, `tasks_min_hours` and `tasks_sum_hours`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -120,11 +122,11 @@ TextColumn::make('tasks_min_hours')->min('tasks', 'hours');
 TextColumn::make('tasks_sum_hours')->sum('tasks', 'hours');
 ```
 
-Laravel's alias form works too: `counts('tasks as open_tasks')` writes the value to `open_tasks`, which is then the key to use.
+Laravel's alias form works too. `counts('tasks as open_tasks')` writes the value to `open_tasks`, which is then the key to use.
 
 ## Scoping the related rows
 
-You may narrow the related rows before they are counted or aggregated by passing an array. The key is the relationship and the value is a closure that scopes its query.
+You may narrow the related rows before the table counts or aggregates them by passing an array. The key is the relationship and the value is a closure that scopes its query:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -139,7 +141,7 @@ TextColumn::make('tasks_count')
 
 ## Sorting and summarizing an aggregate
 
-Once the query has run, an aggregate column is an ordinary column. It sorts from its header and takes footer summaries.
+Once the query has run, an aggregate column is an ordinary column. It sorts from its header and takes [footer summaries](/tables/summaries):
 
 ```php
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
@@ -162,16 +164,16 @@ Marking an aggregate column `searchable()` makes the table's search query fail, 
 
 ## Hiding an aggregate column
 
-A column you take away with `hidden()` costs nothing, because the table adds its aggregate to the query only for columns it keeps. A column the reader hides in the column manager is still computed, because that choice lives in their browser and the server never sees it. When a column the reader rarely wants is expensive to compute, remove it with `hidden()` rather than `toggleable()`.
+A column you remove with `hidden()` costs nothing, because the table adds an aggregate to the query only for columns it keeps. A column the reader hides in the column manager is still computed, because that choice lives in their browser and the server never sees it. If a column is expensive to compute and the reader rarely wants it, use `hidden()` and not `toggleable()`.
 
 ## Method reference
 
 Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).
 
-- `counts(Closure|array|string|null $relationships)` Counts related rows. The key must be `<relationship>_count`.
-- `exists(Closure|array|string|null $relationships)` Checks whether related rows exist. The key must be `<relationship>_exists`.
-- `avg(Closure|array|string|null $relationship, Expression|Closure|string|null $column)` Averages a related column. The key must be `<relationship>_avg_<column>`.
-- `max(Closure|array|string|null $relationship, Expression|Closure|string|null $column)` Takes the largest related value. The key must be `<relationship>_max_<column>`.
-- `min(Closure|array|string|null $relationship, Expression|Closure|string|null $column)` Takes the smallest related value. The key must be `<relationship>_min_<column>`.
-- `sum(Closure|array|string|null $relationship, Expression|Closure|string|null $column)` Totals a related column. The key must be `<relationship>_sum_<column>`.
+- `counts(string|array|Closure|null $relationships)` Counts related rows. The key must be `<relationship>_count`.
+- `exists(string|array|Closure|null $relationships)` Checks whether related rows exist. The key must be `<relationship>_exists`.
+- `avg(string|array|Closure|null $relationship, string|Expression|Closure|null $column)` Averages a related column. The key must be `<relationship>_avg_<column>`.
+- `max(string|array|Closure|null $relationship, string|Expression|Closure|null $column)` Takes the largest related value. The key must be `<relationship>_max_<column>`.
+- `min(string|array|Closure|null $relationship, string|Expression|Closure|null $column)` Takes the smallest related value. The key must be `<relationship>_min_<column>`.
+- `sum(string|array|Closure|null $relationship, string|Expression|Closure|null $column)` Totals a related column. The key must be `<relationship>_sum_<column>`.
 - `jsonPath(bool $condition = true)` Declares that the head of a dot path is a JSON attribute behind a class cast.

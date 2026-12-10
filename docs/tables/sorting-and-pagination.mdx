@@ -1,9 +1,10 @@
 ---
 title: "Sorting and pagination"
-description: "Set a table's default order, sort by expressions, understand how the base query order and the primary key behave, and choose page sizes, disable pagination, or page without a count."
+description: "Set a table's default sort, order by several columns or by null placement, choose page sizes, turn pagination off, or page in simple or cursor mode without a row count."
+keywords: ["cursor pagination", "keyset", "per page", "page size", "default sort", "order by", "simple pagination"]
 ---
 
-A table sorts by the column a reader clicks, or by the default order you declare, and splits its rows into pages. This page covers the order a table applies to its rows and the pager beneath them.
+A table sorts by the column a reader clicks or by the default sort you declare, and splits its rows into pages. Reach for this page to set the default order, change the page sizes, or page a large table cheaply.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -22,11 +23,13 @@ Table::make('members')
     ])
 ```
 
-The table keeps its sort, page and page size in the query string, so a sorted, paged view is a link you can share. Only a column marked `sortable()` can be sorted from its header or the URL, and a sort that names any other column is ignored. Sorting and paging apply to `query()` tables and `records()` closures; a `records()` array is shown as given, so it sends no sortable header, no active sort and no "Rows per page" select, and a `defaultSort()` on one reports nothing.
+The table keeps its sort, page and page size in the query string, so a sorted, paged view is a link you can share. Only a column marked `sortable()` sorts from its header or the URL. A sort that names any other column is ignored.
+
+Sorting and paging apply to `query()` tables and `records()` closures. A `records()` array is shown as given, so it has no sortable header, no active sort and no "Rows per page" select.
 
 ## Setting the default sort
 
-`defaultSort()` sets the column and direction a table uses before the reader sorts it. The direction is `asc` or `desc`, and anything else throws an `InvalidArgumentException` as you build the table.
+You may set the column and direction a table uses before the reader sorts it using the `defaultSort()` method. The direction is `asc` or `desc`, and anything else throws an `InvalidArgumentException`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -43,11 +46,11 @@ Table::make('users')
     ])
 ```
 
-Only `sortable()` columns sort from the header, but `defaultSort()` may name any declared column. A column it names that the table does not declare throws.
+`defaultSort()` may name any declared column, sortable or not. A column the table does not declare throws an `InvalidArgumentException` when the page renders.
 
 ### Ordering by more than one column
 
-`defaultSort()` also accepts a map of column to direction, for an order that needs a tiebreaker. It is a map because a column cannot be ordered twice.
+If the order needs a tiebreaker, pass `defaultSort()` a map of column to direction. A column cannot be ordered twice, so it is a map:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -64,17 +67,19 @@ Table::make('notifications')
     ])
 ```
 
-That reads as "unread first, newest unread first". On SQLite and MySQL a null sorts first ascending, so the unread rows lead; PostgreSQL puts nulls last, which the `nullness()` expression below avoids. A tiebreaker only breaks ties: every unread row ties on `read_at`, so `created_at` orders that group, while the read rows have distinct `read_at` values and `created_at` never applies to them. For one order across every row, use an expression instead.
+This reads as "unread first, newest unread first". SQLite and MySQL sort a null first when ascending, so the unread rows lead. PostgreSQL puts nulls last, which the `nullness()` expression below avoids.
 
-When the reader clicks a header, the clicked column becomes the primary sort and every declared column it did not name stays behind it as a tiebreaker. A tiebreaker has no header control and never appears in the URL.
+A tiebreaker only breaks ties. Every unread row ties on `read_at`, so `created_at` orders that group. The read rows have distinct `read_at` values, so `created_at` never applies to them. For one order across every row, use an expression instead.
+
+When the reader clicks a header, the clicked column becomes the primary sort. Every declared column it did not name stays behind it as a tiebreaker. A tiebreaker has no header control and never appears in the URL.
 
 ## Sorting by an expression
 
-Some orders cannot be stated as a column and a direction. `SortExpression` states them as a small vocabulary instead of SQL, and you pass it to `defaultSort()` alone or as a member of the map form.
+Some orders cannot be stated as a column and a direction. `SortExpression` states them without SQL. Pass one to `defaultSort()` alone or as a member of the map form.
 
 ### Ordering by whether a value is missing
 
-`SortExpression::nullness()` orders by whether a column is null and by nothing else. Null rows lead unless you call `nullsLast()`.
+You may order by whether a column is null, and by nothing else, using `SortExpression::nullness()`. Null rows lead unless you call `nullsLast()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -92,11 +97,11 @@ Table::make('notifications')
     ])
 ```
 
-That is "unread first, newest throughout". The expression ranks rows only by whether `read_at` is set, so every row stays tied within its group and `created_at desc` orders the read and the unread rows alike. A nullness expression takes no direction, and calling `ascending()` or `descending()` on one throws.
+This is "unread first, newest throughout". The expression ranks rows only by whether `read_at` is set, so `created_at desc` orders the read and the unread rows alike. A nullness expression takes no direction. Calling `ascending()` or `descending()` on one throws.
 
 ### Placing nulls within a value order
 
-`nullsFirst()` and `nullsLast()` place the null rows within an order that still sorts by the value.
+You may place the null rows within an order that still sorts by the value using `nullsFirst()` and `nullsLast()`:
 
 ```php
 use Oriel\Oriel\Schema\Support\SortExpression;
@@ -104,11 +109,11 @@ use Oriel\Oriel\Schema\Support\SortExpression;
 SortExpression::column('due_date')->ascending()->nullsLast()
 ```
 
-That is "soonest first, undated last". Use `nullness()` instead when you want the missing or present grouping and something else to order within it: `column('read_at')->nullsFirst()` still sorts the read rows by when they were read.
+This is "soonest first, undated last". Use `nullness()` instead when something else must order within the missing and present groups. `column('read_at')->nullsFirst()` still sorts the read rows by when they were read.
 
 ### Falling back to another column
 
-`SortExpression::coalesce()` orders by the first non-null value across a chain of columns.
+You may order by the first non-null value across a chain of columns using `SortExpression::coalesce()`:
 
 ```php
 use Oriel\Oriel\Schema\Support\SortExpression;
@@ -116,11 +121,11 @@ use Oriel\Oriel\Schema\Support\SortExpression;
 SortExpression::coalesce('due_date', 'created_at')->ascending()
 ```
 
-That is "soonest first, and a task with no due date sits by its age". Only the first column has to be a declared column. `coalesce()` needs at least one fallback. Null placement and `coalesce()` work on the table's own columns, not on relationship paths.
+This is "soonest first, and a task with no due date sits by its age". Only the first column must be a declared column, and `coalesce()` needs at least one fallback. Null placement and `coalesce()` work on the table's own columns, not on relationship paths.
 
 ### Defining what ordering by a column means
 
-`sortable()` accepts a `sortUsing` closure. It receives the resolved direction and returns a `SortExpression`, and it applies wherever the column is ordered by name, whether a reader clicked it or `defaultSort()` named it.
+You may define what ordering by a column means by passing a `sortUsing` closure to `sortable()`. The closure receives the resolved direction and returns a `SortExpression`. It applies wherever the column is ordered by name, whether a reader clicked it or `defaultSort()` named it:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -133,11 +138,11 @@ TextColumn::make('due_date')
         ->nullsLast())
 ```
 
-An expression with null placement or a `coalesce()` chain passed to `defaultSort()` is used as written and does not go through the column's own `sortUsing`. A plain `SortExpression::column()` still does.
+An expression with null placement or a `coalesce()` chain passed to `defaultSort()` is used as written, without the column's `sortUsing`. A plain `SortExpression::column()` still goes through it.
 
 ### Sorting a column by other attributes
 
-A column orders by its own key unless told otherwise. Pass an array to `sortable()` to order by other attributes instead, which lets one visible column stand in for several stored ones.
+By default, a column orders by its own key. If one visible column stands in for several stored attributes, pass an array to `sortable()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -146,13 +151,13 @@ TextColumn::make('name')
     ->sortable(['first_name', 'last_name'])
 ```
 
-The list is applied in reverse, as in Filament, so the last entry is the primary sort. This column orders by `last_name` and then `first_name`, and to order by `first_name` first you write `['last_name', 'first_name']`. Every attribute takes the direction the reader chose. An entry may be a dot path through a relationship, such as `owner.name`, read from the table's model as a `searchable()` target is.
+The table applies the list in reverse, so the last entry is the primary sort. This column orders by `last_name` and then `first_name`. To order by `first_name` first, write `['last_name', 'first_name']`. Every attribute takes the direction the reader chose. An entry may be a dot path through a relationship, such as `owner.name`.
 
-The list applies wherever the column is ordered by name, whether a reader clicked it or `defaultSort()` named it. An empty list, an empty entry or an attribute named twice throws, and so does a list beside `sortUsing`, because the closure would replace it.
+The list applies wherever the column is ordered by name, whether a reader clicked it or `defaultSort()` named it. An empty list, an empty entry or an attribute named twice throws. A list beside `sortUsing` throws too, because the closure would replace it.
 
 ### Ordering with SQL of your own
 
-There is no raw SQL string, no function call and no closure that receives the query builder in the sort vocabulary. If you need an order it cannot state, order your base query and declare no sort. A table that resolves no sort keeps the query's ordering, so your `orderByRaw()` reaches the database first, with only the primary key added behind it. Such a table has no sortable headers for that order.
+`SortExpression` takes no raw SQL and no closure that receives the query builder. If you need an order it cannot state, order your base query and declare no sort. A table that resolves no sort keeps the query's ordering, so your `orderByRaw()` reaches the database first, with only the primary key added behind it:
 
 ```php
 use App\Models\Report;
@@ -168,7 +173,7 @@ Table::make('reports')
 
 ### Combining expressions with the reader's sort
 
-An expression combines with a reader's click the same way a plain column does.
+An expression combines with a reader's click the same way a plain column does:
 
 - With no click, the declared members apply in order.
 - A clicked column becomes the primary sort, and every declared member it did not name stays behind it as a tiebreaker.
@@ -177,7 +182,7 @@ An expression combines with a reader's click the same way a plain column does.
 
 ## Understanding the base query order
 
-A table's `query()` may already carry an `ORDER BY`, from a scope, from a relationship such as `notifications()` that applies `latest()`, or from an `orderBy()` call. The table owns the ordering whenever it has one to state.
+A table's `query()` may already carry an `ORDER BY`, from a scope, from a relationship such as `notifications()` that applies `latest()`, or from an `orderBy()` call. The table owns the ordering whenever it has one to state:
 
 - If the table resolves a sort, from `defaultSort()` or from a header click, that sort replaces the base query's ordering.
 - If the table resolves no sort, because there is no `defaultSort()` and no request sort naming a `sortable()` column, the base query's ordering is kept, with the primary key behind it.
@@ -196,13 +201,13 @@ Table::make('notifications')
     ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])
 ```
 
-To keep a base order as a tiebreaker under the reader's sort, declare it in `defaultSort()`. The map's `'created_at' => 'desc'` stands in for the base `latest()`, which the declared sort replaces.
+To keep a base order as a tiebreaker under the reader's sort, declare it in `defaultSort()`. In the example, `'created_at' => 'desc'` stands in for the base `latest()`, which the declared sort replaces.
 
 ### Keeping the order stable with the primary key
 
-Behind every order the table adds the model's primary key, in the same direction as the primary sort. You never write it. It matters at a page boundary: an order where two rows can be equal leaves those rows in whatever sequence the database returns, which can differ between queries, so a reader paging through `name asc` could see one of two rows named Ada twice and the other never. The key makes the order total, so every page agrees with the next. The table skips the key when your own order already reaches it, so `defaultSort('id', 'desc')` orders by `id` once.
+Behind every order the table adds the model's primary key, in the same direction as the primary sort. You never write it. Without it, two rows that compare equal come back in any sequence the database chooses, and that sequence can differ between queries. A reader paging through `name asc` could then see one of two rows named Ada twice and the other never. The key makes the order total, so every page agrees with the next. The table skips the key when your own order already reaches it.
 
-To break ties by the key in a direction of your own, name the key as a tiebreaker in the map form. It is the one tiebreaker that needs no declared column, because the table orders by it anyway; as the primary sort it still needs one. This orders the newest first and the rows saved in the same second by ascending key, which is how a list that always breaks ties upward reads:
+To break ties by the key in a direction of your own, name the key as a tiebreaker in the map form. It is the one tiebreaker that needs no declared column. As the primary sort, it still needs one. This example orders the newest first and breaks ties by ascending key:
 
 ```php
 use App\Models\Product;
@@ -217,7 +222,7 @@ Table::make('products')
     ->defaultSort(['updated_at' => 'desc', 'id' => 'asc'])
 ```
 
-`defaultKeySort(false)` turns it off, which a model with no primary key needs.
+If the model has no primary key, turn the key sort off using `defaultKeySort(false)`:
 
 ```php
 use App\Models\Reading;
@@ -232,11 +237,11 @@ Table::make('readings')
     ->defaultKeySort(false)
 ```
 
-Without the key, a row that ties can appear on two pages or on neither. If your order is not already total, state the rest of it yourself with the map form of `defaultSort()`.
+Without the key, a row that ties can appear on two pages or on neither. If your order is not already total, state the rest of it in the map form of `defaultSort()`.
 
 ## Choosing the page sizes
 
-By default a table shows ten rows a page and offers 5, 10, 25 and 50 in the page size selector. `paginationPageOptions()` sets the choices and `defaultPaginationPageOption()` sets the starting size.
+By default, a table shows ten rows a page and offers 5, 10, 25 and 50 in the page size selector. You may set the choices using the `paginationPageOptions()` method and the starting size using `defaultPaginationPageOption()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -253,13 +258,13 @@ Table::make('members')
     ])
 ```
 
-When you set the options and not the default, the table starts on ten if your options offer it and on your first option otherwise, so `paginationPageOptions([15, 30, 50])` starts on fifteen. A default your options do not offer throws an `InvalidArgumentException` as you build the table.
+If you set the options and not the default, the table starts on ten when your options offer it and on your first option otherwise. So `paginationPageOptions([15, 30, 50])` starts on fifteen. A default your options do not offer throws an `InvalidArgumentException` when the page renders.
 
-The pagination bar sits beneath the table. A summary such as "Showing 1 to 10 of 57 results" reads on the leading edge, the page size selector sits in the middle, and the numbered pager with its previous and next controls sits on the trailing edge. A `per_page` the table did not offer resolves to the default.
+The pagination bar sits beneath the table. A summary such as "Showing 1 to 10 of 57 results" reads on the leading edge, the page size selector sits in the middle, and the numbered pager sits on the trailing edge. A `per_page` the table did not offer resolves to the default.
 
 ### Offering every row on one page
 
-`'all'` is a page size like any other and means every row that matches the table's search and filters. It is not in the default list, so it appears only where you add it.
+The page size `'all'` means every row that matches the table's search and filters. It is not in the default list, so add it to offer it:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -276,14 +281,14 @@ Table::make('members')
 ```
 
 <Warning>
-Size the table before you offer `'all'`. Choosing it loads every matching row, and on a table that can grow without bound a reader can hang the browser. The table sets no ceiling.
+Choosing `'all'` loads every matching row, and the table sets no ceiling. On a table that can grow without bound, a reader can hang the browser.
 </Warning>
 
-With `'all'` selected there is one page, so the numbered pager and the previous and next controls disappear. The page size selector stays, so the reader can choose a size again. A `?per_page=all` aimed at a table that does not offer `'all'` falls back to the default size.
+With `'all'` selected there is one page, so the numbered pager and the previous and next controls disappear. The page size selector stays. A `?per_page=all` aimed at a table that does not offer `'all'` falls back to the default size.
 
 ### Turning pagination off
 
-`paginated(false)` removes the pagination bar and shows every matching row on one page. It suits a table whose size you control, such as a list of labels, where a pager and a page size selector could never do anything.
+If you control the size of the table, such as a list of labels, you may remove the pagination bar using `paginated(false)`. The table then shows every matching row on one page:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -299,13 +304,13 @@ Table::make('labels')
     ])
 ```
 
-The whole bar goes as one unit, and you cannot keep the page size selector without the pager. `paginated()` accepts a closure, so the decision can depend on the request.
+The whole bar goes as one unit. You cannot keep the page size selector without the pager.
 
-This differs from `'all'`: `'all'` is a size the reader chooses and can change, while `paginated(false)` takes the choice away. `paginated()` also accepts an array, which calls `paginationPageOptions()` and turns pagination on, so `paginated(false)->paginated([25, 50])` paginates. Write the two calls separately when you mean both.
+This differs from `'all'`. The reader chooses `'all'` and can change it, while `paginated(false)` takes the choice away. `paginated()` also accepts an array, which calls `paginationPageOptions()` and turns pagination on. So `paginated(false)->paginated([25, 50])` paginates. Write the two calls separately when you mean both.
 
 ## Jumping to the first or last page
 
-`extremePaginationLinks()` adds jump-to-first and jump-to-last controls beside the numbered pager. Both are icon buttons with accessible names. They appear only where the numbered pager does, so a table that fits on one page draws neither.
+You may add jump-to-first and jump-to-last buttons beside the numbered pager using the `extremePaginationLinks()` method. They appear only where the numbered pager does, so a table that fits on one page draws neither:
 
 ```php
 use App\Models\Project;
@@ -329,7 +334,7 @@ Table::make('projects')
 
 ## Paging without a count
 
-The numbered pager needs the total row count, which is a `COUNT` over the whole filtered set on every request. On a large table that count is the slow part. `paginationMode()` skips it:
+The numbered pager needs the total row count, which is a `COUNT` over the whole filtered set on every request. On a large table the count is the slow part. You may skip it using the `paginationMode()` method:
 
 ```php
 use App\Models\Task;
@@ -355,7 +360,11 @@ Table::make('activity')
   <img className="hidden dark:block" src="/images/tables/sorting-and-pagination/simple-mode-dark.png" alt="First page of a table paged in simple mode, with a Next control and the page size selector" />
 </Frame>
 
-`PaginationMode::Simple` pages by number and reads one row past the page to learn whether a next page exists. `PaginationMode::Cursor` pages by the last row's own values instead of an offset, which stays fast however deep a reader goes and never skips or repeats a row when rows are inserted above the page. `PaginationMode::Default` is the numbered pager.
+`PaginationMode::Default` is the numbered pager. `PaginationMode::Simple` pages by number and reads one row past the page to learn whether a next page exists. `PaginationMode::Cursor` pages by the last row's own values instead of an offset. It stays fast however deep a reader goes, and it never skips or repeats a row when rows are inserted above the page.
+
+### Paging by cursor
+
+You may page by cursor, also called keyset pagination, using `PaginationMode::Cursor`:
 
 ```php
 use App\Models\Project;
@@ -380,24 +389,36 @@ Table::make('ledger')
   <img className="hidden dark:block" src="/images/tables/sorting-and-pagination/cursor-mode-dark.png" alt="First page of a table paged in cursor mode, with a Next control and the page size selector" />
 </Frame>
 
-Both modes draw a Previous and a Next control, each only where there is a page in that direction, beside the page size selector. Neither draws numbered pages, because neither knows how many there are.
+### Using simple and cursor modes
 
-A cursor is part of the URL like a page number. It travels on the table's page key (`page`, or `ledger[page]` under a [query string identifier](/tables/overview#showing-several-tables-on-one-page)) as an opaque token, so a cursor page can be bookmarked and shared. Changing the sort, search or filters starts again from the first page. A token you edit by hand that no longer matches the table's order starts at the first page instead of failing, and so does a simple page number past the end.
+Both modes draw a Previous and a Next control beside the page size selector, each only where there is a page in that direction. Neither draws numbered pages, because neither knows how many there are.
 
-- A cursor can only order by plain columns on the table. A sortable column (or an entry in its `sortable()` list), a default sort or a group over a relationship or a JSON path, or an order with null placement or `coalesce()`, throws when you build a cursor table, and the message names the column. Simple mode has no such limit.
-- `extremePaginationLinks()` on a simple or cursor table throws, because neither knows the last page.
-- A table with a selection still runs the count, because "select all matching" needs the matching total, unless it calls [`selectCurrentPageOnly()`](/tables/actions/bulk).
-- A table fed by an array in `records()` has nothing to page, so a simple or cursor `paginationMode()` on one throws.
+A cursor is part of the URL like a page number. It travels as an opaque token on the table's page key, which is `page`, or `ledger[page]` under a [query string identifier](/tables/overview#showing-several-tables-on-one-page). A cursor page can be bookmarked and shared. Changing the sort, search or filters starts again from the first page. A token you edit by hand that no longer matches the table's order starts at the first page, and so does a simple page number past the end.
+
+These limits apply:
+
+- A cursor orders only by plain columns on the table. A sortable column (or an entry in its `sortable()` list), a default sort or a group over a relationship or a JSON path, or an order with null placement or `coalesce()`, throws a `LogicException` when the page renders, and the message names the column. Simple mode has no such limit.
+- `extremePaginationLinks()` on a simple or cursor table throws a `LogicException`, because neither knows the last page.
+- A table with a selection still runs the count, because "select all matching" needs the matching total. Call [`selectCurrentPageOnly()`](/tables/actions/bulk) to avoid it.
+- A simple or cursor `paginationMode()` on a table fed by an array in `records()` throws a `LogicException`, because there is nothing to page.
 
 ## Method reference
 
 ### Sorting
 
-- `defaultSort(SortExpression|array|string $column, ?string $direction = null)` Sets the order a table uses before the reader sorts it.
-- `defaultKeySort(Closure|bool $condition = true)` Controls whether the primary key follows every order.
-- `defaultSortOptionLabel(Closure|string|null $label)` Sets the label of the option that clears the reader's sort in the sort control, which replaces the header buttons on tables with layout columns and on stacked rows.
+- `defaultSort(string|array|SortExpression $column, ?string $direction = null)` Sets the order a table uses before the reader sorts it.
+- `defaultKeySort(bool|Closure $condition = true)` Controls whether the primary key follows every order.
+- `defaultSortOptionLabel(string|Closure|null $label)` Sets the label of the option that clears the reader's sort in the sort control, which replaces the header buttons on tables with layout columns and on stacked rows.
 
 `SortExpression` offers `column()`, `nullness()` and `coalesce()` to start an expression, and `ascending()`, `descending()`, `nullsFirst()` and `nullsLast()` to refine one.
+
+### Pagination
+
+- `paginated(bool|array|Closure $condition = true)` Turns the pagination bar on or off. An array sets the page sizes and turns it on.
+- `paginationPageOptions(array|Closure $options)` Sets the page sizes. Include `'all'` to offer every row.
+- `defaultPaginationPageOption(int|string|Closure $option)` Sets the starting page size.
+- `extremePaginationLinks(bool|Closure $condition = true)` Adds jump-to-first and jump-to-last buttons.
+- `paginationMode(PaginationMode|Closure|null $mode)` Chooses `Default`, `Simple` or `Cursor` paging.
 
 ### Pagination
 

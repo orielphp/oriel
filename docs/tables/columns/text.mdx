@@ -1,9 +1,9 @@
 ---
 title: "Text column"
-description: "Show a record's value as text in a table, with date, number and money formatting, badges, colors, icons, copy to clipboard, truncation and sanitized HTML."
+description: "Show a value as text in a table column. Format dates, numbers and money, show a badge, truncate, add an icon, copy to the clipboard, or render sanitized HTML and markdown."
 ---
 
-`TextColumn` shows a value as text. It is the column you reach for first: it formats dates, numbers and money, turns a value into a colored badge, and can truncate, annotate with an icon or copy the value on click.
+`TextColumn` shows a value as text. You reach for it first, because it formats dates, numbers and money, turns a value into a colored badge, truncates long values, adds an icon and copies the value on click.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -30,7 +30,7 @@ Table::make('members')
 
 ## Formatting dates and times
 
-Use `date()`, `dateTime()` and `time()` to format the value with a [PHP date format](https://www.php.net/manual/en/datetime.format.php). The defaults are `M j, Y`, `M j, Y H:i` and `H:i`.
+You may format a value as a date using the `date()`, `dateTime()` and `time()` methods. Each takes a [PHP date format](https://www.php.net/manual/en/datetime.format.php). The defaults are `M j, Y`, `M j, Y H:i` and `H:i`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -41,7 +41,7 @@ TextColumn::make('published_at')
     ->date('M j, Y')
 ```
 
-A `null` or empty value stays empty. Dates are shown in the application timezone. You may pick another with `timezone()`, which applies to every date formatter on the column.
+A `null` or empty value stays empty. By default, dates show in the application timezone. You may pick another using the `timezone()` method, which applies to every date formatter on the column:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -53,9 +53,9 @@ TextColumn::make('starts_at')
 
 ## Showing relative time
 
-You may show how long ago something happened using `since()`, which reads like "3 minutes ago". The browser keeps the phrase current while the page stays open, in the application's locale: the page shares it once as `oriel.locale`, so a French application read in an English browser stays French.
+You may show how long ago something happened using the `since()` method, which reads like "3 minutes ago". The browser keeps the phrase current while the page stays open, in the application's locale. A French application read in an English browser stays French.
 
-Pair a formatter with a tooltip to show the other form on hover. `dateTooltip()`, `dateTimeTooltip()` and `timeTooltip()` take a date format, and `sinceTooltip()` shows the relative phrase.
+You may also show the other form on hover. `dateTooltip()`, `dateTimeTooltip()` and `timeTooltip()` take a date format, and `sinceTooltip()` shows the relative phrase:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -74,7 +74,7 @@ TextColumn::make('created_at')
 
 ## Formatting numbers
 
-`numeric()` formats the value as a number with the grouping of a locale. Pass the number of decimal places (`decimalPlaces`) and, optionally, a locale.
+You may format a value as a number with the grouping of a locale using the `numeric()` method. Pass the number of decimal places and, optionally, a locale:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -89,7 +89,7 @@ A `null` value stays empty, and a value that is not numeric shows as it is.
 
 ## Formatting money
 
-`money()` formats the value as currency. It takes the currency code (`USD` by default), then `divideBy`, `locale` and `decimalPlaces`.
+You may format a value as currency using the `money()` method. It takes the currency code (`USD` by default), then `divideBy`, `locale` and `decimalPlaces`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -106,7 +106,7 @@ TextColumn::make('budget')
   <img className="hidden dark:block" src="/images/tables/columns/text/money-dark.png" alt="Text column showing budgets formatted as US dollars" />
 </Frame>
 
-When the column stores minor units such as cents, set `divideBy` to convert them first.
+If the column stores minor units such as cents, set `divideBy` to convert them first:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -124,7 +124,7 @@ TextColumn::make('metadata.retainer_cents')
   <img className="hidden dark:block" src="/images/tables/columns/text/money-minor-units-dark.png" alt="Text column showing a retainer converted from cents to euros" />
 </Frame>
 
-When each row names its own currency, pass a closure for the currency. It runs only for a row that has an amount, so an empty row stays empty.
+If each row names its own currency, pass a closure for the currency. It runs only for a row that has an amount, so an empty row stays empty:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -133,11 +133,11 @@ TextColumn::make('amount')
     ->money(fn (array $record): string => $record['currency'])
 ```
 
-Formatting changes what the cell displays, never what the table sorts or searches. A money column still orders by the stored integer.
+Formatting changes what the cell displays, never what the table sorts or searches. A money column still orders by the stored value.
 
 ## Formatting with a closure
 
-Use `formatStateUsing()` for a display no built in formatter covers. The closure receives the raw `$state`, the row's `$record` (a model on a `query()` source, an array on a `records()` source) and the `$column`.
+If no built in formatter fits, use the `formatStateUsing()` method. The closure receives the raw `$state`, the row's `$record` (a model on a `query()` source, an array on a `records()` source) and the `$column`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -147,11 +147,11 @@ TextColumn::make('owner.name')
     ->formatStateUsing(fn (mixed $state): string => is_string($state) && $state !== '' ? $state : 'Unassigned')
 ```
 
-`date()`, `dateTime()`, `time()`, `since()`, `numeric()`, `money()` and `formatStateUsing()` share one slot, so the one you call last wins.
+`date()`, `dateTime()`, `time()`, `since()`, `numeric()`, `money()` and `formatStateUsing()` share one slot. The last one you call wins.
 
 ## Showing a placeholder for a blank value
 
-`placeholder()` draws muted text in a cell whose value is blank: `null`, an empty string or an empty list. `0` and `false` are values, so they draw as themselves. The cell's value stays blank, so sorting and exporting read the real value, never the placeholder.
+You may draw muted text in a cell whose value is blank using the `placeholder()` method. Blank means `null`, an empty string or an empty list. `0` and `false` are values, so they draw as themselves. Sorting and exporting read the real value, never the placeholder:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -162,7 +162,7 @@ TextColumn::make('notes')
 
 ## Limiting the length
 
-You may truncate a long value to a number of characters using `limit()`, or to a number of words using `words()`. The cell ends in an ellipsis.
+You may truncate a long value to a number of characters using the `limit()` method, or to a number of words using `words()`. The cell ends in an ellipsis:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -172,11 +172,11 @@ TextColumn::make('email')
     ->limit(30)
 ```
 
-The browser does the truncating, so a copy button still copies the full value. A column truncates by characters or by words, never both, and setting both throws.
+The browser does the truncating, so a copy button still copies the full value. A column truncates by characters or by words, never both. Setting both throws.
 
 ## Showing a badge
 
-You may show the value inside a pill using `badge()`. Color it with `color()`, which takes `primary`, `danger`, `success`, `warning`, `info` or `gray`. A value cast to [an enum](/advanced/enums) draws its case's label, color and icon unless you set your own.
+You may show the value inside a pill using the `badge()` method. Color it using `color()`, which takes `primary`, `danger`, `success`, `warning`, `info` or `gray`. A value cast to [an enum](/advanced/enums) draws its case's label, color and icon unless you set your own:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -186,13 +186,13 @@ TextColumn::make('status')
     ->color('info')
 ```
 
-`badge()` and `color()` also accept a closure, which receives the row's `$state`, `$record` and `$column`. Use one to color each row by its value, as the role column in the first example does. Without `badge()`, `color()` colors the text itself, `primary` draws your theme's primary color, and an unset color leaves it in the inherited color.
+Both `badge()` and `color()` accept a closure that receives the row's `$state`, `$record` and `$column`. Use one to color each row by its value, as the role column in the first example does. Without `badge()`, `color()` colors the text itself. The color `primary` draws your theme's primary color. An unset color leaves the text in the inherited color.
 
 ## Setting the weight and size
 
-You may set the font weight using `weight()`. It takes a `FontWeight` case or its string: `thin`, `extralight`, `light`, `normal`, `medium`, `semibold`, `bold`, `extrabold` or `black`.
+You may set the font weight using the `weight()` method. It takes a `FontWeight` case or its string: `thin`, `extralight`, `light`, `normal`, `medium`, `semibold`, `bold`, `extrabold` or `black`.
 
-You may set the type size using `size()`. It takes a `TextSize` case or its string: `xs`, `sm`, `md` or `lg`. Any other value throws.
+You may set the type size using `size()`. It takes a `TextSize` case or its string: `xs`, `sm`, `md`, `lg`, or `base` as another name for `md`. Any other value throws:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -206,7 +206,7 @@ TextColumn::make('name')
 
 ## Adding an icon
 
-You may place an icon beside the text using `icon()`. It takes an icon name, or a closure that returns one per row. `iconColor()` colors it independently of the text, and `iconPosition()` puts it `before` (the default) or `after` the text.
+You may place an icon beside the text using the `icon()` method. It takes an icon name, or a closure that returns one per row. Color the icon independently of the text using `iconColor()`. By default, the icon sits `before` the text. Put it `after` the text using `iconPosition()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -217,11 +217,11 @@ TextColumn::make('email')
     ->iconPosition('after')
 ```
 
-The icon is decorative and hidden from screen readers; the text carries the meaning. Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a small set (`mail`, `calendar`, `check`, `circle-check`, `circle-x`, `circle-alert`, `triangle-alert`, `info` and a few more); a name it does not know renders nothing, so register any others with `registerIcons()` when you set up the renderer.
+The icon is decorative and hidden from screen readers. The text carries the meaning. Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a small set, such as `mail`, `calendar`, `check`, `circle-check`, `circle-x`, `circle-alert`, `triangle-alert` and `info`. A name it does not know renders nothing, so register others with `registerIcons()` when you set up the renderer.
 
 ## Copying the value
 
-You may copy the value to the clipboard on click using `copyable()`, and set the confirmation that follows using `copyMessage()`. A truncated value copies in full.
+You may copy the value to the clipboard on click using the `copyable()` method, and set the confirmation that follows using `copyMessage()`. A truncated value copies in full:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -239,11 +239,11 @@ TextColumn::make('email')
   <img className="hidden dark:block" src="/images/tables/columns/text/copyable-dark.png" alt="Text column showing email addresses, each with a mail icon" />
 </Frame>
 
-The clipboard needs a secure context, so copying works over `https` and on `localhost`, and reports a failure otherwise. A copyable column is already a click target, so it cannot also have `url()` or `action()`; setting both throws.
+The clipboard needs a secure context. Copying works over `https` and on `localhost`, and reports a failure otherwise. A copyable column is already a click target, so it cannot also have `url()` or `action()`. Setting both throws.
 
 ## Showing HTML
 
-`html()` renders the value as markup instead of escaped text. Use it for content saved by a rich editor field.
+You may render the value as markup instead of escaped text using the `html()` method. Use it for content saved by a [rich editor](/forms/rich-editor) field:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -253,16 +253,16 @@ TextColumn::make('body')
 ```
 
 <Note>
-Oriel sanitizes the markup on the server before it is shown, and strips anything unsafe, scripts included. Without `html()`, a value is always shown as plain text.
+Oriel sanitizes the markup on the server and strips anything unsafe, scripts included. Without `html()`, a value always shows as plain text.
 </Note>
 
 Content that uses merge tags, text colors or private attachments needs the same settings the editor had. `mergeTags()` supplies the tag values, `textColors()` the color palette, and `getFileAttachmentUrlUsing()` the URL for a stored attachment. All three need `html()`.
 
-`html()` cannot be combined with `limit()`, `words()` or `badge()`. Truncating markup would cut a tag in half, so the table throws when it is built. An `html()` cell also carries no tooltip, copy button, link or per-row color.
+`html()` cannot be combined with `limit()`, `words()` or `badge()`. Truncating markup would cut a tag in half, so the table throws when the page renders. An `html()` cell also has no tooltip, copy button, link or per-row color.
 
 ## Showing markdown
 
-`markdown()` renders a markdown value as formatted text. It converts the markdown to HTML and then sends it through the same server side sanitizer `html()` uses, so raw HTML in the value is escaped and unsafe links are dropped.
+You may render a markdown value as formatted text using the `markdown()` method. It converts the markdown to HTML and sends it through the sanitizer that `html()` uses. Raw HTML in the value is escaped, and unsafe links are dropped:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -271,11 +271,11 @@ TextColumn::make('summary')
     ->markdown()
 ```
 
-A markdown cell follows the `html()` rules: no `limit()`, `words()` or `badge()`, and no tooltip, copy button, link or per-row color.
+A markdown cell follows the `html()` rules. It cannot use `limit()`, `words()` or `badge()`, and it has no tooltip, copy button, link or per-row color.
 
 ## Wrapping long text
 
-A cell stays on one line by default. You may let it wrap onto more lines using `wrap()`, one of the methods every column shares, listed in [the columns overview](/tables/columns/overview#method-reference).
+By default, a cell stays on one line. You may let it wrap onto more lines using the `wrap()` method, which every column shares. See [the columns overview](/tables/columns/overview#method-reference).
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -287,7 +287,7 @@ TextColumn::make('summary')
 ## Method reference
 
 - `make(string $key)` Create a text column that reads the attribute or array key.
-- `formatStateUsing(Closure $callback)` Format the value with a closure; shared by every column.
+- `formatStateUsing(Closure $callback)` Format the value with a closure. Every column has it.
 - `placeholder(string|Closure|null $placeholder)` Muted text in a blank cell.
 - `date(string $format = 'M j, Y')` Format as a date.
 - `dateTime(string $format = 'M j, Y H:i')` Format as a date and time.
@@ -300,21 +300,21 @@ TextColumn::make('summary')
 - `sinceTooltip()` Relative time shown on hover.
 - `numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null)` Format as a number.
 - `money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null)` Format as currency; `divideBy` converts minor units.
-- `limit(Closure|int $length)` Truncate to a number of characters.
-- `words(Closure|int $count)` Truncate to a number of words.
-- `badge(Closure|bool $condition = true)` Show the value as a pill.
-- `color(Closure|string|null $color)` Color of the text or badge.
+- `limit(int|Closure $length)` Truncate to a number of characters.
+- `words(int|Closure $count)` Truncate to a number of words.
+- `badge(bool|Closure $condition = true)` Show the value as a pill.
+- `color(string|Closure|null $color)` Color of the text or badge.
 - `weight(FontWeight|string|null $weight)` Font weight.
 - `size(TextSize|string|null $size)` Type size.
-- `icon(Closure|string|null $icon)` Icon beside the text.
-- `iconColor(Closure|string|null $color)` Color of the icon.
+- `icon(string|Closure|null $icon)` Icon beside the text.
+- `iconColor(string|Closure|null $color)` Color of the icon.
 - `iconPosition(IconPosition|string $position)` Put the icon `before` or `after` the text.
-- `copyable(Closure|bool $condition = true)` Copy the value on click.
-- `copyMessage(Closure|string|null $message)` Confirmation shown after copying.
-- `html(Closure|bool $condition = true)` Render the value as sanitized HTML.
-- `markdown(Closure|bool $condition = true)` Render the value as sanitized markdown.
-- `mergeTags(Closure|array|null $tags)` Values for the merge tags in HTML content.
-- `textColors(Closure|array|null $colors)` Color palette for HTML content.
+- `copyable(bool|Closure $condition = true)` Copy the value on click.
+- `copyMessage(string|Closure|null $message)` Confirmation shown after copying.
+- `html(bool|Closure $condition = true)` Render the value as sanitized HTML.
+- `markdown(bool|Closure $condition = true)` Render the value as sanitized markdown.
+- `mergeTags(array|Closure|null $tags)` Values for the merge tags in HTML content.
+- `textColors(array|Closure|null $colors)` Color palette for HTML content.
 - `getFileAttachmentUrlUsing(?Closure $callback)` URL for an attachment in HTML content.
 
 Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).

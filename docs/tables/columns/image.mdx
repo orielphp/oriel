@@ -1,9 +1,9 @@
 ---
 title: "Image column"
-description: "Show an image per row in a table, as a square or circle, with a configurable size, required alternative text and stacked groups with an overflow count."
+description: "Show an image per row in a table column. Draw avatars as circles, set the size, read paths from a disk, set alt text, or stack several images with a +N overflow count."
 ---
 
-`ImageColumn` shows an image for each row. The value is the image source: a URL or a data URI.
+`ImageColumn` shows an image for each row, such as an avatar or a logo. The value is the image source: a URL or a data URI.
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -21,11 +21,11 @@ Table::make('members')
     ])
 ```
 
-If your column stores a path on a disk, name the disk with `disk()` and Oriel turns each path into its URL. See [reading from a disk](#reading-from-a-disk).
+If your column stores a path on a disk, name the disk using `disk()` and Oriel turns each path into its URL. See [reading from a disk](#reading-from-a-disk).
 
 ## Making the image circular
 
-You may draw the image as a circle using `circular()`.
+You may draw the image as a circle using the `circular()` method:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -41,7 +41,7 @@ ImageColumn::make('avatar')
 
 ## Setting the size
 
-You may set the width and height together using `imageSize()`. Pass an integer for pixels, or a string with a unit (`px`, `rem`, `em`, `%`, `vh`, `vw` or `ch`). Without it, an image is `2.5rem` square, or `2rem` when stacked.
+You may set the width and height together using the `imageSize()` method. Pass an integer for pixels, or a string with a unit (`px`, `rem`, `em`, `%`, `vh`, `vw` or `ch`). By default, an image is `2.5rem` square, or `2rem` when stacked:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -52,7 +52,7 @@ ImageColumn::make('avatar')
     ->circular()
 ```
 
-`imageWidth()` and `imageHeight()` set one side. A lone width keeps the default height, and a lone height leaves the width automatic, so a wide image keeps its proportions, except on a circular image, where the width follows the height. `square()` makes the width follow the height on an image that keeps its rounded corners, as Filament's does.
+You may set one side using `imageWidth()` and `imageHeight()`. A lone width keeps the default height. A lone height leaves the width automatic, so a wide image keeps its proportions. On a circular image, the width follows the height. Call `square()` to make the width follow the height on an image that keeps its rounded corners:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -62,11 +62,11 @@ ImageColumn::make('logo')
     ->square()
 ```
 
-A value that is not a length throws. The old tokens `sm`, `md` and `lg` are refused too; use `24`, `36` and `48` instead. `size()` still works as an alias for `imageSize()` and `height()` as one for `imageHeight()`, and both are deprecated. Filament's column has no `width()`, so neither does Oriel's.
+A value that is not a length throws. The tokens `sm`, `md` and `lg` throw too. Use `24`, `36` and `48` instead. The methods `size()` and `height()` are deprecated aliases of `imageSize()` and `imageHeight()`.
 
 ## Reading from a disk
 
-When the column stores paths, `disk()` names the filesystem disk they live on and the cell shows each file's URL. A value that is already a URL or a `data:` source is left alone, and a bare column with no `disk()` or `visibility()` keeps treating its value as a URL.
+If the column stores paths, name the filesystem disk they live on using the `disk()` method. The cell then shows each file's URL. A value that is already a URL or a `data:` source stays as it is. A column with neither `disk()` nor `visibility()` treats its value as a URL:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -76,9 +76,9 @@ ImageColumn::make('avatar_path')
     ->visibility('private')
 ```
 
-`visibility()` takes `public` or `private`. A private file gets a signed temporary URL where the disk can sign one. Without it, a disk named `public` is public and any other is private.
+You may set `visibility()` to `public` or `private`. A private file gets a signed temporary URL where the disk can sign one. By default, a disk named `public` is public and any other disk is private.
 
-`defaultImageUrl()` draws a fallback when the value is blank or names a file the disk does not hold. Oriel checks that a file exists before building its URL. Call `checkFileExistence(false)` on a remote disk to save that request per image, and a missing file then draws as a broken image instead of the fallback.
+You may draw a fallback when the value is blank or names a file the disk does not hold using `defaultImageUrl()`. By default, Oriel checks that a file exists before it builds the URL. On a remote disk, call `checkFileExistence(false)` to save that request per image. A missing file then draws as a broken image and not as the fallback:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -91,7 +91,7 @@ ImageColumn::make('avatar_path')
 
 ## Describing the image
 
-Every image has alternative text, so screen readers never meet an unnamed picture. It defaults to the column label. You may set your own using `alt()`, with a string for every row or a closure that reads the record.
+Every image has alternative text, so screen readers never meet an unnamed picture. By default, it is the column label. You may set your own using the `alt()` method, with a string for every row or a closure that reads the record:
 
 ```php
 use App\Models\User;
@@ -104,7 +104,7 @@ ImageColumn::make('avatar')
 
 ## Stacking several images
 
-When the value is a list of sources, `stacked()` draws them as an overlapping row. Use `limit()` to show at most that many (three when called bare), and `limitedRemainingText()` to add a `+N` counter for the rest.
+If the value is a list of sources, you may draw them as an overlapping row using the `stacked()` method. Show at most a number of them using `limit()`, which shows three when called bare. Add a `+N` counter for the rest using `limitedRemainingText()`:
 
 ```php
 use App\Models\Project;
@@ -127,7 +127,7 @@ ImageColumn::make('collaborator_avatars')
 
 The `alt()` closure runs once per image and also receives the image's `$index`, so each avatar in a stack gets its own name.
 
-`overlap()` sets how far each image covers the one before it, from `1` to `8` (`2` by default). `ring()` sets the width of the separating ring, `0`, `1`, `2` or `4` (`2` by default). Both need `stacked()` called first, and setting either before it throws.
+You may set how far each image covers the one before it using `overlap()`, from `1` to `8`. The default is `2`. Set the width of the separating ring using `ring()`, which takes `0`, `1`, `2` or `4`. The default is `2`. Call `stacked()` first, because `overlap()`, `ring()` and `limit()` throw without it:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -141,7 +141,7 @@ ImageColumn::make('collaborator_avatars')
 
 ## Adding attributes to the image
 
-You may add HTML attributes to each image element using `extraImgAttributes()`. Pass `merge: true` to keep the attributes already set rather than replace them.
+You may add HTML attributes to each image element using the `extraImgAttributes()` method. Pass `merge: true` to keep the attributes already set and not replace them:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -153,21 +153,23 @@ ImageColumn::make('avatar')
 ## Method reference
 
 - `make(string $key)` Create an image column that reads the attribute or array key.
-- `circular(Closure|bool $condition = true)` Draw the image as a circle.
+- `circular(bool|Closure $condition = true)` Draw the image as a circle.
 - `imageSize(int|string|Closure|null $size)` Width and height: pixels as an integer, or a CSS length.
 - `imageWidth(int|string|Closure|null $width)` Width alone.
 - `imageHeight(int|string|Closure|null $height)` Height alone.
+- `square(bool|Closure $condition = true)` Make the width follow the height on an image with rounded corners.
+- `height(int|string|Closure|null $height)` Deprecated alias of `imageHeight()`.
 - `size(int|string|Closure|null $size)` Deprecated alias of `imageSize()`.
 - `disk(string|Closure|null $disk)` Disk a stored path is read from.
 - `visibility(string|Closure|null $visibility)` `public` or `private`; a private file gets a signed URL.
 - `defaultImageUrl(string|Closure|null $url)` Image drawn for a blank value or a missing file.
-- `checkFileExistence(bool|Closure $condition = true)` Check a stored file exists before building its URL.
-- `alt(Closure|string $alt)` Alternative text; the column label by default.
-- `stacked(Closure|bool $condition = true)` Draw a list of sources as an overlapping row.
-- `limit(int $limit = 3)` Show at most this many images; needs `stacked()` to take effect.
-- `limitedRemainingText(Closure|bool $condition = true)` Show a `+N` counter for the images `limit()` hid.
+- `checkFileExistence(bool|Closure $condition = true)` Check that a stored file exists before building its URL. On by default.
+- `alt(string|Closure $alt)` Alternative text; the column label by default.
+- `stacked(bool|Closure $condition = true)` Draw a list of sources as an overlapping row.
+- `limit(int $limit = 3)` Show at most this many images. Throws without `stacked()`.
+- `limitedRemainingText(bool|Closure $condition = true)` Show a `+N` counter for the images `limit()` hid.
 - `overlap(int $overlap)` How far stacked images overlap, `1` to `8`.
 - `ring(int $ring)` Ring width between stacked images: `0`, `1`, `2` or `4`.
-- `extraImgAttributes(Closure|array $attributes, bool $merge = false)` HTML attributes for each image.
+- `extraImgAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes for each image.
 
 Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).

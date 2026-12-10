@@ -1,10 +1,10 @@
 ---
 title: "Tables"
 sidebarTitle: "Overview"
-description: "Build a table in PHP from an Eloquent query or an array of rows: columns, a heading and header actions, the empty state, striped rows, row classes and the query string identity of each table on a page."
+description: "Build a table from an Eloquent query or an array of rows. Covers the data source, columns, heading and header actions, empty state, striped rows, row classes and several tables on one page."
 ---
 
-A table renders a list of records as rows and columns, with sorting, a pagination bar and a toolbar you add features to. You declare the columns and a data source in PHP and the renderer draws the rest.
+A table lists records as rows and columns, with sorting, a pagination bar and a toolbar. You reach for it when a page shows many records of one kind. You declare the columns and a data source in PHP, and the renderer draws the rest.
 
 ```php
 use App\Models\Project;
@@ -36,7 +36,7 @@ The argument to `make()` is the table's id and must not be empty. The sort, the 
 
 ## Choosing a data source
 
-A table takes one data source. `query()` accepts an Eloquent query builder and is the usual choice: the table applies the sort, the search, the filters and the pagination to the builder, so only the current page of records is sent to the browser.
+A table takes one data source. You may pass an Eloquent query builder using the `query()` method. The table applies the sort, the search, the filters and the pagination to the builder, so only the current page of records reaches the browser:
 
 ```php
 use App\Models\Project;
@@ -50,7 +50,7 @@ Table::make('projects')
     ])
 ```
 
-`records()` accepts an array of rows you already have. The table shows them on a single page, as given, which suits a fixed list: it does not sort, search, filter or page them. So it draws no search box, column search or filters, even where columns are `searchable()` or filters are declared, no "Rows per page" select and no sortable header, even where columns are `sortable()` and `defaultSort()` is set (it reports no active sort), and a search or filter in the address changes neither its rows nor a bulk action's selection. Feed it a query or a closure when the reader should search or filter. Each row is an associative array keyed by your column keys.
+If you already hold the rows, pass an array of them to `records()`. Each row is an associative array keyed by your column keys. The table shows the rows on one page, as given:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -67,13 +67,15 @@ Table::make('members')
     ])
 ```
 
-Given a closure instead of an array, `records()` becomes a custom data source: the table passes the closure the reader's sort, search, filters and page, and the closure returns that page from wherever your data lives.
+An array is never sorted, searched, filtered or paged. The table draws no search box, column search, filters, "Rows per page" select or sortable header for it, even when columns are `sortable()` or `searchable()`. Use a query or a closure when the reader needs those.
 
-Setting both `query()` and `records()` throws an `InvalidArgumentException` as you build the table.
+Alternatively, pass a closure to `records()` to make a custom data source. The table passes the closure the reader's sort, search, filters and page, and the closure returns that page from wherever your data lives. See [custom data](/tables/custom-data).
+
+Calling both `query()` and `records()` throws an `InvalidArgumentException`.
 
 ## Narrowing the query
 
-`modifyQueryUsing()` adds a scope to the table's `query()`. The closure receives the builder as `$query` and narrows it in place. The table runs the scope wherever it reads its own query: the rows and their count, search, filters, summaries, selection, reordering, export and the lookup of a single row for a modal.
+You may add a scope to the table's query using the `modifyQueryUsing()` method. The closure receives the builder as `$query` and narrows it in place. The table runs the scope wherever it reads its own query: the rows and their count, search, filters, summaries, selection, reordering, export and the lookup of a single row for a modal:
 
 ```php
 use App\Models\Project;
@@ -89,15 +91,15 @@ Table::make('active-projects')
     ])
 ```
 
-Calling it again adds a second scope that runs after the first. A closure may also ask for `$isResolvingRecord`, which is `true` while the table looks up one row by its key and `false` otherwise.
+Calling it again adds a second scope that runs after the first. Declare `$isResolvingRecord` in the closure to know whether the table is looking up one row by its key.
 
-The wheres a scope adds are wrapped in one `AND` group, so an `orWhere()` inside a scope only widens the scope and never the constraints around it. An ordering a scope adds is the table's base order, which [a sort replaces](/tables/sorting-and-pagination#understanding-the-base-query-order).
+The table wraps the wheres a scope adds in one `AND` group, so an `orWhere()` inside a scope never widens the constraints around it. An ordering a scope adds is the table's base order, which [a sort replaces](/tables/sorting-and-pagination#understanding-the-base-query-order).
 
-The closure returns the builder it was given or nothing. Returning a different builder throws an `InvalidArgumentException` that names the closure. On a table fed by `records()` there is no query to narrow, so `modifyQueryUsing()` throws when the table is built. Apply the scope inside the `records()` closure instead.
+The closure returns the builder it was given or nothing. Returning a different builder throws an `InvalidArgumentException` that names the closure. A table fed by `records()` has no query to narrow, so `modifyQueryUsing()` there throws a `LogicException` when the page renders. Apply the scope inside the `records()` closure instead.
 
 ## Setting a heading and description
 
-A table can carry a heading, a description and a row of actions above everything else. Together they are the header region. The heading renders first, the description beneath it and the header actions beside them (or under them on a narrow screen). The toolbar with the search box and filters sits below the header region, and the rows below that.
+You may place a heading, a description and a row of actions above the table using the `heading()`, `description()` and `headerActions()` methods. Together they form the header region. The heading renders first, the description beneath it and the header actions beside them, or under them on a narrow screen. The toolbar with the search box and filters sits below the header region, and the rows below that:
 
 ```php
 use App\Models\User;
@@ -132,15 +134,15 @@ Table::make('users')
   <img className="hidden dark:block" src="/images/tables/overview/header-dark.png" alt="Table header region with the heading Workspace members, a description and an Invite member button" />
 </Frame>
 
-Both the heading and the description accept a closure. A table that sets neither, and has no header actions, draws no header region. The region also draws on a table with no rows, above the empty state.
+A table that sets neither a heading, a description nor header actions draws no header region. The region also draws on a table with no rows, above the empty state.
 
 ### Choosing between header and toolbar actions
 
-`headerActions()` holds actions that read as the heading's own controls, such as Create or Invite. They act on the table as a whole and are always visible.
+Use `headerActions()` for the heading's own controls, such as Create or Invite. They act on the table as a whole and are always visible.
 
-`toolbarActions()` holds the actions that sit beside the search box and the filters, and it is where a bulk action goes. A bulk action appears only while rows are selected, and the header region never appears or disappears, so a bulk action in `headerActions()` throws an `InvalidArgumentException` that names `toolbarActions()`.
+Use `toolbarActions()` for actions that sit beside the search box and the filters. A bulk action goes there, because it appears only while rows are selected. A bulk action in `headerActions()` throws an `InvalidArgumentException` that names `toolbarActions()`.
 
-A header action that needs the selection is a plain action that calls `accessSelectedRecords()`. It stays visible and is disabled while nothing is selected. The table needs checkboxes for it, from `selectable()` or a bulk action.
+If a header action needs the selection, make it a plain action that calls `accessSelectedRecords()`. It stays visible and is disabled while nothing is selected. The table needs checkboxes for it, from `selectable()` or a bulk action:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -152,7 +154,7 @@ Action::make('Archive selected')
 
 ### Placing the header actions
 
-By default the header actions sit at the trailing edge beside the heading on a wide screen and stack beneath it on a narrow one. You may keep them beneath the heading at every width by passing `HeaderActionsPosition::Bottom` as the second argument to `headerActions()`:
+By default, the header actions sit at the trailing edge beside the heading on a wide screen and stack beneath it on a narrow one. You may keep them beneath the heading at every width by passing `HeaderActionsPosition::Bottom` as the second argument to `headerActions()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -170,11 +172,11 @@ Table::make('members')
     ->records([])
 ```
 
-You may pass the enum to `headerActionsPosition()` on its own as well. `HeaderActionsPosition::Adaptive` is the default behaviour.
+You may also set the position on its own using `headerActionsPosition()`. `HeaderActionsPosition::Adaptive` is the default.
 
 ## Writing the empty state
 
-A table with no rows shows an empty state. `emptyStateHeading()` sets its heading and `emptyStateDescription()` the line beneath it. Left unset, the heading names the table's model in the plural, "No projects" for a table over `Project::query()` and "No records" for one with no model, as Filament's does; `modelLabel()` and `pluralModelLabel()` choose the noun, and a resource's or a relation manager's table takes its own labels. A table with a `create` action is described "Create a project to get started." unless you set the line yourself.
+A table with no rows shows an empty state. You may set its heading using the `emptyStateHeading()` method and the line beneath it using `emptyStateDescription()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -189,7 +191,9 @@ Table::make('users')
     ->records([])
 ```
 
-`emptyStateIcon()` draws an icon above the heading. There is no default icon, so a table shows none until you name one. `emptyStateActions()` places actions under the description, where the thing that fills an empty table belongs. They are ordinary `Action` components.
+By default, the heading names the table's model in the plural, such as "No projects" for a table over `Project::query()` and "No records" for a table with no model. Choose the noun with `modelLabel()` and `pluralModelLabel()`. A table with a `create` action is described "Create a project to get started." unless you set the line yourself.
+
+You may also draw an icon above the heading using `emptyStateIcon()`. A table shows no icon until you name one. Place actions under the description using `emptyStateActions()`. They are ordinary `Action` components:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -208,11 +212,11 @@ Table::make('members')
     ->records([])
 ```
 
-A table emptied by a search or a filter shows a different empty state, with a control that clears them. You cannot customise that one.
+A table emptied by a search or a filter shows a different empty state, with a control that clears them. You cannot change that one.
 
 ## Adding columns to a declared set
 
-`columns()` replaces the whole set. `pushColumns()` appends to it, which suits a column that every table should carry.
+`columns()` replaces the whole set. You may append to it using the `pushColumns()` method:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -228,11 +232,11 @@ Table::make('projects')
     ->records([])
 ```
 
-Push after `columns()`, because a later `columns()` call discards the pushed columns. A pushed column whose key matches a declared one throws, because a row holds one value per key. Each column's options are on [the columns overview](/tables/columns/overview).
+Call `pushColumns()` after `columns()`, because a later `columns()` call discards the pushed columns. A pushed column whose key matches a declared one throws, because a row holds one value per key. The options of each column are on [the columns overview](/tables/columns/overview).
 
 ## Striping the rows
 
-`striped()` tints every second row, which makes a wide table easier to read. The first row is bare.
+You may tint every second row using the `striped()` method. The first row stays bare:
 
 ```php
 use App\Models\Project;
@@ -249,11 +253,11 @@ Table::make('projects')
     ])
 ```
 
-It accepts a closure, so you can stripe a table under a condition. When the table is grouped, the pattern restarts at each group header. A striped table with layout columns throws an `InvalidArgumentException` when it is built, because layout columns draw no table rows.
+When the table is grouped, the pattern restarts at each group header. A striped table with [layout columns](/tables/layout) throws an `InvalidArgumentException` when the page renders, because layout columns draw no table rows.
 
 ## Classing a row
 
-`recordClasses()` adds CSS classes to a row, decided per record. It accepts a string applied to every row, an array whose string keys are classes applied when their value is truthy, a closure returning either, or `null`. A `null` value inside the array throws, so cast a nullable attribute with `(bool)`.
+You may add CSS classes to a row using the `recordClasses()` method. Pass a string for every row, an array whose string keys are classes applied when their value is truthy, or a closure that returns either. A `null` value inside the array throws, so cast a nullable attribute with `(bool)`:
 
 ```php
 use App\Models\Project;
@@ -272,13 +276,13 @@ Table::make('projects')
     ])
 ```
 
-The closure receives the record, and the table resolves it to one class string on the server. The classes combine with the row's other styling: a striped row keeps its tint and a linked row keeps its pointer, and your classes are applied last.
+The closure receives the record, and the table resolves it to one class string on the server. The classes combine with the row's other styling. A striped row keeps its tint, a linked row keeps its pointer, and your classes apply last.
 
-The class names must exist in your stylesheet. A class that appears only in PHP is invisible to Tailwind's content scan, so keep the names somewhere the scan reads or add them to your safelist.
+The class names must exist in your stylesheet. Tailwind's content scan cannot see a class that appears only in PHP, so keep the names where the scan reads or add them to your safelist.
 
 ## Showing several tables on one page
 
-A table keeps its sort, search, filters, page and page size in the query string under bare keys such as `sort` and `page`. Two tables on one page would share them, so a page that serializes more than one table without an identity throws a `LogicException`. `queryStringIdentifier()` nests a table's state under its own name, so `?tasks[sort]=-due_date` sorts only the table named `tasks`.
+A table keeps its sort, search, filters, page and page size in the query string under bare keys such as `sort` and `page`. Two tables on one page would share them, so a page with more than one table that has no identity throws a `LogicException`. Nest a table's state under its own name using the `queryStringIdentifier()` method. Then `?tasks[sort]=-due_date` sorts only the table named `tasks`:
 
 ```php
 use App\Models\Project;
@@ -300,11 +304,11 @@ Table::make('tasks')
     ]);
 ```
 
-One table on a page may stay without an identity. Give every other one its own. An identifier must not be empty and must not contain brackets.
+One table on a page may stay without an identity. Give every other table its own. An identifier must not be empty and must not contain brackets.
 
 ## Acting on rows
 
-A table can carry actions as well as columns. A [row action](/tables/actions/row) sits on each row, acts on that record and is registered with `recordActions()`. A toolbar action sits above the table and is registered with `toolbarActions()`: a [bulk action](/tables/actions/bulk) acts on the selected rows, and a plain action such as a create button is always available.
+A table carries actions as well as columns. Register a [row action](/tables/actions/row) with `recordActions()`. It sits on each row and acts on that record. Register a toolbar action with `toolbarActions()`. A [bulk action](/tables/actions/bulk) acts on the selected rows, and a plain action such as a create button is always available.
 
 ## Method reference
 

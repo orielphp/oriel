@@ -1,9 +1,9 @@
 ---
 title: "Icon column"
-description: "Show a boolean or a status as an icon in a table, with configurable icons, colors and sizes and an accessible label for screen readers."
+description: "Show a boolean or a status as an icon in a table column. Choose the true and false icons, pick an icon and color from the value, set the size and get a screen reader label."
 ---
 
-`IconColumn` shows an icon for each row instead of text. By default it reads the value as a boolean, drawing a green check for a true value and a red cross for a false one.
+`IconColumn` shows an icon for each row instead of text. You reach for it to show a boolean or a status at a glance. By default, it reads the value as a boolean and draws a green check for a true value and a red cross for a false one.
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -26,11 +26,11 @@ Table::make('members')
   <img className="hidden dark:block" src="/images/tables/columns/icon/boolean-dark.png" alt="Icon column showing a green check and a red cross for subscribed users" />
 </Frame>
 
-Every icon carries a label for screen readers, so the state is announced instead of being conveyed by the icon alone. For a boolean column the label is `Yes` or `No`, translated into the application locale. A `null` value draws nothing, since the row has no answer to show, and a `false` value draws the cross.
+Every icon carries a label for screen readers, so the state is announced and not only drawn. For a boolean column the label is `Yes` or `No`, translated into the application locale. A `null` value draws nothing, because the row has no answer to show. A `false` value draws the cross.
 
 ## Changing the boolean icons and colors
 
-You may replace the icons using `trueIcon()` and `falseIcon()`, and their colors using `trueColor()` and `falseColor()`. The defaults are `circle-check` in `success` and `circle-x` in `danger`.
+You may replace the icons using the `trueIcon()` and `falseIcon()` methods, and their colors using `trueColor()` and `falseColor()`. By default, the icons are `circle-check` in `success` and `circle-x` in `danger`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -42,15 +42,15 @@ IconColumn::make('is_verified')
     ->falseColor('warning')
 ```
 
-Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`, and `primary` draws your theme's primary color. An unset color keeps the surrounding text color.
+Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. The color `primary` draws your theme's primary color. An unset color keeps the surrounding text color.
 
 `color()` also works in boolean mode. A color that resolves wins over `trueColor()` and `falseColor()`, so `IconColumn::make('is_verified')->color('info')` draws both icons in `info`. A closure that returns `null` falls back to the boolean color.
 
-You may pass a closure to `boolean()` to read the value as a boolean only on some rows. A row it answers `false` for draws nothing unless the column also has an `icon()`.
+You may also pass a closure to `boolean()` to read the value as a boolean on some rows only. A row it answers `false` for draws nothing, unless the column also has an `icon()`.
 
 ## Choosing the icon from the value
 
-Pass a closure to `icon()` to pick the icon from the row's value instead. The closure receives the row's `$state`, `$record` and `$column`, and `color()` accepts a closure the same way. A plain string draws the same icon on every row. Setting `icon()` switches the column out of boolean mode, and `boolean()` switches it back.
+You may pick the icon from the row's value by passing a closure to the `icon()` method. The closure receives the row's `$state`, `$record` and `$column`, and `color()` accepts a closure the same way. A plain string draws the same icon on every row. Calling `icon()` takes the column out of boolean mode, and calling `boolean()` puts it back:
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -60,11 +60,11 @@ IconColumn::make('status')
     ->color(fn (string $state): string => $state === 'active' ? 'success' : 'warning')
 ```
 
-In this mode the screen reader label is the value itself, so `status` announces `active`. Without `color()`, the icon takes the default text color.
+In this mode the screen reader label is the value itself, so the `status` column announces `active`. Without `color()`, the icon takes the default text color.
 
 ## Formatting the value first
 
-`formatStateUsing()` runs before the icon, the color and the boolean reading, so each of them sees the formatted value. This column turns a stock count into a boolean, and the label for screen readers follows it.
+You may change the value before the icon is chosen using `formatStateUsing()`. It runs before the icon, the color and the boolean reading, so each of them sees the formatted value. This column turns a stock count into a boolean, and the screen reader label follows it:
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -73,11 +73,9 @@ IconColumn::make('stock')
     ->formatStateUsing(fn (int $state): bool => $state > 0)
 ```
 
-Filament's `IconColumn` has no formatting, so this is Oriel only. The same holds for `IconEntry`.
-
 ## Sizing the icon
 
-You may set the size using `size()`. It takes an `IconSize` case or its string: `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. The default is `md`, and any other value throws. A closure is resolved once when the table serializes, so it cannot read a row.
+You may set the size using the `size()` method. It takes an `IconSize` case or its string: `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. By default, an icon is `md`. Any other value throws. A closure resolves once when the table serializes, so it cannot read a row:
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -96,12 +94,12 @@ IconColumn::make('is_featured')
 
 ## Using icon names
 
-Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a small set (`circle-check`, `circle-x`, `circle-alert`, `triangle-alert`, `octagon-x`, `info`, `check`, `mail`, `calendar` and a few more). A name it does not know renders nothing and logs a warning in development, so register any others with `registerIcons()` when you set up the renderer.
+Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a small set, such as `circle-check`, `circle-x`, `circle-alert`, `triangle-alert`, `octagon-x`, `info`, `check`, `mail` and `calendar`. A name it does not know renders nothing and logs a warning in development. Register others with `registerIcons()` when you set up the renderer.
 
 ## Method reference
 
 - `make(string $key)` Create an icon column that reads the attribute or array key.
-- `boolean(bool|Closure $condition = true)` Read the value as a boolean; the default.
+- `boolean(bool|Closure $condition = true)` Read the value as a boolean. This is the default.
 - `trueIcon(string|Closure $icon)` Icon for a true value, `circle-check` by default.
 - `falseIcon(string|Closure $icon)` Icon for a false value, `circle-x` by default.
 - `trueColor(string|Closure $color)` Color for a true value, `success` by default.
