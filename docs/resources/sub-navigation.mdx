@@ -35,7 +35,7 @@ Oriel leaves out a page the reader may not open. The view page asks the `view` p
 
 ## A page for a relationship
 
-`ManageRelatedRecords` gives a relationship a page under the record, `/posts/{record}/comments`, titled "Manage {record title} Comments". It draws a [relation manager's](/resources/relation-managers) table, so the manager's form, infolist and actions work as they do below a record. They post to the manager's routes, which are scoped to the record, and a write lands back on the page:
+`ManageRelatedRecords` gives a relationship a page under the record, `/posts/{record}/comments`, titled with "Manage", the record's title and the relationship's title, such as "Manage Hello Comments". It draws a [relation manager's](/resources/relation-managers) table, so the manager's form, infolist and actions work as they do below a record. They post to the manager's routes, which are scoped to the record, and a write lands back on the page:
 
 ```php
 use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;

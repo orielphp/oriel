@@ -131,3 +131,28 @@ it('gives every image alt text', function (string $page): void {
 
     expect($bare)->toBe([]);
 })->with(sitePages());
+
+it('keeps bare braces out of site prose, which MDX parses as a JavaScript expression', function (): void {
+    $found = [];
+
+    foreach (sitePages() as $page) {
+        $fenced = false;
+        $frontmatter = 0;
+
+        foreach (explode("\n", (string) file_get_contents(docsPath($page))) as $number => $line) {
+            $frontmatter += $line === '---' && $frontmatter < 2 ? 1 : 0;
+
+            if (str_starts_with($line, '```')) {
+                $fenced = ! $fenced;
+            }
+
+            $prose = (string) preg_replace(['/`[^`]*`/', '/\{\/\*.*?\*\/\}/'], '', $line);
+
+            if ($frontmatter === 2 && ! $fenced && ! str_starts_with(ltrim($line), '<') && preg_match('/[{}]/', $prose) === 1) {
+                $found[] = $page.':'.($number + 1);
+            }
+        }
+    }
+
+    expect($found)->toBe([]);
+});
