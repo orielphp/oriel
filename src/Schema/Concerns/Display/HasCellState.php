@@ -6,7 +6,7 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 
 use Closure;
 use InvalidArgumentException;
-use ReflectionFunction;
+use Oriel\Oriel\Schema\Support\ClosureDemand;
 
 /**
  * The state a column's cell or an entry draws, set outright in place of the record's attribute,
@@ -72,14 +72,14 @@ trait HasCellState
     /** A `$state` or `$rawState` parameter would recurse: it is the state this closure computes. */
     private function guardStateClosure(Closure $state): void
     {
-        foreach (new ReflectionFunction($state)->getParameters() as $parameter) {
-            if (in_array($parameter->getName(), ['state', 'rawState'], true)) {
-                throw new InvalidArgumentException(sprintf(
-                    'The state() closure on "%s" asks for $%s, which is the state it is computing. Read the record instead: fn ($record) => ...',
-                    $this->stateOwnerName(),
-                    $parameter->getName(),
-                ));
-            }
+        $parameter = ClosureDemand::of($state)->stateParameter();
+
+        if ($parameter !== null) {
+            throw new InvalidArgumentException(sprintf(
+                'The state() closure on "%s" asks for $%s, which is the state it is computing. Read the record instead: fn ($record) => ...',
+                $this->stateOwnerName(),
+                $parameter,
+            ));
         }
     }
 

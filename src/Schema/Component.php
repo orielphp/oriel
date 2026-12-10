@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
-use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -30,11 +29,9 @@ use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\ClosureDemand;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
-use ReflectionFunction;
-use ReflectionNamedType;
-use ReflectionParameter;
 use TypeError;
 
 /**
@@ -423,17 +420,9 @@ abstract class Component
             return null;
         }
 
-        $arguments = [];
+        $arguments = ClosureDemand::of($condition)->operationArguments($operation);
 
-        foreach (new ReflectionFunction($condition)->getParameters() as $parameter) {
-            if (! in_array($parameter->getName(), ['operation', 'context'], true)) {
-                return null;
-            }
-
-            $arguments[] = $operation;
-        }
-
-        return (bool) $condition(...$arguments);
+        return $arguments === null ? null : (bool) $condition(...$arguments);
     }
 
     /**
@@ -777,19 +766,7 @@ abstract class Component
 
     protected static function asksForRecord(Closure $closure): bool
     {
-        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
-            if ($parameter->getName() === 'record') {
-                return true;
-            }
-
-            $type = $parameter->getType();
-
-            if ($type instanceof ReflectionNamedType && ! $type->isBuiltin() && is_a($type->getName(), Model::class, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return ClosureDemand::of($closure)->recordParameter() !== null;
     }
 
     /**
@@ -799,33 +776,13 @@ abstract class Component
      */
     protected static function readsState(Closure $closure): bool
     {
-        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
-            if (in_array($parameter->getName(), ['get', 'set'], true)) {
-                return true;
-            }
-
-            $type = $parameter->getType();
-
-            if ($type instanceof ReflectionNamedType && in_array($type->getName(), [Get::class, Set::class], true)) {
-                return true;
-            }
-        }
-
-        return self::asksForParent($closure);
+        return ClosureDemand::of($closure)->asksForGetOrSet() || self::asksForParent($closure);
     }
 
     /** Whether a closure asks for `$set`, by name or type, or for the parents a nested modal's pass hands it. */
     protected static function asksForSet(Closure $closure): bool
     {
-        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
-            $type = $parameter->getType();
-
-            if ($parameter->getName() === 'set' || ($type instanceof ReflectionNamedType && $type->getName() === Set::class)) {
-                return true;
-            }
-        }
-
-        return self::asksForParent($closure);
+        return ClosureDemand::of($closure)->asksForSet() || self::asksForParent($closure);
     }
 
     /** Whether anything this component holds asks for `$parentAction` or `$mountedActions`. */
@@ -845,16 +802,7 @@ abstract class Component
 
     protected static function asksForParent(Closure $closure): bool
     {
-        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
-            $type = $parameter->getType();
-
-            if (in_array($parameter->getName(), ['parentAction', 'mountedActions'], true)
-                || ($type instanceof ReflectionNamedType && $type->getName() === MountedAction::class)) {
-                return true;
-            }
-        }
-
-        return false;
+        return ClosureDemand::of($closure)->asksForParent();
     }
 
     /**
@@ -963,10 +911,7 @@ abstract class Component
 
     private static function asksForState(Closure $closure): bool
     {
-        return array_any(
-            new ReflectionFunction($closure)->getParameters(),
-            static fn (ReflectionParameter $parameter): bool => in_array($parameter->getName(), ['state', 'rawState'], true),
-        );
+        return ClosureDemand::of($closure)->stateParameter() !== null;
     }
 
     /**

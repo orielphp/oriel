@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
-use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
-use ReflectionFunction;
-use ReflectionNamedType;
+use Oriel\Oriel\Schema\Support\ClosureDemand;
 
 /**
  * The author-supplied attribute bag, machinery only: a surface exposes it by declaring its own
@@ -110,12 +108,10 @@ trait HasExtraAttributes
                 continue;
             }
 
-            foreach (new ReflectionFunction($layer)->getParameters() as $parameter) {
-                $type = $parameter->getType();
+            $parameter = ClosureDemand::of($layer)->recordParameter();
 
-                if ($parameter->getName() === 'record' || ($type instanceof ReflectionNamedType && ! $type->isBuiltin() && is_a($type->getName(), Model::class, true))) {
-                    throw new InvalidArgumentException(sprintf('The %s bag resolves once when the table serializes and cannot read a record, so its closure cannot ask for $%s. Pass an array, or a closure without a record.', $surface, $parameter->getName()));
-                }
+            if ($parameter !== null) {
+                throw new InvalidArgumentException(sprintf('The %s bag resolves once when the table serializes and cannot read a record, so its closure cannot ask for $%s. Pass an array, or a closure without a record.', $surface, $parameter));
             }
         }
     }

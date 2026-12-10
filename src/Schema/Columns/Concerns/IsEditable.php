@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns\Concerns;
 
 use Closure;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Support\ClosureDemand;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
-use ReflectionFunction;
-use ReflectionNamedType;
 
 /**
  * The shared surface of an editable column: the endpoint a committed edit posts to, its method,
@@ -133,19 +131,7 @@ trait IsEditable
 
     private function isDisabledPerRecord(): bool
     {
-        if (! $this->disabled instanceof Closure) {
-            return false;
-        }
-
-        foreach (new ReflectionFunction($this->disabled)->getParameters() as $parameter) {
-            $type = $parameter->getType();
-
-            if ($parameter->getName() === 'record' || ($type instanceof ReflectionNamedType && ! $type->isBuiltin() && is_a($type->getName(), Model::class, true))) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->disabled instanceof Closure && ClosureDemand::of($this->disabled)->recordParameter() !== null;
     }
 
     /**

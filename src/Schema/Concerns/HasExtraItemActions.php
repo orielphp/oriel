@@ -11,9 +11,8 @@ use LogicException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Support\ClosureDemand;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
-use ReflectionFunction;
-use ReflectionParameter;
 
 /**
  * Actions drawn in every item, told the item they were clicked in. The actions are declared once
@@ -255,10 +254,7 @@ trait HasExtraItemActions
             return true;
         }
 
-        return array_any($action->visibilityDeclaration(), static fn (mixed $value): bool => $value instanceof Closure && array_any(
-            new ReflectionFunction($value)->getParameters(),
-            static fn (ReflectionParameter $parameter): bool => ! in_array($parameter->getName(), ['operation', 'context'], true),
-        ));
+        return array_any($action->visibilityDeclaration(), static fn (mixed $value): bool => $value instanceof Closure && ClosureDemand::of($value)->operationArguments('') === null);
     }
 
     /**
