@@ -10,7 +10,7 @@ Oriel is a server driven interface framework for Laravel. You describe a page in
 
 Oriel fits a Laravel app built on Inertia and Vue that has many data heavy screens. Examples are admin panels, back offices, settings pages and record lists with filters and bulk actions. You write those screens as PHP classes and keep Vue for the parts that need hand written components. Oriel pages and ordinary Inertia pages live side by side, so you can adopt Oriel one route at a time.
 
-If you know Filament, the PHP API feels familiar. Components are built with `make()` and configured with fluent methods of the same names.
+If you know Filament, the PHP API feels familiar. Components are built with `make()` and configured with fluent methods of the same names. [Coming from Filament](/introduction/coming-from-filament) maps one to the other.
 
 ## How a page travels
 
@@ -53,8 +53,10 @@ Oriel has two packages:
 - `oriel/oriel` is the Composer package. It holds the schema builders, pages, resources and the protocol.
 - `@orielphp/vue3` is the npm package. It holds the Vue 3 renderer and the components it draws.
 
-[Getting started](/introduction/getting-started) installs both.
+[Installation](/introduction/installation) installs both and lists the requirements. [Getting started](/introduction/getting-started) then serves your first page.
 
 ## Project status
 
 Oriel is before its 1.0 release, and its PHP API can still change. The wire protocol is versioned. Every envelope carries the protocol integer, a breaking change bumps it, and [the changelog](/advanced/wire-protocol#changelog) records a migration note for each change. Pin a version while the API settles.
+
+The [release notes](/introduction/release-notes) list what each version changed. The [task index](/introduction/how-to) points to the page for each job.

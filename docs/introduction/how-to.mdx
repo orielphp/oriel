@@ -17,14 +17,15 @@ Find a task below, then follow the link to the section that answers it.
 - Show a value from a related model: [Relationships and aggregates](/tables/columns/relationships#reading-a-value-across-a-relationship)
 - Format a column as money: [Text column](/tables/columns/text#formatting-money)
 - Hide a column on mobile: [Columns](/tables/columns/overview#hiding-a-column-on-some-screen-sizes)
-- Let readers hide and reorder columns: [Column manager](/tables/columns/manager#letting-a-reader-hide-a-column)
+- Let readers hide columns: [Column manager](/tables/columns/manager#letting-a-reader-hide-a-column)
+- Let readers reorder columns: [Column manager](/tables/columns/manager#letting-a-reader-reorder-the-columns)
 - Edit a value from a table cell: [Editable columns](/tables/columns/editable#making-a-column-editable)
 - Filter by a date range: [Filters](/tables/filters/overview#filtering-by-a-date-range)
 - Let readers build their own filter: [Query builder](/tables/filters/query-builder#choosing-the-attributes-a-reader-can-ask-about)
-- Show a totals row: [Summaries](/tables/summaries#choosing-a-summarizer)
+- Show a sum, average, count or range in the table footer: [Summaries](/tables/summaries#choosing-a-summarizer)
 - Group rows under headings: [Grouping rows](/tables/grouping#declaring-the-groups)
 - Reorder rows by dragging: [Reordering records](/tables/reordering#turning-reordering-on)
-- Show and restore deleted records: [Soft deletes](/tables/soft-deletes#showing-deleted-records)
+- Show soft deleted records in a table: [Soft deletes](/tables/soft-deletes#showing-deleted-records)
 - Save a table state as a named view: [Saved views](/advanced/saved-views#letting-readers-save-the-current-view)
 
 ## Forms
@@ -43,8 +44,8 @@ Find a task below, then follow the link to the section that answers it.
 - Crop an uploaded image: [File upload](/forms/file-upload#cropping-and-resizing-images)
 - Save a form without reloading the page: [Saving without navigating](/forms/saving-without-navigating#sending-the-whole-form)
 - Autosave a field when it changes: [Saving without navigating](/forms/saving-without-navigating#saving-when-a-field-changes)
-- Split a form into steps: [Wizard](/schemas/wizard#validating-each-step)
-- Repeat a group of fields: [Repeater](/forms/repeater#setting-the-starting-rows-and-the-limits)
+- Check each step of a wizard before the next: [Wizard](/schemas/wizard#validating-each-step)
+- Set the starting rows and the limits of a repeater: [Repeater](/forms/repeater#setting-the-starting-rows-and-the-limits)
 
 ## Actions and modals
 
@@ -56,7 +57,7 @@ Find a task below, then follow the link to the section that answers it.
 - Split a modal into steps: [Multi-step and nested actions](/actions/multi-step-and-nested#using-steps-in-a-modal)
 - Open an action from inside a modal: [Multi-step and nested actions](/actions/multi-step-and-nested#opening-an-action-from-inside-a-modal)
 - Run code before and after an action: [Lifecycle hooks](/actions/lifecycle-hooks#order)
-- Close a modal or refresh part of the page from my route: [Effects](/actions/effects#closing-modals)
+- Close a modal from my route: [Effects](/actions/effects#closing-modals)
 - Add a button to each table row: [Row actions](/tables/actions/row#pointing-an-action-at-a-row)
 - Act on many selected rows at once: [Bulk actions](/tables/actions/bulk#registering-toolbar-actions)
 - Add a delete button for a record: [Prebuilt actions](/actions/prebuilt#deleting-a-record)
@@ -84,13 +85,13 @@ Find a task below, then follow the link to the section that answers it.
 
 ## Look and feel
 
-- Change the brand color: [Theming](/advanced/theming#choosing-a-color)
+- Change the primary color your components use: [Theming](/advanced/theming#choosing-a-color)
 - Support dark mode: [Theming](/advanced/theming#supporting-dark-mode)
 - Add a login page: [Pages](/pages/overview#building-a-login-page)
 - Show a count badge in the navigation: [Navigation and breadcrumbs](/pages/navigation#adding-a-badge)
 - Show a toast after saving: [Notifications](/notifications/overview#sending-a-notification-from-a-route)
-- Show an unread badge on the notification bell: [Database notifications](/notifications/database#showing-an-unread-badge)
-- Show headline numbers on a dashboard: [Dashboards](/widgets/dashboards#registering-the-page)
+- Show a notification bell with an unread count: [Database notifications](/notifications/database#the-bell-in-the-shell)
+- Lay out stats and charts in a dashboard grid: [Dashboards](/widgets/dashboards#laying-out-the-grid)
 - Draw a chart: [Charts](/widgets/charts#choosing-the-chart-type)
 - Add my own Vue component: [Extending](/advanced/extending#registering-a-component)
 - Draw a table cell with my own component: [Custom column](/tables/columns/custom#registering-the-component)
@@ -102,12 +103,13 @@ Find a task below, then follow the link to the section that answers it.
 - Export to XLSX: [Exporting records](/advanced/exports#choosing-the-formats-and-the-file)
 - Import a CSV into a model: [Importing records](/advanced/imports#defining-an-importer)
 - Tell the reader when an import finishes: [Importing records](/advanced/imports#telling-the-reader-when-the-import-finishes)
-- Search every resource from one box: [Global search](/advanced/global-search#choosing-the-searchable-attributes)
+- Choose which attributes global search matches: [Global search](/advanced/global-search#choosing-the-searchable-attributes)
+- Add a search box that finds records across every resource: [Global search](/advanced/global-search#mounting-the-search-field)
 - Load a slow part of a page after the page paints: [Deferred regions](/advanced/deferred-regions#declaring-a-deferred-region)
 
 ## Testing and deploying
 
-- Install Oriel: [Getting started](/introduction/getting-started#installing-the-packages)
+- Install Oriel: [Installation](/introduction/installation)
 - Test a page or a form in Pest or PHPUnit: [Testing](/advanced/testing#asserting-on-a-page)
 - Test an exporter: [Exporting records](/advanced/exports#testing-an-exporter)
 - Cache discovered components for production: [Deploying](/advanced/deploying#caching-components)

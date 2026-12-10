@@ -25,6 +25,7 @@
                 "group": "Introduction",
                 "pages": [
                     "introduction/overview",
+                    "introduction/installation",
                     "introduction/getting-started",
                     "introduction/coming-from-filament",
                     "introduction/release-notes",

@@ -1,0 +1,98 @@
+---
+title: "Installation"
+description: "Requirements and setup for Oriel: PHP, Laravel, Inertia and Node versions, the Composer and npm packages, the stylesheet import and on demand chunks."
+keywords: ["install", "installation", "requirements", "composer", "npm", "setup", "peer dependencies", "vite", "tailwind", "css", "versions", "server side rendering"]
+---
+
+This page lists what Oriel needs and installs the `oriel/oriel` Composer package and the `@orielphp/vue3` renderer. [Getting started](/introduction/getting-started) then wires the renderer and serves your first page.
+
+## Requirements
+
+- PHP 8.5 or newer
+- Laravel 12.74 or newer in the 12 line, or 13.43 or newer in the 13 line
+- `inertiajs/inertia-laravel` 3.1 or newer and `@inertiajs/vue3` 3.7 or newer
+- Vue 3.5 or newer
+- Tailwind CSS 4 with the shadcn token set
+- Node 20.19 or newer, or 22.12 or newer, to build your assets (the renderer builds with Vite 8)
+
+Oriel draws in the browser. Inertia server side rendering is not supported, because tables and forms load on demand and a server render draws nothing for them.
+
+<Note>
+If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/inertia.php`. The renderer then keeps those keys whole as native `BigInt` values. Without the option, the browser rounds those keys to a neighboring number.
+</Note>
+
+## Installing the packages
+
+Oriel ships as two packages: `oriel/oriel` for PHP and `@orielphp/vue3` for the browser. Neither is published to Packagist or npm yet, so you install both from local checkouts.
+
+<Steps>
+<Step title="Require the PHP package">
+Add a path repository that points at your checkout of `oriel/oriel` to your app's `composer.json`:
+
+```json composer.json
+{
+    "repositories": [
+        { "type": "path", "url": "../oriel", "options": { "symlink": true } }
+    ]
+}
+```
+
+Then require it:
+
+```bash
+composer require oriel/oriel:@dev
+```
+
+`composer show oriel/oriel` now lists the package. Laravel discovers its service provider on its own.
+</Step>
+<Step title="Build and install the renderer">
+Your app consumes the renderer as built output. Build your checkout of `@orielphp/vue3` first:
+
+```bash
+npm run build --prefix ../oriel-vue3
+```
+
+Add it to your app's `package.json` as a `file:` dependency:
+
+```json package.json
+{
+    "dependencies": {
+        "@orielphp/vue3": "file:../oriel-vue3"
+    }
+}
+```
+
+Then install it with the libraries its components are built on:
+
+```bash
+npm install @tiptap/core @tiptap/extension-details @tiptap/extension-highlight @tiptap/extension-image @tiptap/extension-subscript @tiptap/extension-superscript @tiptap/extension-table @tiptap/extension-text-align @tiptap/extensions @tiptap/pm @tiptap/starter-kit @tiptap/suggestion chart.js cropperjs easymde nouislider shadcn-vue tw-animate-css vue-currency-input
+```
+
+`npm ls @orielphp/vue3` now shows the linked package.
+</Step>
+<Step title="Import the styles">
+Add one line to your main stylesheet, after Tailwind:
+
+```css resources/css/app.css
+@import 'tailwindcss';
+
+@import '@orielphp/vue3/oriel.css';
+```
+
+The import registers the class names, variants and colors the components use.
+
+Your app must define the shadcn base tokens and its own `dark` variant. A [markdown editor](/forms/markdown-editor) field also needs EasyMDE's stylesheet.
+</Step>
+</Steps>
+
+## Loading components on demand
+
+The renderer loads the table and the form as two separate chunks, each as soon as a page carries one. The form chunk holds every field except six. The rich editor, the date, date time, time and color pickers and the rule builder load as chunks of their own. Charts, the markdown editor, the slider and the image editor load their libraries when one is drawn.
+
+You need no configuration. Your bundler splits the renderer where it loads a chunk, and a page that needs a chunk draws once the chunk arrives. After three seconds the page draws placeholders the size of the missing content. A chunk that fails to load shows a short notice, and the next page requests it again.
+
+Once a page has drawn and the browser is idle, the renderer requests the table and form chunks. A table in a deferred region, or the next page you visit, then finds them downloaded. The renderer skips this when the reader has asked the browser to save data.
+
+When the first response carries a table or a form, Oriel also adds `modulepreload` links for that chunk and its imports to the page head. They download beside your entry script. A [page](/pages/overview) built on the `Page` class does this without a change to your root view. Oriel adds nothing on an Inertia visit, under the Vite dev server, or without a build manifest.
+
+If you define your own chunk groups, limit them to the initial chunks with Rolldown's `$initial` tag. Then a group does not pull the on demand chunks into the first download.
