@@ -1,9 +1,9 @@
 ---
 title: "Text entry"
-description: "Display a record's value as text in an infolist, with date, number and money formatting, lists, badges, colors, icons, copy buttons, links and sanitized rich content."
+description: "Show a record's value as text in an infolist with TextEntry: format dates, numbers and money, show badges, lists, icons, copy buttons, links, markdown and HTML."
 ---
 
-A text entry displays one attribute of the record as text. It is the entry you use most, and it accepts every option an infolist [entry](/infolists/overview#method-reference) shares, such as labels, placeholders, tooltips and links.
+A text entry displays one attribute of the record as text. Reach for it first, since it covers most values. It accepts every option that [all entries share](/infolists/overview#method-reference), such as labels, placeholders, tooltips and links.
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -16,11 +16,11 @@ TextEntry::make('name')
   <img className="hidden dark:block" src="/images/infolists/text-entry/plain-dark.png" alt="Text entry labelled Name showing a project's name" />
 </Frame>
 
-Place it in an [infolist](/infolists/overview), which supplies the record. The same options are available on a [text column](/tables/columns/text) in a table.
+Place it in an [infolist](/infolists/overview), which supplies the record. A [text column](/tables/columns/text) in a table offers the same options.
 
 ## Formatting dates and times
 
-You may format a date, a date and time, or a time of day using `date()`, `dateTime()` and `time()`. Each takes a PHP date format and has a default: `M j, Y`, `M j, Y H:i` and `H:i`.
+You may format a date, a date and time, or a time of day using the `date()`, `dateTime()` and `time()` methods. Each takes a PHP date format. By default, the formats are `M j, Y`, `M j, Y H:i` and `H:i`:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -29,7 +29,7 @@ TextEntry::make('published_at')
     ->dateTime('d/m/Y H:i')
 ```
 
-Dates display in your application's timezone. You may change it using `timezone()`:
+By default, dates display in your application's timezone. You may change it using the `timezone()` method:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -39,7 +39,7 @@ TextEntry::make('published_at')
     ->timezone('America/New_York')
 ```
 
-`since()` shows a relative phrase such as "3 days ago". The renderer keeps the phrase current while the page stays open. Pair it with `dateTimeTooltip()` to show the exact moment on hover. `dateTooltip()`, `timeTooltip()` and `sinceTooltip()` work the same way, so you can also show an absolute value with a relative tooltip.
+You may show a relative phrase such as "3 days ago" using the `since()` method. The renderer keeps the phrase current while the page stays open. Pair it with `dateTimeTooltip()` to show the exact moment on hover. The `dateTooltip()`, `timeTooltip()` and `sinceTooltip()` methods work the same way, so you may also show an absolute value with a relative tooltip:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -50,11 +50,11 @@ TextEntry::make('created_at')
     ->dateTimeTooltip()
 ```
 
-The date, time, number and money methods all install the entry's single formatter, so the last one you call wins. A null value stays blank under every formatter.
+The date, time, number and money methods all install the entry's one formatter, so the last one you call wins. A null value stays blank under every formatter.
 
 ## Formatting numbers and money
 
-`numeric()` formats a number with thousands separators. Pass the decimal places and a locale to control the output.
+You may format a number with thousands separators using the `numeric()` method. Pass the decimal places and a locale to control the output:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -62,7 +62,7 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 TextEntry::make('visits')->numeric(decimalPlaces: 0)
 ```
 
-`money()` formats a number as currency. It takes the currency code, an optional divisor, a locale and the decimal places. Set `divideBy` to `100` for a column that stores cents.
+You may format a number as currency using the `money()` method. It takes the currency code, a divisor, a locale and the decimal places:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -78,6 +78,8 @@ TextEntry::make('budget')
   <img className="hidden dark:block" src="/images/infolists/text-entry/money-dark.png" alt="Text entry labelled Budget showing a semibold dollar amount" />
 </Frame>
 
+Set `divideBy` to `100` for an attribute that stores cents:
+
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
@@ -86,7 +88,7 @@ TextEntry::make('retainer_cents')->money('EUR', divideBy: 100, locale: 'de')
 
 ## Limiting the text
 
-`limit()` cuts the text to a number of characters and adds an ellipsis. `words()` cuts it to a number of words. You can use one or the other; setting both throws.
+You may cut the text to a number of characters, with an ellipsis, using the `limit()` method. The `words()` method cuts it to a number of words. Use one or the other, since setting both throws:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -100,9 +102,9 @@ TextEntry::make('description')
 
 ## Showing a list
 
-When the value is an array, `bulleted()` shows one bullet per item and `listWithLineBreaks()` shows one line per item. Without either, the array displays as one string.
+When the value is an array, the `bulleted()` method shows one bullet per item, and `listWithLineBreaks()` shows one line per item. By default, the array displays as one string.
 
-`limitList()` shows only the first items of such a list (three by default), and `expandableLimitedList()` adds a button that reveals the rest. A list that cannot expand ends with a line saying how many items the limit cut, "and 3 more", and the button reads "Show 3 more" and then "Show 3 less", as in Filament. Both are translated on the server with the count and sent with the entry, under the `text_entry_expand_list`, `text_entry_collapse_list` and `text_entry_more_list_items` keys of `schemas.php`, which a locale may write as plural forms.
+You may show only the first items using the `limitList()` method, which keeps three by default. Add `expandableLimitedList()` for a button that reveals the rest. A list that cannot expand ends with a line such as "and 3 more". The button reads "Show 3 more", then "Show 3 less". The server translates both with the count, under the `text_entry_expand_list`, `text_entry_collapse_list` and `text_entry_more_list_items` keys of `schemas.php`. A locale may write them as plural forms.
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -118,11 +120,11 @@ TextEntry::make('tags')
   <img className="hidden dark:block" src="/images/infolists/text-entry/list-dark.png" alt="Text entry labelled Tags showing a bulleted list" />
 </Frame>
 
-For a list of structured items rather than strings, use a [repeatable entry](/infolists/repeatable-entry).
+For a list of structured items, use a [repeatable entry](/infolists/repeatable-entry).
 
 ## Showing a badge
 
-`badge()` draws the value as a pill, and `color()` tints it. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. A closure receives the value and the record, so each record can have its own color. A value cast to [an enum](/advanced/enums) draws its case's label, color and icon unless you set your own.
+You may draw the value as a pill using the `badge()` method, and tint it using `color()`. The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. A closure receives the value and the record, so each record can have its own color. A value cast to [an enum](/advanced/enums) draws its case's label, color and icon unless you set your own:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -141,7 +143,7 @@ TextEntry::make('status')
   <img className="hidden dark:block" src="/images/infolists/text-entry/badge-dark.png" alt="Text entry labelled Status showing a blue badge reading active" />
 </Frame>
 
-Without `badge()`, `color()` colors the text. `weight()` sets the font weight (`thin`, `extralight`, `light`, `normal`, `medium`, `semibold`, `bold`, `extrabold` or `black`) and `size()` sets the type size (`xs`, `sm`, `md` or `lg`).
+Without `badge()`, `color()` colors the text. You may also set the font weight using `weight()`, which accepts `thin`, `extralight`, `light`, `normal`, `medium`, `semibold`, `bold`, `extrabold` or `black`. The `size()` method sets the type size to `xs`, `sm`, `md` or `lg`:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -154,7 +156,7 @@ TextEntry::make('priority')
 
 ## Adding icons and affixes
 
-`icon()` puts an icon beside the value, `iconPosition()` moves it to `before` (the default) or `after`, and `iconColor()` tints it separately from the text. Icon names come from the renderer's icon registry. The icon is decorative.
+You may put an icon beside the value using the `icon()` method. By default, the icon sits `before` the value, and `iconPosition()` moves it `after`. The `iconColor()` method tints it separately from the text. Icon names come from the renderer's icon registry, and the icon is decorative:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -165,7 +167,7 @@ TextEntry::make('email')
     ->iconColor('gray')
 ```
 
-`prefix()` and `suffix()` add text before and after the value, and `prefixIcon()`, `suffixIcon()`, `prefixIconColor()` and `suffixIconColor()` add icons at the edges.
+You may add text before and after the value using the `prefix()` and `suffix()` methods. The `prefixIcon()`, `suffixIcon()`, `prefixIconColor()` and `suffixIconColor()` methods add icons at the edges. The `prefixAction()` and `suffixAction()` methods place an [action](/actions/overview) there.
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -177,7 +179,7 @@ TextEntry::make('storage_used')
 
 ## Making the value copyable
 
-`copyable()` makes the value a button that copies it to the clipboard. `copyMessage()` sets the confirmation the reader hears, and implies `copyable()` unless you already declared it.
+You may make the value a button that copies it to the clipboard using the `copyable()` method. The `copyMessage()` method sets the confirmation the reader hears, and implies `copyable()` unless you already declared it:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -188,12 +190,12 @@ TextEntry::make('api_key')
 ```
 
 <Note>
-Copying needs a secure context, so it works on `https` and `localhost` but not on plain `http`. A copyable entry cannot also set `url()` or `action()`; it throws.
+Copying needs a secure context, so it works on `https` and `localhost` but not on plain `http`. A copyable entry that also sets `url()` or `action()` throws.
 </Note>
 
 ## Linking to a URL
 
-`url()` makes the value a link. Pass `true` as the second argument to open it in a new tab. A closure receives the state and the record.
+You may make the value a link using the `url()` method. A closure receives the state and the record. Call `openUrlInNewTab()` to open the link in a new tab:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -205,7 +207,7 @@ TextEntry::make('email')
 
 ## Running an action from the value
 
-`action()` makes the value the trigger of an [action](/actions/overview), as Filament v5's `Entry::action()` does. An action with a closure runs on the page's call route, as a table column's cell action does, and receives the record the infolist shows as `$record`. It works in an infolist on a page or on a record's view page, inside a section or a tab, and in the infolist of a row's modal, where the call names that row. Its modal form submits through the same route, so the closure receives the form's data. A hidden or disabled action answers 404, and one whose `authorize()` refuses answers 403. An entry inside a repeatable entry has no route of its own and throws when drawn.
+You may make the value the trigger of an [action](/actions/overview) using the `action()` method. An action with a closure runs on the page's call route, as a table column's cell action does. The closure receives the record the infolist shows as `$record`, and its modal form data as `$data`. It works in an infolist on a page or on a record's view page, inside a section or a tab, and in the infolist of a row's modal. A hidden or disabled action answers 404, and one whose `authorize()` refuses answers 403. An entry inside a repeatable entry has no route and throws when drawn:
 
 ```php app/Pages/ProjectPage.php
 use Oriel\Oriel\Page;
@@ -233,7 +235,7 @@ class ProjectPage extends Page
 
 ## Displaying rich content
 
-`html()` renders the value as markup instead of escaped text, which is how you display the HTML a [rich editor](/forms/rich-editor) stores. The server sanitizes it first, dropping scripts, event handlers and unsafe links.
+You may render the value as markup instead of escaped text using the `html()` method. Use it to display the HTML a [rich editor](/forms/rich-editor) stores. The server sanitizes the markup first, dropping scripts, event handlers and unsafe links:
 
 ```php
 use Oriel\Oriel\RichContent\TextColor;
@@ -254,13 +256,13 @@ TextEntry::make('body')
   <img className="hidden dark:block" src="/images/infolists/text-entry/html-dark.png" alt="Text entry showing stored rich content with a lead paragraph, colored words, headings, columns and a collapsible block" />
 </Frame>
 
-`mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` supply the values the content refers to. The [rich editor](/forms/rich-editor#displaying-the-content-safely) page explains each. They only act on rich content, so using one without `html()` throws.
+The `mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` methods supply the values the content refers to. The [rich editor](/forms/rich-editor#displaying-the-content-safely) page explains each. They act only on rich content, so using one without `html()` throws.
 
-`html()` cannot be combined with `limit()`, `words()` or `badge()`, because cutting markup breaks its tags. Each throws when the schema is built.
+`html()` does not combine with `limit()`, `words()` or `badge()`, because cutting markup breaks its tags. Each combination throws.
 
 ## Displaying markdown
 
-`markdown()` renders the value as markdown: the text becomes HTML, and the server sanitizes that HTML the way it does for `html()`, so a script tag or a `javascript:` link in the source comes out inert. It suits text a reader typed into a [markdown editor](/forms/markdown-editor).
+You may render the value as markdown using the `markdown()` method. The server converts the text to HTML and sanitizes it as it does for `html()`, so a script tag or a `javascript:` link in the source comes out inert. Use it for text typed into a [markdown editor](/forms/markdown-editor):
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -270,11 +272,11 @@ TextEntry::make('notes')
     ->markdown()
 ```
 
-`markdown()` has the same limits as `html()`: it cannot be combined with `limit()`, `words()` or `badge()`. `mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` still need `html()` itself, because markdown cannot spell what they fill in. A formatter set with `formatStateUsing()` runs first, so it may return markdown.
+`markdown()` does not combine with `limit()`, `words()` or `badge()` either. `mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` still need `html()`, because markdown cannot spell what they fill in. A formatter set with `formatStateUsing()` runs first, so it may return markdown.
 
 ## Setting long text as prose
 
-`prose()` sets a plain text value in the typographic treatment markdown and HTML already get: a slightly larger size, a taller line height and the body colour. It suits a biography or a description of several sentences. Beside `markdown()` it changes nothing, since markdown is already set as prose.
+You may set a plain text value in the typography that markdown and HTML already get using the `prose()` method. The text has a slightly larger size, a taller line height and the body color. Use it for a biography or a description of several sentences. Beside `markdown()` it changes nothing, since markdown is already set as prose:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -326,6 +328,10 @@ Beyond the methods below, a text entry accepts [the methods every entry shares](
 - `suffixIcon(string|Closure|null $icon)` Icon after the value.
 - `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
 - `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
+- `prefixAction(Action|Closure $action)` Action beside the prefix.
+- `prefixActions(array $actions)` Actions beside the prefix.
+- `suffixAction(Action|Closure $action)` Action beside the suffix.
+- `suffixActions(array $actions)` Actions beside the suffix.
 
 ### Behavior
 

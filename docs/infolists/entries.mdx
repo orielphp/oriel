@@ -1,9 +1,9 @@
 ---
 title: "Other entries"
-description: "Display a record's value in an infolist as an icon, an image, a color swatch, a table of key and value pairs, or syntax highlighted code."
+description: "Show a record's value in an infolist as an icon, image, color swatch, key and value rows or highlighted code with IconEntry, ImageEntry, ColorEntry, KeyValueEntry and CodeEntry."
 ---
 
-Besides [text](/infolists/text-entry), an infolist can show a value as an icon, an image, a color swatch, a list of key and value pairs, or highlighted code. Each of these accepts every option an infolist [entry](/infolists/overview#method-reference) shares, such as labels, placeholders, tooltips and links.
+Besides [text](/infolists/text-entry), an infolist shows a value as an icon, an image, a color swatch, key and value rows, or highlighted code. Reach for these entries when plain text hides what the value means. Each accepts every option that [all entries share](/infolists/overview#method-reference), such as labels, placeholders, tooltips and links.
 
 ```php
 use Oriel\Oriel\Schema\Entries\IconEntry;
@@ -16,11 +16,11 @@ IconEntry::make('is_featured')->label('Featured')
   <img className="hidden dark:block" src="/images/infolists/entries/icon-dark.png" alt="Icon entry labelled Featured showing a boolean icon" />
 </Frame>
 
-Place each in an [infolist](/infolists/overview), which supplies the record. The icon, image and color entries match the [icon](/tables/columns/icon), [image](/tables/columns/image) and [color](/tables/columns/color) columns of a table.
+Place each in an [infolist](/infolists/overview), which supplies the record. The icon, image and color entries have table counterparts: the [icon](/tables/columns/icon), [image](/tables/columns/image) and [color](/tables/columns/color) columns.
 
 ## Showing an icon
 
-`IconEntry` draws an icon for the value. By default it treats the value as a boolean: a truthy value shows a green check and a falsy one a red cross. `trueIcon()`, `falseIcon()`, `trueColor()` and `falseColor()` change either side. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
+`IconEntry` draws an icon for the value. By default, it treats the value as a boolean: a truthy value shows a green check and a falsy one a red cross. You may change either side using the `trueIcon()`, `falseIcon()`, `trueColor()` and `falseColor()` methods. The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`:
 
 ```php
 use Oriel\Oriel\Schema\Entries\IconEntry;
@@ -32,7 +32,7 @@ IconEntry::make('is_featured')
     ->falseColor('warning')
 ```
 
-To pick the icon from the value instead, pass a closure to `icon()`. The closure receives the state and returns an icon name, and `color()` sets the icon's color, as a string or a closure. `boolean()` returns the entry to boolean mode.
+Sometimes you may need to pick the icon from the value. Pass a closure to the `icon()` method. The closure receives the state and returns an icon name. The `color()` method sets the icon's color, as a string or a closure. Call `boolean()` to return the entry to boolean mode:
 
 ```php
 use Oriel\Oriel\Schema\Entries\IconEntry;
@@ -50,7 +50,7 @@ IconEntry::make('status')
     })
 ```
 
-`size()` accepts `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. Any other value throws when the schema is built. Icon names come from the renderer's icon registry.
+You may set the icon's size using the `size()` method, which accepts `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. Any other value throws. Icon names come from the renderer's icon registry:
 
 ```php
 use Oriel\Oriel\Schema\Entries\IconEntry;
@@ -58,11 +58,11 @@ use Oriel\Oriel\Schema\Entries\IconEntry;
 IconEntry::make('is_featured')->size('lg')
 ```
 
-The icon's accessible text is `Yes` or `No` in boolean mode, and the value itself in by-state mode.
+The icon's accessible text is `Yes` or `No` in boolean mode, and the value itself otherwise.
 
 ## Showing an image
 
-`ImageEntry` draws the image whose URL the attribute holds. `circular()` clips it to a circle, and `imageSize()` sets its width and height together, as an integer for pixels or a CSS length with a unit such as `'2.5rem'`. `imageWidth()` and `imageHeight()` set one side each. Without a size the image is `8rem` high (`2.5rem` stacked) with its own aspect ratio, or `8rem` square when circular or `square()`, as in Filament. `size()` is the deprecated name for `imageSize()`, and `height()` for `imageHeight()`.
+`ImageEntry` draws the image whose URL the attribute holds. You may clip it to a circle using the `circular()` method. The `imageSize()` method sets width and height together, as an integer for pixels or a CSS length with a unit such as `'2.5rem'`. The `imageWidth()` and `imageHeight()` methods set one side each. By default, the image is `8rem` high (`2.5rem` stacked) with its own aspect ratio, or `8rem` square when circular or when you call `square()`. The deprecated `size()` and `height()` methods are the old names for `imageSize()` and `imageHeight()`:
 
 ```php
 use Oriel\Oriel\Schema\Entries\ImageEntry;
@@ -74,7 +74,7 @@ ImageEntry::make('owner.avatar')
     ->placeholder('No avatar')
 ```
 
-When the attribute holds a path in storage rather than a URL, name the disk using `disk()` and Oriel builds the URL for you, checking first that the file exists. A URL or a `data:` value is used as it is. `visibility('private')` asks for a signed URL where the disk can sign one, and without `visibility()` any disk but the one named `public` is treated as private. `defaultImageUrl()` is drawn when the value is blank or the file is missing, and `checkFileExistence(false)` skips the check on a remote disk, so a missing file then draws as a broken image. Without `disk()` or `visibility()`, the value is the URL.
+When the attribute holds a path in storage rather than a URL, name the disk using the `disk()` method. Oriel builds the URL and first checks that the file exists. A URL or a `data:` value is used as it is. The `visibility('private')` call asks for a signed URL where the disk can sign one. Without `visibility()`, any disk but the one named `public` is treated as private. The `defaultImageUrl()` method sets the image drawn when the value is blank or the file is missing. Call `checkFileExistence(false)` to skip the check on a remote disk, so a missing file then draws as a broken image. Without `disk()` or `visibility()`, the value is the URL:
 
 ```php
 use Oriel\Oriel\Schema\Entries\ImageEntry;
@@ -86,7 +86,7 @@ ImageEntry::make('avatar_path')
     ->defaultImageUrl('/img/anonymous.png')
 ```
 
-An image always has alternative text. It defaults to the entry's label, and `alt()` replaces it, as a string or as a closure that receives the state and the record.
+An image always has alternative text. By default, it is the entry's label. You may replace it using the `alt()` method, as a string or as a closure that receives the state and the record:
 
 ```php
 use Oriel\Oriel\Schema\Entries\ImageEntry;
@@ -94,7 +94,7 @@ use Oriel\Oriel\Schema\Entries\ImageEntry;
 ImageEntry::make('owner.avatar')->alt('Project owner')
 ```
 
-When the attribute holds a list of URLs, `stacked()` overlaps them. `limit()` shows only the first few (three by default), and `limitedRemainingText()` adds a counter for the rest. `overlap()` takes a step from `1` to `8` and defaults to `2`, and `ring()` takes a width of `0`, `1`, `2` or `4` for the edge around each image and defaults to `2`.
+When the attribute holds a list of URLs, you may overlap them using the `stacked()` method. The `limit()` method shows only the first few images, three by default, and `limitedRemainingText()` adds a counter for the rest. The `overlap()` method takes a step from `1` to `8` and defaults to `2`. The `ring()` method takes a width of `0`, `1`, `2` or `4` for the edge around each image and defaults to `2`:
 
 ```php
 use Oriel\Oriel\Schema\Entries\ImageEntry;
@@ -107,11 +107,11 @@ ImageEntry::make('members.avatar')
     ->limitedRemainingText()
 ```
 
-`overlap()`, `ring()` and `limit()` throw unless `stacked()` is called before them, and `limitedRemainingText()` only acts on a stacked entry. `extraImgAttributes()` adds HTML attributes to each image element, and they reach it as given, `src` and `alt` included.
+`overlap()`, `ring()` and `limit()` throw unless you call `stacked()` before them. `limitedRemainingText()` acts only on a stacked entry. The `extraImgAttributes()` method adds HTML attributes to each image element. They reach it as given, `src` and `alt` included.
 
 ## Showing a color swatch
 
-`ColorEntry` draws a swatch for a CSS color value such as a hex string. The swatch always has a thin border, so white and near black stay visible on either theme.
+`ColorEntry` draws a swatch for a CSS color value such as a hex string. The swatch has a thin border, so white and near black stay visible on either theme.
 
 ```php
 use Oriel\Oriel\Schema\Entries\ColorEntry;
@@ -124,7 +124,7 @@ ColorEntry::make('colour')->label('Colour')
   <img className="hidden dark:block" src="/images/infolists/entries/color-dark.png" alt="Color entry labelled Colour showing a dark swatch" />
 </Frame>
 
-The swatch's accessible name is the color value. `alt()` replaces it, as a string or as a closure that receives the state and the record.
+By default, the swatch's accessible name is the color value. You may replace it using the `alt()` method, as a string or as a closure that receives the state and the record:
 
 ```php
 use Oriel\Oriel\Schema\Entries\ColorEntry;
@@ -132,7 +132,7 @@ use Oriel\Oriel\Schema\Entries\ColorEntry;
 ColorEntry::make('colour')->alt('Brand color')
 ```
 
-`copyable()` makes the swatch a button that copies the color value, and `copyMessage()` sets the confirmation the reader hears.
+You may make the swatch a button that copies the color value using the `copyable()` method. The `copyMessage()` method sets the confirmation the reader hears:
 
 ```php
 use Oriel\Oriel\Schema\Entries\ColorEntry;
@@ -143,12 +143,12 @@ ColorEntry::make('colour')
 ```
 
 <Note>
-Copying needs a secure context, so it works on `https` and `localhost` but not on plain `http`. A copyable entry cannot also set `url()` or `action()`; it throws.
+Copying needs a secure context, so it works on `https` and `localhost` but not on plain `http`. A copyable entry that also sets `url()` or `action()` throws.
 </Note>
 
 ## Showing key and value pairs
 
-`KeyValueEntry` displays an associative array as rows of keys and values, in the array's order. It is the read-only counterpart of the [key value field](/forms/key-value). Use a dot path to read an array inside a JSON column.
+`KeyValueEntry` displays an associative array as rows of keys and values, in the array's order. It is the read only counterpart of the [key value field](/forms/key-value). Use a dot path to read an array inside a JSON column:
 
 ```php
 use Oriel\Oriel\Schema\Entries\KeyValueEntry;
@@ -165,11 +165,11 @@ KeyValueEntry::make('checklist.meta')
   <img className="hidden dark:block" src="/images/infolists/entries/key-value-dark.png" alt="Key value entry labelled At a glance with Field and Value headings above two rows" />
 </Frame>
 
-`keyLabel()` and `valueLabel()` add a heading row above the pairs. Without them the entry shows no heading row. Every value displays as text: booleans read `true` or `false`, and a nested array or object shows as JSON. A missing or non-array value shows the placeholder.
+The `keyLabel()` and `valueLabel()` methods add a heading row above the pairs. Without them, the entry shows no heading row. Every value displays as text: booleans read `true` or `false`, and a nested array or object shows as JSON. A missing or non array value shows the placeholder.
 
 ## Showing highlighted code
 
-`CodeEntry` displays code with syntax highlighting. The server generates the markup and escapes the code, so the stored value is never treated as HTML. It highlights in your light and dark themes at once, and the reader's theme picks one.
+`CodeEntry` displays code with syntax highlighting. The server generates the markup and escapes the code, so the stored value is never treated as HTML. It highlights in a light and a dark theme at once, and the reader's theme picks one:
 
 ```php
 use Oriel\Oriel\Schema\Entries\CodeEntry;
@@ -186,7 +186,7 @@ CodeEntry::make('checklist')
   <img className="hidden dark:block" src="/images/infolists/entries/code-dark.png" alt="Code entry labelled Checklist payload showing highlighted JSON" />
 </Frame>
 
-An array or a JSON column is encoded as JSON and highlighted as JSON. Any other value is highlighted as HTML unless you set the language with `grammar()`. It takes a `Phiki\Grammar\Grammar` case or the name it stands for. An unknown name throws when the schema is built.
+An array or a JSON column is encoded and highlighted as JSON. Any other value is highlighted as HTML. You may set the language using the `grammar()` method, which takes a `Phiki\Grammar\Grammar` case or the name it stands for. An unknown name throws:
 
 ```php
 use Oriel\Oriel\Schema\Entries\CodeEntry;
@@ -198,8 +198,7 @@ CodeEntry::make('content')
     ->placeholder('No notes')
 ```
 
-
-`jsonFlags()` sets the flags used to encode an array, which default to `JSON_PRETTY_PRINT`. `lightTheme()` and `darkTheme()` choose the highlighting themes, as a `Phiki\Theme\Theme` case or its name. The defaults are `github-light` and `github-dark-high-contrast`.
+You may set the flags used to encode an array using the `jsonFlags()` method, which defaults to `JSON_PRETTY_PRINT`. The `lightTheme()` and `darkTheme()` methods choose the highlighting themes, as a `Phiki\Theme\Theme` case or its name. The defaults are `github-light` and `github-dark-high-contrast`:
 
 ```php
 use Oriel\Oriel\Schema\Entries\CodeEntry;
@@ -211,7 +210,7 @@ CodeEntry::make('checklist')
     ->darkTheme(Theme::GithubDarkHighContrast)
 ```
 
-`copyable()` copies the code itself, not the highlighted markup. A copyable code entry cannot also set `url()` or `action()`; it throws. The entry has no line numbers.
+`copyable()` copies the code itself, not the highlighted markup. A copyable code entry that also sets `url()` or `action()` throws. The entry has no line numbers.
 
 ## Method reference
 
@@ -220,11 +219,11 @@ Beyond the methods below, each entry accepts [the methods every entry shares](/i
 ### IconEntry
 
 - `boolean(bool $condition = true)` Show a true or false icon. This is the default.
-- `trueIcon(string $icon)` Icon for a truthy value. Defaults to `circle-check`.
-- `falseIcon(string $icon)` Icon for a falsy value. Defaults to `circle-x`.
-- `trueColor(string $color)` Color for a truthy value. Defaults to `success`.
-- `falseColor(string $color)` Color for a falsy value. Defaults to `danger`.
-- `icon(Closure $icon)` Pick the icon from the value.
+- `trueIcon(string|Closure $icon)` Icon for a truthy value. Defaults to `circle-check`.
+- `falseIcon(string|Closure $icon)` Icon for a falsy value. Defaults to `circle-x`.
+- `trueColor(string|Closure $color)` Color for a truthy value. Defaults to `success`.
+- `falseColor(string|Closure $color)` Color for a falsy value. Defaults to `danger`.
+- `icon(string|Closure $icon)` Pick the icon from the value.
 - `color(Closure|string|null $color)` Icon color when the icon comes from `icon()`.
 - `size(IconSize|string|null $size)` Icon size: `xs`, `sm`, `md`, `lg`, `xl` or `2xl`.
 
@@ -234,7 +233,9 @@ Beyond the methods below, each entry accepts [the methods every entry shares](/i
 - `imageSize(string|int|Closure|null $size)` Width and height, as pixels or a CSS length with a unit.
 - `imageWidth(string|int|Closure|null $width)` Width alone.
 - `imageHeight(string|int|Closure|null $height)` Height alone.
+- `square(Closure|bool $condition = true)` Make the width equal to the height.
 - `size(string|int|Closure|null $size)` Deprecated name for `imageSize()`.
+- `height(string|int|Closure|null $height)` Deprecated name for `imageHeight()`.
 - `disk(string|Closure|null $disk)` Read a stored path from this disk. Without `disk()` or `visibility()` the value is used as the URL.
 - `visibility(string|Closure|null $visibility)` `public` or `private`. A private file gets a signed URL where the disk can sign one.
 - `defaultImageUrl(string|Closure|null $url)` Drawn when the value is blank or the file is missing.

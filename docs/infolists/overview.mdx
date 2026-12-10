@@ -1,10 +1,10 @@
 ---
 title: "Infolists"
 sidebarTitle: "Overview"
-description: "Show one record as a read only list of labelled values: the Infolist container, layout, labels, extra content, and the methods every entry shares."
+description: "Display one record as a read only list of labelled values with the Infolist container, and configure labels, layout, links, formatting and the methods every entry shares."
 ---
 
-An infolist shows one record as a list of labelled values. Where a [table](/tables/overview) renders many records as rows, an infolist renders a single record, which suits a detail page or the body of a modal.
+An infolist shows one record as a list of labelled values. Where a [table](/tables/overview) renders many records as rows, an infolist renders a single record. Reach for it on a detail page or in the body of a modal.
 
 ```php
 use Oriel\Oriel\Schema\Components\Infolist;
@@ -18,13 +18,13 @@ Infolist::make()
     ])
 ```
 
-Each entry reads one attribute from the record and displays it. This page covers the container and the options every entry shares. [Text entry](/infolists/text-entry) covers the most common entry, [entries](/infolists/entries) covers the others, and [repeatable entry](/infolists/repeatable-entry) covers displaying a list of items.
+Each entry reads one attribute from the record and displays it. This page covers the container and the options every entry shares. [Text entry](/infolists/text-entry) covers the most common entry, [entries](/infolists/entries) covers the others, and [repeatable entry](/infolists/repeatable-entry) displays a list of items.
 
 ## Giving the infolist a record
 
-You pass the record to `record()`. It may be an Eloquent model or a plain array. `record()` and `schema()` may be called in either order, and the record reaches every entry however deeply it is nested in layout components.
+You may pass an Eloquent model or a plain array to the `record()` method. You may call `record()` and `schema()` in either order. The record reaches every entry, however deeply layout components nest it.
 
-An entry names the attribute it reads in `make()`. A dot path reaches into a relationship or an array, as in `TextEntry::make('owner.name')`. The label defaults to the attribute name in sentence case (`due_date` becomes "Due date"), and for a dot path to the segment before the last one (`owner.name` becomes "Owner"). You may change it using `label()`.
+An entry names the attribute it reads in `make()`. A dot path reaches into a relationship or an array, as in `TextEntry::make('owner.name')`. By default, the label is the attribute name in sentence case, so `due_date` becomes "Due date". For a dot path the label comes from every segment before the last, so `owner.name` becomes "Owner". You may change the label using the `label()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Infolist;
@@ -38,13 +38,13 @@ Infolist::make()
     ])
 ```
 
-An entry serialized with no record throws `The entry "name" has no record to resolve against`. Wrap it in an infolist that has called `record()`. A [resource's view page](/resources/viewing) builds the infolist and hands it the record for you.
+An entry with no record throws `The entry "name" has no record to resolve against`. Wrap the entry in an infolist that has called `record()`. A [resource's view page](/resources/viewing) builds the infolist and hands it the record for you.
 
-An infolist ships only what its entries display. An attribute that no entry names never reaches the browser, whatever else is on the model.
+An infolist ships only what its entries display. An attribute that no entry names never reaches the browser.
 
 ## Laying out entries
 
-An entry is an ordinary schema component, so it drops into any layout container such as a [section](/schemas/section) or a [grid](/schemas/grid) and honors the shared layout methods like `columnSpan()` and `columnSpanFull()`. `visible()` and `hidden()` omit an entry for a given record.
+An entry is a schema component, so you may place it in any layout container, such as a [section](/schemas/section) or a [grid](/schemas/grid). It accepts the shared layout methods, such as `columnSpan()` and `columnSpanFull()`. The `visible()` and `hidden()` methods omit an entry for a given record:
 
 ```php
 use Oriel\Oriel\Schema\Components\Section;
@@ -76,7 +76,7 @@ Section::make('Overview')
   <img className="hidden dark:block" src="/images/infolists/overview/section-dark.png" alt="Infolist section titled Overview with a description, listing a name, a status badge, a due date and a description" />
 </Frame>
 
-A grid places sections or entries side by side:
+A grid places entries side by side:
 
 ```php
 use Oriel\Oriel\Schema\Components\Grid;
@@ -90,7 +90,7 @@ Grid::make(2)->schema([
 
 ## Showing a placeholder for blank values
 
-A blank value renders nothing. You may show text instead using `placeholder()`, as the due date does above.
+By default, a blank value renders nothing. You may show text instead using the `placeholder()` method:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -100,7 +100,7 @@ TextEntry::make('description')->placeholder('No description yet')
 
 ## Putting labels beside their values
 
-`inlineLabel()` draws the label in a column to the left of the value. Call it on the infolist or on any container inside it and it reaches every entry beneath. An entry's own setting wins, and `inlineLabel(false)` keeps one entry stacked. Below 640 pixels the label stacks above the value again. [The forms overview](/forms/overview#putting-labels-beside-their-fields) describes the cascade in full.
+You may draw the label in a column to the left of the value using the `inlineLabel()` method. Call it on the infolist or on any container inside it, and it reaches every entry beneath. An entry's own setting wins, so `inlineLabel(false)` keeps one entry stacked. Below 640 pixels the label stacks above the value again. [The forms overview](/forms/overview#putting-labels-beside-their-fields) describes the cascade in full.
 
 ```php
 use Oriel\Oriel\Schema\Components\Infolist;
@@ -122,7 +122,7 @@ Infolist::make()
 
 ## Hiding a label
 
-`hiddenLabel()` hides the label visually and keeps it as the entry's accessible name, so screen readers still announce it.
+You may hide the label using the `hiddenLabel()` method. The label stays as the entry's accessible name, so screen readers still announce it:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -134,7 +134,7 @@ TextEntry::make('status')
 
 ## Adding extra content
 
-You may place schema components, such as badges, text or actions, at eight positions around an entry. The four label positions render with the label and the four content positions render with the value.
+You may place schema components, such as badges, text or actions, at eight positions around an entry. The four label positions render with the label. The four content positions render with the value.
 
 | Method | Where the components render |
 |---|---|
@@ -158,11 +158,11 @@ TextEntry::make('vat_number')
     ->belowContent([Text::make('Shown on invoices only.')->color('gray')])
 ```
 
-A form field has ten positions; an entry has no error message, so the two error positions do not exist. An entry has no `hint()` either. Put a `Badge` or `Text` in `afterLabel()` to qualify the label.
+A form field has ten positions. An entry has no error message, so the two error positions do not exist. An entry has no `hint()` either. Put a `Badge` or `Text` in `afterLabel()` to qualify the label.
 
 ## Linking and acting
 
-`url()` turns the value into a link, and `openUrlInNewTab()` opens it in a new tab. A closure receives the entry's state and record, so each record can link somewhere different.
+You may turn the value into a link using the `url()` method. Pass `shouldOpenInNewTab: true`, or call `openUrlInNewTab()`, to open the link in a new tab. A closure receives the entry's state and record, so each record can link somewhere different:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -170,7 +170,7 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 TextEntry::make('homepage')->url('https://example.com', shouldOpenInNewTab: true)
 ```
 
-`action()` makes the value the trigger for an [action](/actions/overview), so confirmation and modals come along. The action's label becomes the trigger's accessible name; the entry's value is what the reader sees.
+You may make the value the trigger for an [action](/actions/overview) using the `action()` method. Confirmation and modals come along. The action's label becomes the trigger's accessible name, and the reader sees the entry's value:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -188,7 +188,7 @@ An entry does one thing on click. Setting both `url()` and `action()` throws.
 
 ## Formatting the value
 
-`formatStateUsing()` turns the raw value into the text shown. The closure receives `$state`, `$record` and `$entry`. Typed shortcuts such as `date()` and `money()` on [text entry](/infolists/text-entry#formatting-dates-and-times) install the same formatter, and the last one you call wins.
+You may turn the raw value into the text shown using the `formatStateUsing()` method. The closure receives `$state`, `$record` and `$entry`. Shortcuts such as `date()` and `money()` on [text entry](/infolists/text-entry#formatting-dates-and-times) install the same formatter, and the last one you call wins:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -199,7 +199,7 @@ TextEntry::make('budget')
 
 ## Setting the state outright
 
-`state()` sets what an entry shows in place of the attribute its name reads: a value, or a closure that receives the `$record`. The attribute is not read. `default()` sets what is shown when the resolved state is blank, meaning null, an empty or whitespace string, or an empty list. Zero and `false` are filled states.
+You may set what an entry shows, in place of the attribute its name reads, using the `state()` method. Pass a value or a closure that receives the `$record`. The attribute is not read. You may also set what is shown when the resolved state is blank using `default()`. A blank state is null, an empty or whitespace string, or an empty list. Zero and `false` are filled states:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -208,7 +208,7 @@ TextEntry::make('full_name')
     ->state(fn (?array $record): string => trim(($record['first_name'] ?? '').' '.($record['last_name'] ?? '')))
 ```
 
-`state()` and `default()` also stand without a record, as in Filament, so an infolist with no `record()` can show computed values. Such a closure receives a `null` `$record`, and an entry with neither, reading an attribute, still throws for want of a record.
+`state()` and `default()` work without a record, so an infolist with no `record()` can show computed values. Such a closure receives a `null` `$record`. An entry with neither reads an attribute and still throws:
 
 ```php
 use Oriel\Oriel\Schema\Components\Infolist;
@@ -226,11 +226,11 @@ TextEntry::make('owner.name')
     ->default('Unassigned')
 ```
 
-The formatter, `visible()` and every other closure that asks for `$state` receive the state these produce. `getStateUsing()` is the same method under v5's other name, and a `state()` closure that asks for `$state` is refused, because that is the state it computes.
+The formatter, `visible()` and every other closure that asks for `$state` receive the state these produce. `getStateUsing()` is another name for `state()`. A `state()` closure that asks for `$state` throws, because that is the state it computes.
 
 ## Adding a tooltip
 
-`tooltip()` shows text when the reader hovers the value.
+You may show text when the reader hovers the value using the `tooltip()` method:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -240,7 +240,7 @@ TextEntry::make('status')->tooltip('Set by the project owner')
 
 ## Aligning and wrapping
 
-`alignment()` aligns the value with `start`, `center` or `end`. `alignStart()`, `alignCenter()` and `alignEnd()` are shortcuts. `wrap()` lets a long value flow onto several lines.
+You may align the value using the `alignment()` method, which accepts `start`, `left`, `center`, `end`, `right`, `justify` or `between`. The `alignStart()`, `alignCenter()` and `alignEnd()` methods are shortcuts. Call `wrap()` to let a long value flow onto several lines:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -252,7 +252,7 @@ TextEntry::make('summary')
 
 ## Using an infolist inside a modal or a form
 
-An infolist is an ordinary component, so it goes anywhere a schema goes. Pass it to an action's `modalContent()` to show a record in a read only [modal](/actions/modals):
+An infolist goes anywhere a schema goes. Pass it to an action's `modalContent()` method to show a record in a read only [modal](/actions/modals):
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -270,7 +270,7 @@ Action::make('View')
     ])
 ```
 
-An infolist inside a [form](/forms/overview) shows a read only value beside editable fields. An entry reads from its infolist's record, or, placed directly in a form, from the record the form holds, set with the form's `record()`. A form with no record throws, and so does an entry inside a container bound to a relation, such as a section with `relationship()`: it does not read the related record, so put an infolist there.
+An infolist inside a [form](/forms/overview) shows a read only value beside editable fields. An entry reads from its infolist's record. An entry placed directly in a form reads the record set with the form's `record()`. A form with no record throws. An entry inside a container bound to a relation, such as a section with `relationship()`, also throws, because it does not read the related record. Put an infolist there instead.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -288,11 +288,11 @@ Form::make(route('profile.update', absolute: false))
     ])
 ```
 
-The reverse is refused. A form field inside an infolist throws when you build it, because an infolist has no submission to send the value to.
+A form field inside an infolist throws when you build it, because an infolist has no submission to send the value to.
 
 ## Showing an infolist on a resource page
 
-A resource declares its infolist in `infolist()` and its view page renders it. The method is optional; a resource that does not declare one shows an empty view page. See [viewing records](/resources/viewing).
+A resource declares its infolist in `infolist()`, and its view page renders it. A resource that declares none shows an empty view page. See [viewing records](/resources/viewing).
 
 ## Method reference
 
@@ -300,7 +300,9 @@ A resource declares its infolist in `infolist()` and its view page renders it. T
 
 - `make()` Create an infolist.
 - `record(mixed $record)` The Eloquent model or array every entry reads from.
-- `schema(array $components)` The entries and layout components. A form field throws.
+- `schema(array|Closure $components)` The entries and layout components. A form field throws. A closure receives `$schema`, `$infolist` and `$record`.
+- `components(array $components)` Another name for `schema()`.
+- `getComponents()` The declared components.
 - `inlineLabel(bool|Closure|null $condition = true)` Labels beside their values for every entry inside.
 
 An infolist also accepts the methods every component shares, listed in [the schemas overview](/schemas/overview#method-reference).
@@ -320,7 +322,7 @@ An infolist also accepts the methods every component shares, listed in [the sche
 - `openUrlInNewTab(bool|Closure $condition = true)` Open the link in a new tab.
 - `action(Action $action)` Make the value the trigger for an action.
 - `tooltip(string|Closure|null $tooltip)` Text shown on hover.
-- `alignment(Alignment|Closure|string|null $alignment)` One of `start`, `center` or `end`.
+- `alignment(Alignment|Closure|string|null $alignment)` One of `start`, `left`, `center`, `end`, `right`, `justify` or `between`.
 - `alignStart()`, `alignCenter()`, `alignEnd()` Shortcuts for `alignment()`.
 - `wrap(bool|Closure $condition = true)` Let the value wrap onto several lines.
 - `extraEntryWrapperAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the entry's wrapper.
