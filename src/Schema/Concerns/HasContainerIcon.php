@@ -40,7 +40,7 @@ trait HasContainerIcon
         return $this->prop('iconColor', $color);
     }
 
-    /** One of the shared icon sizes: `sm`, `md`, `lg`, `xl`. */
+    /** Any string passes unchecked; the renderer draws `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. */
     public function iconSize(string|Closure|null $size): static
     {
         if ($size === null) {

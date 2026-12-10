@@ -8,7 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * v5's EditAction (`actions/src/EditAction.php`): "Edit", primary, the pencil icon. With schema()
+ * v5's EditAction (`actions/src/EditAction.php`): "Edit", primary, with a `square-pen` icon on its table and grouped triggers. With schema()
  * its modal form is filled from the record and its closure updates the record on the page's call
  * route (ADR-0170), saying "Saved". On a resource list it opens the edit page when the resource
  * has one, as v5's `Resources\Pages\Page::getDefaultActionUrl()` does. `url()` or

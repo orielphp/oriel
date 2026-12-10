@@ -159,7 +159,8 @@ final class Effect
 
     /**
      * Refused where it is written rather than on the client, where the stack trace is gone.
-     * Stricter than Livewire on purpose.
+     * Accepts any letter-led name of letters, digits, "-", "_" and ":", so a native event name
+     * such as `click` passes.
      *
      * @internal
      */
