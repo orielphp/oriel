@@ -230,7 +230,7 @@ You may re-read a chart's data on a timer using the `pollingInterval()` method. 
 - `make(?string $heading = null)` Creates the chart. The heading is required.
 - `chartType(string $type)` One of `bar` (default), `line`, `pie`, `doughnut`, `polarArea`, `radar`, `scatter` or `bubble`.
 - `labels(array|Closure $labels)` One label per value, or a closure run when the chart is drawn. Not used by `scatter` and `bubble`.
-- `dataset(string $label, array|Closure $data, ?string $color = null, array $options = [])` Adds a series with optional Chart.js dataset options; a closure for `$data` runs when the chart is drawn. Call again for more.
+- `dataset(string $label, array|Closure $data, ?string $color = null, array $options = [])` Adds a series with optional Chart.js dataset options. A closure for `$data` runs when the chart is drawn. Call again for more.
 - `description(string|Closure|null $description)` A line under the heading.
 - `maxHeight(?string $maxHeight)` Caps the canvas height with a CSS length.
 - `options(array|Closure $options)` Chart.js options merged over the defaults, or a closure run when the chart is drawn.

@@ -336,7 +336,7 @@ The URL must answer a `POST` request. `Page::route()` registers that endpoint fo
 ## Method reference
 
 - `live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true)` React when the value changes: per change, on blur, or after a debounce. `onBlur` and `debounce` together throw.
-- `afterStateUpdated(?Closure $callback)` Run on the server when the field's value changes. Hooks add up; `null` clears them.
+- `afterStateUpdated(?Closure $callback)` Run on the server when the field's value changes. Hooks add up, and `null` clears them.
 - `visible(bool|Closure $condition = true)` Show when the condition holds.
 - `hidden(bool|Closure $condition = true)` Hide when the condition holds.
 - `visibleOn(Operation|string|array $operations)` Show only on the given operations.
@@ -347,5 +347,5 @@ The URL must answer a `POST` request. `Page::route()` registers that endpoint fo
 - `key(string $key)` Name a reactive form so the page can address it.
 - `Form::reactive(string $url)` The URL a hand-assembled form posts its state to.
 - `Form::operation(Operation|string|null $operation)` The operation the `*On()` methods check.
-- `$get(string $path = '', bool $isAbsolute = false)` Read a field's current value. Paths are relative to a repeater item; a leading `/` is absolute and each `../` climbs a level.
+- `$get(string $path = '', bool $isAbsolute = false)` Read a field's current value. Paths are relative to a repeater item. A leading `/` is absolute and each `../` climbs a level.
 - `$set(string $path, mixed $state, bool $isAbsolute = false, bool $shouldCallUpdatedHooks = false)` Write a field's value from a hook, with the same paths as `$get`.

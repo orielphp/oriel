@@ -191,7 +191,7 @@ Migration: send such an action only to a renderer that reads `_actionUrls`. An o
 
 ### The fused group node (protocol 1, additive)
 
-A new node type, `fused-group`, draws its member fields as one bordered control under one label and one error message. Its props are `label`, `hiddenLabel`, `columns`, `required`, `inlineLabel` and `extraFieldWrapperAttributes`; its children are field nodes, and the ten extra content positions ride as slots. It adds no reserved name.
+A new node type, `fused-group`, draws its member fields as one bordered control under one label and one error message. Its props are `label`, `hiddenLabel`, `columns`, `required`, `inlineLabel` and `extraFieldWrapperAttributes`. Its children are field nodes, and the ten extra content positions ride as slots. It adds no reserved name.
 
 Migration: send a `fused-group` node only to a renderer that registers it. An older renderer draws the unknown type notice instead of the members.
 

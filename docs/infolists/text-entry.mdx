@@ -336,7 +336,7 @@ Beyond the methods below, a text entry accepts [the methods every entry shares](
 ### Behavior
 
 - `copyable(bool|Closure $condition = true)` Copy the value on click.
-- `copyMessage(string|Closure|null $message)` Confirmation after copying. Implies `copyable()` unless declared; `null` clears it.
+- `copyMessage(string|Closure|null $message)` Confirmation after copying. Implies `copyable()` unless declared, and `null` clears it.
 - `html(bool|Closure $condition = true)` Render sanitized markup.
 - `markdown(bool|Closure $condition = true)` Render markdown as sanitized markup.
 - `prose(bool|Closure $condition = true)` Set plain text as prose.

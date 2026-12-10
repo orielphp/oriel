@@ -4,7 +4,7 @@ description: "Pass a closure instead of a value to any setter and learn which pa
 keywords: ["callback", "fn", "dependency injection", "$record", "$get", "$set", "parameter injection", "dynamic value"]
 ---
 
-Most setters on schema builders, fields, columns, entries and actions accept a `Closure` in place of a plain value. Oriel runs the closure on the server while the page serializes and sends the browser only the value it returned. Reach for one when the value is not known until the request is served, such as a value read from configuration, a label that depends on the operation, or text that depends on the record. This page covers closures that supply a value. An action's own `action()` closure, which runs when the reader clicks, is covered in [running an action's code](/actions/closures).
+Most setters on schema builders, fields, columns, entries and actions accept a `Closure` in place of a plain value. Oriel runs the closure on the server while the page serializes and sends the browser only the value it returned. Reach for one when the value is not known until the request is served. Examples are a value read from configuration, a label that depends on the operation, and text that depends on the record. This page covers closures that supply a value. An action's own `action()` closure, which runs when the reader clicks, is covered in [running an action's code](/actions/closures).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
