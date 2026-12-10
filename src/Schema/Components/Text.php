@@ -77,6 +77,11 @@ final class Text extends Component
             return $props;
         }
 
+        // The badge's own default, as Badge omits it; only plain text draws an explicit primary.
+        if (($props['color'] ?? null) === 'primary') {
+            unset($props['color']);
+        }
+
         $label = Arr::only($props, self::LABEL_PROPS);
         $text = self::instantiate();
 

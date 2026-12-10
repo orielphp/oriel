@@ -37,7 +37,7 @@ final class Icon extends Component
 
     public function color(string|Closure $color): static
     {
-        return $this->propUnlessResolved('color', $color, 'primary');
+        return $this->prop('color', $color);
     }
 
     public function size(IconSize|string $size): static

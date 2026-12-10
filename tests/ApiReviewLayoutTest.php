@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Icon;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
@@ -55,9 +56,10 @@ it('omits the two column from sm default it is the same as, however it is spelle
         ->and(UnorderedList::make([Text::make('x')])->columns(1)->columns(['sm' => 2])->toNode())->not->toHaveKey('props');
 });
 
-it('resolves a Text or Badge color closure once, omitting the primary default', function (): void {
+it('resolves a Text or Badge color closure once, omitting the Badge primary default', function (): void {
     expect(Text::make('x')->color(fn (): string => 'danger')->toNode()['props']['color'])->toBe('danger')
-        ->and(Text::make('x')->color(fn (): string => 'primary')->toNode()['props'])->not->toHaveKey('color')
+        ->and(Text::make('x')->color(fn (): string => 'primary')->toNode()['props']['color'])->toBe('primary')
+        ->and(Text::make('x')->badge()->color(fn (): string => 'primary')->toNode())->toBe(Badge::make('x')->toNode())
         ->and(Text::make('x')->color('danger')->toNode()['props']['color'])->toBe('danger')
         ->and(Badge::make('x')->color(fn (): string => 'success')->toNode()['props']['color'])->toBe('success')
         ->and(Badge::make('x')->color(fn (): string => 'primary')->toNode())->not->toHaveKey('props');
@@ -170,4 +172,13 @@ it('lays a wizard step out in one column unless the step or its Wizard says othe
 
 it('does not put the Wizard columns on the wizard node itself', function (): void {
     expect(Wizard::make([Step::make('One')])->columns(2)->toNode()['props'])->not->toHaveKey('columns');
+});
+
+it('carries an explicit primary on Text and Icon, and omits an unset color', function (): void {
+    expect(Text::make('x')->color('primary')->toNode()['props']['color'])->toBe('primary')
+        ->and(Text::make('x')->color('danger')->color('primary')->toNode()['props']['color'])->toBe('primary')
+        ->and(Text::make('x')->toNode()['props'])->not->toHaveKey('color')
+        ->and(Icon::make('info')->color('primary')->toNode()['props']['color'])->toBe('primary')
+        ->and(Icon::make('info')->color(fn (): string => 'primary')->toNode()['props']['color'])->toBe('primary')
+        ->and(Icon::make('info')->toNode()['props'])->not->toHaveKey('color');
 });

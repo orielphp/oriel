@@ -199,12 +199,12 @@ Text: inline text with colour, type tuning, icon, tooltip and copyable.
 |---|---|---|
 | (opening) | keep | What Text is, with example. |
 | Setting the content | keep | content() equals make(). |
-| Coloring the text | rewrite | Keep palette names and inherit-when-unset/primary behaviour; drop token-mapping internals, link to Theming. |
+| Coloring the text | rewrite | Keep palette names and the inherit-when-unset behaviour, and that an explicit primary draws the theme's primary colour; drop token-mapping internals, link to Theming. |
 | Tuning the type | rewrite | Split into Type (weight/size/fontFamily), Icon (icon/iconPosition/iconSize), Tooltip, Copyable; drop 'Filament has no iconColor' parity line but keep user note that icon takes text colour; drop inherit-for-badge plumbing remark. |
 | Badges are their own node here | rewrite | Keep one-line pointer: Text has no badge() modifier, compose Badge with a Text child (with icon); drop Filament comparison. |
 | (closing: design rationale, related pages) | drop | Three ADR references. |
 
-Gotchas that must survive: unset or primary colour inherits the surroundings. copyMessage() implies copyable(). copyable text renders as a button. text icon cannot have its own colour (no iconColor()). no badge() on Text: use Badge node. tooltip is keyboard-focusable, not a native title.
+Gotchas that must survive: an unset colour inherits the surroundings, and an explicit primary draws the theme's primary colour. copyMessage() implies copyable(). copyable text renders as a button. text icon cannot have its own colour (no iconColor()). no badge() on Text: use Badge node. tooltip is keyboard-focusable, not a native title.
 
 ### `04-components/05-badge.md`
 

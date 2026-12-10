@@ -41,7 +41,7 @@ Icon::make('circle-check')
   <img className="hidden dark:block" src="/images/schemas/icon-image-list/icon-dark.png" alt="Large green check icon" />
 </Frame>
 
-`color()` takes `primary`, `danger`, `success`, `warning`, `info` or `gray`, and defaults to `primary`, which keeps the color of the icon's surroundings. `size()` takes `xs`, `sm`, `md`, `lg`, `xl` or `2xl`, and defaults to `md`. Any other size throws an `InvalidArgumentException`. `tooltip()` shows text on hover and focus.
+`color()` takes `primary`, `danger`, `success`, `warning`, `info` or `gray`, and without a color the icon keeps the color of its surroundings. `primary` draws your theme's primary color. `size()` takes `xs`, `sm`, `md`, `lg`, `xl` or `2xl`, and defaults to `md`. Any other size throws an `InvalidArgumentException`. `tooltip()` shows text on hover and focus.
 
 ### Labeling the icon
 
@@ -156,7 +156,7 @@ UnorderedList::make([
 
 - `make(?string $icon = null)` Creates the icon from a registry name. A name is required.
 - `icon(string|Closure $icon)` Replaces the icon name.
-- `color(string|Closure $color)` Icon color. Defaults to `primary`.
+- `color(string|Closure $color)` Icon color. Without one the icon keeps its surroundings' color.
 - `size(IconSize|string $size)` `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. Defaults to `md`.
 - `label(string|Closure $label)` Accessible name. Without one the icon is hidden from screen readers.
 - `tooltip(string|Closure $tooltip)` Text shown on hover and focus.

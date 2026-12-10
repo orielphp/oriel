@@ -26,12 +26,12 @@ trait StylesStatelessText
 {
     /**
      * A color name from the shared vocabulary, mapped in text context to a foreground utility
-     * (gray to muted, danger to destructive, and so on). "primary" is the default and leaves the
-     * colour inherited, so it is omitted, as on Badge and Action.
+     * (gray to muted, danger to destructive, and so on). An unset colour leaves the text inherited,
+     * and an explicit "primary" draws the theme's primary token, so it rides the wire.
      */
     public function color(string|Closure $color): static
     {
-        return $this->propUnlessResolved('color', $color, 'primary');
+        return $this->prop('color', $color);
     }
 
     /** Accepts the enum or its wire string. */

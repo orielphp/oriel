@@ -186,7 +186,7 @@ TextColumn::make('status')
     ->color('info')
 ```
 
-`badge()` and `color()` also accept a closure, which receives the row's `$state`, `$record` and `$column`. Use one to color each row by its value, as the role column in the first example does. Without `badge()`, `color()` colors the text itself, and `primary` leaves it in the inherited color.
+`badge()` and `color()` also accept a closure, which receives the row's `$state`, `$record` and `$column`. Use one to color each row by its value, as the role column in the first example does. Without `badge()`, `color()` colors the text itself, `primary` draws your theme's primary color, and an unset color leaves it in the inherited color.
 
 ## Setting the weight and size
 
