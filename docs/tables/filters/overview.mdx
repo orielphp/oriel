@@ -1,10 +1,11 @@
 ---
 title: "Filters"
 sidebarTitle: "Overview"
-description: "Narrow a table with select, ternary and custom filters, including relationship and server loaded options, filter forms, defaults, deferred apply and the chips that show what is active."
+description: "Narrow a table with select, ternary and custom filters. Covers filter by relationship, searchable options, a date range form, default values, deferred apply and active filter chips."
+keywords: ["date range filter", "select filter", "ternary", "filter by relationship", "active filters"]
 ---
 
-A filter narrows a table to the rows that match a value the reader chooses. You declare filters with `filters()`, and a filter button appears in the toolbar with a count of how many are active. Reach for a filter when search is too loose and the reader knows the exact value, such as a role or a verification state.
+A filter narrows a table to the rows that match a value the reader chooses. You reach for a filter when [search](/tables/search) is too loose and the reader knows the exact value, such as a role or a verification state. You declare filters with `filters()`, and a filter button appears in the toolbar with a count of how many are active.
 
 ```php
 use App\Models\User;
@@ -40,13 +41,13 @@ Table::make('users')
   <img className="hidden dark:block" src="/images/tables/filters/overview/active-filters-dark.png" alt="Active filter chips reading Role: Admin and Verified: Verified users beside a Clear filters control" />
 </Frame>
 
-Every filter takes a name in `make()`, which names it in the URL and, for a select or ternary filter, is the column it matches unless you say otherwise. The label above its control is derived from the name unless you set `label()`: the part before any dot, with separators turned into spaces and the first word capitalised (`published_at` reads "Published at"), as Filament does.
+Every filter takes a name in `make()`. The name is its key in the URL and, for a select or ternary filter, the column it matches unless you say otherwise. By default, the label above the control is derived from the name: the part before any dot, with separators turned into spaces and the first word capitalised. So `published_at` reads "Published at". Set `label()` for another label.
 
-The sections below cover each filter type. Where the filter form appears and what its buttons say are on [the filter layout page](/tables/filters/layout), and a filter built from nested rules is a query builder filter, which has [its own page](/tables/filters/query-builder).
+The sections below cover each filter type. [Filter layout](/tables/filters/layout) covers where the filter form appears and what its buttons say. A filter built from nested rules is a [query builder filter](/tables/filters/query-builder).
 
 ## Adding a select filter
 
-`SelectFilter` offers a set of options and keeps the rows whose column equals the one the reader picks. `options()` maps each stored value to the label the reader sees. The keys are what the column is compared against. An [enum](/advanced/enums) class lists its cases instead.
+`SelectFilter` offers a set of options and keeps the rows whose column equals the one the reader picks. You may map each stored value to the label the reader sees using the `options()` method. The keys are what the column is compared against. Pass an [enum](/advanced/enums) class to list its cases instead:
 
 ```php
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -59,7 +60,7 @@ SelectFilter::make('role')
     ])
 ```
 
-By default the filter matches the column that shares its name. `attribute()` points it at a different column.
+By default, the filter matches the column that shares its name. You may point it at a different column using `attribute()`:
 
 ```php
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -74,7 +75,7 @@ SelectFilter::make('role')
 
 ## Filtering with several values at once
 
-`multiple()` lets the reader pick more than one option, and the table keeps the rows that match any of them. The panel shows a checkbox for each option instead of a select, and the chosen values share one chip, such as `Role: Admin & Member`.
+You may let the reader pick more than one option using the `multiple()` method. The table keeps the rows that match any of them. The panel shows a checkbox for each option instead of a select, and the chosen values share one chip, such as `Role: Admin & Member`:
 
 ```php
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -89,7 +90,7 @@ SelectFilter::make('role')
 
 ## Writing your own query for a select
 
-A select matches its column by equality, or with `whereIn()` under `multiple()`. When the choice means something no single column comparison says, `query()` replaces that application with a closure of your own.
+A select matches its column by equality, or with `whereIn()` under `multiple()`. If the choice means something that no single column comparison says, replace that application with a closure of your own using `query()`:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -106,13 +107,13 @@ SelectFilter::make('activity')
     })
 ```
 
-The closure receives the builder as `$query` and the choice as `$data`, with `$state` as an alias. A single select hands over `['value' => 'recent']`, and a `multiple()` select `['values' => ['recent', 'dormant']]`. It runs only while the filter has a value, and that value is always one of the declared options, so a forged query string never reaches it. The options themselves, a relationship's included, stay as declared. A closure that returns anything other than a builder or nothing throws an `InvalidArgumentException` naming the filter.
+The closure receives the builder as `$query` and the choice as `$data`, with `$state` as an alias. A single select hands over `['value' => 'recent']`, and a `multiple()` select hands over `['values' => ['recent', 'dormant']]`. The closure runs only while the filter has a value, and that value is always one of the declared options, so a forged query string never reaches it. The options themselves, a relationship's included, stay as declared. A closure that returns anything other than a builder or nothing throws an `InvalidArgumentException` that names the filter.
 
-A `query()` select cannot be resolved against a `records()` array or feed a `records()` closure, which have no builder for it to shape. The table throws as it is built or resolved.
+A `query()` select cannot work against a `records()` array or feed a `records()` closure, because they have no builder for it to shape. The table throws.
 
 ## Filtering by true, false or either
 
-`TernaryFilter` offers three states: true, false and a blank state that means either. It suits a boolean column, and with `nullable()` it suits a column whose truth is whether a value is present at all.
+`TernaryFilter` offers three states: true, false and a blank state that means either. It suits a boolean column. With `nullable()`, it suits a column whose truth is whether a value is present at all:
 
 ```php
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
@@ -126,11 +127,11 @@ TernaryFilter::make('verified')
     ->placeholder('All users')
 ```
 
-Without `nullable()`, true keeps the rows where the column is true and false keeps the rows where it is false. With `nullable()`, true keeps the rows where the column is not null and false keeps the rows where it is null, which is what a verified user needs, since a verified user has a timestamp in `email_verified_at`.
+Without `nullable()`, true keeps the rows where the column is true and false keeps the rows where it is false. With `nullable()`, true keeps the rows where the column is not null and false keeps the rows where it is null. That is what a verified user needs, because a verified user has a timestamp in `email_verified_at`.
 
-`trueLabel()`, `falseLabel()` and `placeholder()` name the three states. They default to Yes, No and Any, translated for the application's locale.
+Name the three states using `trueLabel()`, `falseLabel()` and `placeholder()`. By default, they read Yes, No and Any, translated for the application's locale.
 
-When the two column mappings are not what the filter means, `queries()` replaces them with one closure per state. The blank closure is optional and runs while the filter is unset, so leave it out unless the blank state should narrow the query itself.
+If the two column mappings are not what the filter means, replace them with one closure per state using `queries()`. The blank closure is optional and runs while the filter is unset. Leave it out unless the blank state should narrow the query itself:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -147,7 +148,7 @@ TernaryFilter::make('trial')
 
 ## Filtering with your own query
 
-When a filter is a yes or no question that no column comparison expresses, `Filter` takes a query closure. The panel shows a checkbox, or a switch when you add `toggle()`, and ticking it applies your closure. The closure is required.
+If a filter is a yes or no question that no column comparison expresses, use `Filter` with a query closure. The panel shows a checkbox, or a switch when you add `toggle()`, and ticking it applies your closure. The closure is required:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -159,7 +160,7 @@ Filter::make('recent')
     ->toggle()
 ```
 
-The closure receives the builder as `$query` and the filter's state as `$data` (with `$state` as an alias), and runs only while the filter is active. It receives the real builder, so group any `orWhere()` conditions you add. Without a group they would widen whatever the table's `query()` constrains.
+The closure receives the builder as `$query` and the filter's state as `$data` (with `$state` as an alias). It runs only while the filter is active. It receives the real builder, so group any `orWhere()` conditions you add. Without a group they widen whatever the table's `query()` constrains:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -172,11 +173,11 @@ Filter::make('attention')
     ))
 ```
 
-A bulk action that acts on every matching row respects a custom filter without extra work, because it resolves the rows through the same table definition.
+A [bulk action](/tables/actions/bulk) that acts on every matching row respects a custom filter, because it resolves the rows through the same table definition.
 
 ## Filtering by a relationship
 
-`relationship()` points a select filter at a related model instead of a fixed array. The options are the related records, labelled by the attribute you name, and choosing one keeps the rows related to it.
+You may point a select filter at a related model instead of a fixed array using the `relationship()` method. The options are the related records, labelled by the attribute you name. Choosing one keeps the rows related to it:
 
 ```php
 use App\Models\User;
@@ -195,7 +196,7 @@ Table::make('users')
     ])
 ```
 
-The first argument is the Eloquent relationship on the table's model and the second is the related attribute shown as the option label. An optional third closure adjusts the related query, for both the options and the filtering.
+The first argument is the Eloquent relationship on the table's model. The second is the related attribute shown as the option label. An optional third closure adjusts the related query, for both the options and the filtering:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -205,13 +206,13 @@ SelectFilter::make('team')
     ->relationship('team', 'name', fn (Builder $query) => $query->where('active', true))
 ```
 
-The options read the related model's own query, not the table's, as in Filament. A global scope on the related model applies to them, but a condition your table's query adds does not. If your tenancy is a condition you add to queries rather than a global scope, add it in the third closure, `fn (Builder $query) => $query->where('account_id', $accountId)`, or a reader sees other tenants' records among the options.
+The options read the related model's own query, not the table's. A global scope on the related model applies to them, but a condition that your table's query adds does not. If your tenancy is a condition you add to queries and not a global scope, add it in the third closure, such as `fn (Builder $query) => $query->where('account_id', $accountId)`. Otherwise a reader sees other tenants' records among the options.
 
 A relationship filter needs the table's `query()` data source and throws an `InvalidArgumentException` on a `records()` table. It cannot also declare `options()`, and it combines with `multiple()` for an "any of these teams" filter.
 
 ## Searching a filter's options
 
-`searchable()` turns the filter's control into a combobox with a search input above the option list. Declared options filter in the browser, with no request to the server, which suits a list long enough to scan but short enough to send with the page.
+You may turn the filter's control into a combobox with a search input above the option list using the `searchable()` method. Declared options filter in the browser, with no request to the server. This suits a list that is long to scan but short enough to send with the page:
 
 ```php
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -226,7 +227,7 @@ SelectFilter::make('role')
 
 ### Loading relationship options as the reader types
 
-A searchable relationship filter does not send its options with the page. Its first page is fetched when the filter panel opens, and the list is fetched again as the reader types.
+A searchable relationship filter does not send its options with the page. The browser fetches its first page when the filter panel opens, and fetches the list again as the reader types:
 
 ```php
 use App\Models\User;
@@ -246,7 +247,7 @@ Table::make('users')
     ])
 ```
 
-On a resource or a page registered through `Page::route()` you need nothing else, because it supplies the endpoint. Anywhere else, give the filter an `optionsUrl()`, or serialization throws an `InvalidArgumentException`. `optionsLimit()` caps the number of results in one search page, and defaults to 50.
+On a resource or a page registered through `Page::route()` you need nothing else, because it supplies the endpoint. Anywhere else, give the filter an `optionsUrl()`, or serialization throws an `InvalidArgumentException`. `optionsLimit()` caps the number of results in one search page. The default is 50.
 
 An applied value still reads by name: the chip says `Team: Platform` rather than `Team: 4`, and reopening the panel shows which option is selected.
 
@@ -254,7 +255,7 @@ A lazy filter has no complete list to check an applied value against. If a stale
 
 ### Preloading the options
 
-`preload()` sends a searchable relationship filter's options with the page instead, so opening the panel costs no request. The filter is still searched in the browser.
+You may send a searchable relationship filter's options with the page using the `preload()` method. Opening the panel then costs no request, and the browser searches the filter:
 
 ```php
 use App\Models\User;
@@ -277,11 +278,13 @@ Table::make('users')
     ])
 ```
 
-A preloaded list is not capped by `optionsLimit()`. `preload()` without `relationship()` throws, because declared options already travel with the page, and so does `preload(false)` without `searchable()`, because a filter that shows its whole list has no lazy mode.
+`optionsLimit()` does not cap a preloaded list. `preload()` without `relationship()` throws, because declared options already travel with the page. `preload(false)` without `searchable()` throws too, because a filter that shows its whole list has no lazy mode.
 
 ### Answering the search with your own closure
 
-`getSearchResultsUsing()` answers the typed text with a closure, for a source that is not a relationship, such as an autocomplete over a repository. The closure receives `$search` and returns an array of labels keyed by value, cut to `optionsLimit()`. No list travels with the page: the filter asks the page's options endpoint, which `Page::route()` and a resource register, so the closure runs on the server with the page's own authorization. `getOptionLabelUsing()` receives an applied `$value` and returns its label, which the control and the chip show. The filter must be `searchable()`.
+If the options come from a source that is not a relationship, such as an autocomplete over a repository, answer the typed text with a closure using the `getSearchResultsUsing()` method. The closure receives `$search` and returns an array of labels keyed by value, cut to `optionsLimit()`. No list travels with the page. The filter asks the page's options endpoint, which `Page::route()` and a resource register, so the closure runs on the server with the page's own authorization.
+
+`getOptionLabelUsing()` receives an applied `$value` and returns its label, which the control and the chip show. The filter must be `searchable()`:
 
 ```php
 use App\Models\Entry;
@@ -304,11 +307,11 @@ Table::make('entries')
     ])
 ```
 
-As with an endpoint, an applied value is not checked against a list. It is bound as a query parameter, and a value the label closure cannot name applies without a chip.
+As with an endpoint, nothing checks an applied value against a list. It is bound as a query parameter, and a value that the label closure cannot name applies without a chip.
 
 ### Loading options from an endpoint
 
-`optionsUrl()` points a filter at an endpoint for a set too large to send at all. Once the reader has typed at least one character and paused (1000 milliseconds), the filter sends a `GET` request to the URL with the text in a `search` query parameter, and the endpoint answers with a JSON array of `{value, label}` objects. A searchable relationship filter also asks for its first page when the panel opens. [The select field](/forms/select#loading-options-from-the-server) describes the same contract.
+If the set is too large to send at all, point the filter at an endpoint using the `optionsUrl()` method. After the reader types at least one character and pauses for 1000 milliseconds, the filter sends a `GET` request to the URL with the text in a `search` query parameter. The endpoint answers with a JSON array of `{value, label}` objects. A searchable relationship filter also asks for its first page when the panel opens. [The select field](/forms/select#loading-options-from-the-server) describes the same contract:
 
 ```php
 use App\Models\User;
@@ -329,11 +332,11 @@ Table::make('users')
     ])
 ```
 
-The endpoint is a route your application owns and authorizes. Because the declared options are incomplete, an applied value is not checked against them. It is bound as a query parameter, so an unknown relationship key matches nothing.
+The endpoint is a route that your application owns and authorizes. Because the declared options are incomplete, nothing checks an applied value against them. It is bound as a query parameter, so an unknown relationship key matches nothing.
 
 ## Combining several filters
 
-A table holds as many filters as you declare, in the order you declare them. The panel lists each filter's control in turn, with a checkbox group for a `multiple()` select, a select for a single one, a three option select for a ternary and a switch for a toggle.
+A table holds as many filters as you declare, in the order you declare them. The panel lists each filter's control in turn. A `multiple()` select has a checkbox group, a single select has a select, a ternary has a three option select and a toggle has a switch:
 
 ```php
 use App\Models\User;
@@ -383,7 +386,7 @@ Table::make('users')
 
 ## Hiding a filter
 
-`hidden()` and `visible()` take a filter off the table for the current request, so a filter only some readers should see needs no array splicing. A hidden filter draws no control, applies nothing, and its URL parameter is ignored like any undeclared one. Each takes a boolean or a closure, and `hidden()` wins when both are set.
+You may take a filter off the table for the current request using the `hidden()` and `visible()` methods. A hidden filter draws no control and applies nothing, and the table ignores its URL parameter like any undeclared one. Each takes a boolean or a closure, and `hidden()` wins when both are set:
 
 ```php
 use Illuminate\Http\Request;
@@ -396,7 +399,7 @@ SelectFilter::make('tenant')
 
 ## Setting a default for every filter
 
-`configureUsing()` sets a default for every filter of a type you create, as on every Oriel builder. Register it in a service provider; a setter chained after `make()` still wins. `BaseFilter::configureUsing()` reaches every filter type.
+You may set a default for every filter of a type using `configureUsing()`. Register it in a service provider. A setter chained after `make()` still wins. `BaseFilter::configureUsing()` reaches every filter type:
 
 ```php
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -406,7 +409,11 @@ SelectFilter::configureUsing(fn (SelectFilter $filter) => $filter->searchable())
 
 ## Adding a form to a filter
 
-`schema()` gives a `Filter` a form of its own in place of its checkbox. Any schema component may appear in it, including layout components such as `Grid`, `Section` and `Fieldset`.
+You may give a `Filter` a form of its own, in place of its checkbox, using the `schema()` method. Any schema component may appear in it, including layout components such as `Grid`, `Section` and `Fieldset`.
+
+### Filtering by a date range
+
+For example, a date range takes two date pickers and a query that reads both:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -442,7 +449,7 @@ Filter::make('registered')
 
 The closure receives the fields as `$data` (and as `$state`, the same array), keyed by field name. Blank fields are left out, so the state above is `['from' => '2026-02-01']` when only the first date is set. Each field reaches the URL under its own name, so `?filter[registered][from]=2026-02-01` is the shareable form.
 
-A form filter's closure runs on every request, including when no field has a value. That lets you write "when the range is blank, use a default one", and it means a closure that should do nothing without input must return early.
+A form filter's closure runs on every request, including when no field has a value. So you may write "when the range is blank, use a default one". A closure that should do nothing without input must return early.
 
 `schema()` works only on `Filter`, because a select or ternary applies itself by reading its own state. `default()` cannot be combined with `schema()`, because each field declares its own default. Both throw an `InvalidArgumentException`.
 
@@ -450,7 +457,7 @@ A filter form has no chip until you write one. See [writing your own chips](#wri
 
 ### Using compound fields in a filter form
 
-A `Repeater`, a `Builder` and a `KeyValue` work in a filter form. Each reaches your closure in its own shape: a key value field as the map the reader typed, a repeater as its list of rows and a builder as its list of typed blocks.
+A `Repeater`, a `Builder` and a `KeyValue` work in a filter form. Each reaches your closure in its own shape. A key value field arrives as the map the reader typed, a repeater as its list of rows and a builder as its list of typed blocks:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -473,11 +480,11 @@ Filter::make('metadata')
     })
 ```
 
-A compound field nested inside another compound field is not supported. A value the field does not recognise is dropped instead of reaching your closure half formed.
+A compound field nested inside another compound field is not supported. The table drops a value that the field does not recognise, so it never reaches your closure half formed.
 
 ## Starting with a filter applied
 
-`default()` gives a filter a starting value, used whenever the URL says nothing about that filter. A select takes an option value (or a list of values with `multiple()`), and a ternary or a plain `Filter` takes a boolean.
+You may give a filter a starting value, used whenever the URL says nothing about that filter, using the `default()` method. A select takes an option value, or a list of values with `multiple()`. A ternary or a plain `Filter` takes a boolean:
 
 ```php
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -487,13 +494,13 @@ SelectFilter::make('role')
     ->default('member')
 ```
 
-A defaulted filter shows as applied, with its chip, and the reader can still clear it. Clearing writes `?filter[role]=` to the URL, which says "cleared on purpose" rather than "never touched". A default that is not one of the declared options is dropped.
+A defaulted filter shows as applied, with its chip, and the reader can still clear it. Clearing writes `?filter[role]=` to the URL, which means "cleared on purpose" and not "never touched". The table drops a default that is not one of the declared options.
 
 ## Applying filters
 
-Changes in the filter panel apply together when the reader clicks Apply, so a role, a verification state and a team cost one reload rather than three. Removing a chip, clearing every chip and resetting from the empty state each apply immediately, because each is a complete action.
+By default, changes in the filter panel apply together when the reader clicks Apply. A role, a verification state and a team then cost one reload and not three. Removing a chip, clearing every chip and resetting from the empty state each apply immediately, because each is a complete action.
 
-`deferFilters(false)` applies each change as it is made and removes the Apply button.
+You may apply each change as it is made, and remove the Apply button, using `deferFilters(false)`:
 
 ```php
 use App\Models\User;
@@ -515,22 +522,22 @@ Table::make('users')
 
 ## Understanding how a filter reaches the query
 
-Each filter's state travels in the URL under its own name and field, so a filtered view is a link you can share and applying or clearing a filter returns the table to the first page. The field depends on the filter.
+Each filter's state travels in the URL under its own name and field, so a filtered view is a link you can share. Applying or clearing a filter returns the table to the first page. The field depends on the filter:
 
 - A single select and a ternary use `value`: `?filter[role][value]=admin`, and `1` or `0` for a ternary.
 - A multiple select uses a bracketed array under `values`: `?filter[role][values][]=admin&filter[role][values][]=member`.
 - A plain `Filter` uses `isActive`: `?filter[recent][isActive]=1`.
 - A filter with a form uses its field names: `?filter[registered][from]=2026-02-01`.
 
-The table ignores anything it did not declare. A filter key you never registered is dropped, and so is a value that is not one of a select's declared options. In a multiple select the unknown members drop and the valid rest still applies. A filter takes its default, or applies nothing, when none of its state is valid.
+The table ignores anything it did not declare. It drops a filter key you never registered, and a value that is not one of a select's declared options. In a multiple select the unknown members drop and the valid rest still applies. A filter takes its default, or applies nothing, when none of its state is valid.
 
 ## Seeing and removing active filters
 
-While a filter is active, the table shows a row of chips under the toolbar. A select reads as its label followed by the choice, such as `Role: Admin`, and a multiple select joins its choices into one chip. A ternary reads as its label followed by the true or false label, a plain `Filter` shows its label alone, and a query builder filter shows one chip per rule.
+While a filter is active, the table shows a row of chips under the toolbar. A select reads as its label followed by the choice, such as `Role: Admin`, and a multiple select joins its choices into one chip. A ternary reads as its label followed by the true or false label. A plain `Filter` shows its label alone, and a query builder filter shows one chip per rule.
 
-Each chip has a remove control, and the row has a clear all that removes every filter at once. Neither touches the search: the search term stays in the search box, which is where the reader changes it.
+Each chip has a remove control, and the row has a clear all that removes every filter at once. Neither touches the search. The search term stays in the search box, where the reader changes it.
 
-`hiddenFilterIndicators()` removes the chip row, for a table whose page already shows what is applied. The filter button keeps its count of active filters. A select or ternary counts once, a query builder counts once per rule, and any other filter counts once per chip. A form filter with no chip therefore adds nothing to the count.
+If the page already shows what is applied, you may remove the chip row using `hiddenFilterIndicators()`. The filter button keeps its count of active filters. A select or ternary counts once, a query builder counts once per rule, and any other filter counts once per chip. A form filter with no chip therefore adds nothing to the count:
 
 ```php
 use App\Models\User;
@@ -552,9 +559,9 @@ Table::make('users')
 
 ## Writing your own chips
 
-`indicator()` changes the prefix a filter's chip reads with, or takes a whole `Indicator` to use as the chip as it stands. `indicateUsing()` replaces the filter's chips with yours. It receives the applied state as `$data` (and `$state`, the same array) and returns one chip, a list of chips or nothing.
+You may change the prefix a filter's chip reads with using the `indicator()` method, or pass it a whole `Indicator` to use as the chip as it stands. You may replace the filter's chips with your own using `indicateUsing()`. It receives the applied state as `$data` (and `$state`, the same array) and returns one chip, a list of chips or nothing.
 
-A string key names the field that chip's removal clears, so a date range can offer one chip for each end.
+A string key names the field that the chip's removal clears, so a date range can offer one chip for each end:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -593,7 +600,7 @@ Filter::make('registered')
   <img className="hidden dark:block" src="/images/tables/filters/overview/custom-chips-dark.png" alt="Chip row with two chips reading Registered from Feb 1, 2026 and Registered until Mar 1, 2026, each with a remove control" />
 </Frame>
 
-An `Indicator` gives a chip more control. `color()` takes a color name, and `removable(false)` draws the chip with no remove control and keeps its filter when the reader clears all. The clear all disappears when no chip can be removed. `removeField()` names the field its removal clears, and it must be a field the filter has, or the table throws when it renders.
+An `Indicator` gives a chip more control. `color()` takes a color name. `removable(false)` draws the chip with no remove control and keeps its filter when the reader clears all. The clear all disappears when no chip can be removed. `removeField()` names the field its removal clears. It must be a field the filter has, or the table throws when it renders:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -616,7 +623,7 @@ Filter::make('recent')
 - `label(string|Closure|null $label)` Sets the label above the filter's control.
 - `default(mixed $default = true)` Sets the value applied when the URL says nothing.
 - `schema(array $components)` Replaces the control with a form (`Filter` only).
-- `indicator(Indicator|Closure|string|null $indicator)` Sets the chip's prefix or the whole chip.
+- `indicator(string|Indicator|Closure|null $indicator)` Sets the chip's prefix or the whole chip.
 - `indicateUsing(?Closure $callback)` Replaces the filter's chips.
 - `hidden(bool|Closure $condition = true)` Takes the filter off the table for this request.
 - `visible(bool|Closure $condition = true)` The inverse of `hidden()`.
@@ -627,7 +634,7 @@ Filter::make('recent')
 
 ### SelectFilter
 
-- `options(array $options)` Maps stored values to labels.
+- `options(array|string $options)` Maps stored values to labels, or names an enum class.
 - `attribute(string|Closure|null $attribute)` Sets the column the filter matches.
 - `multiple(bool|Closure $condition = true)` Lets the reader pick several options.
 - `query(Closure $callback)` Replaces the equality or `whereIn()` with your own closure.

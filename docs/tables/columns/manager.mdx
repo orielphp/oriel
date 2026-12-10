@@ -1,9 +1,9 @@
 ---
 title: "Column manager"
-description: "Let readers hide table columns and drag the rest into the order they prefer: toggleable columns, reorderable columns, fixed columns, the Apply button, the modal layout and where the preference is stored, in the browser or on your server."
+description: "Let readers hide table columns and reorder the rest. Covers toggleable, reorderable and fixed columns, the Apply button, the modal layout and storing the layout in the browser or on your server."
 ---
 
-The column manager lets a reader hide the columns they do not need and drag the ones they keep into the order they prefer. The table remembers both in the reader's browser, or in your own storage. You opt columns in with `toggleable()` and the table in with `reorderableColumns()`, and a table that opts into neither draws no manager chrome.
+The column manager lets a reader hide the columns they do not need and drag the ones they keep into the order they prefer. The table remembers both in the reader's browser, or in your own storage. You opt columns in with `toggleable()` and the table in with `reorderableColumns()`. A table that opts into neither draws no manager.
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -38,7 +38,7 @@ Table::make('users')
 
 ## Letting a reader hide a column
 
-Mark a column `toggleable()` to list it in the manager. A button at the end of the table toolbar opens the list, with one checkbox per toggleable column. A table with neither a toggleable column nor `reorderableColumns()` has no button.
+You may list a column in the manager by marking it `toggleable()`. A button at the end of the table toolbar opens the list, with one checkbox per toggleable column. A table with neither a toggleable column nor `reorderableColumns()` has no button:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -47,7 +47,7 @@ TextColumn::make('email')
     ->toggleable()
 ```
 
-To start a column hidden, pass `isToggledHiddenByDefault: true`, or call `toggledHiddenByDefault()` after `toggleable()`. The column stays out of the table and its header until the reader ticks it in the manager.
+If a column should start hidden, pass `isToggledHiddenByDefault: true`, or call `toggledHiddenByDefault()` after `toggleable()`. The column stays out of the table until the reader ticks it in the manager:
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -56,11 +56,11 @@ IconColumn::make('subscribed')
     ->toggleable(isToggledHiddenByDefault: true)
 ```
 
-A reader who has already saved a preference for the table keeps it: their choice wins over the default you declare.
+A reader who has already saved a preference for the table keeps it. Their choice wins over the default you declare.
 
 ## Letting a reader reorder the columns
 
-`reorderableColumns()` lets the reader move columns. Every column then carries a drag grip in its header, and the new order is remembered. A table that never calls it draws no grips.
+You may let the reader move columns using the `reorderableColumns()` method. Every column then carries a drag grip in its header, and the table remembers the new order. A table that never calls it draws no grips:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -84,13 +84,13 @@ Table::make('users')
 ```
 
 
-`fixed()` pins a column. Fixed columns sit at the start edge in the order you declared them, carry no grip and cannot be dropped onto, so the columns that remain reorderable form one run beside them. The selection checkbox and the row actions are never part of the reorder.
+You may pin a column using `fixed()`. Fixed columns sit at the start edge in the order you declared them, carry no grip and cannot be dropped onto. The columns that remain reorderable form one run beside them. The selection checkbox and the row actions are never part of the reorder.
 
-Reordering needs no mouse. Focus a grip and press space or enter to lift the column, move it with the left and right arrow keys, then press space or enter to drop it or escape to cancel. The arrows move within the reorderable run and never step onto a fixed column. Each step is announced to screen readers through a live region.
+Reordering needs no mouse. Focus a grip and press space or enter to lift the column. Move it with the left and right arrow keys, then press space or enter to drop it or escape to cancel. The arrows move within the reorderable run and never step onto a fixed column. A live region announces each step to screen readers.
 
 ### Pinning a column type by default
 
-To pin every column of one type, register `fixed()` once with `configureUsing()` in a service provider. A column that calls `fixed(false)` returns to the reorderable run.
+To pin every column of one type, register `fixed()` once using `configureUsing()` in a service provider. A column that calls `fixed(false)` returns to the reorderable run:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -103,13 +103,13 @@ public function boot(): void
 
 ### Moving column groups
 
-A table with [column groups](/tables/columns/groups) reorders at the group level too. The group heading carries its own grip and works the same way, with the same keys. The group moves as one block with its members in their own order, and nothing can drag a column out of its group or into another. A group whose members are all `fixed()` is pinned and has no grip.
+A table with [column groups](/tables/columns/groups) reorders at the group level too. The group heading carries its own grip and works the same way, with the same keys. The group moves as one block with its members in their own order. Nothing can drag a column out of its group or into another. A group whose members are all `fixed()` is pinned and has no grip.
 
 In the manager, a group is one entry with its toggleable members listed beneath it. Its checkbox switches every member together, and reads as mixed while some are on and some are off. A group with no toggleable member has no entry.
 
 ## Applying the changes together
 
-The manager stages what the reader picks and applies it when they press Apply. Closing the manager without pressing Apply discards the staged changes, and Reset to default applies at once. Call `deferColumnManager(false)` to apply each toggle on the click instead.
+By default, the manager stages what the reader picks and applies it when they press Apply. Closing the manager without pressing Apply discards the staged changes. Reset to default applies at once. You may apply each toggle on the click instead using the `deferColumnManager(false)` method:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -131,7 +131,7 @@ Table::make('projects')
 
 ## Drawing the manager as a modal
 
-`columnManagerLayout()` replaces the dropdown with a modal, which has room for a long list. `columnManagerColumns()` then lays the list out in more than one column. It takes a number from 1 to 12 or a map of breakpoints to numbers, as [`Grid`](/schemas/grid) does. It needs the modal layout: with the dropdown it throws an `InvalidArgumentException` as you build the table.
+If the list is long, you may replace the dropdown with a modal using the `columnManagerLayout()` method. Then lay the list out in more than one column using `columnManagerColumns()`. It takes a number from 1 to 12 or a map of breakpoints to numbers, as [`Grid`](/schemas/grid) does. It needs the modal layout. With the dropdown it throws an `InvalidArgumentException`:
 
 ```php
 use App\Models\User;
@@ -173,7 +173,7 @@ Table::make('projects')
 
 ## Renaming the trigger
 
-`columnManagerTriggerAction()` receives the trigger, an icon button labelled "Columns", and returns it changed. It honours `label()`, which names the button for screen readers and titles the modal, and `icon()`, which takes an [icon name](/tables/columns/icon#using-icon-names). A closure that returns anything other than the trigger it was given throws as you build the table.
+You may change the trigger using the `columnManagerTriggerAction()` method. The closure receives the trigger, an icon button labelled "Columns", and returns it changed. The trigger honours `label()`, which names the button for screen readers and titles the modal, and `icon()`, which takes an [icon name](/tables/columns/icon#using-icon-names). A closure that returns anything other than the trigger it was given throws an `InvalidArgumentException`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -198,7 +198,7 @@ Table::make('projects')
 
 ## Moving the reset
 
-The dropdown puts Reset to default at the top of the list. `columnManagerResetActionPosition()` with `ColumnManagerResetPosition::Footer` moves it beneath the toggles, next to Apply. The modal always puts its reset in the footer after Apply, so naming a position on the modal layout throws.
+By default, the dropdown puts Reset to default at the top of the list. You may move it beneath the toggles, next to Apply, by passing `ColumnManagerResetPosition::Footer` to the `columnManagerResetActionPosition()` method. The modal always puts its reset in the footer after Apply, so naming a position on the modal layout throws:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -221,7 +221,7 @@ Table::make('projects')
 
 ## Keeping the layout on the server
 
-`persistColumnsUsing()` keeps the reader's order and visibility in your own storage instead of their browser, so the layout follows them to another device. It takes two closures. The first returns the stored layout, `['order' => [...], 'hidden' => [...]]`, or `null` for the layout you declared. The second receives `$columns` in the same shape after every change. Both also receive `$viewer` and `$request`.
+You may keep the reader's order and visibility in your own storage, so the layout follows them to another device, using the `persistColumnsUsing()` method. It takes two closures. The first returns the stored layout, `['order' => [...], 'hidden' => [...]]`, or `null` for the layout you declared. The second receives `$columns` in the same shape after every change. Both also receive `$viewer` and `$request`:
 
 ```php app/Pages/CrewPage.php
 namespace App\Pages;
@@ -254,19 +254,23 @@ class CrewPage extends Page
 }
 ```
 
-The renderer posts each new layout to a columns endpoint that [`Page::route()`](/pages/overview#binding-a-page-to-a-route) registers beside the page, and `Resource::routes()` registers one for a resource's list page. A table that calls `persistColumnsUsing()` on a page served any other way throws a `LogicException` as the page renders. The endpoint finds the table by its id, so two tables persisting their columns in one page need different ids. Oriel drops a key that names no column and a hidden key the reader cannot toggle, as it does for a [saved view](/advanced/saved-views), from what the load closure returns and from what it hands the save closure. A stored order that would split a [column group](/tables/columns/groups) gives way to the declared layout.
+The renderer posts each new layout to a columns endpoint. [`Page::route()`](/pages/overview#binding-a-page-to-a-route) registers it beside the page, and `Resource::routes()` registers one for a resource's list page. A table that calls `persistColumnsUsing()` on a page served any other way throws a `LogicException` when the page renders. The endpoint finds the table by its id, so two tables that persist their columns in one page need different ids.
 
-A table with no toggleable column and no `reorderableColumns()` has no layout to keep, so `persistColumnsUsing()` throws there. If a save fails, the reader keeps the layout until they leave the page and is told it was not saved, in the words a failed cell edit and a failed reorder use: the first validation message for a `422`, a reload for an expired session, a wait for a `429`, a refusal for a `403`. A notification in the response, returned inline under the `oriel` key, is shown alone in place of those words for a `403`, `429` or `500`, and is delivered on a save that succeeded.
+Oriel drops a key that names no column and a hidden key the reader cannot toggle, as it does for a [saved view](/advanced/saved-views). It drops them from what the load closure returns and from what it hands the save closure. A stored order that would split a [column group](/tables/columns/groups) gives way to the declared layout.
+
+A table with no toggleable column and no `reorderableColumns()` has no layout to keep, so `persistColumnsUsing()` throws there.
+
+If a save fails, the reader keeps the layout until they leave the page and is told it was not saved. The words are those of a failed cell edit: the first validation message for a `422`, a reload for an expired session, a wait for a `429`, a refusal for a `403`. A notification that the response returns inline under the `oriel` key shows alone in place of those words for a `403`, `429` or `500`. It is also delivered on a save that succeeded.
 
 ## Understanding where the preference lives
 
-Unless you call `persistColumnsUsing()`, the reader's order and visibility are stored in their browser's `localStorage`, per table. They are not in the URL, the session or on the server, so a shared link never carries them, and they never change what your table definition declares for other readers. The sort, search, filters and page stay in the query string as before. To give readers a shareable arrangement, use [saved views](/advanced/saved-views).
+Unless you call `persistColumnsUsing()`, the browser stores the reader's order and visibility in `localStorage`, per table. They are not in the URL, the session or on the server. A shared link never carries them, and they never change what your table declares for other readers. The sort, search, filters and page stay in the query string. To give readers a shareable arrangement, use [saved views](/advanced/saved-views).
 
-The storage key is a short hash that Oriel sends with the table, built from the class that declares it (the page, or the relation manager) and the table's id. It names no record and no address, so a relation manager's table keeps one preference across every parent record, as v5 does. Two tables on one page, or one id on two pages, keep separate preferences. A table that gains or loses a column keeps its choice, and a new column appears as you declared it. Reset to default clears the stored preference.
+The storage key is a short hash that Oriel sends with the table. It is built from the class that declares the table (the page, or the relation manager) and the table's id. It names no record and no address, so a relation manager's table keeps one preference across every parent record. Two tables on one page, or one id on two pages, keep separate preferences. A table that gains or loses a column keeps its choice, and a new column appears as you declared it. Reset to default clears the stored preference.
 
 ## Understanding what the screen takes away
 
-A column that [leaves the screen at a breakpoint](/tables/responsive) with `hiddenFrom()` or `visibleFrom()` beats the manager. The manager keeps listing the column and keeps the reader's choice, but a column the reader switched on stays off while the screen is too narrow or too wide for it. It also drops out of the reorder run, so the arrow keys count only the columns that are drawn, and it keeps its slot for when it returns.
+A column that [leaves the screen at a breakpoint](/tables/responsive) with `hiddenFrom()` or `visibleFrom()` beats the manager. The manager keeps listing the column and keeps the reader's choice. A column the reader switched on stays off while the screen is too narrow or too wide for it. It also drops out of the reorder run, so the arrow keys count only the columns that are drawn, and it keeps its slot for when it returns.
 
 What the screen did is never stored. The same table opened on a phone and on a desktop does not overwrite one preference with the other.
 
@@ -278,10 +282,10 @@ A table that declares layout columns draws no header or manager, so `toggleable(
 
 ### Table
 
-- `reorderableColumns(Closure|bool $condition = true)` Lets readers drag columns into a new order.
-- `deferColumnManager(Closure|bool $condition = true)` Stages toggles behind an Apply button. On by default.
+- `reorderableColumns(bool|Closure $condition = true)` Lets readers drag columns into a new order.
+- `deferColumnManager(bool|Closure $condition = true)` Stages toggles behind an Apply button. On by default.
 - `columnManagerLayout(ColumnManagerLayout|Closure $layout)` Draws the manager as a `Dropdown` (default) or a `Modal`.
-- `columnManagerColumns(Closure|array|int $columns)` Number of columns in the list. Modal layout only.
+- `columnManagerColumns(int|array|Closure $columns)` Number of columns in the list. Modal layout only.
 - `columnManagerResetActionPosition(ColumnManagerResetPosition|Closure|null $position)` Puts the reset in the `Header` (default) or the `Footer`. Dropdown layout only.
 - `columnManagerTriggerAction(?Closure $callback)` Changes the trigger's label and icon.
 - `persistColumnsUsing(Closure $load, Closure $save)` Keeps the reader's layout in your own storage instead of their browser.

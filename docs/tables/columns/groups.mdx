@@ -1,9 +1,9 @@
 ---
 title: "Column groups"
-description: "Put one heading over several table columns with ColumnGroup, and control its alignment, wrapping, responsive visibility and reordering."
+description: "Put one heading over several table columns with ColumnGroup. Set its alignment, wrapping and breakpoints, and see how column reordering and hiding affect the heading."
 ---
 
-`ColumnGroup` draws one heading over a run of columns, in a header row of its own above the column headers. Pass it to `columns()` beside ordinary columns, in the place the group should sit.
+`ColumnGroup` draws one heading over a run of columns, in a header row of its own above the column headers. You reach for it to label related columns, such as the money columns of a table. Pass it to `columns()` beside ordinary columns, in the place the group should sit.
 
 ```php
 use App\Models\Project;
@@ -60,11 +60,11 @@ Table::make('projects')
   <img className="hidden dark:block" src="/images/tables/columns/groups/overview-dark.png" alt="Table with Schedule, Money and Notes headings above their columns and an ungrouped Project column" />
 </Frame>
 
-The members are ordinary columns in every other respect. They sort, search, summarize, toggle and export as they would outside a group, and a table can mix grouped and ungrouped columns, as the `Project` column above does.
+The members are ordinary columns in every other respect. They sort, search, summarize, toggle and export as they would outside a group. A table can mix grouped and ungrouped columns, as the `Project` column above does.
 
 ## Aligning and wrapping the heading
 
-The heading is left aligned and stays on one line. You may place the label over its columns using `alignment()`, or the shorthands `alignStart()`, `alignCenter()` and `alignEnd()`. You may let a long label wrap using `wrapHeader()`.
+By default, the heading is left aligned and stays on one line. You may place the label over its columns using the `alignment()` method, or the shorthands `alignStart()`, `alignCenter()` and `alignEnd()`. You may also let a long label wrap using `wrapHeader()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
@@ -95,7 +95,7 @@ ColumnGroup::make('Money', [
 
 ## Hiding a group on some screen sizes
 
-You may take the whole group off a screen size using `hiddenFrom()`, which hides it from a breakpoint upward, or `visibleFrom()`, which hides it below one. The breakpoints are `sm`, `md`, `lg`, `xl` and `2xl`, and any other value throws.
+You may take the whole group off a screen size using the `hiddenFrom()` method, which hides it from a breakpoint upward, or `visibleFrom()`, which hides it below one. The breakpoints are `sm`, `md`, `lg`, `xl` and `2xl`. Any other value throws:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
@@ -114,13 +114,13 @@ A member's own `hiddenFrom()` and `visibleFrom()` work inside a group too. The g
 
 ## Narrowing the heading with its columns
 
-The heading spans the members that are on screen. A member the reader turns off in the column manager, one a screen size hides, or one your own `hidden()` condition removes, narrows the heading by one column. A group with no member left draws no heading at all.
+The heading spans the members that are on screen. A member that the reader turns off in the [column manager](/tables/columns/manager), a screen size hides, or your own `hidden()` condition removes narrows the heading by one column. A group with no member left draws no heading.
 
 A table that stacks its rows on small screens draws no header rows below the `sm` breakpoint, so the group heading disappears there as well.
 
 ## Setting the label
 
-The label is the first argument to `make()`, and `label()` replaces it. Both accept a closure, and `translateLabel()` passes the text through Laravel's translator. The label is plain text.
+The label is the first argument to `make()`, and `label()` replaces it. Both accept a closure. Pass the text through Laravel's translator using the `translateLabel()` method. The label is plain text:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
@@ -133,11 +133,11 @@ ColumnGroup::make('tables.groups.delivery', [
     ->translateLabel()
 ```
 
-The members may also come from a closure, using `columns()`, which takes the same list `make()` does.
+The members may also come from a closure, using `columns()`, which takes the same list as `make()`.
 
 ## Adding extra attributes
 
-You may add HTML attributes to the heading cell using `extraHeaderAttributes()`. They reach the element exactly as written, under the same rules as the [extra attributes on a column](/tables/columns/overview#adding-extra-attributes): a second call replaces the first, `merge: true` adds a layer, and attribute names and values are not filtered.
+You may add HTML attributes to the heading cell using the `extraHeaderAttributes()` method. They reach the element exactly as written, under the same rules as the [extra attributes on a column](/tables/columns/overview#adding-extra-attributes). A second call replaces the first, `merge: true` adds a layer, and attribute names and values are not filtered:
 
 ```php
 use Oriel\Oriel\Schema\Columns\ColumnGroup;
@@ -155,15 +155,15 @@ ColumnGroup::make('Delivery address', [
 
 ## Reordering columns in a group
 
-When the table calls `reorderableColumns()`, readers can reorder the members of a group among themselves. They can also move an ungrouped column past a whole group, and move a group as one block using the grip on its heading. A column cannot leave its group, and a column outside it cannot move in, because the heading spans one unbroken run. A move the run refuses leaves the column where it was.
+If the table calls `reorderableColumns()`, readers can reorder the members of a group among themselves. They can also move an ungrouped column past a whole group, and move a group as one block using the grip on its heading. A column cannot leave its group, and a column outside it cannot move in, because the heading spans one unbroken run. A move the run refuses leaves the column where it was.
 
-A column that is hidden at the moment never blocks a move. A hidden member travels with its group, and a hidden column beside a group stays outside it.
+A hidden column never blocks a move. A hidden member travels with its group, and a hidden column beside a group stays outside it.
 
 On a reorderable table, a group whose members are only partly `fixed()` throws, because the fixed members pin to the start edge and would split the heading. Mark every member `fixed()` or none. Members your own `hidden()` condition removes are not counted, and a table that does not reorder ignores `fixed()`.
 
 ## Knowing what a group cannot hold
 
-A group holds table columns only, and each column belongs to at most one group. These cases throw when the table builds:
+A group holds table columns only, and each column belongs to at most one group. These cases throw an `InvalidArgumentException`:
 
 - A group with no columns, which would head nothing.
 - A layout column or any other non column inside a group.
@@ -172,15 +172,15 @@ A group holds table columns only, and each column belongs to at most one group. 
 
 ## Method reference
 
-- `make(Closure|string $label, array|Closure $columns = [])` Create a group with a heading and its columns.
-- `label(Closure|string $label)` Replace the heading text.
+- `make(string|Closure $label, array|Closure $columns = [])` Create a group with a heading and its columns.
+- `label(string|Closure $label)` Replace the heading text.
 - `translateLabel(bool|Closure $shouldTranslateLabel = true)` Pass the label through Laravel's translator.
 - `columns(array|Closure $columns)` Replace the group's columns.
-- `alignment(Alignment|Closure|string|null $alignment)` Place the heading over its columns: `start`, `center` or `end`.
+- `alignment(Alignment|string|Closure|null $alignment)` Place the heading over its columns: `start`, `center` or `end`.
 - `alignStart()` Align the heading to the start.
 - `alignCenter()` Center the heading.
 - `alignEnd()` Align the heading to the end.
-- `wrapHeader(Closure|bool $condition = true)` Let a long heading wrap.
-- `hiddenFrom(Closure|string|null $breakpoint)` Hide the group from a breakpoint upward.
-- `visibleFrom(Closure|string|null $breakpoint)` Hide the group below a breakpoint.
-- `extraHeaderAttributes(Closure|array $attributes, bool $merge = false)` Attributes added to the heading cell.
+- `wrapHeader(bool|Closure $condition = true)` Let a long heading wrap.
+- `hiddenFrom(string|Closure|null $breakpoint)` Hide the group from a breakpoint upward.
+- `visibleFrom(string|Closure|null $breakpoint)` Hide the group below a breakpoint.
+- `extraHeaderAttributes(array|Closure $attributes, bool $merge = false)` Attributes added to the heading cell.

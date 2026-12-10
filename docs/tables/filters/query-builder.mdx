@@ -1,9 +1,9 @@
 ---
 title: "Query builder"
-description: "Let readers build their own table filter: constraints for text, numbers, dates, booleans, select values and relationships, comparisons, nested AND and OR groups, relationship aggregates and relative dates."
+description: "Let readers build their own table filter with nested AND and OR rules. Covers text, number, date, boolean, select and relationship constraints, relative dates and aggregates."
 ---
 
-A select filter asks one question. The `QueryBuilder` filter lets the reader ask their own: pick an attribute, pick a comparison, fill in a value, and add as many of those rules as they need. Rules combine with AND, and a rule group offers alternatives joined by OR, so "name contains api, and either the budget is at least 90000 or the status is planned" is something the reader builds rather than something you anticipated.
+A select filter asks one question. You reach for the `QueryBuilder` filter when readers need to ask their own. They pick an attribute, pick a comparison, fill in a value, and add as many of those rules as they need. Rules combine with AND, and a rule group offers alternatives joined by OR. The reader can then build "name contains api, and either the budget is at least 90000 or the status is planned", which you did not have to anticipate.
 
 ```php
 use App\Models\Project;
@@ -65,11 +65,11 @@ Table::make('query-builder')
 
 Each constraint is one attribute the reader may ask about, together with the comparisons that make sense for it. `make()` takes an optional filter name, which defaults to `queryBuilder`. Pass one when a table carries more than one query builder. A query builder compiles its rules to SQL, so it needs a `query()` data source. A table fed by `records()` refuses it.
 
-Filters in general, their layout and the toolbar are covered in [the filters overview](/tables/filters/overview) and [filter layout](/tables/filters/layout).
+[Filters](/tables/filters/overview) covers filters in general, and [filter layout](/tables/filters/layout) covers where the form appears.
 
 ## Choosing the attributes a reader can ask about
 
-Every constraint extends the same base. Its name is the attribute the reader sees, and also the column it filters unless you say otherwise with [`attribute()`](#filtering-a-different-column). The constraint type decides which comparisons are offered.
+Every constraint extends the same base. Its name is the column it filters, unless you say otherwise with [`attribute()`](#filtering-a-different-column). The constraint type decides which comparisons are offered:
 
 | Constraint | Comparisons it offers |
 | --- | --- |
@@ -82,7 +82,7 @@ Every constraint extends the same base. Its name is the attribute the reader see
 
 Every comparison also reads backwards. "Contains" and "does not contain" are one choice in the reader's comparison list, not two rules, so a negation costs nothing to express. The number comparisons invert to their opposite ("is minimum" becomes "is less than"), and "is true" inverts to "is false".
 
-The label defaults to the name with its separators turned into spaces (`created_at` reads "Created at"). Set it with `label()`.
+By default, the label is the name with its separators turned into spaces, so `created_at` reads "Created at". You may set it using the `label()` method:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
@@ -92,7 +92,7 @@ TextConstraint::make('title')->label('Headline')
 
 ### Keeping numbers whole
 
-`NumberConstraint::integer()` limits the value to whole numbers. The server refuses a fraction rather than rounding it.
+You may limit a number to whole numbers using `NumberConstraint::integer()`. The server refuses a fraction and does not round it:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\NumberConstraint;
@@ -102,7 +102,7 @@ NumberConstraint::make('budget')->integer()
 
 ### Choosing from a list
 
-`SelectConstraint::options()` takes the same value to label map every choice field takes, and a select constraint without options throws. `multiple()` lets a rule name several values at once, which matches any of them.
+`SelectConstraint::options()` takes the same value to label map as every choice field. A select constraint without options throws. You may let a rule name several values at once, matching any of them, using `multiple()`:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
@@ -116,11 +116,11 @@ SelectConstraint::make('status')
     ->multiple()
 ```
 
-The options are the whole list: they are sent with the page and are the only values the server accepts. Loading them from a URL is not supported. Use a relationship constraint when the list lives in the database.
+The options are the whole list. They are sent with the page and are the only values the server accepts. Loading them from a URL is not supported. Use a relationship constraint when the list lives in the database.
 
 ## Filtering a different column
 
-A constraint filters the column named by `make()`. When the label you want differs from the column, name the column with `attribute()`.
+A constraint filters the column named by `make()`. If the name you want differs from the column, name the column using `attribute()`:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
@@ -135,7 +135,7 @@ A `RelationshipConstraint` takes its relation from `make()` and refuses `attribu
 
 ### Filtering a column on a related record
 
-`relationship()` points a text, number, boolean, date or select constraint at a column on a related record. The comparison runs inside a `whereHas()` on the relation, so "owner name does not contain Ada" matches a project whose owner's name lacks it, never a project with no owner. The optional closure narrows the related records the comparison looks at.
+You may point a text, number, boolean, date or select constraint at a column on a related record using the `relationship()` method. The comparison runs inside a `whereHas()` on the relation. So "owner name does not contain Ada" matches a project whose owner's name lacks it, and never a project with no owner. The optional closure narrows the related records that the comparison looks at:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -146,11 +146,11 @@ TextConstraint::make('owner_name')
     ->relationship('owner', 'name', fn (Builder $query): Builder => $query->where('active', true))
 ```
 
-A dotted `attribute('owner.name')` says the same thing without the closure, and dots nest the path (`project.owner.name`). A constraint reading across a relation needs the table's model, so it works only on a table with a `query()` source, and a segment that is not a relation throws, naming it and the model. On a `NumberConstraint` a related column is an aggregate instead (see [comparing an aggregate of related rows](#comparing-an-aggregate-of-related-rows)).
+A dotted `attribute('owner.name')` says the same thing without the closure, and dots nest the path (`project.owner.name`). A constraint that reads across a relation needs the table's model, so it works only on a table with a `query()` source. A segment that is not a relation throws, and the message names it and the model. On a `NumberConstraint`, a related column is an aggregate instead. See [comparing an aggregate of related rows](#comparing-an-aggregate-of-related-rows).
 
 ## Filtering for blank values
 
-`nullable()` adds "is filled" and "is blank" to a constraint whose column can be null. Without it, those comparisons are neither offered nor accepted.
+You may add "is filled" and "is blank" to a constraint whose column can be null using the `nullable()` method. Without it, the table neither offers nor accepts those comparisons:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
@@ -158,11 +158,11 @@ use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
 DateConstraint::make('due_date')->nullable()
 ```
 
-On a text constraint, an empty string counts as blank as well as null. On the other types, blank means null only. A relationship constraint refuses `nullable()` because a relation is empty rather than null. Use `emptyable()` there.
+On a text constraint, an empty string counts as blank as well as null. On the other types, blank means null only. A relationship constraint refuses `nullable()`, because a relation is empty and not null. Use `emptyable()` there.
 
 ## Restricting the comparisons
 
-When a constraint offers more comparisons than you want, name the ones to keep. They appear in the order you list them.
+If a constraint offers more comparisons than you want, name the ones to keep using the `operators()` method. They appear in the order you list them:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
@@ -185,7 +185,7 @@ An unknown name, or an empty list, throws as you build the constraint. `isFilled
 
 ## Using relative dates
 
-A date constraint offers three shapes of "is after" and three of "is before". "Is after" takes a specific date. "Is after (preset)" takes a named period such as "Past month" or "Today". "Is after (custom)" takes a tense, a number and a unit, for example "past 3 weeks". The same three exist for "is before". "Is date", "is month" and "is year" take one date, month or year.
+A date constraint offers three shapes of "is after" and three of "is before". "Is after" takes a specific date. "Is after (preset)" takes a named period such as "Past month" or "Today". "Is after (custom)" takes a tense, a number and a unit, for example "past 3 weeks". "Is before" has the same three. "Is date", "is month" and "is year" take one date, month or year:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
@@ -195,9 +195,9 @@ DateConstraint::make('due_date')
     ->nullable()
 ```
 
-There are 23 presets, from "Past decade" to "Next decade". Units are days, weeks, months, quarters and years. Both measure from the moment the query runs.
+There are 23 presets, from "Past decade" to "Next decade". The units are days, weeks, months, quarters and years. Both measure from the moment the query runs.
 
-`time()` makes the constraint time aware. The specific date becomes a date and time picker, six presets that name a moment rather than a day appear ("Past hour", "This minute" and so on), and the custom comparison gains seconds, minutes and hours as units.
+You may make the constraint time aware using the `time()` method. The specific date becomes a date and time picker, six presets that name a moment and not a day appear ("Past hour", "This minute" and so on), and the custom comparison gains seconds, minutes and hours as units:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
@@ -207,11 +207,11 @@ DateConstraint::make('starts_at')
     ->time()
 ```
 
-Without `time()`, the time presets and units are not offered, and a rule that names one is refused rather than rounded to a day. Compare a datetime column without `time()` and every comparison works on calendar days.
+Without `time()`, the constraint offers no time presets or units, and it refuses a rule that names one. Compare a datetime column without `time()`, and every comparison works on calendar days.
 
 ## Asking about a relationship
 
-A `RelationshipConstraint` filters on a relation rather than a column: how many related rows there are, whether there are any, and whether a particular record is among them. Its name is the relationship path on the table's model, and dots nest it (`owner.team`).
+A `RelationshipConstraint` filters on a relation and not a column. It asks how many related rows there are, whether there are any, and whether a particular record is among them. Its name is the relationship path on the table's model, and dots nest it (`owner.team`):
 
 ```php
 use App\Models\Project;
@@ -236,7 +236,7 @@ Table::make('projects')
     ])
 ```
 
-`multiple()` says the relation is a to-many, which offers the count comparisons. `emptyable()` offers "is empty" and "is not empty", and is already on for a to-many unless you pass `false`. `selectable('title')` adds a record picker and names the column its options read their labels from.
+`multiple()` says the relation is a to-many, which offers the count comparisons. `emptyable()` offers "is empty" and "is not empty". It is already on for a to-many unless you pass `false`. `selectable('title')` adds a record picker and names the column that the options read their labels from. The comparisons are:
 
 | Comparison | What it asks |
 | --- | --- |
@@ -246,11 +246,11 @@ Table::make('projects')
 | Is empty / Is not empty | no related rows at all, or at least one |
 | Contains / Does not contain | a particular record is among them, or is not |
 
-A to-one relation needs no `multiple()`. It offers "is empty" if you ask for `emptyable()`, and a single record picker reading "Is" and "Is not" instead of "Contains" if you make it selectable. A relationship constraint that would offer no comparisons at all throws. A relationship constraint needs the table's model, so it works only on a table with a `query()` source, and a relation the model does not have throws, naming the segment and the model.
+A to-one relation needs no `multiple()`. It offers "is empty" if you ask for `emptyable()`. If you make it selectable, it offers a single record picker that reads "Is" and "Is not" and not "Contains". A relationship constraint that would offer no comparisons at all throws. A relationship constraint needs the table's model, so it works only on a table with a `query()` source. A relation that the model does not have throws, and the message names the segment and the model.
 
 ### Narrowing the records a reader can pick
 
-`modifyOptionsQueryUsing()` scopes the picker's options and the set of records a rule may name, with one closure. The closure receives the related model's query builder and returns it.
+You may scope the picker's options, and the set of records a rule may name, using the `modifyOptionsQueryUsing()` method. The closure receives the related model's query builder and returns it:
 
 ```php
 use App\Models\Project;
@@ -277,11 +277,11 @@ Table::make('projects')
     ])
 ```
 
-The picker lists records ordered by the title column. `optionsLimit()` caps how many it lists (50 by default) and throws below 1. It limits the list only: a record that is in scope but past the cap is still a valid answer.
+The picker lists records ordered by the title column. `optionsLimit()` caps how many it lists, 50 by default, and throws below 1. It limits the list only. A record that is in scope but past the cap is still a valid answer.
 
 ### Searching the records
 
-`searchable()` makes the picker fetch records as the reader types, so a record past `optionsLimit()` can be picked. It searches the title column inside your `modifyOptionsQueryUsing()` scope, and lists nothing until the reader types unless you add `preload()`, which sends the first page with the table.
+You may make the picker fetch records as the reader types, so a record past `optionsLimit()` can be picked, using the `searchable()` method. It searches the title column inside your `modifyOptionsQueryUsing()` scope. It lists nothing until the reader types, unless you add `preload()`, which sends the first page with the table:
 
 ```php
 use App\Models\Project;
@@ -308,11 +308,11 @@ Table::make('projects')
     ->prepareAsyncOptionUrls(fn (string $field): string => url("/projects/options/{$field}"))
 ```
 
-The search is served by the options route a resource or a page registered through `Page::route()` injects into its tables. On any other table, a searchable picker throws. `searchable()` without `selectable()`, and `preload()` without `searchable()`, throw too, because neither would change anything.
+The options route that a resource or a page registered through `Page::route()` injects into its tables serves the search. On any other table, a searchable picker throws. `searchable()` without `selectable()` and `preload()` without `searchable()` throw too, because neither would change anything.
 
 ## Comparing an aggregate of related rows
 
-Point a `NumberConstraint` at `relation.column` with `attribute()` and every comparison grows an aggregate control.
+You may compare an aggregate of related rows by pointing a `NumberConstraint` at `relation.column` using `attribute()`. Every comparison then gains an aggregate control:
 
 ```php
 use App\Models\Project;
@@ -351,7 +351,7 @@ The relation must be one level deep and a has one, has many or belongs to many r
 
 ## Giving a constraint an icon
 
-`icon()` shows an icon beside the attribute in the picker and again on the rule once it is added. Icons are opt-in: without one, the attribute shows its label alone.
+You may show an icon beside the attribute in the picker, and again on the rule once it is added, using the `icon()` method. Without one, the attribute shows its label alone:
 
 ```php
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
@@ -363,7 +363,7 @@ The names that suit each type are `type` (text), `hash` (numbers), `calendar` (d
 
 ## Laying out the attribute picker
 
-A long attribute list makes a tall menu, so the picker can run in columns. `constraintPickerColumns()` takes a column count, or a breakpoint keyed array such as `['default' => 2, 'lg' => 3]`. A bare integer applies from the `lg` breakpoint upward. `constraintPickerWidth()` takes a `Width` case.
+A long attribute list makes a tall menu, so you may run the picker in columns using `constraintPickerColumns()`. It takes a column count, or a breakpoint keyed array such as `['default' => 2, 'lg' => 3]`. A bare integer applies from the `lg` breakpoint upward. `constraintPickerWidth()` takes a `Width` case:
 
 ```php
 use Oriel\Oriel\Schema\Enums\Width;
@@ -380,18 +380,18 @@ QueryBuilder::make()
     ->constraintPickerWidth(Width::TwoExtraLarge)
 ```
 
-Declare columns without a width and the width follows the largest column count: two columns use `md`, three use `2xl`, four use `4xl`, five use `6xl` and six use `7xl`. One column, or more than six, keeps the menu's default width.
+If you declare columns and no width, the width follows the largest column count. Two columns use `md`, three use `2xl`, four use `4xl`, five use `6xl` and six use `7xl`. One column, or more than six, keeps the menu's default width.
 
 ## Understanding how readers build a query
 
-The interface is a list of rules, and the reader builds it one rule at a time. **Add rule** opens the list of attributes you declared.
+The interface is a list of rules, and the reader builds it one rule at a time. **Add rule** opens the list of attributes you declared:
 
 <Frame>
   <img className="block dark:hidden" src="/images/tables/filters/query-builder/attribute-picker.png" alt="The Add rule menu open in two columns, listing Name, Status, Budget, Featured, Due date, Tasks and Task estimate, each beside its icon" />
   <img className="hidden dark:block" src="/images/tables/filters/query-builder/attribute-picker-dark.png" alt="The Add rule menu open in two columns, listing Name, Status, Budget, Featured, Due date, Tasks and Task estimate, each beside its icon" />
 </Frame>
 
-Picking an attribute adds a rule with its first comparison already selected. The comparison is a dropdown holding both directions of every comparison the attribute offers. Whatever the comparison needs appears beside it, and only then: "is filled" needs nothing, "is month" shows a month list and "is after" shows a date field.
+Picking an attribute adds a rule with its first comparison already selected. The comparison is a dropdown that holds both directions of every comparison the attribute offers. Whatever the comparison needs appears beside it, and only then. "Is filled" needs nothing, "is month" shows a month list and "is after" shows a date field.
 
 **Add rule group** adds an OR group. A group holds two alternatives, shown one above the other and separated by "Or", and each alternative is its own list of rules joined by AND. An **Or** button adds a further alternative. Groups can hold groups, up to the nesting limit, and each is labelled with its position (for example "Rule group 2", or "Rule group 2.1.1" for a group inside it).
 
@@ -400,15 +400,15 @@ Picking an attribute adds a rule with its first comparison already selected. The
   <img className="hidden dark:block" src="/images/tables/filters/query-builder/nested-groups-dark.png" alt="Query builder with a Name contains api rule followed by a rule group of two alternatives, Budget is minimum 90000 or Status is Planned" />
 </Frame>
 
-Nothing is applied while the reader builds. They press **Apply**, which makes the one request for the whole query.
+Nothing applies while the reader builds. They press **Apply**, which makes one request for the whole query.
 
 ### Seeing unfinished rules
 
-A rule whose value is still empty is not part of the query. The rule is marked "Incomplete" and a line above Apply counts them ("2 incomplete rules are not applied."). The reader keeps what they typed, and the next Apply includes the rule once it is filled in.
+A rule whose value is still empty is not part of the query. The rule is marked "Incomplete", and a line above Apply counts them ("2 incomplete rules are not applied."). The reader keeps what they typed. The next Apply includes the rule once it is filled in.
 
 ### Applying and clearing
 
-The applied query appears above the table as one chip per top level rule, each describing its rule in words ("Name contains api"). A select value reads as its option label ("Status is Planned"). Clearing a chip removes that rule and leaves the others applied. A rule inside an OR group is described as part of its group's chip.
+The applied query appears above the table as one chip per top level rule, each describing its rule in words ("Name contains api"). A select value reads as its option label ("Status is Planned"). Clearing a chip removes that rule and leaves the others applied. A rule inside an OR group belongs to its group's chip.
 
 <Frame>
   <img className="block dark:hidden" src="/images/tables/filters/query-builder/chips.png" alt="Two filter chips above a table, Name contains api and Status is Planned, each with a remove button" />
@@ -419,7 +419,7 @@ The whole query lives in the page URL, like every other piece of table state. A 
 
 ## Bounding what a reader can build
 
-A query builder allows at most 25 rules, nested at most 3 levels deep. Raise or lower either limit per query builder.
+By default, a query builder allows at most 25 rules, nested at most 3 levels deep. You may raise or lower either limit using `maxRules()` and `maxNestingDepth()`:
 
 ```php
 use Oriel\Oriel\Schema\Filters\QueryBuilder;
@@ -431,13 +431,11 @@ QueryBuilder::make()
     ->maxNestingDepth(2)
 ```
 
-The top level list is level one, so `maxNestingDepth(1)` allows no OR groups at all. Both methods throw when given less than 1. At the rule limit the Add rule controls are disabled and a notice tells the reader why.
-
-The server enforces these limits too, not only the interface.
+The top level list is level one, so `maxNestingDepth(1)` allows no OR groups at all. Both methods throw when given less than 1. At the rule limit the Add rule controls are disabled and a notice tells the reader why. The server enforces these limits too, and not only the interface.
 
 ## Understanding what the server accepts
 
-A query builder is the one filter where the reader composes the query, so the server checks all of it.
+A query builder is the one filter where the reader composes the query, so the server checks all of it:
 
 - **A reader never names a column.** A rule names one of your constraints, and the constraint names the column.
 - **An unrecognised query is refused whole.** A rule that names an undeclared constraint, a comparison the constraint does not offer, a setting the comparison does not take or a value that does not fit makes the server answer 422 and apply nothing. It does not drop the bad rule, because dropping one of several ANDed rules would return more rows than the reader asked for.
@@ -448,7 +446,7 @@ The same checks run whether you use `QueryBuilder` or compose the field by hand.
 
 ## Composing one by hand
 
-`QueryBuilder` is a filter that builds a rule tree for you. When you are writing your own `Filter`, use the `RuleBuilder` field and apply the tree in the filter's `query()` closure.
+`QueryBuilder` is a filter that builds a rule tree for you. If you write your own `Filter`, use the `RuleBuilder` field and apply the tree in the filter's `query()` closure:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -478,7 +476,7 @@ The value your closure receives is a `RuleTree` that has already passed every ch
 - `constraints(array $constraints)` The constraints a reader may ask about.
 - `maxRules(int|Closure $count)` Most rules a query may hold, 25 by default.
 - `maxNestingDepth(int|Closure $depth)` Deepest level of nested groups, 3 by default. `1` allows no OR groups.
-- `constraintPickerColumns(int|array|Closure $columns = 2)` Columns in the attribute picker; an array maps breakpoints to counts.
+- `constraintPickerColumns(int|array|Closure $columns = 2)` Columns in the attribute picker. An array maps breakpoints to counts.
 - `constraintPickerWidth(Width|Closure $width)` Width of the attribute picker.
 
 Every filter also accepts the methods in [the filters overview](/tables/filters/overview), such as `label()`.

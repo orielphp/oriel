@@ -1,9 +1,10 @@
 ---
 title: "Row actions"
-description: "Add per record actions to a table: the {key} placeholder, action groups, hiding an action for one record, clickable rows, and where the actions column sits."
+description: "Add a button to every table row with the {key} placeholder. Group actions, change or hide them per record, make rows clickable and place the actions column."
+keywords: ["row button","record action","edit button","action per row","click row"]
 ---
 
-A row action is a button at the end of every table row. You define the action once on the table, and the renderer draws it for each record. It is an ordinary action, so it navigates to a url or posts to a route.
+A row action is a button at the end of every table row. You reach for one when readers need to act on a single record, such as editing or deactivating it. You define the action once on the table, and the renderer draws it for each record. It is an ordinary action, so it navigates to a url or posts to a route.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -22,7 +23,7 @@ Table::make('users')
     ])
 ```
 
-`recordActions()` replaces any actions already declared. `pushRecordActions()` appends to them instead.
+The `recordActions()` method replaces any actions already declared. `pushRecordActions()` appends to them instead.
 
 ## Pointing an action at a row
 
@@ -58,15 +59,15 @@ Table::make('products')
 
 `{key}` is the only placeholder a row action may use. A url or action with any other placeholder throws an `InvalidArgumentException` as you build the table, so a typo fails early. A row action also cannot carry `keyBindings()`, because every row would bind the same key. Bind it on a header or toolbar action instead.
 
-The modal, its wording and the notification an action raises are covered with actions in general.
+An action may open a confirmation or a form first. [Modals](/actions/modals) covers the dialog, its wording and its form, and [Actions](/actions/overview) covers the notification an action raises.
 
 ## Preserving table state
 
-A table keeps its search, filters, sort and page in the query string. When the action's route redirects, use `back()` rather than `to_route()`, so the reader lands on the same filtered page instead of an unfiltered first one. The table sends the current page as the `Referer` on every action request, which is what `back()` reads.
+A table keeps its search, filters, sort and page in the query string. If the action's route redirects, use `back()` and not `to_route()`. The reader then lands on the same filtered page and not an unfiltered first one. The table sends the current page as the `Referer` on every action request, which is what `back()` reads.
 
 ## Grouping row actions
 
-`recordActions()` accepts an `ActionGroup` next to plain actions. A group draws one menu button, so you can keep a primary action in the open and collect the rest behind it. A group nested inside a group becomes a submenu, which needs its own `label()`, and `{key}` works at every depth.
+You may collect actions behind one menu button by passing an `ActionGroup` to `recordActions()` next to plain actions. This keeps a primary action in the open. A group nested inside a group becomes a submenu, which needs its own `label()`. `{key}` works at every depth:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -112,7 +113,7 @@ An unlabeled group draws as a vertical ellipsis button. Give it a `label()` to d
 
 ## Hiding an action for one record
 
-A `visible()` or `hidden()` closure that names `$record`, or type hints the model, is asked once per row. The row then hides what its record says no to. Both an action and a group can do this, and a group left with no visible member hides itself on that row.
+The table asks a `visible()` or `hidden()` closure that names `$record`, or type hints the model, once per row. The row then hides what its record says no to. Both an action and a group can do this. A group left with no visible member hides itself on that row:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -137,7 +138,7 @@ Table::make('users')
     ])
 ```
 
-An action or group that varies by record must carry a `key()`, because a row names the actions it hides rather than changing the action itself. Without one, the key is derived from a literal label, so `Close ticket` becomes `close-ticket`. The key must be unique across every row action in the table, group members included. A missing or duplicate key throws an `InvalidArgumentException`.
+An action or group that varies by record must carry a `key()`, because a row names the actions it hides and does not change the action itself. Without one, the key comes from a literal label, so `Close ticket` becomes `close-ticket`. The key must be unique across every row action in the table, group members included. A missing or duplicate key throws an `InvalidArgumentException`.
 
 On a table backed by `query()` the closure receives the model, so `fn (User $user): bool` works there. On a `records()` table it receives the row array.
 
@@ -147,9 +148,9 @@ On a table backed by `query()` the closure receives the model, so `fn (User $use
 
 ## Changing an action for one record
 
-`label()`, `icon()`, `tooltip()`, `color()` and `disabled()` take a closure too. One that names `$record`, or type hints the model, is asked once per row, so each row draws its own label or tooltip, and a row can draw the action disabled instead of hiding it.
+`label()`, `icon()`, `tooltip()`, `color()` and `disabled()` take a closure too. The table asks one that names `$record`, or type hints the model, once per row. Each row then draws its own label or tooltip, and a row can draw the action disabled and not hidden.
 
-The modal's text works the same way: a `modalHeading()`, `modalDescription()`, `modalSubmitActionLabel()` or `modalCancelActionLabel()` closure that names `$record` is asked once per row, so a heading can name the record, as in `->modalHeading(fn (Order $record): string => "Cancel {$record->number}")`.
+The modal's text works the same way. A `modalHeading()`, `modalDescription()`, `modalSubmitActionLabel()` or `modalCancelActionLabel()` closure that names `$record` is asked once per row. A heading can then name the record, as in `->modalHeading(fn (Order $record): string => "Cancel {$record->number}")`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -175,11 +176,11 @@ Table::make('orders')
     ])
 ```
 
-As with per-row hiding, such an action needs a `key()` or a literal label to derive one from. A row sends only what differs from the action's defaults, and a disabled row's modal refuses to open on the server, as v5 refuses to mount a disabled action. The action's own route still authorizes the request.
+As with per-row hiding, such an action needs a `key()` or a literal label to derive one from. A row sends only what differs from the action's defaults. The server refuses to open the modal of a disabled row. The action's own route still authorizes the request.
 
 ## Making the whole row navigate
 
-`recordUrl()` makes each row open its own page. Pass a url that may carry `{key}`, or a closure that receives the record and returns the url. Clicking anywhere in the row navigates, and the first text column renders as a real link, so the destination is reachable by keyboard and announced as a link.
+You may make each row open its own page using the `recordUrl()` method. Pass a url that may carry `{key}`, or a closure that receives the record and returns the url. Clicking anywhere in the row navigates. The first text column renders as a real link, so the destination is reachable by keyboard and announced as a link:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -206,7 +207,7 @@ Row actions and a record url coexist. Clicking an action button, including openi
 
 ### Naming the record a row links to
 
-A row whose linked cell is blank still needs a name for its link, and the table gives it the record's title. `recordTitleAttribute()` names the attribute that holds it, and `recordTitle()` takes a string or a closure that receives the record and returns it, as in Filament. The closure comes first, then the attribute, then the model label, which is the model's class in words unless `modelLabel()` sets one. A title that is an enum reads through its label, else its value. Without either, every row of a plain table is named by the model label alone, so a table with a record url should name its title.
+A row whose linked cell is blank still needs a name for its link, and the table gives it the record's title. `recordTitleAttribute()` names the attribute that holds it. `recordTitle()` takes a string, or a closure that receives the record and returns it. The table tries the closure first, then the attribute, then the model label. The model label is the model's class in words unless `modelLabel()` sets one. A title that is an enum reads through its label, and otherwise its value. Without either, the model label alone names every row of a plain table, so a table with a record url should name its title:
 
 ```php
 use App\Models\Product;
@@ -220,11 +221,11 @@ Table::make('products')
     ->recordTitleAttribute('name')
 ```
 
-A resource's list names its rows by the resource's record title unless its table names its own, and a relation manager sets its `$recordTitleAttribute` and model label on its table before its `table()` runs, so `table()` may replace them. The title applies to a table fed by `query()`.
+A resource's list names its rows by the resource's record title unless its table names its own. A relation manager sets its `$recordTitleAttribute` and model label on its table before its `table()` runs, so `table()` may replace them. The title applies to a table fed by `query()`.
 
 ## Opening a row action from the row
 
-`recordAction()` makes a click anywhere in the row fire one of its row actions, named by its key, as clicking that action's own button would. It suits a table whose records open in a modal rather than on a page of their own. A closure receives the record and returns a key, or `null` to leave that row unclickable.
+You may make a click anywhere in the row fire one of its row actions using the `recordAction()` method. Name the action by its key. It suits a table whose records open in a modal and not on a page of their own. A closure receives the record and returns a key, or `null` to leave that row unclickable:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -250,11 +251,11 @@ Table::make('comments')
     ])
 ```
 
-The cell that would hold the record link draws a button that fires the action, so the row is reachable by keyboard. A row the action is hidden or disabled on is not clickable, and when `recordUrl()` also resolves for a row, the url wins, as in Filament. A resource's list page and every relation manager default the record action to the first of the `view` and `edit` row actions that opens no url; `recordAction(null)` turns that off.
+The cell that would hold the record link draws a button that fires the action, so the row is reachable by keyboard. A row the action is hidden or disabled on is not clickable. When `recordUrl()` also resolves for a row, the url wins. A resource's list page and every relation manager default the record action to the first of the `view` and `edit` row actions that opens no url. Call `recordAction(null)` to turn that off.
 
 ## Styling every row action the same way
 
-`modifyUngroupedRecordActionsUsing()` runs a closure over each row action as it is declared, so a house style lands in one place.
+You may style every row action the same way using the `modifyUngroupedRecordActionsUsing()` method. It runs a closure over each row action as it is declared, so a house style lands in one place:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -275,15 +276,15 @@ Table::make('labels')
     ])
 ```
 
-The closure receives the action and configures it through its usual setters. Call the modifier before `recordActions()`: it only reaches actions declared after it. It runs once the action is built, so a setter the modifier calls replaces the same setter you called on the action yourself.
+The closure receives the action and configures it through its usual setters. Call the modifier before `recordActions()`, because it only reaches actions declared after it. It runs once the action is built, so a setter the modifier calls replaces the same setter you called on the action yourself.
 
 Only ungrouped actions are reached. An action group, and the actions inside it, are skipped, so configure those where you declare them.
 
-`Table::configureUsing()` composes with it. Register the modifier once in a service provider and every table in the application gets the same row action treatment, which a single table can still override.
+`Table::configureUsing()` composes with it. Register the modifier once in a service provider, and every table in the application gets the same row action treatment. A single table can still override it.
 
 ## Moving the actions column
 
-Row actions sit in the last cell by default. `recordActionsPosition()` moves them. It takes a `RecordActionsPosition` case or its string value, or a closure that returns one.
+By default, row actions sit in the last cell. You may move them using the `recordActionsPosition()` method. It takes a `RecordActionsPosition` case or its string value, or a closure that returns one:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -316,7 +317,7 @@ Leading actions suit short rows. On a narrow screen they put the buttons ahead o
 
 ## Aligning the actions inside their cell
 
-`recordActionsAlignment()` justifies the buttons within their cell. Position and alignment are separate settings.
+You may justify the buttons within their cell using the `recordActionsAlignment()` method. Position and alignment are separate settings:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -337,13 +338,13 @@ Table::make('collaborators')
     ])
 ```
 
-It takes the same `Alignment` values a column's `alignment()` takes. `Start`, `Center` and `End` do what they say. `Left` and `Right` act as `Start` and `End`, and `Justify` and `Between` push the buttons to both edges.
+It takes the same `Alignment` values as a column's `alignment()`. `Start`, `Center` and `End` do what they say. `Left` and `Right` act as `Start` and `End`. `Justify` and `Between` push the buttons to both edges.
 
-The default follows the position: a trailing cell ends its buttons at the table's edge, and a leading cell starts them at the start edge. A cell with no alignment shrinks to fit its buttons. Setting an alignment lets the cell take the leftover width, so centered buttons can sit well away from the edge.
+By default, the alignment follows the position. A trailing cell ends its buttons at the table's edge, and a leading cell starts them at the start edge. A cell with no alignment shrinks to fit its buttons. Setting an alignment lets the cell take the leftover width, so centered buttons can sit well away from the edge.
 
 ## Naming the actions column
 
-The actions column has no visible heading. Its header cell carries a label for screen readers, which reads `Actions` in the application locale. `recordActionsColumnLabel()` replaces it, with a string or a closure. A value that resolves to an empty string keeps the default.
+The actions column has no visible heading. Its header cell carries a label for screen readers, which reads `Actions` in the application locale. You may replace it using the `recordActionsColumnLabel()` method, with a string or a closure. A value that resolves to an empty string keeps the default:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -370,17 +371,19 @@ Table::make('labels')
 - `recordActions(array $actions)` Sets the actions drawn on every row, replacing any already declared.
 - `pushRecordActions(array $actions)` Appends actions to the declared set.
 - `modifyUngroupedRecordActionsUsing(?Closure $callback)` Runs a closure over each ungrouped row action as it is declared.
-- `recordActionsPosition(RecordActionsPosition|Closure|string|null $position)` Sets where the actions column sits.
-- `recordActionsAlignment(Alignment|Closure|string|null $alignment)` Sets how the buttons justify inside their cell.
+- `recordActionsPosition(RecordActionsPosition|string|Closure|null $position)` Sets where the actions column sits.
+- `recordActionsAlignment(Alignment|string|Closure|null $alignment)` Sets how the buttons justify inside their cell.
 - `recordActionsColumnLabel(string|Closure|null $label)` Sets the actions column's label for screen readers.
 
 ### Record urls
 
-- `recordUrl(Closure|string|null $url, Closure|bool|null $shouldOpenInNewTab = null)` Makes each row navigate to a url, which may carry `{key}`.
-- `openRecordUrlInNewTab(Closure|bool $condition = true)` Opens the record url in a new tab.
-- `recordTitle(Closure|string|null $title)` Names each record, for the row link's name.
-- `recordTitleAttribute(Closure|string|null $attribute)` Names the attribute that holds each record's title.
-- `modelLabel(Closure|string|null $label)` Sets the model label a record without a title is named by.
+- `recordUrl(string|Closure|null $url, bool|Closure|null $shouldOpenInNewTab = null)` Makes each row navigate to a url, which may carry `{key}`.
+- `openRecordUrlInNewTab(bool|Closure $condition = true)` Opens the record url in a new tab.
+- `recordAction(string|Closure|null $action)` Makes a click on the row fire the row action with that key.
+- `extraRecordLinkAttributes(array|Closure $attributes, bool $merge = false)` Adds raw attributes to the record link. An `href` throws.
+- `recordTitle(string|Closure|null $title)` Names each record, for the row link's name.
+- `recordTitleAttribute(string|Closure|null $attribute)` Names the attribute that holds each record's title.
+- `modelLabel(string|Closure|null $label)` Sets the model label a record without a title is named by.
 - `getRecordTitle(Model $record)`, `getRecordTitleAttribute()` and `hasCustomRecordTitle()` read them back.
 
 Selection and toolbar actions are on [the bulk actions page](/tables/actions/bulk#method-reference).

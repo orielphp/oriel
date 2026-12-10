@@ -1,9 +1,9 @@
 ---
 title: "Filter layout"
-description: "Choose where a table's filter form appears, how many columns and how wide it is, and rename the filter trigger, its buttons and the reset position."
+description: "Move a table's filter form into a modal, above or beside the table, set its columns and width, and rename the filter button, Apply and reset controls."
 ---
 
-By default the filters live in a popover behind a button in the table's toolbar. `filtersLayout()` moves the filter form elsewhere: into a dialog, above or below the table, or into a block beside it.
+By default, the filters live in a popover behind a button in the table's toolbar. You reach for `filtersLayout()` to move the filter form elsewhere: into a dialog, above or below the table, or into a block beside it.
 
 ```php
 use App\Models\User;
@@ -52,11 +52,11 @@ Table::make('users')
   <img className="hidden dark:block" src="/images/tables/filters/layout/above-content-dark.png" alt="Table with the filter form always visible above the toolbar, holding the Registered between date pickers beside the Role checkboxes" />
 </Frame>
 
-[The filters page](/tables/filters/overview) covers the filters themselves. This page covers where their form appears and what its controls say. To draw one filter on its own in the toolbar or above the records, give it a [placement](/tables/regions#placing-a-filter-in-a-region).
+[Filters](/tables/filters/overview) covers the filters themselves. This page covers where their form appears and what its controls say. To draw one filter on its own in the toolbar or above the records, give it a [placement](/tables/regions#placing-a-filter-in-a-region).
 
 ## Choosing where the filters appear
 
-`filtersLayout()` takes a `FiltersLayout` case or its string, such as `'above-content'`. `null` clears a layout a default set. There are nine cases.
+You may choose where the form appears using the `filtersLayout()` method. It takes a `FiltersLayout` case or its string, such as `'above-content'`. Passing `null` clears a layout that a default set. There are nine cases:
 
 - `Dropdown` is the default: a popover behind the toolbar's filter button.
 - `Modal` shows the same form in a dialog opened by the same button.
@@ -68,11 +68,11 @@ Table::make('users')
 
 The filter button appears for `Dropdown`, `Modal`, `BeforeContentCollapsible` and `AfterContentCollapsible`. `BeforeContent` and `AfterContent` draw no button, because their block is always visible and the button would toggle nothing. Choose the collapsible variants when the button should open and close the block.
 
-The always visible layouts make deferred application visible. The fields hold what the reader has typed, while the chips, the filter button's count and the rows hold what was last applied, and the Apply button brings them together.
+The always visible layouts make deferred application visible. The fields hold what the reader typed. The chips, the filter button's count and the rows hold what was last applied. The Apply button brings them together.
 
 ### Showing the filters in a modal
 
-`FiltersLayout::Modal` suits a filter set too large for a popover. The dialog's reset sits after Apply at its foot.
+If the filter set is too large for a popover, use `FiltersLayout::Modal`. The dialog's reset sits after Apply at its foot:
 
 ```php
 use App\Models\User;
@@ -124,7 +124,7 @@ Table::make('users')
 
 ### Showing the filters beside the table
 
-`FiltersLayout::BeforeContent` and `FiltersLayout::AfterContent` draw the form as a block before or after the table, which is where `filtersFormWidth()` matters.
+You may draw the form as a block before or after the table using `FiltersLayout::BeforeContent` and `FiltersLayout::AfterContent`. This is where `filtersFormWidth()` matters:
 
 ```php
 use App\Models\User;
@@ -176,7 +176,7 @@ Table::make('users')
 
 ## Setting the form's columns
 
-`filtersFormColumns()` sets how many columns the form's fields are laid out in. It takes a number from 1 to 12, or an array keyed by breakpoint (`default`, `sm`, `md`, `lg`, `xl` and `2xl`), the same vocabulary a `Grid` uses. `null` clears a value a default set.
+You may set how many columns the form's fields are laid out in using the `filtersFormColumns()` method. It takes a number from 1 to 12, or an array keyed by breakpoint (`default`, `sm`, `md`, `lg`, `xl` and `2xl`), the same vocabulary a [`Grid`](/schemas/grid) uses. Passing `null` clears a value that a default set:
 
 ```php
 use App\Models\User;
@@ -198,11 +198,11 @@ Table::make('members')
     ->query(User::query())
 ```
 
-Without it, `AboveContent`, `AboveContentCollapsible` and `BelowContent` use a responsive grid of two columns from `sm`, three from `lg`, four from `xl` and five from `2xl`. Every other layout uses one column.
+By default, `AboveContent`, `AboveContentCollapsible` and `BelowContent` use a responsive grid of two columns from `sm`, three from `lg`, four from `xl` and five from `2xl`. Every other layout uses one column.
 
 ### Widening one filter
 
-`columnSpan()` on a filter sets how many of those columns it takes, in the same vocabulary, and `columnSpanFull()` gives it the whole row. A query builder takes the whole row unless you size it.
+You may set how many of those columns a filter takes using `columnSpan()` on the filter, in the same vocabulary. `columnSpanFull()` gives it the whole row. A query builder takes the whole row unless you size it:
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -227,7 +227,7 @@ Filter::make('created')
 
 ## Setting the form's width
 
-`filtersFormWidth()` bounds the box the form sits in, using the same `Width` cases a modal uses, as a case or its string. It applies to `Dropdown`, `Modal` and the before and after layouts. Without it the dropdown's popover is 18rem wide.
+You may bound the box the form sits in using the `filtersFormWidth()` method. It takes one of the `Width` cases that a modal uses, or its string. It applies to `Dropdown`, `Modal` and the before and after layouts. By default, the dropdown's popover is 18rem wide:
 
 ```php
 use App\Models\User;
@@ -250,13 +250,13 @@ Table::make('members')
     ->query(User::query())
 ```
 
-A form needs room for its fields, so the widths from `Width::Small` to `Width::SixExtraLarge` are accepted. `Width::ExtraSmall`, `Width::SevenExtraLarge`, `Width::Screen` and `Width::Full` throw an `InvalidArgumentException`.
+A form needs room for its fields, so the table accepts the widths from `Width::Small` to `Width::SixExtraLarge`. `Width::ExtraSmall`, `Width::SevenExtraLarge`, `Width::Screen` and `Width::Full` throw an `InvalidArgumentException`.
 
-`AboveContent`, `AboveContentCollapsible` and `BelowContent` draw the form inline at the full width of the table, so there is no box to bound. Setting a width on one of them throws an `InvalidArgumentException` when the table is serialized. When a table configuration default sets a width that an inline layout cannot use, `filtersFormWidth(null)` clears it.
+`AboveContent`, `AboveContentCollapsible` and `BelowContent` draw the form inline at the full width of the table, so there is no box to bound. Setting a width on one of them throws an `InvalidArgumentException` when the table is serialized. If a table configuration default sets a width that an inline layout cannot use, clear it using `filtersFormWidth(null)`.
 
 ## Renaming the filter trigger
 
-`filtersTriggerAction()` hands you a `FiltersTrigger` holding the button's label and icon, and takes back the one you changed. The button shows only the icon, so the label is its tooltip and the accessible name a screen reader announces. The default icon is `list-filter`.
+You may change the filter button using the `filtersTriggerAction()` method. It hands you a `FiltersTrigger` holding the button's label and icon, and takes back the one you changed. The button shows only the icon, so the label is its tooltip and the accessible name that a screen reader announces. The default icon is `list-filter`:
 
 ```php
 use App\Models\User;
@@ -283,7 +283,7 @@ The trigger carries a label and an icon and nothing else. A closure that returns
 
 ## Renaming the buttons
 
-`filtersApplyAction()`, `filtersResetAction()` and `filtersRemoveAllAction()` each take the replacement text as a string. Pass a closure instead when the new text builds on the old: it is handed the text the control would otherwise use and returns the replacement. An empty string throws an `InvalidArgumentException`.
+You may rename the buttons using `filtersApplyAction()`, `filtersResetAction()` and `filtersRemoveAllAction()`. Each takes the replacement text as a string. If the new text builds on the old, pass a closure. It receives the text the control would otherwise use and returns the replacement. An empty string throws an `InvalidArgumentException`.
 
 - `filtersApplyAction()` renames the Apply button, which only exists while filters are deferred.
 - `filtersResetAction()` renames the reset in the filter form. It clears every filter and the running search.
@@ -339,11 +339,11 @@ Table::make('users')
   <img className="hidden dark:block" src="/images/tables/filters/layout/renamed-buttons-dark.png" alt="Filter trigger showing one active filter above an open panel with Reset filters in its header and a Save filters to table button" />
 </Frame>
 
-A replacement takes the place of the translated text, so nothing else needs to know you changed it. A closure that returns anything other than a non empty string throws an `InvalidArgumentException`.
+A replacement takes the place of the translated text. A closure that returns anything other than a non empty string throws an `InvalidArgumentException`.
 
 ## Moving the reset button
 
-The reset appears once a filter is active. By default it sits at the top of the form beside its heading. `filtersResetActionPosition()` takes a `FiltersResetPosition` case, and `Footer` moves the reset beneath the fields, beside Apply.
+The reset appears once a filter is active. By default, it sits at the top of the form beside its heading. You may move the reset beneath the fields, beside Apply, by passing `FiltersResetPosition::Footer` to the `filtersResetActionPosition()` method:
 
 ```php
 use App\Models\User;
@@ -370,9 +370,9 @@ Table::make('members')
 
 ### Layout
 
-- `filtersLayout(FiltersLayout|Closure|string|null $layout)` Sets where the filter form appears.
+- `filtersLayout(FiltersLayout|string|Closure|null $layout)` Sets where the filter form appears.
 - `filtersFormColumns(int|array|Closure|null $columns)` Sets the number of columns in the form.
-- `filtersFormWidth(Width|Closure|string|null $width)` Sets the width of the box the form sits in.
+- `filtersFormWidth(Width|string|Closure|null $width)` Sets the width of the box the form sits in.
 
 ### Trigger and buttons
 
