@@ -94,3 +94,32 @@ The maintainer's decision, recorded as such. Measured in an application afterwar
 **Client rendered.** The renderer is client rendered. Server side rendering is not supported: a server render of a tree with a table or a form draws nothing for it, since the family chunks load through a dynamic import. The documentation's server rendering guidance (the shell page's two paragraphs on the sidebar cookie and the phone layout) is removed, and the renderer's comments no longer promise hydration. No working code path is removed.
 
 Red first: `tests/PreloadFamiliesTest.php` (table only, form only, both, neither, hot mode, no manifest, a missing family entry, an Inertia visit, the original view kept, and the drift guard), written before the middleware existed. Playground: one browser test, `OrielFamilyPreloadTest`.
+
+### Further note (2026-12-11): the content still painted after the shell, and the idle fetch ran before the content's paint
+
+**Measured by the maintainer** in an application on the final build, warm cache, 4 loads per page, medians: before on demand loading first contentful paint 168 ms and largest contentful paint 168 ms (the content was in the first paint); after it, without the hint, 168 and 188; with the hint, 164 and 184. In three single loads of a table page with the hint every script, the table chunk included, had finished by 101 to 106 ms and DOMContentLoaded was at 107 to 116, yet first contentful paint came at 164, 168 and 176, largest at 188, 192 and 200, and the idle fetch started at 161 to 168, before the first paint.
+
+**Found with marks** (temporary `performance.mark` calls in the renderer and a Pest browser test reading them, removed afterwards), playground table page, three loads, milliseconds from navigation start:
+
+| | Load 1 | Load 2 | Load 3 |
+| --- | --- | --- | --- |
+| Table and form chunks downloaded | 151 / 157 | 105 / 110 | 108 / 113 |
+| Renderer evaluated (entry has run) | 179 | 126 | 129 |
+| Page component set up, family import requested | 212 | 155 | 157 |
+| Family import resolved, chunks ready | 253 | 184 | 186 |
+| Content committed to the DOM | 272 | 201 | 203 |
+| First contentful paint (the shell only) | 256 | 192 | 192 |
+| Largest contentful paint, the page heading | 300 | 228 | 232 |
+| Idle fetch started | 300 | 224 | 227 |
+
+**Cause.** The family import was requested when the page component set up, after the application had booted. A dynamic import of a chunk that is already downloaded settles within a few milliseconds when nothing else is running, and it was requested on an idle main thread in the experiment below (resolved 6 to 8 ms later). Here it settled 27 to 40 ms after it was requested, because its evaluation task queued behind the shell's own mounting, and the content rendered in a later task still. The browser painted the shell in the gap, so the content came one or two frames later. The hint had removed the network wait and left this one. The idle fetch had the same shape: a callback asked for in the frame that draws the content runs before that frame's paint, which the marks show (idle 224 and 227 against the heading's paint at 228 and 232).
+
+**Decision.** (1) The first response names the families its tree carries in a tag, `<meta name="oriel-families" content="table form">`, written by `PreloadFamilies` beside the preloads. The renderer reads it when its registry first evaluates (`startAnnouncedFamilies()`, `src/lib/announcedFamilies.ts`, called in `src/registry.ts`), before the application boots, and starts the import then. The chunk is already downloaded by that point, so it is evaluated during boot and the page's first render finds it ready: the content commits in the same task as the shell. Without the tag nothing starts early and loading stays on demand. The hold and its bound are unchanged (the bound runs from the request). (2) The idle request waits for the second animation frame after the page can draw, so it runs after the frame that paints the page (`src/lib/idleFamilies.ts`).
+
+**Result.** In the final build, four loads of the same page: first contentful paint equal to largest contentful paint, both on the page heading, at 224, 228, 228 and 224 ms (a probe that reads only paint entries; the page's later stat widget paints at 260 to 268). In the instrumented experiment the family import resolved 6 to 8 ms after it was requested and the content committed in the same task as the shell. The first paint is later than the shell alone was, since it now carries the content, and about equal to where the content landed before.
+
+**No application change.** An application that sends the response through `Page` gets the tag with the preloads, and the renderer reads it. The entry file is untouched.
+
+**Hold on a failure.** A chunk that fails to load when started early is retried by the page's own request when it sets up, as any failed load is, and the hold bound counts from the early request.
+
+Red first: renderer `tests/announced-families.test.ts` (each announced family started once, none without the tag, an unknown name ignored, the page's first render draws the content when the chunk has arrived) and `tests/idle-families.test.ts` (the idle request is not queued in the frame that draws the page); core `tests/PreloadFamiliesTest.php` (the tag on each page shape, absent when nothing is emitted). Playground `OrielFamilyPreloadTest`, "paints the page content in the first contentful paint, not after the shell": the first largest-contentful-paint candidate is an element of the page content. It is an ordering, not a duration, so a loaded machine cannot move it from false to true after the fix. It failed 10 of 10 runs before the fix and passed 10 of 10 after.
