@@ -171,3 +171,7 @@ D1's line that the base Page takes no header member still holds. ADR-0147 D32 ge
 ## Amended by ADR-0173 (2026-12-09)
 
 D1's line that `$maxContentWidth` is reached "through `extraProps()` to the application's own layout" (`docs/adr/0100-the-page-header-doctrine-sitting.md:33`) is superseded: a `Page` now declares `$maxContentWidth` and `getMaxContentWidth()` as v5 does, and sends the value as the page prop `maxContentWidth`, which `OrielShell` reads over its own `maxContentWidth` prop (default 7xl). An `extraProps()` entry of that name still works, since extra props are spread last. The decision text stays as written.
+
+## Amended by ADR-0179 (2026-12-10)
+
+"What is Panel-only, and stays refused under every answer" (`docs/adr/0100-the-page-header-doctrine-sitting.md:33`) no longer covers the `PanelsRenderHook` injection points as a class. ADR-0179 builds typed render hooks, which return nodes and never markup: twenty of the page points are served from the server, among them the page's start and end, the heading, the header actions, both widget bands and the list and related records tables. The points in the shell and in sub navigation need the renderer, and the head, style, script, sign in form and tenant menu points stay refused with their reasons in that record. The decision text stays as written.

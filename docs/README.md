@@ -173,6 +173,7 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 - [Localization](advanced/localization.mdx)
 - [Extra attributes](advanced/extra-attributes.mdx)
 - [Extending](advanced/extending.mdx)
+- [Render hooks](advanced/render-hooks.mdx)
 - [Configuration](advanced/configuration.mdx)
 
 ### Data

@@ -35,7 +35,7 @@ A table escapes the `%` and `_` that a reader types into a search or a query bui
 
 Each group below names what to do instead.
 
-- **The panel layer.** Oriel has no `Panel` class, no plugins, no tenancy API and no framework owned authorization. Use Laravel's route groups, policies and middleware, scope queries for tenancy, and mount [the application shell](/pages/shell) as your layout.
+- **The panel layer.** Oriel has no `Panel` class, no plugin class, no tenancy API and no framework owned authorization. Use Laravel's route groups, policies and middleware, scope queries for tenancy, and mount [the application shell](/pages/shell) as your layout. A package adds nodes to pages it does not own through [render hooks](/advanced/render-hooks), which return nodes and never markup.
 - **Shell navigation.** Clusters are not built. The shell has a top navigation bar and a right to left layout. See [navigation](/pages/navigation).
 - **Markup you write.** There is no `Layout\View`, `ViewEntry` or JavaScript expression on the wire. Draw your own markup with a [custom column](/tables/columns/custom) or a [custom component](/advanced/extending).
 - **Broadcast notifications.** Oriel stores notifications in Laravel's own table and has no broadcast channel. See [database notifications](/notifications/database).

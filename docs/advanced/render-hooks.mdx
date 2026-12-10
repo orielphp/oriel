@@ -63,7 +63,7 @@ A closure may declare the values below. Declare the name, or the class where it 
 - `$record` is the page's record, on a page that has one.
 - `$table` is the table, on a table hook.
 
-Nodes in a hook follow the same rules as nodes you write on the page. A [bulk action](/actions/bulk) in a table region throws, as it does in your own region. An action with an `action()` closure that a hook returns is routed and called like one you wrote, with the same authorization and the same `404` when it is hidden.
+Nodes in a hook follow the same rules as nodes you write on the page. A [bulk action](/tables/actions/bulk) in a table region throws, as it does in your own region. An action with an `action()` closure that a hook returns is routed and called like one you wrote, with the same authorization and the same `404` when it is hidden.
 
 ## Page hooks
 

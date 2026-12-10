@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 281 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 282 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_281 rows: 195 full, 9 partial, 1 missing, 18 rejected, 31 settled, 27 oriel-only._
+_282 rows: 195 full, 10 partial, 1 missing, 18 rejected, 31 settled, 27 oriel-only._
 
 ## How to read the numbers
 
@@ -98,11 +98,11 @@ _17 rows: 11 full, 0 partial, 0 missing, 1 rejected, 1 settled, 4 oriel-only._
 
 ## Pages and panels
 
-_34 rows: 19 full, 3 partial, 0 missing, 5 rejected, 4 settled, 3 oriel-only._
+_35 rows: 19 full, 4 partial, 0 missing, 5 rejected, 4 settled, 3 oriel-only._
 
 **Whole.** The Page primitive with v5's `canAccess()` asked on every endpoint, Resources building List/Create/View/Edit from one class with v5's header and widget hooks (opt in on any Page), RelationManagers with pivot data, the associate family and create, edit and delete factories over `form()`, Oriel's own actions left out where the route's policy would refuse, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, application-owned node and field types, and breadcrumbs in v5's shape with its `$breadcrumb` rename. Widget lazy loading and chart chrome is `settled`. Record sub navigation in v5's three positions and the related records page (ADR-0167). v5's simple page for a login form and the account and info widgets (ADR-0171).
 
-**Gap.** Three `partial` rows: dashboard filters, on `HasFiltersAction` and its `FilterAction` slide over; RelationManagers, on a parked tail (a replicate route, a manager tab component, `$relatedResource`, `RelationManager::getTabs()` and the attach form's table picker); and nested resources, on the child's index URL from a parent's relation page and `$relatedResource`. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell, `OrielShell`, draws with its badges and their tooltips, with top navigation and right to left built into the shell (ADR-0177) and the builder, parent items and clusters refused.
+**Gap.** Four `partial` rows: panel render hooks, built for pages and table regions and open on the hooks the Vue shell would draw; dashboard filters, on `HasFiltersAction` and its `FilterAction` slide over; RelationManagers, on a parked tail (a replicate route, a manager tab component, `$relatedResource`, `RelationManager::getTabs()` and the attach form's table picker); and nested resources, on the child's index URL from a parent's relation page and `$relatedResource`. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell, `OrielShell`, draws with its badges and their tooltips, with top navigation and right to left built into the shell (ADR-0177) and the builder, parent items and clusters refused.
 
 **Refused.** The largest refusal cluster, five rows: the Panel builder, multi tenancy, framework owned authorization, the Blade page escape hatch, and a CSP nonce for scripts Oriel never renders. Each rests on the Panel decision or on the application owning its own wiring.
 
