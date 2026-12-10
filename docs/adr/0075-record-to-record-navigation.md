@@ -140,7 +140,7 @@ The maintainer withdrew the feature on 2026-11-25, in his words: "If filament do
 
 It must be easy to bring back, so each repository removed it in one commit that contains nothing but the removal:
 
-- core: `4d1f9782` (Remove record to record navigation (ADR-0075 withdrawn))
+- core: `0c9a6ac0` (Remove record to record navigation (ADR-0075 withdrawn))
 - renderer: `7cdfead` (the same subject)
 - playground: `9ec4529` (the same subject)
 

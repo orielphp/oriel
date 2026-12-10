@@ -17,15 +17,15 @@ All 52 built on 2026-10-19 (ADR-0145 records the build, its deviations and the m
 5. Validate a custom `nodeType()` in `instantiate()` (adv#8): the docblock promises unconstructable invalid states but it throws only at serialization. XS. src/Schema/CustomComponent.php:13, src/Schema/Component.php:261
 6. Relation manager `routes(except:)` accepts `store` and `update`, and asks for each request only when bound (res#2): attach only managers name dummy requests. S. src/Resources/RelationManagers/RelationManager.php:78, :1005; pg/app/Resources/RelationManagers/CollaboratorsRelationManager.php:16
 7. A `{key}` route helper plus `Resource::deleteAction()/restoreAction()/forceDeleteAction()` and the missing `RelationManager::deleteAction()` (res#3, an#7, tfa#8): docs teach a `__KEY__` str_replace or a hard coded path. S. src/Resources/Resource.php:408; docs/resources/authorization-and-tenancy.mdx:140; src/Resources/RelationManagers/RelationManager.php:1209
-8. Default a resource table's source to `getModel()::query()` when table() sets none (res#6): the model is declared twice in every resource. S. src/Resources/Resource.php:152@a8324782; src/Schema/Components/Table.php:1561
+8. Default a resource table's source to `getModel()::query()` when table() sets none (res#6): the model is declared twice in every resource. S. src/Resources/Resource.php:152@696f1e40; src/Schema/Components/Table.php:1561
 9. Make `Resource::form()` non abstract, like infolist() and v5 (res#7): index only resources return the form unchanged. XS. src/Resources/Resource.php:107; v5/filament/src/Resources/Resource.php:58
 10. Add `modifyRecordSelectOptionsQuery()` with `modifyPickerQuery()` as a deprecated alias (res#10, query half): v5's recordSelect vocabulary, which the sibling statics already use. XS. src/Resources/RelationManagers/RelationManager.php:914; v5/actions/src/AttachAction.php:145
 11. Deprecate `RelationManager::$recordLabel` in favour of `$modelLabel` (res#11): two singular labels with different reach. XS. src/Resources/RelationManagers/RelationManager.php:116, :1430, :1444
 12. `$isGlobalSearchForcedCaseInsensitive` on Resource, folding on pgsql by default (res#12): global search is the one search that skips LikeTerm's rule. S. src/Resources/Concerns/HasGlobalSearch.php:206; src/Schema/Support/LikeTerm.php:112; v5/filament/src/Resources/Resource/Concerns/HasGlobalSearch.php:26
-13. `recordNavigation()` on record pages, and `RecordNavigation::record(Model|int|string)` (res#14): three inputs the page already knows. (withdrawn 2026-11-25, see ADR-0075's amendment.) S. src/Schema/Components/RecordNavigation.php:38@58ddba11; docs/resources/viewing.mdx:138@58ddba11
+13. `recordNavigation()` on record pages, and `RecordNavigation::record(Model|int|string)` (res#14): three inputs the page already knows. (withdrawn 2026-11-25, see ADR-0075's amendment.) S. src/Schema/Components/RecordNavigation.php:38@b607002e; docs/resources/viewing.mdx:138@b607002e
 14. `Resource::requestForm()` = `prepareForm(authorForm(Form::make()))` (res#15): the documented recipe skips authorForm(). XS. docs/resources/overview.mdx:152; src/Resources/Resource.php:317
 15. A composing request refuses a Precognition request that reached it without the middleware (fs#1): otherwise live() blur runs the controller. Oriel's own `Precognition::answer()` sets the flag, so it passes. S. src/Http/Concerns/ComposesSchemaValidation.php:124; src/Http/Precognition.php:24
-16. `$get('../x')` and `$get('/x')` in StatePath (fs#2): ADR-0048:178 says v5 has none, but v5 does. S. src/Schema/Support/StatePath.php:22@a8324782; v5/schemas/src/Components/Concerns/HasState.php:851
+16. `$get('../x')` and `$get('/x')` in StatePath (fs#2): ADR-0048:178 says v5 has none, but v5 does. S. src/Schema/Support/StatePath.php:22@696f1e40; v5/schemas/src/Components/Concerns/HasState.php:851
 17. `MountedItem::fromRequestOrFail()` (fs#8): item routes are only reached from an item, and repeater.mdx:316 calls a method on a nullable. XS. src/Actions/MountedItem.php:54
 18. `addBetweenAction()` refuses a closure typed `Action` with a message (fs#10): a ported v5 call dies with a container error. XS. src/Schema/Components/Fields/Builder.php:165; v5/forms/src/Components/Builder.php:330
 19. `disabledOn()` on containers (fs#11, additive half): containers have visibleOn()/hiddenOn()/disabled() only. XS. src/Schema/Concerns/CanBeDisabled.php:18; src/Schema/Components/Fields/Field.php:281
@@ -39,7 +39,7 @@ All 52 built on 2026-10-19 (ADR-0145 records the build, its deviations and the m
 27. IconColumn: static `icon()`, `boolean(Closure|bool)`, and `color()` honoured in boolean mode (tc#3): ADR-0024:51 specified the wider signatures. XS. src/Schema/Concerns/Display/HasIconDisplay.php:36, :47, :139
 28. Grouping: strings in `groups()`, a direction in `defaultGroup()`, the pair check at serialization (tc#5): v5 shape; strings hit an engine Error today. S. src/Schema/Components/Table/Concerns/CanGroupRecords.php:46, :72, :266
 29. ImageColumn `disk()`, `visibility()`, `defaultImageUrl()` (tc#7): FileUpload already speaks them. S. src/Schema/Concerns/Display/HasImageDisplay.php; v5/tables/src/Columns/ImageColumn.php:63
-30. A `VerticalAlignment` enum (tc#9): the only v5 support enum Oriel lacks. XS. src/Schema/Enums/; src/Schema/Columns/Column.php:474@a8324782
+30. A `VerticalAlignment` enum (tc#9): the only v5 support enum Oriel lacks. XS. src/Schema/Enums/; src/Schema/Columns/Column.php:474@696f1e40
 31. `completeEdit()` returns the `{cell}` body (tc#12): each controller rebuilds the wire contract. XS. src/Schema/Components/Table/Concerns/HasEditableColumns.php:142; docs/tables/columns/editable.mdx:421
 32. `searchDebounce()` accepts v5's duration string (tc#15): pollingInterval() on the same table does. XS. src/Schema/Components/Table/Concerns/CanSearchRecords.php:48; v5/tables/src/Table/Concerns/CanSearchRecords.php:70
 33. `money()` takes a per row currency Closure (tc#16): v5 does; the workaround loses money()'s null handling. S. src/Schema/Concerns/Display/FormatsNumericState.php:40; v5/tables/src/Columns/Concerns/CanFormatState.php:221
@@ -89,7 +89,7 @@ Recommend A. Amends ADR-0034:36 (false v5 claim). Evidence: src/Schema/Component
 **D3. reorderable() positions** (tc#14). v5 is `($column, $condition, $direction)`; Oriel's second argument is the direction.
 A. BREAKING: adopt v5 order with a Closure condition. Breaks positional `reorderable('x', 'desc')`; only tests/TableReorderTest.php:228, :344 do it.
 B. Additive: keep order, add `condition:` third. No break, but v5's second argument still changes meaning.
-Recommend A. Amends ADR-0055:114 (false premise). Evidence: src/Schema/Components/Table/Concerns/CanReorderRecords.php:61@a8324782; v5/tables/src/Table/Concerns/CanReorderRecords.php:37.
+Recommend A. Amends ADR-0055:114 (false premise). Evidence: src/Schema/Components/Table/Concerns/CanReorderRecords.php:61@696f1e40; v5/tables/src/Table/Concerns/CanReorderRecords.php:37.
 **Elected 2026-10-19: A. Built 2026-10-19, see ADR-0145.**
 
 **D4. Refuse inert configuration at build** (ld#11, ld#14, ld#17, an#8, ff#8, an#10, adv#11). BREAKING only for calls that already do nothing: collapsible on a headingless section; Callout status outside the four names (enum or string); image `limit()` without `stacked()`; modal chrome without a modal and `outlined()` on a link; Hidden's remaining chrome setters; a mountUsing closure with a declared non void return; `href` in `extraRecordLinkAttributes()`. Migration: delete the call.
@@ -119,14 +119,14 @@ Recommend A (v5 is the tiebreaker; the null case is an accessibility fix).
 A. All seven, each format rule tested against the value the renderer actually submits.
 B. Shape and security rules only (fs#9, ff#3, ff#5, ff#12); value formats later.
 C. None.
-Recommend A. Amends ADR-0073, ADR-0066:86, ADR-0042:62, ADR-0076:55. Evidence: src/Schema/Components/Fields/Concerns/CanBeValidated.php:294; src/Schema/Components/Builder/Block.php:55@a8324782 (docblock already claims enforcement); src/Uploads/Rules/SignedUpload.php:12.
+Recommend A. Amends ADR-0073, ADR-0066:86, ADR-0042:62, ADR-0076:55. Evidence: src/Schema/Components/Fields/Concerns/CanBeValidated.php:294; src/Schema/Components/Builder/Block.php:55@696f1e40 (docblock already claims enforcement); src/Uploads/Rules/SignedUpload.php:12.
 **Elected 2026-10-19: A. Built 2026-10-19, see ADR-0145.**
 
 **D8. Record conditions in a page header** (res#4 canonical with tfa#0). DeleteAction/RestoreAction/ForceDeleteAction throw in an Edit header because the presets use `hiddenForRecord()`.
 A. Presets switch to `hidden()/visible()` reading `$record` (asked per row since ADR-0118, lent the page record in a header); `*ForRecord` become deprecated aliases. v5 shape.
 B. Keep `*ForRecord`, ask them against the page record on record pages. Smaller, keeps two pairs.
 C. Keep the refusal.
-Recommend A. Amends ADR-0080 D1, ADR-0123 I12. Evidence: src/Schema/Components/DeleteAction.php:29@1cf91e6f; src/Resources/Pages/InteractsWithHeader.php:121@729714a8; src/Schema/Component.php:469; v5/actions/src/DeleteAction.php:43.
+Recommend A. Amends ADR-0080 D1, ADR-0123 I12. Evidence: src/Schema/Components/DeleteAction.php:29@9b74bf61; src/Resources/Pages/InteractsWithHeader.php:121@4ef965cf; src/Schema/Component.php:469; v5/actions/src/DeleteAction.php:43.
 **Elected 2026-10-19: A. Built 2026-10-19, see ADR-0145.**
 
 ### Round 2
@@ -184,7 +184,7 @@ Recommend A.
 **D20. sortable(array)** (tc#11). v5 reverses the array relative to ORDER BY (ADR-0045:122). A. Written order, recorded divergence. B. v5's reversed order. Recommend A. src/Schema/Columns/Column.php:176; v5/tables/src/Columns/Concerns/CanBeSortable.php:21.
 **Elected 2026-10-20: B (against the recommendation). Built 2026-10-20, see ADR-0146.**
 
-**D21. configureUsing() registry scoped to the container** (adv#6). A. v5's singleton plus per request scoped clone (an Octane safe copy, not a bare `scoped`). B. Keep the static and the flush. Recommend A. Amends ADR-0013. src/Schema/ComponentConfiguration.php:17@a8324782; v5/support/src/SupportServiceProvider.php:88.
+**D21. configureUsing() registry scoped to the container** (adv#6). A. v5's singleton plus per request scoped clone (an Octane safe copy, not a bare `scoped`). B. Keep the static and the flush. Recommend A. Amends ADR-0013. src/Schema/ComponentConfiguration.php:17@696f1e40; v5/support/src/SupportServiceProvider.php:88.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D22. Manager query string identifier in kebab case** (res#8). A. BREAKING: default to `getSlug()`; multi word managers' URL state key moves. B. Keep camel and the mandatory override. Recommend A. src/Resources/RelationManagers/RelationManager.php:366; src/Schema/Components/Region.php:36.
@@ -196,7 +196,7 @@ Recommend A.
 **D24. Owner bound relation manager API** (res#9). A. `static::for($parent)` instance delegating to today's statics. B. Keep `($resource, $parent)` everywhere. Recommend A. src/Resources/RelationManagers/RelationManager.php:557, :1502.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
-**D25. Relationship Repeater in Form::fillRelationships()/saveRelationships()** (fs#0, M). Today a resource page neither fills nor saves it and passes `tasks` as an attribute. A. Join both walks, save from validated rows, derive the `__key` rule. B. Refuse a relationship Repeater on resource pages. Recommend A. Amends ADR-0104. src/Schema/Components/Fields/Repeater.php:34; src/Schema/Components/Form.php:152, :264; src/Resources/Pages/EditRecord.php:87@5583d079.
+**D25. Relationship Repeater in Form::fillRelationships()/saveRelationships()** (fs#0, M). Today a resource page neither fills nor saves it and passes `tasks` as an attribute. A. Join both walks, save from validated rows, derive the `__key` rule. B. Refuse a relationship Repeater on resource pages. Recommend A. Amends ADR-0104. src/Schema/Components/Fields/Repeater.php:34; src/Schema/Components/Form.php:152, :264; src/Resources/Pages/EditRecord.php:87@85a05969.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0146.**
 
 **D26. Actions::make() button row** (an#5). A thin Flex whose children default to `grow(false)`, with `alignment()` and `fullWidth()`. A. Add. B. Keep per child grow(false). Recommend A. Amends ADR-0082:71, ADR-0083:124. v5/schemas/src/Components/Actions.php:50.
@@ -219,7 +219,7 @@ Recommend A.
 **D31. Section footerActions()/footerActionsAlignment()** (ld#1, after D26). A. Sugar over the D26 row. B. Keep composition. Recommend A. Amends ADR-0086:50.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
-**D32. Opt in header hooks for any Page** (ld#2, after D26). A. Generalise InteractsWithHeader as an opt in trait. B. Keep the recipe. Recommend A. Amends ADR-0100 D1. src/Resources/Pages/InteractsWithHeader.php:109@729714a8.
+**D32. Opt in header hooks for any Page** (ld#2, after D26). A. Generalise InteractsWithHeader as an opt in trait. B. Keep the recipe. Recommend A. Amends ADR-0100 D1. src/Resources/Pages/InteractsWithHeader.php:109@4ef965cf.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
 **D33. Action icon, iconPosition, iconButton, tooltip, size** (an#3, L). A. Build, ActionGroup trigger included; an icon button keeps its label as the name. B. Defer. Recommend A. src/Schema/Components/Action.php:312.
@@ -231,7 +231,7 @@ Recommend A.
 **D35. Repeater inside a Builder block** (fs#14, L). A. One nesting level. B. Keep refused. Recommend B until a consumer asks (cost recorded at ADR-0043:92).
 **Elected 2026-10-20: B (as recommended; stays refused, recorded in ADR-0147).**
 
-**D36. Filters as components** (tfa#1, M). `visible()/hidden()` dropping a hidden filter from the declared set, `columnSpan()`, `configureUsing()`. A. Build. B. Defer. Recommend A. src/Schema/Filters/BaseFilter.php:24@a8324782; v5/tables/src/Filters/BaseFilter.php:8.
+**D36. Filters as components** (tfa#1, M). `visible()/hidden()` dropping a hidden filter from the declared set, `columnSpan()`, `configureUsing()`. A. Build. B. Defer. Recommend A. src/Schema/Filters/BaseFilter.php:24@696f1e40; v5/tables/src/Filters/BaseFilter.php:8.
 **Elected 2026-10-20: A. Built 2026-10-20, see ADR-0147.**
 
 **D37. QueryBuilder depth** (tfa#5 canonical with tfa#6, M). A. Scalar constraints across a relationship plus a searchable RelationshipConstraint picker. B. Relationship constraints only. C. Neither. Recommend A. src/Schema/QueryBuilder/Constraint.php:80 (stale "next slice"); v5/query-builder/src/Constraints/Constraint.php:226.
