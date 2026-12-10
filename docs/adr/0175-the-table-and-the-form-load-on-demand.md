@@ -1,0 +1,65 @@
+# ADR-0175: The table and the form load on demand
+
+Date: 2026-12-10
+Status: accepted and built (2026-12-10), on the maintainer's decision of the same day: the renderer loads component families on demand, so a page downloads only what its tree carries. Not breaking: nothing on the wire or in the public exports changes.
+
+## Context
+
+An application built on the renderer was measured against the same application on another stack. Its first visit downloaded about 30 percent more JavaScript, and the renderer's own initial chunk was about 160 kB gzip, the same on every page whatever the page drew. The registry imported every adapter statically, so a page with a heading and a paragraph paid for the table, every field, the wizard and the builder.
+
+An earlier change (renderer commits 084b724 and 7828d25, no record of its own) already loaded six adapters on demand through `lazyComponent()`: the rich editor, the date, time and colour pickers and the rule builder. Their final box is predictable from their props, so each draws a placeholder of that box while its chunk is in flight. That mechanism has no hold: a page draws the placeholder and then swaps it. It was acceptable for one line controls. It is not for a table or a form, whose box is not predictable.
+
+The static import graph of the renderer's `dist` showed 625 modules from `index.js`. 126 of them (23 percent of the bytes) were reached only through the registry's table entry, and 95 (23 percent) only through the form family. No module outside `registry.ts` imported them, with one exception found while building: `OrielModal` imported `OrielForm` directly.
+
+## Decision
+
+1. **Two families, one chunk each.** The table, and the form with its fields, are loaded through `lazyFamily()` (`src/lib/lazyComponent.ts`) over `src/families/table.ts` and `src/families/form.ts`. A family module exports its members and is loaded by one dynamic import that every member shares, so a page with eight field types makes one request for the form family. When the chunk lands every member becomes drawable at once, so a field nested in a form draws with no second wait. The six adapters with chunks of their own keep them.
+2. **Which entries are on demand.** The rule is: a page with no form and no editable input does not download it.
+   - Table family: `table`.
+   - Form family: `form`, `text-input`, `textarea`, `markdown-editor`, `select`, `checkbox`, `toggle`, `currency`, `phone`, `hidden`, `radio`, `toggle-buttons`, `checkbox-list`, `file-upload`, `tags-input`, `slider`, `key-value`, `repeater`, `repeater-item`, `builder`, `builder-item`, `wizard`, `fused-group` (it joins fields and has nothing else to join).
+   - Own chunk, unchanged: `rich-editor`, `date-picker`, `date-time-picker`, `time-picker`, `color-picker`, `rule-builder`.
+   - Stays in the first chunk: `stack`, `region`, `grid`, `section`, `callout`, `sub-navigation`, `empty-state`, `icon`, `image`, `unordered-list`, `fieldset`, `tabs`, `flex`, `heading`, `stat`, `chart` (the chart library has its own chunk), `account-widget`, `text`, `badge`, `infolist` and its entries (`text-entry`, `icon-entry`, `image-entry`, `color-entry`, `code-entry`, `key-value-entry`, `repeatable-entry`), `action` and `action-group`. The modal, the shell, the node renderer and the region stay too.
+3. **A tree that carries a family holds its draw.** `preloadTree()` now returns the family chunks a tree carries, and `chunksReady()` says whether each has landed, failed or waited its bound. Each path holds on it:
+   - The node renderer (`OrielNodeRenderer.ts`): a position keeps drawing the node it drew, and draws nothing the first time, until its new node's chunks are ready. This covers the first draw of an envelope, an in app visit (the page component is mounted again, so there is nothing to keep, and the content area stays empty while the shell shows), a partial reload that changes a tree, and a modal's content.
+   - The page (`OrielPage.ts`): its first draw waits for the chunks of the envelope and of the `regions` prop together, so a table in a region does not land after the rest of the page and move it.
+   - A deferred region (`OrielRegion.ts`): content that has arrived counts as not arrived until its chunks have, so the region keeps drawing its skeleton, or the content it kept (ADR-0070 amendment, 2026-12-10), and swaps once.
+   - The modal host (`OrielModalHost.vue`): a modal is drawn once the chunks its content needs have arrived, and a modal with any content counts the form family, because `OrielModal` draws the form around the fields itself.
+4. **The bound.** A hold lasts `LAZY_HOLD_BOUND_MS` (3000 ms) from the moment the chunk is requested. Past it the tree draws with placeholders, and no other position holds for that chunk again until a new attempt, so the page does not blank twice. A failed load draws the existing unloadable notice in place of the member, keeps the rest, and the next tree that carries the type asks again.
+5. **Placeholders past the bound or after a failure.** The table draws bars in a bordered box, one bar per column and at most five rows, as the table draws its own loading rows. A field draws its own frame (label, hint, helper text) around the existing line box, taller for a textarea, a file upload and a key value field. A form and a wizard draw their children, each with its own placeholder, in the form's column, and the form adds a submit button's box. A repeater and a builder draw their field frame around their items, and each item draws its fields' placeholders, so a compound field reserves its label and a line per inner field, not its final height. A hidden field draws nothing.
+6. **Public surface.** Nothing the package exports changes. No component is exported by name (ADR-0052 D2), so there is no import by name to keep, and `scripts/check-exports.mjs` still passes. Seed resolvers (`fieldDefault`) stay in the registry, so form state seeds before a field's chunk lands as it did.
+7. **A guard.** `scripts/check-families.mjs`, chained into `npm run build` as `check:families`, fails when a member of either family is in the static import graph of `dist/index.js`. `OrielModal` imported `OrielForm` statically and was found by the first run of the measurement; it now draws the registry's lazy entry.
+
+## Measured
+
+The playground's production build, entry closure meaning the entry and everything its HTML preloads, gzip level 9 of the built files (a throwaway script over `public/build/manifest.json`).
+
+| | Before | After |
+| --- | --- | --- |
+| Entry closure (3 chunks) | 364,343 B | 237,299 B (minus 127,044 B, 34.9 percent) |
+| The renderer's initial chunk | 162,606 B | 71,090 B (minus 56 percent) |
+| The vendor chunk | 182,769 B | 147,882 B |
+| Form family chunk | in the entry | 51,577 B |
+| Table family chunk | in the entry | 43,669 B |
+| Shared by both families | in the entry | 39,097 B in three chunks |
+| A page with a table (entry, table chunk and the chunks it imports) | 364,343 B | 321,372 B |
+| A page with a form (entry, form chunk and the chunks it imports) | 364,343 B | 331,145 B |
+| All JavaScript the build emits | 810,104 B | 821,949 B |
+
+The renderer's own bytes fell by the measured shares (the table and the form were 51 percent of its modules), and the vendor chunk fell by the reka-ui and icon code only they reached. The build emits 11.8 kB more in total because the shared modules split into small chunks and each chunk compresses on its own.
+
+## Left alone
+
+- Overlays a user action opens (global search, the column manager, the notifications panel) are about 1 percent each of the entry. Moving them would cost a request on a click for nothing worth saving.
+- The display cells (`OrielTableCell` and its colour and text bodies) stay in the first chunk, because the infolist entries draw through them. They are about 3 percent of the closure.
+- A table whose filters declare fields carries those field nodes, and draws them through the node renderer, so it fetches the form family too. That is the rule working: the filter panel is a form.
+- The three shared chunks are the bundler's own split of modules both families reach (reka-ui's select, popover and checkbox, and the sortable list). They are requested in parallel with the family chunk through its preload list, and a page with a table and a form downloads them once. Grouping them is the application's choice through its chunk groups.
+- The six adapters that were already on demand are neither held nor changed. They keep their placeholder and swap.
+
+## Tests
+
+Renderer: `tests/lazy-families.test.ts` (a tree with no table and no form requests neither family; eight fields request the form family once; the first draw holds and inserts no placeholder; a new tree keeps the old one until its chunk lands; the bound draws the placeholders and the landing swaps them; a failed load recovers on the next tree; a deferred region keeps its skeleton; a page holds for its regions; a modal waits), with the families made available to every other test by the setup file's `loadLazyComponents()`. Build: `check:families`. Playground: the browser suite whole, in light and dark.
+
+## Doubts
+
+- An in app visit to a page that needs a family not yet downloaded shows the shell with an empty content area until the chunk lands, because Inertia mounts the page component again and nothing remains to keep. The first such visit per family per session pays it; the renderer cannot request the chunk earlier, since the destination's tree is not known before the response.
+- The failed chunk retry relies on the host bundler's dynamic import: some browsers cache a failed module request for the page's life, in which case only a reload recovers.
