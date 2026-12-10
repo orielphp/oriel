@@ -1,13 +1,14 @@
 ---
 title: "Navigation and breadcrumbs"
-description: "List resources and pages in the application shell's sidebar with Filament's navigation statics, order and group them, add badges, and derive a breadcrumb trail for every page."
+description: "Build the sidebar menu from your resources and pages: set labels, icons, groups and order, add count badges, hide items, and send a breadcrumb trail with every page."
+keywords: ["menu", "sidebar", "badge", "count", "navigation group", "breadcrumbs", "order items"]
 ---
 
-Oriel's [application shell](/pages/shell), `OrielShell` in `@orielphp/vue3`, draws a sidebar of your resources and pages and a breadcrumb trail above each page. The server sends both as plain data: the navigation as one shared Inertia prop, the trail as a prop of each page. Nothing is drawn by PHP, so you can replace the shell with your own layout and keep the data.
+Oriel's [application shell](/pages/shell), `OrielShell` in `@orielphp/vue3`, draws a sidebar of your resources and pages and a breadcrumb trail above each page. The server sends both as plain data: the navigation as one shared Inertia prop, and the trail as a prop of each page. PHP draws nothing, so you may replace the shell with your own layout and keep the data.
 
 ## Sharing the navigation
 
-Add the navigation to your Inertia middleware's shared props. It is a closure, so it runs once per full page visit and never on a partial reload, such as a table sort, that does not ask for it.
+You may share the navigation by adding it to your Inertia middleware's shared props. It is a closure, so it runs once per full page visit and never on a partial reload that does not ask for it, such as a table sort:
 
 ```php app/Http/Middleware/HandleInertiaRequests.php
 use Illuminate\Http\Request;
@@ -38,14 +39,14 @@ The prop is named `orielNavigation`. A host that draws its own chrome reads it w
 
 ## Listing a resource
 
-Every resource Oriel finds for global search is listed, searchable or not. That is the directory scan of `search.path` and `search.namespace` in `config/oriel.php`, or the explicit `search.resources` list when it is not empty. A resource is left out when:
+By default, every resource that [global search](/advanced/global-search) finds is listed, searchable or not. That is the directory scan of `search.path` and `search.namespace` in `config/oriel.php`, or the `search.resources` list when it is not empty. A resource is left out when:
 
-- its model's policy refuses `viewAny`, the same check its list page asks;
-- it is nested, since its list needs a parent record;
-- its routes were never registered with `routes()`, which throws instead when the explicit `search.resources` list names it;
+- Its model's policy refuses `viewAny`, the same check its list page asks.
+- It is nested, since its list needs a parent record.
+- Its routes were never registered with `routes()`. The `search.resources` list throws instead when it names such a resource.
 - `$shouldRegisterNavigation` is `false`.
 
-The item links to the resource's list page and is labelled with the plural model label in title case, so `ProjectResource` reads "Projects". Set the statics to change it:
+The item links to the resource's list page. Its label is the plural model label in title case, so `ProjectResource` reads "Projects". You may change the item by setting the navigation statics:
 
 ```php app/Resources/ProjectResource.php
 use App\Models\Project;
@@ -65,11 +66,11 @@ final class ProjectResource extends Resource
 }
 ```
 
-`$navigationIcon` names an icon in the renderer's icon registry, so register any Lucide icon you name there. An item with no icon, or an icon the registry does not know, shows the first letter of its label when the sidebar is collapsed.
+`$navigationIcon` names an icon in the renderer's icon registry, so register any Lucide icon you name there. An item with no icon, or with an icon the registry does not know, shows the first letter of its label when the sidebar is collapsed.
 
 ## Listing a page
 
-A page is listed once it declares any of `$navigationLabel`, `$navigationIcon`, `$navigationGroup` or `$navigationSort`. Oriel finds it by scanning your routes for a `GET` route with no required parameter whose controller is the page, so a page bound with `Page::route()` and one bound with `Route::get()` are both found. The item links to that route's path, without an optional parameter.
+A page is listed once it declares any of `$navigationLabel`, `$navigationIcon`, `$navigationGroup` or `$navigationSort`. Oriel finds it by scanning your routes for a `GET` route with no required parameter whose controller is the page. A page bound with `Page::route()` and one bound with `Route::get()` are both found. The item links to that route's path, without an optional parameter:
 
 ```php app/Pages/SettingsPage.php
 use Oriel\Oriel\Page;
@@ -89,7 +90,7 @@ final class SettingsPage extends Page
 
 The label falls back to `$title`, then to the class name as a headline without its `Page` suffix, so `SettingsPage` reads "Settings". A page is left out when `canAccess()` refuses or `$shouldRegisterNavigation` is `false`, and so is a page whose only route has a required parameter. A route with a domain constraint is listed by its path alone.
 
-To choose the pages yourself, list them in `config/oriel.php`. A non empty list replaces the route scan, and a listed page needs no navigation static. Each entry must be a page bound by a `GET` route with no required parameter, or building the navigation throws an exception naming it.
+You may choose the pages yourself by listing them in `config/oriel.php`. A non empty list replaces the route scan, and a listed page needs no navigation static. Each entry must be a page bound by a `GET` route with no required parameter, or building the navigation throws an exception naming it:
 
 ```php config/oriel.php
 return [
@@ -104,13 +105,13 @@ return [
 
 ## Ordering and grouping
 
-Items are ordered by `$navigationSort`, lowest first, then by label. An item with no sort counts as `-1`, so it comes before every item sorted at `0` or above and after one sorted at `-2`.
+Items are ordered by `$navigationSort`, lowest first, then by label. An item with no sort counts as `-1`. It comes before every item sorted at `0` or above, and after one sorted at `-2`.
 
 Items with no `$navigationGroup` come first, in one list with no heading. The groups follow, each ordered by its first item, then by its label. Groups cannot be collapsed.
 
 ## Adding a badge
 
-Return a string from `getNavigationBadge()` to draw a badge on the item, and a colour from `getNavigationBadgeColor()` to tint it. The colour is one of `danger`, `gray`, `info`, `primary`, `success` and `warning`; any other throws. With no colour, or `gray`, the badge is neutral. A blank string, empty or whitespace, sends no badge, as `null` does; `"0"` is sent.
+You may draw a badge on the item by returning a string from `getNavigationBadge()`. Return a color from `getNavigationBadgeColor()` to tint it. The color is one of `danger`, `gray`, `info`, `primary`, `success` and `warning`, and any other throws. With no color, or `gray`, the badge is neutral. A blank string, empty or whitespace, sends no badge, as `null` does. The string `"0"` is sent:
 
 ```php app/Resources/OrderResource.php
 use App\Models\Order;
@@ -134,13 +135,13 @@ final class OrderResource extends Resource
 }
 ```
 
-`getNavigationBadge()` runs on every full page visit, usually as one count query. Cache an expensive count yourself. The colour and the tooltip are only asked for when there is a badge. The item's accessible name includes the badge, so it reads "Orders, 4".
+`getNavigationBadge()` runs on every full page visit, usually as one count query. Cache an expensive count yourself. The color and the tooltip are asked for only when there is a badge. The item's accessible name includes the badge, so it reads "Orders, 4".
 
-Set `$navigationBadgeTooltip`, or override `getNavigationBadgeTooltip()`, to explain the number. The shell shows it when the pointer rests on the badge, and screen readers hear it as the item's description, also in the collapsed sidebar, where the badge is hidden. It is plain text: unlike Filament, it takes no HTML.
+You may explain the number by setting `$navigationBadgeTooltip`, or by overriding `getNavigationBadgeTooltip()`. The shell shows it when the pointer rests on the badge. Screen readers hear it as the item's description, also in the collapsed sidebar, where the badge is hidden. The tooltip is plain text and takes no HTML.
 
 ## Hiding an item
 
-Set `$shouldRegisterNavigation` to `false` to keep a reachable resource or page out of the navigation, or override `shouldRegisterNavigation()` to decide per request.
+You may keep a reachable resource or page out of the navigation by setting `$shouldRegisterNavigation` to `false`. Override `shouldRegisterNavigation()` to decide per request:
 
 ```php app/Pages/ProfilePage.php
 use Oriel\Oriel\Page;
@@ -156,11 +157,11 @@ final class ProfilePage extends Page
 }
 ```
 
-The navigation asks the same checks the pages ask, `viewAny` for a resource and `canAccess()` for a page. Your route middleware is not consulted, so an item can still lead to a page your middleware refuses.
+The navigation asks the same checks the pages ask: `viewAny` for a resource and `canAccess()` for a page. Your route middleware is not consulted, so an item can still lead to a page your middleware refuses.
 
 ## Showing breadcrumbs
 
-Every page sends its trail as the `orielBreadcrumbs` prop, which the shell draws in its header above the page. On a phone the header shows the page's title instead. A resource page derives it:
+Every page sends its trail as the `orielBreadcrumbs` prop, which the shell draws in its header above the page. On a phone the header shows the page's title instead. A resource page derives the trail:
 
 | Page | Trail |
 | --- | --- |
@@ -169,11 +170,11 @@ Every page sends its trail as the `orielBreadcrumbs` prop, which the shell draws
 | Edit | Projects, the record's title, Edit |
 | View | Projects, the record's title, View |
 
-The resource crumb links to the list. The record crumb appears only when the resource declares `$recordTitleAttribute`, and links to the view page when the resource has one and the policy allows `view`, else to the edit page when the policy allows `update`, else to nothing. A nested resource's trail starts with each parent's resource and record crumbs, outermost first. A parent with no record title is named by its model label.
+The resource crumb links to the list. The record crumb appears only when the resource declares `$recordTitleAttribute`. It links to the view page when the resource has one and the policy allows `view`, else to the edit page when the policy allows `update`, else to nothing. A nested resource's trail starts with each parent's resource and record crumbs, outermost first. A parent with no record title is named by its model label.
 
 The words "List", "Create", "Edit" and "View" are translated under the `oriel::resources` keys `breadcrumb_list`, `breadcrumb_create`, `breadcrumb_edit` and `breadcrumb_view`.
 
-To rename one crumb and keep the rest of the trail, set `$breadcrumb`. On a resource it renames the resource crumb, on its own pages and as a parent in a nested trail. On a page class it renames that page's own crumb.
+You may rename one crumb and keep the rest of the trail by setting `$breadcrumb`. On a resource, it renames the resource crumb, on its own pages and as a parent in a nested trail. On a page class, it renames that page's own crumb:
 
 ```php app/Resources/ProjectResource.php
 use App\Models\Project;
@@ -198,7 +199,7 @@ final class ListProjects extends ListRecords
 
 With both, the list's trail reads "Work, All projects".
 
-Any other page sends an empty trail, or its `$breadcrumb` alone when it sets one. Override `getBreadcrumbs()` to give it a longer one. Each key is a URL and each value a label, with the page itself last. An entry under a numeric key is drawn without a link.
+Any other page sends an empty trail, or its `$breadcrumb` alone when it sets one. You may give it a longer trail by overriding `getBreadcrumbs()`. Each key is a URL and each value a label, with the page itself last. An entry under a numeric key is drawn without a link:
 
 ```php app/Pages/BillingPage.php
 use Oriel\Oriel\Page;
@@ -222,7 +223,7 @@ final class BillingPage extends Page
 
 ## Reserved prop names
 
-`orielNavigation` and `orielBreadcrumbs` belong to Oriel. A page whose `extraProps()` returns either throws a `RuntimeException` naming it. A controller that renders its own Inertia response is not checked, so do not use either name there.
+`orielNavigation` and `orielBreadcrumbs` belong to Oriel. A page whose `extraProps()` returns either throws a `RuntimeException` naming it. A controller that renders its own Inertia response is not checked, so avoid both names there.
 
 ## Method reference
 

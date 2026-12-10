@@ -1,9 +1,9 @@
 ---
 title: "Database notifications"
-description: "Store a notification for a user, know what the stored payload holds, and build a reader table with mark as read actions and an unread badge."
+description: "Store a notification for a user with sendToDatabase(), read the stored payload, build a reader table with mark as read actions, and show an unread badge and the shell bell."
 ---
 
-A flashed notification lives for one response. A database notification is stored, so it is still there tomorrow, and the reader decides when to look at it. Oriel stores the notification and gives you the pieces to read it; the reader itself is an ordinary table.
+A flashed notification lives for one response. A database notification is stored, so it is still there tomorrow, and the reader decides when to look at it. Oriel stores the notification and gives you the pieces to read it. The reader itself is an ordinary table.
 
 ```php
 use App\Models\User;
@@ -20,7 +20,7 @@ Notification::make()
 
 ## Storing a notification
 
-`sendToDatabase()` takes the place of `send()` and accepts one or more recipients. A recipient is anything Laravel can notify: a model that uses the `Notifiable` trait, an array of them, or a collection.
+You may store a notification using the `sendToDatabase()` method, in place of `send()`. It accepts one or more recipients. A recipient is a model that uses the `Notifiable` trait, an array of them, or a collection:
 
 ```php
 use Illuminate\Notifications\Notifiable;
@@ -31,7 +31,7 @@ class User extends Authenticatable
 }
 ```
 
-Oriel ships no migration for the table, because it belongs to Laravel. Publish Laravel's own.
+Oriel ships no migration for the table, because it belongs to Laravel. Publish Laravel's own:
 
 ```bash
 php artisan make:notifications-table
@@ -41,7 +41,7 @@ The migration creates a `notifications` table with a `uuid` primary key, a `type
 
 ## Reading the stored payload
 
-The `data` column holds the same payload a toast carries, with three differences: the id is not stored, the duration is always `persistent`, and a `format` key is added.
+The `data` column holds the payload a toast carries, with three differences. The id is not stored, the duration is always `persistent`, and a `format` key is added.
 
 | Key | Present | Notes |
 | --- | --- | --- |
@@ -54,9 +54,15 @@ The `data` column holds the same payload a toast carries, with three differences
 | `duration` | always | The string `persistent` |
 | `format` | always | The string `oriel` |
 
-The row's own uuid is the notification's id. The `format` key lets you tell Oriel's rows from everything else in the table, which also holds mail receipts and other packages' notifications. Laravel fills the rest of the row: `type` is `Oriel\Oriel\Notifications\DatabaseNotification`, and `read_at` starts null.
+The row's own uuid is the notification's id. The `format` key tells Oriel's rows from everything else in the table, which also holds mail receipts and other packages' notifications. Laravel fills the rest of the row: `type` is `Oriel\Oriel\Notifications\DatabaseNotification`, and `read_at` starts null.
 
-A database notification can carry actions, as in Filament v5. The shell's panel draws them under the notification. A stored action navigates with `url()`, and may also close the notification (`close()`, which deletes it), mark it as read (`markAsRead()`) or mark it as unread (`markAsUnread()`); when it does both, the write runs first and the visit follows. A visit in the same tab closes the panel, as v5's page change does. The url is resolved when the notification is sent and stored with it. A stored action may also fire a browser event with v5's `dispatch('name', $data)`, which the panel raises on `window` with `$data` as the event's `detail`, as the `event` effect does, or post to its url with v5's `postToUrl()`. A post's url must be on the application's own origin and open in the same tab. The panel posts to `oriel/notifications/{notification}/actions/{index}`, which reads the url from the reader's own stored row (another reader's row answers 404, a guest 403), runs the action's close or read write, and forwards the reader's request there with a 307, so the target route sees the reader's own POST and CSRF token. The panel's share drops a stored link whose url is not http(s) or a path, and a post whose url left the origin, so a row edited in the database cannot send the reader elsewhere. An action that posts with `action()`, asks for confirmation or opens a modal is refused, because the panel draws it on whatever page the reader is on. A table reader does not draw stored actions; declare its actions on the table.
+A database notification can carry actions, which the shell's panel draws under the notification. A stored action navigates with `url()`. It may also close the notification with `close()`, which deletes it, or mark it as read or unread with `markAsRead()` or `markAsUnread()`. When an action both writes and navigates, the write runs first and the visit follows. A visit in the same tab closes the panel. The url is resolved when the notification is sent and stored with it.
+
+A stored action may also fire a browser event with `dispatch('name', $data)`. The panel raises it on `window` with `$data` as the event's `detail`, as the `event` effect does. Or the action may post to its url with `postToUrl()`. A post's url must be on the application's own origin and open in the same tab.
+
+The panel posts to `oriel/notifications/{notification}/actions/{action}`, where `{action}` is the action's position. That route reads the url from the reader's own stored row. Another reader's row answers 404, and a guest gets 403. It runs the action's close or read write, then forwards the reader's request to the url with a 307, so the target route sees the reader's own POST and CSRF token. The panel drops a stored link whose url is neither http(s) nor a path, and a post whose url left the origin, so a row edited in the database cannot send the reader elsewhere.
+
+A stored action that posts with `action()`, asks for confirmation or opens a modal throws, because the panel draws it on whatever page the reader is on. A table reader does not draw stored actions, so declare its actions on the table:
 
 ```php
 use App\Models\User;
@@ -82,9 +88,9 @@ Notification::make()
     ->sendToDatabase($recipient);
 ```
 
-`markAsRead()` and `markAsUnread()` belong to stored notifications: a toast refuses them. `dispatch()` and `postToUrl()` work on a toast too, posting the url directly with the same origin check; a page action refuses `dispatch()` (use `Effect::event()` there) and posts with `postToUrl()` as its [route form](/actions/overview#posting-to-a-url) does. v5's `dispatchSelf()` and `dispatchTo()` name a Livewire component, which Oriel does not have: listen for the window event in your own script instead.
+`markAsRead()` and `markAsUnread()` belong to stored notifications, and a toast throws on them. `dispatch()` and `postToUrl()` work on a toast too, posting the url directly with the same origin check. A page action throws on `dispatch()`, so use `Effect::event()` there. It posts with `postToUrl()` as its [route form](/actions/overview#posting-to-a-url) does. There is no `dispatchSelf()` or `dispatchTo()`, because Oriel has no Livewire components. Listen for the window event in your own script instead.
 
-`downloads()` is stored as data. It takes a list of `label` and `url` pairs. The shell's notifications panel draws each as a link that opens in a new tab, after the notification's own actions, and a reader table of your own may draw them from `data.downloads`. A download counts as an action, so the panel draws at most two links, the notification's own actions first. The row keeps every download.
+`downloads()` is stored as data. It takes a list of `label` and `url` pairs. The shell's notifications panel draws each as a link that opens in a new tab, after the notification's own actions. A reader table of your own may draw them from `data.downloads`. A download counts as an action, so the panel draws at most two links, the notification's own actions first. The row keeps every download:
 
 ```php
 use Illuminate\Notifications\DatabaseNotification;
@@ -97,7 +103,7 @@ TextColumn::make('data.downloads.0.label')
 
 ## Building a reader table
 
-Oriel ships no reader component. A reader is a table over a query, so you compose it from the table builders. Start with the query, scoped to the signed in user. `Notification::storedFor()` returns it: the recipient's own `notifications()` relation, narrowed to the rows Oriel wrote.
+Oriel ships no reader component. A reader is a table over a query, so you compose it from the table builders. Start with the query, scoped to the signed in user. `Notification::storedFor()` returns it: the recipient's own `notifications()` relation, narrowed to the rows Oriel wrote:
 
 ```php app/Tables/NotificationsTable.php
 namespace App\Tables;
@@ -166,20 +172,20 @@ final class NotificationsTable
 Never start from `DatabaseNotification::query()`. Every recipient's rows share one table, so a query on the table lets one user read another user's notifications. `storedFor()` scopes at the source, so no filter, sort or selection can widen the set later.
 </Warning>
 
-Its `data->format` constraint keeps other packages' rows out of the reader. The table replaces the relation's `latest()` ordering with its own sort, so you do not need to clear it.
+The `data->format` constraint keeps other packages' rows out of the reader. The table replaces the relation's `latest()` ordering with its own sort, so you need not clear it.
 
-`data.title` and `data.body` are dot paths that reach into the JSON payload, and `title` can be `searchable()` because `data` is a JSON cast. The [sorting page](/tables/sorting-and-pagination) covers `SortExpression::nullness()`: the default sort lists unread rows first, newest within each group. Laravel defines unread as `read_at IS NULL`, so a nullable ternary filter over `read_at` filters read state without a custom query.
+`data.title` and `data.body` are dot paths that reach into the JSON payload. The title can be `searchable()` because `data` is a JSON cast. The [sorting page](/tables/sorting-and-pagination) covers `SortExpression::nullness()`: the default sort lists unread rows first, newest within each group. Laravel defines unread as `read_at IS NULL`, so a nullable ternary filter over `read_at` filters read state without a custom query.
 
 ## Marking notifications as read
 
-Oriel registers no routes for this, so they are yours.
+Oriel registers no routes for this, so the routes are yours:
 
 ```php
 Route::post('notifications/read', [NotificationReadController::class, 'selected'])->name('notifications.read');
 Route::post('notifications/read-all', [NotificationReadController::class, 'all'])->name('notifications.read-all');
 ```
 
-The bulk action posts the [selection](/tables/actions/bulk#handling-the-request) as a `mode` and a list of keys. `selectedKeys()` resolves it through the table definition the page rendered, so the client cannot widen the set. Update through the scoped query, so a key that belongs to someone else matches nothing.
+The bulk action posts the [selection](/tables/actions/bulk#handling-the-request) as a `mode` and a list of keys. `selectedKeys()` resolves it through the table definition the page rendered, so the client cannot widen the set. Update through the scoped query, so a key that belongs to someone else matches nothing:
 
 ```php app/Http/Controllers/NotificationReadController.php
 namespace App\Http\Controllers;
@@ -231,11 +237,11 @@ class NotificationReadController extends Controller
 }
 ```
 
-"Mark all as read" ignores the table's filters on purpose: marking all as read that left some unread would be a lie. It needs no selection, because every unread notification is a set the server already knows.
+"Mark all as read" ignores the table's filters on purpose, because a mark all that left some unread would be a lie. It needs no selection, since the server already knows every unread notification.
 
 ## Opening one notification
 
-Give the table a `recordUrl()` to open a notification on its own page. Opening it does not mark it read, so reading never writes by accident.
+You may open a notification on its own page by giving the table a `recordUrl()`. Opening it does not mark it read, so reading never writes by accident:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -251,7 +257,7 @@ Table::make('notifications')
     ])
 ```
 
-The page resolves the id through the same scoped query as the table. A route model binding or `DatabaseNotification::findOrFail()` would look the id up across the whole table, so another user's id would open.
+The page resolves the id through the same scoped query as the table. A route model binding or `DatabaseNotification::findOrFail()` would look the id up across the whole table, so another user's id would open:
 
 ```php
 use App\Tables\NotificationsTable;
@@ -297,9 +303,9 @@ class NotificationPage extends Page
 
 ## Showing an unread badge
 
-Oriel ships no notification bell. The [application shell](/pages/shell#filling-the-slots) has a `bell` slot in its header for one, and in your own layout you place it where you like. Count unread rows on the same scoped query the table reads, so the badge never disagrees with the rows.
+To build your own badge, count unread rows on the same scoped query the table reads, so the badge never disagrees with the rows. The [application shell](/pages/shell#filling-the-slots) has a `bell` slot in its header for it, and in your own layout you place it where you like. The shell can also draw [a ready made bell](#the-bell-in-the-shell).
 
-To show the count on one page, return it from the page's `extraProps()`.
+To show the count on one page, return it from the page's `extraProps()`:
 
 ```php
 protected function extraProps(): array
@@ -308,7 +314,7 @@ protected function extraProps(): array
 }
 ```
 
-To show it in a layout, share it on every response from your Inertia middleware, then read it in the layout and draw a badge beside your notifications link.
+To show it in a layout, share it on every response from your Inertia middleware. Then read it in the layout and draw a badge beside your notifications link:
 
 ```php
 public function share(Request $request): array
@@ -336,11 +342,16 @@ Every Inertia visit refreshes a shared prop, so marking notifications as read up
 - `Notification::storedFor(Model|Authenticatable $notifiable)` The recipient's stored Oriel notifications, as a query.
 - `downloads(array $downloads)` Attaches `label` and `url` pairs, which are stored in the payload.
 
+### The shell bell
+
+- `DatabaseNotifications::share(?string $polling = '30s')` The shared prop that fills the bell. Pass `null` to poll never.
+- `DatabaseNotifications::routes(string $prefix = 'oriel/notifications')` Registers the panel's five writes and the action post route.
+
 Every other builder method is on [the notifications overview](/notifications/overview#method-reference).
 
 ## The bell in the shell
 
-`OrielShell` draws Filament v5's bell and slide over when you share the signed in reader's notifications and register the panel's routes, inside your authenticated web group.
+`OrielShell` draws a bell and a slide over panel when you share the signed in reader's notifications and register the panel's routes inside your authenticated web group:
 
 ```php
 use Illuminate\Support\Facades\Route;
@@ -360,4 +371,6 @@ public function share(Request $request): array
 }
 ```
 
-The bell shows the unread count. Its panel lists the newest fifty of the reader's Oriel notifications, with Mark all as read, Clear, a close button on each, which deletes it, as v5's does, and each notification's stored actions. With none it says "No notifications" and "Please check again later.". The prop is polled every 30 seconds, as v5 polls; pass another interval (`DatabaseNotifications::share('60s')`) or `null` to poll never. A guest gets no bell, and every route acts only on the signed in reader's own rows. `routes()` registers five: mark all as read, clear, close one, and mark one as read or as unread, which a stored action reaches.
+The bell shows the unread count. Its panel lists the newest fifty of the reader's Oriel notifications, with Mark all as read, Clear, a close button on each that deletes it, and each notification's stored actions. With none, it says "No notifications" and "Please check again later.".
+
+The renderer polls the prop every 30 seconds. Pass another interval, such as `DatabaseNotifications::share('60s')`, or `null` to poll never. A guest gets no bell, and every route acts only on the signed in reader's own rows. `routes()` registers five writes: mark all as read, clear, close one, and mark one as read or as unread. A stored action reaches the sixth route, which posts its url.

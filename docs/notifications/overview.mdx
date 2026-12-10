@@ -1,10 +1,10 @@
 ---
 title: "Notifications"
 sidebarTitle: "Overview"
-description: "Send toast notifications from a controller or handler: title, body, status, icon, actions, duration, replacing a toast by id, toaster placement, and what delivery needs from your session."
+description: "Send toast notifications with Notification::make(): set the title, body, status, icon, actions and duration, replace a toast by id, place the toaster and fix lost toasts."
 ---
 
-A notification is a short toast message you raise from the server to report the outcome of a request, such as "Message sent". You send it while handling the request, and it appears in the browser on the response that follows.
+A notification is a short toast message that reports the outcome of a request, such as "Message sent". You send it from the server while handling the request, and it appears in the browser on the response that follows.
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -21,11 +21,11 @@ Notification::make()
   <img className="hidden dark:block" src="/images/notifications/overview/toast-dark.png" alt="Success toast titled Test notification sent with a body line" />
 </Frame>
 
-`send()` ends the chain. It queues the notification for the next response, so call it after you have finished the work you are reporting on. A notification is not part of the component tree, so you never add it to a schema.
+`send()` ends the chain. It queues the notification for the next response, so call it after you finish the work you are reporting on. A notification is not part of the component tree, so you never add it to a schema.
 
 ## Sending a notification from a route
 
-Raise the notification in the same route that does the work, then redirect back. Forms and actions both report their result this way.
+Raise the notification in the route that does the work, then redirect back. Forms and actions report their result this way:
 
 ```php
 use Illuminate\Http\RedirectResponse;
@@ -42,11 +42,11 @@ public function notify(): RedirectResponse
 }
 ```
 
-A live validation request returns before your handler runs, so validating a field as the reader types never raises a stray notification.
+A live validation request returns before your handler runs, so validating a field as the reader types raises no stray notification.
 
 ## Setting the title and body
 
-`title()` sets the primary line of the toast, and `body()` adds a second line with more detail. Both are optional, so a toast can carry a body alone.
+You may set the primary line of the toast using the `title()` method. The `body()` method adds a second line with more detail. Both are optional, so a toast can carry a body alone:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -59,7 +59,7 @@ Notification::make()
 
 ## Choosing a status
 
-Four methods set the status, which colors the toast and picks its icon: `success()`, `warning()`, `danger()` and `info()`. A notification with no status is neutral. The negative status is `danger()`, matching the color palette, not `error()`. `status()` takes the same four names as a string, which suits a status you compute, and `status(null)` clears it. Any other name throws an `InvalidArgumentException`.
+You may set the status using the `success()`, `warning()`, `danger()` and `info()` methods. The status colors the toast and picks its icon. By default, a notification has no status and is neutral. The negative status is `danger()`, matching the color palette, and there is no `error()`. The `status()` method takes the same four names as a string, which suits a computed status, and `status(null)` clears it. Any other name throws an `InvalidArgumentException`:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -78,7 +78,7 @@ Notification::make()
 
 ## Setting the duration
 
-`duration()` sets how long the toast stays on screen, in milliseconds. When you omit it, the toaster uses its own default. `seconds()` is the same setting in seconds.
+You may set how long the toast stays on screen, in milliseconds, using the `duration()` method. By default, the toaster uses its own duration. The `seconds()` method sets the same value in seconds:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -91,7 +91,7 @@ Notification::make()
 
 ## Keeping a toast until it is dismissed
 
-`persistent()` keeps the toast on screen until the reader closes it. Use it for a notification the reader has to read carefully or act on, especially one with actions.
+You may keep the toast on screen until the reader closes it using the `persistent()` method. Use it for a notification the reader must read carefully or act on, especially one with actions:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -103,11 +103,11 @@ Notification::make()
     ->send();
 ```
 
-`persistent()` and `duration()` set the same value, so the last call wins. `persistent(false)` restores the toaster's default.
+`persistent()` and `duration()` set the same value, so the last call wins. `persistent(false)` restores the toaster's default duration.
 
 ## Adding an icon
 
-`icon()` names an icon for the toast, and `iconColor()` colors it. Both are optional, because a notification with a status already shows that status's icon. Set `icon()` for a different icon, and `iconColor()` for a color other than the status color.
+You may name an icon for the toast using the `icon()` method, and color it using `iconColor()`. A notification with a status already shows that status's icon. Set `icon()` for a different icon, and `iconColor()` for a color other than the status color:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -126,7 +126,7 @@ Notification::make()
   <img className="hidden dark:block" src="/images/notifications/overview/icon-dark.png" alt="Persistent toast with a circle-alert icon in the info color" />
 </Frame>
 
-The renderer resolves icon names from a registry, so only registered names draw. An unknown name is ignored, and a toast with a status keeps its status icon. Register an icon the renderer does not ship once, where you mount the toaster.
+The renderer resolves icon names from a registry, so only registered names draw. An unknown name draws nothing, and a toast with a status keeps its status icon. Register an icon the renderer does not ship once, where you mount the toaster:
 
 ```ts
 import { registerIcons } from '@orielphp/vue3';
@@ -135,11 +135,11 @@ import { Rocket } from '@lucide/vue';
 registerIcons({ rocket: Rocket });
 ```
 
-Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
+The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
 
 ## Adding actions
 
-`actions()` puts up to two buttons on the toast. Each is an ordinary [action](/actions/overview), so it can navigate with `url()`, post with `action()`, take a color and ask for confirmation. As in Filament v5, a toast's button may also fire a browser event with `dispatch('name', $data)`, raised on `window` with `$data` as the event's `detail`, or post to its url with `postToUrl()`, which sends the reader's CSRF token and so needs a url on the application's own origin, opened in the same tab. v5's `dispatchSelf()` and `dispatchTo()` name a Livewire component, which Oriel does not have: listen for the window event in your own script, or post to a route with `postToUrl()` and answer there. Files passed to `downloads()` draw after them as links that open in a new tab, and count toward the two.
+You may put up to two buttons on the toast using the `actions()` method. Each is an [action](/actions/overview), so it can navigate with `url()`, post with `action()`, take a color and ask for confirmation. A button may also fire a browser event with `dispatch('name', $data)`, raised on `window` with `$data` as the event's `detail`. Or it may post to its url with `postToUrl()`, which sends the reader's CSRF token and so needs a url on the application's own origin, opened in the same tab. There is no `dispatchSelf()` or `dispatchTo()`, because Oriel has no Livewire components. Listen for the window event in your own script, or post to a route with `postToUrl()` and answer there. Files passed to `downloads()` draw after the buttons as links that open in a new tab, and count toward the two:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -171,7 +171,7 @@ Notification::make()
 
 Firing an action closes its toast, so the notification your handler raises in response arrives on its own. A confirming action closes the toast only once the reader confirms.
 
-A toast action cannot open a modal form, and `actions()` throws if you pass one. Raise an [open modal effect](/actions/effects) from the handler instead. Actions draw as links by default; call `button()` on an action for the solid style.
+A toast action cannot open a modal form, and `actions()` throws if you pass one. Raise an [open modal effect](/actions/effects) from the handler instead. By default, actions draw as links. Call `button()` on an action for the solid style.
 
 <Warning>
 Toasts sit outside the tab order, so a keyboard user may never reach a toast action. Whatever a toast action does must also be reachable from a page. An "Undo" in a toast is a shortcut, never the only way to undo.
@@ -179,7 +179,7 @@ Toasts sit outside the tab order, so a keyboard user may never reach a toast act
 
 ## Replacing a toast by id
 
-`Notification::make()` takes an optional id. Without one, each notification gets its own id and its own toast. With one, a later notification under the same id replaces the toast on screen instead of stacking a second, which suits reporting progress on one thing.
+You may pass an id to `Notification::make()`. Without one, each notification gets its own id and its own toast. With one, a later notification under the same id replaces the toast on screen instead of stacking a second. Use it to report progress on one thing:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -192,11 +192,11 @@ One toast appears, showing the second message. Sending an identical notification
 
 Keep ids specific to the thing you report. Two unrelated features that both use `'saved'` overwrite each other.
 
-You can also close a toast from the server by its id. Send a persistent notification under an id you chose, then return a close notification effect from a later handler. The [effects page](/actions/effects) covers it.
+You may also close a toast from the server by its id. Send a persistent notification under an id you chose, then return a close notification effect from a later handler. The [effects page](/actions/effects) covers it.
 
 ## Mounting the toaster
 
-Toasts render in `OrielToaster`, which you mount once in a layout that persists across visits. [Getting started](/introduction/getting-started) shows the setup. The toaster reads notifications from the page props on its own, and shows each one once, even across a redirect.
+Toasts render in `OrielToaster`, which you mount once in a layout that persists across visits. [Getting started](/introduction/getting-started) shows the setup. The toaster reads notifications from the page props and shows each one once, even across a redirect:
 
 ```vue
 <script setup lang="ts">
@@ -213,21 +213,21 @@ const { resolvedAppearance } = useAppearance();
 </template>
 ```
 
-`theme` accepts `light`, `dark` or `system`. The toaster's styles come with the `@orielphp/vue3/oriel.css` import.
+The `theme` prop accepts `light`, `dark` or `system`. The toaster's styles come with the `@orielphp/vue3/oriel.css` import.
 
 ## Placing the toasts
 
-Two optional props place the toaster. `alignment` accepts `start`, `left`, `center`, `end` or `right` and defaults to `right`. `start` is the same as `left`, and `end` is the same as `right`. `verticalAlignment` accepts `start`, `center` or `end` and defaults to `start`, the top of the screen. `end` is the bottom, and `center` is the middle of the viewport.
+Two props place the toaster. The `alignment` prop accepts `start`, `left`, `center`, `end` or `right` and defaults to `right`. `start` is the same as `left`, and `end` is the same as `right`. The `verticalAlignment` prop accepts `start`, `center` or `end` and defaults to `start`, the top of the screen. `end` is the bottom, and `center` is the middle of the viewport:
 
 ```vue
 <OrielToaster :theme="resolvedAppearance" alignment="start" vertical-alignment="end" />
 ```
 
-Because placement is a prop on the component, you can set it once in the layout, or pass different values from a page that wants its toasts elsewhere.
+Set the placement once in the layout, or pass different values from a page that wants its toasts elsewhere.
 
 ## Delivering notifications
 
-`send()` appends the notification to Laravel's session flash, which Oriel shares with every Inertia response. A flash lasts for one response, so a notification arrives on exactly the response after you send it. It survives a partial reload, so a notification raised just before a table sort is shown rather than lost.
+`send()` appends the notification to Laravel's session flash, which Oriel shares with every Inertia response. A flash lasts for one response, so a notification arrives on exactly the response after you send it. It survives a partial reload, so a notification raised just before a table sort is shown.
 
 A request that does not navigate, such as an inline cell edit, has no Inertia response to carry the flash. Its notifications come back in the response body instead, and the toaster shows them the same way.
 
@@ -235,17 +235,21 @@ A request that does not navigate, such as an inline cell edit, has no Inertia re
 Notifications need a session driver that persists between requests: `file`, `cookie`, `database` or `redis`. The `array` driver appears to work in tests and silently drops every notification in production. If notifications vanish in a deployed application, check the driver first.
 </Warning>
 
-Flash lasts one response, not one `send()`. If a client makes two POST requests without following either redirect, both notifications flash into the same session, and the next response the client follows carries both. Two toasts arriving together is Laravel's flash lifecycle, not a duplicate.
+A flash lasts one response, not one `send()`. If a client makes two POST requests without following either redirect, both notifications flash into the same session. The next response the client follows carries both. Two toasts arriving together is Laravel's flash lifecycle, not a duplicate.
 
 ## Reporting failed background requests
 
-A modal's prefill fetch and a live validating field are not page visits. When one fails, the renderer raises a toast of its own for the failures the reader can act on:
+A modal's prefill fetch and a live validating field are not page visits. When one fails, the renderer raises a toast for the failures the reader can act on:
 
 - A 401 or 419 means the session expired, and the toast tells the reader to reload.
 - A 429 means the request was throttled, and the toast tells the reader to wait. Nothing retries automatically.
 - A 403 means the reader may not make the change, and the toast says so.
 
-A validation error, a server error and a dead network raise no toast there, and the surface shows its own error state. An [inline cell edit](/tables/columns/editable) toasts every rejected edit the server did not explain with a notification of its own. A write that fails with a 4xx that is no refusal and no validation error, such as a 404 or a 409, shows the generic "Could not save your changes." (`oriel::notifications.failed`). The same holds for a form that [saves without navigating](/forms/saving-without-navigating), an item action on a repeater or builder and a global search result action: when the response carries a notification of your own, that toast shows alone, a 429 included, and only an expired session speaks regardless. Rate limiting is your application's job, because the routes are yours.
+A validation error, a server error and a dead network raise no toast there, and the surface shows its own error state.
+
+An [inline cell edit](/tables/columns/editable) toasts every rejected edit that the server did not explain with a notification of its own. A write that fails with a 4xx that is no refusal and no validation error, such as a 404 or a 409, shows the generic "Could not save your changes." (`oriel::notifications.failed`).
+
+The same holds for a form that [saves without navigating](/forms/saving-without-navigating), an item action on a repeater or builder and a global search result action. When the response carries a notification of your own, that toast shows alone, a 429 included. Only an expired session speaks regardless. Rate limiting is your application's job, because the routes are yours.
 
 ## Method reference
 
@@ -270,6 +274,8 @@ A validation error, a server error and a dead network raise no toast there, and 
 ### Sending
 
 - `send()` Queues the notification for the next response and returns it.
+- `getTitle()` The title, or null.
 - `sendToDatabase(Model|Authenticatable|Collection|array $recipients)` Stores the notification for one or more recipients. See [database notifications](/notifications/database).
+- `Notification::storedFor(Model|Authenticatable $notifiable)` The recipient's stored Oriel notifications, as a query.
 - `downloads(array $downloads)` Attaches label and url pairs. A toast and the shell's notifications panel draw each as a link that opens in a new tab, and a stored notification keeps them as data. A toast refuses more than two actions and downloads together, and the panel draws the first two of a stored one.
 - `configureUsing(Closure $callback)` Registers a default applied to every new notification.

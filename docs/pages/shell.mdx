@@ -1,9 +1,9 @@
 ---
 title: "Application shell"
-description: "Mount OrielShell as your persistent layout for a collapsible sidebar of your resources and pages, breadcrumbs, global search, a theme button and slots for your user menu and bell."
+description: "Mount OrielShell as your persistent layout: a collapsible sidebar of resources and pages, breadcrumbs, global search, a theme button, a user menu, a notification bell and slots."
 ---
 
-`OrielShell` from `@orielphp/vue3` is a ready made layout for your Oriel pages: a sidebar listing your resources and pages, a header with the breadcrumb trail, global search, and the modal host and toaster mounted once. You mount it as your persistent layout and put the page in its default slot.
+`OrielShell` from `@orielphp/vue3` is a ready made layout for your Oriel pages. It draws a sidebar of your resources and pages, a header with the breadcrumb trail, global search, and the modal host and toaster mounted once. You mount it as your persistent layout and put the page in its default slot.
 
 ```vue resources/js/layouts/OrielLayout.vue
 <script setup lang="ts">
@@ -28,7 +28,9 @@ const { appearance, updateAppearance } = useAppearance();
 </template>
 ```
 
-On a wide screen the sidebar collapses to a rail of icons, and on a phone it opens as a sheet from the header, three quarters of the screen wide and at most 24rem. An item with no icon reserves the icon's space when the sidebar is expanded and in the phone sheet, so its label lines up with the other labels; in the collapsed rail it shows the first letter of its label in that space. Every visible string, colour and region can be changed (the one exception is under [translating the labels](#translating-the-labels)), and you can replace the chrome entirely while keeping the data.
+On a wide screen the sidebar collapses to a rail of icons. On a phone it opens as a sheet from the header, three quarters of the screen wide and at most 24rem. An item with no icon reserves the icon's space when the sidebar is expanded and in the phone sheet, so its label lines up with the other labels. In the collapsed rail, that space shows the first letter of the label.
+
+You may change every visible string, color and region. One exception is under [translating the labels](#translating-the-labels). You may also replace the chrome entirely and keep the data.
 
 ## Mounting the shell as your layout
 
@@ -45,7 +47,7 @@ The layout is persistent, so the sidebar keeps its state as readers move between
 
 ## Sharing the navigation
 
-The sidebar draws the `orielNavigation` prop, which you add to your Inertia middleware's shared props. The [navigation page](/pages/navigation) covers which resources and pages are listed, their order, groups and badges.
+The sidebar draws the `orielNavigation` prop, which you add to your Inertia middleware's shared props. The [navigation page](/pages/navigation) covers which resources and pages are listed, and their order, groups and badges:
 
 ```php app/Http/Middleware/HandleInertiaRequests.php
 use Illuminate\Http\Request;
@@ -63,21 +65,21 @@ public function share(Request $request): array
 
 The breadcrumb trail needs no setup: every Oriel page sends its own.
 
-The item whose path matches the current URL, or is the longest prefix of it at a `/`, is marked as the current page, so a resource's item stays current on its create, edit and view pages. The query string and hash are ignored, and an item at `/` matches only itself.
+The item whose path matches the current URL, or is the longest prefix of it at a `/`, is marked as the current page. A resource's item stays current on its create, edit and view pages. The query string and hash are ignored, and an item at `/` matches only itself.
 
 ## Keeping the sidebar's state
 
 When a reader collapses or expands the sidebar, the shell stores the choice in a cookie named `sidebar_state` for seven days, at the root path. Without `default-open`, the shell reads that cookie in the browser when your app loads, which is all a client rendered app needs.
 
-To read the choice on the server instead, as the `sidebarOpen` line above does, pass it to `default-open`. The cookie is written by the browser and is not encrypted, so exclude it from Laravel's cookie encryption in `bootstrap/app.php` with `$middleware->encryptCookies(except: ['sidebar_state'])`.
+To read the choice on the server instead, as the `sidebarOpen` line above does, pass it to `default-open`. The browser writes the cookie unencrypted, so exclude it from Laravel's cookie encryption in `bootstrap/app.php` with `$middleware->encryptCookies(except: ['sidebar_state'])`.
 
 To control the state yourself, bind `v-model:open`.
 
 ## Adding search
 
-Pass `search-url`, the endpoint you registered with [`OrielSearch::routes()`](/advanced/global-search#registering-the-endpoint), to draw the global search field at the top of the sidebar. Without it the shell draws no search. In the rail the field becomes a button, and on a phone the header has a search button; both open the sidebar and focus the field.
+You may draw the global search field at the top of the sidebar by passing `search-url`, the endpoint you registered with [`OrielSearch::routes()`](/advanced/global-search#registering-the-endpoint). Without it, the shell draws no search. In the rail the field becomes a button, and on a phone the header has a search button. Both open the sidebar and focus the field.
 
-The `search` prop passes `label`, `placeholder`, `debounceMs`, `keyBindings` and `keyBindingSuffix` to the field. Its results open at least 24rem wide, wider than the sidebar.
+The `search` prop passes `label`, `placeholder`, `debounceMs`, `keyBindings`, `keyBindingSuffix` and `instructions` to the field. Its results open at least 24rem wide, wider than the sidebar:
 
 ```vue
 <OrielShell
@@ -90,13 +92,13 @@ The `search` prop passes `label`, `placeholder`, `debounceMs`, `keyBindings` and
 
 ## Using the keyboard
 
-Cmd or Ctrl plus B collapses and expands the sidebar. While focus is in a field (an input, a textarea, a select, or anything editable such as the rich editor and the markdown editor), the chord belongs to the field, usually as bold, and the sidebar stays as it is.
+Cmd or Ctrl plus B collapses and expands the sidebar. While focus is in a field, such as an input, a textarea, a select or an editor, the chord belongs to the field, usually as bold, and the sidebar stays as it is.
 
-Cmd or Ctrl plus K focuses the search field from anywhere, including from inside a field, and opens the collapsed sidebar or the phone sheet first. A field that already uses the chord keeps it: in the markdown editor it inserts a link. Pass your own `keyBindings` in `search` to use other chords, or `[]` to claim none. The hint at the end of the field shows the first binding; set `keyBindingSuffix` to `false` in `search` to hide it.
+Cmd or Ctrl plus K focuses the search field from anywhere, including from inside a field. It opens the collapsed sidebar or the phone sheet first. A field that already uses the chord keeps it: in the markdown editor it inserts a link. Pass your own `keyBindings` in `search` to use other chords, or `[]` to claim none. The hint at the end of the field shows the first binding. Set `keyBindingSuffix` to `false` in `search` to hide it.
 
 ## Limiting the content width
 
-The shell holds the page to 80rem and centres it in the panel, as Filament does, so a table or a form does not stretch across a wide screen. The header row stays full width. Pass `max-content-width` a `Width` token to change the limit for every page, or `full` for none.
+By default, the shell holds the page to 80rem and centres it in the panel, so a table or a form does not stretch across a wide screen. The header row stays full width. You may change the limit for every page by passing `max-content-width` a `Width` token, or `full` for none:
 
 ```vue
 <OrielShell max-content-width="5xl">
@@ -106,17 +108,17 @@ The shell holds the page to 80rem and centres it in the panel, as Filament does,
 
 The tokens are `xs`, `sm`, `md`, `lg`, `xl`, `2xl`, `3xl`, `4xl`, `5xl`, `6xl`, `7xl` (the default), `screen` and `full`, the values of the PHP `Width` enum. A token outside that list is put on the wrapper as a class string, which your Tailwind build must see.
 
-A page declares its own width, which wins over the shell's. See [setting the content width](/pages/overview#setting-the-content-width).
+A page may declare its own width, which wins over the shell's. See [setting the content width](/pages/overview#setting-the-content-width).
 
 ## Adding a theme button
 
-Bind `v-model:appearance` to draw a theme button in the header, beside the bell. It takes `light`, `dark` or `system` and shows the current one as a sun, a moon or a monitor. Each press moves to the next mode, light to dark to system and back to light, and emits it. Its screen reader name says both, for example "Theme: Light, Enable dark theme", and a press is announced in a status region. Saving the choice and setting the `dark` class are your app's job, as the starter kit's `useAppearance` does. Without the binding the shell draws no theme button.
+You may draw a theme button in the header, beside the bell, by binding `v-model:appearance`. It takes `light`, `dark` or `system` and shows the current one as a sun, a moon or a monitor. Each press moves to the next mode, light to dark to system and back to light, and emits it. Its screen reader name says both, for example "Theme: Light, Enable dark theme", and a status region announces a press. Without the binding, the shell draws no theme button.
 
-`oriel.css` sets `color-scheme` to `dark` under the `dark` class and `light` otherwise, so scrollbars, native pickers and other browser drawn chrome follow the theme. A `color-scheme` rule of your own outside a cascade layer wins.
+Saving the choice and setting the `dark` class are your app's job, as the starter kit's `useAppearance` does. `oriel.css` sets `color-scheme` to `dark` under the `dark` class and `light` otherwise, so scrollbars, native pickers and other browser drawn chrome follow the theme. A `color-scheme` rule of your own outside a cascade layer wins.
 
 ## Filling the slots
 
-The shell draws no user menu and no notification bell, because both depend on your app's routes and data. Each has a slot:
+The shell draws a user menu when you pass the signed in reader as `user`, and a notification bell when the page shares [database notifications](/notifications/database#the-bell-in-the-shell). Both depend on your app's routes and data, so each also has a slot that replaces it:
 
 ```vue
 <OrielShell brand-name="Acme" search-url="/oriel/search">
@@ -132,8 +134,8 @@ The shell draws no user menu and no notification bell, because both depend on yo
 </OrielShell>
 ```
 
-- `user` sits at the bottom of the sidebar. It receives `collapsed`, true in the rail, and `isMobile`, true in the phone sheet. The sidebar draws no footer when the slot is empty.
-- `bell` sits at the end of the header, before the theme button. [Database notifications](/notifications/database#showing-an-unread-badge) shows how to share an unread count for it.
+- `user` fills a footer at the bottom of the sidebar. It receives `collapsed`, true in the rail, and `isMobile`, true in the phone sheet. The sidebar draws no footer when the slot is empty.
+- `bell` replaces the notification bell at the end of the header, before the theme button. [Database notifications](/notifications/database#showing-an-unread-badge) shows how to share an unread count for your own.
 - `brand` replaces the contents of the brand row, which links to `home-url` (`/` by default). Without `brand-name` or this slot there is no brand row.
 - `search` replaces the search field. The shell then draws no rail or phone search button and listens for no search chord.
 - `breadcrumbs` replaces the trail in the header and receives `breadcrumbs`, the page's trail. On a phone the header shows the page's title instead.
@@ -143,7 +145,7 @@ The shell draws no user menu and no notification bell, because both depend on yo
 
 The sidebar lists what the server sends. To add a page, declare a navigation static on it or name it in the `navigation.pages` config list, as the [navigation page](/pages/navigation#listing-a-page) describes.
 
-To draw a list of your own, pass `navigation`, in the shape the prop carries. The shell then marks the current item against your list.
+To draw a list of your own, pass `navigation` in the shape the prop carries. The shell then marks the current item against your list:
 
 ```vue
 <script setup lang="ts">
@@ -169,13 +171,13 @@ An icon is a name in the renderer's icon registry, so register any Lucide icon y
 
 ## Mounting the modal host and toaster
 
-The shell mounts `OrielModalHost` and `OrielToaster` once, after the page, and passes the toaster its resolved theme, or `system` without an `appearance` binding. The `toaster` prop passes `alignment` and `verticalAlignment` to it.
+The shell mounts `OrielModalHost` and `OrielToaster` once, after the page. It passes the toaster its resolved theme, or `system` without an `appearance` binding. The `toaster` prop passes `alignment` and `verticalAlignment` to it.
 
-If your layout already mounts either component, set `:mount-hosts="false"`. Otherwise both are mounted twice, and every toast and modal shows twice.
+If your layout already mounts either component, set `:mount-hosts="false"`. Otherwise both mount twice, and every toast and modal shows twice.
 
 ## Translating the labels
 
-The shell's own accessible names and chrome strings are English by default. Pass `labels` to replace any of them. One pair stays English: the phone sheet's screen reader title "Sidebar" and description "Displays the mobile sidebar." come from the vendored sidebar component, which takes no prop for them.
+The shell's own accessible names and chrome strings are English by default. You may replace any of them by passing `labels`. One pair stays English: the phone sheet's screen reader title "Sidebar" and description "Displays the mobile sidebar." come from the vendored sidebar component, which takes no prop for them:
 
 ```vue
 <OrielShell :labels="{ main: 'Principal', toggleSidebar: 'Afficher la barre latérale', search: 'Rechercher' }">
@@ -194,20 +196,27 @@ The shell's own accessible names and chrome strings are English by default. Pass
 | `closeSidebar` | Close sidebar | The close button in the phone sheet. |
 | `toggleSidebar` | Toggle Sidebar | The sidebar trigger in the header. |
 | `search` | Search | The rail and phone search buttons. |
+| `userMenu` | User menu | The user menu button's name starts with it. |
+| `signOut` | Sign out | The sign out item in the user menu. |
+| `notifications` | Notifications | The bell and its panel. |
+| `markAllAsRead` | Mark all as read | The panel's button. |
+| `clear` | Clear | The panel's button that clears every notification. |
+| `closeNotification` | Close | The close button on each notification. |
+| `empty`, `emptyDescription` | No notifications, Please check again later. | The panel when there is nothing to show. |
 
 The search field's own label and placeholder are set through `search`.
 
 ## Styling the shell
 
-The default look is inset: the window takes the sidebar colour and the page sits in a raised panel. Set `variant="sidebar"` for a bordered sidebar beside a full height page.
+By default, the look is inset: the window takes the sidebar color and the page sits in a raised panel. Set `variant="sidebar"` for a bordered sidebar beside a full height page.
 
-The shell draws with shadcn's tokens: `--sidebar`, `--sidebar-foreground`, `--sidebar-accent`, `--sidebar-accent-foreground`, `--sidebar-border` and `--sidebar-ring`, plus `--background`, `--foreground`, `--muted-foreground`, `--border`, `--primary`, `--primary-foreground` and `--radius`. A coloured badge also reads the `--primary`, `--destructive`, `--success`, `--warning` and `--info` tokens. `oriel.css` ships shadcn's default values for the sidebar tokens in light and dark, so an app with no sidebar theme still draws the shell, and an app that defines them wins.
+The shell draws with shadcn's tokens: `--sidebar`, `--sidebar-foreground`, `--sidebar-accent`, `--sidebar-accent-foreground`, `--sidebar-border` and `--sidebar-ring`, plus `--background`, `--foreground`, `--muted-foreground`, `--border`, `--primary`, `--primary-foreground` and `--radius`. A colored badge also reads the `--primary`, `--destructive`, `--success`, `--warning` and `--info` tokens. `oriel.css` ships shadcn's default values for the sidebar tokens in light and dark, so an app with no sidebar theme still draws the shell. An app that defines the tokens wins.
 
-Attributes and classes you put on `OrielShell` land on the element that wraps the sidebar and the page. The sidebar is 16rem wide, 3rem in the rail, and the phone layout applies below 768px.
+Attributes and classes you put on `OrielShell` land on the element that wraps the sidebar and the page. The sidebar is 16rem wide, or 3rem in the rail, and the phone layout applies below 768px.
 
 ## Drawing your own chrome
 
-`useOrielNavigation()` gives the shell's data without its chrome, so you can build your own layout from the same props:
+`useOrielNavigation()` gives the shell's data without its chrome, so you may build your own layout from the same props:
 
 ```vue
 <script setup lang="ts">
@@ -257,6 +266,7 @@ Props:
 | `searchUrl` | none | The global search endpoint. Without it there is no search. |
 | `search` | `{}` | Passed to the search field: `label`, `placeholder`, `debounceMs`, `keyBindings` (`['meta+k', 'ctrl+k']` by default, `[]` for none) and `keyBindingSuffix` (`true` by default). |
 | `appearance` | none | `light`, `dark` or `system`, with `v-model:appearance`. Without it there is no theme button. |
+| `user` | none | The signed in reader: `name`, and optionally `avatarUrl`, `items` (each with `label`, `url` and `icon`) and `signOutUrl`, which Sign out posts to. Without it there is no user menu. |
 | `defaultOpen` | the cookie | Whether the sidebar starts expanded. Unset, the shell reads `sidebar_state` in the browser. |
 | `open` | none | The sidebar's state, with `v-model:open`. |
 | `navigation` | the `orielNavigation` prop | The groups the sidebar draws. |
