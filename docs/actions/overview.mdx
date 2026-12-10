@@ -1,10 +1,10 @@
 ---
 title: "Actions"
 sidebarTitle: "Overview"
-description: "Add buttons that navigate to a page or post to your route: urls, request methods, colors, outlines, icons, tooltips, sizes, badges, confirmation, keyboard shortcuts, arguments, visibility and the handler that answers."
+description: "Add an action button that links to a page or posts to your route. Set its color, icon, size, badge, confirmation, keyboard shortcut, arguments and visibility."
 ---
 
-An action is a button. It either navigates to a url or posts to a route you own, and your route does the work, flashes a notification and redirects back. Reach for one to link to another page or to trigger an operation such as sending an email or resetting data, without writing a form.
+An action is a button. It navigates to a url or posts to a route you own, and your route does the work, flashes a notification and redirects back. You reach for one to link to another page or to trigger an operation, such as sending an email or resetting data, without writing a form. To run PHP code inside the action itself, see [closures](/actions/closures).
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -18,13 +18,13 @@ Action::make('Send test notification')
   <img className="hidden dark:block" src="/images/actions/overview/button-dark.png" alt="Action button labeled Send test notification" />
 </Frame>
 
-The first argument to `make()` is the button label. You can also set it with `label()`.
+The first argument to `make()` is the button label. You may also set it using the `label()` method.
 
 An action is an ordinary schema component, so you place it wherever you place a field or a section. In a table, [row actions](/tables/actions/row) and [bulk actions](/tables/actions/bulk) are actions too.
 
 ## Navigating to a url
 
-`url()` turns the action into a link. Clicking it performs an ordinary GET navigation: a url on the application's own origin is visited without a full page load, and a url on another origin, or one whose response is not an Oriel page (a file download, a plain route), is followed by the browser as Filament v5's link is. Such a same origin url is requested twice, once by the visit and once by the browser.
+You may link to another page using the `url()` method. Clicking the action performs an ordinary GET navigation. A url on this application's origin loads without a full page reload. The browser follows a url on another origin, or one whose response is not an Oriel page, such as a file download. Oriel requests such a same origin url twice, once by the visit and once by the browser:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -33,9 +33,7 @@ Action::make('View the docs')
     ->url('/docs')
 ```
 
-`openUrlInNewTab()` opens the link in a new browser tab instead of navigating the current one.
-
-A url whose scheme is `javascript:`, `data:` or `vbscript:` is never followed: the button draws as it would with no url, so a link a reader typed and your application passes to `url()` cannot run script.
+If you would like the link to open in a new browser tab, call `openUrlInNewTab()`. A url whose scheme is `javascript:`, `data:` or `vbscript:` is never followed. The button draws as it would with no url, so a link that a reader typed cannot run script:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -47,7 +45,7 @@ Action::make('View the docs')
 
 ## Running a server operation
 
-`action()` turns the button into an operation. Clicking it posts to the url, where your route does the work and redirects back. An action either navigates with `url()` or operates with `action()`, never both. Setting both on one action throws an `InvalidArgumentException` as you build it.
+You may make the button run an operation using the `action()` method. Clicking it posts to the url, where your route does the work and redirects back. An action navigates with `url()` or operates with `action()`, never both. Setting both throws an `InvalidArgumentException`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -56,13 +54,13 @@ Action::make('Send test notification')
     ->action(route('oriel-actions.notify', absolute: false))
 ```
 
-Pass a path for an endpoint in your own app, which is what `route(..., absolute: false)` returns. A path keeps the same schema working in every environment, with no host to break behind a proxy. Keep a full url for a `url()` link to another site.
+For an endpoint in your own app, pass a path, which is what `route(..., absolute: false)` returns. A path keeps the same schema working in every environment, with no host to break behind a proxy. Keep a full url for a `url()` link to another site.
 
-A closure passed to `url()` returns the url. It runs while the page is drawn, not on click, so a closure that returns anything but a string throws an `InvalidArgumentException`. A closure passed to `action()` is the action's code, which Oriel runs on click (see [Closures](/actions/closures)).
+A closure passed to `url()` returns the url. It runs while the page is drawn and not on click, so a closure that returns anything but a string throws an `InvalidArgumentException`. A closure passed to `action()` is the action's code, which Oriel runs on click. See [closures](/actions/closures).
 
 ## Posting to a url
 
-`postToUrl()` makes the click post to the `url()` instead of navigating, as in Filament v5. The post carries the reader's CSRF token, so the url must be on this application's own origin and open in the same tab; another origin, a scheme or `openUrlInNewTab()` throws. A confirmation or a modal form posts to the same url, as `action('/url')` posts. On a row, `{key}` in the url names the row, and a `url()` closure reading `$record` resolves for each row, as a navigating `url()` does.
+You may make the click post to the `url()` instead of navigating using the `postToUrl()` method. The post carries the reader's CSRF token, so the url must be on this application's origin and open in the same tab. Another origin, a scheme or `openUrlInNewTab()` throws. A confirmation or a modal form posts to the same url, as `action('/url')` does. On a row, `{key}` in the url names the row, and a `url()` closure that reads `$record` resolves for each row:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -73,11 +71,11 @@ Action::make('Archive drafts')
     ->postToUrl()
 ```
 
-The post is always a `POST`, so `postToUrl()` refuses `method()`. Use `action('/url')` with `method()` for another verb.
+The post is always a `POST`, so `postToUrl()` refuses `method()`. For another verb, use `action('/url')` with `method()`.
 
 ## Setting the request method
 
-`method()` sets the HTTP method an `action()` uses: `get`, `post`, `put`, `patch` or `delete`, in any case. An action posts when you omit it. A `url()` action navigates with `GET`, so it refuses `method()`.
+You may set the HTTP method an `action()` uses with the `method()` method. It takes `get`, `post`, `put`, `patch` or `delete`, in any case. By default, an action posts. A `url()` action navigates with `GET`, so it refuses `method()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -89,7 +87,7 @@ Action::make('Archive')
 
 ## Coloring the button
 
-`color()` sets the button color from the shared palette: `primary`, `gray`, `danger`, `success`, `warning` or `info`. An action is `primary` unless you say otherwise.
+You may set the button color using the `color()` method. It takes `primary`, `gray`, `danger`, `success`, `warning` or `info`. By default, an action is `primary`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -102,7 +100,7 @@ Action::make('Delete account')
 
 ## Drawing the button as an outline
 
-`outlined()` draws the button as an outline instead of a solid fill. The color survives it, so an outlined danger action is still red.
+You may draw the button as an outline instead of a solid fill using the `outlined()` method. The color stays, so an outlined danger action is still red:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -119,7 +117,7 @@ Action::make('Notify with actions')
 
 ## Choosing a button or a link
 
-An action draws as a solid button by default. `link()` draws it as a text link instead, and `button()` states the default explicitly. The color still applies to a link, so a danger link is red.
+By default, an action draws as a solid button. You may draw it as a text link using the `link()` method. `button()` states the default explicitly. The color still applies to a link, so a danger link is red:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -134,7 +132,7 @@ A link has no fill to take away, so `outlined()` beside `link()` throws an `Inva
 
 ## Adding an icon
 
-`icon()` draws an icon before the label, and `iconPosition()` with `after` moves it behind the label. The icon is decorative and hidden from screen readers, since the label says what the button does.
+You may draw an icon before the label using the `icon()` method. `iconPosition()` with `after` moves it behind the label. The icon is decorative and hidden from screen readers, because the label says what the button does:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -151,11 +149,11 @@ Action::make('Send invoice')
   <img className="hidden dark:block" src="/images/actions/overview/icon-dark.png" alt="Send invoice button with a mail icon after its label" />
 </Frame>
 
-Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a small set (`mail`, `check`, `circle-check`, `circle-x`, `triangle-alert`, `info` and a few more), and a name it does not know renders nothing, so register others with [`registerIcons()`](/notifications/overview#adding-an-icon). `icon(null)` clears the icon.
+Icon names are [Lucide](https://lucide.dev/icons) names. The renderer ships a small set, including `mail`, `check`, `circle-check`, `circle-x`, `triangle-alert` and `info`. A name it does not know renders nothing, so register other icons with [`registerIcons()`](/notifications/overview#adding-an-icon). `icon(null)` clears the icon.
 
 ## Drawing an icon button
 
-`iconButton()` draws the icon alone in a square button. The label stays the button's accessible name and shows as its tooltip.
+You may draw the icon alone in a square button using the `iconButton()` method. The label stays the button's accessible name and shows as its tooltip:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -171,11 +169,11 @@ Action::make('Mark as done')
   <img className="hidden dark:block" src="/images/actions/overview/icon-button-dark.png" alt="Icon button showing a check mark" />
 </Frame>
 
-An icon button without an `icon()` throws an `InvalidArgumentException` when the schema is built, and so does `outlined()` beside it, since an icon button has no fill. `hiddenLabel()` throws on an action: use `iconButton()` instead. The last of `button()`, `link()` and `iconButton()` wins.
+An icon button without an `icon()` throws an `InvalidArgumentException` when Oriel serializes the schema. So does `outlined()` beside it, because an icon button has no fill. `hiddenLabel()` throws on an action, so use `iconButton()` instead. The last of `button()`, `link()` and `iconButton()` wins.
 
 ## Adding a tooltip
 
-`tooltip()` shows a hint when the reader hovers over the button or moves focus to it.
+You may show a hint when the reader hovers over the button or moves focus to it using the `tooltip()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -191,11 +189,11 @@ Action::make('Publish')
   <img className="hidden dark:block" src="/images/actions/overview/tooltip-dark.png" alt="Disabled Publish button with a tooltip reading Add a title before publishing" />
 </Frame>
 
-A disabled action with a tooltip stays focusable, so the tooltip can say why it is disabled, and clicking it does nothing.
+A disabled action with a tooltip stays focusable, so the tooltip can say why the action is disabled. Clicking it does nothing.
 
 ## Sizing the button
 
-`size()` sets the button size: `xs`, `sm`, `md`, `lg` or `xl`, or a `Size` case. Without it, the button takes the size of its place, which is small for a [row action](/tables/actions/row) and medium elsewhere.
+You may set the button size using the `size()` method. It takes `xs`, `sm`, `md`, `lg` or `xl`, or a `Size` case. By default, the button takes the size of its place, which is small for a [row action](/tables/actions/row) and medium elsewhere:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -215,7 +213,7 @@ Inside an [action group](/actions/groups) an action is a menu item, which draws 
 
 ## Putting a count on the button
 
-`badge()` draws a count or a short word inside the button, and `badgeColor()` colors it from the same palette. Use it where the target has a size the reader wants before they click, such as a queue with items waiting.
+You may draw a count or a short word inside the button using the `badge()` method. `badgeColor()` colors it from the same palette. A badge suits a button whose target has a size the reader wants before they click, such as a queue with items waiting:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -232,11 +230,11 @@ Action::make('Send info notification')
   <img className="hidden dark:block" src="/images/actions/overview/badge-dark.png" alt="Green action button with a blue badge reading new" />
 </Frame>
 
-`badge(null)` clears the badge. Setting `badgeColor()` with no badge throws an `InvalidArgumentException` when the schema is built.
+`badge(null)` clears the badge. Setting `badgeColor()` without a badge throws an `InvalidArgumentException` when Oriel serializes the schema.
 
 ## Disabling an action
 
-`disabled()` draws the button but prevents it from being triggered. On a row action it may take a closure over the record, asked once per row, as [row actions](/tables/actions/row#changing-an-action-for-one-record) shows; `label()`, `icon()`, `tooltip()` and `color()` can too.
+You may draw the button but prevent it from being triggered using the `disabled()` method. On a row action, `disabled()` may take a closure over the record, which Oriel asks once per row. `label()`, `icon()`, `tooltip()` and `color()` may do the same. See [row actions](/tables/actions/row#changing-an-action-for-one-record).
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -248,7 +246,7 @@ Action::make('Publish')
 
 ## Hiding an action
 
-`visible()` and `hidden()` accept a bool or a closure that decides, once as the page is built, whether the action appears. A hidden action is left out of the page entirely, not merely disabled. See the closures page for what a closure can receive.
+You may decide whether the action appears using the `visible()` and `hidden()` methods. Each accepts a bool or a closure, which Oriel runs once as it builds the page. A hidden action is left out of the page entirely and is not merely disabled. [Closures](/actions/closures) lists what a closure can receive.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -259,7 +257,7 @@ Action::make('Reset demo data')
     ->visible(fn () => config('features.allow_demo_reset'))
 ```
 
-A closure naming `$record` is asked once per row on a row action, as [row actions](/tables/actions/row#hiding-an-action-for-one-record) shows, and against the page's record in a record page's header.
+On a row action, a closure that declares `$record` runs once per row, as [row actions](/tables/actions/row#hiding-an-action-for-one-record) shows. In a record page's header, it receives the page's record.
 
 <Warning>
 Hiding a button is not authorization. A hidden action's route is still reachable by anyone who sends the request, so the route must authorize it.
@@ -267,7 +265,7 @@ Hiding a button is not authorization. A hidden action's route is still reachable
 
 ## Requiring confirmation
 
-`requiresConfirmation()` opens a confirmation dialog before the action runs, which suits anything destructive. The reader must confirm to proceed, and cancelling sends nothing. Without further settings the dialog is headed by the action's label, asks "Are you sure you would like to do this?", draws a warning triangle in the action's colour and offers Confirm and Cancel buttons, as Filament's does.
+You may ask the reader to confirm before the action runs using the `requiresConfirmation()` method. The reader must confirm to proceed, and cancelling sends nothing. By default, the dialog is headed by the action's label, asks "Are you sure you would like to do this?", draws a warning triangle in the action's color and offers Confirm and Cancel buttons:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -287,11 +285,11 @@ Action::make('Reset demo data')
   <img className="hidden dark:block" src="/images/actions/overview/confirmation-dark.png" alt="Confirmation dialog titled Reset demo data with Keep data and Reset buttons" />
 </Frame>
 
-An action opens either a confirmation or a form, not both: calling `requiresConfirmation()` on an action with a `schema()` throws. The [modals page](/actions/modals) covers a form in a modal, your own content in the dialog, slide-overs and every other dialog option.
+An action opens a confirmation or a form, not both. Calling `requiresConfirmation()` on an action with a `schema()` throws. The [modals page](/actions/modals) covers a form in a modal, your own content in the dialog, slide-overs and every other dialog option.
 
 ## Giving an action a keyboard shortcut
 
-`keyBindings()` fires the action from the keyboard anywhere on the page. Write the shortcut as `mod+s`, `ctrl+k` or `shift+alt+n`. `mod` is Command on a Mac and Control everywhere else.
+You may fire the action from the keyboard anywhere on the page using the `keyBindings()` method. Write the shortcut as `mod+s`, `ctrl+k` or `shift+alt+n`. `mod` is Command on a Mac and Control everywhere else:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -301,9 +299,9 @@ Action::make('Save')
     ->keyBindings('mod+s')
 ```
 
-Pass a list to bind more than one. A shortcut is one chord, so a sequence such as `g i` throws when the schema is built. Modifiers are `mod`, `ctrl`, `alt`, `shift` and `meta`, and the key is a single character or a named key such as `enter`, `esc` or `f5`.
+You may pass a list to bind more than one shortcut. A shortcut is one chord, so a sequence such as `g i` throws. The modifiers are `mod`, `ctrl`, `alt`, `shift` and `meta`. The key is a single character or a named key such as `enter`, `esc` or `f5`.
 
-A shortcut with no modifier is ignored while the reader types in a field, so a bare `n` does not fire while someone writes a name. A shortcut with `mod`, `ctrl`, `alt` or `meta` still works there. The browser's own default for the combination is suppressed, so `mod+s` runs your action instead of the browser's save dialog.
+A shortcut without a modifier is ignored while the reader types in a field, so a bare `n` does not fire while someone writes a name. A shortcut with `mod`, `ctrl`, `alt` or `meta` still works there. Oriel suppresses the browser's own default for the combination, so `mod+s` runs your action instead of the browser's save dialog.
 
 While a modal is open, only the actions inside it answer their shortcuts, and the shortcuts on the page beneath do nothing. A modal that keeps the page live under it (`modalClickThrough()`) leaves them working. An action inside a group answers its shortcut whether the menu is open or not, and a shortcut on an action with a confirmation opens that confirmation. A disabled action answers nothing.
 
@@ -311,7 +309,7 @@ A table refuses `keyBindings()` on a row action, because every row would bind th
 
 ## Passing arguments to an action
 
-`arguments()` gives an action a map of values that its handler reads back from the request. Use it when one route serves several buttons, each built per record or per choice, and the request must say which button was pressed.
+You may give an action a map of values that its handler reads back from the request using the `arguments()` method. Use it when one route serves several buttons, each built per record or per choice, and the request must say which button was pressed:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -323,9 +321,9 @@ Action::make('Delete post')
     ->arguments(['post' => 7])
 ```
 
-`arguments()` replaces the map, `mergeArguments()` adds to it and `resetArguments()` clears it. `getArguments()` and `hasArguments()` read it back. Every closure on the action, `label()` and `visible()` among them, receives the map as `$arguments`.
+`arguments()` replaces the map, `mergeArguments()` adds to it and `resetArguments()` clears it. `getArguments()` and `hasArguments()` read it back. Every closure on the action, including `label()` and `visible()`, receives the map as `$arguments`.
 
-The handler builds the action as the page does, with the same `action()` and `method()`, and asks it for the arguments its request carries.
+The handler builds the action as the page does, with the same `action()` and `method()`, and asks it for the arguments its request carries:
 
 ```php
 use App\Models\Post;
@@ -345,7 +343,7 @@ public function destroy(Request $request): RedirectResponse
 }
 ```
 
-The arguments are readable but cannot be changed. The server seals them to the request the action makes (its method and url), and the renderer posts the seal back with every request the action makes: its click, its confirmed visit, its modal's submit and a bulk action's selection. `argumentsFromRequest()` rejects a seal the reader changed or one issued for another route.
+The reader can read the arguments but cannot change them. The server seals them to the request the action makes (its method and url), and the renderer posts the seal back with every request the action makes. These requests are its click, its confirmed visit, its modal's submit and a bulk action's selection. `argumentsFromRequest()` rejects a seal that the reader changed or that was issued for another route.
 
 - The seal is not authorization. The handler still decides whether this reader may delete this post.
 - A request with no seal reads as an empty map, and a reader can always send none, so never treat a missing argument as "all".
@@ -355,7 +353,7 @@ The arguments are readable but cannot be changed. The server seals them to the r
 
 ## Placing actions in a layout
 
-What decides how an action is drawn is the container it lands in. A `Stack`, and a page's own content, lay their children out in a column, so a bare action stretches across the full width. A [flex](/schemas/flex) row lays them out side by side. Every flex child grows to fill the free space, so give each action `grow(false)` to keep it at its own width.
+The container an action lands in decides how the action is drawn. A [stack](/schemas/stack) and a page's own content lay their children out in a column, so a bare action stretches across the full width. A [flex](/schemas/flex) row lays actions out side by side. Every flex child grows to fill the free space, so give each action `grow(false)` to keep it at its own width:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -378,7 +376,7 @@ Flex::make([
   <img className="hidden dark:block" src="/images/actions/overview/flex-row-dark.png" alt="Two gray action buttons, Notify by email and Notify by text message, side by side" />
 </Frame>
 
-`alignment('end')` pushes the row to the trailing edge, the usual place for page actions. It needs `grow(false)` on the children: a growing child leaves no free space to align in.
+You may push the row to the trailing edge, the usual place for page actions, using `alignment('end')`. It needs `grow(false)` on the children, because a growing child leaves no free space to align in:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -396,7 +394,7 @@ To collect several actions behind one menu, see [action groups](/actions/groups)
 
 ## Handling the request
 
-The action's route is an ordinary Laravel route, and your controller is the action. Whatever should happen before or after the operation is a line in that handler. Validate with a form request, authorize the reader, do the work, and return a redirect.
+The action's route is an ordinary Laravel route, and your controller is the action. Whatever should happen before or after the operation is a line in that handler. Validate with a form request, authorize the reader, do the work and return a redirect:
 
 ```php
 use App\Http\Requests\DeactivateUserRequest;
@@ -413,13 +411,13 @@ public function deactivate(DeactivateUserRequest $request, User $user): Redirect
 }
 ```
 
-Oriel adds no server side action layer, so authorization and validation are yours. Laravel's form request hooks, `prepareForValidation()` and `passedValidation()`, are where the moments before and after validation live. A form modal's validation errors reach the fields that caused them, and the modal stays open.
+Authorization and validation are yours, because Oriel adds no server side action layer. Laravel's form request hooks, `prepareForValidation()` and `passedValidation()`, cover the moments before and after validation. A form modal's validation errors reach the fields that caused them, and the modal stays open.
 
-An action opened from a table keeps its search, filters, sort and page in the query string. Redirect with `back()` rather than a route redirect, so the reader lands on the same filtered page instead of an unfiltered first one. The table sends the page it fired from as the `Referer`, which is what `back()` reads.
+An action opened from a table keeps its search, filters, sort and page in the query string. Redirect with `back()` and not a route redirect, so the reader lands on the same filtered page. The table sends the page it fired from as the `Referer`, which `back()` reads.
 
 ### Telling the reader what happened
 
-An action reports its outcome through a notification, which you send from the handler before redirecting. Nothing is sent for you, because your route holds the information a message would report.
+An action reports its outcome through a notification, which you send from the handler before redirecting. Oriel sends nothing for you, because your route holds the information a message would report:
 
 ```php
 use App\Http\Requests\DeactivateUserRequest;
@@ -441,23 +439,23 @@ public function deactivate(DeactivateUserRequest $request, User $user): Redirect
 }
 ```
 
-The [notifications page](/notifications/overview) covers the title, body, status, duration and actions of a toast. A bulk action that skips some of its selection should say how many it processed, not just that it finished.
-
-A handler can also return an effect, which closes a modal, opens another or dispatches a browser event after the request. Effects are on [the effects page](/actions/effects).
+The [notifications page](/notifications/overview) covers the title, body, status, duration and actions of a toast. A bulk action that skips some of its selection should say how many records it processed. A handler can also return an effect, which closes a modal, opens another or dispatches a browser event after the request. See [effects](/actions/effects).
 
 ## Method reference
 
 ### Behavior
 
-- `url(Closure|string $url)` Navigates to a url. Excludes `action()`.
+- `url(string|Closure $url)` Navigates to a url. Excludes `action()`.
+- `postToUrl(bool $condition = true)` Posts to the `url()` with the CSRF token instead of navigating.
 - `openUrlInNewTab(bool|Closure $condition = true)` Opens the url in a new tab.
-- `action(Closure|string $url)` Posts to a route. Excludes `url()`.
+- `action(string|Closure $url)` Posts to a route. Excludes `url()`.
 - `method(string $method)` Sets the request method: `get`, `post`, `put`, `patch` or `delete`. Refused beside `url()`.
 - `key(string $key)` Names the action, which a per record condition and a row's hidden actions need. Derived from a literal label when unset.
 
 ### Appearance
 
-- `label(Closure|string $label)` Sets the button text.
+- `label(string|Closure $label)` Sets the button text.
+- `hiddenLabel(bool|Closure $condition = true)` Always throws on an action. Use `iconButton()`.
 - `color(string|Closure $color)` Sets the color: `primary`, `gray`, `danger`, `success`, `warning` or `info`.
 - `outlined(bool|Closure $condition = true)` Draws an outline instead of a solid fill. Refused on a link.
 - `button()` Draws a solid button, the default.
@@ -469,14 +467,14 @@ A handler can also return an effect, which closes a modal, opens another or disp
 - `size(Size|string|Closure|null $size)` Sets the size: `xs`, `sm`, `md`, `lg` or `xl`.
 - `badge(string|int|float|Closure|null $badge)` Draws a count or short word in the button.
 - `badgeColor(string|Closure $color)` Colors the badge.
-- `grow(Closure|bool $condition = true)` Lets a flex child take the free width.
-- `extraAttributes(Closure|array $attributes, bool $merge = false)` Adds attributes to the button, written as given.
+- `grow(bool|Closure $condition = true)` Lets a flex child take the free width.
+- `extraAttributes(array|Closure $attributes, bool $merge = false)` Adds attributes to the button, written as given.
 
 ### State
 
 - `disabled(bool|Closure $condition = true)` Draws the button but blocks it.
-- `visible(Closure|bool $condition = true)` Shows the action when true.
-- `hidden(Closure|bool $condition = true)` Hides the action when true.
+- `visible(bool|Closure $condition = true)` Shows the action when true.
+- `hidden(bool|Closure $condition = true)` Hides the action when true.
 
 ### Confirmation
 
@@ -490,7 +488,7 @@ The remaining modal options are on [the modals page](/actions/modals#method-refe
 
 ### Keyboard shortcuts
 
-- `keyBindings(array|string $bindings)` Fires the action from the keyboard, such as `mod+s`.
+- `keyBindings(string|array $bindings)` Fires the action from the keyboard, such as `mod+s`.
 
 ### Arguments
 
@@ -503,9 +501,9 @@ The remaining modal options are on [the modals page](/actions/modals#method-refe
 
 ### Modal forms
 
-- `schema(array $components)` Collects input in a modal before the action runs.
+- `schema(array|Closure $components)` Collects input in a modal before the action runs.
 - `prefill(Closure|array|string|bool $prefill = true)` Fills the form before it opens.
-- `keepOpen(bool $condition = true)` Keeps the modal open after a successful submit.
+- `keepOpen(bool|Closure $condition = true)` Keeps the modal open after a successful submit.
 - `steps(array $steps)` Puts a wizard in the modal.
 
 Each is covered on [the modals page](/actions/modals) and [multi-step and nested actions](/actions/multi-step-and-nested).

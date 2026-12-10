@@ -1,19 +1,19 @@
 ---
 title: "Lifecycle hooks"
-description: "Run code before and after an action Oriel runs for you, check something and stop it with halt() or cancel(), as Filament v5's actions do."
+description: "Run code before or after an action with before(), after() and the form hooks, and stop the action with halt() or cancel(), for actions Oriel runs for you."
 ---
 
-An action has six lifecycle hooks under Filament v5's names: `beforeFormFilled()`, `afterFormFilled()`, `beforeFormValidated()`, `afterFormValidated()`, `before()` and `after()`. Each takes a closure, and any of them may stop the action with `$action->halt()` or `$action->cancel()`.
+An action has six lifecycle hooks: `beforeFormFilled()`, `afterFormFilled()`, `beforeFormValidated()`, `afterFormValidated()`, `before()` and `after()`. Each takes a closure. Any of them may stop the action with `$action->halt()` or `$action->cancel()`.
 
 The hooks run wherever Oriel runs the action itself:
 
-- a resource's `deleteAction()`, `restoreAction()` and `forceDeleteAction()`, in the list table's rows and in a record page's header;
-- a relation manager's `createAction()`, `editAction()`, `deleteAction()`, `restoreAction()`, `forceDeleteAction()` and its three bulk presets;
-- a relation manager's `attachAction()`, `detachAction()`, `detachBulkAction()`, `associateAction()`, `dissociateAction()` and `dissociateBulkAction()`;
-- an `action()` closure Oriel runs on the page's call route (see [Running an action's code](/actions/closures));
-- an `action()` closure that writes form state through `$set` (only `before()` and `after()`, since nothing is validated).
+- a resource's `deleteAction()`, `restoreAction()` and `forceDeleteAction()`, in the list table's rows and in a record page's header
+- a relation manager's `createAction()`, `editAction()`, `deleteAction()`, `restoreAction()`, `forceDeleteAction()` and its three bulk presets
+- a relation manager's `attachAction()`, `detachAction()`, `detachBulkAction()`, `associateAction()`, `dissociateAction()` and `dissociateBulkAction()`
+- an `action()` closure that Oriel runs on the page's call route, as [running an action's code](/actions/closures) describes
+- an `action()` closure that writes form state through `$set`, which runs only `before()` and `after()` because nothing is validated
 
-An action that posts to your own route runs none of them: the route is the action, so its first and last lines are where `before()` and `after()` would go.
+An action that posts to your own route runs none of them. The route is the action, so its first and last lines are where `before()` and `after()` would go. You may stop an action from a hook like this:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -34,17 +34,17 @@ DeleteAction::make()
 
 ## Order
 
-With a form, the order is v5's: `beforeFormValidated()`, the form request validates, `afterFormValidated()`, `before()`, the write, `after()`, then the success notification and the redirect. Without a form it is `before()`, the write and `after()`. A validation failure stops after `beforeFormValidated()`. The fill pair runs around the read that fills an edit modal.
+With a form, the order is `beforeFormValidated()`, the form request validates, `afterFormValidated()`, `before()`, the write, `after()`, then the success notification and the redirect. Without a form, the order is `before()`, the write and `after()`. A validation failure stops after `beforeFormValidated()`. The fill pair runs around the read that fills an edit modal.
 
-Authorization runs first: a policy that refuses answers 403 before any hook runs, and an action drawn hidden or disabled for the record is refused the same way.
+Authorization runs first. A policy that refuses answers 403 before any hook runs, and an action drawn hidden or disabled for the record is refused the same way.
 
-Each hook is injected with `$action`, the validated `$data` (from `afterFormValidated()` on), the `$record` of a row or record action and the `$records` of a bulk action, by name or by type.
+Oriel injects each hook, by name or by type, with `$action`, the validated `$data` (from `afterFormValidated()` on), the `$record` of a row or record action and the `$records` of a bulk action.
 
 ## Stopping an action
 
-`halt()` stops the action where it is: nothing after it runs, there is no success notification and no redirect, and a form modal stays open with what the reader typed. `cancel()` stops it the same way and closes the modal. A notification sent before either one is shown.
+`halt()` stops the action where it is. Nothing after it runs, no success notification or redirect follows, and a form modal stays open with what the reader typed. `cancel()` stops the action the same way and closes the modal. Oriel shows a notification sent before either one.
 
-The hooks, the validation and the write run in one database transaction. A halt or a cancel keeps what ran before it, as v5 does; pass `true` to roll it back.
+The hooks, the validation and the write run in one database transaction. A halt or a cancel keeps what ran before it. Pass `true` to roll the transaction back:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -58,8 +58,19 @@ Action::make('Approve')
     });
 ```
 
-## Differences from Filament
+## Limits
 
-- A confirmation modal closes when the reader confirms, before the request is sent, so `halt()` there leaves the page as it was with your notification, where v5 keeps the confirmation open.
-- A halt or a cancel in a fill hook answers the read 409, which the modal shows as its loading failure, where v5 does not open the modal.
-- v5's `ActionCalling` and `ActionCalled` events are not dispatched.
+- A confirmation modal closes when the reader confirms, before the request is sent. If a hook halts there, the page stays as it was, with your notification.
+- A halt or a cancel in a fill hook answers the read with a 409, which the modal shows as its loading failure.
+- Oriel does not dispatch `ActionCalling` or `ActionCalled` events.
+
+## Method reference
+
+- `beforeFormFilled(?Closure $callback)` Runs before an edit modal's form is filled.
+- `afterFormFilled(?Closure $callback)` Runs after the form is filled.
+- `beforeFormValidated(?Closure $callback)` Runs before the form is validated.
+- `afterFormValidated(?Closure $callback)` Runs after the form validates, with `$data`.
+- `before(?Closure $callback)` Runs before the write.
+- `after(?Closure $callback)` Runs after the write.
+- `halt(bool $shouldRollBackDatabaseTransaction = false)` Stop the action and keep the modal open.
+- `cancel(bool $shouldRollBackDatabaseTransaction = false)` Stop the action and close the modal.

@@ -1,9 +1,9 @@
 ---
 title: "Action groups"
-description: "Collect actions behind one dropdown trigger: labels, icons, tooltips, sizes, submenus, flattening a nested group, drawing the actions as a button group, and where the menu opens."
+description: "Group actions behind one dropdown menu button: label the trigger, nest submenus, flatten a group, draw a segmented button group and place the menu."
 ---
 
-An action group collects several actions behind one trigger and reveals them in a dropdown menu. Use one when a row or toolbar holds more actions than read well side by side. You decide which actions stay in the open and which move into the menu.
+An action group collects several actions behind one trigger and shows them in a dropdown menu. You reach for one when a row or toolbar holds more actions than read well side by side. You decide which actions stay visible and which move into the menu.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -28,13 +28,13 @@ ActionGroup::make([
   <img className="hidden dark:block" src="/images/actions/groups/menu-dark.png" alt="Open More actions menu listing Send test notification and a Danger zone submenu" />
 </Frame>
 
-`ActionGroup::make()` takes the actions to collect, and each entry keeps the whole [action](/actions/overview) vocabulary: `url()`, `action()`, `color()`, `disabled()`, `requiresConfirmation()` and the rest behave inside the menu as they do on a standalone button. In the menu, an item with no color draws in the menu's own text color, as Filament v5's gray item does, and an item whose `color()` is set, `primary` included, is tinted by it. A group holds only actions and other groups, and an empty group throws an `InvalidArgumentException`. A group works anywhere an action does: in a page, a layout, a table's header, or its [row actions](/tables/actions/row#grouping-row-actions) and [bulk actions](/tables/actions/bulk).
+`ActionGroup::make()` takes the actions to collect. Each entry keeps the whole [action](/actions/overview) vocabulary, so `url()`, `action()`, `color()`, `disabled()`, `requiresConfirmation()` and the rest behave inside the menu as they do on a standalone button. An item with no color draws in the menu's own text color. An item whose `color()` is set, `primary` included, takes that tint. A group holds only actions and other groups, and an empty group throws an `InvalidArgumentException`. A group works anywhere an action does: in a page, a layout, a table's header, or its [row actions](/tables/actions/row#grouping-row-actions) and [bulk actions](/tables/actions/bulk).
 
-A confirming action inside the menu opens its dialog after the menu closes, so the dialog is never trapped in a menu that has already dismissed. Cancelling sends nothing.
+A confirming action inside the menu opens its dialog after the menu closes. Cancelling sends nothing.
 
 ## Labeling the trigger
 
-By default the trigger is a quiet icon button with a vertical ellipsis. `label()` replaces it with a text trigger, whose text also names the menu for assistive technology.
+By default, the trigger is a quiet icon button with a vertical ellipsis. You may replace it with a text trigger using the `label()` method. The text also names the menu for assistive technology:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -48,7 +48,7 @@ ActionGroup::make([
 
 ## Choosing the trigger icon
 
-`icon()` replaces the ellipsis on a trigger without a label. On a labeled trigger it draws beside the text, and `iconPosition()` with `after` moves it behind the text. `iconButton()` draws a labeled trigger as its icon alone, or the ellipsis without one, and keeps the label as the menu's accessible name and the trigger's tooltip.
+You may replace the ellipsis on a trigger without a label using the `icon()` method. On a labeled trigger, the icon draws beside the text, and `iconPosition()` with `after` moves it behind the text. `iconButton()` draws a labeled trigger as its icon alone, or the ellipsis without a label. The label stays as the menu's accessible name and the trigger's tooltip:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -67,11 +67,11 @@ ActionGroup::make([
   <img className="hidden dark:block" src="/images/actions/groups/trigger-icon-dark.png" alt="Action group trigger drawn as a sliders icon" />
 </Frame>
 
-`hiddenLabel()` throws on a group: use `iconButton()` instead. Icon names follow [the actions overview](/actions/overview#adding-an-icon).
+`hiddenLabel()` throws on a group, so use `iconButton()` instead. Icon names follow [the actions overview](/actions/overview#adding-an-icon).
 
 ## Adding a tooltip
 
-`tooltip()` puts a hint on the trigger, shown on hover and on focus. It earns its place most on the unlabeled ellipsis, since it says what the menu holds without spending the width a label would.
+You may put a hint on the trigger, shown on hover and on focus, using the `tooltip()` method. It helps most on the unlabeled ellipsis, because it says what the menu holds without the width a label takes:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -90,7 +90,7 @@ ActionGroup::make([
 
 ## Sizing the trigger
 
-`size()` sets the trigger size: `xs`, `sm`, `md`, `lg` or `xl`, or a `Size` case. Without it the trigger takes the size of its place, as an [action](/actions/overview#sizing-the-button) does.
+You may set the trigger size using the `size()` method. It takes `xs`, `sm`, `md`, `lg` or `xl`, or a `Size` case. By default, the trigger takes the size of its place, as an [action](/actions/overview#sizing-the-button) does:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -109,11 +109,11 @@ ActionGroup::make([
 
 ## Drawing the actions as a button group
 
-`buttonGroup()` draws the group's actions inline as one segmented row of buttons instead of a trigger and a menu, as Filament v5 does. The row is one bordered run: the buttons share their inner edges, and only the two outer ends are rounded. Each action keeps its own color and label, and a nested group draws as its own menu button inside the row.
+You may draw the group's actions inline as one segmented row of buttons, instead of a trigger and a menu, using the `buttonGroup()` method. The buttons share their inner edges, and only the two outer ends are rounded. Each action keeps its own color and label, and a nested group draws as its own menu button inside the row.
 
-The row is a toolbar with a single tab stop. Tab moves into it and out of it, the Left and Right arrow keys move between its buttons, and Home and End jump to the first and last. The group's `label()` names the row for screen readers; without one the row has no name of its own and each button is still named by its label. Give each group a label when a page shows more than one.
+The row is a toolbar with a single tab stop. Tab moves into it and out of it. The Left and Right arrow keys move between its buttons, and Home and End jump to the first and last. The group's `label()` names the row for screen readers. Without a label, each button is still named by its own label. Give each group a label when a page shows more than one.
 
-A button group has no trigger and no menu, so `icon()`, `iconPosition()`, `iconButton()`, `size()`, `tooltip()`, `extraAttributes()` and the dropdown geometry throw on one, as they do on a flattened group. So do a `dropdown(false)` group or a bulk action inside it, and `buttonGroup()` on a nested group.
+A button group has no trigger and no menu, so `icon()`, `iconPosition()`, `iconButton()`, `size()`, `tooltip()`, `extraAttributes()` and the dropdown geometry throw on one, as they do on a flattened group. So do a `dropdown(false)` group or a bulk action inside it, and `buttonGroup()` on a nested group:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -135,9 +135,9 @@ ActionGroup::make([
 
 ## Placing and sizing the menu
 
-`dropdownPlacement()` says where the menu opens: a side (`top`, `right`, `bottom` or `left`), optionally followed by `-start` or `-end`. `top`, `bottom-end` and `left-start` are all valid, and a bare side centers the menu on it. An unknown value throws as you build it.
+You may choose where the menu opens using the `dropdownPlacement()` method. It takes a side (`top`, `right`, `bottom` or `left`), optionally followed by `-start` or `-end`. `top`, `bottom-end` and `left-start` are all valid, and a bare side centers the menu on it. An unknown value throws.
 
-`dropdownAutoPlacement()` lets the menu pick another side when the one you asked for would run off the screen. Call it after `dropdownPlacement()`, which turns it off. `dropdownOffset()` sets the gap in pixels between the trigger and the menu and rejects a negative number. `dropdownWidth()` takes a `Width` case, and `dropdownMaxHeight()` caps the height with a CSS length, past which the menu scrolls. Without a width the menu sizes itself to its longest item.
+`dropdownAutoPlacement()` lets the menu pick another side when the side you asked for would run off the screen. Call it after `dropdownPlacement()`, which turns it off. `dropdownOffset()` sets the gap in pixels between the trigger and the menu and rejects a negative number. `dropdownWidth()` takes a `Width` case. `dropdownMaxHeight()` caps the height with a CSS length, and the menu scrolls past it. By default, the menu sizes itself to its longest item:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -163,13 +163,13 @@ ActionGroup::make([
 
 ## Nesting a group as a submenu
 
-A group inside another group becomes a submenu: its `label()` names an entry in the parent menu that opens its own flyout beside it. The opening example nests a Danger zone this way, which suits a destructive action set apart from the everyday ones.
+A group inside another group becomes a submenu. Its `label()` names an entry in the parent menu that opens its own flyout beside it. The opening example nests a Danger zone this way, which sets a destructive action apart from the everyday ones.
 
-A submenu needs a `label()`, because the label is the only text its entry has to draw, and a nested group without one throws. The entry draws the group's `icon()` before the label. A grouped action's own `icon()` and `tooltip()` show on its menu item. Depth is not capped, so a submenu may hold another submenu. Open one with the mouse, or from the keyboard with Right Arrow on its entry. Left Arrow and Escape close it and return focus to the entry that opened it.
+A submenu needs a `label()`, because the label is the only text its entry has, and a nested group without one throws. The entry draws the group's `icon()` before the label. A grouped action's own `icon()` and `tooltip()` show on its menu item. Depth is not capped, so a submenu may hold another submenu. Open one with the mouse, or from the keyboard with Right Arrow on its entry. Left Arrow and Escape close it and return focus to the entry that opened it.
 
 ## Flattening a group into its parent menu
 
-`dropdown(false)` on a nested group puts its actions straight into the parent menu, as a block fenced by dividers, instead of behind a submenu entry.
+You may put a nested group's actions straight into the parent menu, as a block fenced by dividers, using `dropdown(false)`. Without it, they sit behind a submenu entry:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -186,11 +186,11 @@ ActionGroup::make([
     ->label('Actions')
 ```
 
-The flattened block has no heading, so a flattened group takes no `label()` and declaring one throws. It draws no menu either, so dropdown placement, width, height and offset on it throw too, as do `extraAttributes()` and the trigger options `icon()`, `iconPosition()`, `iconButton()`, `size()` and `tooltip()`. `dropdown(false)` works only on a nested group: a top level group has no parent menu to flatten into, so list the actions directly where the group would sit.
+The flattened block has no heading, so a flattened group takes no `label()`, and declaring one throws. It draws no menu either, so dropdown placement, width, height and offset throw on it too, as do `extraAttributes()` and the trigger options `icon()`, `iconPosition()`, `iconButton()`, `size()` and `tooltip()`. `dropdown(false)` works only on a nested group. A top level group has no parent menu to flatten into, so list the actions directly where the group would sit.
 
 ## Hiding a group
 
-When every action inside a group is hidden through `visible()` or `hidden()`, the group leaves the page instead of drawing an empty trigger. An emptied nested group drops its entry while its visible siblings stay. `visible()` and `hidden()` work on the group itself too, and a [row action](/tables/actions/row#hiding-an-action-for-one-record) group can hide for individual records.
+When every action inside a group is hidden through `visible()` or `hidden()`, the group leaves the page instead of drawing an empty trigger. An emptied nested group drops its entry, and its visible siblings stay. `visible()` and `hidden()` work on the group itself too, and a [row action](/tables/actions/row#hiding-an-action-for-one-record) group can hide for individual records:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -205,7 +205,7 @@ ActionGroup::make([
 
 ## Giving a grouped action a keyboard shortcut
 
-An action inside a group takes `keyBindings()` like any other, and answers it whether the menu is open or not. The shortcut does what selecting the item does, so an item with a confirmation or a modal opens it. A disabled item answers nothing.
+An action inside a group takes `keyBindings()` like any other, and answers the shortcut whether the menu is open or not. The shortcut does what selecting the item does, so an item with a confirmation or a modal opens it. A disabled item answers nothing:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -223,20 +223,21 @@ ActionGroup::make([
 
 ### Building
 
-- `make(array $actions = [])` Collects the actions and nested groups to show behind the trigger.
-- `actions(array $actions)` Replaces the collected actions.
+- `make(array $actions = [])` Collect the actions and nested groups to show behind the trigger.
+- `actions(array $actions)` Replace the collected actions.
 - `schema(array $components)` The same as `actions()`.
+- `hiddenLabel(bool|Closure $condition = true)` Always throws on a group. Use `iconButton()`.
 
 ### Trigger
 
-- `label(Closure|string $label)` Draws a text trigger instead of the ellipsis, or names a button group's row. Required on a nested group, refused on a flattened one.
+- `label(string|Closure $label)` Draws a text trigger instead of the ellipsis, or names a button group's row. Required on a nested group, refused on a flattened one.
 - `icon(string|Closure|null $icon)` Replaces the ellipsis, or draws beside a label.
 - `iconPosition(IconPosition|string|Closure|null $position)` Puts the icon `before` or `after` the label.
 - `iconButton()` Draws a labeled trigger as its icon alone, with the label as its accessible name and tooltip.
-- `tooltip(Closure|string|null $tooltip)` Shows a hint on the trigger, on hover and focus.
+- `tooltip(string|Closure|null $tooltip)` Shows a hint on the trigger, on hover and focus.
 - `size(Size|string|Closure|null $size)` Sets the trigger size: `xs`, `sm`, `md`, `lg` or `xl`.
 - `buttonGroup(bool|Closure $condition = true)` Draws the actions inline as one segmented row of buttons, with no trigger or menu.
-- `extraAttributes(Closure|array $attributes, bool $merge = false)` Adds attributes to the trigger, written as given.
+- `extraAttributes(array|Closure $attributes, bool $merge = false)` Adds attributes to the trigger, written as given.
 
 ### Menu
 
@@ -249,8 +250,8 @@ ActionGroup::make([
 
 ### Visibility
 
-- `visible(Closure|bool $condition = true)` Shows the group when true.
-- `hidden(Closure|bool $condition = true)` Hides the group when true.
+- `visible(bool|Closure $condition = true)` Shows the group when true.
+- `hidden(bool|Closure $condition = true)` Hides the group when true.
 - `key(string $key)` Names the group, which a per record condition needs. Derived from a literal label when unset.
 
 The actions inside are documented in [the actions overview](/actions/overview#method-reference).

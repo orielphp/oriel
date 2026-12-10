@@ -1,9 +1,9 @@
 ---
 title: "Effects"
-description: "Instructions your route sends back for the renderer to carry out: open or close a modal, refresh a region, dispatch a browser event and close a notification."
+description: "Send effects from a route handler: open or close a modal, refresh one page region, dispatch a browser event or close a notification after a request."
 ---
 
-An effect is an instruction the server sends back with a response, and the renderer carries it out once the page arrives. You reach for one when a handler needs to change something on the page that a redirect alone does not: open the next modal, reload one region or tell your own JavaScript that something happened.
+An effect is an instruction the server sends back with a response. The renderer carries it out when the page arrives. You reach for one when a handler needs to change something on the page that a redirect alone does not, such as opening the next modal, reloading one region or telling your own JavaScript that something happened.
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -33,9 +33,9 @@ Effect::openModal($step)->send();
 
 ## Sending effects
 
-Every effect ends in `send()`, which queues it on the session. You can send several in one request, and they run in the order you sent them. The effects ride the next response once, so a redirect delivers them and a later page load never replays them.
+Every effect ends in `send()`, which queues it on the session. You may send several in one request, and they run in the order you sent them. Effects ride the next response once, so a redirect delivers them and a later page load never replays them.
 
-Effects travel the same way [notifications](/notifications/overview) do. Both are flashed to the session and shared with the page in one `oriel` prop, so a handler can flash a notification, send an effect and redirect, and the reader sees both on the page they land on.
+Effects travel the way [notifications](/notifications/overview) do. Oriel flashes both to the session and shares them with the page in one `oriel` prop. A handler can flash a notification, send an effect and redirect, and the reader sees both on the page they land on:
 
 ```php app/Http/Controllers/SetupController.php
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +61,7 @@ The renderer carries effects out through `OrielModalHost`, which you mount once 
 
 ## Closing modals
 
-The renderer closes the modal that submitted a form once its route answers successfully, so most handlers send no close effect. `Effect::closeModal()` is for the cases that default cannot express: a handler that did not come from a modal, or one that closes a different modal.
+The renderer closes the modal that submitted a form once its route answers successfully, so most handlers send no close effect. You may close a modal yourself using the `Effect::closeModal()` method, for a handler that did not come from a modal or one that closes a different modal:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -69,7 +69,7 @@ use Oriel\Oriel\Effects\Effect;
 Effect::closeModal()->send();
 ```
 
-`closeModal()` closes the top modal. An optional id targets one modal by the id the renderer gave it, which a handler rarely knows, so reach for `closeAllModals()` to clear the whole stack instead.
+`closeModal()` closes the top modal. An optional id targets one modal by the id the renderer gave it, which a handler rarely knows. To clear the whole stack, use `closeAllModals()` instead:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -77,13 +77,13 @@ use Oriel\Oriel\Effects\Effect;
 Effect::closeAllModals()->send();
 ```
 
-To close everything a chain of modals opened when its last step succeeds, use `cancelParentActions()` on that step instead. It is covered with [modals](/actions/modals).
+To close everything a chain of modals opened when its last step succeeds, use `cancelParentActions()` on that step instead, as [multi-step and nested actions](/actions/multi-step-and-nested#closing-the-whole-chain) describes.
 
 ## Opening a modal
 
-`Effect::openModal()` takes an action and opens its modal on arrival. The action is built like any other, so the next modal has the same form, heading and footer options as one a reader clicked, and it carries its data inline as field defaults because the handler already has the record.
+You may open an action's modal when the response arrives using the `Effect::openModal()` method. You build the action like any other, so the next modal has the same form, heading and footer options as one a reader clicked. It carries its data as field defaults, because the handler already has the record.
 
-Use it to chain steps when the next step depends on what the last one submitted. The renderer closes the step that submitted, so the handler only opens the next one. A validation failure keeps the current step open with its errors, since the response never reaches the effect.
+Use it to chain steps when the next step depends on what the last one submitted. The renderer closes the step that submitted, so the handler only opens the next one. A validation failure keeps the current step open with its errors, because the response never reaches the effect:
 
 ```php app/Http/Controllers/UserNoteController.php
 use App\Models\User;
@@ -108,11 +108,11 @@ public function update(Request $request, User $user): RedirectResponse
 }
 ```
 
-When a step's modal is fixed in advance, give the action `steps()` instead. A multi-step modal runs on one route, as [multi-step and nested actions](/actions/multi-step-and-nested) shows. A chain suits the case where the second step is computed from the first.
+If the steps are fixed in advance, give the action `steps()` instead. A multi-step modal runs on one route, as [multi-step and nested actions](/actions/multi-step-and-nested) shows. A chain suits the case where the second step is computed from the first.
 
 ## Refreshing a region
 
-`Effect::refresh()` reloads one region of the page and nothing else. It never navigates, so the URL, the history entry and the scroll position stay put, and a form with unsaved edits elsewhere on the page is not disturbed.
+You may reload one region of the page using the `Effect::refresh()` method. It never navigates, so the URL, the history entry and the scroll position stay put, and a form with unsaved edits elsewhere on the page is not disturbed:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -120,13 +120,13 @@ use Oriel\Oriel\Effects\Effect;
 Effect::refresh('tasks')->send();
 ```
 
-Reach for it when something changed and no visit is going to deliver the new state. The usual case is an [editable column](/tables/columns/editable), which posts on its own without navigating: the edited cell comes back fresh, but a summary row built from the whole filtered query does not. You do not need it after an ordinary action, because the redirect after a write already carries fresh props.
+Use it when something changed and no visit is going to deliver the new state. The usual case is an [editable column](/tables/columns/editable), which posts on its own without navigating. The edited cell comes back fresh, but a summary row built from the whole filtered query does not. You do not need it after an ordinary action, because the redirect after a write already carries fresh props.
 
-The name must match a region the page declares. Pass an identity wherever one exists, such as a relation manager's `getQueryStringIdentifier()`, so a typo cannot happen. A malformed name throws an `InvalidArgumentException` when you build the effect. A name the current page does not declare is ignored, with a warning in development, because an effect can outlive the page that raised it.
+The name must match a region the page declares. Pass an identity wherever one exists, such as a relation manager's `getQueryStringIdentifier()`. A malformed name throws an `InvalidArgumentException`. The renderer ignores a name that the current page does not declare, with a warning in development, because an effect can outlive the page that raised it.
 
 ## Dispatching a browser event
 
-`Effect::event()` dispatches a `CustomEvent` on `window`. Oriel renders nothing from it. It hands a fact to JavaScript Oriel knows nothing about: a chart you mounted yourself, an analytics call, a third party widget.
+You may dispatch a `CustomEvent` on `window` using the `Effect::event()` method. Oriel renders nothing from it. The event hands a fact to JavaScript that Oriel knows nothing about, such as a chart you mounted yourself, an analytics call or a third party widget:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -134,7 +134,7 @@ use Oriel\Oriel\Effects\Effect;
 Effect::event('shop:cart-updated', ['count' => 3])->send();
 ```
 
-Your own listener receives it the ordinary way, with the payload on `detail`.
+Your own listener receives the event the ordinary way, with the payload on `detail`:
 
 ```js
 window.addEventListener('shop:cart-updated', (event) => {
@@ -142,9 +142,9 @@ window.addEventListener('shop:cart-updated', (event) => {
 });
 ```
 
-The payload is arbitrary JSON and arrives exactly as you built it. Nothing in it executes, so what it can reach is whatever your listener does with it. If a listener writes `event.detail.label` into `innerHTML` or assigns `event.detail.url` to `location`, sanitise it first.
+The payload is arbitrary JSON and arrives exactly as you built it. Nothing in it executes, so what it can reach is whatever your listener does with it. If a listener writes `event.detail.label` into `innerHTML` or assigns `event.detail.url` to `location`, sanitize the value first.
 
-The name must start with a letter and use only letters, digits, `-`, `_` or `:`. Anything else throws an `InvalidArgumentException` as you build the effect, which keeps a name from shadowing a native event such as `click`. Namespace your names, as the example does. The payload is optional, and an event sent without one carries an empty `detail`.
+The name must start with a letter and use only letters, digits, `-`, `_` or `:`. Anything else throws an `InvalidArgumentException`, which keeps a name from shadowing a native event such as `click`. Namespace your names, as the example does. The payload is optional, and an event sent without one carries an empty `detail`:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -154,7 +154,7 @@ Effect::event('report:printed')->send();
 
 ## Closing a notification
 
-`Effect::closeNotification()` dismisses a toast that is already on screen, by the id it was sent under. The id must be one you chose, because an id you did not choose is random and nothing can name it afterwards. Pair it with `persistent()`, since a toast that dismisses itself leaves the server nothing to close.
+You may dismiss a toast that is already on screen using the `Effect::closeNotification()` method. It takes the id the toast was sent under. The id must be one you chose, because an id you did not choose is random and nothing can name it afterwards. Pair the effect with `persistent()`, because a toast that dismisses itself leaves the server nothing to close:
 
 ```php
 use Oriel\Oriel\Notifications\Notification;
@@ -173,7 +173,7 @@ Notification::make('sticky-notice')
   <img className="hidden dark:block" src="/images/actions/effects/persistent-notification-dark.png" alt="Persistent toast titled Export in progress with a circle alert icon" />
 </Frame>
 
-In the request that finishes the work, close it by id.
+In the request that finishes the work, close the toast by id:
 
 ```php
 use Oriel\Oriel\Effects\Effect;
@@ -181,7 +181,7 @@ use Oriel\Oriel\Effects\Effect;
 Effect::closeNotification('sticky-notice')->send();
 ```
 
-Closing an id that is not on screen does nothing and reports nothing, since the reader may have dismissed it by hand a moment earlier. Sending the same notification again after closing it works normally.
+Closing an id that is not on screen does nothing and reports nothing, because the reader may have dismissed the toast by hand a moment earlier. Sending the same notification again after closing it works normally.
 
 ## Method reference
 

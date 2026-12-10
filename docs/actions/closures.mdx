@@ -1,10 +1,11 @@
 ---
 title: "Running an action's code"
 sidebarTitle: "Action code"
-description: "Write an action's code as a closure, as in Filament v5, and Oriel runs it on the page's own route: authorization, the record, the form's validation, the lifecycle hooks, notifications and the redirect."
+description: "Run PHP inside an action with a closure passed to action(): the record, form data, authorization, rate limit, notifications and redirect, with no route of your own."
+keywords: ["action closure", "action callback", "handler", "authorize action", "rate limit", "$record", "$records", "$data"]
 ---
 
-An action's code can be a closure passed to `action()`, as in Filament v5. Oriel runs it on a route it registers for the page, so you write no route of your own.
+An action's code can be a closure passed to `action()`. Oriel runs it on a route it registers for the page, so you write no route of your own. To post to a route you own instead, see [actions](/actions/overview#running-a-server-operation).
 
 ```php
 use Illuminate\Database\Eloquent\Model;
@@ -18,22 +19,29 @@ Action::make('Archive')
     ->successNotificationTitle('Archived')
 ```
 
-The closure runs on a page registered with `Page::route()` or on a resource's pages (`Resource::routes()` registers the route for each page). The action sits in the page's content or in a declared region: a page header, a record page's header, a table's row, bulk, header, toolbar and empty state actions, a column's cell action, an entry's or a stat's own action, an action group, a modal's footer, an infolist. An action posting to a route you own (`action('/url')`) keeps working as before.
+The closure runs on a page registered with `Page::route()` or on a resource's pages. `Resource::routes()` registers the route for each page. The action may sit in the page's content or in a declared region, such as:
+
+- a page header or a record page's header
+- a table's row, bulk, header, toolbar or empty state actions
+- a column's cell action, or an entry's or a stat's own action
+- an action group, a modal's footer or an infolist
+
+An action that posts to a route you own, `action('/url')`, keeps working as before.
 
 ## What the closure receives
 
-Parameters are resolved by name and by type, as Filament v5 resolves them:
+Oriel resolves each parameter by name and by type:
 
-- `$record` (or any parameter typed as your model or `Model`): the row of a row action, or the page's record on a record page;
-- `$records` (or a parameter typed `Collection`): a bulk action's selection, as the table resolves it, explicit or all matching;
-- `$data`: the modal form's data, validated by the form's own rules and cut to its fields;
-- `$arguments`: the action's arguments;
-- `$action`: the action itself, for `halt()`, `cancel()`, `success()` and `failure()`;
-- `$page`: the page the action is drawn on. Oriel has no Livewire component, so `$livewire` is not offered.
+- `$record`, or any parameter typed as your model or `Model`, is the row of a row action, or the page's record on a record page.
+- `$records`, or a parameter typed `Collection`, is a bulk action's selection, explicit or all matching.
+- `$data` is the modal form's data, validated by the form's own rules and cut to its fields.
+- `$arguments` is the action's arguments.
+- `$action` is the action itself, for `halt()`, `cancel()`, `success()` and `failure()`.
+- `$page` is the page the action is drawn on. Oriel has no Livewire component, so `$livewire` is not offered.
 
 ## The form's state
 
-An action drawn in a page form posts the form's state with its click, as the form's live round trip posts it, so its closure can ask for `$get`, and its `visible()`, `hidden()` and `disabled()` closures reading `$get` are asked with that state, as in Filament v5. A field's own action (an affix or a hint) also receives `$component`, the field, and `$state`, its value.
+Sometimes you may need an action to read the form around it. An action drawn in a page form posts the form's state with its click, as the form's live round trip does. Its closure may declare `$get`, and its `visible()`, `hidden()` and `disabled()` closures that read `$get` receive that state. A field's own action, such as an affix or a hint, also receives `$component`, the field, and `$state`, its value:
 
 ```php
 use Illuminate\Database\Eloquent\Model;
@@ -47,22 +55,22 @@ Action::make('Notify owner')
     })
 ```
 
-The state is the reader's own unsaved input, as Livewire's is in Filament: treat it as input, and authorize what the closure does with the page's record. A field the reader may not write (hidden, under a hidden container, disabled, or `dehydrated(false)`) never reaches the closure from the request: `$get` reads the record's value for it, else its default. A condition reading `$get` is answered from the reader's input in both frameworks, so it is no authorization. A call that posts no state is asked as before, without it.
+The state is the reader's own unsaved input. Treat it as input, and authorize what the closure does with the page's record. A field the reader may not write never reaches the closure from the request. That covers a hidden field, a field under a hidden container, a disabled field and a `dehydrated(false)` field. For such a field, `$get` reads the record's value, or else the field's default. A condition that reads `$get` is answered from the reader's input, so it is not authorization. A call that posts no state runs without it.
 
 ## What runs first
 
-Before the closure, in Filament v5's order:
+Oriel runs these steps in order before the closure:
 
-1. the page's own authorization (`canAccess()`, and on a resource page its ability, such as `update` on the edit page);
-2. the action, found again from the page's own definition by its key: the request names only the action, the row and the region;
-3. the row, through the table's own query with the filters and search the reader sees (the drawn call url carries the page's query string), so its scopes, a relation manager's owner and soft deletes apply;
-4. every component around the action visible, the action that opened its modal enabled, and the action visible and enabled for that row. A hidden or disabled action answers as a missing one (404);
-5. the action's authorization (see below): a refusal answers 403, whether the action sits in a page's header, a row or the toolbar, or with `authorizationNotification()` a danger toast; then `rateLimit()`, whose next call past the limit answers with a "Too many attempts" toast;
-6. the lifecycle hooks and the form's validation in one transaction: `beforeFormValidated()`, the validation, `afterFormValidated()`, `before()`, the closure, `after()`. See [Lifecycle hooks](/actions/lifecycle-hooks).
+1. The page's own authorization: `canAccess()`, and on a resource page its ability, such as `update` on the edit page.
+2. Finding the action again from the page's own definition by its key. The request names only the action, the row and the region.
+3. Finding the row through the table's own query, with the filters and search the reader sees. The call url carries the page's query string, so scopes, a relation manager's owner and soft deletes apply.
+4. Checking that every component around the action is visible, that the action that opened its modal is enabled, and that the action is visible and enabled for that row. A hidden or disabled action answers as a missing one (404).
+5. The action's authorization, described below. A refusal answers 403, or with `authorizationNotification()` a danger toast. Then `rateLimit()` runs, and the next call past the limit answers with a "Too many attempts" toast.
+6. The lifecycle hooks and the form's validation, in one transaction: `beforeFormValidated()`, the validation, `afterFormValidated()`, `before()`, the closure and `after()`. See [lifecycle hooks](/actions/lifecycle-hooks).
 
 ## Authorization
 
-As in Filament v5, `authorize()` takes a Gate ability (the action's record is passed first, else its model class: `model()`, else the class of the table that draws it), a list of them, or a closure answering a bool or an authorization `Response`; `authorizeAny()` passes when one ability does. A refused action is hidden, on a table row by row, and its call answers 403.
+You may restrict who can run an action using the `authorize()` method. It takes a Gate ability, a list of abilities, or a closure that answers a bool or an authorization `Response`. Oriel passes the action's record to the ability first, or else the action's model class, which is `model()` or the class of the table that draws it. `authorizeAny()` passes when one ability does. A refused action is hidden, on a table row by row, and its call answers 403:
 
 ```php
 use Illuminate\Auth\Access\Response;
@@ -77,15 +85,17 @@ Action::make('Close books')
     })
 ```
 
-`authorizationTooltip()` draws a refused action disabled, with the refusal's message (or `authorizationMessage()`) as its tooltip. `authorizationNotification()` draws it enabled and answers its call with the message as a danger toast, running nothing. An action with a modal is drawn with none of it for that reader, its fields and `fillForm()` values included: the click asks the page, which answers the toast and opens nothing. Such an action is wired for that request on every page, so it needs a `key()` or a literal label.
+`authorizationTooltip()` draws a refused action disabled, with the refusal's message, or `authorizationMessage()`, as its tooltip. `authorizationNotification()` draws it enabled and answers its call with the message as a danger toast, running nothing. An action with a modal is drawn with none of its modal content for that reader, its fields and `fillForm()` values included. The click asks the page, which answers the toast and opens nothing. Such an action is wired for that request on every page, so it needs a `key()` or a literal label.
 
-On a resource's pages the prebuilt actions ask the resource's abilities without an `authorize()` of their own, as Filament's resource pages do through `getDefaultActionAuthorizationResponse()`: `update` for `EditAction`, `view`, `delete`, `replicate`, `forceDelete` and `restore` for their actions, and `deleteAny`, `forceDeleteAny` and `restoreAny` for the bulk forms. On a relation manager's page a child asks the owner's `update` and the manager's check. A page of your own may override `getDefaultActionAuthorizationResponse()`: as in Filament, every action on it with no `authorize()` of its own asks it, a custom action, a cell action, a page form's component action, a repeater's or builder's item action and an action of a table inside a row's modal included, and a refusal hides, disables or notifies as an `authorize()` refusal does. Return `null` for an action the page leaves alone.
+On a resource's pages, the prebuilt actions ask the resource's abilities without an `authorize()` of their own. `EditAction` asks `update`. The `view`, `delete`, `replicate`, `forceDelete` and `restore` actions ask the ability of the same name. The bulk forms ask `deleteAny`, `forceDeleteAny` and `restoreAny`. On a relation manager's page, a child asks the owner's `update` and the manager's check.
 
-`rateLimit(5)` allows five calls a minute per reader, action, row and arguments, so each repeater item is limited apart, as in Filament.
+A page of your own may override `getDefaultActionAuthorizationResponse()`. Every action on the page that has no `authorize()` of its own asks it. That includes a custom action, a cell action, a page form's component action, a repeater's or builder's item action, and an action of a table inside a row's modal. A refusal hides, disables or notifies as an `authorize()` refusal does. Return `null` for an action the page leaves alone.
+
+You may limit how often an action runs using the `rateLimit()` method. `rateLimit(5)` allows five calls a minute per reader, action, row and arguments, so each repeater item is limited apart.
 
 ## Notifications and the redirect
 
-After the closure, Oriel sends the success notification and redirects back, or to `successRedirectUrl()`. When the closure calls `$action->failure()`, the failure notification and `failureRedirectUrl()` follow instead.
+After the closure, Oriel sends the success notification and redirects back, or to `successRedirectUrl()`. If the closure calls `$action->failure()`, the failure notification and `failureRedirectUrl()` follow instead:
 
 ```php
 use Illuminate\Database\Eloquent\Model;
@@ -103,11 +113,11 @@ Action::make('Publish')
     ->successRedirectUrl(fn (Model $record): string => "/posts/{$record->getKey()}")
 ```
 
-A notification sends only when it has a title. `successNotification(null)` turns it off, and a closure receives the built `$notification` to change or replace.
+A notification sends only when it has a title. `successNotification(null)` turns it off. A closure receives the built `$notification` to change or replace.
 
 ## Bulk actions
 
-A bulk action's closure receives the selection. `authorizeIndividualRecords()` leaves out the records a Gate ability, or a closure answering per `$record`, refuses; with no argument it asks the page's own check (on a resource, `delete`, `forceDelete` or `restore` for the bulk presets). A selection it thinned counts as a failure, and the failure notification's body lists the refusals' messages.
+A bulk action's closure receives the selection. You may leave out the records that a Gate ability, or a closure that answers per `$record`, refuses using `authorizeIndividualRecords()`. Without an argument, it asks the page's own check. On a resource, the bulk presets ask `delete`, `forceDelete` or `restore`. A selection that it thinned counts as a failure, and the failure notification's body lists the refusals' messages:
 
 ```php
 use Illuminate\Database\Eloquent\Collection;
@@ -120,11 +130,15 @@ BulkAction::make('Close')
     })
 ```
 
-On a table fed by `records()`, `$records` holds the selected rows, and a row action's closures and its modal get the row's array as `$record`, as in Filament v5. An ability given to `authorize()` is asked with that array.
+On a table fed by `records()`, `$records` holds the selected rows. A row action's closures and its modal get the row's array as `$record`. An ability given to `authorize()` is asked with that array.
 
 ## Limits
 
-- A repeater's or builder's item action is routed when its field sits in a page form (see [Item actions with a closure](/forms/repeater#running-a-closure-from-an-item)); one inside another item or in a modal is not, and drawing it throws, naming why. Every action of a table drawn inside a row's modal is routed, at any depth: its call carries the key of every row on the way to it, and each row is found through its own table's query and its opener asked visible, enabled and authorized for it, so a call naming no such row, or one the opener is hidden for, answers 404. A column's cell action is routed as a row action is, and an entry's or a stat's own action is routed on the same walk: an entry's closure receives the record its infolist (or the row of its modal) shows, a stat's receives none, and both answer a hidden or disabled action 404 and an unauthorized one 403. An entry inside a repeatable entry is not routed. A page form's component actions (a section's header and footer actions, an `Actions` component, a field's affix or hint action) are routed and receive the form's record (see the form's state below). An `action()` closure asking for `$set` writes the form's state instead (see [Sections](/schemas/section)).
-- Every closure passed to `action()` is the code to run, whatever it returns, as in Filament v5. To post to a url resolved per row, write `url(fn ($record) => ...)->postToUrl()` (see [Posting to a url](/actions/overview#posting-to-a-url)).
-- Two closure actions of one kind in one scope (the page's content or one region) need distinct keys. A table's bulk actions are their own kind, as in Filament v5, so a row action and a bulk action may share a key (`approve` and a bulk `approve`); the bulk action's url carries `?bulk=1`. A page's own action and a table's action may share a key too; the table action's url then carries `?table=1`, and where its modal re-evaluates, its round trips name it `table:{key}` (sent as `reactiveKey`). An action without a `key()` takes one from its label.
+- A repeater's or builder's item action is routed when its field sits in a page form, as [item actions](/forms/repeater#running-a-closure-from-an-item) describes. One inside another item or in a modal is not routed, and drawing it throws with the reason.
+- Every action of a table drawn inside a row's modal is routed, at any depth. Its call carries the key of every row on the way to it. Oriel finds each row through its own table's query and asks its opener to be visible, enabled and authorized for it. A call that names no such row, or one the opener is hidden for, answers 404.
+- A column's cell action is routed as a row action is. An entry's or a stat's own action is routed on the same walk. An entry's closure receives the record its infolist, or the row of its modal, shows. A stat's closure receives no record. A hidden or disabled action answers 404 and an unauthorized one 403. An entry inside a repeatable entry is not routed.
+- A page form's component actions are routed and receive the form's record. These are a section's header and footer actions, an `Actions` component, and a field's affix or hint action. An `action()` closure that declares `$set` writes the form's state instead, as [sections](/schemas/section#adding-header-actions) describes.
+- Every closure passed to `action()` is the code to run, whatever it returns. To post to a url resolved per row, write `url(fn ($record) => ...)->postToUrl()`, as [posting to a url](/actions/overview#posting-to-a-url) describes.
+- Two closure actions of one kind in one scope, the page's content or one region, need distinct keys. A table's bulk actions are their own kind, so a row action and a bulk action may share a key, such as `approve` and a bulk `approve`. The bulk action's url carries `?bulk=1`.
+- A page's own action and a table's action may share a key too. The table action's url then carries `?table=1`, and where its modal re-evaluates, its round trips name it `table:{key}`, sent as `reactiveKey`. An action without a `key()` takes one from its label.
 - The route is a POST under the page's url, so it passes through the page's middleware, CSRF protection included.
