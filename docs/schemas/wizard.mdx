@@ -31,13 +31,15 @@ Form::make(route('projects.store', absolute: false))
     ])
 ```
 
-Every step's fields belong to the one form and are submitted together. When the wizard is the form's only child, it draws Back and Next, and on the last step it draws the form's submit button, so no submit button appears under an unfinished step. Otherwise, the form keeps its own submit button under every step.
+Every step's fields belong to the one form and are submitted together. When the wizard is the form's only child, it draws Back and Next. On the last step it draws the form's submit button, so no submit button appears under an unfinished step. Otherwise, the form keeps its own submit button under every step.
 
 You may pass the steps to `Wizard::make()` as an array, and `label()` names the progress list for assistive technology. The page never draws the label, so `hiddenLabel()` throws on the wizard. Only `Step` components may appear in `steps()`, and a wizard needs at least one. A step requires a label, which names it in the progress list and derives its key.
 
 ## Validating each step
 
-Next does not submit the form. It sends a validate only request to the form's own action, limited to the fields on the current step, and the wizard advances when the step is clean. Your controller does not run. The rules that gate a step are the rules from your form request, so you write them once. [Validation](/forms/validation#validating-wizard-steps) covers the form request. Oriel checks steps that hold tags, key value and checkbox list fields too.
+Next does not submit the form. It sends a validate only request to the form's own action, limited to the fields on the current step. The wizard advances when the step is clean, and your controller does not run.
+
+The rules that gate a step are the rules from your form request, so you write them once. [Validation](/forms/validation#validating-wizard-steps) covers the form request. Oriel checks steps that hold tags, key value and checkbox list fields too.
 
 The route needs Laravel's precognition middleware, the same middleware a `live()` field needs:
 
@@ -58,7 +60,7 @@ A rule may reference a field on another step, because the validator sees the who
 
 ## Returning to a failed step
 
-A step can be valid when the reader passes it and invalid by the time they submit, for example after going back to change an answer. The final submit runs every rule. If it fails, the wizard returns to the earliest step with an error. The progress list marks every step with an error, with an icon and text rather than color alone.
+A step can be valid when the reader passes it and invalid at submit, for example after going back to change an answer. The final submit runs every rule. If it fails, the wizard returns to the earliest step with an error. The progress list marks every step with an error, with an icon and text rather than color alone.
 
 Sometimes Next cannot check a step at all, because the session expired, a rate limit applied or the connection dropped. The reader then stays on the step and sees a message asking them to try again. The wizard does not show that message as a validation error.
 
@@ -83,7 +85,9 @@ By default, the parameter is named `step` and holds the step's key, such as `?st
 
 ## Describing steps and adding icons
 
-You may add a line under a step's name using the `description()` method. You may put an icon in the step's marker using `icon()`, and replace it once the reader is past the step using `completedIcon()`. By default, the completed marker is a check. `columns()` sets the step's own grid, and by default a step has one column. To give every step the same grid, call `columns()` on the wizard. A step that sets its own keeps it, `columns(1)` included:
+You may add a line under a step's name using the `description()` method. You may put an icon in the step's marker using `icon()`, and replace it once the reader is past the step using `completedIcon()`. By default, the completed marker is a check.
+
+`columns()` sets the step's own grid, and by default a step has one column. To give every step the same grid, call `columns()` on the wizard. A step that sets its own keeps it, `columns(1)` included:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -176,7 +180,7 @@ Wizard::make()
 
 ## Hiding the progress header
 
-You may remove the progress list using the `hiddenHeader()` method. This suits a page that already says where the reader is. Back and Next still move, and validation still runs. The error markers live in the progress list, so they go with it, but a failed submit still returns the reader to the step with the error:
+You may remove the progress list using the `hiddenHeader()` method. This suits a page that already says where the reader is. Back and Next still move, and validation still runs. The error markers live in the progress list, so they go with it. A failed submit still returns the reader to the step with the error:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;

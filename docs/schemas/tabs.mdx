@@ -25,7 +25,7 @@ Tabs::make('Account settings')
 
 The string passed to `Tabs::make()` names the tab list for assistive technology. The page does not draw it, so give it a name a screen reader user can act on, such as "Account settings" and not "Tabs".
 
-Only `Tab` components may appear in `tabs()`. Anything else throws, because a child that is not a tab has no trigger to render. Tabs inside a form are submitted with it, so every field in every tab is part of the form whether or not its tab is open.
+Only `Tab` components may appear in `tabs()`. Anything else throws, because a child that is not a tab has no trigger to render. Tabs inside a form are submitted with it. Every field in every tab is part of the form, whether or not its tab is open.
 
 ## Choosing the opening tab
 
@@ -173,7 +173,7 @@ Tab::make('Danger zone')
 
 ## Revealing errors in a tab you cannot see
 
-When a form submit fails, the first tab that holds an error opens and every tab that holds an error is marked, so a closed tab never hides a failure. The marker is an icon with text that assistive technology announces, not color alone. [Validation](/forms/validation#showing-errors-in-hidden-tabs) describes when the reveal happens and how compound fields count.
+When a form submit fails, the first tab that holds an error opens. Every tab that holds an error is marked, so a closed tab never hides a failure. The marker is an icon with text that assistive technology announces, not color alone. [Validation](/forms/validation#showing-errors-in-hidden-tabs) describes when the reveal happens and how compound fields count.
 
 ## Navigating with the keyboard
 

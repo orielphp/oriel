@@ -41,7 +41,9 @@ Icon::make('circle-check')
   <img className="hidden dark:block" src="/images/schemas/icon-image-list/icon-dark.png" alt="Large green check icon" />
 </Frame>
 
-`color()` takes `primary`, `danger`, `success`, `warning`, `info` or `gray`. By default, the icon keeps the color of its surroundings, and `primary` draws your theme's primary color. `size()` takes `xs`, `sm`, `md`, `lg`, `xl` or `2xl`, and by default it is `md`. Any other size throws an `InvalidArgumentException`. `tooltip()` shows text on hover and focus.
+`color()` takes `primary`, `danger`, `success`, `warning`, `info` or `gray`. By default, the icon keeps the color of its surroundings, and `primary` draws your theme's primary color.
+
+`size()` takes `xs`, `sm`, `md`, `lg`, `xl` or `2xl`, and by default it is `md`. Any other size throws an `InvalidArgumentException`. `tooltip()` shows text on hover and focus.
 
 ### Labeling the icon
 
@@ -136,7 +138,7 @@ UnorderedList::make([
 
 ### Setting the columns
 
-By default, items flow into two columns from the `sm` breakpoint up. You may change that using the `columns()` method. A number gives that many columns at every width. An array sets columns per breakpoint (`sm`, `md`, `lg`, `xl`), up to twelve:
+By default, items flow into two columns from the `sm` breakpoint up. You may change that using the `columns()` method. A number gives that many columns at every width. An array sets columns per breakpoint (`default`, `sm`, `md`, `lg`, `xl` or `2xl`), up to twelve:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;

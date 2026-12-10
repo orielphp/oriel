@@ -34,11 +34,11 @@ A group joins fields that each draw one bordered box: a text input, a select, a 
 
 ## Labelling the members
 
-A member draws no label of its own, because the group draws one above all of them. Every member still has a label, set with `label()` or derived from its name as for any field. The renderer hides the label visually and keeps it as the member's accessible name, so a screen reader announces "City" and "Country" and not two unnamed boxes.
+A member draws no label of its own, because the group draws one above all of them. Every member still has a label, set with `label()` or derived from its name as for any field. The renderer hides the label visually and keeps it as the member's accessible name. A screen reader then announces "City" and "Country" and not two unnamed boxes.
 
 ## Laying the members out in a grid
 
-By default, each member has its own row. You may place the members side by side from a breakpoint using the `columns()` method, and set a member's width with `columnSpan()`, as in any [grid](/schemas/grid):
+By default, each member has its own row. You may place the members side by side from a breakpoint using the `columns()` method. Set a member's width with `columnSpan()`, as in any [grid](/schemas/grid):
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
