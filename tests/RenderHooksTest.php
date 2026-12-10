@@ -62,6 +62,17 @@ class RhPage extends Page
     }
 }
 
+/** Hands the same table to every walk, as a page that memoizes its table does. */
+class RhMemoPage extends Page
+{
+    private ?Table $table = null;
+
+    protected function content(): array
+    {
+        return [$this->table ??= Table::make('posts')->records(fn (): array => [])->columns([TextColumn::make('title')])];
+    }
+}
+
 class RhOtherPage extends Page
 {
     protected function content(): array
@@ -225,6 +236,16 @@ it('fills a table region after the author\'s nodes, once per table, handing the 
         ->and(array_count_values($texts)['hooked'])->toBe(1);
 });
 
+it('fills a table the page hands to a second walk once', function (): void {
+    OrielView::registerRenderHook(TablesRenderHook::ToolbarEnd, fn (): Text => Text::make('hooked'));
+
+    $page = new RhMemoPage;
+    invokePage($page, inertiaRequest('/'));
+    $again = $page->envelope()->toArray()['schema'];
+
+    expect(array_count_values(rhTexts($again))['hooked'])->toBe(1);
+});
+
 it('refuses a bulk action in a hooked table region as the author\'s own region does', function (): void {
     OrielView::registerRenderHook(TablesRenderHook::ToolbarEnd, fn (): BulkAction => BulkAction::make('Archive')->action('/archive'));
 
@@ -253,6 +274,22 @@ it('routes and calls an action a page hook returns, as the author\'s own', funct
     expect(RhLog::$ran)->toBe(['page hook', 'header hook', 'table hook']);
 });
 
+it('refuses the call of a hooked action the reader may not see or run, as for the author\'s own', function (): void {
+    OrielView::registerRenderHook(PanelsRenderHook::PageStart, fn (): array => [
+        Action::make('Hidden')->key('hidden')->hidden()->action(function (): void {
+            RhLog::$ran[] = 'hidden';
+        }),
+        Action::make('Denied')->key('denied')->authorize(false)->action(function (): void {
+            RhLog::$ran[] = 'denied';
+        }),
+    ]);
+
+    $this->callAction('/rh', 'hidden')->assertNotFound();
+    $this->callAction('/rh', 'denied')->assertForbidden();
+
+    expect(RhLog::$ran)->toBe([]);
+});
+
 it('keeps a table hook\'s node through a region reload', function (): void {
     OrielView::registerRenderHook(TablesRenderHook::ToolbarEnd, fn (): Text => Text::make('hooked'));
 
@@ -273,10 +310,12 @@ it('matches a resource scope, and draws the list page table hooks around its tab
     OrielView::registerRenderHook(PanelsRenderHook::ResourcePagesListRecordsTableBefore, fn (): Text => Text::make('before table'), RhResource::class);
     OrielView::registerRenderHook(PanelsRenderHook::ResourcePagesListRecordsTableAfter, fn (): Text => Text::make('after table'), RhResource::class);
     OrielView::registerRenderHook(PanelsRenderHook::PageStart, fn (): Text => Text::make('wrong resource'), RhPage::class);
+    OrielView::registerRenderHook(TablesRenderHook::ToolbarEnd, fn (): Text => Text::make('toolbar hook'), RhResource::class);
 
     $texts = rhTexts(inertiaPage('/rh-posts')['props']['envelope']['schema']);
 
-    expect($texts)->toContain('before table')->toContain('after table')->not->toContain('wrong resource');
+    expect($texts)->toContain('before table')->toContain('after table')->not->toContain('wrong resource')
+        ->and(array_count_values($texts)['toolbar hook'])->toBe(1);
 });
 
 it('draws nothing and changes no wire when no hook is registered', function (): void {
