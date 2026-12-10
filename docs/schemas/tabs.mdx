@@ -5,6 +5,8 @@ description: "Split a long form or schema into tabs with one visible panel. Add 
 
 Tabs split a long schema into panels the reader moves between, one panel at a time. Each tab holds its own child schema and its own column grid. Tabs that filter the records of a resource's table are a different feature, covered in [listing records](/resources/listing#adding-tabs).
 
+## Adding tabs to a form
+
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -203,8 +205,8 @@ Tabs::make('Portfolio detail')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/schemas/tabs/deferred.png" alt="Tabs labelled Overview and Budget with the Overview panel open" />
-  <img className="hidden dark:block" src="/images/schemas/tabs/deferred-dark.png" alt="Tabs labelled Overview and Budget with the Overview panel open" />
+  <img className="block dark:hidden" src="/images/schemas/tabs/deferred.png" alt="Tabs labeled Overview and Budget with the Overview panel open" />
+  <img className="hidden dark:block" src="/images/schemas/tabs/deferred-dark.png" alt="Tabs labeled Overview and Budget with the Overview panel open" />
 </Frame>
 
 A deferred tab needs no `key()`, because its key comes from its label. Set one yourself if you might reword the label, if the label is a closure, or if two deferred tabs share a label.

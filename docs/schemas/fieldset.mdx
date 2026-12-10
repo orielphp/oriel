@@ -1,9 +1,9 @@
 ---
 title: "Fieldset"
-description: "Group related fields in a labelled fieldset with a legend and a two column layout. Set the columns, disable the fields or defer loading."
+description: "Group related fields in a labeled fieldset with a legend and a two column layout. Set the columns, disable the fields or defer loading."
 ---
 
-A fieldset groups related fields inside a labelled border. It renders as a real `<fieldset>` with a `<legend>`, so assistive technology announces the grouping. By default, it lays its children out in two columns on large screens.
+A fieldset groups related fields inside a labeled border. It renders as a real `<fieldset>` with a `<legend>`, so assistive technology announces the grouping. By default, it lays its children out in two columns on large screens.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -35,8 +35,8 @@ Fieldset::make('Team')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/schemas/fieldset/label.png" alt="Fieldset labelled Team in a bordered group holding one text input with helper text" />
-  <img className="hidden dark:block" src="/images/schemas/fieldset/label-dark.png" alt="Fieldset labelled Team in a bordered group holding one text input with helper text" />
+  <img className="block dark:hidden" src="/images/schemas/fieldset/label.png" alt="Fieldset labeled Team in a bordered group holding one text input with helper text" />
+  <img className="hidden dark:block" src="/images/schemas/fieldset/label-dark.png" alt="Fieldset labeled Team in a bordered group holding one text input with helper text" />
 </Frame>
 
 The legend cannot be hidden: `hiddenLabel()` throws on a fieldset.
@@ -74,7 +74,7 @@ Fieldset::make('Address')
 
 ## Deferring the loading of content
 
-You may load the children only when the fieldset scrolls into view using the `deferLoading()` method. The labelled border renders at once and only the content waits. If the request fails, leaving and re-entering the viewport tries again. Some placements refuse deferral, and [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them:
+You may load the children only when the fieldset scrolls into view using the `deferLoading()` method. The labeled border renders at once and only the content waits. If the request fails, leaving and re-entering the viewport tries again. Some placements refuse deferral, and [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fieldset;

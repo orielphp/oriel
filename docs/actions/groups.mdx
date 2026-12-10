@@ -5,6 +5,8 @@ description: "Group actions behind one dropdown menu button: label the trigger, 
 
 An action group collects several actions behind one trigger and shows them in a dropdown menu. You reach for one when a row or toolbar holds more actions than read well side by side. You decide which actions stay visible and which move into the menu.
 
+## Collecting actions in a dropdown
+
 ```php
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
@@ -34,7 +36,7 @@ An item with no color draws in the menu's own text color. An item whose `color()
 
 A group works anywhere an action does: in a page, a layout, a table's header, or its [row actions](/tables/actions/row#grouping-row-actions) and [bulk actions](/tables/actions/bulk).
 
-A confirming action inside the menu opens its dialog after the menu closes. Cancelling sends nothing.
+A confirming action inside the menu opens its dialog after the menu closes. Canceling sends nothing.
 
 ## Labeling the trigger
 

@@ -22,8 +22,8 @@ FusedGroup::make([
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/schemas/fused-group/plain.png" alt="Fused group labelled Location holding a City input and a Country select in one bordered control" />
-  <img className="hidden dark:block" src="/images/schemas/fused-group/plain-dark.png" alt="Fused group labelled Location holding a City input and a Country select in one bordered control" />
+  <img className="block dark:hidden" src="/images/schemas/fused-group/plain.png" alt="Fused group labeled Location holding a City input and a Country select in one bordered control" />
+  <img className="hidden dark:block" src="/images/schemas/fused-group/plain-dark.png" alt="Fused group labeled Location holding a City input and a Country select in one bordered control" />
 </Frame>
 
 The members stay ordinary fields. Each keeps its own name, rules and state. The form posts `city` and `country` as it would without the group, and [validation](/forms/validation) works unchanged.
@@ -32,7 +32,7 @@ The members stay ordinary fields. Each keeps its own name, rules and state. The 
 
 A group joins fields that each draw one bordered box: a text input, a select, a date picker, a date time picker, a time picker or a color picker. Any other component throws an `InvalidArgumentException` that names the component that cannot be fused.
 
-## Labelling the members
+## Labeling the members
 
 A member draws no label of its own, because the group draws one above all of them. Every member still has a label, set with `label()` or derived from its name as for any field. The renderer hides the label visually and keeps it as the member's accessible name. A screen reader then announces "City" and "Country" and not two unnamed boxes.
 
@@ -57,8 +57,8 @@ FusedGroup::make([
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/schemas/fused-group/columns.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, a Visit date picker on the next row, and a line of text below" />
-  <img className="hidden dark:block" src="/images/schemas/fused-group/columns-dark.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, a Visit date picker on the next row, and a line of text below" />
+  <img className="block dark:hidden" src="/images/schemas/fused-group/columns.png" alt="Fused group labeled Address with an Area input spanning two columns beside ZIP, a Visit date picker on the next row, and a line of text below" />
+  <img className="hidden dark:block" src="/images/schemas/fused-group/columns-dark.png" alt="Fused group labeled Address with an Area input spanning two columns beside ZIP, a Visit date picker on the next row, and a line of text below" />
 </Frame>
 
 ## Showing errors
@@ -68,8 +68,8 @@ When a member fails validation, the group shows one message. It is the first fai
 The Location group from the top of this page looks like this after a submit with no city:
 
 <Frame>
-  <img className="block dark:hidden" src="/images/schemas/fused-group/error.png" alt="Fused group labelled Location with a red border, its helper text and a single error message below the control" />
-  <img className="hidden dark:block" src="/images/schemas/fused-group/error-dark.png" alt="Fused group labelled Location with a red border, its helper text and a single error message below the control" />
+  <img className="block dark:hidden" src="/images/schemas/fused-group/error.png" alt="Fused group labeled Location with a red border, its helper text and a single error message below the control" />
+  <img className="hidden dark:block" src="/images/schemas/fused-group/error-dark.png" alt="Fused group labeled Location with a red border, its helper text and a single error message below the control" />
 </Frame>
 
 ## Putting content around the group
