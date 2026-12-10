@@ -470,7 +470,7 @@ const shots = [
     {
         file: 'forms/color-picker/plain',
         path: '/oriel-form',
-        target: field('Your brand colour'),
+        target: field('Your brand color'),
         width: 560,
     },
     {
@@ -662,7 +662,7 @@ const shots = [
     {
         file: 'tables/columns/color/copyable',
         path: '/oriel-projects',
-        target: column(firstTable, 'Colour', { rows: 10 }),
+        target: column(firstTable, 'Color', { rows: 10 }),
     },
     {
         file: 'tables/columns/overview/name-column',
@@ -744,7 +744,7 @@ const shots = [
     {
         file: 'tables/columns/editable/native',
         path: '/oriel-select-cells',
-        target: column(firstTable, 'Colour'),
+        target: column(firstTable, 'Color'),
     },
     {
         file: 'tables/columns/editable/messages',
@@ -1850,7 +1850,7 @@ const shots = [
     {
         file: 'infolists/entries/color',
         path: '/oriel-projects/2',
-        target: entry('Colour'),
+        target: entry('Color'),
         width: 560,
     },
     {
@@ -1877,7 +1877,7 @@ const shots = [
     {
         file: 'tables/custom-data/catalogue',
         path: '/oriel-custom-data',
-        target: async (page) => (await Promise.all(['Title', 'Author', 'Genre', 'Year'].map((label) => column(tableIn('Library catalogue'), label, { rows: 5 })(page)))).flat(),
+        target: async (page) => (await Promise.all(['Title', 'Author', 'Genre', 'Year'].map((label) => column(tableIn('Library catalog'), label, { rows: 5 })(page)))).flat(),
     },
     {
         file: 'tables/deferred-loading/loaded',

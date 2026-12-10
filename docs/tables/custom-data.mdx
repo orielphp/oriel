@@ -13,7 +13,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
-Table::make('catalogue')
+Table::make('catalog')
     ->records(function (?string $search, ?array $filters, ?string $sortColumn, ?string $sortDirection, int $page, int $recordsPerPage): LengthAwarePaginator {
         $genre = $filters['genre']['value'] ?? null;
 
@@ -151,7 +151,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 
-Table::make('catalogue')
+Table::make('catalog')
     ->records(fn (): array => [['_key' => 'a1', 'title' => 'Dune'], ['_key' => 'b2', 'title' => 'Emma']])
     ->columns([
         TextColumn::make('title'),

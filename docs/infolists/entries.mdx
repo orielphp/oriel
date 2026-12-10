@@ -116,12 +116,12 @@ ImageEntry::make('members.avatar')
 ```php
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 
-ColorEntry::make('colour')->label('Colour')
+ColorEntry::make('color')->label('Color')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/infolists/entries/color.png" alt="Color entry labeled Colour showing a dark swatch" />
-  <img className="hidden dark:block" src="/images/infolists/entries/color-dark.png" alt="Color entry labeled Colour showing a dark swatch" />
+  <img className="block dark:hidden" src="/images/infolists/entries/color.png" alt="Color entry labeled Color showing a dark swatch" />
+  <img className="hidden dark:block" src="/images/infolists/entries/color-dark.png" alt="Color entry labeled Color showing a dark swatch" />
 </Frame>
 
 By default, the swatch's accessible name is the color value. You may replace it using the `alt()` method, as a string or as a closure that receives the state and the record:
@@ -129,7 +129,7 @@ By default, the swatch's accessible name is the color value. You may replace it 
 ```php
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 
-ColorEntry::make('colour')->alt('Brand color')
+ColorEntry::make('color')->alt('Brand color')
 ```
 
 You may make the swatch a button that copies the color value using the `copyable()` method. The `copyMessage()` method sets the confirmation the reader hears:
@@ -137,7 +137,7 @@ You may make the swatch a button that copies the color value using the `copyable
 ```php
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 
-ColorEntry::make('colour')
+ColorEntry::make('color')
     ->copyable()
     ->copyMessage('Color copied')
 ```

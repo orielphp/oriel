@@ -12,13 +12,13 @@ use Oriel\Oriel\Schema\Components\Table;
 
 Table::make('projects')
     ->records([
-        ['name' => 'Atlas', 'colour' => '#2563eb'],
-        ['name' => 'Beacon', 'colour' => '#f59e0b'],
+        ['name' => 'Atlas', 'color' => '#2563eb'],
+        ['name' => 'Beacon', 'color' => '#f59e0b'],
     ])
     ->columns([
         TextColumn::make('name'),
-        ColorColumn::make('colour')
-            ->label('Colour'),
+        ColorColumn::make('color')
+            ->label('Color'),
     ])
 ```
 
@@ -32,9 +32,9 @@ A swatch has no text, so it carries an accessible name for screen readers. By de
 use App\Models\Project;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 
-ColorColumn::make('colour')
-    ->label('Colour')
-    ->alt(fn (mixed $state, Project $record): string => $record->name.' colour, '.$state)
+ColorColumn::make('color')
+    ->label('Color')
+    ->alt(fn (mixed $state, Project $record): string => $record->name.' color, '.$state)
 ```
 
 ## Copying the color
@@ -45,11 +45,11 @@ You may make the swatch a button that copies the color value using the `copyable
 use App\Models\Project;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 
-ColorColumn::make('colour')
-    ->label('Colour')
-    ->alt(fn (mixed $state, Project $record): string => $record->name.' colour, '.$state)
+ColorColumn::make('color')
+    ->label('Color')
+    ->alt(fn (mixed $state, Project $record): string => $record->name.' color, '.$state)
     ->copyable()
-    ->copyMessage('Copied the colour')
+    ->copyMessage('Copied the color')
 ```
 
 <Frame>

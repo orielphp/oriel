@@ -9,14 +9,14 @@ The color picker collects a single color, such as a brand accent. It draws a tex
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 
-ColorPicker::make('brand_colour')
-    ->label('Your brand colour')
+ColorPicker::make('brand_color')
+    ->label('Your brand color')
     ->default('#2563eb')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/color-picker/plain.png" alt="Color picker labeled Your brand colour with a blue swatch beside a text input holding #2563eb" />
-  <img className="hidden dark:block" src="/images/forms/color-picker/plain-dark.png" alt="Color picker labeled Your brand colour with a blue swatch beside a text input holding #2563eb" />
+  <img className="block dark:hidden" src="/images/forms/color-picker/plain.png" alt="Color picker labeled Your brand color with a blue swatch beside a text input holding #2563eb" />
+  <img className="hidden dark:block" src="/images/forms/color-picker/plain-dark.png" alt="Color picker labeled Your brand color with a blue swatch beside a text input holding #2563eb" />
 </Frame>
 
 The user either types a color into the text input or clicks the swatch to open the browser's own color picker. Choosing a color there writes it into the text input. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares.
