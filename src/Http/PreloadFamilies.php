@@ -101,6 +101,34 @@ final class PreloadFamilies
     }
 
     /**
+     * A chunk's static imports, depth first, each once; an import the manifest lacks is listed, not descended into.
+     *
+     * @param  array<array<mixed>>  $manifest
+     * @param  array<mixed>  $chunk
+     * @param  array<true>  $seen
+     * @return list<string>
+     */
+    private static function imports(array $manifest, array $chunk, array &$seen = []): array
+    {
+        $imports = [];
+
+        foreach (array_filter((array) ($chunk['imports'] ?? []), is_string(...)) as $import) {
+            if (isset($seen[$import])) {
+                continue;
+            }
+
+            $seen[$import] = true;
+            $imports[] = $import;
+
+            if (isset($manifest[$import])) {
+                $imports = [...$imports, ...self::imports($manifest, $manifest[$import], $seen)];
+            }
+        }
+
+        return $imports;
+    }
+
+    /**
      * The preload tags of the modules' chunks and their static imports, less what the page already
      * announces. Run in Laravel's Vite so its manifest reader and tag builder are the ones the
      * entry's own tags came from.
@@ -109,7 +137,10 @@ final class PreloadFamilies
      */
     private static function tags(Vite $vite, array $modules): string
     {
-        return Closure::bind(function (array $modules): string {
+        // Laravel 12's Vite has no import resolver (resolveImports is Laravel 13 only), so the walk is ours.
+        $imports = self::imports(...);
+
+        return Closure::bind(function (array $modules) use ($imports): string {
             try {
                 // A malformed manifest reads as null, and an entry that is not an array is skipped.
                 $manifest = array_filter((array) $this->manifest($this->buildDirectory), is_array(...));
@@ -122,7 +153,7 @@ final class PreloadFamilies
             foreach ($modules as $module) {
                 $key = array_find_key($manifest, static fn (array $chunk, string|int $name): bool => str_ends_with((string) $name, $module));
 
-                foreach ($key === null ? [] : [$key, ...$this->resolveImports($manifest, $manifest[$key])] as $name) {
+                foreach ($key === null ? [] : [(string) $key, ...$imports($manifest, $manifest[$key])] as $name) {
                     $file = $manifest[$name]['file'] ?? null;
 
                     if (! is_string($file)) {
