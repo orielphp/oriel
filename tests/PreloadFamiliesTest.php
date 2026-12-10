@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Foundation\Vite;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\View;
 use Oriel\Oriel\Http\PreloadFamilies;
 use Oriel\Oriel\Page;
@@ -195,4 +197,36 @@ it('keeps the view the response was made from, which the test helpers read', fun
     $response = $this->get('/pf-table')->assertOk();
 
     expect($response->getContent())->toContain('table.js')->and($response->original)->toBeInstanceOf(Illuminate\Contracts\View\View::class);
+});
+
+it('answers the untouched page, and reports once, when a Vite internal throws', function (): void {
+    Exceptions::fake();
+    pfBoot(pfManifest(), vite: false);
+    app()->instance(Vite::class, new class extends Vite
+    {
+        protected function manifest($buildDirectory)
+        {
+            throw new RuntimeException('the manifest reader moved');
+        }
+    });
+
+    expect(pfPreloads($this->get('/pf-table')->assertOk()->getContent()))->toBe([]);
+    Exceptions::assertReportedCount(1);
+    Exceptions::assertReported(RuntimeException::class);
+});
+
+it('answers the untouched page when the Vite members it binds into are missing', function (): void {
+    Exceptions::fake();
+    pfBoot(pfManifest(), vite: false);
+    // What a framework release that renamed the protected members would leave: only the public check survives.
+    app()->instance(Vite::class, new class
+    {
+        public function isRunningHot(): bool
+        {
+            return false;
+        }
+    });
+
+    expect(pfPreloads($this->get('/pf-table')->assertOk()->getContent()))->toBe([]);
+    Exceptions::assertReportedCount(1);
 });

@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Inertia\Support\Header;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Throwable;
 
 /**
  * Tells the browser which renderer family chunk a page's first tree needs (ADR-0175 amendment,
@@ -46,19 +47,35 @@ final class PreloadFamilies
     public function handle(Request $request, Closure $next): SymfonyResponse
     {
         $response = $next($request);
-        $vite = app(Vite::class);
 
-        if ($request->headers->has(Header::INERTIA) || ! $response instanceof Response || $vite->isRunningHot()) {
-            return $response;
+        // An optimisation never takes a page down: whatever fails here, including a Vite member a
+        // framework release renamed, answers the response as it was, reported once.
+        try {
+            if (! $request->headers->has(Header::INERTIA) && $response instanceof Response) {
+                $this->announce($response);
+            }
+        } catch (Throwable $e) {
+            try {
+                report($e);
+            } catch (Throwable) {
+                // A logger that cannot be built rethrows; the page still answers.
+            }
         }
 
+        return $response;
+    }
+
+    /** Inserts the tags last, so a failure before it leaves the response untouched. */
+    private function announce(Response $response): void
+    {
+        $vite = app(Vite::class);
         $view = $response->getOriginalContent();
         $props = $view instanceof View ? ($view->getData()['page']['props'] ?? null) : null;
         $html = $response->getContent();
         $head = is_string($html) ? stripos($html, '</head>') : false;
 
-        if (! is_array($props) || $head === false) {
-            return $response;
+        if ($vite->isRunningHot() || ! is_array($props) || $head === false) {
+            return;
         }
 
         $trees = [$props['envelope'] ?? null, $props['regions'] ?? null];
@@ -75,8 +92,6 @@ final class PreloadFamilies
             $response->setContent(substr_replace($html, $tags, $head, 0));
             $response->original = $original;
         }
-
-        return $response;
     }
 
     /** @param list<string> $types */
