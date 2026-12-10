@@ -4,7 +4,7 @@ description: "Bind a section, fieldset, grid or flex to a HasOne, MorphOne, Belo
 keywords: ["has one", "belongs to", "morph one", "save relation", "related model", "relationship fields"]
 ---
 
-A layout container can hold the fields of another record, one the form's record reaches through a relationship. Bind a [section](/schemas/section), [fieldset](/schemas/fieldset), [grid](/schemas/grid), [flex](/schemas/flex) or [fused group](/schemas/fused-group) using the `relationship()` method, and the fields inside are filled from that record and saved back to it. It works with a `HasOne`, a `MorphOne`, a `BelongsTo` or a `MorphTo`. For a `HasMany` list, use a [repeater](/forms/repeater#saving-to-a-relationship). For a many to many relation, use a [select](/forms/select) or [checkbox list](/forms/checkbox-list).
+A layout container can hold the fields of another record, one the form's record reaches through a relationship. Bind a [section](/schemas/section), [fieldset](/schemas/fieldset), [grid](/schemas/grid), [flex](/schemas/flex) or [fused group](/schemas/fused-group) using the `relationship()` method. The fields inside are filled from that record and saved back to it. It works with a `HasOne`, a `MorphOne`, a `BelongsTo` or a `MorphTo`. For a `HasMany` list, use a [repeater](/forms/repeater#saving-to-a-relationship). For a many to many relation, use a [select](/forms/select) or [checkbox list](/forms/checkbox-list).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -72,9 +72,9 @@ $member->update($form->withoutRelationships($validated));
 $form->saveRelationships($member, $validated);
 ```
 
-The server finds the related record through the relation, never from anything the browser sends, so nothing in the request can point the save at another member's team. The save writes only the fields the containers draw. A key your rules let through that no field inside draws never reaches the related record. The save judges which containers and fields the reader could see against the state you pass, so pass what the request validated.
+The server finds the related record through the relation, never from anything the browser sends. Nothing in the request can point the save at another member's team. The save writes only the fields the containers draw. A key your rules let through that no field inside draws never reaches the related record. The save judges which containers and fields the reader could see against the state you pass, so pass what the request validated.
 
-A form drawn for a create (`operation(Operation::Create)`, which a resource's create page and a relation manager's store set) is judged as it was drawn, with no record. A container's or field's visibility, disabled or dehydrated closure receives `$record` as `null` there, as it did on the page. Type such a closure's record as nullable (`fn (?Project $record)`), because one typed `fn (Project $record)` fails with a `TypeError` on a create. Any other form is judged against the record you pass.
+A form drawn for a create is judged as it was drawn, with no record. A resource's create page and a relation manager's store set `operation(Operation::Create)` for you. A container's or field's visibility, disabled or dehydrated closure receives `$record` as `null` there, as it did on the page. Type such a closure's record as nullable (`fn (?Project $record)`). One typed `fn (Project $record)` fails with a `TypeError` on a create. Any other form is judged against the record you pass.
 
 <Warning>
 A form on your own create page must declare `operation(Operation::Create)`. Without it the form is judged against the record you pass to `saveRelationships()`, the one you created a moment ago. A container or field shown only on a create is skipped and its data is not saved, with no error.
@@ -154,13 +154,12 @@ Closures inside receive the related record as `$record`, or `null` while it does
 
 ## Choosing between a container and a structured field
 
-A [key value](/forms/key-value) field, or an application field that holds an address as one object, stores one value in a column of the form's own record. A bound container's fields are separate fields, each with its own rules, saved to a different record through the relation.
+A [key value](/forms/key-value) field stores one value in a column of the form's own record. So does an application field that holds an address as one object. A bound container's fields are separate fields, each with its own rules, saved to a different record through the relation.
 
 ## Limitations
 
 - `Form::relationship()` throws. A form is the page's submit root and owns no record: put the fields in a container, or fill the form from the related record and save it in your controller.
 - A bound container inside another bound container throws.
-- A relationship field inside a bound container throws unless it is a `BelongsTo` named for its foreign key.
 - A [repeater](/forms/repeater) or a [builder](/forms/builder) inside a bound container throws. Their items are their own state, saved through their own relation with the repeater's `relationship()`.
 - A relation that is not singular throws. A `HasMany` belongs to a repeater.
 - A name that is a method every model has, such as `delete` or `save`, throws, because filling or saving would call it on the parent.

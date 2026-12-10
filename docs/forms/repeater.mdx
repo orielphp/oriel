@@ -224,7 +224,7 @@ A field's own `inlineLabel(false)` keeps it stacked.
 
 You may write ordinary wildcard rules. Put the list's own rules on the field's key, such as `line_items` with `required`, `array` and `max:20`, and each row's rules under `*`, such as `line_items.*.description`. Laravel reports a failure under the position the row was submitted at, such as `line_items.2.description`, and the repeater draws the message on that row. The [validation page](/forms/validation#validating-repeater-items) has a full request and covers composing these rules from the schema.
 
-A message stays with its row when the reader reorders, duplicates or deletes rows before correcting it. If the reader deletes the row a message belongs to, the message moves to the repeater, naming the removed row and quoting what it said. A row added after a failed submit starts without errors, and a rule on the repeater itself, such as `max:6`, marks the repeater and leaves every row as it was.
+A message stays with its row when the reader reorders, duplicates or deletes rows before correcting it. If the reader deletes the row a message belongs to, the message moves to the repeater, naming the removed row and quoting what it said. A row added after a failed submit starts without errors. A rule on the repeater itself, such as `max:6`, marks the repeater and leaves every row as it was.
 
 A wizard step validates a repeater's rows with no setup. In a modal action or a relation manager form, the repeater works as it does on a page.
 
@@ -323,7 +323,7 @@ Repeater::make('budget_lines')
 
 Columns pair with the schema fields by position, and the counts must match. A mismatch throws, naming both counts. A `Hidden` field takes no column and is always submitted.
 
-A column takes `alignment()` (`start`, `center` or `end`, applied to the heading and its cells), `verticalAlignment()`, a CSS `width()`, `wrapHeader()` and `hiddenHeaderLabel()`, which hides the heading text while it keeps naming the column. A heading's required asterisk follows the paired field's `required()`. Where the field is narrower than 36rem, a phone for instance, each row stacks as a card with every field's label shown. It becomes a table again from that width up. A field hidden by a condition empties only its own cell.
+A column takes `alignment()` (`start`, `center` or `end`, applied to the heading and its cells), `verticalAlignment()`, a CSS `width()` and `wrapHeader()`. `hiddenHeaderLabel()` hides the heading text while it keeps naming the column. A heading's required asterisk follows the paired field's `required()`. Where the field is narrower than 36rem, a phone for instance, each row stacks as a card with every field's label shown. It becomes a table again from that width up. A field hidden by a condition empties only its own cell.
 
 A table has no item header, so the options `simple()` refuses are refused here too, and `simple()` and `table()` cannot be combined.
 
@@ -368,7 +368,7 @@ Filled with three members, it draws:
   <img className="hidden dark:block" src="/images/forms/repeater/item-actions-dark.png" alt="Repeater labeled Members with three rows, each header showing Send invite, Move to top and Remove access actions" />
 </Frame>
 
-A click posts the whole list and the position of the clicked row to the action's route, without leaving the page, then applies the JSON the route answers. Read the row in your handler with `MountedItem`, naming the same field the page draws:
+A click posts the whole list and the position of the clicked row to the action's route. The page stays where it is, then applies the JSON the route answers. Read the row in your handler with `MountedItem`, naming the same field the page draws:
 
 ```php
 use Illuminate\Http\JsonResponse;
@@ -398,9 +398,9 @@ class InviteMemberController
 
 `MountedItem::fromRequestOrFail()` refuses a request that carries no row, and a list with more rows than the field's `maxItems()`, with a validation error. `MountedItem::fromRequest()` returns `null` for a request that carries no row instead, for a route also reached from elsewhere.
 
-`getItemState()` returns the clicked row, validated with the rules the field composes for it. A row that fails stops the action and paints its messages on that row's fields. `getRawItemState()` returns the row as the browser held it, not validated. `getIndex()` is the row's zero based position in the list as the reader held it, and `getRecordKey()` is the key of the record a `relationship()` row holds, or `null` for a row not yet saved.
+`getItemState()` returns the clicked row, validated with the rules the field composes for it. A row that fails stops the action and paints its messages on that row's fields. `getRawItemState()` returns the row as the browser held it, not validated. `getIndex()` is the row's zero based position in the list as the reader held it. `getRecordKey()` is the key of the record a `relationship()` row holds, or `null` for a row not yet saved.
 
-The position and the rows come from the reader's browser, so treat them as you would a form field: check a record key as you would a route parameter, and never treat a position as an identity.
+The position and the rows come from the reader's browser, so treat them as you would a form field. Check a record key as you would a route parameter. Never treat a position as an identity.
 
 ### Running a closure from an item
 
@@ -442,7 +442,7 @@ The rows are the reader's own unsaved input. Validate a row before you use it, a
 
 The repeater must sit in a page form, not in a modal. The click names its form by the form's `key()`, action or `saveUsing()` url. A form with none of them is named by its position among such forms on the page.
 
-When the call fails, the reader is told in the words the other background writes use. A refusal, a wait for a `429`, a reload for an expired session and the generic failure for any other 4xx except a validation error each have their own message. A notification your answer carries shows alone, a `429` included, and only an expired session speaks regardless. A `500` and a dead network stay quiet.
+When the call fails, the reader is told in the words the other background writes use. A refusal, a wait for a `429` and a reload for an expired session each have their own message. So does the generic failure for any other 4xx except a validation error. A notification your answer carries shows alone, a `429` included. Only an expired session speaks regardless. A `500` and a dead network stay quiet.
 
 ### Changing the list from an action
 
@@ -504,7 +504,7 @@ A builder's item actions are answered per block the same way, and `getItemStateS
 
 ### Limits of an item action
 
-An item action runs an `action()` closure on the page's call route, posts from the row to its own handler with `action('/url')`, writes form state with an `action()` closure asking for `$set`, or visits a `url()`. It cannot carry `savesForm()`, a `get` or `delete` method on its route, a modal of its own, `keyBindings()` or a `visible()` that reads `$record`. Each throws when the page is built. A confirmation with `requiresConfirmation()` is fine and asks before the action runs.
+An item action has four forms. It runs an `action()` closure on the page's call route, or posts from the row to its own handler with `action('/url')`. It may also write form state with an `action()` closure asking for `$set`, or visit a `url()`. It cannot carry `savesForm()`, a `get` or `delete` method on its route, a modal of its own, `keyBindings()` or a `visible()` that reads `$record`. Each throws when the page is built. A confirmation with `requiresConfirmation()` is fine and asks before the action runs.
 
 ## Saving to a relationship
 
@@ -526,7 +526,7 @@ Repeater::make('tasks')
     ->addActionLabel('Add task')
 ```
 
-A [resource](/resources/creating-and-editing) page and a [relation manager](/resources/relation-managers) fill and save the field for you. On your own page the form does both, as it does for a [relationship container](/forms/relationships): `fillRelationships()` fills the rows from the relation, in `orderColumn()` order when there is one, and `saveRelationships()` saves them after the record.
+A [resource](/resources/creating-and-editing) page and a [relation manager](/resources/relation-managers) fill and save the field for you. On your own page the form does both, as it does for a [relationship container](/forms/relationships). `fillRelationships()` fills the rows from the relation, in `orderColumn()` order when there is one. `saveRelationships()` saves them after the record.
 
 ```php
 use App\Http\Requests\UpdateProjectRequest;
@@ -554,21 +554,21 @@ class ProjectController
 A form on your own create page must declare `operation(Operation::Create)`. Without it the form is judged against the record you pass to `saveRelationships()`, the one you created a moment ago. A repeater shown only on a create (for example `visible(fn (?Project $record) => $record === null)`) is skipped and its rows are not saved, with no error.
 </Warning>
 
-`saveRelationships()` first checks that every submitted record key belongs to the parent's relation, and throws a `ValidationException` before anything is written through a relation if one does not. It then updates the rows that claim a record, creates the rows that claim none and deletes every record no row claims. The save uses `fill()` and `create()`, so the fields and the order column must be fillable on the related model.
+`saveRelationships()` first checks that every submitted record key belongs to the parent's relation. If one does not, it throws a `ValidationException` before anything is written through a relation. It then updates the rows that claim a record, creates the rows that claim none and deletes every record no row claims. The save uses `fill()` and `create()`, so the fields and the order column must be fillable on the related model.
 
-`validateRelationshipClaims($record, $validated)` runs the same check alone and writes nothing. Call it before your own hooks and the record's write, so a refused claim reaches neither. The example does, and a resource page and a relation manager do too. On a create, pass `null` for the record. The form must have a `model()`, or it throws a `LogicException`, and any claimed key is refused, because no record holds one yet. A form drawn for a create (`operation(Operation::Create)`) is judged as the create page drew it, with no record, in this check and in `saveRelationships()`. A closure on the repeater's visibility, dehydration, `addable()` or `deletable()` receives `$record` as `null`, as do the visibility, disabled and dehydrated closures of the form's [relationship containers and fields](/forms/relationships). Type such a closure's record as nullable (`fn (?Project $record)`). One typed `fn (Project $record)` fails with a `TypeError` on a create.
+`validateRelationshipClaims($record, $validated)` runs the same check alone and writes nothing. Call it before your own hooks and the record's write, so a refused claim reaches neither. The example does, and a resource page and a relation manager do too. On a create, pass `null` for the record. The form must have a `model()`, or it throws a `LogicException`, and any claimed key is refused, because no record holds one yet. A form drawn for a create (`operation(Operation::Create)`) is judged as the create page drew it, with no record, in this check and in `saveRelationships()`. A closure on the repeater's visibility, dehydration, `addable()` or `deletable()` receives `$record` as `null`. So do the visibility, disabled and dehydrated closures of the form's [relationship containers and fields](/forms/relationships). Type such a closure's record as nullable (`fn (?Project $record)`). One typed `fn (Project $record)` fails with a `TypeError` on a create.
 
 Each row carries its record key under `Repeater::RECORD_KEY`. A [composing request](/forms/validation) derives the key's rule, so `validated()` keeps it. A request you write by hand needs a rule such as `'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer']`, or the key is stripped and every save replaces your records.
 
 To save the field without a form, use the same check and save as a pair. `fillFromRelationship()` fills it, `validateRelationship($request, $parent)` returns the checked rows from the request and `saveRelationship($parent, $rows)` writes them. Use one way or the other, because a controller that also calls `saveRelationships()` creates each new row twice.
 
 <Warning>
-A record that exists in the relation and that no submitted row claims is deleted, through the model, so events fire and a soft deleting model soft deletes. An empty list empties the relation.
+A record that exists in the relation and that no submitted row claims is deleted through the model. Events fire, and a soft deleting model soft deletes. An empty list empties the relation.
 </Warning>
 
 ### Scoping the relationship
 
-By default, the relation name is the field name. You may narrow the records the field owns by passing `modifyQueryUsing`. The same query fills the rows, checks every claimed key and decides which records are absent, so a record the scope hides is never shown, never claimable and never deleted.
+By default, the relation name is the field name. You may narrow the records the field owns by passing `modifyQueryUsing`. The same query fills the rows, checks every claimed key and decides which records are absent. A record the scope hides is never shown, never claimable and never deleted.
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -588,11 +588,11 @@ A row that claims a record is updated in place, so its primary key, timestamps a
 
 ### Ordering a relationship repeater
 
-Oriel reuses the order values the rows already hold. Rows holding 10, 20 and 30 still hold 10, 20 and 30 after a drag, in their new order, and a new row takes a value above the others. A relationship repeater reorders only when it has an `orderColumn()`: `reorderable()` or `reorderableWithButtons()` without one throws.
+Oriel reuses the order values the rows already hold. Rows holding 10, 20 and 30 still hold 10, 20 and 30 after a drag, in their new order. A new row takes a value above the others. A relationship repeater reorders only when it has an `orderColumn()`: `reorderable()` or `reorderableWithButtons()` without one throws.
 
 ### Holding the flags at the server
 
-On a relationship repeater, `addable(false)` and `deletable(false)` hold at the server. The check refuses a row with no record key under `addable(false)` and a submission that leaves out a record under `deletable(false)`, before anything is written through the relation. Reordering and editing still pass.
+On a relationship repeater, `addable(false)` and `deletable(false)` hold at the server. Before anything is written through the relation, the check refuses a row with no record key under `addable(false)`. It also refuses a submission that leaves out a record under `deletable(false)`. Reordering and editing still pass.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -613,7 +613,7 @@ Repeater::make('tasks')
   <img className="hidden dark:block" src="/images/forms/repeater/fixed-size-dark.png" alt="Relationship repeater labeled Tasks with rows that have move up and move down buttons but no remove button and no add button" />
 </Frame>
 
-A record key must match a member's key exactly, so `+5` or `05` for record 5 is refused. Each returned row carries only the fields the schema declares plus the key, so a submitted row cannot write a column the form does not draw. A field that is `disabled()`, `dehydrated(false)` or `hidden()` as a literal is left out of the save.
+A record key must match a member's key exactly, so `+5` or `05` for record 5 is refused. Each returned row carries only the fields the schema declares plus the key. A submitted row cannot write a column the form does not draw. A field that is `disabled()`, `dehydrated(false)` or `hidden()` as a literal is left out of the save.
 
 ## Method reference
 

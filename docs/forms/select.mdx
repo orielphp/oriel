@@ -36,7 +36,7 @@ Selecting the field opens the list of options.
 
 ## Defining the options
 
-You may pass the `options()` method an array of value to label pairs. The key is the value stored and submitted, the array value is the label the user sees, and the order you write is the order they see.
+You may pass the `options()` method an array of value to label pairs. The key is the value stored and submitted, and the array value is the label the user sees. Options appear in the order you write them.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -77,7 +77,7 @@ Select::make('priority')
 
 ### Deferring the options
 
-You may pass a closure instead of an array when the options are not known until the field is sent to the browser, such as a list read from configuration. The closure runs once on the server and returns any of the shapes above. To make the options depend on another field, see [reactivity](/advanced/reactivity#making-options-depend-on-another-field).
+You may pass a closure instead of an array when the options are not known until the field is sent to the browser. A list read from configuration is one example. The closure runs once on the server and returns any of the shapes above. To make the options depend on another field, see [reactivity](/advanced/reactivity#making-options-depend-on-another-field).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -291,11 +291,11 @@ public static function form(Form $form): Form
 
 Outside a resource or a page registered through `Page::route()`, no route serves the closure, so serialization throws and points you at `optionsUrl()`.
 
-The options route answers only for a select the page would show. It returns a 404 when the select, or any layout component above it, is hidden or disabled by a condition that reads no form state, such as `hidden(fn (): bool => ! auth()->user()->isAdmin())`. The route does not consult a condition that reads form state through `$get`, because the user controls that state. Keep authorization checks in their own condition.
+The options route answers only for a select the page would show. It returns a 404 when the select, or any layout component above it, is hidden or disabled by a condition that reads no form state. An example is `hidden(fn (): bool => ! auth()->user()->isAdmin())`. The route does not consult a condition that reads form state through `$get`, because the user controls that state. Keep authorization checks in their own condition.
 
 ## Loading options from a relationship
 
-You may load options from an Eloquent relationship using the `relationship()` method. It takes the relation name and the attribute to show. By default, the name is the field's own name, and the select offers up to 50 records. `optionsLimit()` changes that limit. You may leave out the title attribute when `getOptionLabelFromRecordUsing()` labels each record.
+You may load options from an Eloquent relationship using the `relationship()` method. It takes the relation name and the attribute to show. Declaring `options()` and `relationship()` on one select throws. It fails at the `relationship()` call when `options()` came first, and when the field is serialized otherwise. By default, the name is the field's own name, and the select offers up to 50 records. `optionsLimit()` changes that limit. You may leave out the title attribute when `getOptionLabelFromRecordUsing()` labels each record.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -346,7 +346,7 @@ Select::make('author_id')
 
 ### Preloading the options
 
-A relationship select that is not searchable sends its options with the page, up to `optionsLimit()`. A searchable one does not. Its list starts empty and fills from the server as the user types. The field asks the endpoint for its first page once, when the list first opens, and clearing the search brings that page back without another request.
+A relationship select that is not searchable sends its options with the page, up to `optionsLimit()`. A searchable one does not. Its list starts empty and fills from the server as the user types. The field asks the endpoint for its first page once, when the list first opens. Clearing the search brings that page back without another request.
 
 If you would like the options sent with the page instead, call `preload()`:
 
@@ -363,7 +363,7 @@ A searchable relationship select that does not preload needs an endpoint. On a r
 
 ### Searching more than one column
 
-By default, the server searches the one attribute `relationship()` names. Pass an array to `searchable()` to search several. A record matches when any column does. The columns shape the query only and the label stays the same, so a user who types part of an email still finds the person listed by name.
+By default, the server searches the one attribute `relationship()` names. Pass an array to `searchable()` to search several. A record matches when any column does. The columns shape the query only and the label stays the same. A user who types part of an email still finds the person listed by name.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -373,7 +373,7 @@ Select::make('owner_id')
     ->searchable(['name', 'email'])
 ```
 
-A column may be a dot path. A leading segment that names a relation on the related model searches through that relation, and one that names a JSON cast attribute reads inside the JSON. A dot path starting with anything else throws. An empty array throws, and so does a column list without `relationship()` or beside `getSearchResultsUsing()`.
+A column may be a dot path. A leading segment that names a relation on the related model searches through that relation. One that names a JSON cast attribute reads inside the JSON. A dot path starting with anything else throws. An empty array throws, and so does a column list without `relationship()` or beside `getSearchResultsUsing()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -404,7 +404,7 @@ Select::make('tags')
 
 The relationship's query bounds every write as well as the options. The select never detaches, releases, attaches or claims a record the query leaves out, and a trashed related record stays attached. A select that is hidden, disabled or `dehydrated(false)` keeps what the record already has.
 
-A resource page saves relationships for you. On an application page, call `fillRelationships()` to fill the form from a record, `withoutRelationships()` to get the record's own attributes from the validated data and `saveRelationships()` once the record is saved:
+A resource page saves relationships for you. On an application page, call `fillRelationships()` to fill the form from a record. Call `withoutRelationships()` to get the record's own attributes from the validated data, and `saveRelationships()` once the record is saved:
 
 ```php
 use App\Forms\ProjectForm;
@@ -510,7 +510,7 @@ A `multiple()` select also gets a second button in the modal. It saves the recor
 
 ### Creating an option on a resource
 
-On a resource form you need no route. A relationship select with `createOptionForm()` and no `createOptionUrl()` submits to the resource's create-option route. That route validates the modal with the rules its fields declare, asks the related model's `create` policy, creates the related record and flashes it to the select.
+On a resource form you need no route. A relationship select with `createOptionForm()` and no `createOptionUrl()` submits to the resource's create-option route. That route validates the modal with the rules its fields declare and asks the related model's `create` policy. It then creates the related record and flashes it to the select.
 
 You may create the option yourself using the `createOptionUsing()` method. The closure receives the validated `$data` and returns the new option's key:
 
@@ -628,7 +628,7 @@ Select::make('owner_id')
 
 You may gray out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
 
-A select whose options come from a relationship, an options endpoint or a search closure throws with `disableOptionWhen()`, because the server does not list those options to check.
+`disableOptionWhen()` throws on a select whose options come from a relationship, an options endpoint or a search closure. The server does not list those options to check.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;

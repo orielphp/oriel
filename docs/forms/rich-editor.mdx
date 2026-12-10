@@ -4,7 +4,7 @@ description: "WYSIWYG rich text field that stores HTML. Covers the Tiptap instal
 keywords: ["wysiwyg", "html editor", "tiptap", "rich text"]
 ---
 
-The rich editor lets a user format prose directly on the page, with headings, lists, tables, images and colors, and stores the result as an HTML string. Reach for it when readers write formatted content. For Markdown text, use the [markdown editor](/forms/markdown-editor).
+The rich editor lets a user format prose directly on the page. It offers headings, lists, tables, images and colors, and stores the result as an HTML string. Reach for it when readers write formatted content. For Markdown text, use the [markdown editor](/forms/markdown-editor).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
@@ -29,13 +29,11 @@ The toolbar carries the attachment and merge tag buttons because the field decla
 The editing surface is [Tiptap](https://tiptap.dev). The renderer loads it on demand, in one chunk with the editor, when an editor is drawn. An editor inside a modal loads when the modal opens. Install the packages in your front end project:
 
 ```bash
-npm install @tiptap/core @tiptap/pm @tiptap/starter-kit @tiptap/extension-subscript @tiptap/extension-superscript @tiptap/extension-text-align @tiptap/extension-image @tiptap/extension-table @tiptap/extension-highlight @tiptap/extension-details
+npm install @tiptap/core @tiptap/pm @tiptap/starter-kit @tiptap/extension-subscript @tiptap/extension-superscript @tiptap/extension-text-align @tiptap/extension-image @tiptap/extension-table @tiptap/extension-highlight @tiptap/extension-details @tiptap/suggestion
 ```
 
-Add `@tiptap/suggestion` to that list for a field that declares merge tags.
-
 <Warning>
-Keep every Tiptap package on the same version. If a package is missing, the field shows its toolbar but the editing surface stays empty.
+Keep every Tiptap package on the same version. The editor imports these packages, so your build fails to resolve one that is missing.
 </Warning>
 
 ## Storing the content
@@ -67,9 +65,9 @@ RichEditor::make('body')
   <img className="hidden dark:block" src="/images/forms/rich-editor/toolbar-dark.png" alt="Rich editor toolbar with six button groups for formatting, headings, alignment, blocks, tables and history" />
 </Frame>
 
-The available buttons are `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `code`, `link`, `textColor`, `h1`, `h2`, `h3`, `paragraph`, `h4`, `h5`, `h6`, `alignStart`, `alignCenter`, `alignEnd`, `alignJustify`, `blockquote`, `codeBlock`, `bulletList`, `orderedList`, `horizontalRule`, `highlight`, `small`, `lead`, `table`, `attachFiles`, `mergeTags`, `grid`, `gridDelete`, `details`, `clearFormatting`, `undo` and `redo`. Naming any other button throws.
+The text buttons are `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `code`, `link`, `textColor`, `highlight` and `small`. The heading and alignment buttons are `h1` to `h6`, `paragraph`, `alignStart`, `alignCenter`, `alignEnd` and `alignJustify`. The block buttons are `blockquote`, `codeBlock`, `bulletList`, `orderedList`, `horizontalRule`, `lead`, `table`, `grid`, `gridDelete` and `details`. The rest are `attachFiles`, `mergeTags`, `clearFormatting`, `undo` and `redo`. Naming any other button throws.
 
-By default, the toolbar has six groups: formatting (`bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `link`), headings (`h2`, `h3`), alignment (`alignStart`, `alignCenter`, `alignEnd`), blocks (`blockquote`, `codeBlock`, `bulletList`, `orderedList`), a group with `table` plus `attachFiles` when attachments are on and `mergeTags` when merge tags are declared, and finally `undo` and `redo`.
+By default, the toolbar has six groups. The first holds `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript` and `link`. The next three hold the headings (`h2`, `h3`), the alignment buttons (`alignStart`, `alignCenter`, `alignEnd`) and the blocks (`blockquote`, `codeBlock`, `bulletList`, `orderedList`). The fifth has `table`, plus `attachFiles` when attachments are on and `mergeTags` when merge tags are declared. The last holds `undo` and `redo`.
 
 To adjust the default set, use `disableToolbarButtons(['table', 'undo', 'redo'])` and `enableToolbarButtons()`. `disableAllToolbarButtons()` removes the toolbar.
 
@@ -200,7 +198,7 @@ The disk must be able to sign temporary URLs. S3 can, and so can Laravel's `loca
 
 The id is encrypted with your application key, so nobody can forge it. It names a file, not a record or a reader, and it does not expire. A reader can copy an id into another record, and the readers of that record then see the file. If that matters, store attachments under a directory per record and check the record when resolving the URL, as below. Rotating your application key without listing the old one in `APP_PREVIOUS_KEYS` makes stored ids unreadable.
 
-To deliver the file another way, such as through a CDN or after a check of your own, pass `getFileAttachmentUrlUsing()` to the field and to the entry that displays the content. It receives the verified path and the record. Returning `null` removes the image's URL.
+To deliver the file another way, pass `getFileAttachmentUrlUsing()` to the field and to the entry that displays the content. It receives the verified path and the record. Returning `null` removes the image's URL.
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -245,7 +243,7 @@ A closure value runs once, and only if its tag appears. A string or number shows
 `RichContentRenderer` takes the same map through its own `mergeTags()` for content you render yourself.
 
 <Warning>
-A user can place any tag id, not only the ones the editor offered. Whoever can write the content can reference every key in the map you display it with, so the map must hold only values those people may read.
+A user can place any tag id, not only the ones the editor offered. Whoever can write the content can reference every key in the map you display it with. The map must hold only values those people may read.
 </Warning>
 
 ## Limiting the length
@@ -323,7 +321,7 @@ You may generate a complete article using `article()`. An article starts with a 
 $content = fake()->orielRichContent()->article(depth: 2)->toHtml();
 ```
 
-The generator offers these blocks: `heading()` (a level from 1 to 6), `paragraphs()`, `lead()`, `bulletList()`, `orderedList()`, `blockquote()`, `codeBlock()`, `horizontalRule()`, `table()`, `grid()` for a column layout, `details()` for a collapsible block, `image()` for an image with a URL (give it `displayWidth` and `displayHeight` for a resized one), and `fileAttachment()` for an existing attachment.
+The generator offers these blocks: `heading()` (a level from 1 to 6), `paragraphs()`, `lead()`, `bulletList()`, `orderedList()`, `blockquote()`, `codeBlock()`, `horizontalRule()` and `table()`. `grid()` adds a column layout and `details()` a collapsible block. `image()` adds an image with a URL, and `displayWidth` and `displayHeight` give it a resized one. `fileAttachment()` adds an existing attachment.
 
 `paragraphs()` can add links and the `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `code`, `small` and `highlight` marks.
 
@@ -379,7 +377,7 @@ Every random choice comes from the same Faker generator, so seeded output is rep
 
 ### Testing the sanitizer with hostile content
 
-By default, the generator produces only well-formed content, which the sanitizer never has to touch. `hostile()` mixes content the sanitizer must remove into the value, such as a `script`, an `on*` handler, a `javascript:` link, a disallowed `style` or `class`, an `iframe` and an image with a `data:` source. You may then assert that the display strips something:
+By default, the generator produces only well-formed content, which the sanitizer never has to touch. `hostile()` mixes content the sanitizer must remove into the value. Examples are a `script`, an `on*` handler, a `javascript:` link, a disallowed `style` or `class`, an `iframe` and an image with a `data:` source. You may then assert that the display strips something:
 
 ```php
 $faker = fake()->orielRichContent()->hostile()->paragraphs(1);
@@ -392,7 +390,7 @@ Here `$stored` carries the hostile content and `$rendered` has it removed.
 
 ## What is not supported
 
-The editor stores HTML only, with no JSON document mode. It has no `linkProtocols()`, custom blocks, `mentions()`, plugin, tool or floating toolbar hooks, `runCommands()` or dropdown toolbar group, and calling one throws. The generator's `mention()`, `mentions()`, `customBlock()`, `block()`, `inline()`, `toArray()` and `toValue()` throw too.
+The editor stores HTML only, with no JSON document mode. These methods exist only to refuse, and calling one throws: `customBlocks()`, `customBlocksGrid()`, `minimalCustomBlockControls()`, `searchableCustomBlocks()`, `mentions()`, `plugins()`, `tools()`, `floatingToolbars()`, `runCommands()`, `json()`, `linkProtocols()`, `preventFileAttachmentPathTampering()`, `saveUploadedFileAttachmentUsing()`, `saveFileAttachmentFromAnotherRecordUsing()` and `getFileAttachmentUrlFromAnotherRecordUsing()`. A toolbar group must be a plain list of button names. The generator's `mention()`, `mentions()`, `customBlock()`, `block()`, `inline()`, `toArray()` and `toValue()` throw too.
 
 ## Method reference
 

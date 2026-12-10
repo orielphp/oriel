@@ -51,7 +51,7 @@ class ContactRequest extends SchemaFormRequest
 
 Build the form in `schema()` the way your page builds it. The action URL does not matter there. The posted body is pushed into the form as its state, so every condition and closure rule reads what the user submitted. That consumes the form instance, so do not reuse it to render the page.
 
-You may add your own rules, attribute names and messages using `ownRules()`, `ownAttributes()` and `ownMessages()`. Each returns an array that is merged over the derived one by key, so a key you declare replaces the derived entry for that key entirely.
+You may add your own rules, attribute names and messages using `ownRules()`, `ownAttributes()` and `ownMessages()`. Each returns an array that is merged over the derived one by key. A key you declare replaces the derived entry for that key entirely.
 
 ```php app/Http/Requests/ContactRequest.php
 namespace App\Http\Requests;
@@ -146,7 +146,7 @@ A field's rules are assembled in a fixed order, which matters when two rules spe
 
 ### Excluding fields from validation
 
-Some fields derive an `exclude` rule instead of their own rules, which drops the key from `validated()` and skips every other rule on it. The fields are those [hidden by a condition](/advanced/reactivity#showing-a-field-only-when-it-applies), those inside a hidden container, those marked `dehydrated(false)`, disabled fields that do not call `dehydrated()`, and those inside a disabled container.
+Some fields derive an `exclude` rule instead of their own rules. It drops the key from `validated()` and skips every other rule on it. The fields are those [hidden by a condition](/advanced/reactivity#showing-a-field-only-when-it-applies), those inside a hidden container, those marked `dehydrated(false)`, disabled fields that do not call `dehydrated()`, and those inside a disabled container.
 
 The server decides this from the values that were posted, never from what the browser claims was visible. A `required()` field that is not on screen can never fail with an error the user cannot see. Sibling rules still read an excluded field's posted value, which is how `confirmed` works against `password_confirmation` above.
 
@@ -225,7 +225,7 @@ Editing a field clears its own message right away, along with any child messages
 
 ## Validating live
 
-You may validate a field before the form is submitted using the `live()` method. A text field validates when the user leaves it, so an error never appears halfway through an email address. `onBlur` and `debounce` only change when the form's conditions are re-evaluated, as [reactivity](/advanced/reactivity#choosing-when-a-field-reacts) describes.
+You may validate a field before the form is submitted using the `live()` method. By default, a live field validates on every change, which for a text input means every keystroke. Call `live(onBlur: true)` to validate when the user leaves it, so an error never appears halfway through an email address. `onBlur` and `debounce` only change when the form's conditions are re-evaluated, as [reactivity](/advanced/reactivity#choosing-when-a-field-reacts) describes.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -255,7 +255,7 @@ Route::post('contact', [ContactController::class, 'store'])
 
 ## Validating compound fields
 
-A checkbox list, a tags input and a key value field hold several values, so a failure can come back under the field's own key (`skills`) or under a child key (`skills.1`, `metadata.role`). The renderer gathers every matching child error under the one field, so a rejected item always shows next to the field the user is looking at. It shows that something in the field is wrong, not which entry.
+A checkbox list, a tags input and a key value field hold several values. A failure can come back under the field's own key (`skills`) or under a child key (`skills.1`, `metadata.role`). The renderer gathers every matching child error under the one field. A rejected item always shows next to the field the user is looking at. It shows that something in the field is wrong, not which entry.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -321,9 +321,9 @@ Do not write `file` or `mimes` on the field's key. The submitted value is a stri
 
 ## Showing errors in hidden tabs
 
-A failed submit never leaves an error out of sight. When a form has tabs, the first tab that contains an error opens and every tab with an error is marked, so a second failure is visible immediately. A collapsed section that contains an error expands. Then the first field showing an error is scrolled into view, without moving focus.
+A failed submit never leaves an error out of sight. When a form has tabs, the first tab that contains an error opens. Every tab with an error is marked, so a second failure is visible immediately. A collapsed section that contains an error expands. Then the first field showing an error is scrolled into view, without moving focus.
 
-Compound field errors count too. A failure keyed `skills.1` reveals the tab holding the `skills` field. The tab is revealed when the set of failing fields changes, which means a submit or a live result, so a tab you switch to afterwards stays open. The marker is an icon with text that assistive technology announces, never color alone.
+Compound field errors count too. A failure keyed `skills.1` reveals the tab holding the `skills` field. The tab is revealed when the set of failing fields changes, which means a submit or a live result. A tab you switch to afterwards stays open. The marker is an icon with text that assistive technology announces, never color alone.
 
 ## Validating wizard steps
 
@@ -333,7 +333,7 @@ Put a rule that spans two steps on the later field. The validator sees the whole
 
 ## Showing errors that have no field
 
-Every error draws beside its field, except one your request produces for a field the form does not show. This happens when your own `rules()` or `ownRules()` names a key the page does not draw, such as a required rule on a field a condition has hidden. The form shows a notice beside the submit button with your server's message and no field label:
+Every error draws beside its field, except one your request produces for a field the form does not show. This happens when your own `rules()` or `ownRules()` names a key the page does not draw. An example is a required rule on a field a condition has hidden. The form shows a notice beside the submit button with your server's message and no field label:
 
 > This form could not be saved, and the problem below is not shown beside any field on this page.
 
