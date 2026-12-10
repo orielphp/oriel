@@ -29,54 +29,22 @@
                 ]
             },
             {
-                "group": "Schemas",
+                "group": "Resources",
                 "pages": [
-                    "schemas/overview",
-                    "schemas/section",
-                    "schemas/grid",
-                    "schemas/flex",
-                    "schemas/fieldset",
-                    "schemas/tabs",
-                    "schemas/wizard",
-                    "schemas/fused-group",
-                    "schemas/stack",
-                    "schemas/text-heading-badge",
-                    "schemas/callout",
-                    "schemas/empty-state",
-                    "schemas/icon-image-list"
-                ]
-            },
-            {
-                "group": "Forms",
-                "pages": [
-                    "forms/overview",
-                    "forms/text-input",
-                    "forms/textarea",
-                    "forms/select",
-                    "forms/checkbox",
-                    "forms/toggle",
-                    "forms/checkbox-list",
-                    "forms/radio",
-                    "forms/toggle-buttons",
-                    "forms/tags-input",
-                    "forms/key-value",
-                    "forms/date-time-pickers",
-                    "forms/color-picker",
-                    "forms/hidden",
-                    "forms/file-upload",
-                    "forms/rich-editor",
-                    "forms/markdown-editor",
-                    "forms/slider",
-                    "forms/country",
-                    "forms/currency",
-                    "forms/phone",
-                    "forms/morph-to-select",
-                    "forms/repeater",
-                    "forms/builder",
-                    "forms/modal-table-select",
-                    "forms/relationships",
-                    "forms/saving-without-navigating",
-                    "forms/validation"
+                    "resources/overview",
+                    "resources/listing",
+                    "resources/creating-and-editing",
+                    "resources/viewing",
+                    "resources/authorization-and-tenancy",
+                    "resources/nested",
+                    "resources/sub-navigation",
+                    {
+                        "group": "Relation managers",
+                        "pages": [
+                            "resources/relation-managers",
+                            "resources/relation-managers/attaching"
+                        ]
+                    }
                 ]
             },
             {
@@ -127,12 +95,61 @@
                 ]
             },
             {
-                "group": "Infolists",
+                "group": "Forms",
                 "pages": [
-                    "infolists/overview",
-                    "infolists/text-entry",
-                    "infolists/entries",
-                    "infolists/repeatable-entry"
+                    "forms/overview",
+                    {
+                        "group": "Fields",
+                        "pages": [
+                            "forms/text-input",
+                            "forms/textarea",
+                            "forms/hidden",
+                            "forms/date-time-pickers",
+                            "forms/color-picker",
+                            "forms/slider",
+                            "forms/currency",
+                            "forms/phone"
+                        ]
+                    },
+                    {
+                        "group": "Choice fields",
+                        "pages": [
+                            "forms/select",
+                            "forms/checkbox",
+                            "forms/checkbox-list",
+                            "forms/radio",
+                            "forms/toggle",
+                            "forms/toggle-buttons",
+                            "forms/country"
+                        ]
+                    },
+                    {
+                        "group": "Rich content",
+                        "pages": [
+                            "forms/rich-editor",
+                            "forms/markdown-editor",
+                            "forms/file-upload"
+                        ]
+                    },
+                    {
+                        "group": "Compound fields",
+                        "pages": [
+                            "forms/repeater",
+                            "forms/builder",
+                            "forms/key-value",
+                            "forms/tags-input",
+                            "forms/morph-to-select",
+                            "forms/modal-table-select"
+                        ]
+                    },
+                    {
+                        "group": "Behaviour",
+                        "pages": [
+                            "forms/validation",
+                            "forms/relationships",
+                            "forms/saving-without-navigating"
+                        ]
+                    }
                 ]
             },
             {
@@ -149,6 +166,33 @@
                 ]
             },
             {
+                "group": "Schemas",
+                "pages": [
+                    "schemas/overview",
+                    "schemas/section",
+                    "schemas/grid",
+                    "schemas/flex",
+                    "schemas/fieldset",
+                    "schemas/tabs",
+                    "schemas/wizard",
+                    "schemas/fused-group",
+                    "schemas/stack",
+                    "schemas/text-heading-badge",
+                    "schemas/callout",
+                    "schemas/empty-state",
+                    "schemas/icon-image-list"
+                ]
+            },
+            {
+                "group": "Infolists",
+                "pages": [
+                    "infolists/overview",
+                    "infolists/text-entry",
+                    "infolists/entries",
+                    "infolists/repeatable-entry"
+                ]
+            },
+            {
                 "group": "Notifications",
                 "pages": [
                     "notifications/overview",
@@ -156,22 +200,11 @@
                 ]
             },
             {
-                "group": "Resources",
+                "group": "Widgets",
                 "pages": [
-                    "resources/overview",
-                    "resources/listing",
-                    "resources/creating-and-editing",
-                    "resources/viewing",
-                    "resources/authorization-and-tenancy",
-                    "resources/nested",
-                    "resources/sub-navigation",
-                    {
-                        "group": "Relation managers",
-                        "pages": [
-                            "resources/relation-managers",
-                            "resources/relation-managers/attaching"
-                        ]
-                    }
+                    "widgets/stats",
+                    "widgets/charts",
+                    "widgets/dashboards"
                 ]
             },
             {
@@ -184,31 +217,38 @@
                 ]
             },
             {
-                "group": "Widgets",
+                "group": "Customizing",
                 "pages": [
-                    "widgets/stats",
-                    "widgets/charts",
-                    "widgets/dashboards"
+                    "advanced/theming",
+                    "advanced/localization",
+                    "advanced/extra-attributes",
+                    "advanced/extending",
+                    "advanced/configuration"
                 ]
             },
             {
-                "group": "Advanced",
+                "group": "Data",
+                "pages": [
+                    "advanced/exports",
+                    "advanced/imports",
+                    "advanced/saved-views",
+                    "advanced/global-search"
+                ]
+            },
+            {
+                "group": "Concepts",
                 "pages": [
                     "advanced/closures",
-                    "advanced/enums",
                     "advanced/reactivity",
-                    "advanced/deferred-regions",
-                    "advanced/saved-views",
-                    "advanced/imports",
-                    "advanced/exports",
-                    "advanced/global-search",
-                    "advanced/theming",
-                    "advanced/extending",
-                    "advanced/extra-attributes",
-                    "advanced/configuration",
-                    "advanced/deploying",
-                    "advanced/localization",
+                    "advanced/enums",
+                    "advanced/deferred-regions"
+                ]
+            },
+            {
+                "group": "Testing and operations",
+                "pages": [
                     "advanced/testing",
+                    "advanced/deploying",
                     "advanced/wire-protocol"
                 ]
             }
