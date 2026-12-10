@@ -213,23 +213,23 @@ A deferred tab needs no `key()`, because its key comes from its label. Set one y
 
 `Tabs`:
 
-- `make(?string $label = null)` Create the tabs; the label names the tab list for assistive technology.
+- `make(?string $label = null)` Create the tabs. The label names the tab list for assistive technology.
 - `label(string|Closure $label)` Set the tab list's accessible name.
 - `hiddenLabel(bool|Closure $condition = true)` Always throws on the tabs container.
-- `tabs(array $tabs)` The `Tab` children; any other component throws.
+- `tabs(array $tabs)` The `Tab` children. Any other component throws.
 - `columns(int|array $columns = 2)` The grid of every tab that does not set its own.
 - `activeTab(int|Closure $activeTab)` Position of the opening tab, counting from 1.
-- `contained(bool|Closure $condition = true)` Draw the bordered surface (default); `false` removes it.
+- `contained(bool|Closure $condition = true)` Draw the bordered surface (default). `false` removes it.
 - `vertical(bool|Closure $condition = true)` Put the tab list beside the panels.
-- `scrollable(bool|Closure $condition = true)` Scroll an overflowing tab list (default); `false` wraps it.
-- `persistTabInQueryString(string|Closure|null $key = 'tab')` Keep the active tab in this query parameter; `null` turns it off.
+- `scrollable(bool|Closure $condition = true)` Scroll an overflowing tab list (default). `false` wraps it.
+- `persistTabInQueryString(string|Closure|null $key = 'tab')` Keep the active tab in this query parameter. `null` turns it off.
 - `disabled(bool|Closure $condition = true)` Disable every field inside.
 - `disabledOn(Operation|string|array $operations)` Disable every field inside on these operations.
 - `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
 
 `Tabs\Tab`:
 
-- `make(?string $label = null)` Create a tab; the label is the tab's name and derives its key.
+- `make(?string $label = null)` Create a tab. The label is the tab's name and derives its key.
 - `label(string|Closure $label)` Set the tab's label.
 - `columns(int|array $columns = 2)` The tab's own grid. One column unless this or `Tabs::columns()` says otherwise.
 - `icon(string|Closure $icon)` Registered icon beside the label.

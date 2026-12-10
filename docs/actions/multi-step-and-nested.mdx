@@ -3,7 +3,7 @@ title: "Multi-step and nested actions"
 description: "Build a multi-step action modal with a wizard, chain modals from the server, and open nested actions that read the parent modal's data."
 ---
 
-A modal can hold more than one screen. The `steps()` method puts a wizard in the modal body, a server handler can open the next modal after each submit, and an action drawn inside a modal can read the values in the modal around it. This page builds on [modals](/actions/modals).
+A modal can hold more than one screen. The `steps()` method puts a wizard in the modal body. A server handler can open the next modal after each submit. An action drawn inside a modal can read the values in the modal around it. This page builds on [modals](/actions/modals).
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -66,7 +66,7 @@ Without `HandlePrecognitiveRequests` on the route, the page refuses to render, b
 
 ## Chaining one modal into the next
 
-If the next step depends on what the reader just submitted, open it from the server instead. The handler validates the submit and sends `Effect::openModal()` with an action it built from the answer. The client closes the modal that submitted, so the handler does not close it. The next modal opens in its place. A plain button opens the first modal the same way:
+If the next step depends on what the reader submitted, open it from the server instead. The handler validates the submit and sends `Effect::openModal()` with an action it built from the answer. The client closes the modal that submitted, so the handler does not close it. The next modal opens in its place. A plain button opens the first modal the same way:
 
 ```php app/Http/Controllers/SetupChainController.php
 use Illuminate\Http\RedirectResponse;

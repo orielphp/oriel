@@ -55,7 +55,7 @@ Every child is reached through its parent. A task id that belongs to a different
 
 ## Choosing the relationship
 
-`$relationship` names a method on the parent model. A manager supports `HasMany`, `MorphMany`, `BelongsToMany` and `MorphToMany`, and any other type throws an `InvalidArgumentException` that names the supported set. For a `BelongsTo`, `HasOne` or `MorphOne`, use a [select](/forms/select) with `relationship()` instead.
+`$relationship` names a method on the parent model. A manager supports `HasMany`, `MorphMany`, `BelongsToMany`, `MorphToMany`, `HasManyThrough` and `HasOneThrough`. Any other type throws an `InvalidArgumentException` that names the supported set. For a `BelongsTo`, `HasOne` or `MorphOne`, use a [select](/forms/select) with `relationship()` instead.
 
 A `HasMany` or `MorphMany` manager creates, edits and deletes its rows, and can associate and dissociate existing ones. A `BelongsToMany` or `MorphToMany` manager can also attach and detach through the pivot table, which [Attaching and associating](/resources/relation-managers/attaching) covers.
 

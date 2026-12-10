@@ -265,7 +265,7 @@ Hiding a button is not authorization. A hidden action's route is still reachable
 
 ## Requiring confirmation
 
-You may ask the reader to confirm before the action runs using the `requiresConfirmation()` method. The reader must confirm to proceed, and cancelling sends nothing. By default, the dialog is headed by the action's label, asks "Are you sure you would like to do this?", draws a warning triangle in the action's color and offers Confirm and Cancel buttons:
+You may ask the reader to confirm before the action runs using the `requiresConfirmation()` method. The reader must confirm to proceed, and cancelling sends nothing. By default, the dialog is headed by the action's label and asks "Are you sure you would like to do this?" It draws a warning triangle in the action's color and offers Confirm and Cancel buttons:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -451,6 +451,8 @@ The [notifications page](/notifications/overview) covers the title, body, status
 - `action(string|Closure $url)` Posts to a route. Excludes `url()`.
 - `method(string $method)` Sets the request method: `get`, `post`, `put`, `patch` or `delete`. Refused beside `url()`.
 - `key(string $key)` Names the action, which a per record condition and a row's hidden actions need. Derived from a literal label when unset.
+- `savesForm(bool $condition = true)` Commits the enclosing form. Excludes `url()` and `action()`. See [saving without navigating](/forms/saving-without-navigating).
+- `using(?Closure $using)` Replaces the work a prebuilt action does by default. See [prebuilt actions](/actions/prebuilt).
 
 ### Appearance
 
@@ -486,6 +488,47 @@ The [notifications page](/notifications/overview) covers the title, body, status
 
 The remaining modal options are on [the modals page](/actions/modals#method-reference).
 
+### Authorization and limits
+
+- `authorize(mixed $abilities, Model|string|array|null $arguments = null)` Restricts the action to a Gate ability, a list of abilities or a closure.
+- `authorizeAny(string|UnitEnum|array $abilities, Model|array|null $arguments = null)` Passes when one of the abilities does.
+- `authorizationMessage(string|Closure|null $message)` Replaces the refusal's message.
+- `authorizationTooltip(bool|Closure $condition = true)` Draws a refused action disabled, with the message as its tooltip.
+- `authorizationNotification(bool|Closure $condition = true)` Draws a refused action enabled and answers its call with the message as a toast.
+- `authorizeIndividualRecords(bool|string|UnitEnum|Closure|null $callback = true)` Leaves out the selected records that the ability or closure refuses.
+- `rateLimit(int|Closure|null $maxAttempts)` Allows this many calls a minute.
+
+These are covered in [running an action's code](/actions/closures).
+
+### Notifications and redirects
+
+- `successNotification(Notification|Closure|null $notification)` Replaces the success notification. `null` turns it off.
+- `successNotificationTitle(string|Closure|null $title)` Sets the success title.
+- `failureNotification(Notification|Closure|null $notification)` Replaces the failure notification. `null` turns it off.
+- `failureNotificationTitle(string|Closure|null $title)` Sets the failure title.
+- `failureNotificationBody(string|Closure|null $body)` Sets the failure body.
+- `unauthorizedNotification(Notification|Closure|null $notification)` Replaces the toast of `authorizationNotification()`. `null` turns it off.
+- `unauthorizedNotificationTitle(string|Closure|null $title)` Sets its title.
+- `rateLimitedNotification(Notification|Closure|null $notification)` Replaces the "Too many attempts" toast. `null` turns it off.
+- `rateLimitedNotificationTitle(string|Closure|null $title)` Sets its title.
+- `sendSuccessNotification(array $named = [])`, `sendFailureNotification(array $named = [])`, `sendUnauthorizedNotification(Response $response)` and `sendRateLimitedNotification(int $seconds)` Send that notification now.
+- `successRedirectUrl(string|Closure|null $url)` Where the reader goes after success.
+- `failureRedirectUrl(string|Closure|null $url)` Where the reader goes after a failure.
+- `success()` and `failure()` Record the outcome from inside the closure.
+- `halt()` and `cancel()` Stop the action. See [lifecycle hooks](/actions/lifecycle-hooks).
+- `missingBulkAuthorizationFailureNotificationMessage(string|Closure|null $message)` and `missingBulkProcessingFailureNotificationMessage(string|Closure|null $message)` Reword a bulk action's failure body.
+
+### Selected records
+
+- `accessSelectedRecords(bool $condition = true)` Lets a plain action post the table's selection.
+- `deselectRecordsAfterCompletion(bool $condition = true)` Clears the selection once the action succeeds.
+
+Both are covered in [bulk actions](/tables/actions/bulk).
+
+### Deprecated
+
+- `visibleForRecord(Closure $callback)` and `hiddenForRecord(Closure $callback)` Deprecated names for `visible()` and `hidden()`.
+
 ### Keyboard shortcuts
 
 - `keyBindings(string|array $bindings)` Fires the action from the keyboard, such as `mod+s`.
@@ -502,7 +545,7 @@ The remaining modal options are on [the modals page](/actions/modals#method-refe
 ### Modal forms
 
 - `schema(array|Closure $components)` Collects input in a modal before the action runs.
-- `prefill(Closure|array|string|bool $prefill = true)` Fills the form before it opens.
+- `prefill(bool|string|array|Closure $prefill = true)` Fills the form before it opens.
 - `keepOpen(bool|Closure $condition = true)` Keeps the modal open after a successful submit.
 - `steps(array $steps)` Puts a wizard in the modal.
 

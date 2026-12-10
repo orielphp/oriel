@@ -337,13 +337,13 @@ Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so eac
 - `beforeReplicaSaved(?Closure $callback)` Runs before the copy is saved.
 - `afterReplicaSaved(?Closure $callback)` Runs after the copy is saved.
 - `getReplica()` The saved copy.
-- `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control; with no schema on a resource list, the view page.
+- `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control. With no schema on a resource list, the view page.
 - `CreateAction::make()` Label "New :label", a modal of its schema that creates a record of its model on the page's call route, through its relationship when it has one, and says Created. 
 - `model(string|Closure|null $model)` The model the action creates.
 - `relationship(?Closure $relationship)` Save through a relation.
 - `modelLabel(?string $label)` The label in "New :label".
 - `createAnother(bool $condition = true)` Offer "Create & create another".
-- `EditAction::make()` Label Edit, primary, the pencil icon; with `schema()` a modal form filled from the record that updates it and says Saved; with no schema on a resource list, the edit page.
+- `EditAction::make()` Label Edit, primary, the pencil icon. With `schema()` a modal form filled from the record that updates it and says Saved. With no schema on a resource list, the edit page.
 - `tableIcon(string|Closure|null $icon)` The icon an action draws in a table when it sets no `icon()`. Any action takes it.
 - `groupedIcon(string|Closure|null $icon)` The icon an action draws in an action group's menu when it sets no `icon()`. Any action takes it.
 

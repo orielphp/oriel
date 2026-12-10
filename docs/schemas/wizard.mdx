@@ -285,15 +285,15 @@ The progress list is an ordered list of buttons, and the current step carries th
 
 - `make(array $steps = [])` Create the wizard, optionally with its steps.
 - `label(string|Closure $label)` Name the progress list for assistive technology.
-- `steps(array $steps)` The `Step` children; at least one, and nothing else.
+- `steps(array $steps)` The `Step` children. At least one, and nothing else.
 - `hiddenLabel(bool|Closure $condition = true)` Always throws on a wizard.
 - `columns(int|array $columns = 2)` The grid of every step that does not set its own.
 - `startOnStep(int|Closure $startStep)` Position of the opening step, counting from 1.
-- `persistStepInQueryString(string|Closure|null $key = 'step')` Keep the current step in this query parameter; `null` turns it off.
+- `persistStepInQueryString(string|Closure|null $key = 'step')` Keep the current step in this query parameter. `null` turns it off.
 - `skippable(bool|Closure $condition = true)` Validate nothing on Next and make every marker clickable.
 - `hiddenHeader(bool|Closure $condition = true)` Remove the progress list.
-- `nextAction(?Closure $callback)` Modify the Next button; only `label()` and `color()` apply.
-- `previousAction(?Closure $callback)` Modify the Back button; only `label()` and `color()` apply.
+- `nextAction(?Closure $callback)` Modify the Next button. Only `label()` and `color()` apply.
+- `previousAction(?Closure $callback)` Modify the Back button. Only `label()` and `color()` apply.
 - `submitLabel(string|Closure $label)` Name the last step's submit button.
 - `cancelLabel(string|Closure $label)` Name the first step's cancel button in a modal.
 - `disabled(bool|Closure $condition = true)` Disable every field inside.
@@ -302,11 +302,11 @@ The progress list is an ordered list of buttons, and the current step carries th
 
 `Wizard\Step`:
 
-- `make(?string $label = null)` Create a step; the label is required and derives the step's key.
+- `make(?string $label = null)` Create a step. The label is required and derives the step's key.
 - `label(string|Closure $label)` Set the step's label.
 - `description(string|Closure $description)` Line under the step's name.
 - `icon(string $icon)` Icon in the step's marker.
-- `completedIcon(string $icon)` Icon once the reader is past the step; a check by default.
+- `completedIcon(string $icon)` Icon once the reader is past the step. A check by default.
 - `hiddenLabel(bool|Closure $condition = true)` Show only the marker, keeping the label as its accessible name.
 - `columns(int|array $columns = 2)` The step's own grid. One column unless this or `Wizard::columns()` says otherwise.
 - `deferLoading(bool|Closure $condition = true)` Load the step's fields when the reader reaches it.

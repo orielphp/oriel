@@ -326,8 +326,8 @@ Oriel derives the key from the heading once, when you call `deferLoading()` or `
 - `schema(array $components)` The content.
 - `columns(int|array $columns = 2)` Content grid, one column by default.
 - `collapsible(bool|Closure $condition = true)` Let the reader fold the content.
-- `collapsed(bool|Closure $condition = true)` Start folded; implies `collapsible()`.
-- `persistCollapsed(bool|Closure $condition = true)` Remember the reader's choice in their browser; implies `collapsible()`.
+- `collapsed(bool|Closure $condition = true)` Start folded. Implies `collapsible()`.
+- `persistCollapsed(bool|Closure $condition = true)` Remember the reader's choice in their browser. Implies `collapsible()`.
 - `footer(array $components)` Components below the content.
 - `footerActions(array $actions)` Actions in a row below the content. Each call adds to the row.
 - `footerActionsAlignment(Alignment|string|Closure|null $alignment)` Where the footer actions sit: `start` by default, `center`, `end` or `between`.

@@ -209,3 +209,5 @@ Every component has these methods. Each component's page lists its own methods, 
 - `columnStart(int|string|array|Closure $start)` Grid line the component starts on, `1` to `12`, `-1` to `-12` or `auto`.
 - `columnOrder(int|string|array|Closure $order)` Visual order in a grid or flex row, `1` to `12`, `-1` to `-12`, `first` or `last`.
 - `grow(bool|Closure $condition = true)` Whether the component fills free space in a flex row. `true` by default.
+- `lazyLoaded(bool $condition = true)` A component in a page's widget band loads after the page draws unless this is `false`. See [pages](/pages/overview).
+- `placeholderHeight(?string $height)` Height of the placeholder a lazy loaded widget draws while it loads.

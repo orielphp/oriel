@@ -85,13 +85,13 @@ Action::make('Close books')
     })
 ```
 
-`authorizationTooltip()` draws a refused action disabled, with the refusal's message, or `authorizationMessage()`, as its tooltip. `authorizationNotification()` draws it enabled and answers its call with the message as a danger toast, running nothing. An action with a modal is drawn with none of its modal content for that reader, its fields and `fillForm()` values included. The click asks the page, which answers the toast and opens nothing. Such an action is wired for that request on every page, so it needs a `key()` or a literal label.
+`authorizationTooltip()` draws a refused action disabled, with the refusal's message, or `authorizationMessage()`, as its tooltip. `authorizationNotification()` draws it enabled and answers its call with the message as a persistent danger toast, running nothing. You may change that toast using `unauthorizedNotificationTitle()`, or replace it using `unauthorizedNotification()`. An action with a modal is drawn with none of its modal content for that reader, its fields and `fillForm()` values included. The click asks the page, which answers the toast and opens nothing. Such an action is wired for that request on every page, so it needs a `key()` or a literal label.
 
 On a resource's pages, the prebuilt actions ask the resource's abilities without an `authorize()` of their own. `EditAction` asks `update`. The `view`, `delete`, `replicate`, `forceDelete` and `restore` actions ask the ability of the same name. The bulk forms ask `deleteAny`, `forceDeleteAny` and `restoreAny`. On a relation manager's page, a child asks the owner's `update` and the manager's check.
 
 A page of your own may override `getDefaultActionAuthorizationResponse()`. Every action on the page that has no `authorize()` of its own asks it. That includes a custom action, a cell action, a page form's component action, a repeater's or builder's item action, and an action of a table inside a row's modal. A refusal hides, disables or notifies as an `authorize()` refusal does. Return `null` for an action the page leaves alone.
 
-You may limit how often an action runs using the `rateLimit()` method. `rateLimit(5)` allows five calls a minute per reader, action, row and arguments, so each repeater item is limited apart.
+You may limit how often an action runs using the `rateLimit()` method. `rateLimit(5)` allows five calls a minute per reader, action, row and arguments, so each repeater item is limited apart. You may change the "Too many attempts" toast using `rateLimitedNotificationTitle()` or `rateLimitedNotification()`. Their closures receive `$seconds` and `$minutes` until the next attempt.
 
 ## Notifications and the redirect
 
@@ -113,7 +113,7 @@ Action::make('Publish')
     ->successRedirectUrl(fn (Model $record): string => "/posts/{$record->getKey()}")
 ```
 
-A notification sends only when it has a title. `successNotification(null)` turns it off. A closure receives the built `$notification` to change or replace.
+A notification sends only when it has a title. `successNotification(null)` turns it off. A closure receives the built `$notification` to change or replace. A failure notification is persistent and danger colored, or a warning when part of a bulk selection succeeded. You may give it a body using `failureNotificationBody()`.
 
 ## Bulk actions
 

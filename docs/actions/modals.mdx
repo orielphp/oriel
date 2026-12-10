@@ -43,7 +43,7 @@ The closure may also declare `$schema`, `$form` or `$infolist`, which is the mod
 
 ## Setting the heading, description and width
 
-You may name the modal using the `modalHeading()` and `modalDescription()` methods. By default, the heading is the action's label. `modalWidth()` takes a `Width` case: `ExtraSmall`, `Small`, `Medium`, `Large`, `ExtraLarge`, `TwoExtraLarge` up to `SevenExtraLarge`, or `Screen`.
+You may name the modal using the `modalHeading()` and `modalDescription()` methods. By default, the heading is the action's label. `modalWidth()` takes a `Width` case: `ExtraSmall`, `Small`, `Medium`, `Large`, `ExtraLarge`, `TwoExtraLarge` up to `SevenExtraLarge`, `Full` or `Screen`.
 
 Every modal option needs a modal to sit in. On an action without `schema()`, `requiresConfirmation()` or `modalContent()`, each one throws an `InvalidArgumentException` when Oriel draws the action:
 
@@ -610,7 +610,7 @@ Every method below is on `Action`. [Actions](/actions/overview#method-reference)
 - `modalDescription(string|Closure $description)` Text under the heading.
 - `modalWidth(Width|Closure $width)` Modal width, from `ExtraSmall` to `SevenExtraLarge`, or `Screen`.
 - `modalIcon(string|Closure|null $icon)` A registered icon in the modal's header.
-- `modalIconColor(string|Closure|null $color)` The icon's colour, defaulting to the action's.
+- `modalIconColor(string|Closure|null $color)` The icon's color, defaulting to the action's.
 - `slideOver(bool|Closure $condition = true)` Draw the modal as an edge panel.
 - `extraModalWindowAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the modal window.
 - `extraModalOverlayAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the backdrop behind the modal.

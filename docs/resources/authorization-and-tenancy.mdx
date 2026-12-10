@@ -206,7 +206,7 @@ Route::middleware(['auth', AuthorizeResourceAccess::class.':'.ProjectResource::c
 
 The gate checks `viewAny` only. Your handler still asks the ability it needs, such as `update` on the record, with `Gate::authorize()` or `ProjectResource::authorizeWrite('update', $record)`. Register a route with a literal segment before `ProjectResource::routes()`, or the resource's `/{record}` routes match it first.
 
-The older spelling, `->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class)`, still works. A route group cannot carry it, because a group has no `defaults()`. Give a route the parameter or the default, not two different resources. A route that names both and disagrees throws a `LogicException` when it is requested. A parameter that is not a `Resource` class throws an `InvalidArgumentException` naming the route, and so does a route that has the gate and names no resource. The parameter survives `route:cache`.
+The older spelling, `->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class)`, still works. A route group cannot carry it, because a group has no `defaults()`. Give a route the parameter or the default, not two different resources. A route that names both and disagrees throws a `LogicException` when it is requested. A parameter that is not a `Resource` class throws an `InvalidArgumentException` naming the route. A route that has the gate and names no resource throws a `LogicException`. The parameter survives `route:cache`.
 
 ## Knowing what the policy check does not cover
 

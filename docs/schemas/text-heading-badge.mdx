@@ -211,7 +211,7 @@ Section::make('Oriel link check')
 
 - `make(?string $content = null)` Create a text, optionally with its content.
 - `content(string|Closure $content)` The text to display.
-- `color(string|Closure $color)` `primary`, `gray`, `danger`, `success`, `warning` or `info`; otherwise inherited. Colors the badge under `badge()`.
+- `color(string|Closure $color)` `primary`, `gray`, `danger`, `success`, `warning` or `info`. Otherwise inherited. Colors the badge under `badge()`.
 - `weight(FontWeight|string $weight)` Font weight.
 - `size(TextSize|string $size)` `xs`, `sm`, `md` or `lg`.
 - `fontFamily(FontFamily|string $family)` `sans`, `serif` or `mono`.
@@ -220,7 +220,7 @@ Section::make('Oriel link check')
 - `iconSize(IconSize|string $size)` Size of the icon.
 - `tooltip(string|Closure $tooltip)` Tooltip on hover and focus.
 - `copyable(bool|Closure $condition = true)` Offer the text for copying.
-- `copyMessage(string|Closure $message)` Message shown after copying; implies `copyable()` unless you already declared it, a closure included.
+- `copyMessage(string|Closure $message)` Message shown after copying. Implies `copyable()` unless you already declared it, a closure included.
 - `badge(bool|Closure $condition = true)` Draw the text as a badge. `color()` then colors the badge, and `icon()` sits inside it.
 
 ### Badge

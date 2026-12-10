@@ -3,7 +3,7 @@ title: "Effects"
 description: "Send effects from a route handler: open or close a modal, refresh one page region, dispatch a browser event or close a notification after a request."
 ---
 
-An effect is an instruction the server sends back with a response. The renderer carries it out when the page arrives. You reach for one when a handler needs to change something on the page that a redirect alone does not, such as opening the next modal, reloading one region or telling your own JavaScript that something happened.
+An effect is an instruction the server sends back with a response. The renderer carries it out when the page arrives. You reach for one when a handler must change something a redirect alone cannot. Examples are opening the next modal, reloading one region or telling your own JavaScript that something happened.
 
 ```php
 use Oriel\Oriel\Effects\Effect;
