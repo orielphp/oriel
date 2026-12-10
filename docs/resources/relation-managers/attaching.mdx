@@ -4,7 +4,9 @@ description: "Attach and detach existing records on many to many relation manage
 keywords: ["many to many", "pivot", "attach", "detach", "associate", "link existing records"]
 ---
 
-A relation manager can link records that already exist to its parent, as well as create new ones. A `BelongsToMany` or `MorphToMany` relationship links through a pivot row, so it attaches and detaches. A `HasMany` or `MorphMany` relationship points the child's foreign key at the parent, so it associates and dissociates. This page covers many to many links on a relation manager. To pick related records in a form instead, see the [select](/forms/select) and [checkbox list](/forms/checkbox-list) fields.
+A relation manager can link records that already exist to its parent, as well as create new ones. A `BelongsToMany` or `MorphToMany` relationship links through a pivot row, so it attaches and detaches. A `HasMany` or `MorphMany` relationship points the child's foreign key at the parent, so it associates and dissociates.
+
+This page covers both on a relation manager. To pick related records in a form instead, see the [select](/forms/select) and [checkbox list](/forms/checkbox-list) fields.
 
 ```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
 use App\Http\Requests\AttachCollaboratorRequest;
@@ -108,7 +110,7 @@ class CollaboratorsRelationManager extends RelationManager
   <img className="hidden dark:block" src="/images/resources/relation-managers/attaching/attach-modal-dark.png" alt="Attach collaborator modal with a Record picker, a Role select and Attach and Attach and attach another buttons" />
 </Frame>
 
-The picker is an ordinary [searchable select](/forms/select) with its options served by a route scoped to this parent. The button reads "Attach" and the modal "Attach collaborator", with the related model's label, which `$modelLabel` sets. The picker leaves out records that are already attached, unless the manager allows duplicates.
+The picker is an ordinary [searchable select](/forms/select) with its options served by a route scoped to this parent. The button reads "Attach" and the modal "Attach Collaborator", with the related model's label in title case, which `$modelLabel` sets. The picker leaves out records that are already attached, unless the manager allows duplicates.
 
 The action asks the related model's `attach` policy method. Oriel drops a key the picker would not offer on submit, and a key that is already attached.
 
@@ -171,7 +173,7 @@ class CollaboratorsRelationManager extends RelationManager
 
 The columns never reach the browser and have no effect on what an option shows. The picker above still lists people by name, and a user who types part of an email finds the person anyway. A column may be a dot path whose leading segment names a relationship, which searches through it. An empty array throws, because it would match every record.
 
-Oriel escapes a search term before it reaches `LIKE`, so searching for `%` finds records containing one. The search ignores case on PostgreSQL, where `LIKE` is case sensitive, and respects case elsewhere. To choose either way, set `$forceSearchCaseInsensitive` to `true` or `false`.
+Oriel escapes a search term before it reaches `LIKE`, so searching for `%` finds records containing one. The search folds case on PostgreSQL, where `LIKE` is case sensitive. Elsewhere it leaves case to the database's `LIKE`. To choose either way, set `$forceSearchCaseInsensitive` to `true` or `false`.
 
 ### Preloading the options
 
@@ -263,9 +265,11 @@ public function collaborators(): BelongsToMany
 
 Pivot fields need an `$attachRequest`, a form request that validates them. Passing fields without one throws an `InvalidArgumentException` when you build the action, so validated pivot data cannot silently vanish. A manager that attaches with no pivot fields does not need it.
 
-Read a pivot attribute in a table column as `pivot.<column>`, such as `TextColumn::make('pivot.role')`. You may edit it through an ordinary edit action. The edit form is prefilled with the pivot's attributes beside the related record's own, and a save writes the pivot row and the related record separately. Form fields stay flat, so the `pivot.` prefix appears only in table columns.
+Read a pivot attribute in a table column as `pivot.<column>`, such as `TextColumn::make('pivot.role')`. You may edit it through an ordinary edit action. The edit form is prefilled with the pivot's attributes beside the related record's own. A save writes the pivot row and the related record separately.
 
-A create form can carry pivot fields too. On a `BelongsToMany` or `MorphToMany` manager, the fields of the create modal that match the relationship's `withPivot()` columns are written to the new row's pivot, in one transaction with the row itself. To change that write, override `handlePivotCreation($relation, $child, $pivotData)`.
+Form fields stay flat, so the `pivot.` prefix appears only in table columns.
+
+A create form can carry pivot fields too. On a `BelongsToMany` or `MorphToMany` manager, the create modal's fields that match the relationship's `withPivot()` columns are written to the new row's pivot. The write shares one transaction with the row itself. To change that write, override `handlePivotCreation($relation, $child, $pivotData)`.
 
 ## Detaching records
 
@@ -292,11 +296,13 @@ class CollaboratorsRelationManager extends RelationManager
 }
 ```
 
-A row action detaches the row that was clicked. When the manager allows duplicates, a row is a pivot row, so detaching removes exactly that one and leaves a second copy of the same record alone. The notification after a bulk detach counts the rows in the manager's own words, such as "Detached 2 collaborators" once you declare `$pluralModelLabel`.
+A row action detaches the row that was clicked. When the manager allows duplicates, a row is a pivot row. Detaching removes exactly that one and leaves a second copy of the same record alone. The notification after a bulk detach counts the rows in the manager's own words, such as "Detached 2 collaborators" once you declare `$pluralModelLabel`.
 
 ## Associating and dissociating
 
-A `HasMany` or `MorphMany` child already exists somewhere and needs its foreign key pointed at this parent. `associateAction()` opens the same picker as attach, with no pivot fields. `dissociateAction()` and `dissociateBulkAction()` clear the link again. Dissociating sets the foreign key to null, and the morph type too on a `MorphMany`. It never deletes the record:
+A `HasMany` or `MorphMany` child already exists somewhere and needs its foreign key pointed at this parent. `associateAction()` opens the same picker as attach, with no pivot fields. `dissociateAction()` and `dissociateBulkAction()` clear the link again.
+
+Dissociating sets the foreign key to null, and the morph type too on a `MorphMany`. It never deletes the record:
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 use App\Resources\ProjectResource;
@@ -345,7 +351,9 @@ Every attach and associate route asks the related model's policy, and a model wi
 | dissociate | `dissociate` | the user and the child |
 | bulk dissociate | `dissociateAny` | the user |
 
-The picker's options route asks what the write it feeds asks. That is the parent's `update`, the related policy's `attach` or `associate`, and that the action is drawn for the reader. It answers 403 otherwise. [Authorizing the routes](/resources/relation-managers#authorizing-the-routes) covers the parent's own `update` check and the hooks that change any of this. A manager marked read-only hides all of these actions and answers 403 on their routes.
+The picker's options route asks what the write it feeds asks. That is the parent's `update`, the related policy's `attach` or `associate`, and that the action is drawn for the reader. It answers 403 otherwise. [Authorizing the routes](/resources/relation-managers#authorizing-the-routes) covers the parent's own `update` check and the hooks that change any of this.
+
+A manager marked read-only hides all of these actions and answers 403 on their routes.
 
 ## Reference
 

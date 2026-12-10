@@ -7,7 +7,7 @@ A record can have several pages: view, edit, and a page for each relationship yo
 
 ## Record sub navigation
 
-You may link a record's pages using the `getRecordSubNavigation()` method on the resource. Return the pages through the page's `generateNavigationItems()`. Pick where they draw with `$subNavigationPosition`: `Start` (the default, a column before the content), `End` (a column after it) or `Top` (a row of tabs above it):
+You may link a record's pages using the `getRecordSubNavigation()` method on the resource. Return the pages through the page's `generateNavigationItems()`. Pick where they draw with `$subNavigationPosition`: `Start` (the default, a column before the content on wide screens), `End` (a column after it) or `Top` (a row of tabs above it):
 
 ```php
 use Oriel\Oriel\Page;
@@ -29,7 +29,9 @@ class PostResource extends Resource
 }
 ```
 
-Each page is listed with its navigation label and icon. The defaults are "View" with an eye and "Edit" with a pen, and a related records page uses its relationship's title. The page the reader is on is marked as the current one. Oriel leaves out a page the reader may not open. The view page asks the `view` policy, the edit page asks `update`, and a related records page asks the related model's `viewAny`. A page with `$shouldRegisterNavigation = false` is left out too.
+Each page is listed with its navigation label and icon. The defaults are "View" with an eye and "Edit" with a square pen, and a related records page uses its relationship's title. The page the reader is on is marked as the current one.
+
+Oriel leaves out a page the reader may not open. The view page asks the `view` policy, the edit page asks `update`, and a related records page asks the related model's `viewAny`. A page with `$shouldRegisterNavigation = false` is left out too.
 
 ## A page for a relationship
 
@@ -122,7 +124,9 @@ class ManagePostComments extends ManageRelatedRecords
 }
 ```
 
-In both forms, a write asks the record's `update` policy first, then the related model's own ability, such as `create`, `update`, `delete` or `deleteAny`. An action the reader may not use is hidden, row by row, and answers 403. Set `$relationshipTitle` to name the relationship when the relationship's own words do not fit.
+In both forms, a write asks the record's `update` policy first, then the related model's own ability, such as `create`, `update`, `delete` or `deleteAny`. An action the reader may not use is hidden, row by row, and answers 403.
+
+A page that declares its own table names the relationship from `$relationship`. Set `$relationshipTitle` when those words do not fit. A page that names a manager takes the title from the manager's `$title`.
 
 ## Method reference
 
@@ -131,6 +135,6 @@ In both forms, a write asks the record's `update` policy first, then the related
 - `generateNavigationItems(array $components): array` Builds the links for the page classes you pass. Called on the page.
 - `ManageRelatedRecords::$relationManager` The relation manager the page draws.
 - `ManageRelatedRecords::$relationship` The relationship name, when the page declares its own table.
-- `ManageRelatedRecords::$relationshipTitle` The title that names the relationship.
+- `ManageRelatedRecords::$relationshipTitle` The title that names the relationship, when the page declares its own table.
 - `ManageRelatedRecords::$navigationIcon` The page's sub navigation icon. Defaults to `layers`.
 - `table(Table $table): Table`, `form(Form $form): Form`, `infolist(Infolist $infolist): Infolist` Override on the page to declare its own table, form and infolist.

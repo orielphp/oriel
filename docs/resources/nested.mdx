@@ -89,7 +89,7 @@ Three static properties describe the nesting:
 - `$parentRelationship` is the relationship on the parent model that holds the children. It defaults to the plural camel case of the child model's basename, such as `tasks` for `Task`.
 - `$inverseRelationship` is the `BelongsTo` or `MorphTo` on the child model that points back at the parent. It defaults to the camel case of the parent model's basename, such as `project` for `Project`.
 
-The parent relationship must be a `HasMany` or `MorphMany` whose foreign key is the inverse relationship's foreign key. Registration throws when the relationships are missing, of the wrong type or do not match. A mistake surfaces at boot, not at the first request.
+The parent relationship must be a `HasMany` or `MorphMany` whose foreign key is the inverse relationship's foreign key. Registration throws when the relationships are missing, of the wrong type or do not match. A mistake surfaces when the routes register, not at the first request.
 
 ## Registering the routes
 
@@ -106,7 +106,7 @@ Route::middleware(['auth'])->group(function (): void {
 
 The route parameter that names the parent is the inverse relationship's name, singular and snake case, so `{project}` here. `{record}` stays the child's own key.
 
-Without a prefix, the routes sit under the prefix the parent registered under, then the parent parameter, then the child's slug, so register the parent first. A prefix you pass must contain the parent parameter.
+Without a prefix, the routes sit under the parent's registered prefix, then the parent parameter, then the child's slug. Register the parent first. A prefix you pass must carry the parent parameter, or every route answers 404.
 
 Route names follow the resource's slug, as on any resource, such as `project-work-items.index` and `project-work-items.edit`. Oriel refuses a parent parameter that would be one of the reserved names `record`, `resource`, `field`, `action`, `child`, `exportAction` or `importAction`. In that case, name the inverse relationship differently.
 
@@ -136,7 +136,7 @@ Outside a nested route, with no parent in the arguments, `getUrl()` throws rathe
 
 ## Authorizing the parent
 
-Every page and route of a nested resource resolves the parent first, through the parent resource's own record lookup, before it reads anything of the child:
+Every page and route of a nested resource resolves the parent first, through the parent resource's own record lookup. Nothing of the child is read before that:
 
 - A parent that does not exist, or that the parent resource scopes out, answers 404.
 - A parent the viewer cannot `view` or `update` according to the parent model's policy answers 403. With no policy, nothing refuses.
@@ -172,7 +172,9 @@ A create goes through the parent's relationship, so the foreign key is the route
 
 ## Naming the parent under the heading
 
-A nested resource's pages draw the parent's record title under the heading, so the page names whose records these are even in a layout that draws no breadcrumbs. The title comes from the parent resource's `$recordTitleAttribute`, or its model label when it declares none. The [breadcrumb trail](/pages/navigation#showing-breadcrumbs) names every parent too. To replace the title, set `$subheading` on the page class.
+A nested resource's pages draw the parent's record title under the heading. The page names whose records these are even in a layout that draws no breadcrumbs. The title comes from the parent resource's `$recordTitleAttribute`, or its model label when it declares none.
+
+The [breadcrumb trail](/pages/navigation#showing-breadcrumbs) names every parent too. To replace the title, set `$subheading` on the page class.
 
 ## Nesting more than one level
 
@@ -202,7 +204,7 @@ The manager follows the same chain. A wrong parent is a 404, and a refused one a
 ## Knowing the limits
 
 - A nested resource has no import routes. An importer writes rows with no parent to scope them, so it could update another parent's child. Export is a read and still works.
-- A form field or relation container that saves through the inverse relationship, or another relationship on the same foreign key, throws when the form is built. Leave the parent out of a nested form, because the route names it.
+- A form field or relation container that saves through the inverse relationship throws when the form is built. So does one that saves through another relationship on the same foreign key. Leave the parent out of a nested form, because the route names it.
 - A nested resource is left out of global search.
 - A nested resource is left out of the [navigation](/pages/navigation), since its list needs a parent record. Build links to the nested pages with `getUrl()`. Its pages do send a [breadcrumb trail](/pages/navigation#showing-breadcrumbs), which starts with each parent.
 
