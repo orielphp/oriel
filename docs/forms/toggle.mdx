@@ -1,9 +1,10 @@
 ---
 title: "Toggle"
-description: "An on and off switch for settings, submitted as a boolean, with optional icons and colors for each state."
+description: "On and off switch for a setting, submitted as a boolean. Covers the default state, icons and colors for each state and label placement."
+keywords: ["switch", "boolean", "on off"]
 ---
 
-The toggle collects an on or off answer with a switch. It stores the same boolean as a [checkbox](/forms/checkbox); use a toggle for a setting and a checkbox for an agreement.
+The toggle collects an on or off answer with a switch. It stores the same boolean as a [checkbox](/forms/checkbox). Use a toggle for a setting and a checkbox for an agreement.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -12,11 +13,11 @@ Toggle::make('notifications')
     ->label('Enable notifications')
 ```
 
-Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+[The forms overview](/forms/overview) covers the labels, helper text and other options every field shares.
 
 ## Turning the switch on by default
 
-The switch starts off. You may start it on using `default()`:
+By default, the switch starts off. You may start it on using the `default()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -28,7 +29,7 @@ Toggle::make('notifications')
 
 ## Showing icons and colors
 
-You may put an icon inside the switch for each state using `onIcon()` and `offIcon()`, and color the track using `onColor()` and `offColor()`. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`; the defaults are `primary` when on and `gray` when off.
+You may put an icon inside the switch for each state using the `onIcon()` and `offIcon()` methods. You may also color the track using `onColor()` and `offColor()`. The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. By default, the track is `primary` when on and `gray` when off.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -50,11 +51,11 @@ Toggle::make('subscribe')
   <img className="hidden dark:block" src="/images/forms/toggle/on-dark.png" alt="Toggle switched on with a check icon and a green track" />
 </Frame>
 
-The icons are decorative; the switch already announces its state.
+The icons are decorative. The switch already announces its state.
 
 ## Placing the label
 
-The label sits beside the switch. You may stack it above using `inline(false)`:
+By default, the label sits beside the switch. If you would like the label above, call `inline(false)`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -74,5 +75,6 @@ Toggle::make('notifications')
 - `inline(bool|Closure $condition = true)` Label beside the switch (default) or, with `false`, above it.
 - `accepted(bool|Closure $condition = true)` Require the switch to be on; adds the `accepted` rule.
 - `declined(bool|Closure $condition = true)` Require the switch to be off; adds the `declined` rule.
+- `fixIndistinctState(bool|Closure $condition = true)` Inside a repeater, switch off the toggle in the other rows when this one is switched on.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

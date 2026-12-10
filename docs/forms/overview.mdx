@@ -1,10 +1,10 @@
 ---
 title: "Forms"
 sidebarTitle: "Overview"
-description: "Build a form in PHP that submits to your route, and the options every field shares: labels, placeholders, helper text, hints, defaults, required and disabled states, inline labels and extra content."
+description: "Build a form in PHP that submits to your route, and set the options every field shares: label, placeholder, helper text, hint, default value, required, disabled, hidden and inline label."
 ---
 
-A form collects input and submits it to one of your routes as an Inertia request. You build the form and its fields in PHP; the renderer draws them and handles the submission, so you write no client side form code.
+A form collects input and submits it to one of your routes as an Inertia request. You build the form and its fields in PHP. The renderer draws them and handles the submission, so you write no client side form code.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -22,13 +22,13 @@ Form::make(route('contact.store', absolute: false))
 
 The argument to `make()` is the URL the form submits to. Pass `absolute: false` to `route()` so the renderer receives a relative path.
 
-Fields may sit directly in the form or inside layout components such as sections and grids; every field in the form's tree is submitted. Each field has its own page in the sidebar. This page covers the form itself and the options every field shares.
+Fields may sit directly in the form or inside [layout components](/schemas/overview) such as sections and grids. Every field in the form's tree is submitted. Each field has its own page. This page covers the form and the options every field shares.
 
 ## Configuring the form
 
 ### Labelling the submit button
 
-The renderer draws the submit button for you, so it is never a field in the schema. It reads "Submit" by default. You may change it using `submitLabel()`:
+By default, the submit button reads "Submit". The renderer draws it, so it is never a field in the schema. You may change the text using the `submitLabel()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Form;
@@ -42,7 +42,7 @@ Form::make(route('contact.store', absolute: false))
 
 ### Setting the request method
 
-The form submits with `post` by default. You may use `put`, `patch` or `delete` instead using `method()`:
+By default, the form submits with `post`. You may use `put`, `patch` or `delete` instead using the `method()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Form;
@@ -56,7 +56,7 @@ Form::make(route('profile.update', absolute: false))
 
 ### Clearing the form after a successful submit
 
-By default the form keeps the submitted values after a successful submit, which suits an edit form. You may restore every field to its default instead using `resetOnSuccess()`, which suits a form the user fills in repeatedly:
+By default, the form keeps the submitted values after a successful submit, which suits an edit form. If you would like every field restored to its default, call `resetOnSuccess()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Form;
@@ -70,7 +70,7 @@ Form::make(route('contact.store', absolute: false))
 
 ### Filling the form from a record
 
-You may fill fields from an array of values keyed by field name using `fill()`, before or after `schema()`. A filled value replaces the field's `default()`.
+You may fill fields from an array of values keyed by field name using the `fill()` method. Call it before or after `schema()`. A filled value replaces the field's `default()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -85,11 +85,11 @@ Form::make(route('profile.update', absolute: false))
     ->fill(['name' => 'Ada Lovelace', 'email' => 'ada@example.com'])
 ```
 
-Keys without a matching field and `null` values are ignored. Resource pages fill their forms for you.
+The form ignores keys without a matching field and `null` values. Resource pages fill their forms for you.
 
 ### Identifying the form
 
-You may set the form element's `id` using `id()`, which helps when a page has more than one form:
+You may set the form element's `id` using the `id()` method. This helps when a page has more than one form:
 
 ```php
 use Oriel\Oriel\Schema\Components\Form;
@@ -103,11 +103,13 @@ Form::make(route('newsletter.store', absolute: false))
 
 ## Handling the submission
 
-The form submits like any Inertia request. Validate it with a form request, do the work, and redirect back. To confirm success, send a notification before you redirect. [Validation](/forms/validation) covers form requests, including composing rules from the fields you declared.
+The form submits like any Inertia request. Validate it with a form request, do the work and redirect back. To confirm success, send a notification before you redirect. [Validation](/forms/validation) covers form requests, including rules composed from the fields you declared.
 
 ## Setting a label
 
-Every field takes a label, set using `label()`. Without one, the label is derived from the last segment of the field's name, as Filament does: `first_name` reads "First name" and `address.postal_code` reads "Postal code". `translateLabel()` passes the set or derived label through Laravel's `__()`. `hiddenLabel()` hides the label visually and keeps it as the field's accessible name, so screen readers still announce it, which is the way to draw a field without a visible label.
+You may set a field's label using the `label()` method. Without one, the label comes from the last segment of the field's name: `first_name` reads "First name" and `address.postal_code` reads "Postal code". To pass the label through Laravel's `__()`, call `translateLabel()`.
+
+If you would like a field without a visible label, call `hiddenLabel()`. The label stays as the field's accessible name, so screen readers still announce it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -119,7 +121,7 @@ TextInput::make('search')
 
 ## Adding placeholder text
 
-Text based fields show a hint inside the empty control, set using `placeholder()`:
+You may show text inside an empty control using the `placeholder()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -131,7 +133,7 @@ TextInput::make('email')
 
 ## Adding helper text
 
-You may add a line of guidance below the control using `helperText()`. Screen readers announce it with the field.
+You may add a line of guidance below the control using the `helperText()` method. Screen readers announce it with the field.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -143,7 +145,7 @@ TextInput::make('slug')
 
 ## Adding a hint
 
-A hint sits opposite the label. Use it for a short qualifier such as "Optional" or "Beta", and helper text for instructions. You may set it using `hint()`, add an icon using `hintIcon()` and color it using `hintColor()`.
+A hint sits opposite the label. Use it for a short qualifier such as "Optional" or "Beta", and helper text for instructions. You may set it using the `hint()` method, add an icon using `hintIcon()` and color it using `hintColor()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Badge;
@@ -170,7 +172,7 @@ TextInput::make('budget')
 
 The second argument to `hintIcon()` is the icon's tooltip and its accessible name. Without it, the icon is decorative and hidden from assistive technology. Icon names come from the renderer's icon registry.
 
-You may add a button beside the hint using `hintAction()`, or several using `hintActions()`. They join the field's `afterLabel()` content, so calling `afterLabel()` afterwards replaces them. As with an affix action, a closure asking for `$set` or `$get` runs on the form's reactive pass with the field as `$component`:
+You may also add a button beside the hint using `hintAction()`, or several using `hintActions()`. They join the field's `afterLabel()` content, so calling `afterLabel()` afterwards replaces them. A closure that asks for `$set` or `$get` runs on the form's reactive pass with the field as `$component`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -186,7 +188,7 @@ TextInput::make('slug')
 
 ## Adding extra content
 
-You may place schema components, such as badges, text or actions, at ten positions around a field. The example above uses `afterLabel()` and `belowContent()`.
+You may place components, such as badges, text or actions, at ten positions around a field. The hint example above uses `afterLabel()` and `belowContent()`.
 
 | Method | Where the components render |
 |---|---|
@@ -212,7 +214,7 @@ TextInput::make('api_key')
     ])
 ```
 
-A field placed in one of these positions is a field of the form, as in Filament: it is validated, filled from the record, saved and synced like any other, under its own name, and it is hidden with the field that holds it. Only an option form of a Select and a Repeater's item template, which post elsewhere, are not the form's own. A field in a position of a field inside an action's modal belongs to that modal.
+A field placed in one of these positions is a field of the form. The form validates it, fills it from the record and saves it under its own name, and it hides with the field that holds it. The option form of a select and the item template of a repeater post elsewhere, so their fields are not the form's own. A field placed in a position of a field inside an action's modal belongs to that modal.
 
 ## Setting a default value
 
@@ -228,7 +230,7 @@ TextInput::make('country')
 
 ## Marking a field as required
 
-`required()` marks the label with an asterisk. When your form request composes its rules from the schema, it also adds the `required` rule; `required(false)` adds `nullable`.
+You may mark a field as required using the `required()` method. The label gets an asterisk. When your form request composes its rules from the schema, it also adds the `required` rule, and `required(false)` adds `nullable`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -240,7 +242,9 @@ TextInput::make('name')
 
 ## Disabling a field
 
-You may stop the user from editing a field using `disabled()`. A disabled field is [left out of `validated()`](/forms/validation#excluding-fields-from-validation) unless you also call `dehydrated()`. `disabled()` on a form or a layout component disables every field inside it, and a field's own `disabled(false)` does not lift that. `disabledOn()` disables a field or a layout component only on the operations you name, such as `edit`.
+You may stop the user from editing a field using the `disabled()` method. A disabled field is [left out of `validated()`](/forms/validation#excluding-fields-from-validation) unless you also call `dehydrated()`.
+
+`disabled()` on a form or a layout component disables every field inside it. A field's own `disabled(false)` does not lift that. `disabledOn()` disables a field or a layout component only on the operations you name, such as `edit`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -250,11 +254,11 @@ TextInput::make('email')
     ->disabled()
 ```
 
-`dehydrated(false)` keeps a field on screen but leaves its value out of `validated()` in the same way.
+If you would like an editable field whose value stays out of `validated()`, call `dehydrated(false)`.
 
 ## Hiding a field
 
-You may hide a field using `hidden()`, or show it only when a condition holds using `visible()`. Both accept a closure. When your form request composes its rules from the schema, a hidden field is excluded from validation and from `validated()`.
+You may hide a field using the `hidden()` method, or show it only when a condition holds using `visible()`. Both accept a closure. When your form request composes its rules from the schema, a hidden field is left out of validation and of `validated()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -266,7 +270,7 @@ TextInput::make('vat_number')
 
 ## Putting labels beside their fields
 
-`inlineLabel()` draws labels in a column to the left of their controls, the layout of a settings page. Call it on a form or a layout component and it reaches every field inside, however deeply nested.
+You may draw labels in a column to the left of their controls using the `inlineLabel()` method. Call it on a form or a layout component and it reaches every field inside, however deeply nested.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -288,9 +292,9 @@ Section::make('Account')
   <img className="hidden dark:block" src="/images/forms/overview/inline-label-dark.png" alt="Full name field with its label, required marker and hint in a left column and the input and helper text in a wider right column" />
 </Frame>
 
-A field's own setting wins over its container's, and the nearest container wins over a farther one: `inlineLabel(false)` keeps one field stacked inside an inline section, and `inlineLabel(null)` leaves the decision to the container. The label column takes a third of the row, and below 640 pixels the label stacks above the control again.
+A field's own setting wins over its container's, and the nearest container wins over a farther one. `inlineLabel(false)` keeps one field stacked inside an inline section, and `inlineLabel(null)` leaves the decision to the container. The label column takes a third of the row. Below 640 pixels the label stacks above the control again.
 
-The label, required marker, hint and label positions stay in the label column. Helper text, errors and content positions stay with the control. A rich editor, a repeater and a builder always keep their label above, because their content needs the full width. A toggle or checkbox with an inline label draws its control in the wide column.
+The label, required marker, hint and label positions stay in the label column. Helper text, errors and content positions stay with the control. A rich editor, a repeater and a builder keep their label above, because their content needs the full width. A toggle or checkbox draws its control in the wide column.
 
 ## Method reference
 
@@ -302,6 +306,10 @@ The label, required marker, hint and label positions stay in the label column. H
 - `method(string $method)` `post` (default), `put`, `patch` or `delete`.
 - `resetOnSuccess(bool $condition = true)` Restore defaults after a successful submit.
 - `id(string $id)` The form element's `id`.
+- `createAnotherLabel(string|Closure|null $label)` Add a second submit that returns to an empty create form.
+- `cancelUrl(?string $url, string|Closure|null $label = null)` Add a Cancel link beside the submit button.
+- `live(bool $onBlur = false, string|int|null $debounce = null, bool|Closure $condition = true)` Submit a GET filters form on every change.
+- `statePath(?string $path)` Nest a GET form's fields under one query key.
 - `fill(array $state)` Fill fields by name.
 - `model(string $model)` The model relationship fields resolve against.
 - `record(?Model $record)` The record closures receive as `$record`.
@@ -315,20 +323,23 @@ The label, required marker, hint and label positions stay in the label column. H
 - `authorizeSaveUsing(Closure $callback)` Authorize a save without navigating.
 - `saveWithoutAuthorization()` Declare that a save without navigating needs no authorization.
 - `schema(array $components)` The form's fields and layout components.
+- `components(array $components)` Alias of `schema()`.
 
 ### Every field
 
 - `make(?string $name = null)` Create the field. The name is the submitted key. A name starting with `_oriel_`, the prefix of Oriel's own request keys, throws.
 - `name(string $name)` Change the submitted key.
-- `autofocus(bool|Closure $condition = true)` Focus the control as it is drawn. The text input, textarea, select, checkbox, toggle, radio, toggle buttons, color, date, date time and time pickers and tags input draw it, as v5's views do.
+- `autofocus(bool|Closure $condition = true)` Focus the control as it is drawn. The text input, textarea, select, checkbox, toggle, radio, toggle buttons, color picker, date, date time and time pickers and tags input honor it.
 - `nameUnder(string $prefix)` Nest the submitted key under a prefix.
 - `label(string|Closure $label)` Text above the field.
+- `translateLabel(bool $shouldTranslateLabel = true)` Pass the label through `__()`.
 - `hiddenLabel(bool|Closure $condition = true)` Hide the label visually, keep it as the accessible name.
 - `inlineLabel(bool|Closure|null $condition = true)` Label beside the field.
 - `helperText(string|Closure $helperText)` Guidance below the control.
 - `hint(string|Closure $hint)` Qualifier opposite the label.
 - `hintIcon(string|Closure $icon, string|Closure|null $tooltip = null)` Icon beside the hint, with its tooltip and accessible name.
-- `hintAction(Action|Closure $action)`, `hintActions(array $actions)` Buttons beside the hint, added to the after-label content. A closure returns the action (or a list, or null), evaluated with the field's injections, as in Filament v5.
+- `hintAction(Action|Closure $action)` Button beside the hint, added to the after-label content.
+- `hintActions(array $actions)` Several buttons beside the hint.
 - `hintColor(string|Closure|null $color)` Color of the hint.
 - `required(bool|Closure $condition = true)` Asterisk on the label; `required` or `nullable` under composition.
 - `rule(mixed $rule, bool|Closure $condition = true)` Add one validation rule.
@@ -337,6 +348,7 @@ The label, required marker, hint and label positions stay in the label column. H
 - `nestedRecursiveRules(array|string $rules, bool|Closure $condition = true)` Add several rules for each value of an array value.
 - `validationAttribute(string|Closure|null $label)` Name used for the field in error messages.
 - `validationMessages(array $messages)` Custom messages keyed by rule name.
+- `distinct()`, `unique()`, `scopedUnique()`, `exists()`, `scopedExists()` Uniqueness and existence rules. See [validation](/forms/validation).
 - `live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true)` Validate and react while the user types.
 - `afterStateUpdated(?Closure $callback)` Run a callback on the server when the value changes.
 - `savesOnChange(bool $onBlur = false, bool|Closure $condition = true)` Save the form when this field changes.

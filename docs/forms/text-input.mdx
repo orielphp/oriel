@@ -1,9 +1,10 @@
 ---
 title: "Text input"
-description: "A single line text field for names, email addresses, numbers and other short values, with labels, helper text, affixes, input types and live validation."
+description: "Single line text field for names, email addresses, numbers and passwords: prefix and suffix, input type, mask, min and max value, length limits and live validation."
+keywords: ["input", "email", "password", "number", "mask"]
 ---
 
-The text input collects a single line of text, such as a name, an email address or a price. It is the field you will use most.
+The text input collects a single line of text, such as a name, an email address, a password or a price.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -19,11 +20,11 @@ TextInput::make('name')
   <img className="hidden dark:block" src="/images/forms/text-input/plain-dark.png" alt="Text input labelled Your name with a required asterisk and placeholder text" />
 </Frame>
 
-The argument to `make()` is the field's name: the key the value is submitted under, validated under and returned with errors under. Labels, placeholders, helper text, defaults and the other options every field shares are covered in [the forms overview](/forms/overview).
+The argument to `make()` is the field's name. It is the key the value is submitted, validated and reported with errors under. [The forms overview](/forms/overview) covers the options every field shares, such as labels, placeholders, helper text and defaults.
 
 ## Adding a prefix or a suffix
 
-You may put text on either side of the field using `prefix()` and `suffix()`, or an icon using `prefixIcon()` and `suffixIcon()`. `prefixIconColor()` and `suffixIconColor()` color the icons.
+You may put text on either side of the field using the `prefix()` and `suffix()` methods. You may also put an icon there using `prefixIcon()` and `suffixIcon()`, and color it using `prefixIconColor()` and `suffixIconColor()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -50,11 +51,13 @@ TextInput::make('email')
   <img className="hidden dark:block" src="/images/forms/text-input/helper-text-dark.png" alt="Text input labelled Email address with a mail icon before the field and helper text below it" />
 </Frame>
 
-Affix text is read out with the field. Affix icons are decorative and hidden from assistive technology, since the label already names the field.
+Screen readers read affix text with the field. Affix icons are decorative and hidden from assistive technology, because the label already names the field.
 
 ### Adding an action beside the field
 
-You may put a button on either side of the field using `prefixAction()` and `suffixAction()` (or several with `prefixActions()` and `suffixActions()`), as in Filament v5. Any action works there. An `action()` closure that asks for `$set` or `$get` runs on the form's reactive pass, like a section header action that writes form state, and also receives the field as `$component` and its value as `$state`. What it sets reaches the form as a live field's update does, including a disabled or hidden field, since `$set` writes the state at its path as v5's does. The prefix actions draw first in the row and the suffix actions last. The same methods work on every field that takes a prefix: the select, the date and time pickers, the color picker and the tags input. As in Filament v5, each method also takes a closure that returns the action (or a list of actions, or null for none), evaluated with the field's own injections, such as `$get`, `$record` and `$component`, and the plural forms take closures among the actions.
+You may put a button on either side of the field using the `prefixAction()` and `suffixAction()` methods, or several using `prefixActions()` and `suffixActions()`. An `action()` closure that asks for `$set` or `$get` runs on the form's reactive pass. It also receives the field as `$component` and its value as `$state`.
+
+Prefix actions draw first in the row and suffix actions last. The methods work on every field that takes a prefix: the select, the date and time pickers, the color picker and the tags input. Each method also takes a closure that returns the action, a list of actions or null.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -71,7 +74,9 @@ TextInput::make('cost')
 
 ## Setting the input type
 
-By default, the field is a plain text input. You may set the browser's input type using `inputType()`, with `text`, `number`, `email`, `url`, `tel` or `password`. `inputMode()` asks touch keyboards for a layout, and `step()` sets the increment of a number input.
+By default, the field is a plain text input. You may set the browser's input type using the `inputType()` method, with `text`, `number`, `email`, `url`, `tel` or `password`. Any other value throws.
+
+`inputMode()` asks touch keyboards for a layout: `none`, `text`, `decimal`, `numeric`, `tel`, `search`, `email` or `url`. `step()` sets the increment of a number input, as a number or `any`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -85,7 +90,7 @@ TextInput::make('price')
 
 ### Using a type shorthand
 
-`email()`, `url()`, `tel()` and `password()` set the input type and add the matching validation rule: `email()` adds `email`, `url()` adds `url`, `tel()` adds a pattern that accepts digits and phone punctuation, and `password()` adds nothing.
+You may set the input type and its validation rule in one call using `email()`, `url()`, `tel()` or `password()`. `email()` adds the `email` rule and `url()` adds `url`. `tel()` adds a pattern that accepts digits and phone punctuation, and `password()` adds no rule.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -98,7 +103,7 @@ TextInput::make('email')
 
 ### Revealing a password
 
-`revealable()` draws a button inside a `password()` input that shows and hides what was typed, labelled "Show password" and "Hide password" as v5's is. It needs `password()`: on any other input it throws.
+You may draw a button inside a password input that shows and hides what was typed using the `revealable()` method. The button is labelled "Show password" and "Hide password". It needs `password()`. On any other input it throws.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -111,7 +116,9 @@ TextInput::make('password')
 
 ### Autocomplete and autofocus
 
-`autocomplete()` sets the input's `autocomplete` attribute, as v5's does: a bare call or `true` sends `on`, `false` sends `off`, and a string such as `'current-password'` or `'email'` is the token itself. `autocapitalize()` sets the `autocapitalize` attribute the same way, with a value such as `'words'` or `'characters'` as given. `autofocus()`, which every field takes, focuses the input as the page or modal draws it.
+You may set the input's `autocomplete` attribute using the `autocomplete()` method. A bare call or `true` sends `on`, `false` sends `off`, and a string such as `'current-password'` is the token itself. `autocapitalize()` sets the `autocapitalize` attribute the same way, with a value such as `'words'` or `'characters'`.
+
+`autofocus()`, which every field takes, focuses the input when the page or modal draws it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -122,7 +129,11 @@ TextInput::make('password')
     ->autofocus()
 ```
 
-`numeric()` sets a number input with a decimal keyboard and adds the `numeric` rule. `integer()` sets a number input with a step of 1 and adds `integer`. When your form request composes its rules from the schema, the value [reaches `validated()` as a number](/forms/validation#receiving-numbers-as-numbers): a float from `numeric()`, an integer from `integer()`.
+### Accepting numbers
+
+You may accept a number using `numeric()`. It sets a number input with a decimal keyboard and a step of `any`, and adds the `numeric` rule. `integer()` sets a number input with a numeric keyboard and a step of 1, and adds `integer`.
+
+When your form request composes its rules from the schema, the value [reaches `validated()` as a number](/forms/validation#receiving-numbers-as-numbers): a float from `numeric()` and an integer from `integer()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -134,7 +145,7 @@ TextInput::make('seats')
 
 ### Bounding a number
 
-`minValue()` and `maxValue()` set the input's `min` and `max` attributes and add `min:` and `max:` when your form request composes its rules from the schema. On a number input those rules compare the number. Each takes a value or a closure.
+You may bound a number using the `minValue()` and `maxValue()` methods. They set the input's `min` and `max` attributes and add the `min:` and `max:` rules when your form request composes its rules from the schema. On a number input those rules compare the number.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -147,12 +158,14 @@ TextInput::make('quantity')
 ```
 
 <Note>
-`tel()` checks the characters, not the number. Use the phone field when you need a real, country aware phone number.
+`tel()` checks the characters, not the number. Use the [phone field](/forms/phone) for a real, country aware phone number.
 </Note>
 
 ### Masking the input
 
-`mask()` shapes what the user types with Filament's pattern characters: `9` takes a digit, `a` a letter and `*` a letter or digit, and every other character is written by the mask itself. The field submits the masked text, `(555) 123-4567` below, so normalise it in your form request if you store digits only.
+You may shape what the user types using the `mask()` method. A `9` takes a digit, an `a` takes a letter and a `*` takes a letter or a digit. The mask writes every other character itself.
+
+The field submits the masked text, such as `(555) 123-4567` below. Normalise it in your form request if you store digits only.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -162,11 +175,11 @@ TextInput::make('phone')
     ->mask('(999) 999-9999')
 ```
 
-A masked input is a text input whatever `inputType()` says, as in Filament. Filament's JavaScript masks (`RawJs`) and `stripCharacters()` are not supported.
+A masked input is a text input whatever `inputType()` says. JavaScript masks and `stripCharacters()` are not supported.
 
 ## Limiting the length
 
-You may limit how much the user can type using `maxLength()` and `minLength()`. They set the input's `maxlength` and `minlength` attributes.
+You may limit how much the user can type using the `maxLength()` and `minLength()` methods. They set the input's `maxlength` and `minlength` attributes.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -178,11 +191,11 @@ TextInput::make('name')
 
 ## Validating the field
 
-The type shorthands, `maxLength()` and `minLength()` contribute rules when your form request composes its rules from the schema. [Validation](/forms/validation) covers that and every other rule source.
+The type shorthands, `maxLength()` and `minLength()` also add rules when your form request composes its rules from the schema. [Validation](/forms/validation) covers that and every other rule source.
 
 ### Validating as the user types
 
-You may validate the field before the form is submitted using `live()`. `live(onBlur: true)` validates when the user leaves the field, which avoids an error halfway through an email address.
+You may validate the field before the form is submitted using the `live()` method. If you would like to validate when the user leaves the field, call `live(onBlur: true)`. That avoids an error halfway through an email address.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -202,14 +215,14 @@ TextInput::make('email')
 </Frame>
 
 <Warning>
-On a Page, a live field whose form posts to a route without the `HandlePrecognitiveRequests` middleware refuses to render: add the middleware, or exclude it with `withoutMiddleware()` when your controller answers Precognition itself.
+On a page, a live field whose form posts to a route without the `HandlePrecognitiveRequests` middleware refuses to render. Add the middleware, or exclude it with `withoutMiddleware()` when your controller answers Precognition itself.
 </Warning>
 
 ## Method reference
 
 - `inputType(string|Closure $type)` Input type: `text`, `number`, `email`, `url`, `tel` or `password`.
 - `inputMode(string|Closure $mode)` Touch keyboard layout.
-- `step(int|float|string|Closure $step)` Increment of a number input.
+- `step(int|float|string|Closure $step)` Increment of a number input, or `any`.
 - `mask(string|Closure|null $mask)` A pattern mask; the masked text is submitted.
 - `minValue(int|float|string|Closure|null $value)` The input's `min`; adds `min:` under composition.
 - `maxValue(int|float|string|Closure|null $value)` The input's `max`; adds `max:` under composition.
@@ -220,14 +233,18 @@ On a Page, a live field whose form posts to a route without the `HandlePrecognit
 - `revealable(bool|Closure $condition = true)` A show and hide button on a password input.
 - `autocomplete(bool|string|Closure|null $autocomplete = true)` The `autocomplete` attribute: `on`, `off` or a token.
 - `autocapitalize(bool|string|Closure|null $autocapitalize = true)` The `autocapitalize` attribute: `on`, `off` or a value.
-- `numeric(bool|Closure $condition = true)` Number input plus the `numeric` rule; a composing request yields a float.
-- `integer(bool|Closure $condition = true)` Number input plus the `integer` rule; a composing request yields an integer.
+- `numeric(bool|Closure $condition = true)` Number input, decimal keyboard, step `any` and the `numeric` rule.
+- `integer(bool|Closure $condition = true)` Number input, numeric keyboard, step 1 and the `integer` rule.
 - `prefix(string|Closure|null $label)` Text before the field.
 - `suffix(string|Closure|null $label)` Text after the field.
 - `prefixIcon(string|Closure|null $icon)` Icon before the field.
 - `suffixIcon(string|Closure|null $icon)` Icon after the field.
 - `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
 - `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
+- `prefixAction(Action|Closure $action)` Button before the field.
+- `prefixActions(array $actions)` Several buttons before the field.
+- `suffixAction(Action|Closure $action)` Button after the field.
+- `suffixActions(array $actions)` Several buttons after the field.
 - `placeholder(string|Closure $placeholder)` Hint inside the empty field.
 - `default(string|int|float|Stringable|Closure $default)` Initial value; a number or a `Stringable` becomes a string.
 - `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.

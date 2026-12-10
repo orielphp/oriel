@@ -1,9 +1,10 @@
 ---
 title: "Checkbox"
-description: "A single checkbox for a yes or no answer, such as accepting terms, submitted as a boolean."
+description: "Single checkbox for a yes or no answer, such as accepting terms, submitted as a boolean. Covers the default state, label placement and requiring the box to be ticked."
+keywords: ["tick box", "accept terms", "boolean"]
 ---
 
-The checkbox collects a single yes or no answer, such as accepting the terms. Its value is a boolean.
+The checkbox collects a single yes or no answer, such as accepting the terms. Its value is a boolean. For several choices, use a [checkbox list](/forms/checkbox-list).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
@@ -12,11 +13,11 @@ Checkbox::make('terms')
     ->label('I accept the terms')
 ```
 
-For a setting the user switches on or off, a [toggle](/forms/toggle) stores the same boolean with a switch. Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+A [toggle](/forms/toggle) stores the same boolean with a switch. [The forms overview](/forms/overview) covers the labels, helper text and other options every field shares.
 
 ## Checking the box by default
 
-The box starts unticked. You may start it ticked using `default()`:
+By default, the box starts unticked. You may start it ticked using the `default()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
@@ -28,7 +29,7 @@ Checkbox::make('subscribe')
 
 ## Placing the label
 
-The label sits beside the box. You may stack it above the box using `inline(false)`, which reads better for a long sentence:
+By default, the label sits beside the box. If you would like the label above the box, which reads better for a long sentence, call `inline(false)`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
@@ -43,11 +44,11 @@ Checkbox::make('terms')
   <img className="hidden dark:block" src="/images/forms/checkbox/stacked-dark.png" alt="Checkbox with its long label stacked above the box" />
 </Frame>
 
-Inside a container with `inlineLabel()`, the label moves to the label column and `inline()` has no effect.
+Inside a container with [`inlineLabel()`](/forms/overview#putting-labels-beside-their-fields), the label moves to the label column and `inline()` has no effect.
 
 ## Requiring the box to be ticked
 
-`required()` only checks that a value was sent, and an unticked box still sends `false`. To insist the box is ticked, use `accepted()`, which adds Laravel's `accepted` rule. `declined()` insists it is left unticked.
+`required()` checks only that a value was sent, and an unticked box still sends `false`. To insist the box is ticked, call `accepted()`, which adds Laravel's `accepted` rule. `declined()` insists the box is left unticked.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
@@ -63,6 +64,7 @@ Checkbox::make('terms')
 - `inline(bool|Closure $condition = true)` Label beside the box (default) or, with `false`, above it.
 - `accepted(bool|Closure $condition = true)` Require the box to be ticked.
 - `declined(bool|Closure $condition = true)` Require the box to be left unticked.
+- `fixIndistinctState(bool|Closure $condition = true)` Inside a repeater, untick the box in the other rows when this one is ticked.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the input element.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

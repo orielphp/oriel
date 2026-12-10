@@ -1,9 +1,10 @@
 ---
 title: "Textarea"
-description: "A multi line text field for messages and descriptions, with a fixed or growing height and length limits."
+description: "Multi line text field for messages and descriptions: set the number of rows, grow with the content and limit the length."
+keywords: ["multiline", "text area", "autosize"]
 ---
 
-The textarea collects several lines of text, such as a message or a description. It takes the same options as every field, plus control over its height.
+The textarea collects several lines of text, such as a message or a description. Reach for it when a single line is too short.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -22,11 +23,11 @@ Textarea::make('message')
   <img className="hidden dark:block" src="/images/forms/textarea/plain-dark.png" alt="Textarea labelled Message with a required asterisk and placeholder text" />
 </Frame>
 
-Labels, placeholders, helper text, defaults and the other shared options are covered in [the forms overview](/forms/overview).
+[The forms overview](/forms/overview) covers the labels, placeholders, helper text and other options every field shares.
 
 ## Setting the height
 
-You may set how many lines the field shows using `rows()`. Longer text scrolls inside the field.
+You may set how many lines the field shows using the `rows()` method. Longer text scrolls inside the field.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -38,7 +39,7 @@ Textarea::make('message')
 
 ## Growing with the content
 
-You may let the field grow to fit its text using `autosize()`. `rows()` then sets the starting height, which is also the minimum.
+You may let the field grow to fit its text using the `autosize()` method. `rows()` then sets the starting height, which is also the minimum.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -49,11 +50,11 @@ Textarea::make('message')
     ->autosize()
 ```
 
-Without `autosize()`, the field keeps the height `rows()` gives it. Growing uses the CSS `field-sizing` property; a browser without it keeps the `rows()` height.
+Without `autosize()`, the field keeps the height `rows()` gives it. Growing uses the CSS `field-sizing` property. A browser without it keeps the `rows()` height.
 
 ## Limiting the length
 
-You may limit how much the user can type using `maxLength()` and `minLength()`. They set the `maxlength` and `minlength` attributes and, when your form request composes its rules from the schema, add `max:` and `min:` rules.
+You may limit how much the user can type using the `maxLength()` and `minLength()` methods. They set the `maxlength` and `minlength` attributes. When your form request composes its rules from the schema, they also add the `max:` and `min:` rules.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -63,7 +64,9 @@ Textarea::make('summary')
     ->maxLength(500)
 ```
 
-The field is always full width. Set its width through the layout, for example `columnSpan()` in a grid.
+## Setting the width
+
+The field is always full width. Set its width through the layout, for example with `columnSpan()` in a grid.
 
 ## Method reference
 
