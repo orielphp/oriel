@@ -1,7 +1,7 @@
 ---
 title: "Notifications"
 sidebarTitle: "Overview"
-description: "Send toast notifications with Notification::make(): set the title, body, status, icon, actions and duration, replace a toast by id, place the toaster and fix lost toasts."
+description: "Send toast notifications with Notification::make(): title, body, status, icon, actions, duration, replace by id, place the toaster, fix lost toasts."
 ---
 
 A notification is a short toast message that reports the outcome of a request, such as "Message sent". You send it from the server while handling the request, and it appears in the browser on the response that follows.
@@ -42,7 +42,7 @@ public function notify(): RedirectResponse
 }
 ```
 
-A live validation request returns before your handler runs, so validating a field as the reader types raises no stray notification.
+A live validation (Precognition) request is answered before your handler runs, so validating a field as the reader types raises no stray notification.
 
 ## Setting the title and body
 

@@ -1,6 +1,6 @@
 ---
 title: "Closures"
-description: "Pass a closure instead of a value to any setter and learn which parameters Oriel injects by name and type: $get, $set, $record, $state, $operation, services and more."
+description: "Pass a closure instead of a value to any setter and learn which parameters Oriel injects by name and type, such as $get, $set, $record and $state."
 keywords: ["callback", "fn", "dependency injection", "$record", "$get", "$set", "parameter injection", "dynamic value"]
 ---
 
@@ -70,7 +70,7 @@ TextColumn::make('total')
     ->formatStateUsing(fn (int $state, Order $record): string => $record->currency.' '.number_format($state / 100, 2))
 ```
 
-A modal on a row action can read `$record` too. That needs a `schema()` and a `key()` on the action and a table served by a [page](/pages/overview). The table throws at serialization when one is missing. On a table fed by `records()`, `$record` is the row's array, found under its key as the rows are drawn, so type it `array` there. A nested action inside that modal receives the same row unless it holds its own `record()`.
+A modal on a row action can read `$record` too. That needs a `schema()` on the action, a `key()` or a literal label for it, and a table served by a [page](/pages/overview). The table throws at serialization when the `schema()` or the page is missing, and when a row action that varies by record has no key. On a table fed by `records()`, `$record` is the row's array, found under its key as the rows are drawn, so type it `array` there. A nested action inside that modal receives the same row unless it holds its own `record()`.
 
 ## Reading the operation
 
