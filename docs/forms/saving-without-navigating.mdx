@@ -173,7 +173,7 @@ Three details matter here.
 
 **Send the notification in the response body.** Nothing navigated, so a flashed notification would surface later on an unrelated page. `$with` carries it inline.
 
-**`validateSave()` throws rather than returning a failure.** When the answer must be different, call it yourself, as the ordinary submit does. An `AuthorizationException` renders as a `403`, which the renderer recognises and tells the reader about. A `ValidationException` from your form request renders as the usual `422`.
+**`validateSave()` throws rather than returning a failure.** When the answer must be different, call it yourself, as the ordinary submit does. An `AuthorizationException` renders as a `403`, which the renderer recognizes and tells the reader about. A `ValidationException` from your form request renders as the usual `422`.
 
 ## Authorizing the save
 

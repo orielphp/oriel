@@ -77,7 +77,7 @@ The server finds the related record through the relation, never from anything th
 A form drawn for a create (`operation(Operation::Create)`, which a resource's create page and a relation manager's store set) is judged as it was drawn, with no record. A container's or field's visibility, disabled or dehydrated closure receives `$record` as `null` there, as it did on the page. Type such a closure's record as nullable (`fn (?Project $record)`), because one typed `fn (Project $record)` fails with a `TypeError` on a create. Any other form is judged against the record you pass.
 
 <Warning>
-A form on your own create page must declare `operation(Operation::Create)`. Without it the form is judged against the record you pass to `saveRelationships()`, the one you created a moment ago, so a container or field shown only on a create is skipped and its data is not saved, with no error.
+A form on your own create page must declare `operation(Operation::Create)`. Without it the form is judged against the record you pass to `saveRelationships()`, the one you created a moment ago. A container or field shown only on a create is skipped and its data is not saved, with no error.
 </Warning>
 
 ## Saving through each relationship type
