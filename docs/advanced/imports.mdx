@@ -211,7 +211,7 @@ Put `ImportAction` in a table's header actions, as the opening example shows, or
 
 Once the reader uploads a file, the dialog shows a select per column listing the file's headers. Each select starts on a guess. The guess is the header matching the column's label, its name or one of its `guess()` values. Case is ignored, and spaces, dashes and underscores count alike. A column marked `requiredMapping()` must be mapped.
 
-Oriel refuses a file whose headers repeat, or whose content is not text. It reads the file as UTF-8, or converts it from the first of Shift JIS, EUC-KR, Windows-1252 and ISO-8859-1 that its opening lines are valid in. Other encodings, such as GB18030, EUC-JP and Windows-1251, are not detected, because their bytes also read as valid Latin text and would garble it. Save such a file as UTF-8 before importing. A hidden or disabled import action answers none of its routes.
+Oriel refuses a file whose headers repeat, or whose content is not text. It reads the file as UTF-8, or converts it from the first of Shift JIS, EUC-KR, Windows-1252 and ISO-8859-1 that its opening lines are valid in. Other encodings, such as GB18030, EUC-JP and Windows-1251, are not detected, because their bytes also read as valid Latin text and would garble it. Name such an encoding with [`csvEncoding()`](#naming-the-files-encoding), or save the file as UTF-8 before importing. A hidden or disabled import action answers none of its routes.
 
 A dialog drawn outside a page has no mapper. Its submit maps each column by the same guess, and refuses a file that has no header for a required column.
 
@@ -241,6 +241,26 @@ public static function importAction(): ImportAction
 ```
 
 The importer's `getOptionsFormComponents()` method draws extra fields under the mapper. Their values reach every row as `$options` too. The `getJob*()` methods on the importer, such as `getJobQueue()` and `getJobConnection()`, tune the queued jobs.
+
+## Naming the file's encoding
+
+If you would like to name the encoding of the uploaded file instead of detecting it, call `csvEncoding()`:
+
+```php
+use App\Imports\ProjectImporter;
+use Oriel\Oriel\Schema\Components\ImportAction;
+
+public static function importAction(): ImportAction
+{
+    return ImportAction::make()
+        ->importer(ProjectImporter::class)
+        ->csvEncoding('GB18030');
+}
+```
+
+The action converts the headers and the rows from that encoding to UTF-8. Use a name from PHP's `mb_list_encodings()`, such as `Windows-1252` or `SJIS-win`. An alias such as `CP1252` throws an `InvalidArgumentException`.
+
+Pass a closure to choose the encoding when the file is read. Return `null`, or pass `null`, to detect the encoding again. The closure receives the same utilities as the one you give `csvDelimiter()`.
 
 ## Importing from a relation manager or your own page
 
@@ -413,6 +433,7 @@ Importer, implemented by your class:
 - `chunkSize(Closure|int $size)` Rows imported per job, 100 by default.
 - `headerOffset(Closure|int|null $offset)` Rows to skip above the headers.
 - `csvDelimiter(Closure|string|null $delimiter)` Fix the delimiter, for the file and the example file.
+- `csvEncoding(Closure|string|null $encoding)` Name the file's encoding, for the headers and the rows. Null detects it.
 - `fileRules(Closure|array|string $rules)` Extra rules the uploaded file must pass.
 - `options(Closure|array $options)` Values passed to every row as `$options`.
 - `authGuard(Closure|string|null $authGuard)` The guard the signed failed rows link names.

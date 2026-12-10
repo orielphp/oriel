@@ -139,6 +139,17 @@ class ImpMemberImporter extends Importer
     }
 }
 
+class ImpCyrillicHeaderImporter extends ImpMemberImporter
+{
+    public static function getColumns(): array
+    {
+        return [
+            ImportColumn::make('name')->guess(['Имя'])->requiredMapping()->rules(['required']),
+            ...array_slice(ImpMemberImporter::getColumns(), 1),
+        ];
+    }
+}
+
 class ImpNeutralizingImporter extends ImpMemberImporter
 {
     protected static bool $shouldPreventFormulaInjection = true;
@@ -797,6 +808,65 @@ it('reads each supported encoding back to the text it was written from', functio
     'shift jis' => [['山田太郎', '東京', 'ありがとう', 'カタカナ', '大阪'], 'SJIS-win'],
     'euc-kr' => [['김철수', '서울', '안녕하세요', '대한민국'], 'EUC-KR'],
 ]);
+
+function impImportWith(mixed $test, ImportAction $action, string $csv): void
+{
+    $test->actingAs($test->uploader);
+
+    $file = UploadedFile::fake()->createWithContent('members.csv', $csv);
+    $token = $action->receiveUpload(Request::create('/imp/named/upload', 'POST', files: ['file' => $file]))->getData(true)['value'];
+
+    $action->startImport(Request::create('/imp/named', 'POST', ['file' => $token]));
+}
+
+function impNamedAction(): ImportAction
+{
+    return ImportAction::make()->importer(ImpMemberImporter::class)->action('/imp/named');
+}
+
+it('reads the encoding the action names, one automatic detection cannot reach', function (array $names, string $encoding): void {
+    $this->actingAs($this->uploader);
+    $rows = implode('', array_map(static fn (string $name, int $i): string => "{$name},u{$i}@example.com\n", $names, array_keys($names)));
+
+    impImportWith($this, impNamedAction()->csvEncoding($encoding), mb_convert_encoding("Name,Email address\n{$rows}", $encoding, 'UTF-8'));
+
+    expect(ImpMember::query()->orderBy('id')->pluck('name')->all())->toBe($names);
+})->with([
+    'gb18030' => [['张伟', '王芳', '北京', '上海市', '你好世界'], 'GB18030'],
+    'euc-jp' => [['山田太郎', '東京', 'ありがとう', 'カタカナ', '大阪'], 'EUC-JP'],
+    'windows-1251' => [['Иванов', 'Петров', 'Москва', 'Привет'], 'Windows-1251'],
+]);
+
+it('reads the header in the named encoding too, so the mapper guesses from it', function (): void {
+    $this->actingAs($this->uploader);
+    $action = ImportAction::make()->importer(ImpCyrillicHeaderImporter::class)->action('/imp/named')->csvEncoding('Windows-1251');
+
+    impImportWith($this, $action, mb_convert_encoding("Имя,Email address\nИванов,a@example.com\n", 'Windows-1251', 'UTF-8'));
+
+    expect(ImpMember::query()->sole()->name)->toBe('Иванов');
+});
+
+it('takes the encoding from a closure, and falls back to detection for null from it or from the setter', function (): void {
+    $this->actingAs($this->uploader);
+    $gb = mb_convert_encoding("Name,Email address\n张伟,a@example.com\n", 'GB18030', 'UTF-8');
+    $quotes = mb_convert_encoding("Name,Email address\n“Müller”,b@example.com\n", 'Windows-1252', 'UTF-8');
+
+    impImportWith($this, impNamedAction()->csvEncoding(fn (): string => 'GB18030'), $gb);
+    impImportWith($this, impNamedAction()->csvEncoding(fn (): ?string => null), $quotes);
+    impImportWith($this, impNamedAction()->csvEncoding('Windows-1252')->csvEncoding(null), mb_convert_encoding("Name,Email address\n“Éa”,c@example.com\n", 'Windows-1252', 'UTF-8'));
+
+    expect(ImpMember::query()->orderBy('id')->pluck('name')->all())->toBe(['张伟', '“Müller”', '“Éa”']);
+});
+
+it('refuses a name PHP does not list, and an alias, at the setter and when a closure resolves', function (): void {
+    $this->actingAs($this->uploader);
+    $csv = "Name,Email address\nAda,a@example.com\n";
+
+    expect(fn () => ImportAction::make()->csvEncoding('CP1252'))->toThrow(InvalidArgumentException::class, 'csvEncoding() takes a name from mb_list_encodings() such as "Windows-1252", "CP1252" given.')
+        ->and(fn () => ImportAction::make()->csvEncoding('nonsense'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => impImportWith($this, impNamedAction()->csvEncoding(fn (): string => 'CP1252'), $csv))->toThrow(InvalidArgumentException::class, '"CP1252" given')
+        ->and(fn () => impImportWith($this, impNamedAction()->csvEncoding(fn (): int => 5), $csv))->toThrow(InvalidArgumentException::class, 'int given');
+});
 
 it('leaves a soft-deleted record untouched: resolution runs through the model\'s own scopes', function (): void {
     $this->actingAs($this->uploader);

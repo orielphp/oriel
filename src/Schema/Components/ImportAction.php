@@ -83,6 +83,8 @@ class ImportAction extends Action
 
     private string|Closure|null $csvDelimiter = null;
 
+    private string|Closure|null $csvEncoding = null;
+
     /** @var array<string, mixed>|Closure */
     private array|Closure $importOptions = [];
 
@@ -147,6 +149,21 @@ class ImportAction extends Action
     public function csvDelimiter(string|Closure|null $delimiter): static
     {
         $this->csvDelimiter = $delimiter;
+
+        return $this;
+    }
+
+    /**
+     * Names the file's encoding instead of detecting it, for headers and rows alike. A name from
+     * mb_list_encodings(), not an alias; null, or a closure answering null, detects.
+     */
+    public function csvEncoding(string|Closure|null $encoding): static
+    {
+        if (! $encoding instanceof Closure) {
+            self::encodingOf($encoding);
+        }
+
+        $this->csvEncoding = $encoding;
 
         return $this;
     }
@@ -578,7 +595,7 @@ class ImportAction extends Action
 
         rewind($stream);
 
-        $encoding = Arr::first(self::ENCODINGS, static fn (string $encoding): bool => mb_check_encoding($sample, $encoding));
+        $encoding = self::encodingOf($this->evaluate($this->csvEncoding)) ?? Arr::first(self::ENCODINGS, static fn (string $encoding): bool => mb_check_encoding($sample, $encoding));
 
         if (is_string($encoding) && $encoding !== 'UTF-8') {
             CharsetConverter::register();
@@ -604,6 +621,15 @@ class ImportAction extends Action
         } catch (Throwable) {
             return null;
         }
+    }
+
+    private static function encodingOf(mixed $encoding): ?string
+    {
+        return match (true) {
+            $encoding === null => null,
+            is_string($encoding) && in_array($encoding, mb_list_encodings(), true) => $encoding,
+            default => throw new InvalidArgumentException(sprintf('csvEncoding() takes a name from mb_list_encodings() such as "Windows-1252", %s given.', is_string($encoding) ? '"'.$encoding.'"' : get_debug_type($encoding))),
+        };
     }
 
     /**
