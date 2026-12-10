@@ -21,8 +21,8 @@ Select::make('topic')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/select/plain.png" alt="Select labelled Topic with a required asterisk and the placeholder What is this about?" />
-  <img className="hidden dark:block" src="/images/forms/select/plain-dark.png" alt="Select labelled Topic with a required asterisk and the placeholder What is this about?" />
+  <img className="block dark:hidden" src="/images/forms/select/plain.png" alt="Select labeled Topic with a required asterisk and the placeholder What is this about?" />
+  <img className="hidden dark:block" src="/images/forms/select/plain-dark.png" alt="Select labeled Topic with a required asterisk and the placeholder What is this about?" />
 </Frame>
 
 The argument to `make()` is the field's name. It is the key the value is submitted under and the key an error comes back on, so match it to the attribute you validate. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares.
@@ -30,8 +30,8 @@ The argument to `make()` is the field's name. It is the key the value is submitt
 Selecting the field opens the list of options.
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/select/open.png" alt="Select labelled Topic with its list of options open, showing Sales, Support and Feedback" />
-  <img className="hidden dark:block" src="/images/forms/select/open-dark.png" alt="Select labelled Topic with its list of options open, showing Sales, Support and Feedback" />
+  <img className="block dark:hidden" src="/images/forms/select/open.png" alt="Select labeled Topic with its list of options open, showing Sales, Support and Feedback" />
+  <img className="hidden dark:block" src="/images/forms/select/open-dark.png" alt="Select labeled Topic with its list of options open, showing Sales, Support and Feedback" />
 </Frame>
 
 ## Defining the options
@@ -88,7 +88,7 @@ Select::make('topic')
 
 ### Taking the options from an enum
 
-You may pass an enum class instead. Each case is an option, stored as its backing value and labelled by its `getLabel()`. The server refuses a value that is not a case. [Enums](/advanced/enums) covers the contracts.
+You may pass an enum class instead. Each case is an option, stored as its backing value and labeled by its `getLabel()`. The server refuses a value that is not a case. [Enums](/advanced/enums) covers the contracts.
 
 ```php
 use App\Enums\OrderStatus;
@@ -168,7 +168,7 @@ Select::make('roles')
 
 ## Choosing yes or no
 
-You may offer a yes or no choice using the `boolean()` method. The options are `1` labelled "Yes" and `0` labelled "No", with a `-` placeholder. You may replace each label. A composing request adds the `boolean` rule. `boolean()` beside `multiple()` throws.
+You may offer a yes or no choice using the `boolean()` method. The options are `1` labeled "Yes" and `0` labeled "No", with a `-` placeholder. You may replace each label. A composing request adds the `boolean` rule. `boolean()` beside `multiple()` throws.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -192,8 +192,8 @@ Country::make('country')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/select/searchable.png" alt="Searchable select labelled Country with the query new typed and matching countries listed below" />
-  <img className="hidden dark:block" src="/images/forms/select/searchable-dark.png" alt="Searchable select labelled Country with the query new typed and matching countries listed below" />
+  <img className="block dark:hidden" src="/images/forms/select/searchable.png" alt="Searchable select labeled Country with the query new typed and matching countries listed below" />
+  <img className="hidden dark:block" src="/images/forms/select/searchable-dark.png" alt="Searchable select labeled Country with the query new typed and matching countries listed below" />
 </Frame>
 
 [`Country::make()`](/forms/country) returns a select whose options are every country, keyed by ISO code. Every select method on this page applies to it.
@@ -331,7 +331,7 @@ Select::make('parent_id')
     ->relationship('parent', 'title', modifyQueryUsing: fn (Builder $query) => $query->where('archived', false), ignoreRecord: true)
 ```
 
-### Labelling the options from the record
+### Labeling the options from the record
 
 You may build each label from the whole record using the `getOptionLabelFromRecordUsing()` method. It labels the options, the search results and the current values. Without a title attribute there is no column to search, so a searchable select names its columns using `searchable()`.
 
@@ -468,11 +468,11 @@ Select::make('label_ids')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/select/create-option.png" alt="Multiple select labelled Labels with the chips Backend and Urgent chosen and a button to create a label" />
-  <img className="hidden dark:block" src="/images/forms/select/create-option-dark.png" alt="Multiple select labelled Labels with the chips Backend and Urgent chosen and a button to create a label" />
+  <img className="block dark:hidden" src="/images/forms/select/create-option.png" alt="Multiple select labeled Labels with the chips Backend and Urgent chosen and a button to create a label" />
+  <img className="hidden dark:block" src="/images/forms/select/create-option-dark.png" alt="Multiple select labeled Labels with the chips Backend and Urgent chosen and a button to create a label" />
 </Frame>
 
-The route is an ordinary route. It validates, creates the record and flashes the new option using `CreatedOption::make()`, which takes the value the select will hold and the label it will show. It then redirects back:
+The route is an ordinary route. It validates, creates the record and flashes the new option using `CreatedOption::make()`, which takes the value the select holds and the label it shows. It then redirects back:
 
 ```php
 use App\Models\Label;
@@ -626,7 +626,7 @@ Select::make('owner_id')
 
 ## Disabling options
 
-You may grey out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
+You may gray out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
 
 A select whose options come from a relationship, an options endpoint or a search closure throws with `disableOptionWhen()`, because the server does not list those options to check.
 
@@ -639,8 +639,8 @@ Select::make('plan')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/select/disabled-options.png" alt="Select labelled Plan open with the Enterprise option greyed out" />
-  <img className="hidden dark:block" src="/images/forms/select/disabled-options-dark.png" alt="Select labelled Plan open with the Enterprise option greyed out" />
+  <img className="block dark:hidden" src="/images/forms/select/disabled-options.png" alt="Select labeled Plan open with the Enterprise option greyed out" />
+  <img className="hidden dark:block" src="/images/forms/select/disabled-options-dark.png" alt="Select labeled Plan open with the Enterprise option greyed out" />
 </Frame>
 
 Inside a repeater, `disableOptionsWhenSelectedInSiblingRepeaterItems()` greys out what the other rows chose, and `fixIndistinctState()` clears a value from the other row that held it. See [keeping a value unique across rows](/forms/repeater#keeping-a-value-unique-across-rows).
@@ -655,15 +655,15 @@ The select is always drawn as a listbox or combobox. It has no native browser se
 
 - `options(array|string|Closure $options)` Value to label map, plain list, list of `value` and `label` pairs, or an enum class.
 - `enum(string $enum)` Take the options from an enum class.
-- `default(string|int|float|array|Closure $default)` Initial value; a list under `multiple()`.
+- `default(string|int|float|array|Closure $default)` Initial value. A list under `multiple()`.
 - `multiple(bool|Closure $condition = true)` Chips and a list value.
-- `minItems(int|Closure $count)` Fewest values under `multiple()`; adds `min:` under composition.
-- `maxItems(int|Closure $count)` Most values under `multiple()`; adds `max:` under composition.
+- `minItems(int|Closure $count)` Fewest values under `multiple()`. Adds `min:` under composition.
+- `maxItems(int|Closure $count)` Most values under `multiple()`. Adds `max:` under composition.
 - `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null, string|Closure|null $placeholder = null)` Yes and no options, `1` and `0`.
 - `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Disable the options the condition holds for. Pass `merge: true` to add a condition rather than replace them.
 - `disableOptionsWhenSelectedInSiblingRepeaterItems()` Inside a repeater, disable what the other rows chose. Implies `distinct()` and `live()`.
 - `fixIndistinctState(bool|Closure $condition = true)` Inside a repeater, clear a picked value from the other rows. Implies `distinct()` and `live()`.
-- `searchable(bool|array|Closure $condition = true)` Filter box; an array names the relationship columns the server searches.
+- `searchable(bool|array|Closure $condition = true)` Filter box. An array names the relationship columns the server searches.
 - `placeholder(string|Closure $placeholder)` Prompt shown while nothing is chosen.
 - `selectablePlaceholder(bool|Closure $condition = true)` Whether a single select draws its clear button. True by default.
 - `prefix(string|Closure|null $label)` Text before the control.
@@ -681,7 +681,7 @@ The select is always drawn as a listbox or combobox. It has no native browser se
 ### Server loaded options
 
 - `optionsUrl(string|Closure $url)` Endpoint queried with a `search` parameter.
-- `searchDebounce(int|Closure $debounce)` Milliseconds to wait after typing; defaults to 1000.
+- `searchDebounce(int|Closure $debounce)` Milliseconds to wait after typing. Defaults to 1000.
 - `getSearchResultsUsing(Closure $callback)` Search closure served by a resource's options route.
 - `getOptionLabelUsing(Closure $callback)` Label of the chosen value when it is not in the options.
 - `getOptionLabelsUsing(Closure $callback)` Labels of the chosen values under `multiple()`.
@@ -693,7 +693,7 @@ The select is always drawn as a listbox or combobox. It has no native browser se
 ### Relationships
 
 - `relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null, bool $ignoreRecord = false)` Load, fill and save through an Eloquent relationship.
-- `optionsLimit(int|Closure $limit)` Maximum records offered; defaults to 50.
+- `optionsLimit(int|Closure $limit)` Maximum records offered. Defaults to 50.
 - `preload(bool|Closure $condition = true)` Send a searchable relationship's options with the page.
 - `getOptionLabelFromRecordUsing(?Closure $callback)` Label each related record.
 - `pivotData(array|Closure $data)` Columns written on every pivot row a sync keeps or adds.

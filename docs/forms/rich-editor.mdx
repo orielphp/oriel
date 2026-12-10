@@ -18,8 +18,8 @@ RichEditor::make('body')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/rich-editor/plain.png" alt="Rich editor labelled Body with a formatting toolbar that includes attach files and merge tags buttons" />
-  <img className="hidden dark:block" src="/images/forms/rich-editor/plain-dark.png" alt="Rich editor labelled Body with a formatting toolbar that includes attach files and merge tags buttons" />
+  <img className="block dark:hidden" src="/images/forms/rich-editor/plain.png" alt="Rich editor labeled Body with a formatting toolbar that includes attach files and merge tags buttons" />
+  <img className="hidden dark:block" src="/images/forms/rich-editor/plain-dark.png" alt="Rich editor labeled Body with a formatting toolbar that includes attach files and merge tags buttons" />
 </Frame>
 
 The toolbar carries the attachment and merge tag buttons because the field declares an endpoint and tags. [The forms overview](/forms/overview) covers the options every field shares.
@@ -421,7 +421,7 @@ The editor stores HTML only, with no JSON document mode. It has no `linkProtocol
 - `fileAttachmentsDisk(string|Closure|null $disk)` Disk for stored attachments.
 - `fileAttachmentsDirectory(string|Closure|null $directory)` Directory for stored attachments.
 - `fileAttachmentsVisibility(string|Closure|null $visibility)` `public` or `private`.
-- `getFileAttachmentUrlUsing(Closure|null $callback)` Resolve attachment URLs yourself.
+- `getFileAttachmentUrlUsing(?Closure $callback)` Resolve attachment URLs yourself.
 - `uploadingFileMessage(string|Closure|null $message)` Wording shown while a file uploads.
 - `validateFileAttachment(Request $request, string $key = 'file')` Validate an upload in your endpoint.
 - `saveUploadedFileAttachment(UploadedFile $file)` Store an upload and return the editor's JSON.

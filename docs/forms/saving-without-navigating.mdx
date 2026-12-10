@@ -24,8 +24,8 @@ Form::make('/workspaces/1')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/saving-without-navigating/toggle.png" alt="Toggle labelled Email notifications with the helper text Commits the moment you flip it" />
-  <img className="hidden dark:block" src="/images/forms/saving-without-navigating/toggle-dark.png" alt="Toggle labelled Email notifications with the helper text Commits the moment you flip it" />
+  <img className="block dark:hidden" src="/images/forms/saving-without-navigating/toggle.png" alt="Toggle labeled Email notifications with the helper text Commits the moment you flip it" />
+  <img className="hidden dark:block" src="/images/forms/saving-without-navigating/toggle-dark.png" alt="Toggle labeled Email notifications with the helper text Commits the moment you flip it" />
 </Frame>
 
 Flipping the toggle sends a `PATCH` to the save URL, your controller writes the record, and the reader stays where they were. `saveUsing()` takes the URL and a method, one of `post` (the default), `put` or `patch`. A form may keep its ordinary submit beside it.

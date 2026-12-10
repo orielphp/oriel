@@ -119,7 +119,7 @@ You may leave the records the form's record already holds out of the table using
 
 `minItems()`, `maxItems()` and `getOptionLabelsUsing()` throw on a picker that holds one record, and so does `multiple()` on a relationship that holds one.
 
-## Labelling the records
+## Labeling the records
 
 You may label the chosen record, and every row the table offers, using `getOptionLabelFromRecordUsing()`. A pick then reads correctly the moment it is made. `getOptionLabelUsing()` receives the value instead, as `$value`.
 
@@ -135,7 +135,7 @@ ModalTableSelect::make('project_id')
 
 ## Drawing labels as badges
 
-Under `multiple()`, each record is drawn as a badge. On a single picker, the label is plain text. You may change either using the `badge()` method, and colour the badge using `badgeColor()`. It takes `primary`, `danger`, `success`, `warning`, `info` or `gray`, and is `primary` by default.
+Under `multiple()`, each record is drawn as a badge. On a single picker, the label is plain text. You may change either using the `badge()` method, and color the badge using `badgeColor()`. It takes `primary`, `danger`, `success`, `warning`, `info` or `gray`, and is `primary` by default.
 
 ```php
 use App\Tables\ProjectsPickerTable;
@@ -150,7 +150,7 @@ ModalTableSelect::make('project_id')
 
 To list the labels of a `multiple()` picker as text instead, pass `badge(false)`.
 
-## Customising the slide-over
+## Customizing the slide-over
 
 The `selectAction()` method hands you the action that opens the slide-over. You may change its label, modal heading, description, submit and cancel labels, width, dismissal settings, and sticky header and footer. By default, the slide-over is titled with the field's label and its submit button reads "Select". Calling `slideOver(false)` on the action opens a centred modal instead.
 
@@ -218,7 +218,7 @@ A relationship picker's name must not contain a dot. Use the relation's foreign 
 
 ## Method reference
 
-- `make(string $name)` Names the field.
+- `make(?string $name = null)` Names the field. A field without a name throws.
 - `relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null)` Read and save through an Eloquent relationship.
 - `tableConfiguration(string|Closure $tableConfiguration)` Class with a static `configure(Table $table): Table`.
 - `tableArguments(array|Closure $arguments)` Values the table class reads with `getArguments()`.
@@ -232,8 +232,8 @@ A relationship picker's name must not contain a dot. Use the relation's foreign 
 - `getOptionLabelsUsing(?Closure $callback)` Labels of the chosen values under `multiple()`, with `$values` injected.
 - `getSelectedRecordUsing(?Closure $callback)` Load the chosen record when there is no relationship, with `$state` injected.
 - `badge(bool|Closure|null $condition = true)` Draw labels as badges.
-- `badgeColor(string|Closure|null $color)` Colour of the badges.
-- `selectAction(?Closure $callback)` Customise the action that opens the slide-over.
+- `badgeColor(string|Closure|null $color)` Color of the badges.
+- `selectAction(?Closure $callback)` Customize the action that opens the slide-over.
 - `default(string|int|array|Closure $default)` Initial key, or a list of keys under `multiple()`.
 - `placeholder(string|Closure $placeholder)` Text shown while nothing is chosen.
 

@@ -117,8 +117,8 @@ CheckboxList::make('interests')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/checkbox-list/bulk-toggleable.png" alt="Checkbox list labelled Interests with a search box, select all and deselect all controls, and five options" />
-  <img className="hidden dark:block" src="/images/forms/checkbox-list/bulk-toggleable-dark.png" alt="Checkbox list labelled Interests with a search box, select all and deselect all controls, and five options" />
+  <img className="block dark:hidden" src="/images/forms/checkbox-list/bulk-toggleable.png" alt="Checkbox list labeled Interests with a search box, select all and deselect all controls, and five options" />
+  <img className="hidden dark:block" src="/images/forms/checkbox-list/bulk-toggleable-dark.png" alt="Checkbox list labeled Interests with a search box, select all and deselect all controls, and five options" />
 </Frame>
 
 The controls act on the options the user can see. With a search active, select all ticks only the matching options and leaves any hidden selection as it was. Deselect all unticks only the matching ones. On a disabled list, both controls do nothing.
@@ -188,7 +188,7 @@ A disabled or hidden list keeps whatever the record already has. Any other relat
 
 ## Disabling options
 
-You may grey out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen, and select all and deselect all leave it as it is. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
+You may gray out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen, and select all and deselect all leave it as it is. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
 
 A relationship list with `disableOptionWhen()` throws, because its options are not listed for the server to check.
 
@@ -222,9 +222,9 @@ CheckboxList::make('interests')
 - `enum(string $enum)` Take the options from an enum class.
 - `default(array|Closure $default)` Option values ticked initially.
 - `columns(int|array|Closure $columns)` Number of columns, or a count per breakpoint. Defaults to `1`.
-- `minItems(int|Closure $count)` Fewest ticked options; adds `min:` under composition.
-- `maxItems(int|Closure $count)` Most ticked options; adds `max:` under composition.
-- `gridDirection(GridDirection|string|Closure|null $direction)` `row` fills across; the default fills down each column.
+- `minItems(int|Closure $count)` Fewest ticked options. Adds `min:` under composition.
+- `maxItems(int|Closure $count)` Most ticked options. Adds `max:` under composition.
+- `gridDirection(GridDirection|string|Closure|null $direction)` `row` fills across. The default fills down each column.
 - `descriptions(array|Closure $descriptions)` A line under each option, keyed by option value.
 - `searchable(bool|Closure $condition = true)` Add a filter box that searches in the browser.
 - `bulkToggleable(bool|Closure $condition = true)` Add select all and deselect all controls.

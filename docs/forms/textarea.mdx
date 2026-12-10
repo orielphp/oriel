@@ -19,8 +19,8 @@ Textarea::make('message')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/textarea/plain.png" alt="Textarea labelled Message with a required asterisk and placeholder text" />
-  <img className="hidden dark:block" src="/images/forms/textarea/plain-dark.png" alt="Textarea labelled Message with a required asterisk and placeholder text" />
+  <img className="block dark:hidden" src="/images/forms/textarea/plain.png" alt="Textarea labeled Message with a required asterisk and placeholder text" />
+  <img className="hidden dark:block" src="/images/forms/textarea/plain-dark.png" alt="Textarea labeled Message with a required asterisk and placeholder text" />
 </Frame>
 
 [The forms overview](/forms/overview) covers the labels, placeholders, helper text and other options every field shares.
@@ -74,9 +74,9 @@ The field is always full width. Set its width through the layout, for example wi
 - `autosize(bool|Closure $condition = true)` Grow with the content.
 - `autocomplete(bool|string|Closure|null $autocomplete = true)` The `autocomplete` attribute: `on`, `off` or a token.
 - `placeholder(string|Closure $placeholder)` Hint inside the empty field.
-- `default(string|int|float|Stringable|Closure $default)` Initial value; a number or a `Stringable` becomes a string.
-- `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.
-- `minLength(int|Closure $length)` Minimum length; adds `min:` under composition.
+- `default(string|int|float|Stringable|Closure $default)` Initial value. A number or a `Stringable` becomes a string.
+- `maxLength(int|Closure $length)` Maximum length. Adds `max:` under composition.
+- `minLength(int|Closure $length)` Minimum length. Adds `min:` under composition.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the textarea element.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

@@ -28,8 +28,8 @@ MorphToSelect::make('assignable')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/morph-to-select/plain.png" alt="Morph-to select labelled Assigned to with Person and Team buttons beside a record select" />
-  <img className="hidden dark:block" src="/images/forms/morph-to-select/plain-dark.png" alt="Morph-to select labelled Assigned to with Person and Team buttons beside a record select" />
+  <img className="block dark:hidden" src="/images/forms/morph-to-select/plain.png" alt="Morph-to select labeled Assigned to with Person and Team buttons beside a record select" />
+  <img className="hidden dark:block" src="/images/forms/morph-to-select/plain-dark.png" alt="Morph-to select labeled Assigned to with Person and Team buttons beside a record select" />
 </Frame>
 
 The argument to `make()` is the name of the `morphTo` relation, not a field name. The field writes two columns, `assignable_type` and `assignable_id`, and derives both names from it. Here the Person kind searches its records on the server as the user types, and the Team kind carries its few records with the page.
@@ -97,8 +97,8 @@ MorphToSelect::make('assignable')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/morph-to-select/no-kind.png" alt="Morph-to select labelled Assigned to with an empty kind select beside a disabled record select" />
-  <img className="hidden dark:block" src="/images/forms/morph-to-select/no-kind-dark.png" alt="Morph-to select labelled Assigned to with an empty kind select beside a disabled record select" />
+  <img className="block dark:hidden" src="/images/forms/morph-to-select/no-kind.png" alt="Morph-to select labeled Assigned to with an empty kind select beside a disabled record select" />
+  <img className="hidden dark:block" src="/images/forms/morph-to-select/no-kind-dark.png" alt="Morph-to select labeled Assigned to with an empty kind select beside a disabled record select" />
 </Frame>
 
 ### Pinning the stored alias
@@ -244,7 +244,7 @@ MorphToSelect::make('assignable')
     ])
 ```
 
-### Labelling and searching with your own code
+### Labeling and searching with your own code
 
 You may label each record from the model using `getOptionLabelFromRecordUsing()` instead of the title attribute. Name `searchColumns()` as well, because there is no title attribute to search.
 
@@ -375,12 +375,12 @@ A type's callback may not change `hidden()`, `visible()`, `disabled()` or `dehyd
 - `make(?string $relationship = null)` The name of the `morphTo` relation, required.
 - `types(array $types)` The kinds the user can choose, as `Type` objects.
 - `columnNames(string $typeColumn, string $keyColumn)` Columns to write when the relation does not use Eloquent's names.
-- `label(string|Closure $label)` Label for the pair; defaults to the relation name.
+- `label(string|Closure $label)` Label for the pair. Defaults to the relation name.
 - `hiddenLabel(bool|Closure $condition = true)` Hide the label visually.
 - `columns(array|int $columns = 2)` Columns the two controls sit in.
 - `required(bool|Closure $condition = true)` Require both controls.
 - `searchable(bool|Closure $condition = true)` Make both selects searchable.
-- `optionsLimit(int|Closure $limit)` Maximum records offered per kind; defaults to 50.
+- `optionsLimit(int|Closure $limit)` Maximum records offered per kind. Defaults to 50.
 - `typeSelectToggleButtons(bool|Closure $condition = true)` Draw the kind as buttons.
 - `modifyTypeSelectUsing(?Closure $callback)` Change the kind control.
 - `modifyKeySelectUsing(?Closure $callback)` Change the record select.
@@ -390,14 +390,14 @@ It also accepts the visibility methods `visible()`, `hidden()`, `visibleOn()` an
 ### MorphToSelect\Type
 
 - `Type::make(string $model)` A kind backed by this model class.
-- `alias(string $alias)` Value stored in the type column; defaults to the model's morph alias.
-- `label(string $label)` Word shown for the kind; defaults to the model's short name.
+- `alias(string $alias)` Value stored in the type column. Defaults to the model's morph alias.
+- `label(string $label)` Word shown for the kind. Defaults to the model's short name.
 - `options(array|Closure $options)` Records carried with the page, as key to label pairs.
 - `titleAttribute(?string $name)` Column that labels records read from the model.
-- `searchColumns(?array $columns)` Columns the search matches; defaults to the title attribute.
-- `modifyOptionsQueryUsing(?Closure $callback)` Shape the query; receives `$query`.
+- `searchColumns(?array $columns)` Columns the search matches. Defaults to the title attribute.
+- `modifyOptionsQueryUsing(?Closure $callback)` Shape the query. Receives `$query`.
 - `getOptionLabelFromRecordUsing(?Closure $callback)` Label each record from the model.
-- `getSearchResultsUsing(?Closure $callback)` Replace the search; receives `$search`.
-- `getOptionLabelUsing(?Closure $callback)` Label of the stored key; receives `$value`.
+- `getSearchResultsUsing(?Closure $callback)` Replace the search. Receives `$search`.
+- `getOptionLabelUsing(?Closure $callback)` Label of the stored key. Receives `$value`.
 - `modifyKeySelectUsing(?Closure $callback)` Change the record select for this kind alone.
 - `forceSearchCaseInsensitive(?bool $condition = true)` Compare lowercased values in the built-in search.

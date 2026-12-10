@@ -4,7 +4,7 @@ description: "Markdown writing field stored as a plain string. Covers the EasyMD
 keywords: ["markdown", "easymde", "md editor", "preview"]
 ---
 
-The markdown editor collects prose as markdown and stores it as a plain string. Reach for it when writers want formatting without a visual editor, and when the text will be displayed somewhere your application controls.
+The markdown editor collects prose as markdown and stores it as a plain string. Reach for it when writers want formatting without a visual editor, and when your application controls where the text is displayed.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
@@ -19,8 +19,8 @@ MarkdownEditor::make('description')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/markdown-editor/plain.png" alt="Markdown editor labelled Description with a formatting toolbar, Write and Preview tabs, a placeholder and helper text" />
-  <img className="hidden dark:block" src="/images/forms/markdown-editor/plain-dark.png" alt="Markdown editor labelled Description with a formatting toolbar, Write and Preview tabs, a placeholder and helper text" />
+  <img className="block dark:hidden" src="/images/forms/markdown-editor/plain.png" alt="Markdown editor labeled Description with a formatting toolbar, Write and Preview tabs, a placeholder and helper text" />
+  <img className="hidden dark:block" src="/images/forms/markdown-editor/plain-dark.png" alt="Markdown editor labeled Description with a formatting toolbar, Write and Preview tabs, a placeholder and helper text" />
 </Frame>
 
 The value is a markdown string. Nothing converts it on the way in or out, so the column stores exactly what the writer typed. [The forms overview](/forms/overview) covers the label, helper text and other options every field shares. For formatted content edited visually, use the [rich editor](/forms/rich-editor).
@@ -267,8 +267,8 @@ $rendered = $faker->toRenderedHtml();
 
 - `placeholder(string|Closure $placeholder)` Hint inside the empty editor.
 - `default(string|int|float|Stringable|Closure $default)` Initial markdown.
-- `minLength(int|Closure $length)` Minimum length; adds `min:` under composition.
-- `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.
+- `minLength(int|Closure $length)` Minimum length. Adds `min:` under composition.
+- `maxLength(int|Closure $length)` Maximum length. Adds `max:` under composition.
 - `minHeight(string|Closure $height)` Minimum editor height as a CSS length. Defaults to `11.25rem`.
 - `maxHeight(string|Closure $height)` Height above which the editor scrolls. Unset by default.
 - `toolbarButtons(array|Closure|null $buttons)` Replace the toolbar with a list of button groups, clearing earlier disable and enable calls.

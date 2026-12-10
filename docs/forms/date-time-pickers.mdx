@@ -17,8 +17,8 @@ DatePicker::make('birthday')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/date-time-pickers/date-picker.png" alt="Date picker labelled Birthday with a required asterisk, drawn as the browser's own date input" />
-  <img className="hidden dark:block" src="/images/forms/date-time-pickers/date-picker-dark.png" alt="Date picker labelled Birthday with a required asterisk, drawn as the browser's own date input" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/date-picker.png" alt="Date picker labeled Birthday with a required asterisk, drawn as the browser's own date input" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/date-picker-dark.png" alt="Date picker labeled Birthday with a required asterisk, drawn as the browser's own date input" />
 </Frame>
 
 The argument to `make()` is the field's name. It is the key the value is submitted under and the key an error comes back on, so match it to the attribute you validate. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares.
@@ -86,8 +86,8 @@ DateTimePicker::make('follow_up_at')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/date-time-pickers/date-time-picker-calendar.png" alt="Date time picker labelled Follow-up slot with its calendar and time inputs open below the trigger button" />
-  <img className="hidden dark:block" src="/images/forms/date-time-pickers/date-time-picker-calendar-dark.png" alt="Date time picker labelled Follow-up slot with its calendar and time inputs open below the trigger button" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/date-time-picker-calendar.png" alt="Date time picker labeled Follow-up slot with its calendar and time inputs open below the trigger button" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/date-time-picker-calendar-dark.png" alt="Date time picker labeled Follow-up slot with its calendar and time inputs open below the trigger button" />
 </Frame>
 
 The supported tokens are `d j m n M F Y y D l` for dates and `H G i s h g A a` for times. A backslash escapes a literal character, so `\a\t` reads as "at". Any other token throws when you declare it. Month and weekday names follow the reader's locale, or the one you set using `locale()` below.
@@ -113,7 +113,7 @@ DatePicker::make('reminder')
   <img className="hidden dark:block" src="/images/forms/date-time-pickers/caption-layout-dark.png" alt="Date picker calendar open with month and year dropdowns in its caption" />
 </Frame>
 
-## Customising the calendar
+## Customizing the calendar
 
 Five more options adjust the calendar. All of them apply to the calendar only.
 
@@ -169,8 +169,8 @@ TimePicker::make('reminder_at')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/date-time-pickers/time-picker.png" alt="Time picker labelled Daily reminder drawn as the browser's own time input without a seconds unit" />
-  <img className="hidden dark:block" src="/images/forms/date-time-pickers/time-picker-dark.png" alt="Time picker labelled Daily reminder drawn as the browser's own time input without a seconds unit" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/time-picker.png" alt="Time picker labeled Daily reminder drawn as the browser's own time input without a seconds unit" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/time-picker-dark.png" alt="Time picker labeled Daily reminder drawn as the browser's own time input without a seconds unit" />
 </Frame>
 
 ## Setting the step size for each unit
@@ -187,8 +187,8 @@ DateTimePicker::make('call_at')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/date-time-pickers/date-time-picker-native.png" alt="Date time picker labelled Best time to call, drawn as the browser's own date and time input" />
-  <img className="hidden dark:block" src="/images/forms/date-time-pickers/date-time-picker-native-dark.png" alt="Date time picker labelled Best time to call, drawn as the browser's own date and time input" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/date-time-picker-native.png" alt="Date time picker labeled Best time to call, drawn as the browser's own date and time input" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/date-time-picker-native-dark.png" alt="Date time picker labeled Best time to call, drawn as the browser's own date and time input" />
 </Frame>
 
 ## Pairing dates in a fused group
@@ -209,8 +209,8 @@ FusedGroup::make([
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/date-time-pickers/fused-group.png" alt="Fused group labelled Stay holding two date inputs, From and To, side by side" />
-  <img className="hidden dark:block" src="/images/forms/date-time-pickers/fused-group-dark.png" alt="Fused group labelled Stay holding two date inputs, From and To, side by side" />
+  <img className="block dark:hidden" src="/images/forms/date-time-pickers/fused-group.png" alt="Fused group labeled Stay holding two date inputs, From and To, side by side" />
+  <img className="hidden dark:block" src="/images/forms/date-time-pickers/fused-group-dark.png" alt="Fused group labeled Stay holding two date inputs, From and To, side by side" />
 </Frame>
 
 ## Storing a date
@@ -299,7 +299,7 @@ The pickers store local strings and do no time zone conversion. Convert to and f
 
 ### Shared
 
-- `default(string|DateTimeInterface|Closure $default)` Initial value, in the format the field stores; a date instance is formatted.
+- `default(string|DateTimeInterface|Closure $default)` Initial value, in the format the field stores. A date instance is formatted.
 - `native(bool|Closure $native = true)` Draw the browser's control, or `false` for the calendar or unit inputs.
 - `placeholder(string|Closure $placeholder)` Prompt shown on the calendar trigger while empty. A time picker passes it to the native input only.
 - `prefix(string|Closure|null $label)` Text before the control.
@@ -314,8 +314,8 @@ The pickers store local strings and do no time zone conversion. Convert to and f
 - `suffixActions(array $actions)` Several buttons after the control.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the native input.
 - `extraTriggerAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the calendar trigger button. Not on `TimePicker`.
-- `minDate(string|DateTimeInterface|Closure $date)` Earliest selectable date; adds `after_or_equal:` under composition. Not on `TimePicker`.
-- `maxDate(string|DateTimeInterface|Closure $date)` Latest selectable date; adds `before_or_equal:` under composition. Not on `TimePicker`.
+- `minDate(string|DateTimeInterface|Closure $date)` Earliest selectable date. Adds `after_or_equal:` under composition. Not on `TimePicker`.
+- `maxDate(string|DateTimeInterface|Closure $date)` Latest selectable date. Adds `before_or_equal:` under composition. Not on `TimePicker`.
 - `displayFormat(string|Closure $format)` How the calendar shows the value. Not on `TimePicker`.
 - `captionLayout(string|Closure $layout = 'month-and-year')` Month and year dropdowns: `month-and-year`, `month-only` or `year-only`. Not on `TimePicker`.
 - `closeOnDateSelection(bool|Closure $condition = true)` Close the calendar after a date is chosen. Not on `TimePicker`.

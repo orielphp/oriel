@@ -21,7 +21,7 @@ Repeater::make('line_items')
 
 The value is a plain array of rows, such as `[['description' => 'Design', 'unit' => 'hour'], ...]`. That is what your handler stores and what your rules validate. [The forms overview](/forms/overview) covers the label, helper text and other options every field shares. To keep each row as a related record, see [saving to a relationship](#saving-to-a-relationship).
 
-## Labelling items
+## Labeling items
 
 You may give each row a heading using the `itemLabel()` method. Pass a string to give every row the same heading, or a closure that receives `$state` (the row's own values) and `$index` (its zero based position). Return `null` when there is nothing to show.
 
@@ -62,8 +62,8 @@ Repeater::make('checklist_items')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/repeater/checklist.png" alt="Repeater labelled Steps with one row showing a drag handle, a collapse toggle, a duplicate button and a remove button, and an Add step button at the end" />
-  <img className="hidden dark:block" src="/images/forms/repeater/checklist-dark.png" alt="Repeater labelled Steps with one row showing a drag handle, a collapse toggle, a duplicate button and a remove button, and an Add step button at the end" />
+  <img className="block dark:hidden" src="/images/forms/repeater/checklist.png" alt="Repeater labeled Steps with one row showing a drag handle, a collapse toggle, a duplicate button and a remove button, and an Add step button at the end" />
+  <img className="hidden dark:block" src="/images/forms/repeater/checklist-dark.png" alt="Repeater labeled Steps with one row showing a drag handle, a collapse toggle, a duplicate button and a remove button, and an Add step button at the end" />
 </Frame>
 
 A string heading is the same for every row, so a row the reader adds has it at once. A closure runs on the server, once per row, against the values the server knew when it drew the page. It does not follow what the reader types, and a row the reader adds is headed by the closure's answer for an empty row.
@@ -122,13 +122,13 @@ Repeater::make('lines')
 
 Each of those changes sends the form's [reactive round trip](/advanced/reactivity) naming the repeater. Typing inside an item does not, unless the repeater or that field is `live()`.
 
-## Customising the add button
+## Customizing the add button
 
 You may change the text of the add button using the `addActionLabel()` method. `addActionAlignment()` places it at `start` (the default), `center` or `end`, as a string or the `Alignment` enum. It accepts `left` and `right` as `start` and `end`, and other alignments throw.
 
 ### Confirming before a row changes
 
-You may customise the remove, duplicate and add controls using `deleteAction()`, `cloneAction()` and `addAction()`. Each closure receives the control as `$action`. A control draws its label and a confirmation from `requiresConfirmation()`, with the modal's heading, description and button labels and its color on the confirm button. Any other setting throws when the page is built.
+You may customize the remove, duplicate and add controls using `deleteAction()`, `cloneAction()` and `addAction()`. Each closure receives the control as `$action`. A control draws its label and a confirmation from `requiresConfirmation()`, with the modal's heading, description and button labels and its color on the confirm button. Any other setting throws when the page is built.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -170,8 +170,8 @@ Repeater::make('agenda')
 Filled with three topics, it draws:
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/repeater/reorder-buttons.png" alt="Repeater labelled Agenda with three rows, each showing a drag handle and move up and move down buttons" />
-  <img className="hidden dark:block" src="/images/forms/repeater/reorder-buttons-dark.png" alt="Repeater labelled Agenda with three rows, each showing a drag handle and move up and move down buttons" />
+  <img className="block dark:hidden" src="/images/forms/repeater/reorder-buttons.png" alt="Repeater labeled Agenda with three rows, each showing a drag handle and move up and move down buttons" />
+  <img className="hidden dark:block" src="/images/forms/repeater/reorder-buttons-dark.png" alt="Repeater labeled Agenda with three rows, each showing a drag handle and move up and move down buttons" />
 </Frame>
 
 `reorderableWithDragAndDrop(false)` removes the handle and keeps the buttons. Without `reorderableWithButtons()` that leaves no way to reorder, so it throws. `reorderableWithButtons()` beside `reorderable(false)` throws too.
@@ -276,8 +276,8 @@ Repeater::make('attendee_emails')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/repeater/simple.png" alt="Simple repeater labelled Attendee emails with two added rows, one email input each, and an Add attendee button" />
-  <img className="hidden dark:block" src="/images/forms/repeater/simple-dark.png" alt="Simple repeater labelled Attendee emails with two added rows, one email input each, and an Add attendee button" />
+  <img className="block dark:hidden" src="/images/forms/repeater/simple.png" alt="Simple repeater labeled Attendee emails with two added rows, one email input each, and an Add attendee button" />
+  <img className="hidden dark:block" src="/images/forms/repeater/simple-dark.png" alt="Simple repeater labeled Attendee emails with two added rows, one email input each, and an Add attendee button" />
 </Frame>
 
 The submitted value is `["ada@example.com", "grace@example.com"]`, so the rules address the values themselves: `attendee_emails` for the list and `attendee_emails.*` for each value. An error comes back keyed `attendee_emails.1` and lands on that row.
@@ -317,8 +317,8 @@ Repeater::make('budget_lines')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/repeater/table.png" alt="Table repeater labelled Budget lines with two added rows under the column headings Item, Kind and Amount" />
-  <img className="hidden dark:block" src="/images/forms/repeater/table-dark.png" alt="Table repeater labelled Budget lines with two added rows under the column headings Item, Kind and Amount" />
+  <img className="block dark:hidden" src="/images/forms/repeater/table.png" alt="Table repeater labeled Budget lines with two added rows under the column headings Item, Kind and Amount" />
+  <img className="hidden dark:block" src="/images/forms/repeater/table-dark.png" alt="Table repeater labeled Budget lines with two added rows under the column headings Item, Kind and Amount" />
 </Frame>
 
 Columns pair with the schema fields by position, and the counts must match. A mismatch throws, naming both counts. A `Hidden` field takes no column and is always submitted.
@@ -364,8 +364,8 @@ Repeater::make('members')
 Filled with three members, it draws:
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/repeater/item-actions.png" alt="Repeater labelled Members with three rows, each header showing Send invite, Move to top and Remove access actions" />
-  <img className="hidden dark:block" src="/images/forms/repeater/item-actions-dark.png" alt="Repeater labelled Members with three rows, each header showing Send invite, Move to top and Remove access actions" />
+  <img className="block dark:hidden" src="/images/forms/repeater/item-actions.png" alt="Repeater labeled Members with three rows, each header showing Send invite, Move to top and Remove access actions" />
+  <img className="hidden dark:block" src="/images/forms/repeater/item-actions-dark.png" alt="Repeater labeled Members with three rows, each header showing Send invite, Move to top and Remove access actions" />
 </Frame>
 
 A click posts the whole list and the position of the clicked row to the action's route, without leaving the page, then applies the JSON the route answers. Read the row in your handler with `MountedItem`, naming the same field the page draws:
@@ -551,7 +551,7 @@ class ProjectController
 ```
 
 <Warning>
-A form on your own create page must declare `operation(Operation::Create)`. Without it the form is judged against the record you pass to `saveRelationships()`, the one just created, so a repeater shown only on a create (for example `visible(fn (?Project $record) => $record === null)`) is skipped and its rows are not saved, with no error.
+A form on your own create page must declare `operation(Operation::Create)`. Without it the form is judged against the record you pass to `saveRelationships()`, the one you created a moment ago, so a repeater shown only on a create (for example `visible(fn (?Project $record) => $record === null)`) is skipped and its rows are not saved, with no error.
 </Warning>
 
 `saveRelationships()` first checks that every submitted record key belongs to the parent's relation, and throws a `ValidationException` before anything is written through a relation if one does not. It then updates the rows that claim a record, creates the rows that claim none and deletes every record no row claims. The save uses `fill()` and `create()`, so the fields and the order column must be fillable on the related model.
@@ -609,8 +609,8 @@ Repeater::make('tasks')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/repeater/fixed-size.png" alt="Relationship repeater labelled Tasks with rows that have move up and move down buttons but no remove button and no add button" />
-  <img className="hidden dark:block" src="/images/forms/repeater/fixed-size-dark.png" alt="Relationship repeater labelled Tasks with rows that have move up and move down buttons but no remove button and no add button" />
+  <img className="block dark:hidden" src="/images/forms/repeater/fixed-size.png" alt="Relationship repeater labeled Tasks with rows that have move up and move down buttons but no remove button and no add button" />
+  <img className="hidden dark:block" src="/images/forms/repeater/fixed-size-dark.png" alt="Relationship repeater labeled Tasks with rows that have move up and move down buttons but no remove button and no add button" />
 </Frame>
 
 A record key must match a member's key exactly, so `+5` or `05` for record 5 is refused. Each returned row carries only the fields the schema declares plus the key, so a submitted row cannot write a column the form does not draw, and a field that is `disabled()`, `dehydrated(false)` or `hidden()` as a literal is left out of the save.
@@ -641,9 +641,9 @@ A record key must match a member's key exactly, so `+5` or `05` for record 5 is 
 - `getItemState(string $key)` The row at that position validated, inside an item action's closure on the page's call route.
 - `getRawItemState(string $key)` Deprecated alias of `getItemStateSnapshot()`.
 - `getName()` The name the repeater was made with.
-- `deleteAction(?Closure $callback)` Customise the remove control's label and confirmation.
-- `cloneAction(?Closure $callback)` Customise the duplicate control's label and confirmation.
-- `addAction(?Closure $callback)` Customise the add control's label and confirmation.
+- `deleteAction(?Closure $callback)` Customize the remove control's label and confirmation.
+- `cloneAction(?Closure $callback)` Customize the duplicate control's label and confirmation.
+- `addAction(?Closure $callback)` Customize the add control's label and confirmation.
 - `relationship(Closure|string|null $name = null, ?Closure $modifyQueryUsing = null)` Save rows as records of a `hasMany` or `hasOne` relation, named after the field by default.
 - `orderColumn(Closure|string $column = 'sort')` Column that stores row order.
 - `fillFromRelationship(iterable $records)` Fill the rows from related records.

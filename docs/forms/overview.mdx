@@ -27,7 +27,7 @@ Fields may sit directly in the form or inside [layout components](/schemas/overv
 
 ## Configuring the form
 
-### Labelling the submit button
+### Labeling the submit button
 
 By default, the submit button reads "Submit". The renderer draws it, so it is never a field in the schema. You may change the text using the `submitLabel()` method:
 
@@ -313,7 +313,7 @@ The label, required marker, hint and label positions stay in the label column. H
 - `statePath(?string $path)` Nest a GET form's fields under one query key.
 - `fill(array $state)` Fill fields by name.
 - `model(string $model)` The model relationship fields resolve against.
-- `record(?Model $record)` The record closures receive as `$record`.
+- `record(Model|array|null $record)` The record closures receive as `$record`.
 - `fillRelationships(Model $parent)` Fill relationship containers, fields and repeaters from the parent record.
 - `operation(Operation|string|null $operation)` The operation `visibleOn()`, `hiddenOn()` and `disabledOn()` check.
 - `disabled(bool|Closure $condition = true)` Disable every field in the form.
@@ -342,7 +342,7 @@ The label, required marker, hint and label positions stay in the label column. H
 - `hintAction(Action|Closure $action)` Button beside the hint, added to the after-label content.
 - `hintActions(array $actions)` Several buttons beside the hint.
 - `hintColor(string|Closure|null $color)` Color of the hint.
-- `required(bool|Closure $condition = true)` Asterisk on the label; `required` or `nullable` under composition.
+- `required(bool|Closure $condition = true)` Asterisk on the label. Adds `required` or `nullable` under composition.
 - `rule(mixed $rule, bool|Closure $condition = true)` Add one validation rule.
 - `rules(array|string|Closure $rules, bool|Closure $condition = true)` Add several validation rules.
 - `nestedRecursiveRule(mixed $rule, bool|Closure $condition = true)` Add a rule for each value of an array value.

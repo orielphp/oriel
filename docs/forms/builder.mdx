@@ -47,8 +47,8 @@ Builder::make('content')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/builder/plain.png" alt="Builder labelled Blocks holding a heading block and a paragraph block, each with its own fields and controls" />
-  <img className="hidden dark:block" src="/images/forms/builder/plain-dark.png" alt="Builder labelled Blocks holding a heading block and a paragraph block, each with its own fields and controls" />
+  <img className="block dark:hidden" src="/images/forms/builder/plain.png" alt="Builder labeled Blocks holding a heading block and a paragraph block, each with its own fields and controls" />
+  <img className="hidden dark:block" src="/images/forms/builder/plain-dark.png" alt="Builder labeled Blocks holding a heading block and a paragraph block, each with its own fields and controls" />
 </Frame>
 
 The builder starts empty. It has no `defaultItems()`, because no type is the obvious default, so the reader picks the first block. [The forms overview](/forms/overview) covers the label, helper text and other options every field shares.
@@ -251,7 +251,7 @@ Builder::make('sections')
 
 ## Confirming before a block changes
 
-You may customise the remove, duplicate and add controls using `deleteAction()`, `cloneAction()` and `addAction()`, as on a [repeater](/forms/repeater#confirming-before-a-row-changes). Each closure receives the control as `$action`, and a control draws only its label and a confirmation. The add control opens the block picker, so it takes a label and refuses a confirmation.
+You may customize the remove, duplicate and add controls using `deleteAction()`, `cloneAction()` and `addAction()`, as on a [repeater](/forms/repeater#confirming-before-a-row-changes). Each closure receives the control as `$action`, and a control draws only its label and a confirmation. The add control opens the block picker, so it takes a label and refuses a confirmation.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -330,8 +330,8 @@ Builder::make('page')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/builder/block-icons.png" alt="Builder labelled Page with a heading block and a paragraph block, each header showing the block's icon, its label, and up and down buttons" />
-  <img className="hidden dark:block" src="/images/forms/builder/block-icons-dark.png" alt="Builder labelled Page with a heading block and a paragraph block, each header showing the block's icon, its label, and up and down buttons" />
+  <img className="block dark:hidden" src="/images/forms/builder/block-icons.png" alt="Builder labeled Page with a heading block and a paragraph block, each header showing the block's icon, its label, and up and down buttons" />
+  <img className="hidden dark:block" src="/images/forms/builder/block-icons-dark.png" alt="Builder labeled Page with a heading block and a paragraph block, each header showing the block's icon, its label, and up and down buttons" />
 </Frame>
 
 `blockHeaders(false)` removes the header entirely, and every control in it with it. The builder throws if you combine it with `reorderable()`, `reorderableWithButtons()`, `collapsible()`, `cloneable()`, `blockIcons()` or item actions, since each of those is drawn in the header and nowhere else. A header left with nothing in it, such as when you turn off every control and `blockLabels()`, is not drawn:
@@ -353,8 +353,8 @@ Builder::make('frozen')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/builder/no-header.png" alt="Builder labelled Frozen page holding one heading block that shows only its Text field, with no header and no add button" />
-  <img className="hidden dark:block" src="/images/forms/builder/no-header-dark.png" alt="Builder labelled Frozen page holding one heading block that shows only its Text field, with no header and no add button" />
+  <img className="block dark:hidden" src="/images/forms/builder/no-header.png" alt="Builder labeled Frozen page holding one heading block that shows only its Text field, with no header and no add button" />
+  <img className="hidden dark:block" src="/images/forms/builder/no-header-dark.png" alt="Builder labeled Frozen page holding one heading block that shows only its Text field, with no header and no add button" />
 </Frame>
 
 ## Understanding the stored shape
@@ -433,8 +433,8 @@ Builder::make('blocks')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/builder/item-actions.png" alt="Builder labelled Notes with two note blocks, each header showing a Pin to top button" />
-  <img className="hidden dark:block" src="/images/forms/builder/item-actions-dark.png" alt="Builder labelled Notes with two note blocks, each header showing a Pin to top button" />
+  <img className="block dark:hidden" src="/images/forms/builder/item-actions.png" alt="Builder labeled Notes with two note blocks, each header showing a Pin to top button" />
+  <img className="hidden dark:block" src="/images/forms/builder/item-actions-dark.png" alt="Builder labeled Notes with two note blocks, each header showing a Pin to top button" />
 </Frame>
 
 The handler answers with the blocks the list should hold under `state`, and the renderer writes them over the field:
@@ -498,9 +498,9 @@ An answer cannot add or remove blocks when `addable(false)` or `deletable(false)
 - `minItems(int|Closure $count)` Fewest blocks. Also compiled to a `min:` rule.
 - `maxItems(int|Closure $count)` Most blocks across all types. Also compiled to a `max:` rule.
 - `extraItemActions(array $actions)` Actions drawn in every block's header.
-- `deleteAction(?Closure $callback)` Customise the remove control's label and confirmation.
-- `cloneAction(?Closure $callback)` Customise the duplicate control's label and confirmation.
-- `addAction(?Closure $callback)` Customise the add control's label.
+- `deleteAction(?Closure $callback)` Customize the remove control's label and confirmation.
+- `cloneAction(?Closure $callback)` Customize the duplicate control's label and confirmation.
+- `addAction(?Closure $callback)` Customize the add control's label.
 - `getName()` The name the builder was made with.
 - `getItemStateSnapshot(string $key)` The block at that position as the form holds it, for an item action's closures.
 - `getItemState(string $key)` The block at that position validated, inside an item action's closure on the page's call route.

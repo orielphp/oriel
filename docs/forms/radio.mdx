@@ -46,8 +46,8 @@ Radio::make('contact_preference')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/radio/descriptions.png" alt="Radio group labelled Preferred contact with Email selected and a description under Do not contact" />
-  <img className="hidden dark:block" src="/images/forms/radio/descriptions-dark.png" alt="Radio group labelled Preferred contact with Email selected and a description under Do not contact" />
+  <img className="block dark:hidden" src="/images/forms/radio/descriptions.png" alt="Radio group labeled Preferred contact with Email selected and a description under Do not contact" />
+  <img className="hidden dark:block" src="/images/forms/radio/descriptions-dark.png" alt="Radio group labeled Preferred contact with Email selected and a description under Do not contact" />
 </Frame>
 
 ## Setting an initial selection
@@ -76,7 +76,7 @@ Radio::make('plan')
 
 ## Disabling options
 
-You may grey out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
+You may gray out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -88,7 +88,7 @@ Radio::make('plan')
 
 ## Using the yes or no shorthand
 
-You may offer a yes or no group using the `boolean()` method. It declares the options `1` and `0`, labelled with the localized "Yes" and "No". To replace the labels, pass a true label and a false label:
+You may offer a yes or no group using the `boolean()` method. It declares the options `1` and `0`, labeled with the localized "Yes" and "No". To replace the labels, pass a true label and a false label:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Radio;
@@ -110,7 +110,7 @@ The values are the integers `1` and `0`. A composing request derives the `boolea
 - `descriptions(array|Closure $descriptions)` A line under each option, keyed by option value.
 - `inline(bool|Closure $inline = true)` Place the options side by side.
 - `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Disable the options the condition holds for. Pass `merge: true` to add a condition rather than replace them.
-- `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null)` Offer `1` and `0` labelled Yes and No, or with your labels.
+- `boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null)` Offer `1` and `0` labeled Yes and No, or with your labels.
 - `disableOptionsWhenSelectedInSiblingRepeaterItems()` Inside a repeater, disable what the other rows chose. Implies `distinct()` and `live()`.
 - `fixIndistinctState(bool|Closure $condition = true)` Inside a repeater, clear a chosen value from the other rows. Implies `distinct()` and `live()`.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes added to each radio input.

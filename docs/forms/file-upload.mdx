@@ -408,7 +408,7 @@ Hooks that replace the upload, URL, reorder or delete steps throw as well, such 
 - `uploadUrl(string|Closure $url)` The app route that receives each file. Required.
 - `multiple(bool|Closure $condition = true)` Accept several files, held as an array of tokens.
 - `maxFiles(int|Closure $count)` Most files allowed. Multiple fields only.
-- `minFiles(int|Closure $count)` Fewest files; adds `min:` under composition, not enforced in the browser. Multiple fields only.
+- `minFiles(int|Closure $count)` Fewest files. Adds `min:` under composition, not enforced in the browser. Multiple fields only.
 - `acceptedFileTypes(array|Closure $types)` MIME types the picker and the browser check accept.
 - `image(bool|Closure $condition = true)` Accept only images.
 - `maxSize(int|Closure $kilobytes)` Largest file, in kilobytes.

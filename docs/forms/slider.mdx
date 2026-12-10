@@ -20,8 +20,8 @@ Slider::make('rating')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/slider/plain.png" alt="Slider labelled Minimum rating from 0 to 5 with the handle at 0, a value tooltip above the handle and a labelled mark at every step" />
-  <img className="hidden dark:block" src="/images/forms/slider/plain-dark.png" alt="Slider labelled Minimum rating from 0 to 5 with the handle at 0, a value tooltip above the handle and a labelled mark at every step" />
+  <img className="block dark:hidden" src="/images/forms/slider/plain.png" alt="Slider labeled Minimum rating from 0 to 5 with the handle at 0, a value tooltip above the handle and a labeled mark at every step" />
+  <img className="hidden dark:block" src="/images/forms/slider/plain-dark.png" alt="Slider labeled Minimum rating from 0 to 5 with the handle at 0, a value tooltip above the handle and a labeled mark at every step" />
 </Frame>
 
 [The forms overview](/forms/overview) covers the label, helper text and other options every field shares.
@@ -79,8 +79,8 @@ Slider::make('distance')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/slider/padding.png" alt="Slider labelled Distance from the centre with its handle held one unit in from the start of the track and helper text below" />
-  <img className="hidden dark:block" src="/images/forms/slider/padding-dark.png" alt="Slider labelled Distance from the centre with its handle held one unit in from the start of the track and helper text below" />
+  <img className="block dark:hidden" src="/images/forms/slider/padding.png" alt="Slider labeled Distance from the centre with its handle held one unit in from the start of the track and helper text below" />
+  <img className="hidden dark:block" src="/images/forms/slider/padding-dark.png" alt="Slider labeled Distance from the centre with its handle held one unit in from the start of the track and helper text below" />
 </Frame>
 
 To pad the start and the end differently, pass two numbers, as in `rangePadding([1, 3])`. A slider with no default starts at the lowest value the padding allows.
@@ -109,8 +109,8 @@ Slider::make('budget')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/slider/range.png" alt="Slider labelled Nightly budget with two handles, the track filled between them, value tooltips and labelled marks at 0, 250, 500, 750 and 1000" />
-  <img className="hidden dark:block" src="/images/forms/slider/range-dark.png" alt="Slider labelled Nightly budget with two handles, the track filled between them, value tooltips and labelled marks at 0, 250, 500, 750 and 1000" />
+  <img className="block dark:hidden" src="/images/forms/slider/range.png" alt="Slider labeled Nightly budget with two handles, the track filled between them, value tooltips and labeled marks at 0, 250, 500, 750 and 1000" />
+  <img className="hidden dark:block" src="/images/forms/slider/range-dark.png" alt="Slider labeled Nightly budget with two handles, the track filled between them, value tooltips and labeled marks at 0, 250, 500, 750 and 1000" />
 </Frame>
 
 The default decides the shape of the slider, and nothing the reader posts can change it. Save the value to a column cast to `array`. Assistive technology names each handle by the field's label and its position, as in "Nightly budget, 1 of 2".
@@ -137,8 +137,8 @@ Slider::make('temperature')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/slider/vertical.png" alt="Vertical slider labelled Pool temperature from 20 to 32 with a tooltip showing 26 and marks at both ends" />
-  <img className="hidden dark:block" src="/images/forms/slider/vertical-dark.png" alt="Vertical slider labelled Pool temperature from 20 to 32 with a tooltip showing 26 and marks at both ends" />
+  <img className="block dark:hidden" src="/images/forms/slider/vertical.png" alt="Vertical slider labeled Pool temperature from 20 to 32 with a tooltip showing 26 and marks at both ends" />
+  <img className="hidden dark:block" src="/images/forms/slider/vertical-dark.png" alt="Vertical slider labeled Pool temperature from 20 to 32 with a tooltip showing 26 and marks at both ends" />
 </Frame>
 
 A vertical track is 10rem tall and runs from bottom to top. If you would like it to run from top to bottom, pass `rtl(false)`.
@@ -173,7 +173,7 @@ Slider::make('budget')
 
 ## Drawing pips
 
-Pips are the marks along the track. You may draw them using the `pips()` method. Its mode chooses where the labelled ones fall:
+Pips are the marks along the track. You may draw them using the `pips()` method. Its mode chooses where the labeled ones fall:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -191,7 +191,7 @@ Slider::make('budget')
 - `PipsMode::Count` labels as many evenly spaced points as the number you give `pipsValues()`, at least 2.
 - `PipsMode::Values` labels the values that `pipsValues()` lists.
 
-The density is the spacing of the unlabelled marks, 10 by default. You may also set the mode, density and values separately using `pipsMode()`, `pipsDensity()` and `pipsValues()`. Density, values and `steppedPips()` take effect only with a mode, from `pipsMode()` or `pips()`. On a non-linear track, `steppedPips()` rounds the labels to values the reader can select. Labels show the value rounded to a whole number.
+The density is the spacing of the unlabeled marks, 10 by default. You may also set the mode, density and values separately using `pipsMode()`, `pipsDensity()` and `pipsValues()`. Density, values and `steppedPips()` take effect only with a mode, from `pipsMode()` or `pips()`. On a non-linear track, `steppedPips()` rounds the labels to values the reader can select. Labels show the value rounded to a whole number.
 
 ## Keeping handles apart
 
@@ -286,8 +286,8 @@ A combination the browser could not draw throws when the form builds, with a mes
 - `behavior(Behavior|array|Closure|null $behavior = null)` How handles respond to taps and drags. `null` turns every behavior off.
 - `tooltips(bool|array|Closure $tooltips = true)` Show the value above each handle, or the handles you list.
 - `pips(PipsMode|Closure|null $mode = PipsMode::Range, int|Closure|null $density = null)` Draw marks along the track.
-- `pipsMode(PipsMode|Closure|null $mode)` Where the labelled marks fall.
-- `pipsDensity(int|Closure|null $density)` Spacing of the unlabelled marks.
+- `pipsMode(PipsMode|Closure|null $mode)` Where the labeled marks fall.
+- `pipsDensity(int|Closure|null $density)` Spacing of the unlabeled marks.
 - `pipsValues(int|float|array|Closure|null $values)` Values or positions the mode labels.
 - `steppedPips(bool|Closure $condition = true)` Round labels to selectable values on a non-linear track.
 - `nonLinearPoints(array|Closure|null $points)` Map track percentages to values and steps.

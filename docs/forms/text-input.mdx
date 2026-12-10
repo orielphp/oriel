@@ -16,8 +16,8 @@ TextInput::make('name')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/text-input/plain.png" alt="Text input labelled Your name with a required asterisk and placeholder text" />
-  <img className="hidden dark:block" src="/images/forms/text-input/plain-dark.png" alt="Text input labelled Your name with a required asterisk and placeholder text" />
+  <img className="block dark:hidden" src="/images/forms/text-input/plain.png" alt="Text input labeled Your name with a required asterisk and placeholder text" />
+  <img className="hidden dark:block" src="/images/forms/text-input/plain-dark.png" alt="Text input labeled Your name with a required asterisk and placeholder text" />
 </Frame>
 
 The argument to `make()` is the field's name. It is the key the value is submitted, validated and reported with errors under. [The forms overview](/forms/overview) covers the options every field shares, such as labels, placeholders, helper text and defaults.
@@ -47,8 +47,8 @@ TextInput::make('email')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/text-input/helper-text.png" alt="Text input labelled Email address with a mail icon before the field and helper text below it" />
-  <img className="hidden dark:block" src="/images/forms/text-input/helper-text-dark.png" alt="Text input labelled Email address with a mail icon before the field and helper text below it" />
+  <img className="block dark:hidden" src="/images/forms/text-input/helper-text.png" alt="Text input labeled Email address with a mail icon before the field and helper text below it" />
+  <img className="hidden dark:block" src="/images/forms/text-input/helper-text-dark.png" alt="Text input labeled Email address with a mail icon before the field and helper text below it" />
 </Frame>
 
 Screen readers read affix text with the field. Affix icons are decorative and hidden from assistive technology, because the label already names the field.
@@ -103,7 +103,7 @@ TextInput::make('email')
 
 ### Revealing a password
 
-You may draw a button inside a password input that shows and hides what was typed using the `revealable()` method. The button is labelled "Show password" and "Hide password". It needs `password()`. On any other input it throws.
+You may draw a button inside a password input that shows and hides what was typed using the `revealable()` method. The button is labeled "Show password" and "Hide password". It needs `password()`. On any other input it throws.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -165,7 +165,7 @@ TextInput::make('quantity')
 
 You may shape what the user types using the `mask()` method. A `9` takes a digit, an `a` takes a letter and a `*` takes a letter or a digit. The mask writes every other character itself.
 
-The field submits the masked text, such as `(555) 123-4567` below. Normalise it in your form request if you store digits only.
+The field submits the masked text, such as `(555) 123-4567` below. Normalize it in your form request if you store digits only.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -210,8 +210,8 @@ TextInput::make('email')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/text-input/error.png" alt="Text input labelled Email address showing a validation error below the field" />
-  <img className="hidden dark:block" src="/images/forms/text-input/error-dark.png" alt="Text input labelled Email address showing a validation error below the field" />
+  <img className="block dark:hidden" src="/images/forms/text-input/error.png" alt="Text input labeled Email address showing a validation error below the field" />
+  <img className="hidden dark:block" src="/images/forms/text-input/error-dark.png" alt="Text input labeled Email address showing a validation error below the field" />
 </Frame>
 
 <Warning>
@@ -223,9 +223,9 @@ On a page, a live field whose form posts to a route without the `HandlePrecognit
 - `inputType(string|Closure $type)` Input type: `text`, `number`, `email`, `url`, `tel` or `password`.
 - `inputMode(string|Closure $mode)` Touch keyboard layout.
 - `step(int|float|string|Closure $step)` Increment of a number input, or `any`.
-- `mask(string|Closure|null $mask)` A pattern mask; the masked text is submitted.
-- `minValue(int|float|string|Closure|null $value)` The input's `min`; adds `min:` under composition.
-- `maxValue(int|float|string|Closure|null $value)` The input's `max`; adds `max:` under composition.
+- `mask(string|Closure|null $mask)` A pattern mask. The masked text is submitted.
+- `minValue(int|float|string|Closure|null $value)` The input's `min`. Adds `min:` under composition.
+- `maxValue(int|float|string|Closure|null $value)` The input's `max`. Adds `max:` under composition.
 - `email(bool|Closure $condition = true)` Email input plus the `email` rule.
 - `url(bool|Closure $condition = true)` URL input plus the `url` rule.
 - `tel(bool|Closure $condition = true)` Telephone input plus a phone character pattern.
@@ -246,9 +246,9 @@ On a page, a live field whose form posts to a route without the `HandlePrecognit
 - `suffixAction(Action|Closure $action)` Button after the field.
 - `suffixActions(array $actions)` Several buttons after the field.
 - `placeholder(string|Closure $placeholder)` Hint inside the empty field.
-- `default(string|int|float|Stringable|Closure $default)` Initial value; a number or a `Stringable` becomes a string.
-- `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.
-- `minLength(int|Closure $length)` Minimum length; adds `min:` under composition.
+- `default(string|int|float|Stringable|Closure $default)` Initial value. A number or a `Stringable` becomes a string.
+- `maxLength(int|Closure $length)` Maximum length. Adds `max:` under composition.
+- `minLength(int|Closure $length)` Minimum length. Adds `min:` under composition.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the input element.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

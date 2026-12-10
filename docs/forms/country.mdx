@@ -1,6 +1,6 @@
 ---
 title: "Country"
-description: "Country picker, a searchable select of every ISO 3166-1 country labelled in the reader's language, submitting an uppercase alpha-2 code. Covers limiting the list and the locale."
+description: "Country picker, a searchable select of every ISO 3166-1 country labeled in the reader's language, submitting an uppercase alpha-2 code. Covers limiting the list and the locale."
 keywords: ["country select", "ISO 3166", "nationality", "country code", "country list"]
 ---
 
@@ -15,8 +15,8 @@ Country::make('country')
 ```
 
 <Frame>
-  <img className="block dark:hidden" src="/images/forms/country/plain.png" alt="Country field labelled Country showing the placeholder Where are you based?" />
-  <img className="hidden dark:block" src="/images/forms/country/plain-dark.png" alt="Country field labelled Country showing the placeholder Where are you based?" />
+  <img className="block dark:hidden" src="/images/forms/country/plain.png" alt="Country field labeled Country showing the placeholder Where are you based?" />
+  <img className="hidden dark:block" src="/images/forms/country/plain-dark.png" alt="Country field labeled Country showing the placeholder Where are you based?" />
 </Frame>
 
 The argument to `make()` is the field's name. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares. The [select](/forms/select) supplies the rest, so `required()`, `disabled()`, `multiple()`, `placeholder()` and the affixes all apply.
@@ -84,7 +84,7 @@ public function rules(): array
 | `Countries::has(string $code)` | Whether a code is assigned |
 | `Countries::name(string $code, ?string $locale = null)` | The localized name, or `null` for an unknown code |
 | `Countries::options(?string $locale = null)` | `code => name`, ordered by name |
-| `Countries::only(array $codes, ?string $locale = null)` | Just those countries, ordered by name |
+| `Countries::only(array $codes, ?string $locale = null)` | Only those countries, ordered by name |
 | `Countries::except(array $codes, ?string $locale = null)` | Every other country |
 
 ## Method reference
