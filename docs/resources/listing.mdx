@@ -51,7 +51,7 @@ The heading is the plural model label, here `Projects`. The `New project` button
 
 ## Building the table
 
-The page serves your `table()` as it is, so everything on the tables pages applies: [columns](/tables/columns/overview), [search](/tables/search), [filters](/tables/filters/overview), [sorting and pagination](/tables/sorting-and-pagination), [row actions](/tables/actions/row) and [bulk actions](/tables/actions/bulk). The table's own heading, description and header actions live in its header region, described under [tables](/tables/overview#setting-a-heading-and-description). They are separate from the page's heading and header actions below.
+The page serves your `table()` as it is, so these pages apply: [columns](/tables/columns/overview), [search](/tables/search), [filters](/tables/filters/overview), [sorting and pagination](/tables/sorting-and-pagination), [row actions](/tables/actions/row) and [bulk actions](/tables/actions/bulk). The table's own heading, description and header actions live in its header region, described under [tables](/tables/overview#setting-a-heading-and-description). They are separate from the page's heading and header actions below.
 
 The table's id is the resource's slug, and its sort, search and page live in the page's query string. A table that names no data source reads the model's own `query()`, so you may leave out `query(Project::query())` above.
 
@@ -92,7 +92,9 @@ A label defaults from the key, so `'new'` reads `New`. To open on another tab, o
 
 A badge closure receives `$query`, the table's query with the resource's own scopes and that tab's `query()` applied, and without the reader's search or filters. A `badgeColor()` closure also receives `$badge`, the badge's value. A hidden tab draws no link and its badge is never counted, though its key in the URL still narrows the table.
 
-Oriel counts a badge on every page load. If you would like the count to run after the page has drawn, call `lazyLoadedBadge()`. The count goes through a request that the list page answers and authorizes as the list itself, so a reader the `viewAny` policy refuses gets a 403. A slow count never holds the page. `deferBadge()` is the same method under an older name.
+Oriel counts a badge on every page load. If you would like the count to run after the page has drawn, call `lazyLoadedBadge()`. A slow count then never holds the page. `deferBadge()` is the same method under an older name.
+
+The lazy count goes through a request that the list page answers. The request is authorized as the list itself, so a reader the `viewAny` policy refuses gets a 403.
 
 `excludeQueryWhenResolvingRecord()` lets a row action find a record outside its tab. Never use it on a tab that restricts records for authorization.
 
@@ -117,9 +119,11 @@ Table::make('projects')
 
 The default applies to a table fed by `query()`. A table fed by `records()` sets its own `recordUrl()`.
 
-Oriel does not add a Delete row action for you. Add `ProjectResource::deleteAction()` to the table's row actions. It is a [prebuilt](/actions/prebuilt) `DeleteAction` already pointed at the destroy route. For a model that uses `SoftDeletes`, `restoreAction()` and `forceDeleteAction()` work beside it. They throw a `LogicException` on any other model, because their routes are not bound. Each hides on a row whose ability the [policy](/resources/authorization-and-tenancy#hiding-buttons-the-viewer-may-not-use) refuses. `rowRouteUrl('destroy')` builds the same `/projects/{key}` path for an action of your own.
+Oriel does not add a Delete row action for you. Add `ProjectResource::deleteAction()` to the table's row actions. It is a [prebuilt](/actions/prebuilt) `DeleteAction` already pointed at the destroy route. `rowRouteUrl('destroy')` builds the same `/projects/{key}` path for an action of your own.
 
-The destroy, restore and force delete routes also honor what is drawn. When the list table's row actions or the edit or view page's header actions send to the route, a write is refused with a 403 for a record on which every such action is hidden or disabled.
+For a model that uses `SoftDeletes`, `restoreAction()` and `forceDeleteAction()` work beside it. They throw a `LogicException` when called on any other model, because their routes are not bound. All three hide on a row whose ability the [policy](/resources/authorization-and-tenancy#hiding-buttons-the-viewer-may-not-use) refuses.
+
+The destroy, restore and force delete routes also honor what is drawn. A write is refused with a 403 for a record when every action that sends to the route is hidden or disabled on it. The actions counted are the list table's row actions and the edit or view page's header actions.
 
 ## Setting the header actions
 
@@ -149,7 +153,7 @@ Return an empty array to remove every header action. A hidden action takes no sp
 
 If you restate a `New {label}` action in the table's toolbar, the button appears twice. Leave the create action to the page.
 
-An `ExportAction` or an `ImportAction` in the header works as it does in the table's header. The list table answers its routes, so an export writes the rows as the reader has searched, filtered and sorted them, and an import posts to the route the resource registers:
+An `ExportAction` or an `ImportAction` in the header works as it does in the table's header. The list table answers its routes. An export writes the rows as the reader has searched, filtered and sorted them, and an import posts to the route the resource registers:
 
 ```php app/Resources/Pages/ListProjects.php
 namespace App\Resources\Pages;
@@ -175,7 +179,9 @@ class ListProjects extends ListRecords
 
 ## A simple resource
 
-A resource with no create, edit or view page manages its records from the list alone. Register `ManageRecords` as its `index` page and put a `CreateAction` in its header. The list page gives `CreateAction` the resource's model and draws the resource's `form()` in its modal. An `EditAction` with no edit page draws `form()` too, and a `ViewAction` with no view page draws `infolist()`. Each runs on the page's call route and asks the resource's policy (`create`, `update` or `view`). It is hidden for a reader the policy refuses. `ManageRecords` draws no resource breadcrumbs, only its own `$breadcrumb`:
+A resource with no create, edit or view page manages its records from the list alone. Register `ManageRecords` as its `index` page and put a `CreateAction` in its header. The list page gives `CreateAction` the resource's model and draws the resource's `form()` in its modal.
+
+An `EditAction` with no edit page draws `form()` too, and a `ViewAction` with no view page draws `infolist()`. Each runs on the page's call route and asks the resource's policy (`create`, `update` or `view`). It is hidden for a reader the policy refuses. `ManageRecords` draws no resource breadcrumbs, only its own `$breadcrumb`:
 
 ```php app/Resources/Pages/ManageBrands.php
 namespace App\Resources\Pages;
@@ -291,13 +297,15 @@ class ListProjects extends ListRecords
 
 ### Counting the rows in view
 
-A widget that reports on the list reads the page's `getFilteredTableQuery()`, as the first example does. It returns the page's own table query with the reader's search, filters and tab applied, and without the sort or the pagination. Each call returns a fresh clone. The page builds the table once per request and shares it with the page's content, so any number of stats cost one build. The widgets are built with the page, so the numbers follow the reader's search and filters. It returns `null` for a table fed by `records()`. Outside a list page, `Table::filteredQuery($request)` answers the same for a table you build yourself.
+A widget that reports on the list reads the page's `getFilteredTableQuery()`, as the first example does. It returns the page's own table query with the reader's search, filters and tab applied, and without the sort or the pagination. Each call returns a fresh clone. It returns `null` for a table fed by `records()`.
+
+The page builds the table once per request and shares it with the page's content, so any number of stats cost one build. The widgets are built with the page, so the numbers follow the reader's search and filters. Outside a list page, `Table::filteredQuery($request)` answers the same for a table you build yourself.
 
 `getFilteredTableQuery()` and `filteredQuery()` throw a `LogicException` in two cases. The first is a table that declares `checkIfRecordIsSelectableUsing()`, because a PHP predicate cannot ride a query. The second is a table whose `maxSelectableRecords()` is smaller than the matching set. In either case, count over your own `query()` instead.
 
 ## Customizing the list page class
 
-You may reshape the whole page by overriding `content()`. It returns the page's components in order. `parent::content()` returns the header row, the header widgets when there are any, the table and the footer widgets, so you can add to that list and keep what the base page draws:
+You may reshape the whole page by overriding `content()`. It returns the page's components in order. `parent::content()` returns the header row, the header widgets when there are any, the table and the footer widgets. Add to that list to keep what the base page draws:
 
 ```php app/Resources/Pages/ListUsers.php
 namespace App\Resources\Pages;

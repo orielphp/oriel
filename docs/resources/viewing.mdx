@@ -47,7 +47,9 @@ The view page lives at the bare `/{record}` path, and its route is named `{slug}
 
 ## Linking to the view page from the list
 
-When a resource registers both a view page and an edit page, list rows link to the view page. A row links to the edit page instead when the policy refuses `view` on the record and allows `update`. If the resource registers only one page, rows link to that one when the policy allows it. The view page asks the model's policy for `view` on the record and answers 403 when it refuses. You may send rows somewhere else using the table's `recordUrl()` method, which always wins:
+When a resource registers both a view page and an edit page, list rows link to the view page. A row links to the edit page instead when the policy refuses `view` on the record and allows `update`. If the resource registers only one page, rows link to that one when the policy allows it.
+
+The view page asks the model's policy for `view` on the record and answers 403 when it refuses. You may send rows somewhere else using the table's `recordUrl()` method, which always wins:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -96,7 +98,7 @@ Header actions receive the page's record, and a `visible()` or `hidden()` closur
 
 ## Showing stats on the page
 
-You may draw components in a band between the header and the infolist by overriding `getHeaderWidgets()`. Override `getFooterWidgets()` for a band after the infolist. Both default to none. The widgets sit in a grid of two columns, which `getHeaderWidgetsColumns()` and `getFooterWidgetsColumns()` change. Oriel does not draw a band with nothing visible in it:
+You may draw components in a band between the header and the infolist by overriding `getHeaderWidgets()`. Override `getFooterWidgets()` for a band after the infolist. Both default to none, and the grid has two columns until `getHeaderWidgetsColumns()` or `getFooterWidgetsColumns()` changes it. Oriel does not draw a band with nothing visible in it:
 
 ```php app/Resources/Pages/ViewProject.php
 namespace App\Resources\Pages;
@@ -180,9 +182,11 @@ class ProjectResource extends Resource
 }
 ```
 
-The title reads "View" followed by the record's title. Set `$recordTitleAttribute` on the resource to name the attribute that holds the title. Without it, the page reads "View project", using the model label.
+The title reads "View" followed by the record's title. Set `$recordTitleAttribute` on the resource to name the attribute that holds the title. Without it, the page reads "View Project", using the model label in title case.
 
-Override `$heading` or `getHeading()` to change the `h1`, and `$subheading` or `getSubheading()` to add text under it. Setting `$heading` alone leaves the browser title unchanged. Override `content()` to rearrange the page. It returns the header row first, then the header widget band if there is one, then the infolist, then the footer band. The same hooks apply on [the create and edit pages](/resources/creating-and-editing). Omit `view` from `getPages()`, and the resource has no view page.
+Override `$heading` or `getHeading()` to change the `h1`, and `$subheading` or `getSubheading()` to add text under it. Setting `$heading` alone leaves the browser title unchanged.
+
+Override `content()` to rearrange the page. It returns the header row first, then the header widget band if there is one, then the infolist, then the footer band. The same hooks apply on [the create and edit pages](/resources/creating-and-editing). Omit `view` from `getPages()`, and the resource has no view page.
 
 ## Reference
 

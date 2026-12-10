@@ -87,7 +87,9 @@ An empty body opts the resource out of the check entirely. Relation managers hav
 
 ## Hiding buttons the viewer may not use
 
-The actions Oriel builds hide where their route would refuse. The list page's New action hides when `create` is refused. The view page's Edit action hides when `update` is refused for its record. `deleteAction()`, `restoreAction()` and `forceDeleteAction()` hide on each row whose ability is refused. Each asks `canWrite()`, which runs the same `authorizeWrite()` as the route, so an `authorizeMutation()` override reaches the button too. Calling `visible()` on `deleteAction()`, or `hidden()` on `restoreAction()` or `forceDeleteAction()`, replaces that check.
+The actions Oriel builds hide where their route would refuse. The list page's New action hides when `create` is refused. The view page's Edit action hides when `update` is refused for its record.
+
+`deleteAction()`, `restoreAction()` and `forceDeleteAction()` hide on each row whose ability is refused. Each asks `canWrite()`, which runs the same `authorizeWrite()` as the route, so an `authorizeMutation()` override reaches the button too. Calling `visible()` on `deleteAction()`, or `hidden()` on `restoreAction()` or `forceDeleteAction()`, replaces that check.
 
 An action you build yourself is refused when clicked, not hidden. To make the button and the route agree, hide it with `canWrite()`:
 
@@ -149,12 +151,14 @@ The same check keeps a resource out of the navigation and out of global search. 
 | The create page and its re-evaluation | `create`, the same check as the `store` route |
 | The edit page and its re-evaluation | `update` on the record, the same check as the `update` route |
 | The view page and its re-evaluation | `view` on the record |
-| A form select's options and create option routes | `create` without a record and `update` on the record, as the page the form is drawn on |
+| A form select's options and create option routes | `create` without a record, `update` on the record, as the page that draws the form |
 | The write routes | `create`, `update`, `delete`, `restore` or `forceDelete` |
 
-The edit and view pages look the record up first, so a missing record answers 404 before `update` or `view` is asked. The create and edit pages ask through `authorizeMutation()`, so an override there reaches the page as it reaches the save. A nested resource's writes also ask the parent's `update`, and its create and edit pages do not. A reader refused the parent's `update` opens the form and is refused on saving. A relation manager's routes ask the related model's policy, as [relation managers](/resources/relation-managers) describes. With no policy, or a policy without the method, each page stays open unless a `Gate::before()` callback refuses.
+The edit and view pages look the record up first, so a missing record answers 404 before `update` or `view` is asked. The create and edit pages ask through `authorizeMutation()`, so an override there reaches the page as it reaches the save.
 
-A reader the policy refuses `viewAny` gets the 403 before the record is looked up, so a record key that does not exist answers 403 too, not 404.
+A nested resource's writes also ask the parent's `update`, and its create and edit pages do not. A reader refused the parent's `update` opens the form and is refused on saving. A relation manager's routes ask the related model's policy, as [relation managers](/resources/relation-managers) describes. With no policy, or a policy without the method, each page stays open unless a `Gate::before()` callback refuses.
+
+A reader the policy refuses `viewAny` gets the 403 before the record is looked up. A record key that does not exist answers 403 too, not 404.
 
 Every page also asks its own static `canAccess()`, and so does every route bound to its class. A `CreateRecord` page whose `canAccess()` returns `false` answers its `store` route 403. An `EditRecord` page's refusal covers `update`, `destroy`, `restore` and `forceDestroy`, before the record is looked up and before anything is written. A page that does not override `canAccess()` answers as before.
 
@@ -178,7 +182,7 @@ To drop a page entirely, leave it out of `getPages()`. A resource with only `ind
 
 ## Your own routes beside a resource
 
-A route you register yourself next to a resource, such as an upload, a cell edit, a reorder or an archive endpoint, is not part of `routes()`. Only the middleware you give it covers it. The resource's `viewAny` check, its `canAccess()` and its policy do not reach it, even if its url sits under the resource's. A route without a gate is open to anyone the surrounding middleware lets through.
+A route you register beside a resource, such as an upload or an archive endpoint, is not part of `routes()`. Only the middleware you give it covers it. The resource's `viewAny` check, its `canAccess()` and its policy do not reach it, even if its url sits under the resource's. A route without a gate is open to anyone the surrounding middleware lets through.
 
 `AuthorizeResourceAccess` is the gate every resource route carries. It asks the resource model's `viewAny` and answers 403 when the policy refuses. For a nested resource, it asks the parent boundary first. Give it the resource as its parameter:
 
@@ -206,7 +210,9 @@ Route::middleware(['auth', AuthorizeResourceAccess::class.':'.ProjectResource::c
 
 The gate checks `viewAny` only. Your handler still asks the ability it needs, such as `update` on the record, with `Gate::authorize()` or `ProjectResource::authorizeWrite('update', $record)`. Register a route with a literal segment before `ProjectResource::routes()`, or the resource's `/{record}` routes match it first.
 
-The older spelling, `->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class)`, still works. A route group cannot carry it, because a group has no `defaults()`. Give a route the parameter or the default, not two different resources. A route that names both and disagrees throws a `LogicException` when it is requested. A parameter that is not a `Resource` class throws an `InvalidArgumentException` naming the route. A route that has the gate and names no resource throws a `LogicException`. The parameter survives `route:cache`.
+The older spelling, `->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class)`, still works. A route group cannot carry it, because a group has no `defaults()`. Give a route the parameter or the default, not two different resources.
+
+A route that names both and disagrees throws a `LogicException` when it is requested. A parameter that is not a `Resource` class throws an `InvalidArgumentException` naming the route. A route that has the gate and names no resource throws a `LogicException`. The parameter survives `route:cache`.
 
 ## Knowing what the policy check does not cover
 
@@ -221,7 +227,7 @@ Inside a page or handler, authorize as you would anywhere in Laravel: `$this->au
 
 ## Scoping a resource to a tenant
 
-Oriel has no tenancy feature of its own, and a tenant switcher is part of your layout. Tenancy is three ordinary Laravel pieces: a middleware that resolves the current tenant, a global scope on the model that filters by it, and a tenant column set on create.
+Oriel has no tenancy feature of its own, and a tenant switcher is part of your layout. Tenancy is three ordinary Laravel pieces. They are a middleware that resolves the tenant, a global scope that filters by it, and a tenant column set on create.
 
 Scope the model. This keeps one tenant's rows away from another:
 
