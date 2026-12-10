@@ -4,7 +4,7 @@ description: "Test the schemas and pages you write: assert that components exist
 keywords: ["Pest", "PHPUnit", "assert", "test a form", "test a table", "fake data", "test helpers"]
 ---
 
-Oriel serializes a schema to a node, a plain array, so a test can ask the node whether a component exists and what state it carries, without walking children and slots by position. The assertions live on `SchemaAssertions` and run on PHPUnit's `Assert`, so they work in Pest and PHPUnit tests alike. Their first argument is the schema, which is a serialized node, or the component, envelope or page that serializes to one:
+Oriel serializes a schema to a node, a plain array. A test can ask the node whether a component exists and what state it carries, without walking children and slots by position. The assertions live on `SchemaAssertions` and run on PHPUnit's `Assert`, so they work in Pest and PHPUnit tests alike. Their first argument is the schema, which is a serialized node, or the component, envelope or page that serializes to one:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -59,7 +59,7 @@ A response that is not an Oriel page fails with a message saying so. So does a p
 
 ### Regions
 
-A page that draws content in [regions](/pages/regions) sends it under `props.regions`, not in the envelope. Every helper on this page reads those regions too. Each region is read in the place its `Region::make()` placeholder holds in the page, so document order and the text assertions follow what the reader sees:
+A page that draws content in [regions](/pages/regions) sends it under `props.regions`, not in the envelope. Every helper on this page reads those regions too. Each region is read in the place its `Region::make()` placeholder holds in the page. Document order and the text assertions then follow what the reader sees:
 
 ```php tests/Feature/DashboardPageTest.php
 namespace Tests\Feature;
@@ -272,23 +272,23 @@ These count:
 
 - The `content`, `heading`, `description`, `helperText` and `hint` of any component, which covers texts, headings, sections, callouts, empty states, charts and fields.
 - A label that is drawn: a field's, an entry's, a stat's, an action's, a tab's and a step's.
-- A stat's value, an entry's value and a code entry's value, including each member of a list and the text of an HTML value with its tags stripped.
+- A stat's value, an entry's value, a code entry's value and a key value entry's pairs and column labels. Each member of a list counts, and an HTML value counts as its text with the tags stripped.
 - A badge's text, a tab's badge and an action's badge.
 - A sub navigation's item labels, a wizard's `submitLabel` and `cancelLabel`, and a form's submit label.
-- A table's tab and group titles, its column labels, the cells of its text columns (or the column's placeholder where a cell is empty), its header, record and toolbar action labels, and its empty state heading, description and actions while it has no row.
+- A table's tab and group titles, its column labels, and the cells of its text columns (or the column's placeholder where a cell is empty). Its header, record and toolbar action labels count too. While it has no row, its empty state heading, description and actions count.
 
 These do not count:
 
 - A component that is not visible, because it is not on the node.
-- A field's value or placeholder, a select's options, a tooltip, an image's alt text, and the cells of an icon, color, image, select, input, toggle or checkbox column.
-- A label the renderer keeps for assistive technology: a field with `hiddenLabel()`, an icon button action, the steps of a wizard with `hiddenHeader()`, and the label of a tabs, sub navigation, icon or wizard container.
+- A field's value or placeholder, a select's options, a tooltip and an image's alt text. The cells of an icon, color, image, select, input, toggle or checkbox column do not count either.
+- A label the renderer keeps for assistive technology. That covers a field with `hiddenLabel()`, an icon button action and the steps of a wizard with `hiddenHeader()`. It also covers the label of a tabs, sub navigation, icon, wizard or account widget container.
 - A toggleable column the table starts hidden, and a table's column labels when it uses a columns layout, which draws no header row.
 - A table's summary rows, pagination and filter controls, a modal's content, and a bulk action, which a reader sees only once rows are selected.
 - A machine value such as a key, a url, a class name or an icon name.
 
 The content of a collapsed section and of an inactive tab counts, because the renderer draws it and the reader can open it.
 
-An application's own component is opaque to these assertions. Oriel cannot know which props of a [`Custom`](/advanced/extending) node are text, so it reads only the props that carry text on every component: `label`, `heading`, `content`, `description`, `helperText` and `hint`. It never reads the cell of a custom column. Assert on that state through the node itself, with `schemaComponent()`.
+An application's own component is opaque to these assertions. Oriel cannot know which props of a [`Custom`](/advanced/extending) node are text, so it reads only the props that carry text on every component: `label`, `heading`, `content`, `description`, `helperText`, `hint`, `submitLabel` and `cancelLabel`. It never reads the cell of a custom column. Assert on that state through the node itself, with `schemaComponent()`.
 
 ## Asserting hidden components
 

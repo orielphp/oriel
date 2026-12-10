@@ -99,23 +99,23 @@ Assistive technology hears the placeholder as a busy status, and the bars are hi
 
 ## Handling a failed region
 
-A deferred region runs on its own request, so it can fail after the page around it has painted. The failure stays inside the region under either trigger. The exception goes to your application's error handling, the region draws an error message with a retry button, and the rest of the page is untouched. Retry requests that region alone and replaces the error with the content on success.
+A deferred region runs on its own request, so it can fail after the page around it has painted. The failure stays inside the region under either trigger. The exception goes to your application's error handling. The region draws an error message with a retry button, and the rest of the page is untouched. Retry requests that region alone and replaces the error with the content on success.
 
 ## Visiting the page again
 
-A region that has drawn its content keeps it when the same page is visited again with another query string, such as a page filter changing. The old content stays in place and assistive technology hears a busy status. The new content replaces it when the region's request answers.
+A region that has drawn its content keeps it when the same page is visited again with another query string. A page filter changing is one example. The old content stays in place and assistive technology hears a busy status. The new content replaces it when the region's request answers.
 
-The skeleton is drawn only when there is nothing to keep: on the first load, on a visit from another page, or when the path changes. A reload that fails draws the region's error and retry, never the old content. A lazy widget on a dashboard behaves the same way, so changing a dashboard filter updates the widgets in place.
+The skeleton is drawn only when there is nothing to keep. That happens on the first load, on a visit from another page, or when the path changes. A reload that fails draws the region's error and retry, never the old content. A lazy widget on a dashboard behaves the same way, so changing a dashboard filter updates the widgets in place.
 
 ## Reading beside a write
 
 A deferred region often loads while another request on the same session writes, such as a form's submit flashing its validation errors. Laravel saves the whole session when a request ends and ages its flash on that save. A read that loaded the session earlier would write the old copy back, or age the errors away before the page visit that shows them.
 
-Every route that `Page::route()`, a resource's `routes()` and a relation manager's `routes()` register keeps a background read out of this. Background reads are a deferred region or lazy widget loading, a table's follow-up, a poll, a region refresh, and a JSON read such as an options search. Such a read neither shows nor ages anything flashed, which waits for the next page visit. When the read changed nothing, it writes nothing back. A page bound with a plain `Route::get()` gets none of this, so register a page with deferred regions through `Page::route()`.
+Every route that `Page::route()`, a resource's `routes()` and a relation manager's `routes()` register keeps a background read out of this. Background reads include a deferred region or lazy widget loading, a table's follow-up, a poll and a region refresh. A JSON read such as an options search is one too. Such a read neither shows nor ages anything flashed, which waits for the next page visit. When the read changed nothing, it writes nothing back. A page bound with a plain `Route::get()` gets none of this, so register a page with deferred regions through `Page::route()`.
 
-A background read still extends the session's lifetime on the file, database and cache drivers, and cache drivers from Laravel 13 on, so a page left open on a poll stays signed in. The cookie driver, and cache drivers on Laravel 12, cannot be extended without rewriting the session. A background read never rewrites it, because the rewrite could overwrite a write that landed meanwhile. There, a page that only polls signs out after `session.lifetime`.
+A background read still extends the session's lifetime on the file, database and cache drivers, and on cache drivers from Laravel 13 on. A page left open on a poll therefore stays signed in. The cookie driver, and cache drivers on Laravel 12, cannot be extended without rewriting the session. A background read never rewrites it, because the rewrite could overwrite a write that landed meanwhile. There, a page that only polls signs out after `session.lifetime`.
 
-A read the reader causes, such as sorting a table or visiting a page, saves and shows flashed messages as any Laravel request does. The renderer sends `X-Oriel-Background` on every Inertia visit: `1` on the reads nobody asked for, and `0` on the reader's own. A table sorted inside a deferred region therefore saves and shows flashed messages like any other visit. Without the header, which is the case for a client other than the renderer, the server takes an Inertia partial that asks only for deferred regions as a background read. That also takes a table sorted inside such a region as a background read.
+A read the reader causes, such as sorting a table or visiting a page, saves and shows flashed messages as any Laravel request does. The renderer sends `X-Oriel-Background` on every Inertia visit: `1` on the reads nobody asked for, and `0` on the reader's own. A table sorted inside a deferred region therefore saves and shows flashed messages like any other visit. Without the header, as with a client other than the renderer, the server treats an Inertia partial that asks only for deferred regions as a background read. That also takes a table sorted inside such a region as a background read.
 
 Your own background reads get the same treatment on those routes. A JSON `fetch` or XHR GET sent with `X-Requested-With: XMLHttpRequest` counts. An Inertia reload of your own, such as a poll, counts when it sends the `X-Oriel-Background: 1` header:
 
@@ -123,7 +123,7 @@ Your own background reads get the same treatment on those routes. A JSON `fetch`
 router.reload({ only: ['regions.stats'], headers: { 'X-Oriel-Background': '1' }, preserveErrors: true });
 ```
 
-A custom route keeps reads neutral by adding `Oriel\Oriel\Http\SkipUnchangedSessionWrite` to its middleware. One case remains. A background read whose own code writes to the session saves its whole copy, so a flash it found pending can be shown twice when the visit that delivers it lands meanwhile.
+A custom route keeps reads neutral by adding `Oriel\Oriel\Http\SkipUnchangedSessionWrite` to its middleware. One case remains. A background read whose own code writes to the session saves its whole copy. A flash it found pending can then be shown twice, if the visit that delivers it lands meanwhile.
 
 When a visit that leaves the page starts, the renderer cancels its own requests still loading for the page. Such a visit is a link to another page, an action posting to its own route, or a form's live update. The cancelled requests are deferred regions, lazy widgets, polls, region refreshes and retries. Their older answers would otherwise land after that visit. A node whose load was cancelled asks again at the next response. An application's own async requests, such as a `router.reload()` or a poll it starts itself, follow the rule of its Inertia version. Before 3.10, such a visit cancels them when it starts. From 3.10, it cancels them only once its response replaces the page.
 
@@ -213,6 +213,7 @@ These placements throw:
 - A deferred container inside a modal action's schema or a filter's schema.
 - A deferred container inside a repeater item, a builder block or a wizard step's schema.
 - A deferred container inside a select's create or edit option form.
+- A modal table select inside a deferred region or a deferred container.
 
 A table inside a form is not form state, so it may still defer. A container's named slots, such as a section's footer, are sent at once, so a table there may defer.
 
@@ -278,7 +279,7 @@ The server stays strict. [Validation](/forms/validation) reads the whole schema,
 
 When the form is [reactive](/advanced/reactivity), the form's own re-evaluation fetches a deferred container, so a condition inside it sees what the reader has entered. A condition elsewhere that reads a field not yet sent sees the field's default until it arrives.
 
-A refused submit withholds the deferred containers again, but they keep the reader's entries and the server's messages. A container holding a refused field loads at once, so its message appears beside the field, or its tab is marked, even when that tab is closed.
+A refused submit withholds the deferred containers again, but they keep the reader's entries and the server's messages. A container holding a refused field loads at once. Its message appears beside the field, or its tab is marked, even when that tab is closed.
 
 ## Deferring only inside a Page
 

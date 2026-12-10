@@ -64,11 +64,11 @@ final class ProjectImporter extends Importer
 
 `getColumns()` and `getCompletedNotificationBody()` are the two methods every importer implements. The body is the text of the notification the reader receives when the import finishes. `getCompletedNotificationTitle()` and `modifyCompletedNotification()` adjust the rest of that notification.
 
-A row passes through six steps. Oriel remaps it from the file's headers to your columns, casts it, resolves it to a record, validates it against each column's `rules()`, fills the record and saves it.
+A row passes through six steps. Oriel remaps it from the file's headers to your columns and casts it. It resolves the row to a record and validates it against each column's `rules()`. Then it fills the record and saves it.
 
 ## Choosing the record a row writes
 
-The `resolveRecord()` method decides which record a row writes. Return a new model to create one, find an existing one to update it, or return `null` to skip the row, which still counts toward `successful_rows`:
+The `resolveRecord()` method decides which record a row writes. Return a new model to create a record, or find an existing one to update it. Return `null` to skip the row, which still counts toward `successful_rows`:
 
 ```php
 use App\Models\Project;
@@ -156,7 +156,7 @@ public static function getColumns(): array
 
 ### Restricting a column to an enum
 
-The `enum()` method takes a backed enum. It refuses a cell that is not one of the enum's values, before the model's cast would throw on it, and it lists the values in the example file:
+The `enum()` method takes a backed enum. It refuses a cell that is not one of the enum's values, before the model's cast would throw on it. It also lists the values in the example file:
 
 ```php
 use App\Enums\ProjectStatus;
@@ -209,7 +209,7 @@ public static function getColumns(): array
 
 Put `ImportAction` in a table's header actions, as the opening example shows, or in a resource list page's `getHeaderActions()`, as [listing](/resources/listing#setting-the-header-actions) shows. The dialog asks for the file and links to an example file with each column's header and examples.
 
-Once the reader uploads a file, the dialog shows a select per column listing the file's headers. Each select starts on a guess. The guess is the header matching the column's label, its name or one of its `guess()` values, ignoring case and treating spaces, dashes and underscores alike. A column marked `requiredMapping()` must be mapped.
+Once the reader uploads a file, the dialog shows a select per column listing the file's headers. Each select starts on a guess. The guess is the header matching the column's label, its name or one of its `guess()` values. Case is ignored, and spaces, dashes and underscores count alike. A column marked `requiredMapping()` must be mapped.
 
 Oriel refuses a file whose headers repeat, or whose content is not text. It reads the file as UTF-8, or converts it from the first of a set of common encodings that its opening lines are valid in. The set includes Shift JIS, EUC-KR, ISO-8859-1 and Windows-1252. A hidden or disabled import action answers none of its routes.
 
@@ -248,7 +248,7 @@ On a resource's list table, the action posts to routes the resource registers, s
 
 In a relation manager, give the action the manager's route with `action()`, as its other actions have: `static::getUrl($resource, 'import', $parent)`. Put the parent's key in `options()` for the importer to write. A manager whose owner is a nested resource's record has no import routes, and neither has a nested resource. The importer writes in a queued job that does not carry the parent chain.
 
-For a table on your own page, the action answers three routes under the URL you give it: the submit, `/upload` for the file and `/example` for the example file. `OrielImports::tableRoutes()` registers all three, each ending in the action's key. Give it the URL without the key and a closure that builds the table. The closure runs on every request:
+For a table on your own page, the action answers three routes under the URL you give it. They are the submit, `/upload` for the file and `/example` for the example file. `OrielImports::tableRoutes()` registers all three, each ending in the action's key. Give it the URL without the key and a closure that builds the table. The closure runs on every request:
 
 ```php
 use App\Pages\ProjectsPage;
@@ -296,7 +296,7 @@ A queued import tells its reader with a [database notification](/notifications/d
 
 Only the reader who uploaded the file can download its failed rows. The check compares the model as well as the id, unless an `ImportPolicy` with a `view()` method says otherwise.
 
-The failed rows file carries each refused row as uploaded, without its sensitive columns, and an `error` column with the reason. Spreadsheet software can read a cell starting with `=`, `+`, `-` or `@` as a formula. The file is meant to be corrected and uploaded again, so Oriel writes it as uploaded unless you call `preventFormulaInjection()`. That call prefixes those cells with a quote. The switch is one static on the `Importer` base, so calling it on any importer turns it on for every importer that does not declare its own `$shouldPreventFormulaInjection`. Call it on the base in a service provider:
+The failed rows file carries each refused row as uploaded, without its sensitive columns, and an `error` column with the reason. Spreadsheet software can read a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. The file is meant to be corrected and uploaded again, so Oriel writes it as uploaded unless you call `preventFormulaInjection()`. That call prefixes those cells with a quote. The switch is one static on the `Importer` base. Calling it on any importer turns it on for every importer that does not declare its own `$shouldPreventFormulaInjection`. Call it on the base in a service provider:
 
 ```php
 use Oriel\Oriel\Imports\Importer;

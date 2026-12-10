@@ -65,7 +65,7 @@ Release the server and the renderer together.
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 53 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key` would collide with the framework. So would an extra page prop named `regions`, or a custom node whose prop means something else under one of these names. The list holds 53 names.
 
 Two of these collisions throw when you build. A field name that starts with `_oriel_` throws at `make()`, because the request keys below would read its value. So does a column key that is one of the nine table row names, because the cell would overwrite the row's own value. They are `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`.
 
@@ -131,7 +131,7 @@ Some names only look reserved. The session flash keys `oriel::notifications`, `o
 
 ## Requests to another origin
 
-The renderer sends a request to a URL on another origin, such as an options URL, an upload URL or a state update URL, without cookies and without the XSRF token. It bypasses Inertia's client and any handler registered on it. It never carries a credential to a host the page did not authenticate against. To make an authenticated call to another origin, proxy it through your own. Inertia visits and Precognition validations to a form `action` on another origin still go through Inertia's client.
+The renderer sends a request to a URL on another origin without cookies and without the XSRF token. Examples are an options URL, an upload URL and a state update URL. It bypasses Inertia's client and any handler registered on it. It never carries a credential to a host the page did not authenticate against. To make an authenticated call to another origin, proxy it through your own. Inertia visits and Precognition validations to a form `action` on another origin still go through Inertia's client.
 
 ## Changelog
 
@@ -139,7 +139,7 @@ Newest first.
 
 ### Page form create another and Cancel (protocol 1, additive)
 
-A form node may carry `createAnotherLabel`, which it already carried in a select's create option modal, now on a page form too: a second submit that adds `_oriel_another: true` to the body, and the page answering it returns to an empty create form. A form may carry `cancelUrl` and `cancelLabel`, a Cancel link drawn beside the submit. One reserved name is added.
+A form node may carry `createAnotherLabel`, which it already carried in a select's create option modal. It now works on a page form too. It adds a second submit that sets `_oriel_another: true` in the body, and the page answering it returns to an empty create form. A form may carry `cancelUrl` and `cancelLabel`, a Cancel link drawn beside the submit. One reserved name is added.
 
 Migration: none. An older renderer draws neither control, and the create page's submit behaves as before.
 
@@ -151,19 +151,19 @@ Migration: none. An older renderer draws the modal without the icon.
 
 ### The record action (protocol 1, additive)
 
-A table row may carry `_recordAction`, the key of one of the table's row actions (at any depth of a group): a click on the row fires that action, as a click on its own button would, and the cell that would hold the record link draws a button that fires it, for the keyboard. It is sent only on a row with no `_url`, whose action is drawn and enabled there. One reserved name is added.
+A table row may carry `_recordAction`, the key of one of the table's row actions (at any depth of a group). A click on the row fires that action, as a click on its own button would. The cell that would hold the record link draws a button that fires it, for the keyboard. It is sent only on a row with no `_url`, whose action is drawn and enabled there. One reserved name is added.
 
 Migration: none. An older renderer leaves the row unclickable, and the action stays reachable from its own button.
 
 ### Per-row action chrome (protocol 1, additive)
 
-A row action whose `label()`, `icon()`, `tooltip()`, `color()` or `disabled()` closure asks for `$record` carries none of those props on its node, and each row names what its record resolved in the reserved `_actionProps` row key, a map from the action's key to `{label?, icon?, tooltip?, color?, disabled?}` merged over the node's props. Defaults stay off the wire: `color` is left out when `primary`, `disabled` travels only as `true`, and an empty icon or tooltip is left out. A row that resolves nothing carries no key. One reserved name is added.
+A row action whose `label()`, `icon()`, `tooltip()`, `color()` or `disabled()` closure asks for `$record` carries none of those props on its node. Each row names what its record resolved in the reserved `_actionProps` row key. That key is a map from the action's key to `{label?, icon?, tooltip?, color?, disabled?}`, merged over the node's props. Defaults stay off the wire: `color` is left out when `primary`, `disabled` travels only as `true`, and an empty icon or tooltip is left out. A row that resolves nothing carries no key. One reserved name is added.
 
 Migration: send such an action only to a renderer that reads `_actionProps`. An older renderer draws it with no label and never disabled.
 
 ### List tabs (protocol 1, additive)
 
-A table node may carry `tabs`, a list of `{key, label, icon?, iconPosition?, badge?, badgeLazy?, active?}` in declaration order, where `key` is the value of the table's `tab` query parameter (the empty string is the unscoped tab), `badge` is `{label, color?, icon?}`, `badgeLazy: true` marks a badge asked later, and `active: true` marks the tab the rows are narrowed by (none for a key no tab declares). A table with a lazy badge carries `tabBadgesUrl`, a GET that answers `{key: {label, color?, icon?}}` for the lazy badges only. The table's translations gain `tabsLabel`, and `savedViewFamilyTab` where it has saved views. `tab` joins the table's logical parameters, namespaced by its query string identifier, and a saved view may store it. One reserved name is added.
+A table node may carry `tabs`, a list of `{key, label, icon?, iconPosition?, badge?, badgeLazy?, active?}` in declaration order. The `key` is the value of the table's `tab` query parameter, and the empty string is the unscoped tab. The `badge` is `{label, color?, icon?}`. `badgeLazy: true` marks a badge asked later. `active: true` marks the tab the rows are narrowed by, and no tab is active for a key none declares. A table with a lazy badge carries `tabBadgesUrl`, a GET that answers `{key: {label, color?, icon?}}` for the lazy badges only. The table's translations gain `tabsLabel`, and `savedViewFamilyTab` where it has saved views. `tab` joins the table's logical parameters, namespaced by its query string identifier, and a saved view may store it. One reserved name is added.
 
 Migration: none. A renderer that does not read `tabs` draws the table narrowed by the tab in the URL, with no strip.
 
@@ -175,17 +175,17 @@ Migration: none. A shell that does not read it draws the badge as before.
 
 ### Navigation and breadcrumb props (protocol 1, additive)
 
-Two page props, outside the envelope. A page response carries `orielBreadcrumbs`, a list of `{label, url?}` entries, the last one the current page, and an empty list on a page with no trail. A host that adds `OrielNavigation::share()` to its shared props carries `orielNavigation`, an object holding `groups`, each `{label?, items}`, and each item `{label, url, icon?, badge?}` with a badge `{value, color?}`. Both resolve on a full visit and are skipped by a partial reload that does not name them. The envelope and the node shape do not change. Two reserved names are added, and a page's `extraProps()` refuses both.
+Two page props, outside the envelope. A page response carries `orielBreadcrumbs`, a list of `{label, url?}` entries, the last one the current page. It is an empty list on a page with no trail. A host that adds `OrielNavigation::share()` to its shared props carries `orielNavigation`, an object holding `groups`, each `{label?, items}`, and each item `{label, url, icon?, badge?}` with a badge `{value, color?}`. Both resolve on a full visit and are skipped by a partial reload that does not name them. The envelope and the node shape do not change. Two reserved names are added, and a page's `extraProps()` refuses both.
 
 Migration: none for the renderer, which ignores both until a shell reads them. A page whose `extraProps()` returned either key renames it.
 
 ### Table regions, placed filters, view shortcuts, kept columns and chrome bags (protocol 1, additive)
 
-A table node may carry five named slots, `toolbar-start`, `toolbar-end`, `above-content`, `below-content` and `footer`, each a node list a renderer draws in that place. A filter may carry `placement`, one of those slot names, and is then drawn there instead of in the filter layout. A saved view may carry `shortcut: true`. The table's `columnManager` object may carry `persist`, holding the `url` a renderer posts `{columns: {order, hidden}}` to after each change and the `state` to draw with in place of the browser's own. The table may carry three attribute bags, `extraAttributes`, `extraToolbarAttributes` and `extraPaginationAttributes`. One reserved name is added.
+A table node may carry five named slots, `toolbar-start`, `toolbar-end`, `above-content`, `below-content` and `footer`, each a node list a renderer draws in that place. A filter may carry `placement`, one of those slot names, and is then drawn there instead of in the filter layout. A saved view may carry `shortcut: true`. The table's `columnManager` object may carry `persist`. It holds the `url` a renderer posts `{columns: {order, hidden}}` to after each change. It also holds the `state` to draw with in place of the browser's own. The table may carry three attribute bags, `extraAttributes`, `extraToolbarAttributes` and `extraPaginationAttributes`. One reserved name is added.
 
 ### Per-row action urls (protocol 1, additive)
 
-A row action whose `url()` closure asks for `$record` carries no `url` on its node, and each row names the url its record resolved in the reserved `_actionUrls` row key, a map from the action's key to the url. A `{key}` template is unchanged and still travels on the node. One reserved name is added.
+A row action whose `url()` closure asks for `$record` carries no `url` on its node. Each row names the url its record resolved in the reserved `_actionUrls` row key, a map from the action's key to the url. A `{key}` template is unchanged and still travels on the node. One reserved name is added.
 
 Migration: send such an action only to a renderer that reads `_actionUrls`. An older renderer draws the action with no url, so a click goes nowhere.
 
@@ -197,6 +197,6 @@ Migration: send a `fused-group` node only to a renderer that registers it. An ol
 
 ### Big integers under `preserve_big_integers` (protocol 1, additive)
 
-The renderer supports Inertia's `preserve_big_integers` option. With it on, an integer beyond 2^53 reaches the renderer as a `BigInt`, and the renderer keeps it whole when it compares, draws and sends it back, so a large record key is never rounded to a neighboring number. With it off, nothing on the wire changes and such integers round in the browser, as Inertia's own parsing does.
+The renderer supports Inertia's `preserve_big_integers` option. With it on, an integer beyond 2^53 reaches the renderer as a `BigInt`. The renderer keeps it whole when it compares, draws and sends it back, so a large record key is never rounded to a neighboring number. With it off, nothing on the wire changes and such integers round in the browser, as Inertia's own parsing does.
 
-Migration: turn the option on only with this renderer or a later one, and with an Inertia client that revives the marker (`@inertiajs/core` 3.8.0 or newer). An older renderer fails to mount a form holding a `BigInt`, drops large keys from a relationship repeater and rounds keys loaded from the options route.
+Migration: turn the option on only with this renderer or a later one. Use it only with an Inertia client that revives the marker (`@inertiajs/core` 3.8.0 or newer). An older renderer fails to mount a form holding a `BigInt`. It drops large keys from a relationship repeater and rounds keys loaded from the options route.

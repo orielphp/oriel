@@ -4,7 +4,7 @@ description: "Add your own HTML attributes, such as test ids and data attributes
 keywords: ["data attribute", "test id", "data-testid", "html attribute", "custom attribute", "aria"]
 ---
 
-Extra attributes put your own HTML attributes onto the elements Oriel draws. Reach for them when a component is right but the markup needs one more hook, such as a test id, an analytics marker or a `data-` attribute your own JavaScript reads.
+Extra attributes put your own HTML attributes onto the elements Oriel draws. Reach for them when a component is right but the markup needs one more hook. Examples are a test id, an analytics marker or a `data-` attribute your own JavaScript reads.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -89,7 +89,7 @@ ActionGroup::make([
 - A select draws its listbox trigger, or its search input when it is searchable.
 - A radio group, checkbox list and toggle buttons draw one control per option, and the one bag goes on every option.
 
-A date, date and time or time picker that is not native draws a calendar button or separate unit fields, so it has no single input and throws on `extraInputAttributes()`. Use `extraTriggerAttributes()` for the calendar button:
+A date, date and time or time picker that is not native draws a calendar button or separate unit fields. It has no single input, so it throws on `extraInputAttributes()`. Use `extraTriggerAttributes()` for the calendar button:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -156,7 +156,7 @@ Table::make('crew')
     ->query(User::query());
 ```
 
-Table bags resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException`. A table of layout columns draws no heading row and no table cell, so its columns throw on the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, at the call for an array and when the table serializes for a closure's result, because the anchor's address is `recordUrl()`. A table with `paginated(false)` draws no pagination bar, so `extraPaginationAttributes()` throws there.
+Table bags resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException`. A table of layout columns draws no heading row and no table cell, so its columns throw on the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, because the anchor's address is `recordUrl()`. It throws at the call for an array, and when the table serializes for a closure's result. A table with `paginated(false)` draws no pagination bar, so `extraPaginationAttributes()` throws there.
 
 ## Replacing and merging
 
@@ -197,7 +197,7 @@ Your key wins. If you write `role`, `id` or any other attribute the component al
 
 `class` is the exception. Oriel adds your classes to the component's own, so a wrapper keeps its layout and gains what you wrote.
 
-A few attributes win whatever the bag names, because the renderer reads them to find an element. They are `data-oriel-*` hooks such as a column heading's `data-oriel-col` and an editable cell's `data-oriel-editable-cell`, an editable control's `data-slot` and `data-oriel-pending`, and the record anchor's `data-slot`. Overwriting them would break sorting, reordering or the row click without an error.
+A few attributes win whatever the bag names, because the renderer reads them to find an element. They are `data-oriel-*` hooks such as a column heading's `data-oriel-col` and an editable cell's `data-oriel-editable-cell`. They also include an editable control's `data-slot` and `data-oriel-pending`, and the record anchor's `data-slot`. Overwriting them would break sorting, reordering or the row click without an error.
 
 <Warning>
 A `role` you overwrite is one the component relied on, and nothing reports it. The same holds for `id`, `aria-labelledby` and `aria-describedby`, which tie a control to its label, error and help text. On a radio group, checkbox list or toggle buttons the bag goes on every option, so an `id` repeats. A bag can also draw a control enabled that the server disabled, though the write route still refuses the change. Overwrite these deliberately or not at all.
@@ -207,8 +207,8 @@ A `role` you overwrite is one the component relied on, and nothing reports it. T
 
 These shapes throw an `InvalidArgumentException` when you build the schema or when it serializes:
 
-- A name that cannot be an attribute. `extraAttributes(['data-flag'])` is a list, so its key is the integer `0`. Write `['data-flag' => true]`. A name with whitespace or one of `" ' > / =` throws. So does a key Vue reads as a prop and not an attribute: `ref`, `key`, `innerHTML`, `textContent`, `outerHTML`, `className`, `modelValue` and anything starting with `onVnode`.
-- A bag with nothing to land on: a pagination bag on a table with `paginated(false)`, a modal bag on an action that opens no modal, a trigger bag on an action group that `dropdown(false)` flattens into its parent, a trigger or control bag on a picker that draws no such element, and a header or cell bag on a column of a layout table.
+- A name that cannot be an attribute. `extraAttributes(['data-flag'])` is a list, so its key is the integer `0`. Write `['data-flag' => true]`. A name with whitespace, a control character or one of `" ' > / =` throws. So does a key Vue reads as a prop and not an attribute: `ref`, `ref_for`, `ref_key`, `key`, `innerHTML`, `textContent`, `outerHTML`, `className`, `modelValue` and anything starting with `onVnode` or `__`.
+- A bag with nothing to land on. Examples are a pagination bag on a table with `paginated(false)` and a modal bag on an action that opens no modal. A trigger bag on an action group that `dropdown(false)` flattens into its parent has nothing either. So do a trigger or control bag on a picker that draws no such element, and a header or cell bag on a column of a layout table.
 - A closure that asks for the record, on the column, input, image, record link, table, toolbar and pagination bags.
 
 `modalClickThrough()` removes the backdrop, so an `extraModalOverlayAttributes()` bag beside it lands on nothing and does not throw.

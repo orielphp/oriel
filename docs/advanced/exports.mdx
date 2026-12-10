@@ -110,7 +110,7 @@ public static function getColumns(): array
 
 ## Preventing formula injection
 
-Spreadsheet software can read a value that starts with `=`, `+`, `-` or `@` as a formula. A column holding text a user typed should call `preventFormulaInjection()`, which prefixes the value with a quote:
+Spreadsheet software can read a value that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A column holding text a user typed should call `preventFormulaInjection()`, which prefixes the value with a quote:
 
 ```php
 use Oriel\Oriel\Exports\ExportColumn;
@@ -123,7 +123,7 @@ public static function getColumns(): array
 }
 ```
 
-The header row is handled separately. The reader types its labels in the dialog, so a label that starts with one of those characters always gets the quote, whatever your columns opt into.
+The header row is handled separately. The reader types its labels in the dialog. A label that starts with one of those characters always gets the quote, whatever your columns opt into.
 
 ## Adding options to the dialog
 
@@ -265,7 +265,7 @@ A queued export tells its reader with a [database notification](/notifications/d
 
 Only the reader who made the export can download it. The check compares the model as well as the id, unless an `ExportPolicy` with a `view()` method says otherwise. The signed link carries no expiry because it does not authorize the download. The request must still come from a signed in reader who passes that check every time.
 
-Nothing deletes an export by default. Set `oriel.exports.retention_days` in the published config to an age in days, and schedule the prune for the model so the rows and their files go together:
+Nothing deletes an export by default. Set `oriel.exports.retention_days` in the published config to an age in days. Then schedule the prune for the model, so the rows and their files go together:
 
 ```php
 use Illuminate\Support\Facades\Schedule;
@@ -290,7 +290,7 @@ it('writes a project as the file does', function () {
 });
 ```
 
-Without a map, it writes the visible columns that are enabled by default, which is what a reader gets without touching the picker. A map of column name to label writes only those columns, in that order. The test writes the record as you pass it, so load any count or other aggregate a column reads, as the export's own query does for the file.
+Without a map, it writes the visible columns that are enabled by default, which is what a reader gets without touching the picker. A map of column name to label writes only those columns, in that order. The test writes the record as you pass it. Load any count or other aggregate a column reads, as the export's own query does for the file.
 
 To assert that an export was queued, fake the bus. The action dispatches a chain, a `PrepareCsvExport` batch followed by the completion, which `Bus::fake()` and `Bus::assertChained()` see.
 

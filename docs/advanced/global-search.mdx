@@ -71,7 +71,7 @@ final class AuditLogResource extends Resource
 }
 ```
 
-Nested resources never appear in global search.
+Nested resources never appear in global search. A resource whose policy refuses `viewAny` is left out too.
 
 ## Registering resources
 
@@ -223,7 +223,7 @@ Details are optional. A resource that returns none shows the title alone. Detail
 
 ## Changing where a result links
 
-A result links to the resource's view page when the policy allows `view` on the record, else to its edit page when it allows `update`, else Oriel drops the result. Oriel also drops a record the resource cannot route to, so no dead row shows. You may send readers elsewhere by overriding `getGlobalSearchResultUrl()`. Returning `null` drops the result:
+A result links to the resource's view page when the resource has one and the policy allows `view` on the record. Otherwise it links to the edit page when the resource has one and the policy allows `update`. A resource with neither page links to the list table's view or edit modal under the same two checks. Oriel drops a result when none of these links is allowed, so no dead row shows. You may send readers elsewhere by overriding `getGlobalSearchResultUrl()`. Returning `null` drops the result:
 
 ```php
 use Illuminate\Database\Eloquent\Model;
@@ -354,7 +354,7 @@ final class UserResource extends Resource
 
 ## Scoping the records
 
-Global search runs `getGlobalSearchEloquentQuery()`. By default, that is the resource's list table query, so a record the list scopes out is not offered as a result that would then fail to open. A table fed by `records()` has no query, and the default is the model's own. A table query with `limit()` or `offset()` throws with a message naming this method.
+Global search runs `getGlobalSearchEloquentQuery()`. By default, that is the resource's list table query. A record the list scopes out is then not offered as a result that would fail to open. A table fed by `records()` has no query, and the default is the model's own. A table query with `limit()` or `offset()` throws with a message naming this method.
 
 You may narrow the query further by overriding the method. Start from `parent::`:
 
@@ -373,7 +373,7 @@ final class ProjectResource extends Resource
 ```
 
 <Warning>
-An override replaces the default scope. The endpoint searches every registered resource in one request, so a query that drops the list's scope exposes those rows to anyone who can reach the endpoint, whatever the resource's own pages allow. Call `parent::` and add to the query.
+An override replaces the default scope. The endpoint searches every registered resource in one request. A query that drops the list's scope exposes those rows to anyone who can reach the endpoint, whatever the resource's own pages allow. Call `parent::` and add to the query.
 </Warning>
 
 ## Authorizing a resource

@@ -4,7 +4,7 @@ description: "Make a form react to its own values: show, hide or disable a field
 keywords: ["dependent select", "conditional field", "show hide field", "live", "reactive", "depends on another field", "set value from another field"]
 ---
 
-A field can appear, disappear or become read only in response to what the reader has filled in, and a change to one field can compute the value of another. You write those rules as PHP closures on the schema. They run on the server, so the rule that decides a value never travels to the browser.
+A field can appear, disappear or become read only in response to what the reader has filled in. A change to one field can also compute the value of another. You write those rules as PHP closures on the schema. They run on the server, so the rule that decides a value never travels to the browser.
 
 Reactive closures run on an Oriel page, on a resource page, or on a form you give a re-evaluation URL with `reactive()`. A form on a page is wired for you, so the examples here are whole pages.
 
@@ -143,7 +143,7 @@ The values a hook receives through `$state`, `$old` and `$get` are posted by the
 
 ## Choosing when a field reacts
 
-The `live()` method decides when the page tells the server that a value changed. By default, a bare `live()` reacts on every change, which for a text input means every keystroke. `live(onBlur: true)` reacts when the field loses focus. `live(debounce: 500)` reacts once typing has paused for that many milliseconds. A debounce may also be a duration string such as `'500ms'` or `'2s'`:
+The `live()` method decides when the page tells the server that a value changed. By default, a bare `live()` reacts on every change, which for a text input means every keystroke. `live(onBlur: true)` reacts when the field loses focus. `live(debounce: 500)` reacts once typing has paused for that many milliseconds. A debounce may also be a duration string such as `'500ms'` or `'2s'`, and any other string throws an `InvalidArgumentException`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -237,7 +237,7 @@ When `excludeIf` excludes a key, it is dropped from the validated data and its r
 
 ## Reading a field inside a repeater
 
-Inside a [repeater](/forms/repeater) item, a path is relative to that item, so a closure names its sibling field directly and does not need to know which row it is in. Each row is evaluated on its own, so the field appears in the row whose value revealed it and nowhere else:
+Inside a [repeater](/forms/repeater) item, a path is relative to that item. A closure names its sibling field directly and does not need to know which row it is in. Each row is evaluated on its own, so the field appears in the row whose value revealed it and nowhere else:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -281,11 +281,11 @@ Form::make(route('orders.update', absolute: false))
 
 To read a field outside the item, start the path with `/` or pass `isAbsolute: true`, as in `$get('/mode')`. Each leading `../` climbs one level instead, so `$get('../../mode')` from a field in a row reads the form's `mode`.
 
-A form filled from a record paints each row in its correct shape on the first render, before any request. A row the reader has just added shows its short shape until its first reaction, because adding a row happens in the browser with no request. Choosing the value that reveals a field is that first reaction, so the reveal arrives with the choice.
+A form filled from a record paints each row in its correct shape on the first render, before any request. A row the reader has just added shows its short shape until its first reaction. Adding a row happens in the browser with no request. Choosing the value that reveals a field is that first reaction, so the reveal arrives with the choice.
 
 When a live field inside an item changes, its own `afterStateUpdated()` runs and then the repeater's or the builder's, with the repeater's whole state. A repeater hook that sums its lines follows every line edit as well as each added or deleted row.
 
-A closure `default()` on a field that another closure reads on the first render has nothing to read, because evaluating that default needs the state in the first place. Use a literal default for a field a condition depends on.
+A closure `default()` on a field that another closure reads on the first render has nothing to read. Evaluating that default needs the state in the first place. Use a literal default for a field a condition depends on.
 
 ## Understanding how a form re-renders
 

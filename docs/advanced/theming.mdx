@@ -16,9 +16,9 @@ You may wire it up with one line of CSS, added after Tailwind:
 
 ## Importing the stylesheet
 
-`@orielphp/vue3/oriel.css` carries what your application would otherwise wire by hand. It tells Tailwind to scan the renderer's class names, defines the state variants the components rely on (`data-open`, `data-checked`, `data-selected` and similar), adds the `success`, `warning` and `info` colors, and includes the toaster's stylesheet.
+`@orielphp/vue3/oriel.css` carries what your application would otherwise wire by hand. It tells Tailwind to scan the renderer's class names. It defines the state variants the components rely on (`data-open`, `data-checked`, `data-selected` and similar) and adds the `success`, `warning` and `info` colors. It also includes the toaster's stylesheet.
 
-Import it after Tailwind. It expects your application to define the shadcn base tokens (`--background`, `--foreground`, `--primary`, `--destructive`, `--border` and the rest) and its own `dark` variant, as the shadcn-vue starter kits do. If you use markdown fields, import EasyMDE's stylesheet beside it with `@import 'easymde/dist/easymde.min.css';`. `oriel.css` then retargets it onto your tokens.
+Import it after Tailwind. It expects your application to define the shadcn base tokens (`--background`, `--foreground`, `--primary`, `--destructive`, `--border` and the rest). It also expects your own `dark` variant, as the shadcn-vue starter kits define. If you use markdown fields, import EasyMDE's stylesheet beside it with `@import 'easymde/dist/easymde.min.css';`. `oriel.css` then retargets it onto your tokens.
 
 ## Choosing a color
 
@@ -45,7 +45,7 @@ The color name travels to the browser as you write it, and PHP does not validate
 
 ## Overriding the added colors
 
-The three colors Oriel adds ship with a value for light and dark mode, each pair chosen to meet the WCAG AA contrast ratio for normal text. Each color has a surface token and a foreground token: `--success` and `--success-foreground`, and the same for `warning` and `info`. `warning` also has `--warning-text`, a darker amber for text on a card.
+The three colors Oriel adds ship with a value for light and dark mode. Each pair is chosen to meet the WCAG AA contrast ratio for normal text. Each color has a surface token and a foreground token: `--success` and `--success-foreground`, and the same for `warning` and `info`. `warning` also has `--warning-text`, a darker amber for text on a card.
 
 Oriel declares its values inside a cascade layer, so any unlayered declaration in your stylesheet wins. Import order does not matter, and you need no `!important`:
 
@@ -65,7 +65,7 @@ Oriel registers the tokens as Tailwind colors, so `bg-success`, `text-success-fo
 
 ## Tuning the danger contrast
 
-`danger` maps to your application's `--destructive`, which `oriel.css` does not define. The renderer draws destructive as soft text over a tinted surface, and a stock shadcn red can fall short of the contrast ratio for small text there. Tune `--destructive` for each mode in your own stylesheet:
+`danger` maps to your application's `--destructive`, which `oriel.css` does not define. The renderer draws destructive as soft text over a tinted surface. A stock shadcn red can fall short of the contrast ratio for small text there. Tune `--destructive` for each mode in your own stylesheet:
 
 ```css resources/css/app.css
 :root {

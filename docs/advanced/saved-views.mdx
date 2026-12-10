@@ -92,13 +92,13 @@ SavedView::make('2', 'Unverified members')
     ->default();
 ```
 
-Only one view may be the default. A second default throws an `InvalidArgumentException`. A reader who arrives with any state of their own, even a page number or a sort, gets what they asked for, and the default is skipped.
+Only one view may be the default. A second default throws an `InvalidArgumentException`. A reader who arrives with any state of their own gets what they asked for, even a page number or a sort. The default is skipped.
 
 "Clear view" returns to a URL with no state, so on a table with a default view it applies the default again.
 
 ## Showing views as shortcuts
 
-You may draw a view as a link in a bar of shortcuts above the table's records, besides listing it in the picker, using the `shortcut()` method. The views a reader switches between most are then one click away. The link of the applied view is marked current:
+You may draw a view as a link in a bar of shortcuts above the table's records using the `shortcut()` method. The view also stays in the picker. The views a reader switches between most are then one click away. The link of the applied view is marked current:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -147,7 +147,7 @@ SavedView::make('1', 'Admins only')
 
 A reader's own column layout lives in their browser. A view is the opt-in way to attach a copy of it to something named and shareable. When a reader applies a view that carries a layout, that layout wins and becomes their stored layout.
 
-A view records the reader's choices, never the screen's. A column hidden only because a breakpoint took it off is not in a view's hidden list, so the view does not arrive hidden on a wider screen.
+A view records the reader's choices, never the screen's. A column hidden only because a breakpoint took it off is not in a view's hidden list. The view therefore does not arrive hidden on a wider screen.
 
 Two empty lists, `columns([], [])`, mean "use the columns as declared" and reset a reader's customization. Leaving `columns()` out means the view says nothing about columns and the reader keeps theirs.
 
@@ -232,17 +232,17 @@ The closure receives `$viewer`, `$configuration` and `$request` by name. `$confi
 
 Use `savedViewsWithoutAuthorization()` when nobody needs checking, such as a table behind an already guarded route.
 
-The picker asks the same closure for each view when the page is built, with the viewer and the request, and draws no delete control for a view it refuses. The closure runs again when a delete request arrives, so the omitted control is a courtesy and the refusal stays the boundary. The closure runs once per view on every page render, so keep it cheap.
+The picker asks the same closure for each view when the page is built, with the viewer and the request. It draws no delete control for a view the closure refuses. The closure runs again when a delete request arrives, so the omitted control is a courtesy and the refusal stays the boundary. The closure runs once per view on every page render, so keep it cheap.
 
 Hide the views a reader should not see at all by scoping what you pass to `savedViews()`.
 
-When a save or a delete answers 403, 404 or 409, the reader sees a toast and no error dialog. A 403 reads "You are not allowed to make that change." The others read "Could not save your changes." If the response carries a notification of your own, only that toast shows. The strings are `oriel.errors.forbidden` and `oriel.errors.failed`. The menu and the name dialog stay as they were, so the reader can try again. A 500, a 419 and a 429 keep Inertia's error dialog.
+When a save or a delete answers 403, 404 or 409, the reader sees a toast and no error dialog. A 403 reads "You are not allowed to make that change." The others read "Could not save your changes." If the response carries a notification of your own, only that toast shows. The strings are `oriel::notifications.forbidden` and `oriel::notifications.failed`, which core sends in the shared `oriel.errors` prop. The menu and the name dialog stay as they were, so the reader can try again. A 500, a 419 and a 429 keep Inertia's error dialog.
 
 ## Deleting a view
 
 You may declare the delete endpoint using the `deleteViewUsing()` method. The URL must contain a `{key}` placeholder, which the picker replaces with the view's key. By default, the method is `delete`, and `post` is the only alternative.
 
-If you build the URL with `route()`, generate it with a sentinel key and swap the sentinel for `{key}`, because a router cannot emit a literal brace:
+A router cannot emit a literal brace. If you build the URL with `route()`, generate it with a sentinel key and swap the sentinel for `{key}`:
 
 ```php
 use App\Models\User;
@@ -291,16 +291,16 @@ public function scopeVisibleTo(Builder $query, string $tableKey, ?User $viewer):
 
 ## Handling views that no longer apply
 
-A view stored last quarter can name a sort column you have since removed, or a filter you dropped. Applying it does not fail. Every part that still resolves is applied. The parts that do not are skipped and reported above the table, as in "Parts of "Legacy scoring view" no longer apply and were skipped: sorting."
+A view stored last quarter can name a sort column you have since removed, or a filter you dropped. Applying it does not fail. Every part that still resolves is applied. The parts that do not are skipped. The table reports them above it, as in "Parts of "Legacy scoring view" no longer apply and were skipped: sorting."
 
 <Frame>
   <img className="block dark:hidden" src="/images/advanced/saved-views/skipped.png" alt="Notice above a table reading Parts of Legacy scoring view no longer apply and were skipped: sorting" />
   <img className="hidden dark:block" src="/images/advanced/saved-views/skipped-dark.png" alt="Notice above a table reading Parts of Legacy scoring view no longer apply and were skipped: sorting" />
 </Frame>
 
-A link to a view that no longer exists says so ("The view "9" no longer exists, so nothing was applied.") and shows the table as declared.
+A link to a view that no longer exists says so ("The view "9" no longer exists, so nothing was applied."). It shows the table as declared.
 
-A filter that loads its options from a URL has no complete list for the server to check, so a stale stored value for one cannot be reported. It matches nothing.
+A filter that loads its options from a URL has no complete list for the server to check. A stale stored value for one cannot be reported. It matches nothing.
 
 ## Method reference
 
@@ -311,6 +311,7 @@ A filter that loads its options from a URL has no complete list for the server t
 - `deleteViewUsing(string $url, string $method = 'delete')` The delete endpoint, with a `{key}` placeholder.
 - `authorizeSavedViewsUsing(Closure $callback)` Who may save and delete, receiving `$viewer`, `$configuration` and `$request`.
 - `savedViewsWithoutAuthorization()` Declares that the endpoints need no check.
+- `withoutSavedViews()` Removes the views, the save endpoint and the delete endpoint from the table.
 - `validateSavedView(Request $request)` Authorizes a save and returns the `parameters` and optional `columns` to store.
 - `validateSavedViewDeletion(Request $request, string $key)` Resolves and authorizes a delete, returning the `SavedView`.
 

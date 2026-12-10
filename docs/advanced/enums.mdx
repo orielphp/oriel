@@ -104,4 +104,4 @@ SelectColumn::make('status')->options(OrderStatus::class)->updateStateUsing('/or
 
 ## What is not supported
 
-The contracts return strings. A label or description cannot be HTML, a color cannot be a shade array, and an icon is a registry name rather than an icon enum. `color(false)` and `icon(false)` do not turn the fallback off. `IconColumn` and `IconEntry` hand their closures the case but take no icon or color from it. Table grouping titles do not read the contracts.
+The contracts return strings. A label or description cannot be HTML, and a color cannot be a shade array. An icon is a registry name rather than an icon enum. `color(false)` and `icon(false)` do not turn the fallback off. `IconColumn` and `IconEntry` hand their closures the case but take no icon or color from it. Table grouping titles do not read the contracts.
