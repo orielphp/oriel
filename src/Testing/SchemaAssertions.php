@@ -10,6 +10,7 @@ use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Envelope;
+use Oriel\Oriel\Testing\Concerns\AssertsActions;
 use Oriel\Oriel\Testing\Concerns\AssertsSeeText;
 use Oriel\Oriel\Testing\Concerns\AssertsTables;
 use PHPUnit\Framework\Assert;
@@ -41,6 +42,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class SchemaAssertions
 {
+    use AssertsActions;
     use AssertsSeeText;
     use AssertsTables;
 
