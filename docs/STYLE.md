@@ -1,38 +1,93 @@
-# Oriel documentation tone guide
+# Oriel documentation style guide
 
-This guide governs the documentation site: the `.mdx` pages under `docs/` that Mintlify renders through `docs/docs.json`. It takes its structure from Filament's documentation (one section per option, a snippet under every option, a screenshot under every visual option) and its restraint from Laravel's (short paragraphs, rare callouts, no apparatus). The legacy `.md` pages are reference material and follow none of this; they are never published.
+This guide governs the documentation site: the `.mdx` pages under `docs/` that Mintlify renders through `docs/docs.json`. The structure follows Filament's documentation (one section per option, a snippet under every option, a screenshot under every visual option). The voice follows Laravel's: second person, one plain sentence that introduces each snippet, short paragraphs, rare callouts. The legacy `.md` pages are never published and follow none of this.
+
+Each page has one mode. A component page is reference: it describes and does not argue. A guide is a how-to or an explanation: it solves one task or explains one topic. Split a page that mixes modes and link the halves.
 
 ## Page anatomy
 
-Every page starts with frontmatter holding `title` (a short noun such as "Text input" or "Getting started", sentence case) and `description` (one sentence saying what the page covers, written for search results and for agents reading `llms.txt`). The body has no H1.
+Frontmatter holds `title` (a short noun in sentence case, such as "Text input"), `description` and optionally `sidebarTitle` and `keywords`. The body has no H1.
 
 The body opens with one paragraph of one to three sentences: what the thing is and when you reach for it. A minimal, complete code block follows, then a screenshot of exactly what that code renders. No "Introduction" heading, no "in this guide you will learn", no feature tour. The guard rejects a page that opens with a heading, a component or a code block.
 
-After the opening, one H2 per capability. A reference page ends with a "Method reference" list; a narrative page (getting started, a guide) ends with "Next steps" or simply stops.
+After the opening comes one H2 per capability. A reference page ends with "Method reference". A guide ends with "Next steps" or simply stops.
 
 ## Headings
 
-H2 for a capability or a group of related methods, H3 for a variant of it. H4 only for catalogue entries (one per validation rule, one per constraint). Phrase headings as tasks with a gerund: "Adding helper text", "Limiting the length", "Setting the input type". Use a bare noun only for a stable concept with no verb in it: "Authorization", "Lifecycle hooks". Sentence case always. Headings are anchors that other pages link to, so keep them stable.
+H2 for a capability or a group of related methods, H3 for a variant. H4 only for catalogue entries (one per validation rule or constraint). Name the task in the reader's words, as a gerund: "Adding helper text", "Limiting the length". Use a bare noun for a stable concept with no verb in it: "Authorization", "Lifecycle hooks". Sentence case always. Other pages and tests link to heading anchors, so never rename a heading without fixing its links.
 
-## Prose
+## Voice
 
-Address the reader as "you", in the present tense and the active voice. Use "you may" to introduce an option ("You may add helper text using `helperText()`") and "you can" for conditions and consequences. One idea per sentence; aim for fifteen to twenty words. State behaviour as fact, name the consequence ("The browser enforces this; your form request still decides what the server accepts"), and say what a thing is not when two things are easy to confuse. No humour, no marketing, no hedging.
+Write to "you", in the present tense and the active voice. Prefer short sentences: 20 words or fewer, 25 at most. A paragraph has two to four sentences. One instruction or one idea per sentence. State behaviour as fact. Give the consequence. Say what a thing is not when two things are easy to confuse.
 
-Write only what a user needs to use the feature. Leave out how it came to be, what was rejected and why, comparisons with Filament (one line for Filament users on the overview aside), internal design, and test strategy. A limitation the reader will run into survives as one line plus the alternative: "Input masks are not supported. Normalise the value in your form request instead."
+Name a method with its parentheses in backticks and put it in a frame: "using the `helperText()` method". Name a class, key or value in backticks too. Call each thing by one name on every page.
 
-Never use a dash as punctuation; use a comma, a period or parentheses. Never hard wrap a paragraph.
+### Frames
+
+Every option section opens with one of these. Use the first two most.
+
+| Use | Frame | Example |
+| --- | --- | --- |
+| Introduce an option | You may ... using the `x()` method: | You may show text below the field using the `helperText()` method: |
+| Add to it | You may also ... | You may also place an icon after the text using `suffixIcon()`. |
+| State a default | By default, ... | By default, the field renders as a text input. |
+| Condition | If you would like to ..., call `x()`: | If you would like the browser to enforce the length, call `maxLength()`: |
+| Condition the code cannot see | Sometimes you may need to ... | Sometimes you may need to read another field's value. Declare `$get` in a closure. |
+| Show the case | For example, ... | For example, to hide the field on edit, pass a closure to `hidden()`: |
+| Alternative | Alternatively, ... | Alternatively, set the label with `label()`. |
+| Limitation | `x()` does not ... Do y instead. | Input masks are not supported. Normalise the value in your form request instead. |
+
+A sentence that introduces a code block ends in a colon and is followed directly by the block. Introduce the block with the action it shows, not with "the following code" or "as you can see". After the block, one sentence may say what happened.
+
+### Avoid
+
+- Filler and hedges: simply, just, easily, of course, typically, note that, keep in mind, in order to, it is important to.
+- Future tense for behaviour ("the field will show"). Write "the field shows".
+- "We", "let's", "as you can see", "in this example". Say what the code does.
+- "In addition" and "furthermore". Write "You may also" or start a new sentence.
+- Idioms, semicolons, dashes as punctuation, and "not just X, but Y".
+- Words such as powerful, seamless, robust, leverage, utilize, comprehensive.
+- Comparisons with Filament, how a feature came to be, what was rejected, and test strategy. One line for Filament users on the overview is the only exception.
+
+### Callouts
+
+Zero to two per page, one to three sentences each, directly after the thing they qualify. `<Note>` is for a side fact the reader may skip. `<Warning>` is for a constraint the reader will hit, such as a missing middleware. `<Danger>` is only for security and data loss. `<Tip>` is rare. Explanation belongs in the body.
+
+## Finding things
+
+The `description` is what search results and `llms.txt` show an agent deciding whether to open the page. Write one sentence of about 160 characters that says what the page covers and when to reach for it. Put the words a reader would type first, such as "validation", "reorder rows" or "file upload". Do not start with "This page".
+
+Add `keywords` (a YAML array) for synonyms the title and description do not hold, such as other names for the same thing: `keywords: ["dropdown", "combobox"]`. Add `sidebarTitle` when the title is too long or repeats its group, such as "Overview". Do not add other fields.
+
+The opening paragraph says what the thing is and when you reach for it. Headings name the task. The first mention of another page's concept in a section links to that page. A reference page lists every public method in "Method reference", so a search for any method name finds the page.
+
+Link inline, with a root relative path and no extension: `[validation](/forms/validation)`. Link text names the destination. Link Laravel or MDN instead of restating them. Link only pages that exist. No "Related pages" footer. Never mention or link a decision record.
+
+## Accuracy
+
+Check every statement about behaviour, every default, every signature and every allowed value against the class in `src/` or the renderer in `../oriel-vue3` before you write it. Correct a wrong sentence or cut it. Do not pad a doubt with caveats.
+
+## Options and reference
+
+One section per option or group of related options (`prefix()` and `suffix()`). The lead sentence uses a frame, then comes a snippet, then a screenshot if the option is visual. List allowed values inline in backticks.
+
+Most options accept a closure. The signature shows it (`string|Closure`), so do not repeat it under every section. Show a closure only when it is the point, and link [closures](/advanced/closures) for what can be injected.
+
+A reference page ends with `## Method reference`: every public method, one bullet each, the signature in backticks followed by a few words. Take the signature from the class.
+
+```mdx
+- `helperText(string|Closure $text)` Text shown below the field.
+```
 
 ## Code
 
-Every PHP block is complete: it starts with the `use` imports it needs, alphabetised, and runs as written. `tests/DocsSnippetsTest.php` executes and serialises every builder block on the site, and `tests/DocsSiteTest.php` checks every imported class exists. Never write `<?php` in a fragment. Show a whole class only when the class is the subject (a page, a resource, a form request), and give that block its file path as a title: ` ```php app/Pages/ContactPage.php `.
+Every PHP block is complete: the `use` imports it needs, alphabetised, and it runs as written. `tests/DocsSnippetsTest.php` executes every builder block and `tests/DocsSiteTest.php` checks that every imported class exists. Never write `<?php` in a fragment. Show a whole class only when the class is the subject, and give the block its path: ` ```php app/Pages/ContactPage.php `.
 
-Chain one method per line, four spaces under the `make()` line. Show the featured method plus the least context that makes the example realistic: a label when a label would be there, nothing more. Use realistic names (`email`, `country`, `budget`), never `foo`. Use `// ...` only for an omitted schema array. Use `// or` comments to show alternative values in one block rather than repeating it.
-
-Tag every block: `php`, `bash`, `vue`, `ts`, `css`, `json`. Commands are one per block, without a `$` prompt.
+Chain one method per line, four spaces under `make()`. Show the featured method and the least context that keeps the example realistic. Use real names (`email`, `country`, `budget`), never `foo`. Use `// ...` only for an omitted schema array and `// or` to show alternative values in one block. Tag every block (`php`, `bash`, `vue`, `ts`, `css`, `json`). One command per block, no `$` prompt.
 
 ## Screenshots
 
-A screenshot shows what the code directly above it renders, and nothing else. Use one for each visual variant (a field's plain, helper text and error states) and none for behaviour with nothing to see (hooks, redirects, validation rules, configuration). Every image comes from the playground through `docs/bin/screenshots.mjs` (`npm run docs:screenshots`), which takes each shot twice, as `docs/images/<page path>/<section>.png` in light mode and `<section>-dark.png` in dark mode, isolates the component, fixes the window at 1280 by 900 at 2x, and produces the same bytes on every run. Nothing is hand edited. Every frame carries both images, and the reader's theme picks one.
+A screenshot shows what the code directly above it renders. Use one per visual variant and none for behaviour with nothing to see (hooks, redirects, rules, configuration). Every image comes from the playground through `npm run docs:screenshots`, as `docs/images/<page path>/<section>.png` and `<section>-dark.png`. Nothing is hand edited. Every frame carries both images.
 
 ```mdx
 <Frame>
@@ -41,35 +96,18 @@ A screenshot shows what the code directly above it renders, and nothing else. Us
 </Frame>
 ```
 
-Alt text is a noun phrase starting with the component: "Text input showing a validation error". Nothing on a page depends on the image alone; the prose and the code carry the meaning.
+Alt text is a noun phrase that starts with the component. The prose and the code carry the meaning without the image.
 
-## Callouts
+## Before and after
 
-Zero to two per page, one to three sentences each, placed directly after the thing they qualify, never at the top of a section.
+Filler and comparisons go. The frame stays.
 
-- `<Note>` for a pointer or a side fact the reader may skip.
-- `<Warning>` for a constraint the reader will hit: a missing middleware, an option that only works with another.
-- `<Danger>` only for security and data loss.
-- `<Tip>` rarely, for a troubleshooting nudge.
+- Before: "`mask()` shapes what the user types with Filament's pattern characters: `9` takes a digit, `a` a letter and `*` a letter or digit, and every other character is written by the mask itself."
+- After: "You may shape what the user types using the `mask()` method. A `9` takes a digit, an `a` takes a letter and a `*` takes a letter or digit. The mask writes every other character itself."
 
-Explanation belongs in the body, not in a callout.
+- Before: "`requiresConfirmation()` opens a confirmation dialog before the action runs, which suits anything destructive."
+- After: "You may ask the user to confirm before the action runs using the `requiresConfirmation()` method:" then the snippet, then "By default, the dialog shows the action's label and offers Confirm and Cancel buttons."
 
-## Options
+- Before: "`url()` turns the action into a link. Clicking it performs an ordinary GET navigation: a url on the application's own origin is visited without a full page load, and a url on another origin is followed by the browser as Filament v5's link is."
+- After: "You may link to another page using the `url()` method. A url on this application's origin loads without a full page reload. The browser follows a url on another origin."
 
-Each option or group of related options (`prefix()` and `suffix()`, `minLength()` and `maxLength()`) gets one section: a lead sentence naming the method in backticks with parentheses, a snippet, then a screenshot if the option is visual. State defaults in prose ("By default, the field is a text input"). List allowed values inline in backticks.
-
-A reference page ends with `## Method reference`: every public method of the component, one bullet each, as the signature in backticks followed by a few words.
-
-```mdx
-- `helperText(string|Closure $text)` Text shown below the field.
-```
-
-The signatures are taken from the class, so they never drift from it.
-
-## Closures
-
-Most options accept a closure as well as a value, and the method reference shows it in the signature (`string|Closure`). Do not repeat that under every section. Show a closure in a snippet only when it is the point of the example or the parameters it receives are not obvious, and link the closures page for what can be injected.
-
-## Links
-
-Link the first mention of another page's concept in a section, inline, with a root relative path and no extension: `[validation](/forms/validation)`. Link the Laravel or MDN documentation instead of restating it. No "Related pages" footer. Pages link only to pages that exist; `mint broken-links` fails otherwise. Never mention or link a decision record.
