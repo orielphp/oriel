@@ -1,9 +1,10 @@
 ---
 title: "Key value"
-description: "A field for collecting custom named pairs as rows, submitted as a map of strings, with column labels, reorderable rows and locks on adding, deleting and editing."
+description: "Field for custom named pairs such as metadata, edited as rows and submitted as a map of strings. Covers column labels, reorderable rows and locks on adding, deleting and editing."
+keywords: ["metadata", "key value pairs", "dictionary", "map", "attributes"]
 ---
 
-The key value field collects an open set of named pairs, such as metadata or extra attributes, that the user builds up as rows. The value in form state and in the request your server receives is always a map of string to string.
+The key value field collects an open set of named pairs, such as metadata or extra attributes, that the user builds up as rows. The value is always a map of string to string.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -12,11 +13,11 @@ KeyValue::make('metadata')
     ->label('Metadata')
 ```
 
-The field starts with no rows and an add button. Each row has a key input, a value input and a remove button. Rows with an empty key are left out of the submitted map. The label, helper text, validation and visibility methods are shared by every field and live on [the forms overview](/forms/overview).
+The field starts with no rows and an add button. Each row has a key input, a value input and a remove button. The field leaves rows with an empty key out of the submitted map. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares.
 
 ## Labeling the columns
 
-You may set the headings above the key and value inputs using `keyLabel()` and `valueLabel()`. The same text is the accessible name of each input, and its placeholder unless you set one. The headings appear once the field has at least one row. Without these methods, the field uses a translated default.
+You may set the headings above the key and value inputs using the `keyLabel()` and `valueLabel()` methods. The same text is the accessible name of each input, and its placeholder unless you set one. The headings appear once the field has at least one row. Without these methods, the field uses a translated default.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -28,7 +29,7 @@ KeyValue::make('metadata')
 
 ## Adding placeholder text
 
-You may set the placeholder of each input using `keyPlaceholder()` and `valuePlaceholder()`. Without them, each input shows its column's label.
+You may set the placeholder of each input using the `keyPlaceholder()` and `valuePlaceholder()` methods. Without them, each input shows its column's label.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -40,7 +41,7 @@ KeyValue::make('metadata')
 
 ## Labeling the add button
 
-You may set the text of the button that adds a row using `addActionLabel()`. It also falls back to a translated default.
+You may set the text of the button that adds a row using the `addActionLabel()` method. Without it, the button uses a translated default.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -51,7 +52,7 @@ KeyValue::make('metadata')
 
 ## Making rows reorderable
 
-You may let the user change the order of the pairs using `reorderable()`. Each row gains a drag handle, and the up and down arrow keys move a focused handle through the list.
+You may let the user change the order of the pairs using the `reorderable()` method. Each row gains a drag handle, and the up and down arrow keys move a focused handle through the list.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -70,7 +71,7 @@ KeyValue::make('metadata')
 
 ## Setting the initial pairs
 
-You may start the field with rows already present using `default()`, a map of key to value.
+You may start the field with rows already present using the `default()` method, a map of key to value.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -81,11 +82,11 @@ KeyValue::make('metadata')
 
 ## Preventing duplicate keys
 
-A key can appear only once. When the user types a key that is already in an earlier row, the field marks that key input as invalid, shows a message beneath the row, and leaves the duplicate out of the submitted map. Nothing needs configuring.
+A key can appear only once. When the user types a key that is already in an earlier row, the field marks that key input as invalid, shows a message beneath the row and leaves the duplicate out of the submitted map. Nothing needs configuring.
 
 ## Locking the rows
 
-Four options control what the user may change, and each is permitted by default. `editableKeys(false)` and `editableValues(false)` make the keys or the values read only, `addable(false)` removes the add button and `deletable(false)` removes the remove buttons.
+Four options control what the user may change, and each is permitted by default. `editableKeys(false)` and `editableValues(false)` make the keys or the values read only. `addable(false)` removes the add button and `deletable(false)` removes the remove buttons.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -105,9 +106,9 @@ KeyValue::make('limits')
   <img className="hidden dark:block" src="/images/forms/key-value/locked-dark.png" alt="Key value field labelled Limits with Setting and Value headings, two rows with shaded read only keys and no add or remove buttons" />
 </Frame>
 
-This turns the field into a fixed form over a shape your application owns, where the user edits the values and nothing else. Adding `editableValues(false)` to this makes the field read only.
+This turns the field into a fixed form over a shape your application owns, where the user edits the values and nothing else. Adding `editableValues(false)` makes the field read only.
 
-A locked input is read only rather than disabled, so it stays in the tab order and a screen reader still announces it. It is drawn with a muted fill.
+A locked input is read only, not disabled, so it stays in the tab order and a screen reader still announces it. It is drawn with a muted fill.
 
 ## Method reference
 

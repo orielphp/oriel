@@ -1,6 +1,7 @@
 ---
 title: "Color picker"
-description: "A field for choosing one color, as a text input beside a swatch, stored as a hex, hsl, rgb or rgba string."
+description: "Field for choosing one color, drawn as a text input beside a swatch and stored as a hex, hsl, rgb or rgba string. Covers the color format and affixes."
+keywords: ["colour", "hex color", "swatch", "color input"]
 ---
 
 The color picker collects a single color, such as a brand accent. It draws a text input beside a swatch, and the value is a color string in the format you choose.
@@ -18,11 +19,11 @@ ColorPicker::make('brand_colour')
   <img className="hidden dark:block" src="/images/forms/color-picker/plain-dark.png" alt="Color picker labelled Your brand colour with a blue swatch beside a text input holding #2563eb" />
 </Frame>
 
-The user either types a color into the text input or clicks the swatch to open the browser's own color picker. Choosing a color there writes it into the text input. The label, helper text, validation and visibility methods are shared by every field and live on [the forms overview](/forms/overview).
+The user either types a color into the text input or clicks the swatch to open the browser's own color picker. Choosing a color there writes it into the text input. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares.
 
 ## Choosing a color format
 
-By default, the field reads and writes hex strings such as `#3b82f6`. You may choose another format using `format()` with `hex`, `hsl`, `rgb` or `rgba`, or with the matching shorthand `hex()`, `hsl()`, `rgb()` or `rgba()`.
+By default, the field reads and writes hex strings such as `#3b82f6`. You may choose another format using the `format()` method with `hex`, `hsl`, `rgb` or `rgba`. The shorthands `hex()`, `hsl()`, `rgb()` and `rgba()` do the same.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
@@ -33,13 +34,13 @@ ColorPicker::make('overlay')
     ->default('rgba(15, 23, 42, 0.9)')
 ```
 
-A color picked with the swatch is written in the declared format, and `rgba()` and `hex()` keep the alpha value the field already holds. Picking a new color on the value above keeps the `0.9`.
+A color picked with the swatch is written in the declared format. `rgba()` and `hex()` keep the alpha value the field already holds, so picking a new color on the value above keeps the `0.9`.
 
-The text input accepts whatever the user types. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) refuses a value outside the declared format (`hex_color` for hex, a pattern for the others), and a hand written request should check it too. There is no `hsla` format, and `format()` throws an `InvalidArgumentException` naming the allowed formats when you pass anything else.
+The text input accepts whatever the user types. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) refuses a value outside the declared format, using `hex_color` for hex and a pattern for the others. A hand written request should check it too. There is no `hsla` format. `format()` throws an `InvalidArgumentException` for any value outside the four.
 
 ## Adding a prefix or a suffix
 
-You may put text or an icon on either side of the field using `prefix()`, `suffix()`, `prefixIcon()` and `suffixIcon()`. `prefixIconColor()` and `suffixIconColor()` color the icons. They work as on the [text input](/forms/text-input).
+You may put text or an icon on either side of the field using the `prefix()`, `suffix()`, `prefixIcon()` and `suffixIcon()` methods. `prefixIconColor()` and `suffixIconColor()` color the icons. They work as on the [text input](/forms/text-input#adding-a-prefix-or-a-suffix).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
@@ -63,6 +64,10 @@ ColorPicker::make('accent')
 - `suffixIcon(string|Closure|null $icon)` Icon after the field.
 - `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
 - `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
+- `prefixAction(Action|Closure $action)` Button before the field.
+- `prefixActions(array $actions)` Several buttons before the field.
+- `suffixAction(Action|Closure $action)` Button after the field.
+- `suffixActions(array $actions)` Several buttons after the field.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the text input.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

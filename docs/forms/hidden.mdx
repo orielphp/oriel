@@ -1,9 +1,10 @@
 ---
 title: "Hidden"
-description: "A field with no visible control that carries a value through the form, such as a parent record id or a signed token."
+description: "Hidden field that carries a value through the form with no visible control, such as a parent record id or a signed token. Covers its default value and the options it refuses."
+keywords: ["hidden input", "token", "parent id", "invisible field"]
 ---
 
-The hidden field carries a value through a form with nothing on screen. The value still lives in form state, submits with the form and validates like any other field, which makes it the right choice for a value the user has no reason to see or edit, such as a parent record id or a signed token. The user can still read and change it in the browser, so validate it on the server.
+The hidden field carries a value through a form with nothing on screen. Reach for it when the user has no reason to see or edit the value, such as a parent record id or a signed token. The value submits with the form and validates like any other field. The user can still read and change it in the browser, so validate it on the server.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
@@ -12,11 +13,11 @@ Hidden::make('token')
     ->default('csrf-abc123')
 ```
 
-The argument to `make()` is the field's name, the key the value is submitted under and the key your form request validates.
+The argument to `make()` is the field's name. It is the key the value is submitted under.
 
 ## Setting the value
 
-You may set the value the field submits using `default()`. It accepts a string, a number or a boolean, and an empty string is the same as no default. When you fill a form from a record, the record's attribute seeds the field like any other.
+You may set the value the field submits using the `default()` method. It accepts a string, a number or a boolean. An empty string is the same as no default. When you fill a form from a record, the record's attribute seeds the field like any other.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
@@ -27,7 +28,7 @@ Hidden::make('project_id')
 
 ## Using the shared options
 
-The options that need no visible control still apply. `required()`, `live()`, `visible()`, `hidden()` and their operation variants behave as they do on any field, and `disabled()` stops the field contributing a value.
+The options that need no visible control still apply. `required()`, `live()`, `visible()`, `hidden()` and their operation variants behave as they do on any field. `disabled()` stops the field contributing a value.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
@@ -37,7 +38,7 @@ Hidden::make('token')
 ```
 
 <Warning>
-The options that dress a field's frame throw an `InvalidArgumentException` on a hidden field, because nothing would draw them: `label()`, `hiddenLabel()`, `inlineLabel()`, `helperText()`, the `hint*()` methods, the content slots such as `aboveContent()` and `belowErrorMessage()`, and `extraFieldWrapperAttributes()`. If the value needs any of them, use a visible field.
+The options that dress a field's frame throw an `InvalidArgumentException` on a hidden field, because nothing draws them: `label()`, `hiddenLabel()`, `inlineLabel()`, `helperText()`, the `hint*()` methods, the content slots such as `aboveContent()` and `belowErrorMessage()`, and `extraFieldWrapperAttributes()`. If the value needs any of them, use a visible field.
 </Warning>
 
 ## Method reference
