@@ -1,9 +1,9 @@
 ---
 title: "Summaries"
-description: "Show totals, averages, counts and ranges in a table footer: summarizers, the page and total rows, formatting, custom summarizers, group summaries and what a summary costs."
+description: "Show totals, averages, counts and ranges in a table footer. Covers the page and total rows, formatting, custom summarizers, group summaries and query cost."
 ---
 
-A column can carry summaries, drawn in a footer beneath the table. Four summarizers ship (`Sum`, `Average`, `Count` and `Range`), and `Summarizer::make()->using()` covers anything they cannot express.
+A summary is a computed value drawn in a footer beneath a column. You reach for one when readers need a total, an average, a count or a range at a glance. Four summarizers ship (`Sum`, `Average`, `Count` and `Range`), and `Summarizer::make()->using()` covers anything they cannot express:
 
 ```php
 use App\Models\Project;
@@ -34,13 +34,13 @@ Table::make('projects')
   <img className="hidden dark:block" src="/images/tables/summaries/overview-dark.png" alt="Budget column with a footer showing the total and the average budget" />
 </Frame>
 
-`summarize()` takes one summarizer or an array of them. Several on one column stack inside that column's footer cell, each under its `label()`.
+The `summarize()` method takes one summarizer or an array of them. Several on one column stack inside that column's footer cell, each under its `label()`.
 
-A summary is a computed value. To put an action or a note under a column instead, use [a column's footer](/tables/regions#adding-to-a-columns-footer).
+To put an action or a note under a column instead of a computed value, use [a column's footer](/tables/regions#adding-to-a-columns-footer).
 
 ## Choosing a summarizer
 
-`Sum` totals the column and `Average` takes its mean. Both skip empty and non numeric values, and an average over nothing leaves the cell empty. `Count` counts the records that have a value, so a `null` does not count while `0` does. `Range` shows the lowest and the highest value as one pair, and a single value when both ends are equal.
+`Sum` totals the column and `Average` takes its mean. Both skip empty and non numeric values, and an average over nothing leaves the cell empty. `Count` counts the records that have a value, so a `null` does not count while `0` does. `Range` shows the lowest and the highest value as one pair, and a single value when both ends are equal:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Summarizers\Count;
@@ -61,7 +61,7 @@ TextColumn::make('budget')
     ->summarize(Range::make()->label('Range')->money('USD'))
 ```
 
-Over a date column, `minimalDateTimeDifference()` reads the range as Filament does: the two days (`Mar 4, 2026 - Apr 1, 2026`) when they differ, the two times when both fall on one day, and one value when they are equal. The days use the `M j, Y` format and the times `M j, Y H:i:s`, in the application's locale.
+Over a date column, you may call `minimalDateTimeDifference()` on a `Range`. It shows the two days (`Mar 4, 2026 - Apr 1, 2026`) when they differ, the two times when both fall on one day, and one value when they are equal. The days use the `M j, Y` format and the times `M j, Y H:i:s`, in the application's locale:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Summarizers\Range;
@@ -73,13 +73,13 @@ TextColumn::make('published_at')
     ->summarize(Range::make()->minimalDateTimeDifference())
 ```
 
-A summarizer without a `label()` draws its value alone.
+By default, a summarizer without a `label()` draws its value alone.
 
 ## Understanding the page and total rows
 
 A summary has up to two rows. **This page** covers the rows on the current page, and changes as the reader pages. **Total** covers every record that matches the search and filters. The page row appears only when the results span more than one page, because on a single page the two rows would repeat each other.
 
-Call `summaries()` to turn a row off.
+If you would like to turn a row off, call `summaries()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
@@ -98,11 +98,11 @@ Table::make('projects')
     ])
 ```
 
-Search and filters narrow a summary the way they narrow the rows: a table filtered to active projects totals active projects. A table fed by `records()` never reads the request, so its footer has a Total row over every row you declared.
+Search and filters narrow a summary the way they narrow the rows. A table filtered to active projects totals active projects. A table fed by `records()` never reads the request, so its footer has a Total row over every row you declared.
 
 ## Formatting a summary
 
-A summarizer formats itself, independently of its column. `numeric()` and `money()` are on every summarizer, with `prefix()` and `suffix()`. `Sum` and `Average` are numeric by default; `Count` and `Range` are not, so a row count has no thousands separator.
+A summarizer formats itself, independently of its column. `numeric()` and `money()` are on every summarizer, with `prefix()` and `suffix()`. By default, `Sum` and `Average` are numeric. `Count` and `Range` are not, so a row count has no thousands separator:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
@@ -113,11 +113,11 @@ TextColumn::make('budget')
     ->summarize(Sum::make()->money('USD'))
 ```
 
-The cells read `12,000` and the footer reads `$24,000.00`. The column's `formatStateUsing()` closure never runs on a summary, since a summary has no record to hand it.
+The cells read `12,000` and the footer reads `$24,000.00`. The column's `formatStateUsing()` closure never runs on a summary, because a summary has no record to hand it.
 
 ## Writing a custom summarizer
 
-`using()` computes a value no built in summarizer can. The closure receives an Eloquent builder as `$query` on a `query()` table and a `Collection` of the row arrays as `$records` on a `records()` table.
+You may compute a value that no built in summarizer can using the `using()` method. The closure receives an Eloquent builder as `$query` on a `query()` table. On a `records()` table, it receives a `Collection` of the row arrays as `$records`:
 
 ```php
 use Illuminate\Support\Collection;
@@ -135,7 +135,7 @@ TextColumn::make('budget')
 
 ## Summarizing each group
 
-A [grouped table](/tables/grouping) adds a summary row to every group, headed with the group's title. The summarizers are the ones you declared on the columns. With `groupsOnly()` the table shows a summary row per group and no records, which makes a report.
+A [grouped table](/tables/grouping) adds a summary row to every group, headed with the group's title. The summarizers are the ones you declared on the columns. With `groupsOnly()`, the table shows a summary row per group and no records, which makes a report:
 
 ```php
 use App\Models\Project;
@@ -182,11 +182,11 @@ Table::make('project-report')
 
 ## Summarizing the first column
 
-When the first visible column carries a summarizer, its footer cell holds both the row's heading ("This page", "Total") and the value, the heading muted above the value. Otherwise the heading spans the leading columns that have no summary.
+If the first visible column carries a summarizer, its footer cell holds both the row's heading ("This page", "Total") and the value, with the heading muted above the value. Otherwise, the heading spans the leading columns that have no summary.
 
 ## Understanding what a summary costs
 
-A summarized table runs two extra aggregate queries per render, one for the page row and one for the total. The count is the same however many summarizers you declare, because every built in summarizer folds into one select. A `using()` summarizer cannot fold, so each one adds a query per row. A grouped table adds one more query in total, whatever the number of groups. A table with no summarizer runs none of this.
+A summarized table runs two extra aggregate queries per render, one for the page row and one for the total. The count is the same however many summarizers you declare, because every built in summarizer folds into one select. A `using()` summarizer cannot fold, so each one adds a query per row. A grouped table adds one more query in total, whatever the number of groups. A table with no summarizer runs none of these.
 
 ## Understanding what a summary does not reflect
 
@@ -196,13 +196,13 @@ A summarized table runs two extra aggregate queries per render, one for the page
 
 ## Limitations
 
-A table that declares [layout columns](/tables/layout) has no columns to align a summary under, so a summarizer on one throws.
+A table that declares [layout columns](/tables/layout) has no columns to align a summary under. A summarizer on one throws as you declare the columns.
 
 ## Method reference
 
 ### Table
 
-- `summaries(Closure|bool $pageCondition = true, Closure|bool $allTableCondition = true)` Turns the page row or the total row off.
+- `summaries(bool|Closure $pageCondition = true, bool|Closure $allTableCondition = true)` Turns the page row or the total row off.
 
 ### Columns
 
@@ -219,6 +219,6 @@ A table that declares [layout columns](/tables/layout) has no columns to align a
 - `label(string|Closure $label)` Heading shown beside the value.
 - `using(Closure $using)` Computes the value yourself.
 - `numeric(int|Closure|null $decimalPlaces = null, string|Closure|null $locale = null)` Formats as a number.
-- `money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null)` Formats as currency; `divideBy` converts minor units.
+- `money(string|Closure $currency = 'USD', int|Closure $divideBy = 0, string|Closure|null $locale = null, int|Closure|null $decimalPlaces = null)` Formats as currency. `divideBy` converts minor units.
 - `prefix(string|Closure|null $prefix)` Text before the value.
 - `suffix(string|Closure|null $suffix)` Text after the value.

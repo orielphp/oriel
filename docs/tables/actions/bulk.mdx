@@ -1,9 +1,10 @@
 ---
 title: "Bulk actions"
-description: "Act on many table records at once: bulk actions, the selection checkbox column, select all matching, selection limits, and handling the selected keys on the server."
+description: "Let readers select table rows and act on many at once. Covers the checkbox column, select all matching, selection limits and handling the selected keys on the server."
+keywords: ["bulk delete","select all","checkbox","multiple records","mass action"]
 ---
 
-A bulk action acts on the rows a reader selects. Add one and the table gains a checkbox column, a selection banner and a toolbar menu that appears once something is selected. Firing the action posts the selected row keys to your route, which does the work and redirects back.
+A bulk action acts on the rows a reader selects. You reach for one when readers need to change or remove many records in one step. Add one, and the table gains a checkbox column, a selection banner and a toolbar menu that appears once something is selected. Firing the action posts the selected row keys to your route, which does the work and redirects back:
 
 ```php
 use App\Models\User;
@@ -33,13 +34,13 @@ Table::make('users')
   <img className="hidden dark:block" src="/images/tables/actions/bulk/selected-dark.png" alt="Bulk actions button above a selection banner reading 2 selected, with Select all 53 and Clear selection" />
 </Frame>
 
-A `BulkAction` is an ordinary action with the same modal options. Its `action()` names the route the selected keys post to. The `:count` token in `modalDescription()` is replaced with the number of selected rows in the browser, so the reader confirms against the real count.
+A `BulkAction` is an ordinary action with the same [modal](/actions/modals) options. Its `action()` names the route that the selected keys post to. The browser replaces the `:count` token in `modalDescription()` with the number of selected rows, so the reader confirms against the real count.
 
-A bulk action posts its keys in the request body, so it never navigates. Calling `url()` on it, or leaving a `{key}` placeholder in its `action()`, throws an `InvalidArgumentException` as you build it. A confirmation and a form modal cannot be combined on one bulk action, because the form is the confirmation.
+A bulk action posts its keys in the request body, so it never navigates. Calling `url()` on it, or leaving a `{key}` placeholder in its `action()`, throws an `InvalidArgumentException` as you build it. You cannot combine a confirmation and a form modal on one bulk action, because the form is the confirmation.
 
 ## Registering toolbar actions
 
-`toolbarActions()` places actions in the table toolbar. It takes plain actions, bulk actions and action groups together. A plain action is always visible, and bulk actions collect in a "Bulk actions" menu that appears once a row is selected. Inside an action group, the group's plain members are drawn in place and its bulk members join that menu.
+You may place actions in the table toolbar using the `toolbarActions()` method. It takes plain actions, bulk actions and action groups together. A plain action is always visible. Bulk actions collect in a "Bulk actions" menu that appears once a row is selected. Inside an action group, the group's plain members draw in place and its bulk members join that menu:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -84,19 +85,19 @@ Table::make('users')
   <img className="hidden dark:block" src="/images/tables/actions/bulk/menu-dark.png" alt="Open Bulk actions menu with a More bulk actions submenu" />
 </Frame>
 
-The checkbox column appears on its own as soon as the toolbar carries a bulk action. A group of bulk actions joins the same menu, and a group nested inside it becomes a submenu, which needs a `label()`. `dropdown(false)` on a nested group splices its actions into the parent menu instead, and that group takes no label. A plain action with a `schema()` opens a form modal, so a "New user" create button can sit in the same toolbar.
+The checkbox column appears on its own as soon as the toolbar carries a bulk action. A group of bulk actions joins the same menu, and a group nested inside it becomes a submenu, which needs a `label()`. Call `dropdown(false)` on a nested group to splice its actions into the parent menu instead. That group takes no label. A plain action with a `schema()` opens a form modal, so a "New user" create button can sit in the same toolbar.
 
-Ready made bulk actions for deleting, restoring and exporting records are covered with soft deletes and export.
+[Soft deletes](/tables/soft-deletes) and [exports](/advanced/exports) cover the ready made bulk actions for deleting, restoring and exporting records.
 
 ## Selecting records
 
-The header checkbox selects every selectable row on the current page, and shows an indeterminate state when only some are selected. The selection is a set of row keys, so it survives paging: a reader can select on one page, move to the next and select more. Sorting and paging leave it intact. Changing the search term, a column search or a filter clears it.
+The header checkbox selects every selectable row on the current page, and shows an indeterminate state when only some are selected. The selection is a set of row keys, so it survives paging. A reader can select on one page, move to the next and select more. Sorting and paging leave it intact. Changing the search term, a column search or a filter clears it.
 
 The selection is kept after a bulk action completes, so a reader can run a second action on the same rows.
 
 ### Selecting all matching records
 
-Once something is selected and more records match than are selected, the banner offers "Select all N", where N is every record matching the active search and filters across all pages. Taking it switches the selection to all mode. The banner reads "All N selected", every row reads selected, and unticking a row excludes just that row. The "Clear selection" control resets the selection in both modes.
+Once something is selected and more records match than are selected, the banner offers "Select all N". N is every record that matches the active search and filters across all pages. Taking it switches the selection to all mode. The banner reads "All N selected", every row reads selected, and unticking a row excludes just that row. The "Clear selection" control resets the selection in both modes.
 
 <Frame>
   <img className="block dark:hidden" src="/images/tables/actions/bulk/select-all.png" alt="Selection banner reading All selected with a Clear selection button" />
@@ -107,11 +108,11 @@ The browser computes the count in the banner. The server recomputes the set on s
 
 ### Keeping the selection when filters change
 
-`deselectAllRecordsWhenFiltered(false)` keeps the selection, and its mode, when the search or filters change. In all mode it then means everything matching the new query, minus the excluded rows. It throws an `InvalidArgumentException` when the table serializes without a selection.
+If you would like to keep the selection, and its mode, when the search or filters change, call `deselectAllRecordsWhenFiltered(false)`. In all mode, the selection then means everything that matches the new query, minus the excluded rows. The method throws an `InvalidArgumentException` when the table serializes without a selection.
 
 ## Deciding which rows may be selected
 
-`checkIfRecordIsSelectableUsing()` takes a closure that decides per record. A row it refuses draws no checkbox, the header checkbox skips it, and select all matching never reaches it. The closure receives the model on a `query()` table and the row array on a `records()` table.
+You may decide per record using the `checkIfRecordIsSelectableUsing()` method. A row it refuses draws no checkbox, the header checkbox skips it, and select all matching never reaches it. The closure receives the model on a `query()` table and the row array on a `records()` table:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -133,7 +134,7 @@ The same closure runs on the server when a select all request resolves its set.
 
 ## Limiting the selection
 
-`selectCurrentPageOnly()` removes the "Select all N" offer, so a selection is only ever rows the reader can see. `maxSelectableRecords()` caps how many records may be selected. Without a cap, all mode means every matching record, however many that is. Both accept a closure, so they can depend on the request or the user.
+`selectCurrentPageOnly()` removes the "Select all N" offer, so a selection is only ever rows the reader can see. `maxSelectableRecords()` caps how many records a reader may select. Without a cap, all mode means every matching record, however many that is. Both accept a closure, so they can depend on the request or the user:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -151,13 +152,13 @@ Table::make('collaborators')
     ])
 ```
 
-With a cap, a checkbox that would take the selection past it is disabled and its tooltip says why. Select all on the page is refused whole rather than ticking as many as fit, and the "Select all N" offer is withheld when more records match than the cap allows. Unticking is always allowed. A cap of one selects a single row at a time and draws no page checkbox.
+With a cap, a checkbox that would take the selection past it is disabled, and its tooltip says why. Select all on the page is refused whole and does not tick as many as fit. The table withholds the "Select all N" offer when more records match than the cap allows. Unticking is always allowed. A cap of one selects a single row at a time and draws no page checkbox.
 
 On the server, `selectedKeys()`, `selectedQuery()` and `filteredQuery()` throw a `LogicException` when the selection exceeds the cap. The browser refuses the click first, so a request that reaches this bypassed the interface. A request that claims more than 10,000 keys, selected or excluded, is answered with a 413 before any query runs, cap or not.
 
 ## Selecting without a bulk action
 
-`selectable()` draws the checkbox column on a table whose action is a plain toolbar action. Give that action `accessSelectedRecords()` and it posts the same selection a bulk action does.
+You may draw the checkbox column on a table whose action is a plain toolbar action using the `selectable()` method. Give that action `accessSelectedRecords()`, and it posts the same selection that a bulk action does:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -184,11 +185,11 @@ Table::make('projects')
   <img className="hidden dark:block" src="/images/tables/actions/bulk/selectable-dark.png" alt="Table toolbar with a disabled Archive selected button" />
 </Frame>
 
-A bulk action is hidden until something is selected. A plain action with `accessSelectedRecords()` is visible from the start and disabled until a row is ticked. It needs `action()`, since a url cannot carry a selection, and a `BulkAction` refuses it. `selectable(false)` on a table with a bulk action throws, because the action could never be reached.
+A bulk action is hidden until something is selected. A plain action with `accessSelectedRecords()` is visible from the start and disabled until a row is ticked. It needs `action()`, since a url cannot carry a selection, and a `BulkAction` refuses it. Calling `selectable(false)` on a table with a bulk action throws, because the reader could never reach the action.
 
 ## Collecting input in a modal
 
-Give a bulk action a `schema()` and selecting it opens a form modal instead of firing at once. The modal opens straight away on the fields' defaults, and `:count` is available in its copy.
+You may collect input before the action runs by giving a bulk action a `schema()`. Selecting it then opens a form modal and does not fire at once. The modal opens straight away on the fields' defaults, and `:count` is available in its copy:
 
 ```php
 use Oriel\Oriel\Schema\Components\BulkAction;
@@ -209,11 +210,11 @@ BulkAction::make('Change role')
   <img className="hidden dark:block" src="/images/tables/actions/bulk/form-modal-dark.png" alt="Change role dialog with a Role select, opened from a bulk action" />
 </Frame>
 
-On submit, the field values and the selection travel in one request body, so your route validates them together. A field cannot be named `records`, `mode` or `deselected`, because the name would shadow the selection, and declaring one throws an `InvalidArgumentException`. A validation failure keeps the modal open with its errors. A success closes it and keeps the selection.
+On submit, the field values and the selection travel in one request body, so your route validates them together. A field cannot be named `records`, `mode` or `deselected`, because the name would shadow the selection. Declaring one throws an `InvalidArgumentException`. A validation failure keeps the modal open with its errors. A success closes it and keeps the selection.
 
 ### Prefilling the form from the selection
 
-`prefill()` opens the modal on values read from the selected records. A string names the endpoint to fetch, and the bare marker fetches the action's own url. Like `keepOpen()`, it needs a `schema()`.
+You may open the modal on values read from the selected records using the `prefill()` method. A string names the endpoint to fetch, and the bare marker fetches the action's own url. Like `keepOpen()`, it needs a `schema()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\BulkAction;
@@ -227,7 +228,7 @@ BulkAction::make('Change role')
     ])
 ```
 
-Before the modal opens, the browser sends a GET to that url with the selection in the query string (`mode` plus `records[]` or `deselected[]`), beside the table's search and filter state. The endpoint returns the field values as JSON.
+Before the modal opens, the browser sends a GET to that url. The query string carries the selection (`mode` plus `records[]` or `deselected[]`) beside the table's search and filter state. The endpoint returns the field values as JSON:
 
 ```php
 use App\Tables\UsersTable;
@@ -243,17 +244,17 @@ public function changeRolePrefill(Request $request)
 }
 ```
 
-Oriel never merges values for you. A key the endpoint omits leaves that field at its own default, so return a key when the records share a value and leave it out when they do not. A long explicit selection can exceed the url length your server accepts, and the modal then reports a failed prefill. `keepOpen()` on a prefilled bulk action resets the form to the prefilled values after each submit.
+Oriel never merges values for you. A key the endpoint omits leaves that field at its own default. Return a key when the records share a value, and leave it out when they do not. A long explicit selection can exceed the url length that your server accepts, and the modal then reports a failed prefill. On a prefilled bulk action, `keepOpen()` resets the form to the prefilled values after each submit.
 
 ## Clearing the selection after an action
 
-`deselectRecordsAfterCompletion()` on a bulk action clears the selection once the action succeeds, for an action that makes its own selection stale. A validation failure or a server error leaves the selection intact so the reader can retry. `DeleteBulkAction`, `ForceDeleteBulkAction` and `RestoreBulkAction` set it by default, as in Filament v5; pass `false` to keep the selection.
+If an action makes its own selection stale, call `deselectRecordsAfterCompletion()` on the bulk action. It clears the selection once the action succeeds. A validation failure or a server error leaves the selection intact so the reader can retry. `DeleteBulkAction`, `ForceDeleteBulkAction` and `RestoreBulkAction` set it by default. Pass `false` to keep the selection.
 
 ## Handling the request
 
-A bulk action posts its selection to your route. When the reader ticked rows, the body carries `mode=explicit` and the keys in `records`. After "Select all N", it carries `mode=all` and the excluded keys in `deselected`, and the table's search, filters, sort and page ride on the query string. Only keys travel, never row data.
+A bulk action posts its selection to your route. When the reader ticked rows, the body carries `mode=explicit` and the keys in `records`. After "Select all N", it carries `mode=all` and the excluded keys in `deselected`, and the table's search, filters, sort and page ride on the query string. Only keys travel, and never row data.
 
-`selectedKeys()` turns either body into the selected keys. Validate the shape so the two modes cannot be mixed, then resolve.
+`selectedKeys()` turns either body into the selected keys. Validate the shape so the two modes cannot be mixed, then resolve:
 
 ```php
 use App\Models\User;
@@ -277,13 +278,13 @@ public function deactivate(Request $request)
 }
 ```
 
-`selectedKeys()` holds both modes to the same checks: the record exists, matches the current search and filters, and is selectable under `checkIfRecordIsSelectableUsing()`. A posted `records` list is only a claim by the client, and an `exists` rule proves just that the rows exist. The keys come back in posted order without duplicates, and a missing or unknown `mode` reads as `explicit`. A table with `deselectAllRecordsWhenFiltered(false)` skips the search and filter checks, because its selection is meant to outlive them.
+`selectedKeys()` holds both modes to the same checks. The record must exist, match the current search and filters, and be selectable under `checkIfRecordIsSelectableUsing()`. A posted `records` list is only a claim by the client, and an `exists` rule proves just that the rows exist. The keys come back in posted order without duplicates, and a missing or unknown `mode` reads as `explicit`. A table with `deselectAllRecordsWhenFiltered(false)` skips the search and filter checks, because its selection is meant to outlive them.
 
-It decides which records are selected, not whether this user may act on them, so keep validating and authorizing.
+The method decides which records are selected. It does not decide whether this user may act on them, so keep validating and authorizing.
 
 ### Sharing the table with the route
 
-The route resolves the same set the page rendered, so both build the table from one place. Put the definition in a plain factory and call it from the page and the route.
+The route resolves the same set that the page rendered, so both build the table from one place. Put the definition in a plain factory and call it from the page and the route:
 
 ```php
 namespace App\Tables;
@@ -305,11 +306,11 @@ final class UsersTable
 }
 ```
 
-The page returns the factory's table from its `content()`, and the route calls the resolving methods on a fresh copy. An undeclared filter, or a value outside a filter's options, is ignored, so a forged query string cannot widen the set.
+The page returns the factory's table from its `content()`, and the route calls the resolving methods on a fresh copy. The table ignores an undeclared filter, or a value outside a filter's options, so a forged query string cannot widen the set.
 
 ### Processing a large selection
 
-`selectedKeys()` loads every key into memory, which suits a modest selection. For a large one, `selectedQuery(Request $request)` returns the selection as a query builder, so you can update it or chunk it. Explicit mode is the posted keys held to the same checks as `selectedKeys()`. All mode is the table's query with search and filters applied, less the keys the reader excluded, and it stays a query however many rows match.
+`selectedKeys()` loads every key into memory, which suits a modest selection. For a large one, use `selectedQuery(Request $request)`. It returns the selection as a query builder, so you can update it or chunk it. Explicit mode is the posted keys held to the same checks as `selectedKeys()`. All mode is the table's query with search and filters applied, less the keys the reader excluded. It stays a query however many rows match:
 
 ```php
 use App\Tables\UsersTable;
@@ -325,15 +326,15 @@ public function deactivate(Request $request)
 }
 ```
 
-The query is a copy, so reading it stacks nothing on the table. It throws the same `LogicException` as `filteredQuery()` when an all mode selection matches more than `maxSelectableRecords()`, and it returns `null` for a table fed by `records()`.
+The query is a copy, so reading it stacks nothing on the table. It throws the same `LogicException` as `filteredQuery()` when an all mode selection matches more than `maxSelectableRecords()`. It returns `null` for a table fed by `records()`.
 
-A table with `checkIfRecordIsSelectableUsing()` resolves its selection through the keys instead, because a PHP closure cannot ride a query builder, so there the query holds exactly the keys `selectedKeys()` returns.
+A table with `checkIfRecordIsSelectableUsing()` resolves its selection through the keys instead, because a PHP closure cannot ride a query builder. The query there holds exactly the keys that `selectedKeys()` returns.
 
-To work from the filtered set yourself, `filteredQuery(Request $request)` returns the table's query with search and filters applied and sort and pagination left off, and `matchingKeys(Request $request)` returns every matching key that passes the closure. Excluded keys go through `whereKeyNot()`, which can only shrink the set, so a forged one excludes nothing.
+To work from the filtered set yourself, `filteredQuery(Request $request)` returns the table's query with search and filters applied and sort and pagination left off. `matchingKeys(Request $request)` returns every matching key that passes the closure. Excluded keys go through `whereKeyNot()`, which can only shrink the set, so a forged one excludes nothing.
 
 ### Authorizing individual records
 
-Oriel does not run your policies over a selection. Do it in your handler, where your policies already live.
+Oriel does not run your policies over a selection. Do it in your handler, where your policies already live:
 
 ```php
 use App\Models\User;
@@ -353,7 +354,7 @@ public function deactivate(Request $request)
 
 ### Reconciling the selection afterwards
 
-The reader keeps their selection through a bulk action's redirect, so it can hold keys for records the action deleted or moved out of the filtered set. `reconcileSelection(Request $request)` prunes it. Call it in your handler after the work, never before, because it resolves against the state your action left behind.
+The reader keeps their selection through a bulk action's redirect, so it can hold keys for records that the action deleted or moved out of the filtered set. You may prune it using `reconcileSelection(Request $request)`. Call it in your handler after the work, and never before, because it resolves against the state your action left behind:
 
 ```php
 use App\Models\User;
@@ -373,7 +374,7 @@ public function deactivate(Request $request): RedirectResponse
 }
 ```
 
-A key survives when its record still exists, still matches the search and filters, and is still selectable. Changing the role of selected members while the table is filtered to that role empties the selection, because those records left the table. In all mode it prunes the excluded list instead. The browser replaces its selection with what comes back, and a record that became unselectable on another page keeps its checkbox until that page reloads. The server checks again on every request.
+A key survives when its record still exists, still matches the search and filters, and is still selectable. Changing the role of selected members while the table is filtered to that role empties the selection, because those records left the table. In all mode, it prunes the excluded list instead. The browser replaces its selection with what comes back. A record that became unselectable on another page keeps its checkbox until that page reloads. The server checks again on every request.
 
 Do not call it for an action with `deselectRecordsAfterCompletion()`, which already clears the selection.
 
@@ -383,18 +384,18 @@ Do not call it for an action with `deselectRecordsAfterCompletion()`, which alre
 
 - `BulkAction::make(?string $label = null)` Creates a bulk action that posts the selection to its route.
 - `toolbarActions(array $actions)` Sets the toolbar's plain actions, bulk actions and groups.
-- `schema(array $components)` Gives a bulk action a form modal.
-- `prefill(Closure|array|string|bool $prefill = true)` Opens the form modal on values fetched for the selection.
+- `schema(array|Closure $components)` Gives a bulk action a form modal.
+- `prefill(bool|string|array|Closure $prefill = true)` Opens the form modal on values fetched for the selection.
 - `deselectRecordsAfterCompletion(bool $condition = true)` Clears the selection once the action succeeds.
 - `accessSelectedRecords(bool $condition = true)` Lets a plain action post the selection. Refused on a `BulkAction`.
 
 ### Selection
 
-- `selectable(Closure|bool|null $condition = true)` Draws the checkbox column without a bulk action.
+- `selectable(bool|Closure|null $condition = true)` Draws the checkbox column without a bulk action.
 - `checkIfRecordIsSelectableUsing(?Closure $callback)` Decides per record whether it can be selected.
-- `selectCurrentPageOnly(Closure|bool $condition = true)` Removes the "Select all N" offer.
-- `maxSelectableRecords(Closure|int|null $count)` Caps how many records may be selected.
-- `deselectAllRecordsWhenFiltered(Closure|bool $condition = true)` Set to `false` to keep the selection when search or filters change.
+- `selectCurrentPageOnly(bool|Closure $condition = true)` Removes the "Select all N" offer.
+- `maxSelectableRecords(int|Closure|null $count)` Caps how many records may be selected.
+- `deselectAllRecordsWhenFiltered(bool|Closure $condition = true)` Set to `false` to keep the selection when search or filters change.
 
 ### Resolving the selected records
 

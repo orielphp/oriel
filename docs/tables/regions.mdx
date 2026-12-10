@@ -1,9 +1,9 @@
 ---
 title: "Regions"
-description: "Draw your own nodes inside a table: at either end of its toolbar, above and below its records and in a footer, put content under a column in the footer row, and place a filter in one of those regions."
+description: "Draw your own content inside a table: at either end of the toolbar, above and below the records, in a footer or under a column, and place a filter in a region."
 ---
 
-A table has five regions that draw nodes of your own inside it: either end of the toolbar, above the records, below them and a footer. You reach for one when something belongs to the table rather than to the page around it, such as an export menu on the search row or a note about what the records exclude.
+A table has five regions that draw nodes of your own inside it: either end of the toolbar, above the records, below them and a footer. You reach for one when something belongs to the table and not to the page around it, such as an export menu on the search row or a note about what the records exclude. This page covers a table's regions. [Page regions](/pages/regions) covers the regions of a page:
 
 ```php
 use App\Models\User;
@@ -57,11 +57,11 @@ Table::make('crew')
   <img className="hidden dark:block" src="/images/tables/regions/overview-dark.png" alt="Table with a badge and a role filter at the start of its toolbar, Export and Broadcast at the end, a note above and below the records and a footer" />
 </Frame>
 
-Each region takes a list of ordinary nodes, the same nodes a [page's content](/pages/overview) takes, so an action keeps its modal, its confirmation and its visibility there. A region whose nodes are all hidden draws nothing. A [bulk action](/tables/actions/bulk) throws an `InvalidArgumentException` in a region, because a selection reveals it and a region is always drawn: put it in `toolbarActions()`.
+Each region takes a list of ordinary nodes, the same nodes that a [page's content](/pages/overview) takes. An action keeps its modal, its confirmation and its visibility there. A region whose nodes are all hidden draws nothing. A [bulk action](/tables/actions/bulk) throws an `InvalidArgumentException` in a region, because a selection reveals it and a region is always drawn. Put it in `toolbarActions()`.
 
 ## Adding to the toolbar
 
-`toolbarStart()` draws its nodes first on the toolbar row, ahead of the bulk actions menu. `toolbarEnd()` draws them last, after the search box, the filter trigger and the column manager, and keeps them at the end of the row when it wraps on a narrow screen.
+You may draw nodes first on the toolbar row, ahead of the bulk actions menu, using `toolbarStart()`. `toolbarEnd()` draws them last, after the search box, the filter trigger and the column manager. It keeps them at the end of the row when the row wraps on a narrow screen:
 
 ```php
 use App\Models\User;
@@ -89,7 +89,7 @@ Table::make('crew')
 
 ## Adding above and below the records
 
-`aboveContent()` draws its nodes after the toolbar, the filter chips and the selection banner, above the records and above a filter form [laid out before the content](/tables/filters/layout#showing-the-filters-beside-the-table). `belowContent()` draws them directly below the records, above the pagination. `footer()` draws them last of all, after the pagination and any filters laid out after the content.
+`aboveContent()` draws its nodes after the toolbar, the filter chips and the selection banner. They sit above the records and above a filter form [laid out before the content](/tables/filters/layout#showing-the-filters-beside-the-table). `belowContent()` draws them directly below the records, above the pagination. `footer()` draws them last of all, after the pagination and any filters laid out after the content:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -111,11 +111,11 @@ Table::make('crew')
     ])
 ```
 
-A [deferred](/tables/deferred-loading) table draws its regions on the first response, with its toolbar, and withholds only its records.
+A [deferred](/tables/deferred-loading) table draws its regions on the first response, with its toolbar. It withholds only its records.
 
 ## Placing a filter in a region
 
-`placement()` draws a filter in one of the regions instead of the [filter layout](/tables/filters/layout). It takes a `TableRegion` case or its value: `toolbar-start`, `toolbar-end`, `above-content`, `below-content` or `footer`. The filter still writes the table's filter state, and while the table defers its filters it waits for Apply like the others. A region holding filters draws its own Apply button beside them, and that button applies every staged filter of the table, the ones in the layout included.
+You may draw a filter in one of the regions instead of the [filter layout](/tables/filters/layout) using the `placement()` method. It takes a `TableRegion` case or its value. The values are `toolbar-start`, `toolbar-end`, `above-content`, `below-content` and `footer`. The filter still writes the table's filter state. While the table defers its filters, the filter waits for Apply like the others. A region that holds filters draws its own Apply button beside them. That button applies every staged filter of the table, the ones in the layout included:
 
 ```php
 use App\Models\User;
@@ -145,11 +145,11 @@ Table::make('crew')
   <img className="hidden dark:block" src="/images/tables/regions/placed-filter-dark.png" alt="Role filter and its Apply button at the start of a table toolbar" />
 </Frame>
 
-A placed filter leaves the filter layout, and when every filter of a table is placed the toolbar draws no filter trigger. A placed filter's chips still appear in the chip row. A filter can only be placed inside its own table; to draw a control elsewhere on the page, use a [link](/actions/overview) that writes the table's query string.
+A placed filter leaves the filter layout. When every filter of a table is placed, the toolbar draws no filter trigger. A placed filter's chips still appear in the chip row. A filter can only be placed inside its own table. To draw a control elsewhere on the page, use a [link](/actions/overview) that writes the table's query string.
 
 ## Adding to a column's footer
 
-`footer()` on a column draws nodes in the table's footer row, each one under its own column. You reach for it when a column needs a control that acts on the whole column, such as a matrix of features and plans with "Enable all" under each plan.
+You may draw nodes in the table's footer row, each one under its own column, using `footer()` on a column. You reach for it when a column needs a control that acts on the whole column, such as a matrix of features and plans with "Enable all" under each plan:
 
 ```php
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
@@ -182,9 +182,9 @@ Table::make('features')
     ])
 ```
 
-The footer is content, not a calculation, so search, filters, sorting, pagination and grouping never change it. For a total that follows them, use a [summary](/tables/summaries). It takes the nodes a region takes, and a [bulk action](/tables/actions/bulk) throws an `InvalidArgumentException` here too. An action in a column footer is not tied to a row: its URL carries no record key.
+The footer is content and not a calculation, so search, filters, sorting, pagination and grouping never change it. For a total that follows them, use a [summary](/tables/summaries). It takes the nodes that a region takes, and a [bulk action](/tables/actions/bulk) throws an `InvalidArgumentException` here too. An action in a column footer is not tied to a row. Its URL carries no record key.
 
-The table draws one footer row, after any summary rows. A column with no footer draws an empty cell under it, a hidden or toggled off column draws no cell, and a reordered column takes its footer with it. Each cell follows its column's alignment, and several nodes in one cell stack vertically. A table with no column footer draws no extra row, and neither does one showing its empty state. A table that declares layout columns has no columns to put a footer under, so `footer()` on one of its columns throws an `InvalidArgumentException`.
+The table draws one footer row, after any summary rows. A column with no footer draws an empty cell under it, a hidden or toggled off column draws no cell, and a reordered column takes its footer with it. Each cell follows its column's alignment, and several nodes in one cell stack vertically. A table with no column footer draws no extra row, and neither does one that shows its empty state. A table that declares layout columns has no columns to put a footer under, so `footer()` on one of its columns throws an `InvalidArgumentException`.
 
 This is not the table's own `footer()` above. `Table::footer()` draws a block under the whole table, after the pagination. `Column::footer()` draws a cell in the table's last row, under one column.
 

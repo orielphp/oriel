@@ -1,9 +1,9 @@
 ---
 title: "Grouping rows"
-description: "Put a heading above each run of rows that share a value: declare the groups, set what headings say, fold and select whole groups, summarize them and show only the groups as a report."
+description: "Put a heading above each run of rows that share a value. Declare groups, set headings, fold and select whole groups, summarize them and show a groups only report."
 ---
 
-A grouped table keeps rows that share a value together and puts a heading above each run. You declare the groups a table offers, the reader picks one from a control in the toolbar, and the choice lives in the page URL, so a grouped view is a link you can share.
+A grouped table keeps rows that share a value together and puts a heading above each run. You reach for grouping when readers scan records by status, owner or date. You declare the groups a table offers, and the reader picks one from a control in the toolbar. The choice lives in the page URL, so a grouped view is a link you can share:
 
 ```php
 use App\Models\Project;
@@ -40,11 +40,11 @@ The argument to `Group::make()` is the group's id. It is also the column the gro
 
 ## Declaring the groups
 
-`groups()` lists the ways the table may be grouped, and the toolbar offers each one in a "Group by" control beside a "No grouping" option. A table that declares groups but no default opens ungrouped, and grouping is something the reader turns on.
+You may list the ways the table can be grouped using the `groups()` method. The toolbar offers each one in a "Group by" control beside a "No grouping" option. A table that declares groups but no default opens ungrouped, and the reader turns grouping on.
 
-`defaultGroup()` opens the table already grouped. It takes the id of a declared group, and a direction as its second argument, `'asc'` by default. The reader can still pick another group or choose "No grouping".
+If you would like the table to open already grouped, call `defaultGroup()`. It takes the id of a declared group, and a direction as its second argument, `'asc'` by default. The reader can still pick another group or choose "No grouping".
 
-A group that needs no label or option can be written as a bare string: `->groups(['role', 'team'])` is the same as listing `Group::make('role')` and `Group::make('team')`.
+You may write a group that needs no label or option as a bare string. `->groups(['role', 'team'])` is the same as listing `Group::make('role')` and `Group::make('team')`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -73,7 +73,7 @@ The two calls are checked against each other when the table serializes, so eithe
 
 ## Grouping by a column or a relationship
 
-A group reads the column named by its id. `column()` reads a different one, which lets the id stay a short name in the URL.
+A group reads the column named by its id. You may read a different one using the `column()` method, which lets the id stay a short name in the URL:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -98,13 +98,13 @@ Table::make('projects')
 
 The column may be a dot path through a relationship, such as `owner.name`. The table orders and groups through the relationship the same way it sorts through one. Only relationships that return one related record work (belongs to, has one), because an order needs a single value per row. Grouping through a has many relationship throws an `InvalidArgumentException`.
 
-Without a `label()`, the group's label comes from its id the way a column label does, so `owner.name` reads "Owner". The label names the group in the selector and prefixes its headings.
+By default, the group's label comes from its id the way a column label does, so `owner.name` reads "Owner". The label names the group in the selector and prefixes its headings.
 
 ## Setting what a heading says
 
-A heading is the group's label and the grouped value, as in `Status: active`. `titlePrefixedWithLabel(false)` drops the prefix and leaves `active`. A record whose grouped value is null or empty forms a group of its own, titled `None` (`Owner: None` while the prefix is on).
+By default, a heading is the group's label and the grouped value, as in `Status: active`. Call `titlePrefixedWithLabel(false)` to drop the prefix and leave `active`. A record whose grouped value is null or empty forms a group of its own, titled `None` (`Owner: None` while the prefix is on).
 
-`getDescriptionFromRecordUsing()` adds a line under a heading. It receives the record and the finished title, and returning `null` leaves that one heading without a description.
+You may add a line under a heading using `getDescriptionFromRecordUsing()`. It receives the record and the finished title. Returning `null` leaves that one heading without a description:
 
 ```php
 use App\Models\Project;
@@ -130,9 +130,9 @@ Table::make('projects')
 ```
 
 
-A column cast to an enum that implements `HasLabel` titles each group with the case's label, while the group key stays the stored value, as in Filament.
+A column cast to an enum that implements `HasLabel` titles each group with the case's label. The group key stays the stored value.
 
-`getTitleFromRecordUsing()` replaces the value part of the title. It receives the record and the group key. It suits a value that reads badly as stored, such as a boolean.
+You may replace the value part of the title using `getTitleFromRecordUsing()`. It receives the record and the group key. It suits a value that reads badly as stored, such as a boolean:
 
 ```php
 use App\Models\Task;
@@ -154,11 +154,11 @@ Table::make('tasks')
     ])
 ```
 
-`getKeyFromRecordUsing()` replaces what the group compares instead of what it displays. The key decides where one group ends and the next begins, so a new group starts when the key changes, never when the title text changes. Use it only when the column's own value is the wrong thing to compare.
+`getKeyFromRecordUsing()` replaces what the group compares and not what it displays. The key decides where one group ends and the next begins. A new group starts when the key changes, and never when the title text changes. Use it only when the column's own value is the wrong thing to compare.
 
 ## Grouping a date column by its day
 
-A datetime column makes a group of every distinct timestamp unless you fold it to the day. `date()` groups by day and takes an optional format for the heading. Without a format the heading reads as the ISO day (`2026-03-04`).
+A datetime column makes a group of every distinct timestamp unless you fold it to the day. Call `date()` to group by day. It takes an optional format for the heading. Without a format, the heading reads as the ISO day (`2026-03-04`):
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -182,19 +182,19 @@ Table::make('posts')
     ->defaultGroup('published_at')
 ```
 
-The format uses the same PHP date tokens as a date field's `displayFormat()`: `d j m n M F Y y D l H G i s h g A a`, with a backslash to escape a literal letter. A token outside that set throws an `InvalidArgumentException` when you call `date()`.
+The format uses the same PHP date tokens as a date field's `displayFormat()`. They are `d j m n M F Y y D l H G i s h g A a`, with a backslash to escape a literal letter. A token outside that set throws an `InvalidArgumentException` when you call `date()`.
 
 ## Ordering the groups and their rows
 
 Grouping orders the table first. The reader's sort, or your base order, then applies inside each group, so a group's rows stay together. The selector's direction control sets whether the groups run ascending or descending.
 
-When the reader sorts by the column the table is grouped by, that click sets the group direction, and the header arrow and the group order always agree.
+When the reader sorts by the column the table is grouped by, that click sets the group direction. The header arrow and the group order always agree.
 
-There is no group specific ordering hook. Order your own base query, or use `defaultSort()` (see [sorting and pagination](/tables/sorting-and-pagination)), to decide the order of rows within a group.
+There is no group specific ordering hook. To decide the order of rows within a group, order your own base query or use `defaultSort()`. [Sorting and pagination](/tables/sorting-and-pagination) covers it.
 
 ## Folding a group away
 
-`collapsible()` puts a toggle in each heading of that group that folds its rows away. `collapsedGroupsByDefault()` on the table starts every group folded and accepts a closure.
+You may put a toggle in each heading of a group that folds its rows away using `collapsible()`. Call `collapsedGroupsByDefault()` on the table to start every group folded. It accepts a closure:
 
 ```php
 use App\Models\Project;
@@ -214,15 +214,15 @@ Table::make('projects')
 ```
 
 
-Folds live in the browser only. They make no request, are not written to the URL and do not survive a reload. Picking a different group clears them.
+Folds live in the browser only. They make no request, the table does not write them to the URL and they do not survive a reload. Picking a different group clears them.
 
 ## Letting the reader choose the grouping
 
-A grouped table draws a "Group by" control in its toolbar. Once a group is chosen, a "Direction" control appears beside it. Both write one query string parameter, `group`, in the same form the `sort` parameter uses: `?group=status` ascending, `?group=-status` descending, and an empty `?group=` for ungrouped. The empty value is how a reader turns off a table that has a `defaultGroup()`. A group id the table does not declare is ignored.
+A grouped table draws a "Group by" control in its toolbar. Once a group is chosen, a "Direction" control appears beside it. Both write one query string parameter, `group`, in the same form as the `sort` parameter. `?group=status` is ascending, `?group=-status` is descending, and an empty `?group=` is ungrouped. The empty value is how a reader turns off a table that has a `defaultGroup()`. The table ignores a group id it does not declare.
 
 A table with a `queryStringIdentifier()` nests the parameter under its name, as in `?tasks[group]=-status`. Choosing a group returns the reader to the first page.
 
-`groupingSettingsHidden()` removes the control, which suits a table that is always grouped one way. `groupingDirectionSettingHidden()` keeps the group selectable and fixes its direction.
+You may remove the control using `groupingSettingsHidden()`, which suits a table that is always grouped one way. `groupingDirectionSettingHidden()` keeps the group selectable and fixes its direction:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -246,13 +246,13 @@ Table::make('tasks')
     ->groupingDirectionSettingHidden()
 ```
 
-Hiding the control does not ungroup the table: the default group still applies.
+Hiding the control does not ungroup the table. The default group still applies.
 
 ## Grouping across pages
 
 A group is not a page. Pagination takes its window over the grouped order without looking at the groups, so a group longer than the page splits across pages. The heading at the top of a page where a group continues from the previous page reads `Status: active (continued)`.
 
-To keep every group whole, offer the `'all'` page size, which puts every matching row on one page.
+To keep every group whole, offer the `'all'` page size, which puts every matching row on one page:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -273,15 +273,15 @@ Table::make('tasks')
     ->paginationPageOptions([10, 25, 'all'])
 ```
 
-Offer `'all'` only where the result set is bounded, such as one project's tasks. On a top-level index that grows without limit, one click becomes an unbounded query. The [sorting and pagination](/tables/sorting-and-pagination) page covers the rest of the pagination options.
+Offer `'all'` only where the result set is bounded, such as one project's tasks. On a top-level index that grows without limit, one click becomes an unbounded query. [Sorting and pagination](/tables/sorting-and-pagination) covers the rest of the pagination options.
 
 ## Selecting a group
 
-On a selectable table, each group heading carries a checkbox that selects the whole group: every record in it across every page of the current search and filters. Ticking "Status: active" on page one also selects the active records on pages two and three, and a bulk action receives all of them. The checkbox reads checked once the whole group is selected and indeterminate while only part of it is.
+On a selectable table, each group heading carries a checkbox that selects the whole group. That means every record in it across every page of the current search and filters. Ticking "Status: active" on page one also selects the active records on pages two and three, and a bulk action receives all of them. The checkbox reads checked once the whole group is selected and indeterminate while only part of it is.
 
-`selectCurrentPageOnly()` keeps the group checkbox on the page, so it selects only the group's visible rows (see [bulk actions](/tables/actions/bulk) for what else it does). The checkbox respects `maxSelectableRecords()`: a group larger than the cap allows is disabled, and at a cap of one the heading draws no checkbox. A `records()` table is a single page, so its group checkbox covers the whole group either way.
+`selectCurrentPageOnly()` keeps the group checkbox on the page, so it selects only the group's visible rows. [Bulk actions](/tables/actions/bulk) covers what else it does. The checkbox respects `maxSelectableRecords()`. A group larger than the cap allows is disabled, and at a cap of one the heading draws no checkbox. A `records()` table is a single page, so its group checkbox covers the whole group either way.
 
-`selectGroupsOnly()` removes the page checkbox and the "Select all" offer, the two controls that select across groups in one click. The row checkboxes and the group checkboxes stay.
+You may remove the page checkbox and the "Select all" offer, the two controls that select across groups in one click, using `selectGroupsOnly()`. The row checkboxes and the group checkboxes stay:
 
 ```php
 use App\Models\Project;
@@ -324,7 +324,7 @@ On a `query()` table, a group whose key comes from `getKeyFromRecordUsing()`, or
 
 ## Summarizing each group
 
-When a grouped table summarizes a column (see [summaries](/tables/summaries)), each group also gets a summary row directly after its last record, headed with the group's title, for example "Status: active summary". It covers the whole group across every page, so the number is the server's rather than a sum of the rows on screen. A group that runs past the end of a page shows its row on the page where it ends, and a folded group keeps its row in view.
+If a grouped table summarizes a column, each group also gets a summary row directly after its last record. The row is headed with the group's title, for example "Status: active summary". [Summaries](/tables/summaries) covers the summarizers. The row covers the whole group across every page, so the number is the server's and not a sum of the rows on screen. A group that runs past the end of a page shows its row on the page where it ends. A folded group keeps its row in view:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
@@ -362,7 +362,7 @@ Two limits follow from the database computing the groups:
 
 ## Showing only the groups
 
-`groupsOnly()` turns a grouped table into a report: each group becomes one summary row headed with its title, and no record is shown.
+You may turn a grouped table into a report using the `groupsOnly()` method. Each group becomes one summary row headed with its title, and no record is shown:
 
 ```php
 use App\Models\Project;
@@ -410,9 +410,9 @@ No record is fetched. The rows come from the same grouped query the summary rows
 
 ## Combining grouping with other table modes
 
-Reordering and grouping can be declared on one table, and they take turns. While the reader is in reorder mode the table follows its sequence column, so grouping stands aside and its control disappears. Leaving the mode brings both back. See [reordering records](/tables/reordering).
+You may declare reordering and grouping on one table, and they take turns. While the reader is in reorder mode, the table follows its sequence column, so grouping stands aside and its control disappears. Leaving the mode brings both back. [Reordering](/tables/reordering) covers the mode.
 
-Grouping is not available on a table whose columns are layout components such as `Stack`, `Split` or `Grid` (see [column layout](/tables/layout)), because there is no row for a heading to sit between. Declaring both throws an `InvalidArgumentException` when the table serializes.
+Grouping is not available on a table whose columns are layout components such as `Stack`, `Split` or `Grid`, because there is no row for a heading to sit between. [Column layout](/tables/layout) covers those components. Declaring both throws an `InvalidArgumentException` when the table serializes.
 
 ## Method reference
 
@@ -432,7 +432,7 @@ Grouping is not available on a table whose columns are layout components such as
 
 - `make(string $id)` Creates a group. The id is the default column and the value in the URL.
 - `column(string $column)` Reads a different column or relationship path than the id.
-- `label(string $label)` Names the group in the selector and prefixes its headings.
+- `label(string|Closure $label)` Names the group in the selector and prefixes its headings.
 - `collapsible(bool|Closure $condition = true)` Adds a toggle that folds the group's rows away.
 - `date(string|bool $format = true)` Groups a date column by day, with an optional heading format.
 - `titlePrefixedWithLabel(bool|Closure $condition = true)` Turns the label prefix on headings on or off.

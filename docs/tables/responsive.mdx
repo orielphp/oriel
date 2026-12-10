@@ -1,9 +1,10 @@
 ---
 title: "Responsive tables"
-description: "Make one table answer a phone and a desktop: hide columns at a breakpoint, stack rows into label and value pairs on small screens and arrange layout column records as a grid of cards."
+description: "Make one table fit a phone and a desktop. Hide columns at a breakpoint, stack rows into label and value pairs on small screens or arrange records as a grid of cards."
+keywords: ["mobile","small screen","phone","breakpoint","card layout"]
 ---
 
-A table that reads well at 1280 pixels rarely reads well at 390. Three methods let one table answer both: a column can leave the screen at a breakpoint, a row can stack into labelled pairs on a phone, and a list of records can arrange itself into a grid of cards. The reader's screen decides when each applies, so the server sends the same table to every device.
+A table that reads well at 1280 pixels rarely reads well at 390. You reach for three methods to make one table answer both. A column can leave the screen at a breakpoint, a row can stack into labelled pairs on a phone, and a list of records can arrange itself into a grid of cards. The reader's screen decides when each applies, so the server sends the same table to every device:
 
 ```php
 use App\Models\User;
@@ -52,7 +53,7 @@ Table::make('responsive-projects')
 
 ## Hiding a column at a breakpoint
 
-`hiddenFrom()` hides a column from a breakpoint upward, and `visibleFrom()` hides it until a breakpoint. The breakpoints are Tailwind's defaults: `sm` at 640 pixels, `md` at 768, `lg` at 1024, `xl` at 1280 and `2xl` at 1536.
+You may hide a column from a breakpoint upward using `hiddenFrom()`. `visibleFrom()` hides it until a breakpoint. The breakpoints are Tailwind's defaults. They are `sm` at 640 pixels, `md` at 768, `lg` at 1024, `xl` at 1280 and `2xl` at 1536:
 
 ```php
 use App\Models\User;
@@ -75,25 +76,25 @@ Table::make('members')
     ->query(User::query())
 ```
 
-On a phone this table draws the name. The email arrives at `md` and the joined date at `lg`. `hiddenFrom('md')` works the other way: the column is there on a phone and gone from `md` upward, which suits a compact summary that a wider table replaces with detail.
+On a phone, this table draws the name. The email arrives at `md` and the joined date at `lg`. `hiddenFrom('md')` works the other way. The column is there on a phone and gone from `md` upward, which suits a compact summary that a wider table replaces with detail.
 
 Both methods accept a closure and `null`. Any value other than the five breakpoints throws an `InvalidArgumentException`. A column that leaves before it arrives, such as `visibleFrom('xl')` with `hiddenFrom('md')`, is never drawn.
 
 ### Understanding what the screen does not change
 
-The server never sees the screen, so a column that is off the screen is still part of the table for everything the server decides. This is the difference from `hidden()`, which removes the column from the request entirely.
+The server never sees the screen, so a column that is off the screen is still part of the table for everything the server decides. This is the difference from `hidden()`, which removes the column entirely.
 
 - The column can still be sorted by and searched, and a sort the reader chose on a wider screen stays applied after the screen narrows.
 - Its [summaries](/tables/summaries) are still computed, and it is still included in an export.
 - A column search that the screen has taken off still narrows the rows, so its input returns above the table while it holds a term.
 - The row link moves to the next column that is drawn, so a row never links from a cell nobody can see.
-- It beats the [column manager](/tables/columns/manager): a column the reader switched on stays off until the screen returns. The screen's choice is never stored in the reader's preference or in a saved view.
+- It beats the [column manager](/tables/columns/manager). A column the reader switched on stays off until the screen returns. The table never stores the screen's choice in the reader's preference or in a saved view.
 
 [Layout columns](/tables/layout) accept both methods, on a column inside a container or on the container, and a container that hides takes everything under it.
 
 ## Stacking rows on a phone
 
-`stackedOnMobile()` turns every row into a block of label and value pairs below the `sm` breakpoint, and leaves the table alone from `sm` upward. With no header row on a phone, its two controls, the select all checkbox and the sort choice, move into a block above the rows.
+You may turn every row into a block of label and value pairs below the `sm` breakpoint using `stackedOnMobile()`. It leaves the table alone from `sm` upward. With no header row on a phone, its two controls, the select all checkbox and the sort choice, move into a block above the rows:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -115,13 +116,13 @@ Table::make('orders')
     ])
 ```
 
-It combines with `hiddenFrom()` and `visibleFrom()`: a stacked row shows the pairs for the columns the screen leaves. Summary rows stack too, each total under the label of its column, and a group header becomes a row holding its checkbox and its title.
+It combines with `hiddenFrom()` and `visibleFrom()`. A stacked row shows the pairs for the columns that the screen leaves. Summary rows stack too, each total under the label of its column. A group header becomes a row that holds its checkbox and its title.
 
 A table that declares layout columns is already a list of blocks, so `stackedOnMobile()` throws there.
 
 ## Arranging records as a grid of cards
 
-`contentGrid()` arranges the records of a table with [layout columns](/tables/layout) as cards in a grid instead of a divided list. It takes a map of breakpoints to column counts from 1 to 12, as [`Grid`](/schemas/grid) does.
+You may arrange the records of a table with [layout columns](/tables/layout) as cards in a grid, and not a divided list, using `contentGrid()`. It takes a map of breakpoints to column counts from 1 to 12, as [`Grid`](/schemas/grid) does:
 
 ```php
 use App\Models\User;
@@ -170,12 +171,12 @@ The grid has one column below `md`, two from `md` and three from `xl`. On a tabl
 
 ### Table
 
-- `stackedOnMobile(Closure|bool $condition = true)` Stacks each row into label and value pairs below `sm`.
-- `contentGrid(Closure|array|null $grid)` Arranges layout column records as a grid of cards.
+- `stackedOnMobile(bool|Closure $condition = true)` Stacks each row into label and value pairs below `sm`.
+- `contentGrid(array|Closure|null $grid)` Arranges layout column records as a grid of cards.
 
 ### Columns and layout containers
 
-- `hiddenFrom(Closure|string|null $breakpoint)` Hides the column from a breakpoint upward.
-- `visibleFrom(Closure|string|null $breakpoint)` Hides the column below a breakpoint.
+- `hiddenFrom(string|Closure|null $breakpoint)` Hides the column from a breakpoint upward.
+- `visibleFrom(string|Closure|null $breakpoint)` Hides the column below a breakpoint.
 
 Both are on [the columns overview](/tables/columns/overview#method-reference) and on every layout container, listed with [table layout](/tables/layout#method-reference).

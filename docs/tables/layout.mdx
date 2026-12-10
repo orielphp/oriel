@@ -1,9 +1,9 @@
 ---
 title: "Table layout"
-description: "Turn a table into a list of record blocks with the Split, Stack, Grid and Panel layout columns: growing, nesting, collapsible panels, sorting without a header and row links."
+description: "Turn a table into a list of record blocks with the Split, Stack, Grid and Panel layout columns. Covers growing, nesting, collapsible panels, sorting and row links."
 ---
 
-Layout columns turn a table into a list of records. Each row becomes a block you compose yourself: a title over its detail on the left, a status and a timestamp trailing on the right, and a panel of extra fields that opens on demand. This suits an inbox, a feed or an activity log, and any list that must stay readable on a phone. It does not suit a spreadsheet.
+Layout columns turn a table into a list of records. Each row becomes a block you compose yourself. You reach for them when rows are things a person reads, such as an inbox, a feed or an activity log. A block might hold a title over its detail on the left, a status and a timestamp trailing on the right, and a panel of extra fields that opens on demand. It stays readable on a phone. It does not suit a spreadsheet:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Layout\Split;
@@ -49,11 +49,11 @@ Table::make('notifications')
 
 ## Understanding layout mode
 
-Declaring a layout column anywhere in `columns()` puts the whole table in layout mode. The table draws no header row, no column manager and no summaries, and `toggleable()`, `fixed()`, `reorderableColumns()` and `summarize()` throw. Everything outside the table body stays: the toolbar, search, filters and their chips, the selection banner, bulk actions, row actions, pagination and the empty state.
+Declaring a layout column anywhere in `columns()` puts the whole table in layout mode. The table draws no header row, no column manager and no summaries. `toggleable()`, `fixed()`, `reorderableColumns()` and `summarize()` throw. Everything outside the table body stays. That means the toolbar, search, filters and their chips, the selection banner, bulk actions, row actions, pagination and the empty state.
 
 ## Placing columns side by side
 
-`Split` lays its children out in a row. `from()` names the breakpoint where the row becomes horizontal; below it, the children stack. The breakpoints are `default`, `sm`, `md`, `lg`, `xl` and `2xl`, and any other value throws. Without `from()` the row is horizontal at every width.
+`Split` lays its children out in a row. Use `from()` to name the breakpoint where the row becomes horizontal. Below it, the children stack. The breakpoints are `default`, `sm`, `md`, `lg`, `xl` and `2xl`, and any other value throws. Without `from()`, the row is horizontal at every width:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Layout\Split;
@@ -67,7 +67,7 @@ Split::make([
 
 ## Stacking columns
 
-`Stack` places its children one under another. `space()` sets the gap with `1`, `2` or `3`, and any other number throws. `alignment()` takes `start`, `center` or `end`, with `alignStart()`, `alignCenter()` and `alignEnd()` as shortcuts.
+`Stack` places its children one under another. `space()` sets the gap with `1`, `2` or `3`, and any other number throws. `alignment()` takes `start`, `center` or `end`, with `alignStart()`, `alignCenter()` and `alignEnd()` as shortcuts:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Layout\Stack;
@@ -81,11 +81,11 @@ Stack::make([
     ->alignStart()
 ```
 
-A `Stack` keeps its alignment at every width. An `alignEnd()` block that reads correctly beside its siblings stays right aligned beneath them once the `Split` stacks on a narrow screen. Leave the alignment at its default if that bothers you.
+A `Stack` keeps its alignment at every width. An `alignEnd()` block that reads correctly beside its siblings stays right aligned beneath them once the `Split` stacks on a narrow screen. If that bothers you, leave the alignment at its default.
 
 ## Arranging columns in a grid
 
-`Grid` places its children in tracks. Unlike its siblings, `Grid::make()` takes the track count, a number from 1 to 12 or a map of breakpoints to numbers, and the children go in `schema()`.
+`Grid` places its children in tracks. Unlike its siblings, `Grid::make()` takes the track count, which is a number from 1 to 12 or a map of breakpoints to numbers. The children go in `schema()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Layout\Grid;
@@ -102,7 +102,7 @@ A bare number applies from `lg` upward, as it does for the [schema `Grid`](/sche
 
 ## Boxing columns in a panel
 
-`Panel` draws a bordered, padded box around its children. It separates a row's secondary content from its primary content without any styling of your own.
+`Panel` draws a bordered, padded box around its children. It separates a row's secondary content from its primary content without any styling of your own:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Layout\Panel;
@@ -115,7 +115,7 @@ Panel::make([
 
 ## Keeping a column at its natural width
 
-Inside a `Split`, each child fills the free space beside its siblings. Call `grow(false)` on the child that should keep its natural width. Without it the two stacks in the example above would split the row evenly, and the trailing block would float in dead space. It works on containers and on plain columns, and does nothing outside a `Split`.
+Inside a `Split`, each child fills the free space beside its siblings. Call `grow(false)` on the child that should keep its natural width. Without it, the two stacks in the example above would split the row evenly, and the trailing block would float in dead space. It works on containers and on plain columns, and does nothing outside a `Split`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Layout\Split;
@@ -138,7 +138,7 @@ Split::make([
 
 ## Nesting containers
 
-Containers nest to any depth and mix with plain columns. A column nested four levels down is searchable, sortable and drawn like a top level one.
+Containers nest to any depth and mix with plain columns. A column nested four levels down is searchable, sortable and drawn like a top level one:
 
 ```php
 use App\Models\User;
@@ -176,7 +176,7 @@ Table::make('inbox')
 
 ## Disclosing part of the row
 
-`collapsible()` puts a disclosure button on each row and hides that container's content behind it. `collapsed()` does the same and starts it closed. Any container can be collapsible.
+You may put a disclosure button on each row, hiding that container's content behind it, using `collapsible()`. `collapsed()` does the same and starts it closed. Any container can be collapsible:
 
 ```php
 use Oriel\Oriel\Schema\Columns\Layout\Grid;
@@ -207,17 +207,17 @@ A table supports one collapsible container. Marking a second throws an `InvalidA
 
 ## Sorting without a header
 
-With no header row, sorting moves to a "Sort by" control and a direction toggle above the list. It lists every `sortable()` column in the tree and appears only when at least one column is sortable. Sorting still follows the same query string state as a headed table.
+With no header row, sorting moves to a "Sort by" control and a direction toggle above the list. It lists every `sortable()` column in the tree. It appears only when at least one column is sortable. Sorting still follows the same query string state as a headed table.
 
 ## Linking the row
 
-When the table sets `recordUrl()`, the link does not wrap the whole block. It goes on the first eligible text column in document order, wherever that column sits in the tree. A column is not eligible when it has its own `url()` or `action()`, calls `disabledClick()`, is an [editable column](/tables/columns/editable) or is a copyable swatch, since each would put a link or a control inside the link. When no text column is eligible the first eligible column of any type carries it, and when nothing is eligible the row has no link. The selection checkbox and the row actions sit outside the link.
+If the table sets `recordUrl()`, the link does not wrap the whole block. It goes on the first eligible text column in document order, wherever that column sits in the tree. A column is not eligible when it has its own `url()` or `action()`, calls `disabledClick()`, is an [editable column](/tables/columns/editable) or is a copyable swatch, because each would put a link or a control inside the link. When no text column is eligible, the first eligible column of any type carries it. When nothing is eligible, the row has no link. The selection checkbox and the row actions sit outside the link.
 
 ## Limitations
 
-These throw an `InvalidArgumentException` as you build the table, rather than being dropped.
+Each of these throws an `InvalidArgumentException` and is never dropped silently. Most throw as you declare the columns. `striped()` and `groups()` throw when the table serializes.
 
-- A summarizer, `toggleable()` or `fixed()` on any column, or `reorderableColumns()` on the table.
+- A summarizer, a footer, `toggleable()` or `fixed()` on any column, or `reorderableColumns()` on the table.
 - `striped()` and `groups()` on the table, and a column group beside layout columns.
 - `stackedOnMobile()`, since a layout table is already a list of blocks.
 - A second collapsible container.
@@ -227,7 +227,7 @@ These throw an `InvalidArgumentException` as you build the table, rather than be
 
 ## Choosing layout columns
 
-Use layout columns when the rows are things a person reads rather than values they compare: notifications, comments, audit entries, messages. A `Split` that stacks below `sm` stays readable on a phone where a headed table with six columns does not.
+Use layout columns when the rows are things a person reads and not values they compare, such as notifications, comments, audit entries and messages. A `Split` that stacks below `sm` stays readable on a phone, where a headed table with six columns does not.
 
 Keep a headed table when the reader needs to scan one attribute down a column, compare rows, total anything or choose which columns to see. Layout mode gives those up. To arrange the blocks as cards, see [responsive tables](/tables/responsive#arranging-records-as-a-grid-of-cards).
 
@@ -249,8 +249,8 @@ Keep a headed table when the reader needs to scan one attribute down a column, c
 
 ### Grid
 
-- `Grid::make(array|int $columns = 2)` Creates a grid with a track count or a breakpoint map.
-- `columns(array|int $columns)` Sets the track count.
+- `Grid::make(int|array $columns = 2)` Creates a grid with a track count or a breakpoint map.
+- `columns(int|array $columns)` Sets the track count.
 - `schema(array $schema)` Sets the children.
 
 ### Panel
@@ -259,10 +259,10 @@ Keep a headed table when the reader needs to scan one attribute down a column, c
 
 ### Every container
 
-- `collapsible(Closure|bool $condition = true)` Hides the content behind a disclosure button.
-- `collapsed(Closure|bool $condition = true)` Does the same and starts closed.
-- `grow(Closure|bool $condition = true)` Fills the free space beside siblings in a `Split`. On by default.
-- `hiddenFrom(Closure|string|null $breakpoint)` Hides the container from a breakpoint upward.
-- `visibleFrom(Closure|string|null $breakpoint)` Hides the container below a breakpoint.
+- `collapsible(bool|Closure $condition = true)` Hides the content behind a disclosure button.
+- `collapsed(bool|Closure $condition = true)` Does the same and starts closed.
+- `grow(bool|Closure $condition = true)` Fills the free space beside siblings in a `Split`. On by default.
+- `hiddenFrom(string|Closure|null $breakpoint)` Hides the container from a breakpoint upward.
+- `visibleFrom(string|Closure|null $breakpoint)` Hides the container below a breakpoint.
 
 Table methods for arranging the blocks are on [the responsive tables page](/tables/responsive#method-reference).
