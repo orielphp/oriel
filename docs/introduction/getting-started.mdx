@@ -16,7 +16,7 @@ Oriel builds a Laravel app's interface from PHP classes. This page installs the 
 - Node 20.19 or newer, or 22.12 or newer, to build your assets (the renderer builds with Vite 8)
 
 <Note>
-If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/inertia.php` and use `@inertiajs/vue3` 3.8.0 or newer. Oriel's support for those keys was tested with that version. Without the option, the browser rounds those keys to a neighbouring number.
+If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/inertia.php`. The renderer then keeps those keys whole as native `BigInt` values. Without the option, the browser rounds those keys to a neighbouring number.
 </Note>
 
 ## Installing the packages
