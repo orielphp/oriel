@@ -7,6 +7,7 @@ namespace Oriel\Oriel;
 use Faker\Generator;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Translation\Loader;
+use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
 use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Commands\CacheComponentsCommand;
@@ -16,6 +17,7 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Results\UpdatedOption;
 use Oriel\Oriel\Schema\ComponentConfiguration;
+use Oriel\Oriel\Testing\NotificationAssertions;
 use Oriel\Oriel\Translation\LanguageFallbackLoader;
 use Oriel\Oriel\Uploads\PruneUploadsCommand;
 use Spatie\LaravelPackageTools\Package;
@@ -115,6 +117,11 @@ class OrielServiceProvider extends PackageServiceProvider
     {
         if ($this->app->runningInConsole()) {
             $this->optimizes(optimize: 'oriel:cache-components', clear: 'oriel:clear-cached-components', key: 'oriel');
+        }
+
+        if (class_exists(TestResponse::class)) {
+            TestResponse::macro('assertNotified', fn (string|Notification|null $notification = null): TestResponse => NotificationAssertions::assertNotified($this, $notification));
+            TestResponse::macro('assertNotNotified', fn (string|Notification|null $notification = null): TestResponse => NotificationAssertions::assertNotNotified($this, $notification));
         }
 
         Inertia::share('oriel', Inertia::always(fn (): array => [
