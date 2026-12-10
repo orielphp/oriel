@@ -1,9 +1,10 @@
 ---
 title: "Saving without navigating"
-description: "Commit a form's state to a JSON endpoint without a page visit, from a toggle, a field, a section's own button or an apply button."
+description: "Commit a form's state to a JSON endpoint without a page visit, from a toggle, a field, a section's own button or an apply button. Covers authorization, responses and failed saves."
+keywords: ["ajax", "autosave", "inline save", "save without reload", "json endpoint", "partial save", "toggle save"]
 ---
 
-A form normally commits by submitting: the browser posts, the server answers with a redirect, and a new page arrives. Some forms cannot work that way. A settings toggle should save the moment it is flipped, a long form should let the reader save one section and carry on, and an apply button should post a value and get an answer back into the page. `saveUsing()` gives a form a second way to commit, with no page visit and no new render.
+A form normally commits by submitting. The browser posts, the server answers with a redirect, and a new page arrives. Some forms cannot work that way. A settings toggle should save the moment it is flipped, a long form should let the reader save one section and carry on, and an apply button should post a value and get an answer back into the page. The `saveUsing()` method gives a form a second way to commit, with no page visit and no new render.
 
 ```php
 use App\Models\User;
@@ -29,11 +30,11 @@ Form::make('/workspaces/1')
 
 Flipping the toggle sends a `PATCH` to the save URL, your controller writes the record, and the reader stays where they were. `saveUsing()` takes the URL and a method, one of `post` (the default), `put` or `patch`. A form may keep its ordinary submit beside it.
 
-A form that declares `saveUsing()` needs something to trigger it, and a trigger needs `saveUsing()`. Either mismatch throws when the form is serialized, as does omitting the authorization decision described below.
+A form that declares `saveUsing()` needs something to trigger it, and a trigger needs `saveUsing()`. Either mismatch throws when the form is serialized. So does omitting the [authorization decision](#authorizing-the-save).
 
 ## Sending the whole form
 
-A non-navigating save posts the form's whole state, the same body a submit posts. It is not a per-field write. One form request therefore validates both, a field needs nothing extra to be savable, and a trigger such as `savesOnChange()` means "when I change, save the form", never "save only me".
+A non-navigating save posts the form's whole state, the same body a submit posts. It is not a per-field write. One form request therefore validates both, and a field needs nothing extra to be savable. A trigger such as `savesOnChange()` means "when I change, save the form", never "save only me".
 
 ```php
 class WorkspaceSettingFormRequest extends FormRequest
@@ -57,7 +58,7 @@ Use `sometimes` for every rule. A conditional field the schema no longer renders
 
 ## Saving when a field changes
 
-You may commit the form as soon as a field changes using `savesOnChange()`. It suits a toggle or a select, which change once per decision.
+You may commit the form as soon as a field changes using the `savesOnChange()` method. It suits a toggle or a select, which change once per decision.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -69,7 +70,7 @@ Select::make('visibility')
 
 ### Saving when the reader leaves the field
 
-A text input that saved on every keystroke would send one request per character. Pass `onBlur: true` to wait until the reader leaves the field.
+A text input that saved on every keystroke would send one request per character. To wait until the reader leaves the field, pass `onBlur: true`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -79,7 +80,7 @@ TextInput::make('display_name')->savesOnChange(onBlur: true)
 
 ## Adding a save button to a section
 
-You may give part of a form its own button using `savesForm()` on an action. It commits the form the action sits inside, and it takes no URL of its own, because the endpoint belongs to the form.
+You may give part of a form its own button by calling `savesForm()` on an action. It commits the form the action sits inside. It takes no URL of its own, because the endpoint belongs to the form.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -111,11 +112,11 @@ Section::make()
   <img className="hidden dark:block" src="/images/forms/saving-without-navigating/section-button-dark.png" alt="Section headed Access with a Visibility select, a Seat limit input and a Save access button in its footer" />
 </Frame>
 
-The action may sit anywhere the form draws it: beside its fields, in a section footer, in a table inside the form, or in a repeatable entry's items. An action with no form around it, or one drawn in a modal (which renders outside the form around its opener), throws when the page is built, since it would save nothing.
+The action may sit anywhere the form draws it: beside its fields, in a section footer, in a table inside the form, or in a repeatable entry's items. An action with no form around it, or one drawn in a modal (which renders outside the form around its opener), throws when the page is built, because it would save nothing.
 
 ## Writing values back from the response
 
-Your endpoint may return a `state` object, and the named fields are written from it. A discount code that recalculates a total, or a timestamp the server owns, both work this way. Only the named fields change, so anything the reader typed while the request was in flight survives.
+Your endpoint may return a `state` object, and the page writes the named fields from it. A discount code that recalculates a total, or a timestamp the server owns, both work this way. Only the named fields change, so anything the reader typed while the request was in flight survives.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -128,7 +129,7 @@ TextInput::make('saved_at')
 
 ## Writing the controller
 
-Oriel checks who may save and which fields the save may name, writes the record and answers. `respondToSave()` runs the whole server side of a save.
+The `respondToSave()` method runs the whole server side of a save. It checks who may save and which fields the save may name, writes the record and answers.
 
 ```php
 use App\Http\Requests\WorkspaceSettingFormRequest;
@@ -155,7 +156,7 @@ class WorkspaceSettingSaveController
 }
 ```
 
-`respondToSave(Request $request, mixed $record = null, ?Closure $write = null, array $with = [])` authorizes the save with `validateSave()`, writes the values it returns, and answers one of four ways. The write is `forceFill()->save()` on a model unless you pass a closure, which may ask for `$record`, `$state` and `$request`. An array the closure returns is sent as the answer's `state`; a value that is not an array, and an empty array, send none, as `respondToEdit()` reads no return value of its closure at all (its cell always comes from the record after the write). `$with` is a list of `Notification` and `Effect` objects sent beside the answer.
+`respondToSave(Request $request, mixed $record = null, ?Closure $write = null, array $with = [])` authorizes the save with `validateSave()`, writes the values it returns, and answers one of four ways. The write is `forceFill()->save()` on a model unless you pass a closure, which may ask for `$record`, `$state` and `$request`. An array the closure returns is sent as the answer's `state`. A value that is not an array, and an empty array, send none. `$with` is a list of `Notification` and `Effect` objects sent beside the answer.
 
 | Outcome | Status | Body |
 | --- | --- | --- |
@@ -168,11 +169,11 @@ A form request type-hinted on the route answers its own `422` before the method 
 
 Three details matter here.
 
-**Build the same form you rendered.** The save reads which fields are writable, and who may write them, off that schema. Build the form in one place and call it from both the page and the controller, so the declaration that drew the affordance is the declaration that guards the write.
+**Build the same form you rendered.** The save reads which fields are writable, and who may write them, off that schema. Build the form in one place and call it from both the page and the controller, so the declaration that drew the button is the declaration that guards the write.
 
 **Send the notification in the response body.** Nothing navigated, so a flashed notification would surface later on an unrelated page. `$with` carries it inline.
 
-**`validateSave()` throws rather than returning a failure.** Call it yourself, as the ordinary submit does, when the answer must be different. An `AuthorizationException` renders as a `403`, which the renderer recognises and tells the reader about, and a `ValidationException` from your form request renders as the usual `422`.
+**`validateSave()` throws rather than returning a failure.** When the answer must be different, call it yourself, as the ordinary submit does. An `AuthorizationException` renders as a `403`, which the renderer recognises and tells the reader about. A `ValidationException` from your form request renders as the usual `422`.
 
 ## Authorizing the save
 
@@ -201,19 +202,19 @@ Form::make('/settings')
 
 The closure receives `$viewer` (the request's authenticated user, or `null`), `$record` (the second argument to `validateSave()`) and `$request`.
 
-Anything other than a literal `true` refuses the save. For a signed-out reader the chain `$viewer?->is(...)` answers `null`, and `null` is a refusal, so a check written the natural way fails closed.
+Anything other than a literal `true` refuses the save. For a signed out reader, the chain `$viewer?->is(...)` answers `null`, and `null` is a refusal, so a check written the natural way fails closed.
 
-The check runs on the server, before anything is written. Hiding a button is not authorization, because a request can always be made by hand. Route your ordinary submit through `validateSave()` too and the same check covers it.
+The check runs on the server, before anything is written. Hiding a button is not authorization, because a request can always be made by hand. Route your ordinary submit through `validateSave()` too, and the same check covers it.
 
 ## Limiting what a save may write
 
 The body is bounded to the fields the form declares, read from your schema and never from the request.
 
-A key naming no field at all refuses the whole write with a `403`. An honest client builds its body from the same schema and never sends one, so such a key is stale or forged. The framework's own `_token`, `_method` and `_oriel_reactive` keys are ignored.
+A key naming no field at all refuses the whole write with a `403`. An honest client builds its body from the same schema and never sends one, so such a key is stale or forged. The save ignores the framework's own `_token`, `_method` and `_oriel_reactive` keys.
 
 A key naming a declared field that is disabled or hidden is dropped, not refused. The value never reaches the array `validateSave()` returns. A disabled field that calls `dehydrated()` is written like any other.
 
-`validateSave()` does not run validation rules. Your form request does that, as it does for every Oriel form, and `validateSave()` returns the values it validated: a field your request has no rule for is not written. From a [composing request](/forms/validation) every field has a rule, and numeric fields arrive as numbers.
+`validateSave()` does not run validation rules. Your form request does that, as it does for every Oriel form, and `validateSave()` returns the values it validated: a field your request has no rule for is not written. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) gives every field a rule, and numeric fields arrive as numbers.
 
 ## Handling failed saves
 
@@ -241,14 +242,14 @@ The state a save carries is reader controlled input, exactly like a request para
 
 ## Limitations
 
-A debounced autosave, a timer that commits quietly while the reader works, is not supported. Use `savesOnChange(onBlur: true)` to commit when a field is left.
+A debounced autosave, a timer that commits quietly while the reader works, is not supported. To commit when a field is left, use `savesOnChange(onBlur: true)`.
 
 ## Method reference
 
 ### Form
 
 - `saveUsing(string $url, string $method = 'post')` Endpoint the form's state posts to, with `post`, `put` or `patch`.
-- `authorizeSaveUsing(Closure $callback)` Server side check run before a save; only a literal `true` allows it.
+- `authorizeSaveUsing(Closure $callback)` Server side check run before a save. Only a literal `true` allows it.
 - `saveWithoutAuthorization()` State that the save needs no check.
 - `validateSave(Request $request, mixed $record = null)` Authorize a save and return the validated values of the fields it may write.
 - `respondToSave(Request $request, mixed $record = null, ?Closure $write = null, array $with = [])` Authorize, write and answer a save in the one response shape.

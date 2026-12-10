@@ -1,6 +1,7 @@
 ---
 title: "Repeater"
-description: "A field holding an ordered list of rows, each a small schema of its own, with item labels, collapsing, cloning, reordering, simple and table modes, item actions and saving to a relationship."
+description: "Repeatable list of rows, each a small schema of its own. Covers item labels, collapsing, cloning, reordering, simple and table modes, item actions and saving to a hasMany relationship."
+keywords: ["repeatable", "dynamic rows", "line items", "hasMany", "add row", "list of fields"]
 ---
 
 The repeater collects a list of rows, where each row is a set of fields you declare once. Reach for it when the user adds an unknown number of similar entries, such as line items, steps or contacts.
@@ -18,11 +19,11 @@ Repeater::make('line_items')
     ])
 ```
 
-The value is a plain array of rows, such as `[['description' => 'Design', 'unit' => 'hour'], ...]`. That is what your handler stores and what your rules validate. Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+The value is a plain array of rows, such as `[['description' => 'Design', 'unit' => 'hour'], ...]`. That is what your handler stores and what your rules validate. [The forms overview](/forms/overview) covers the label, helper text and other options every field shares. To keep each row as a related record, see [saving to a relationship](#saving-to-a-relationship).
 
 ## Labelling items
 
-`itemLabel()` gives each row a heading. Pass a string to give every row the same heading, or a closure that receives `$state` (the row's own values) and `$index` (its zero based position). Return `null` when there is nothing to show.
+You may give each row a heading using the `itemLabel()` method. Pass a string to give every row the same heading, or a closure that receives `$state` (the row's own values) and `$index` (its zero based position). Return `null` when there is nothing to show.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -69,17 +70,17 @@ A string heading is the same for every row, so a row the reader adds has it at o
 
 When no heading resolves, the row is headed by its position, "Item 1", "Item 2" and so on. Return `null` for a blank row rather than a constant, or every new row carries the same words.
 
-Headings truncate to one line. Use `truncateItemLabel(false)` to let a long heading wrap.
+By default, headings truncate to one line. If you would like a long heading to wrap, call `truncateItemLabel(false)`.
 
 ## Collapsing items
 
-`collapsible()` adds a toggle to each row's header. `collapsed()` starts every row collapsed and implies `collapsible()`. A collapsed row keeps its fields on the page, so its values still submit and an error inside it is still found.
+You may add a toggle to each row's header using the `collapsible()` method. `collapsed()` starts every row collapsed and implies `collapsible()`. A collapsed row keeps its fields on the page, so its values still submit and the page still finds an error inside it.
 
 ## Setting the starting rows and the limits
 
-`defaultItems()` sets how many blank rows an unfilled field starts with, and defaults to 1. It applies only when there is no state to show: a record whose list is empty renders no rows. `minItems()` and `maxItems()` set the smallest and largest list, and at the limits the browser hides the add control and disables removal.
+You may set how many blank rows an unfilled field starts with using the `defaultItems()` method. It is 1 by default. It applies only when there is no state to show, so a record whose list is empty renders no rows. `minItems()` and `maxItems()` set the smallest and largest list. At the limits, the browser hides the add control and disables removal.
 
-In the browser these limits are controls. A request that composes its rules from the schema derives `min:` and `max:` from them, and a hand-written request needs those rules on the field's own key. A `defaultItems()` above `maxItems()` or below `minItems()` throws while the page is built, and the default of 1 counts, so `minItems(2)` needs a `defaultItems()` too.
+In the browser these limits are controls. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives `min:` and `max:` from them. A hand written request needs those rules on the field's own key. A `defaultItems()` above `maxItems()` or below `minItems()` throws when the page is built, and the default of 1 counts, so `minItems(2)` needs a `defaultItems()` too.
 
 ## Adding, deleting and cloning items
 
@@ -99,13 +100,13 @@ Repeater::make('members')
 - `deletable(false)` removes the remove button from every row.
 - `cloneable()` adds a button that duplicates a row.
 
-`addable(false)` beside `cloneable()`, `addActionLabel()` or `addActionAlignment()` throws while the page is built, because those controls would have nothing to draw. A closure is followed instead of refused. On a disabled field no row can be added, duplicated, removed or moved.
+`addable(false)` beside `cloneable()`, `addActionLabel()` or `addActionAlignment()` throws when the page is built, because those controls would have nothing to draw. A closure is followed instead of refused. On a disabled field, no row can be added, duplicated, removed or moved.
 
 On a plain list these flags are controls only. On a [relationship repeater](#saving-to-a-relationship) the server enforces them as well.
 
 ## Reacting to added and deleted items
 
-A repeater's `afterStateUpdated()` runs when the reader adds, deletes, clones or reorders an item, as Filament v5's does, so it can set another field: here a total that follows the lines.
+A repeater's `afterStateUpdated()` runs when the reader adds, deletes, clones or reorders an item, so it can set another field. Here it sets a total that follows the lines:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -119,15 +120,15 @@ Repeater::make('lines')
     });
 ```
 
-Each of those changes sends the form's reactive round trip naming the repeater. Typing inside an item does not, unless the repeater or that field is `live()`.
+Each of those changes sends the form's [reactive round trip](/advanced/reactivity) naming the repeater. Typing inside an item does not, unless the repeater or that field is `live()`.
 
 ## Customising the add button
 
-`addActionLabel()` changes the text of the add button. `addActionAlignment()` places it at `start` (the default), `center` or `end`, as a string or the `Alignment` enum. `left` and `right` are accepted as `start` and `end`, and other alignments throw.
+You may change the text of the add button using the `addActionLabel()` method. `addActionAlignment()` places it at `start` (the default), `center` or `end`, as a string or the `Alignment` enum. It accepts `left` and `right` as `start` and `end`, and other alignments throw.
 
 ### Confirming before a row changes
 
-You may customise the remove, duplicate and add controls with `deleteAction()`, `cloneAction()` and `addAction()`. Each closure receives the control as `$action`. A control draws its label and a confirmation from `requiresConfirmation()`, with the modal's heading, description and button labels and its color on the confirm button. Any other setting throws while the page is built.
+You may customise the remove, duplicate and add controls using `deleteAction()`, `cloneAction()` and `addAction()`. Each closure receives the control as `$action`. A control draws its label and a confirmation from `requiresConfirmation()`, with the modal's heading, description and button labels and its color on the confirm button. Any other setting throws when the page is built.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -148,13 +149,13 @@ Repeater::make('members')
   <img className="hidden dark:block" src="/images/forms/repeater/confirmation-dark.png" alt="Confirmation dialog asking Remove this member? with Cancel and Remove buttons" />
 </Frame>
 
-A remove or duplicate label is the button's accessible name, so the row's position is added when the label leaves out `:position`. An add label changes the add button's text, as `addActionLabel()` does.
+A remove or duplicate label is the button's accessible name, so the field adds the row's position when the label leaves out `:position`. An add label changes the add button's text, as `addActionLabel()` does.
 
 ## Reordering items
 
-Every row has a drag handle, and the handle takes the arrow keys, so reordering never needs a mouse. Focus stays on the handle of the row that moved. `reorderable(false)` removes the handle.
+By default, every row has a drag handle. The handle takes the arrow keys, so reordering never needs a mouse, and focus stays on the handle of the row that moved. If you would like no handle, call `reorderable(false)`.
 
-`reorderableWithButtons()` adds move up and move down buttons to each row. The first row's up button and the last row's down button are disabled.
+You may add move up and move down buttons to each row using the `reorderableWithButtons()` method. The first row's up button and the last row's down button are disabled.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -173,11 +174,11 @@ Filled with three topics, it draws:
   <img className="hidden dark:block" src="/images/forms/repeater/reorder-buttons-dark.png" alt="Repeater labelled Agenda with three rows, each showing a drag handle and move up and move down buttons" />
 </Frame>
 
-`reorderableWithDragAndDrop(false)` removes the handle and keeps the buttons. Without `reorderableWithButtons()` that would leave no way to reorder, so it throws. `reorderableWithButtons()` beside `reorderable(false)` throws too.
+`reorderableWithDragAndDrop(false)` removes the handle and keeps the buttons. Without `reorderableWithButtons()` that leaves no way to reorder, so it throws. `reorderableWithButtons()` beside `reorderable(false)` throws too.
 
 ## Removing the item header
 
-`itemHeaders(false)` draws each row without a header. The heading, the reorder controls, the collapse toggle and the clone and remove buttons all go with it, which suits a fixed length list. Declaring `reorderable()`, `reorderableWithButtons()`, `collapsible()`, `cloneable()` or `extraItemActions()` beside it throws, because those controls live in the header. Add `deletable(false)` to fix the length on purpose.
+You may draw each row without a header using `itemHeaders(false)`. The heading, the reorder controls, the collapse toggle and the clone and remove buttons all go with it, which suits a fixed length list. Declaring `reorderable()`, `reorderableWithButtons()`, `collapsible()`, `cloneable()` or `extraItemActions()` beside it throws, because those controls live in the header. To fix the length on purpose, add `deletable(false)`.
 
 ## Arranging the fields of an item
 
@@ -198,11 +199,11 @@ Repeater::make('contacts')
     ])
 ```
 
-Every field type works inside an item, including a file upload, a select that loads its options from a URL and a key value field. A repeater cannot contain another repeater or a builder, and asking for one throws while the page is built.
+Every field type works inside an item, including a file upload, a select that loads its options from a URL and a key value field. A repeater cannot contain another repeater or a builder, and asking for one throws when the page is built.
 
 ## Putting labels beside the fields of an item
 
-Call `inlineLabel()` on the repeater, or on a form or layout component around it, to draw each item field's label in a column to its left. The repeater's own label stays above it.
+To draw each item field's label in a column to its left, call `inlineLabel()` on the repeater, or on a form or layout component around it. The repeater's own label stays above it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -221,11 +222,11 @@ A field's own `inlineLabel(false)` keeps it stacked.
 
 ## Validating items
 
-Write ordinary wildcard rules: the list's own rules on the field's key, such as `line_items` with `required`, `array` and `max:20`, and each row's rules under `*`, such as `line_items.*.description`. Laravel reports a failure under the position the row was submitted at, such as `line_items.2.description`, and the repeater draws the message on that row. The [validation page](/forms/validation#validating-repeater-items) has a full request and covers composing these rules from the schema.
+You may write ordinary wildcard rules. Put the list's own rules on the field's key, such as `line_items` with `required`, `array` and `max:20`, and each row's rules under `*`, such as `line_items.*.description`. Laravel reports a failure under the position the row was submitted at, such as `line_items.2.description`, and the repeater draws the message on that row. The [validation page](/forms/validation#validating-repeater-items) has a full request and covers composing these rules from the schema.
 
 A message stays with its row when the reader reorders, duplicates or deletes rows before correcting it. If the reader deletes the row a message belongs to, the message moves to the repeater, naming the removed row and quoting what it said. A row added after a failed submit starts without errors, and a rule on the repeater itself, such as `max:6`, marks the repeater and leaves every row as it was.
 
-A wizard step validates a repeater's rows without any setup of yours. In a modal action or a relation manager form the repeater works as it does on a page.
+A wizard step validates a repeater's rows with no setup. In a modal action or a relation manager form, the repeater works as it does on a page.
 
 <Note>
 A modal that prefills from a record takes the record's rows over the blank row. Give such a repeater `defaultItems(0)`, and expect closure row headings to fall back to positions.
@@ -233,9 +234,9 @@ A modal that prefills from a record takes the record's rows over the blank row. 
 
 ### Keeping a value unique across rows
 
-`distinct()` on a field inside a row refuses a value another row holds. On a list value, such as a multiple select or a checkbox list, any overlap fails; on a checkbox or toggle, only one row may be on, and `required()` asks for exactly one. The message lands on every row that holds the duplicate. Laravel's `distinct` string in `rules()` cannot do this on a row field, because each row's rules are checked against that row alone; the wildcard rule `items.*.product_id => distinct` in your own request still works.
+You may refuse a value another row holds by calling `distinct()` on a field inside a row. On a list value, such as a multiple select or a checkbox list, any overlap fails. On a checkbox or toggle, only one row may be on, and `required()` asks for exactly one. The message lands on every row that holds the duplicate. Laravel's `distinct` string in `rules()` cannot do this on a row field, because each row's rules are checked against that row alone. The wildcard rule `items.*.product_id => distinct` in your own request still works.
 
-`disableOptionsWhenSelectedInSiblingRepeaterItems()` on a select, radio, checkbox list or toggle buttons also greys out, in every row, the options the other rows have chosen, and the server refuses them if a client sends one anyway. `fixIndistinctState()` instead takes the value away from the other row when the reader picks it again. Both make the field live, so each pick, and removing a row, refreshes the other rows from the server.
+On a select, radio, checkbox list or toggle buttons, `disableOptionsWhenSelectedInSiblingRepeaterItems()` also greys out, in every row, the options the other rows have chosen. The server refuses them if a client sends one anyway. `fixIndistinctState()` instead takes the value away from the other row when the reader picks it again. Both make the field live, so each pick, and removing a row, refreshes the other rows from the server.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -253,11 +254,11 @@ Repeater::make('items')
     ])
 ```
 
-The options must be listed by the server: on a select loading its options from a relationship or an endpoint, `disableOptionsWhenSelectedInSiblingRepeaterItems()` throws, and `distinct()` alone refuses the duplicate on save. Outside a repeater or builder, `distinct()` does nothing.
+The server must list the options. On a select loading its options from a relationship or an endpoint, `disableOptionsWhenSelectedInSiblingRepeaterItems()` throws, and `distinct()` alone refuses the duplicate on save. Outside a repeater or builder, `distinct()` does nothing.
 
 ## Using a single field
 
-`simple()` repeats one field and stores a flat list of values instead of a list of keyed rows. It replaces `schema()`, and calling both throws.
+You may repeat one field and store a flat list of values, instead of a list of keyed rows, using the `simple()` method. It replaces `schema()`, and calling both throws.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -285,7 +286,7 @@ The field's label, set or derived from its name, renders visually hidden and nam
 
 ## Showing items as table rows
 
-`table()` draws the rows as a table with one column per field. It changes the presentation only. The stored value, the rules and the error keys are the same as in the stacked layout.
+You may draw the rows as a table with one column per field using the `table()` method. It changes the presentation only. The stored value, the rules and the error keys are the same as in the stacked layout.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -320,15 +321,15 @@ Repeater::make('budget_lines')
   <img className="hidden dark:block" src="/images/forms/repeater/table-dark.png" alt="Table repeater labelled Budget lines with two added rows under the column headings Item, Kind and Amount" />
 </Frame>
 
-Columns pair with the schema fields by position, and the counts must match: a mismatch throws, naming both counts. A `Hidden` field takes no column and is always submitted.
+Columns pair with the schema fields by position, and the counts must match. A mismatch throws, naming both counts. A `Hidden` field takes no column and is always submitted.
 
-A column takes `alignment()` (`start`, `center` or `end`, applied to the heading and its cells), `verticalAlignment()`, a CSS `width()`, `wrapHeader()` and `hiddenHeaderLabel()`, which hides the heading text while it keeps naming the column. A heading's required asterisk follows the paired field's `required()`. Where the field is narrower than 36rem, a phone for instance, each row stacks as a card with every field's label shown, as in Filament, and it becomes a table again from that width up. A field hidden by a condition empties only its own cell.
+A column takes `alignment()` (`start`, `center` or `end`, applied to the heading and its cells), `verticalAlignment()`, a CSS `width()`, `wrapHeader()` and `hiddenHeaderLabel()`, which hides the heading text while it keeps naming the column. A heading's required asterisk follows the paired field's `required()`. Where the field is narrower than 36rem, a phone for instance, each row stacks as a card with every field's label shown. It becomes a table again from that width up. A field hidden by a condition empties only its own cell.
 
 A table has no item header, so the options `simple()` refuses are refused here too, and `simple()` and `table()` cannot be combined.
 
 ## Adding actions to each item
 
-`extraItemActions()` draws your own actions in every row's header, beside the collapse, duplicate and remove controls. Declare each action once and the field draws it in every row, including rows the reader adds. In `simple()` mode the actions sit beside the value, and in `table()` mode in the actions cell.
+You may draw your own actions in every row's header, beside the collapse, duplicate and remove controls, using the `extraItemActions()` method. Declare each action once and the field draws it in every row, including rows the reader adds. In `simple()` mode the actions sit beside the value, and in `table()` mode in the actions cell.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -403,7 +404,7 @@ The position and the rows come from the reader's browser, so treat them as you w
 
 ### Running a closure from an item
 
-An item action whose `action()` closure does not ask for `$set` runs on the page's own call route, as in Filament v5. Its click posts the form's state with the field's name and the row's position, and the closure receives `$arguments['item']` (the position, as a string), `$component` (the repeater), `$get`, `$state` (the field's rows) and `$record` (the page form's record). `$schemaState` is that row validated, as Filament hands it; `$component->getItemState($arguments['item'])` returns that row validated with the rules the field composes for it; a row that fails stops the action and paints its messages on the row.
+An item action whose `action()` closure does not ask for `$set` runs on the page's own call route. Its click posts the form's state with the field's name and the row's position. The closure receives `$arguments['item']` (the position, as a string), `$component` (the repeater), `$get`, `$state` (the field's rows) and `$record` (the page form's record). `$schemaState` is that row validated. `$component->getItemState($arguments['item'])` returns the same row, validated with the rules the field composes for it. A row that fails stops the action and paints its messages on the row.
 
 ```php
 use App\Mail\TeamInvite;
@@ -429,19 +430,29 @@ Repeater::make('members')
     ])
 ```
 
-The call answers 404 when the position is not a row of the posted list or lies past `maxItems()`, when the repeater or a component around it is hidden, the repeater is disabled, or the action is hidden or disabled for that row. The rows are the reader's own unsaved input, as in Filament: validate a row before you use it, and authorize what the closure does with the page's record, never with a key read from the row. A field the reader may not write (hidden, under a hidden container, or disabled) never reaches the closure from the request: it reads the record's value or its default. An enabled field that is only `dehydrated(false)`, such as a confirmation box, reads what the reader typed through `$get` and `$state`, as in Filament, and `getItemState()` leaves it out, as a save does. `authorize()` on an item action is asked as on any action, with the page form's `$record` and `$arguments['item']`; the page's `getDefaultActionAuthorizationResponse()` is asked when it has none. A refused item draws no button, and its call answers 403. The repeater must sit in a page form, not in a modal. The click names its form by the form's `key()`, action or `saveUsing()` url, and a form with none of them by its position among such forms on the page.
+The call answers 404 in these cases:
 
-When the call fails, the reader is told in the words the other background writes use: a refusal, a wait for a `429`, a reload for an expired session, the generic failure for another 4xx but a validation error. A notification your answer carries shows alone, a `429` included, and only an expired session speaks regardless. A `500` and a dead network stay quiet.
+- The position is not a row of the posted list, or lies past `maxItems()`.
+- The repeater or a component around it is hidden, or the repeater is disabled.
+- The action is hidden or disabled for that row.
+
+The rows are the reader's own unsaved input. Validate a row before you use it, and authorize what the closure does with the page's record, never with a key read from the row. A field the reader may not write (hidden, under a hidden container, or disabled) never reaches the closure from the request. The closure reads the record's value or its default instead. An enabled field that is only `dehydrated(false)`, such as a confirmation box, reads what the reader typed through `$get` and `$state`. `getItemState()` leaves it out, as a save does.
+
+`authorize()` on an item action is asked as on any action, with the page form's `$record` and `$arguments['item']`. When the action has none, the page's `getDefaultActionAuthorizationResponse()` is asked. A refused item draws no button, and its call answers 403.
+
+The repeater must sit in a page form, not in a modal. The click names its form by the form's `key()`, action or `saveUsing()` url. A form with none of them is named by its position among such forms on the page.
+
+When the call fails, the reader is told in the words the other background writes use. A refusal, a wait for a `429`, a reload for an expired session and the generic failure for any other 4xx except a validation error each have their own message. A notification your answer carries shows alone, a `429` included, and only an expired session speaks regardless. A `500` and a dead network stay quiet.
 
 ### Changing the list from an action
 
-`getState()` returns every row, and `fillState()` answers the rows the list should hold. Return what `fillState()` gives under `state` in the JSON, as in `response()->json(['state' => $item->fillState($rows)])`, and the browser writes it over the field. Nothing is stored: the rows live in the form until the reader submits it. If the reader changed the list while the request was in flight, their edit stands and the answer is not applied.
+`getState()` returns every row, and `fillState()` answers the rows the list should hold. Return what `fillState()` gives under `state` in the JSON, as in `response()->json(['state' => $item->fillState($rows)])`, and the browser writes it over the field. Nothing is stored, because the rows live in the form until the reader submits it. If the reader changed the list while the request was in flight, their edit stands and the browser discards the answer.
 
-`fillState()` refuses a disabled field and holds `addable()` and `deletable()`: an answer with more rows than the request carried is refused under `addable(false)`, and one with fewer under `deletable(false)`, as a 422 the field paints. Post with `Accept: application/json`, as the renderer does, or Laravel answers a refusal with a redirect.
+`fillState()` refuses a disabled field and holds `addable()` and `deletable()`. An answer with more rows than the request carried is refused under `addable(false)`, and one with fewer under `deletable(false)`. Each refusal is a 422 the field paints. Post with `Accept: application/json`, as the renderer does, or Laravel answers a refusal with a redirect.
 
 ### Changing the form from an item action
 
-An item action whose `action()` closure asks for `$set` runs on the form's reactive round trip instead, as in v5. It receives `$arguments['item']`, the clicked row's position as a string, and `$component`, the repeater, and what it sets is written into the form.
+An item action whose `action()` closure asks for `$set` runs on the form's reactive round trip instead. It receives `$arguments['item']`, the clicked row's position as a string, and `$component`, the repeater. What it sets is written into the form.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -463,7 +474,7 @@ Repeater::make('items')
 
 ### Answering an action per item
 
-`url()`, `visible()` and `hidden()` on an item action may take a closure that reads the row, as in v5: it receives `$arguments['item']` and `$component`, and `$component->getItemStateSnapshot($arguments['item'])` returns the row as the form holds it, every field of the row present and a blank one `null`. Each row is answered on the server when the form is drawn and on every reactive round trip, and a row the reader adds draws the answer for a blank row until the next round trip, so make the field the closure reads `live()`. A `url()` closure answering `null` hides the action on that row. `hiddenOn()` and `visibleOn()` answer from the form's operation.
+`url()`, `visible()` and `hidden()` on an item action may take a closure that reads the row. It receives `$arguments['item']` and `$component`. `$component->getItemStateSnapshot($arguments['item'])` returns the row as the form holds it, with every field of the row present and a blank one `null`. The server answers each row when it draws the form and on every reactive round trip. A row the reader adds draws the answer for a blank row until the next round trip, so make the field the closure reads `live()`. A `url()` closure answering `null` hides the action on that row. `hiddenOn()` and `visibleOn()` answer from the form's operation.
 
 ```php
 use App\Models\Product;
@@ -489,7 +500,7 @@ Repeater::make('items')
     ])
 ```
 
-A builder's item actions are answered per block the same way, and `getItemStateSnapshot()` there returns the block's `data`, as v5's does.
+A builder's item actions are answered per block the same way, and `getItemStateSnapshot()` there returns the block's `data`.
 
 ### Limits of an item action
 
@@ -497,7 +508,7 @@ An item action runs an `action()` closure on the page's call route, posts from t
 
 ## Saving to a relationship
 
-`relationship()` makes each row a record of a `hasMany` or `hasOne` relation. Adding a row creates a record, editing updates it in place and removing deletes it. A `belongsToMany` relation throws. Use `orderColumn()` to name the column the row order is written to.
+You may make each row a record of a `hasMany` or `hasOne` relation using the `relationship()` method. Adding a row creates a record, editing updates it in place and removing deletes it. A `belongsToMany` relation throws. To name the column the row order is written to, use `orderColumn()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -545,11 +556,11 @@ A form on your own create page must declare `operation(Operation::Create)`. With
 
 `saveRelationships()` first checks that every submitted record key belongs to the parent's relation, and throws a `ValidationException` before anything is written through a relation if one does not. It then updates the rows that claim a record, creates the rows that claim none and deletes every record no row claims. The save uses `fill()` and `create()`, so the fields and the order column must be fillable on the related model.
 
-`validateRelationshipClaims($record, $validated)` runs the same check alone and writes nothing. Call it before your own hooks and the record's write, so a refused claim reaches neither, as the example does; a resource page and a relation manager do. On a create pass `null` for the record: the form must have a `model()`, or it throws a `LogicException`, and any claimed key is refused, because no record holds one yet. A form drawn for a create (`operation(Operation::Create)`) is judged as the create page drew it, with no record, in this check and in `saveRelationships()`: a closure on the repeater's visibility, dehydration, `addable()` or `deletable()` receives `$record` as `null`, as do the visibility, disabled and dehydrated closures of the form's [relationship containers and fields](/forms/relationships). Type such a closure's record as nullable (`fn (?Project $record)`): one typed `fn (Project $record)` fails with a `TypeError` on a create.
+`validateRelationshipClaims($record, $validated)` runs the same check alone and writes nothing. Call it before your own hooks and the record's write, so a refused claim reaches neither. The example does, and a resource page and a relation manager do too. On a create, pass `null` for the record. The form must have a `model()`, or it throws a `LogicException`, and any claimed key is refused, because no record holds one yet. A form drawn for a create (`operation(Operation::Create)`) is judged as the create page drew it, with no record, in this check and in `saveRelationships()`: a closure on the repeater's visibility, dehydration, `addable()` or `deletable()` receives `$record` as `null`, as do the visibility, disabled and dehydrated closures of the form's [relationship containers and fields](/forms/relationships). Type such a closure's record as nullable (`fn (?Project $record)`): one typed `fn (Project $record)` fails with a `TypeError` on a create.
 
 Each row carries its record key under `Repeater::RECORD_KEY`. A [composing request](/forms/validation) derives the key's rule, so `validated()` keeps it. A request you write by hand needs a rule such as `'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer']`, or the key is stripped and every save replaces your records.
 
-To save the field without a form, use the same check and save as a pair: `fillFromRelationship()` fills it, `validateRelationship($request, $parent)` returns the checked rows from the request and `saveRelationship($parent, $rows)` writes them. Use one way or the other: a controller that also calls `saveRelationships()` creates each new row twice.
+To save the field without a form, use the same check and save as a pair. `fillFromRelationship()` fills it, `validateRelationship($request, $parent)` returns the checked rows from the request and `saveRelationship($parent, $rows)` writes them. Use one way or the other, because a controller that also calls `saveRelationships()` creates each new row twice.
 
 <Warning>
 A record that exists in the relation and that no submitted row claims is deleted, through the model, so events fire and a soft deleting model soft deletes. An empty list empties the relation.
@@ -557,7 +568,7 @@ A record that exists in the relation and that no submitted row claims is deleted
 
 ### Scoping the relationship
 
-The relation name defaults to the field name. You may pass `modifyQueryUsing` to narrow the records the field owns. The same query fills the rows, checks every claimed key and decides which records are absent, so a record the scope hides is never shown, never claimable and never deleted.
+By default, the relation name is the field name. You may narrow the records the field owns by passing `modifyQueryUsing`. The same query fills the rows, checks every claimed key and decides which records are absent, so a record the scope hides is never shown, never claimable and never deleted.
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -577,7 +588,7 @@ A row that claims a record is updated in place, so its primary key, timestamps a
 
 ### Ordering a relationship repeater
 
-Oriel reuses the order values the rows already hold, so rows holding 10, 20 and 30 still hold 10, 20 and 30 after a drag, in their new order, and a new row takes a value above the others. A relationship repeater reorders only when it has an `orderColumn()`: `reorderable()` or `reorderableWithButtons()` without one throws.
+Oriel reuses the order values the rows already hold. Rows holding 10, 20 and 30 still hold 10, 20 and 30 after a drag, in their new order, and a new row takes a value above the others. A relationship repeater reorders only when it has an `orderColumn()`: `reorderable()` or `reorderableWithButtons()` without one throws.
 
 ### Holding the flags at the server
 
@@ -628,7 +639,7 @@ A record key must match a member's key exactly, so `+5` or `05` for record 5 is 
 - `extraItemActions(array $actions)` Actions drawn in every row.
 - `getItemStateSnapshot(string $key)` The row at that position as the form holds it, for an item action's closures.
 - `getItemState(string $key)` The row at that position validated, inside an item action's closure on the page's call route.
-- `getRawItemState(string $key)` Filament 5.9's name for `getItemStateSnapshot()`, deprecated as in Filament.
+- `getRawItemState(string $key)` Deprecated alias of `getItemStateSnapshot()`.
 - `getName()` The name the repeater was made with.
 - `deleteAction(?Closure $callback)` Customise the remove control's label and confirmation.
 - `cloneAction(?Closure $callback)` Customise the duplicate control's label and confirmation.

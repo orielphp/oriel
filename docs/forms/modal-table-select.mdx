@@ -1,9 +1,10 @@
 ---
 title: "Modal table select"
-description: "A field that opens a searchable, filterable table in a slide-over so the user can pick one or several related records."
+description: "Field that opens a searchable, filterable table in a slide-over so the user picks one or several related records. Covers the table class, multiple records, labels, badges and saving."
+keywords: ["table picker", "record picker", "select from table", "lookup", "slide-over picker", "relationship picker"]
 ---
 
-The modal table select stores a related record the user picks from a table in a slide-over, instead of from a dropdown. Reach for it when a relationship has more records than a list can usefully show, and finding the right one takes a search, a filter or a sort.
+The modal table select stores a related record the user picks from a table in a slide-over, instead of from a dropdown. Reach for it when a relationship has more records than a list can usefully show, and finding the right one takes a search, a filter or a sort. For a short list, use a [select](/forms/select).
 
 ```php
 use App\Models\Task;
@@ -28,11 +29,11 @@ Form::make('/tasks/1')
   <img className="hidden dark:block" src="/images/forms/modal-table-select/plain-dark.png" alt="Modal table select showing the chosen project, Wire protocol v2, with an edit button beside it" />
 </Frame>
 
-The argument to `make()` is the field's name, the key the value is submitted and validated under. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview). Because the field reads a relationship, the form needs to know which model the relation lives on: call `model()` on a standalone form. A resource supplies its model for you.
+The argument to `make()` is the field's name, the key the value is submitted and validated under. [The forms overview](/forms/overview) covers the label, helper text, validation and visibility methods every field shares. Because the field reads a relationship, the form needs to know which model the relation lives on. On a standalone form, call `model()`. A resource supplies its model for you.
 
 ## Declaring the table
 
-The table is declared once, in a class with a static `configure()` method that receives a table and returns it. It is often the class a resource's own list already uses. Name that class with `tableConfiguration()`.
+The table is declared once, in a class with a static `configure()` method that receives a table and returns it. It is often the class a resource's own list already uses. Name that class using the `tableConfiguration()` method.
 
 ```php app/Tables/ProjectsPickerTable.php
 namespace App\Tables;
@@ -67,13 +68,13 @@ The field draws the current record's label, or its placeholder while empty, and 
   <img className="hidden dark:block" src="/images/forms/modal-table-select/open-dark.png" alt="Slide-over titled Project with a searchable table of projects, pagination, and Select and Cancel buttons" />
 </Frame>
 
-Ticking another row replaces the choice, because the field holds one record. "Select" writes the pick into the field and "Cancel" leaves it as it was. Nothing is saved until the form is.
+Ticking another row replaces the choice, because the field holds one record. "Select" writes the pick into the field and "Cancel" leaves it as it was. Nothing is saved until the form is saved.
 
 The table's records load when the slide-over first opens. Its searches, filters, sorts and pages change neither the address bar nor the browser history.
 
 ## Choosing what the table offers
 
-The table's query is the relationship's: every record of the related model, narrowed by the third argument to `relationship()`. The same query validates the submitted key, so a forged key, or one the query excludes, fails as an invalid selection, and the table never offers a record the form would then refuse.
+The table's query is the relationship's: every record of the related model, narrowed by the third argument to `relationship()`. The same query validates the submitted key. A forged key, or one the query excludes, fails as an invalid selection, so the table never offers a record the form would then refuse.
 
 ```php
 use App\Tables\ProjectsPickerTable;
@@ -85,13 +86,13 @@ ModalTableSelect::make('project_id')
     ->tableConfiguration(ProjectsPickerTable::class)
 ```
 
-The query set inside `configure()` is replaced by the relationship's. A picker also drops the table's header, toolbar, row and empty state actions, its record URL and its saved views, because a row in a picker is picked rather than opened or acted on.
+The relationship's query replaces the query set inside `configure()`. A picker also drops the table's header, toolbar, row and empty state actions, its record URL and its saved views, because a row in a picker is picked rather than opened or acted on.
 
 Without `relationship()`, the configured table's own query is what the field offers and validates against, so `configure()` must set one with `query()`. The record's label then comes from `getOptionLabelFromRecordUsing()`, and `getSelectedRecordUsing()` loads the chosen record from its value, with `$state` injected.
 
 ## Picking several records
 
-You may let the user choose more than one record using `multiple()`. The value becomes a list. The slide-over opens with every current record ticked, a tick adds a record rather than replacing one, and "Select" writes the whole ticked set.
+You may let the user choose more than one record using the `multiple()` method. The value becomes a list. The slide-over opens with every current record ticked, a tick adds a record rather than replacing one, and "Select" writes the whole ticked set.
 
 ```php
 use App\Tables\UsersPickerTable;
@@ -112,9 +113,9 @@ ModalTableSelect::make('collaborators')
   <img className="hidden dark:block" src="/images/forms/modal-table-select/multiple-dark.png" alt="Modal table select showing each chosen person as a badge beside a Select link" />
 </Frame>
 
-`maxItems()` caps the table's selection as well as the value, and `minItems()` sets the fewest records the value may hold. The table offers its select page checkbox and a selection count, but not an offer to select every matching record, since a field holds a list of records rather than a query. The trigger stays a "Select" link while the field holds records.
+`maxItems()` caps the table's selection as well as the value, and `minItems()` sets the fewest records the value may hold. The table offers its select page checkbox and a selection count. It does not offer to select every matching record, because a field holds a list of records rather than a query. The trigger stays a "Select" link while the field holds records.
 
-`ignoreRelatedRecords()` leaves the records the form's record already holds out of the table, so it offers only what to add while what is held stays picked. It works only on a `BelongsToMany` relationship. Without `relationship()`, `getOptionLabelsUsing()` receives the values as `$values` and returns a map of value to label.
+You may leave the records the form's record already holds out of the table using `ignoreRelatedRecords()`, so the table offers only what to add while what is held stays picked. It works only on a `BelongsToMany` relationship. Without `relationship()`, `getOptionLabelsUsing()` receives the values as `$values` and returns a map of value to label.
 
 `minItems()`, `maxItems()` and `getOptionLabelsUsing()` throw on a picker that holds one record, and so does `multiple()` on a relationship that holds one.
 
@@ -134,7 +135,7 @@ ModalTableSelect::make('project_id')
 
 ## Drawing labels as badges
 
-Under `multiple()` each record is drawn as a badge. On a single picker the label is plain text. You may change either using `badge()`, and colour the badge using `badgeColor()`, which takes `primary`, `danger`, `success`, `warning`, `info` or `gray` (`primary` by default).
+Under `multiple()`, each record is drawn as a badge. On a single picker, the label is plain text. You may change either using the `badge()` method, and colour the badge using `badgeColor()`. It takes `primary`, `danger`, `success`, `warning`, `info` or `gray`, and is `primary` by default.
 
 ```php
 use App\Tables\ProjectsPickerTable;
@@ -147,11 +148,11 @@ ModalTableSelect::make('project_id')
     ->badgeColor('success')
 ```
 
-Pass `badge(false)` on a `multiple()` picker to list the labels as text instead.
+To list the labels of a `multiple()` picker as text instead, pass `badge(false)`.
 
 ## Customising the slide-over
 
-`selectAction()` hands you the action that opens the slide-over, so you may change its label, modal heading, description, submit and cancel labels, width, dismissal settings, and sticky header and footer. By default the slide-over is titled with the field's label and its submit button reads "Select". `slideOver(false)` opens a centred modal instead.
+The `selectAction()` method hands you the action that opens the slide-over. You may change its label, modal heading, description, submit and cancel labels, width, dismissal settings, and sticky header and footer. By default, the slide-over is titled with the field's label and its submit button reads "Select". Calling `slideOver(false)` on the action opens a centred modal instead.
 
 ```php
 use App\Tables\ProjectsPickerTable;
@@ -167,11 +168,11 @@ ModalTableSelect::make('project_id')
         ->modalSubmitActionLabel('Use this project'))
 ```
 
-The slide-over has nothing to draw a form, a confirmation or a URL with, so an action that sets `action()`, `url()`, `requiresConfirmation()` or a modal form, or any other modal setting it does not draw, throws when the field is serialized. The trigger draws only the action's label, so an icon, a tooltip, a size, a color or `iconButton()` throws too.
+The slide-over cannot draw a form, a confirmation or a URL. An action that sets `action()`, `url()`, `requiresConfirmation()` or a modal form, or any other modal setting it does not draw, throws when the field is serialized. The trigger draws only the action's label, so an icon, a tooltip, a size, a color or `iconButton()` throws too.
 
 ## Passing arguments to the table
 
-You may hand values to the table class using `tableArguments()`. `configure()` reads them through `$table->getArguments()` while it runs.
+You may hand values to the table class using the `tableArguments()` method. `configure()` reads them through `$table->getArguments()` while it runs.
 
 ```php
 use App\Tables\ProjectsPickerTable;
@@ -200,7 +201,7 @@ What the field writes depends on the relationship it names.
 
 A picker that is hidden, disabled or `dehydrated(false)` keeps what the record already has.
 
-A resource page does the saving for you. On your own page, fill the form with `fillRelationships()`, then in the controller save the record without the relationship state and let the form save the rest:
+A resource page does the saving for you. On your own page, fill the form using `fillRelationships()`. Then, in the controller, save the record without the relationship state and let the form save the rest:
 
 ```php
 $validated = $request->validated();
@@ -211,9 +212,9 @@ $form->saveRelationships($task, $validated);
 
 ## Limitations
 
-The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it must be a `BelongsTo` named for its foreign key. It throws when it sits in an action's modal, a repeater item, a builder block, a select's option form or a deferred container or region, because the table loads on the page's own requests and those redraw neither a modal nor a row.
+The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it must be a `BelongsTo` named for its foreign key. It throws in an action's modal, a repeater item, a builder block, a select's option form or a deferred container or region. The table loads on the page's own requests, and those redraw neither a modal nor a row.
 
-A relationship picker's name must not contain a dot: use the relation's foreign key, or the relation's own name. A `MorphTo` relationship and a nested relationship name such as `category.parent` are refused. Oriel has no separate table select component, so `tableSelect()` throws: the table settings are this field's own.
+A relationship picker's name must not contain a dot. Use the relation's foreign key, or the relation's own name. The field refuses a `MorphTo` relationship and a nested relationship name such as `category.parent`. Oriel has no separate table select component, so `tableSelect()` throws. The table settings are this field's own.
 
 ## Method reference
 

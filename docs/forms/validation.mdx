@@ -1,6 +1,7 @@
 ---
 title: "Validation"
 description: "Validate a form with a Laravel form request, compose its rules from the fields, validate live with Precognition, and see how errors appear on compound fields, repeater rows, uploads, tabs and wizard steps."
+keywords: ["required if", "required unless", "form request", "rules", "error messages", "live validation", "conditional validation"]
 ---
 
 An Oriel form submits like any Inertia request, so your application validates it with a form request. The request is the authority on what is valid, and the fields can feed it the rules they already declare.
@@ -30,7 +31,7 @@ class ContactRequest extends FormRequest
 
 ## Composing rules from the schema
 
-Written by hand, the rules above repeat what the form already says. Extend `SchemaFormRequest` instead, return the form from `schema()`, and the request derives its rules, attribute names and messages from the fields.
+Written by hand, the rules above repeat what the form already says. Instead, extend `SchemaFormRequest` and return the form from `schema()`. The request derives its rules, attribute names and messages from the fields.
 
 ```php app/Http/Requests/ContactRequest.php
 namespace App\Http\Requests;
@@ -50,7 +51,7 @@ class ContactRequest extends SchemaFormRequest
 
 Build the form in `schema()` the way your page builds it. The action URL does not matter there. The posted body is pushed into the form as its state, so every condition and closure rule reads what the user submitted. That consumes the form instance, so do not reuse it to render the page.
 
-Your own word goes in `ownRules()`, `ownAttributes()` and `ownMessages()`. Each returns an array that is merged over the derived one by key, so a key you declare replaces the derived entry for that key entirely.
+You may add your own rules, attribute names and messages using `ownRules()`, `ownAttributes()` and `ownMessages()`. Each returns an array that is merged over the derived one by key, so a key you declare replaces the derived entry for that key entirely.
 
 ```php app/Http/Requests/ContactRequest.php
 namespace App\Http\Requests;
@@ -82,7 +83,7 @@ class ContactRequest extends SchemaFormRequest
 }
 ```
 
-Do not declare `rules()`, `attributes()` or `messages()` on a composing request. Composition throws a `LogicException` when it finds one, so use `ownRules()`, `ownAttributes()` and `ownMessages()`.
+Do not declare `rules()`, `attributes()` or `messages()` on a composing request. Composition throws a `LogicException` when it finds one. Use the `own*()` methods instead.
 
 If your request already extends another class, add the `Oriel\Oriel\Http\Concerns\ComposesSchemaValidation` trait to it instead. It behaves exactly like `SchemaFormRequest`, and you implement `schema()` and the `own*()` methods the same way.
 
@@ -94,11 +95,11 @@ Each of these options contributes to the request that composes the form.
 - `rule()` adds one rule and `rules()` adds several, including a pipe delimited string. Both take a second `condition` argument.
 - `nestedRecursiveRule()` and `nestedRecursiveRules()` add rules for each value of an array field, under `{name}.*`. They are for fields such as a tags input, not for a repeater or a builder.
 - `distinct()` on a field inside a repeater or builder row refuses a value another row holds. Laravel's own `distinct` string on such a field checks one row at a time and never fails. See [keeping a value unique across rows](/forms/repeater#keeping-a-value-unique-across-rows).
-- `unique()` adds Laravel's `unique` rule, as in Filament v5: `unique(table: null, column: null, ignorable: null, ignoreRecord: null, modifyRuleUsing: null)`. The table defaults to the form's model (a resource's, a relationship's related model, or an edited record's class) and the column to the field's name. On edit the record is ignored, so it keeps its own value; pass `ignoreRecord: false`, or call `uniqueValidationIgnoresRecordByDefault(false)`, to judge it too, or `ignorable` to ignore another record. `modifyRuleUsing` receives `$rule` and may return a replacement, for example `fn (Unique $rule) => $rule->where('team_id', $teamId)`. With no table and no model the rule is left out.
-- `scopedUnique()` refuses a value another row already holds, as Filament v5's does: `scopedUnique(model: null, column: null, ignorable: null, ignoreRecord: null, modifyQueryUsing: null)`. Unlike `unique()` it asks the model's own Eloquent query, so the model's global scopes apply (a row they hide does not count as taken). The model defaults to the form's model and the column to the field's name, the record is ignored on edit as with `unique()`, and `modifyQueryUsing` receives `$query` and may return a replacement.
-- `exists()` adds Laravel's `exists` rule, as in Filament v5: `exists(table: null, column: null, modifyRuleUsing: null)`. The table defaults to the form's model (a model class or a table name) and the column to the field's name; `modifyRuleUsing` receives `$rule`. With no table and no model the rule is left out.
-- `scopedExists()` refuses a value no row holds, as Filament v5's does: `scopedExists(model: null, column: null, modifyQueryUsing: null)`. It asks the model's own Eloquent query, so the model's global scopes apply, while soft deleted rows still count, as in v5. The model defaults to the form's model and the column to the field's name; with no model the rule is left out.
-- `validationAttribute()` names the field in Laravel's messages. It defaults to the label with its first letter lowercased, so a label of "Company name" reads as "The company name field is required."
+- `unique()` adds Laravel's `unique` rule: `unique(table: null, column: null, ignorable: null, ignoreRecord: null, modifyRuleUsing: null)`. The table defaults to the form's model (a resource's, a relationship's related model, or an edited record's class) and the column to the field's name. On edit the rule ignores the record, so it keeps its own value. To judge it too, pass `ignoreRecord: false` or call `uniqueValidationIgnoresRecordByDefault(false)`. To ignore another record, pass `ignorable`. `modifyRuleUsing` receives `$rule` and may return a replacement, for example `fn (Unique $rule) => $rule->where('team_id', $teamId)`. With no table and no model, the rule is left out.
+- `scopedUnique()` refuses a value another row already holds: `scopedUnique(model: null, column: null, ignorable: null, ignoreRecord: null, modifyQueryUsing: null)`. Unlike `unique()`, it asks the model's own Eloquent query, so the model's global scopes apply and a row they hide does not count as taken. The model defaults to the form's model and the column to the field's name. The rule ignores the record on edit, as `unique()` does, and `modifyQueryUsing` receives `$query` and may return a replacement.
+- `exists()` adds Laravel's `exists` rule: `exists(table: null, column: null, modifyRuleUsing: null)`. The table defaults to the form's model (a model class or a table name) and the column to the field's name. `modifyRuleUsing` receives `$rule`. With no table and no model, the rule is left out.
+- `scopedExists()` refuses a value no row holds: `scopedExists(model: null, column: null, modifyQueryUsing: null)`. It asks the model's own Eloquent query, so the model's global scopes apply, while soft deleted rows still count. The model defaults to the form's model and the column to the field's name. With no model, the rule is left out.
+- `validationAttribute()` names the field in Laravel's messages. By default, it is the label with its first letter lowercased, so a label of "Company name" reads as "The company name field is required."
 - `validationMessages()` sets custom messages keyed by rule name, such as `['required' => 'Name the company.']`. It replaces the whole map.
 - `maxLength()` and `minLength()` add `max:` and `min:`. A repeater, a builder, a multiple select and a checkbox list add `array` plus `min:` and `max:` from `minItems()` and `maxItems()`, and a builder enforces each block's own `maxItems()`.
 - A select with a fixed list of options adds an `in` rule, and a multiple select adds it under `{name}.*`. Options loaded from a URL or a search callback add nothing, because a partial list is not a closed one. `boolean()` on a radio, a select or toggle buttons adds `boolean` instead.
@@ -145,13 +146,13 @@ A field's rules are assembled in a fixed order, which matters when two rules spe
 
 ### Excluding fields from validation
 
-Some fields derive an `exclude` rule instead of their own rules, which drops the key from `validated()` and skips every other rule on it. The fields are those hidden by a condition, those inside a hidden container, those marked `dehydrated(false)`, disabled fields that do not call `dehydrated()`, and those inside a disabled container.
+Some fields derive an `exclude` rule instead of their own rules, which drops the key from `validated()` and skips every other rule on it. The fields are those [hidden by a condition](/advanced/reactivity#showing-a-field-only-when-it-applies), those inside a hidden container, those marked `dehydrated(false)`, disabled fields that do not call `dehydrated()`, and those inside a disabled container.
 
 The server decides this from the values that were posted, never from what the browser claims was visible. A `required()` field that is not on screen can never fail with an error the user cannot see. Sibling rules still read an excluded field's posted value, which is how `confirmed` works against `password_confirmation` above.
 
 A disabled field, or one marked `dehydrated(false)`, posts a value the form did not let the user write. Conditions that read such a field see the record's value, or its default when there is none, instead of the posted one.
 
-Composition widens `validated()`. The derived rules name every field in the schema, so a request that mass assigns `validated()` writes every schema field. Narrow it with `dehydrated(false)` on the field, or with an `ownRules()` entry of `['exclude']` for the key.
+Composition widens `validated()`. The derived rules name every field in the schema, so a request that mass assigns `validated()` writes every schema field. To narrow it, call `dehydrated(false)` on the field, or add an `ownRules()` entry of `['exclude']` for the key.
 
 Two fields that share one name are refused, because a rule set, an error and a posted value can belong to only one of them.
 
@@ -224,7 +225,7 @@ Editing a field clears its own message right away, along with any child messages
 
 ## Validating live
 
-You may validate a field before the form is submitted using `live()`. A text field validates when the user leaves it, so an error never appears halfway through an email address. `onBlur` and `debounce` only change when the form's conditions are re-evaluated, as [reactivity](/advanced/reactivity#choosing-when-a-field-reacts) describes.
+You may validate a field before the form is submitted using the `live()` method. A text field validates when the user leaves it, so an error never appears halfway through an email address. `onBlur` and `debounce` only change when the form's conditions are re-evaluated, as [reactivity](/advanced/reactivity#choosing-when-a-field-reacts) describes.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -239,7 +240,7 @@ TextInput::make('email')
 Live validation runs through Laravel Precognition. A precognitive request returns after validation and never reaches your controller.
 
 <Warning>
-On a Page, a live field whose form posts to a route without the `HandlePrecognitiveRequests` middleware refuses to render: add the middleware, or exclude it with `withoutMiddleware()` when your controller answers Precognition itself.
+On a Page, a live field whose form posts to a route without the `HandlePrecognitiveRequests` middleware refuses to render. Add the middleware, or exclude it using `withoutMiddleware()` when your controller answers Precognition itself.
 </Warning>
 
 ```php
@@ -270,7 +271,7 @@ A compound field marked `live()` checks only the rules on its own key, such as `
 
 ## Validating repeater items
 
-A repeater draws each failure on the row it came from. Write ordinary wildcard rules and Laravel reports the failing position:
+A [repeater](/forms/repeater) draws each failure on the row it came from. Write ordinary wildcard rules, and Laravel reports the failing position:
 
 ```php
 namespace App\Http\Requests;
@@ -295,7 +296,7 @@ A composing request derives these keys itself. Each row's fields are validated a
 
 ## Validating uploads
 
-The value of an upload field is a token your own upload endpoint issued after storing the file, not the file itself. The endpoint validates the file, which `validateUpload()` on the field does against its declared limits. Your form request validates the token with the `SignedUpload` rule. A composing request derives it, and a hand written one declares it:
+The value of an [upload field](/forms/file-upload) is a token your own upload endpoint issued after storing the file, not the file itself. The endpoint validates the file, which `validateUpload()` on the field does against its declared limits. Your form request validates the token using the `SignedUpload` rule. A composing request derives it, and a hand written one declares it:
 
 ```php
 namespace App\Http\Requests;
@@ -320,9 +321,9 @@ Do not write `file` or `mimes` on the field's key. The submitted value is a stri
 
 ## Showing errors in hidden tabs
 
-A failed submit never leaves an error out of sight. When a form has tabs, the first tab that contains an error opens and every tab with an error is marked, so a second failure is visible immediately. A collapsed section that contains an error expands. Then the first field showing an error is scrolled into view, as Filament v5 does, without moving focus.
+A failed submit never leaves an error out of sight. When a form has tabs, the first tab that contains an error opens and every tab with an error is marked, so a second failure is visible immediately. A collapsed section that contains an error expands. Then the first field showing an error is scrolled into view, without moving focus.
 
-Compound field errors count too: a failure keyed `skills.1` reveals the tab holding the `skills` field. The tab is revealed when the set of failing fields changes, which means a submit or a live result, so a tab you switch to afterwards stays open. The marker is an icon with text that assistive technology announces, never color alone.
+Compound field errors count too. A failure keyed `skills.1` reveals the tab holding the `skills` field. The tab is revealed when the set of failing fields changes, which means a submit or a live result, so a tab you switch to afterwards stays open. The marker is an icon with text that assistive technology announces, never color alone.
 
 ## Validating wizard steps
 

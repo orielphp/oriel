@@ -1,6 +1,7 @@
 ---
 title: "Builder"
-description: "A field holding an ordered list of typed blocks, each with its own schema, that readers add from a picker, reorder, duplicate and collapse."
+description: "Ordered list of typed blocks, each with its own schema, that readers add from a picker, reorder, duplicate and collapse. Covers block pickers, limits, icons and the stored shape."
+keywords: ["blocks", "page builder", "flexible content", "content blocks", "layout builder"]
 ---
 
 The builder collects a list of blocks where each block is one of several types. Reach for it when the pieces differ, such as a heading, a paragraph and a quote on a page. When every row has the same fields, use a [repeater](/forms/repeater).
@@ -50,11 +51,11 @@ Builder::make('content')
   <img className="hidden dark:block" src="/images/forms/builder/plain-dark.png" alt="Builder labelled Blocks holding a heading block and a paragraph block, each with its own fields and controls" />
 </Frame>
 
-The builder starts empty. It has no `defaultItems()`, because there is no answer to which type a default block would be; the reader picks the first block. Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+The builder starts empty. It has no `defaultItems()`, because no type is the obvious default, so the reader picks the first block. [The forms overview](/forms/overview) covers the label, helper text and other options every field shares.
 
 ## Defining blocks
 
-You declare each type the builder can hold with `blocks()`, which takes a list of `Block` instances. A block's schema works like a repeater row's schema, and `columns()` lays its fields out in a grid. A block with no `columns()` stacks its fields in one column.
+You may declare each type the builder can hold using the `blocks()` method, which takes a list of `Block` instances. A block's schema works like a repeater row's schema, and `columns()` lays its fields out in a grid. A block with no `columns()` stacks its fields in one column.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -77,7 +78,7 @@ The name you pass to `Block::make()` is the type stored with each block. It must
 
 ## Labeling blocks and choosing icons
 
-A block's label is the text the picker and the block's heading show. You may set it using `label()`. Without one, the label is derived from the name, so `Block::make('pull-quote')` is titled "Pull Quote".
+A block's label is the text the picker and the block's heading show. You may set it using the `label()` method. Without one, the label comes from the name, so `Block::make('pull-quote')` is titled "Pull Quote".
 
 You may put an icon beside the label in the picker using `icon()`:
 
@@ -91,7 +92,7 @@ Block::make('quote')
     ->schema([Textarea::make('quote')->label('Quote')])
 ```
 
-Oriel ships a small set of icons. For any other name, register the icon on the client with `registerIcons()` from `@orielphp/vue3`, once in your application's entry file:
+Oriel ships a small set of icons. For any other name, register the icon on the client using `registerIcons()` from `@orielphp/vue3`, once in your application's entry file:
 
 ```ts
 import { Heading, Quote, Text } from '@lucide/vue';
@@ -111,7 +112,7 @@ The add control opens a menu listing every declared block by its label and icon.
   <img className="hidden dark:block" src="/images/forms/builder/picker-dark.png" alt="Builder with the block picker open in two columns, listing Heading, Paragraph and Pull quote with their icons" />
 </Frame>
 
-The button reads "Add block". You may change it using `addActionLabel()`, and move it using `addActionAlignment()` with `start` (the default), `center` or `end`:
+By default, the button reads "Add block". You may change it using `addActionLabel()`, and move it using `addActionAlignment()` with `start` (the default), `center` or `end`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -126,11 +127,11 @@ Builder::make('sections')
     ->addActionAlignment('end')
 ```
 
-`left` and `right` are accepted as `start` and `end`. Other alignments are refused.
+The method accepts `left` and `right` as `start` and `end`. It refuses other alignments.
 
 ### Laying out the picker
 
-A builder with many block types can arrange the menu in columns. `blockPickerColumns()` takes a number, which applies from the `lg` breakpoint upward, or an array keyed by breakpoint such as `['default' => 2, 'lg' => 3]`. The menu's label always spans the full width above the entries.
+A builder with many block types can arrange the menu in columns using the `blockPickerColumns()` method. It takes a number, which applies from the `lg` breakpoint upward, or an array keyed by breakpoint such as `['default' => 2, 'lg' => 3]`. The menu's label always spans the full width above the entries.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -148,11 +149,11 @@ Builder::make('sections')
     ->blockPickerWidth(Width::Large)
 ```
 
-When you set columns without a width, the menu widens to fit: 2 columns use `md`, 3 use `2xl`, 4 use `4xl`, 5 use `6xl` and 6 use `7xl`. One column, or more than six, keeps the menu's default width. `blockPickerWidth()` takes a `Width` and overrides this.
+When you set columns without a width, the menu widens to fit. Two columns use `md`, 3 use `2xl`, 4 use `4xl`, 5 use `6xl` and 6 use `7xl`. One column, or more than six, keeps the menu's default width. `blockPickerWidth()` takes a `Width` and overrides this.
 
 ### Searching the picker
 
-`searchable()` adds a search box above the entries that narrows them by label as the reader types. The match ignores case and finds the text anywhere in the label. The box takes focus when the picker opens, and every opening starts unfiltered. The arrow keys move through the remaining entries and Enter adds the highlighted block. The first Escape clears the search and the next one closes the picker.
+You may add a search box above the entries, which narrows them by label as the reader types, using the `searchable()` method. The match ignores case and finds the text anywhere in the label. The box takes focus when the picker opens, and every opening starts unfiltered. The arrow keys move through the remaining entries and Enter adds the highlighted block. The first Escape clears the search and the next one closes the picker.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -170,11 +171,11 @@ Builder::make('sections')
     ->searchDebounce(200)
 ```
 
-`searchPrompt()` and `noSearchResultsMessage()` replace the two default texts, "Search blocks" and "No blocks match your search." `searchDebounce()` waits that many milliseconds before filtering and defaults to none. Using any of the three without `searchable()` throws, since there is no search box for it to change.
+`searchPrompt()` and `noSearchResultsMessage()` replace the two default texts, "Search blocks" and "No blocks match your search." `searchDebounce()` waits that many milliseconds before filtering. By default, there is no wait. Using any of the three without `searchable()` throws, because there is no search box for it to change.
 
 ### Inserting a block between two others
 
-A new block lands at the end of the list unless you enable `addBetweenAction()`. It places a picker in every gap between blocks, so the reader can insert a block where it belongs:
+By default, a new block lands at the end of the list. To let the reader insert a block where it belongs, enable `addBetweenAction()`. It places a picker in every gap between blocks:
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -195,7 +196,7 @@ A builder holding three blocks draws two between pickers. Nothing is drawn after
 
 ## Limiting the number of blocks
 
-`minItems()` and `maxItems()` bound the number of blocks across all types. A block's own `maxItems()` bounds how many blocks of that one type the reader may add. Once a limit is reached, the picker greys out the type (or, at the builder's limit, every type), and the duplicate and add controls disable. At `minItems()`, the remove buttons disable.
+`minItems()` and `maxItems()` bound the number of blocks across all types. A block's own `maxItems()` bounds how many blocks of that one type the reader may add. Once a limit is reached, the picker greys out the type, or every type at the builder's limit, and the duplicate and add controls disable. At `minItems()`, the remove buttons disable.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -211,11 +212,11 @@ Builder::make('sections')
     ->maxItems(6)
 ```
 
-In the browser these limits are controls. A [composing request](/forms/validation) turns the builder's `minItems()` and `maxItems()` into `min:` and `max:` rules, and refuses more blocks of a type than the block's own `maxItems()` allows. A hand written request needs those rules itself.
+In the browser these limits are controls. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) turns the builder's `minItems()` and `maxItems()` into `min:` and `max:` rules, and refuses more blocks of a type than the block's own `maxItems()` allows. A hand written request needs those rules itself.
 
 ## Reordering blocks
 
-Reordering is on by default. Each block has a grip that the reader drags, or focuses and moves with the arrow keys. You may add up and down buttons using `reorderableWithButtons()`, and remove the grip using `reorderableWithDragAndDrop(false)`, which leaves the buttons. `reorderable(false)` turns reordering off entirely.
+By default, reordering is on. Each block has a grip that the reader drags, or focuses and moves with the arrow keys. You may add up and down buttons using the `reorderableWithButtons()` method, and remove the grip using `reorderableWithDragAndDrop(false)`, which leaves the buttons. `reorderable(false)` turns reordering off entirely.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -230,11 +231,11 @@ Builder::make('sections')
     ->reorderableWithDragAndDrop(false)
 ```
 
-Turning the grip off with no buttons leaves no way to reorder, so the builder throws. Combine `reorderableWithButtons()` with `reorderable(false)` and it throws too.
+Turning the grip off with no buttons leaves no way to reorder, so the builder throws. Combining `reorderableWithButtons()` with `reorderable(false)` throws too.
 
 ## Duplicating blocks
 
-`cloneable()` adds a button to each block's header that inserts a copy of the block and its values. It disables when the builder is at its `maxItems()` or the block's type is at its own, and it is hidden when you turn off adding.
+You may add a button to each block's header that inserts a copy of the block and its values using the `cloneable()` method. It disables when the builder is at its `maxItems()` or the block's type is at its own, and it is hidden when you turn off adding.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -250,7 +251,7 @@ Builder::make('sections')
 
 ## Confirming before a block changes
 
-You may customise the remove, duplicate and add controls with `deleteAction()`, `cloneAction()` and `addAction()`, as on a [repeater](/forms/repeater#confirming-before-a-row-changes). Each closure receives the control as `$action`, and a control draws only its label and a confirmation. The add control opens the block picker, so it takes a label and refuses a confirmation.
+You may customise the remove, duplicate and add controls using `deleteAction()`, `cloneAction()` and `addAction()`, as on a [repeater](/forms/repeater#confirming-before-a-row-changes). Each closure receives the control as `$action`, and a control draws only its label and a confirmation. The add control opens the block picker, so it takes a label and refuses a confirmation.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -268,7 +269,7 @@ Builder::make('content')
 
 ## Collapsing blocks
 
-`collapsible()` adds a button to each block's header that hides or shows the block's fields. `collapsed()` starts every block collapsed and implies `collapsible()`.
+You may add a button to each block's header that hides or shows the block's fields using the `collapsible()` method. `collapsed()` starts every block collapsed and implies `collapsible()`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -305,11 +306,11 @@ Options that style the picker have nothing to change once adding is off, so `add
 
 ## Customizing block headers
 
-Each block draws a header with its heading and its controls. These methods change what the header shows.
+Each block draws a header with its heading and its controls. The methods below change what the header shows.
 
 `blockNumbers(false)` drops the position from the heading ("Heading" instead of "Heading 1"). `blockLabels(false)` removes the heading text and its number but keeps the row and its controls. `truncateBlockLabel(false)` lets a long heading wrap instead of cutting it to one line. Every per-block control keeps its position in its accessible name, such as "Collapse block 2", so a block stays identifiable without a visible number.
 
-`blockIcons()` draws each block's own icon in its header, before the heading. The icon is decoration, so it is hidden from assistive technology. The picker shows icons whether or not this is on.
+`blockIcons()` draws each block's own icon in its header, before the heading. The icon is decoration, so it is hidden from assistive technology. The picker shows icons whether or not this is on. `blockIcons()` throws when no block declares an icon, because it would draw nothing.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -332,8 +333,6 @@ Builder::make('page')
   <img className="block dark:hidden" src="/images/forms/builder/block-icons.png" alt="Builder labelled Page with a heading block and a paragraph block, each header showing the block's icon, its label, and up and down buttons" />
   <img className="hidden dark:block" src="/images/forms/builder/block-icons-dark.png" alt="Builder labelled Page with a heading block and a paragraph block, each header showing the block's icon, its label, and up and down buttons" />
 </Frame>
-
-`blockIcons()` throws when no block declares an icon, because it would draw nothing.
 
 `blockHeaders(false)` removes the header entirely, and every control in it with it. The builder throws if you combine it with `reorderable()`, `reorderableWithButtons()`, `collapsible()`, `cloneable()`, `blockIcons()` or item actions, since each of those is drawn in the header and nowhere else. A header left with nothing in it, such as when you turn off every control and `blockLabels()`, is not drawn:
 
@@ -373,13 +372,13 @@ Cast the column as an array on your model (`'content' => 'array'`) to store it. 
 
 ### Keeping blocks of an unknown type
 
-Stored content outlives schema changes. A stored block whose type your `blocks()` no longer declares is not dropped. It renders as a read-only placeholder naming the type and goes back unchanged on the next submit, where a composing request refuses its `type` until the reader removes it. The development console also warns about it.
+Stored content outlives schema changes. The builder does not drop a stored block whose type your `blocks()` no longer declares. It renders as a read-only placeholder naming the type and goes back unchanged on the next submit, where a composing request refuses its `type` until the reader removes it. The development console also warns about it.
 
 ## Validating blocks
 
-A [composing request](/forms/validation) derives block rules for you: each block's fields are validated against the rules its own type declares, and each block's `type` must be one you declared. A failure is keyed by the block's position, such as `content.1.data.body`, and stays on its block when the reader reorders, duplicates or removes blocks. [Validating repeater items](/forms/validation#validating-repeater-items) describes the same routing for rows.
+A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives block rules for you: each block's fields are validated against the rules its own type declares, and each block's `type` must be one you declared. A failure is keyed by the block's position, such as `content.1.data.body`, and stays on its block when the reader reorders, duplicates or removes blocks. [Validating repeater items](/forms/validation#validating-repeater-items) describes the same routing for rows.
 
-In a hand-written request, write one rule for the type and use `Rule::forEach` for the per-type rules. The keys the closure returns are relative to the block, so `data.text` and not `content.1.data.text`:
+In a hand written request, write one rule for the type and use `Rule::forEach` for the per-type rules. The keys the closure returns are relative to the block, so `data.text` and not `content.1.data.text`:
 
 ```php
 namespace App\Http\Requests;
@@ -413,7 +412,7 @@ Do not condition a rule on the block type with `$validator->sometimes('content.*
 
 ## Adding actions to each block
 
-`extraItemActions()` draws your own actions in every block's header. An action whose `action()` closure does not ask for `$set` runs on the page's call route, as on a [repeater](/forms/repeater#running-a-closure-from-an-item), where `$component->getItemState($arguments['item'])` returns the block's `data` validated. An action posting to a route of its own (`action('/url')`) is answered there. Its click posts the builder's blocks and the position it came from to that route. The handler reads the block through `MountedItem`, naming the same field the page draws, where the raw and validated state hold the block's `type` beside its `data`, judged by the rules of that block's own type.
+You may draw your own actions in every block's header using the `extraItemActions()` method. An action whose `action()` closure does not ask for `$set` runs on the page's call route, as on a [repeater](/forms/repeater#running-a-closure-from-an-item), where `$component->getItemState($arguments['item'])` returns the block's `data` validated. An action posting to a route of its own (`action('/url')`) is answered there. Its click posts the builder's blocks and the position it came from to that route. The handler reads the block through `MountedItem`, naming the same field the page draws, where the raw and validated state hold the block's `type` beside its `data`, judged by the rules of that block's own type.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -502,15 +501,21 @@ An answer cannot add or remove blocks when `addable(false)` or `deletable(false)
 - `deleteAction(?Closure $callback)` Customise the remove control's label and confirmation.
 - `cloneAction(?Closure $callback)` Customise the duplicate control's label and confirmation.
 - `addAction(?Closure $callback)` Customise the add control's label.
+- `getName()` The name the builder was made with.
+- `getItemStateSnapshot(string $key)` The block at that position as the form holds it, for an item action's closures.
+- `getItemState(string $key)` The block at that position validated, inside an item action's closure on the page's call route.
+- `getRawItemState(string $key)` Deprecated alias of `getItemStateSnapshot()`.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).
 
 ### Block
 
-- `Block::make(string $name)` A block type. The name is the stored `type`, unique in the builder, with no dot.
+- `Block::make(?string $name = null)` A block type. The name is the stored `type`, unique in the builder, with no dot.
 - `label(string|Closure $label)` Label for the picker and the heading. Derived from the name by default.
 - `icon(string|Closure $icon)` Icon beside the label in the picker. Register names outside the core set with `registerIcons()`.
 - `schema(array $components)` The block's own fields.
 - `columns(int|array $columns = 2)` Grid columns for the block's fields. One column by default.
 - `maxItems(int|Closure $count)` Most blocks of this type. Greys the type out in the picker and is enforced under composition.
 - `disabled(bool|Closure $condition = true)` Disable every field in the block.
+- `disabledOn(Operation|array|string $operations)` Disable every field in the block on these operations.
+- `hiddenLabel(Closure|bool $condition = true)` Hide the block's heading text.
