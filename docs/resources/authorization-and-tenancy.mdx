@@ -1,9 +1,10 @@
 ---
 title: "Authorization and tenancy"
-description: "How a resource asks the model's policy before it opens a page or writes, what answers 404 and 403, which buttons hide when the policy refuses, and how to scope a resource to a tenant."
+description: "Control who can see and change records: how a resource asks the model's policy, what answers 403 or 404, which buttons hide, and how to scope a resource to a tenant."
+keywords: ["policy", "gate", "permissions", "403", "404", "multi tenant", "scope by team", "who can see"]
 ---
 
-A resource asks your model's policy before every page it opens and every write it handles, so a refused request draws and writes nothing. Reads, your own buttons and tenant scoping are yours to declare with ordinary Laravel pieces: middleware, policies and global scopes.
+A resource asks your model's policy before every page it opens and every write it handles, so a refused request draws and writes nothing. Your own buttons and tenant scoping stay yours to declare, with ordinary Laravel pieces: middleware, policies and global scopes.
 
 ```php app/Policies/ProjectPolicy.php
 namespace App\Policies;
@@ -29,7 +30,7 @@ With this policy registered, `ProjectResource` refuses an update or a delete fro
 
 ## Asking the policy before a write
 
-The write routes a resource binds ask the model's policy for one ability each, with the record where there is one.
+Each write route a resource binds asks the model's policy for one ability, with the record where there is one:
 
 | Route | Policy method | Arguments |
 | --- | --- | --- |
@@ -39,25 +40,25 @@ The write routes a resource binds ask the model's policy for one ability each, w
 | `restore` | `restore` | the user and the record |
 | `forceDelete` | `forceDelete` | the user and the record |
 
-The check goes through Laravel's `Gate` for the default guard, so a policy method that needs a signed in user refuses a guest. Declare the user parameter as nullable to let a guest through.
+The check goes through Laravel's `Gate` for the default guard, so a policy method that needs a signed in user refuses a guest. To let a guest through, declare the user parameter as nullable.
 
-A denied `store` or `update` is refused before the form request validates, a Precognition request included, so a refused viewer learns nothing from validation errors.
+Oriel refuses a denied `store` or `update` before the form request validates, a Precognition request included, so a refused viewer learns nothing from validation errors.
 
 ## Understanding the default when no policy exists
 
 A model with no policy, or a policy that does not declare the method, allows the request. An application that never wrote a policy keeps working, and one that did starts being asked.
 
-A `Gate::before()` callback still applies in that case. When it returns `false` or a denying `Response`, the write is refused. When it returns `null` or `true`, the request goes ahead.
+A `Gate::before()` callback still applies in that case. If it returns `false` or a denying `Response`, the write is refused. If it returns `null` or `true`, the request goes ahead.
 
 ## Choosing between 404 and 403
 
-The record is resolved before the policy is asked. A row outside the resource's scope answers 404 whatever the policy says, and a row inside it answers 403 when the policy refuses.
+Oriel resolves the record before it asks the policy. A row outside the resource's scope answers 404 whatever the policy says, and a row inside it answers 403 when the policy refuses.
 
-The scope is the list table's query, so a row the list hides cannot be opened, updated or deleted by guessing its id. A table whose query uses `limit()` or `offset()` cannot scope a lookup and throws; override `recordRouteBindingQuery()` to say which records may be reached.
+The scope is the list table's query, so a row the list hides cannot be opened, updated or deleted by guessing its id. A table whose query uses `limit()` or `offset()` cannot scope a lookup and throws. Override `recordRouteBindingQuery()` to say which records may be reached.
 
 ## Answering differently or opting out
 
-Override `authorizeMutation()` on the resource to change what is asked. `$ability` is one of `create`, `update`, `delete`, `restore` or `forceDelete`, and `$record` is `null` for `create`.
+You may change what is asked by overriding `authorizeMutation()` on the resource. `$ability` is one of `create`, `update`, `delete`, `restore` or `forceDelete`, and `$record` is `null` for `create`:
 
 ```php app/Resources/ProjectResource.php
 namespace App\Resources;
@@ -82,13 +83,13 @@ class ProjectResource extends Resource
 }
 ```
 
-An empty body opts the resource out of the check entirely. Relation managers have the same hook on their own class, covered under [relation managers](/resources/relation-managers).
+An empty body opts the resource out of the check entirely. Relation managers have the same hook on their own class, which [relation managers](/resources/relation-managers) covers.
 
 ## Hiding buttons the viewer may not use
 
-The actions Oriel builds hide where their route would refuse. The list page's New action hides when `create` is refused, the view page's Edit action when `update` is refused for its record, and `deleteAction()`, `restoreAction()` and `forceDeleteAction()` on each row whose ability is refused. Each asks `canWrite()`, which runs the same `authorizeWrite()` as the route, so an `authorizeMutation()` override reaches the button too. Calling `visible()` on `deleteAction()`, or `hidden()` on `restoreAction()` or `forceDeleteAction()`, replaces that check.
+The actions Oriel builds hide where their route would refuse. The list page's New action hides when `create` is refused. The view page's Edit action hides when `update` is refused for its record. `deleteAction()`, `restoreAction()` and `forceDeleteAction()` hide on each row whose ability is refused. Each asks `canWrite()`, which runs the same `authorizeWrite()` as the route, so an `authorizeMutation()` override reaches the button too. Calling `visible()` on `deleteAction()`, or `hidden()` on `restoreAction()` or `forceDeleteAction()`, replaces that check.
 
-An action you build yourself is refused when clicked, not hidden. Hide it with `canWrite()` so the button and the route agree.
+An action you build yourself is refused when clicked, not hidden. To make the button and the route agree, hide it with `canWrite()`:
 
 ```php app/Resources/ProjectResource.php
 namespace App\Resources;
@@ -119,17 +120,28 @@ class ProjectResource extends Resource
 }
 ```
 
-A row action hides per record when its closure names `$record`. See [row actions](/tables/actions/row) for the per record rules. `PolicyCheck::allows()` asks a policy alone, without the parent check a nested resource adds or your `authorizeMutation()` override.
+A row action hides per record when its closure names `$record`. [Row actions](/tables/actions/row) covers the per record rules. `PolicyCheck::allows()` asks a policy alone, without the parent check a nested resource adds or your `authorizeMutation()` override.
 
-Links follow the same checks. A list row, a global search result and a record breadcrumb link to the view page when the reader may view the record, else to the edit page when they may update it, else nowhere (a global search result then links to the list with the row's view or edit action open, as v5's does), the create page's redirect goes to that link for the new record, else to the list, and the edit page's redirect stays on the edit page while the reader may still update the saved record, else goes to that link, else to the list. `getRecordPageUrl()` answers the same question for your own links.
+Links follow the same checks:
 
-Hiding is cosmetic. The route still checks the policy, so a hidden button never makes a refused request safe or unsafe.
+- A list row, a global search result and a record breadcrumb link to the view page when the reader may view the record. Otherwise they link to the edit page when the reader may update it, and otherwise nowhere. A global search result with no link goes to the list with the row's view or edit action open.
+- The create page's redirect goes to that link for the new record, and otherwise to the list.
+- The edit page's redirect stays on the edit page while the reader may still update the saved record. Otherwise it goes to that link, and otherwise to the list.
+
+`getRecordPageUrl()` answers the same question for your own links. Hiding is cosmetic. The route still checks the policy, so a hidden button never makes a refused request safe or unsafe.
 
 ## Guarding pages and routes
 
-Every route of a resource asks the model's policy for `viewAny` first, and answers 403 when the policy refuses. That is every route `routes()` registers: the list page and its reactive re-evaluation, column state, options, export and import routes; the create, edit and view pages and their reactive re-evaluations; the store, update, destroy, restore and force delete routes; and every route a relation manager's `routes()` registers for the resource, where the resource's own `viewAny` comes before the manager's checks. A nested resource answers its parent's 404 or 403 first, asking each ancestor resource's `viewAny` once that ancestor is found, so a refused outer ancestor answers 403 before an inner parent is looked up, then asks its own model's `viewAny`. With no policy, or a policy that declares no `viewAny` method, these routes stay open unless a `Gate::before()` callback refuses. That is the same check that keeps a resource out of the navigation and out of global search, so a reader who cannot see a resource there cannot open any of its pages by URL or write through any of its routes.
+Every route of a resource asks the model's policy for `viewAny` first, and answers 403 when the policy refuses. That covers every route `routes()` registers:
 
-After `viewAny`, each route asks its own checks, as v5's pages do:
+- the list page and its reactive re-evaluation, column state, options, export and import routes
+- the create, edit and view pages and their reactive re-evaluations
+- the store, update, destroy, restore and force delete routes
+- every route a relation manager's `routes()` registers for the resource, where the resource's own `viewAny` comes before the manager's checks
+
+A nested resource answers its parent's 404 or 403 first. It asks each ancestor resource's `viewAny` once that ancestor is found, so a refused outer ancestor answers 403 before an inner parent is looked up. Then it asks its own model's `viewAny`. With no policy, or a policy that declares no `viewAny` method, these routes stay open unless a `Gate::before()` callback refuses.
+
+The same check keeps a resource out of the navigation and out of global search. A reader who cannot see a resource there cannot open any of its pages by URL or write through any of its routes. After `viewAny`, each route asks its own checks:
 
 | Page or route | Asks after `viewAny` |
 | --- | --- |
@@ -140,13 +152,18 @@ After `viewAny`, each route asks its own checks, as v5's pages do:
 | A form select's options and create option routes | `create` without a record and `update` on the record, as the page the form is drawn on |
 | The write routes | `create`, `update`, `delete`, `restore` or `forceDelete` |
 
-The edit and view pages look the record up first, so a missing record answers 404 before `update` or `view` is asked. The create and edit pages ask through `authorizeMutation()`, so an override there reaches the page as it reaches the save. A nested resource's writes also ask the parent's `update`, and its create and edit pages do not, as in v5, so a reader refused the parent's `update` opens the form and is refused on saving. A relation manager's routes ask the related model's policy as [relation managers](/resources/relation-managers) describes. With no policy, or a policy without the method, each page stays open unless a `Gate::before()` callback refuses.
+The edit and view pages look the record up first, so a missing record answers 404 before `update` or `view` is asked. The create and edit pages ask through `authorizeMutation()`, so an override there reaches the page as it reaches the save. A nested resource's writes also ask the parent's `update`, and its create and edit pages do not. A reader refused the parent's `update` opens the form and is refused on saving. A relation manager's routes ask the related model's policy, as [relation managers](/resources/relation-managers) describes. With no policy, or a policy without the method, each page stays open unless a `Gate::before()` callback refuses.
 
 A reader the policy refuses `viewAny` gets the 403 before the record is looked up, so a record key that does not exist answers 403 too, not 404.
 
-Every page also asks its own static `canAccess()`, and so does every route bound to its class: a `CreateRecord` page whose `canAccess()` returns `false` answers its `store` route 403, and an `EditRecord` page's refusal covers `update`, `destroy`, `restore` and `forceDestroy`, before the record is looked up and before anything is written. A relation manager's write routes name no page, so they ask the `canAccess()` of every page that hosts the manager for writes (the edit page, a related records page naming the manager, and every page of the resource when the manager sets `$writableOnAnyPage`) and answer 403 when none allows. A page that does not override `canAccess()` answers as before. A select's create-option route names no page either, so it asks the `canAccess()` of the pages that draw the form (the edit page and the list page for a record, the create page and the list page for none) and answers 403 when none allows.
+Every page also asks its own static `canAccess()`, and so does every route bound to its class. A `CreateRecord` page whose `canAccess()` returns `false` answers its `store` route 403. An `EditRecord` page's refusal covers `update`, `destroy`, `restore` and `forceDestroy`, before the record is looked up and before anything is written. A page that does not override `canAccess()` answers as before.
 
-Add any other guard, such as a signed in user, where you register the resource, with middleware on the route group. Call `routes()` from a routes file, not a service provider, so the registration survives `route:cache`.
+Two kinds of route name no page, so they ask the `canAccess()` of the pages that host them:
+
+- A relation manager's write routes ask every page that hosts the manager for writes. These are the edit page, a related records page naming the manager, and every page of the resource when the manager sets `$writableOnAnyPage`. They answer 403 when none allows.
+- A select's create-option route asks the pages that draw the form. These are the edit page and the list page for a record, and the create page and the list page for none. It answers 403 when none allows.
+
+To add any other guard, such as a signed in user, use middleware on the route group where you register the resource. Call `routes()` from a routes file, not a service provider, so the registration survives `route:cache`:
 
 ```php routes/web.php
 use App\Resources\ProjectResource;
@@ -161,9 +178,9 @@ To drop a page entirely, leave it out of `getPages()`. A resource with only `ind
 
 ## Your own routes beside a resource
 
-A route you register yourself next to a resource, such as an upload, a cell edit, a reorder or an archive endpoint, is not part of `routes()`. It is covered by the middleware you give it and by nothing else: the resource's `viewAny` check, its `canAccess()` and its policy do not reach it, even if its url sits under the resource's. A route without a gate is open to anyone the surrounding middleware lets through.
+A route you register yourself next to a resource, such as an upload, a cell edit, a reorder or an archive endpoint, is not part of `routes()`. Only the middleware you give it covers it. The resource's `viewAny` check, its `canAccess()` and its policy do not reach it, even if its url sits under the resource's. A route without a gate is open to anyone the surrounding middleware lets through.
 
-`AuthorizeResourceAccess` is the gate every resource route carries. It asks the resource model's `viewAny` and answers 403 when the policy refuses, and for a nested resource it asks the parent boundary first. Give it the resource as its parameter:
+`AuthorizeResourceAccess` is the gate every resource route carries. It asks the resource model's `viewAny` and answers 403 when the policy refuses. For a nested resource, it asks the parent boundary first. Give it the resource as its parameter:
 
 ```php routes/web.php
 use App\Resources\ProjectResource;
@@ -174,7 +191,7 @@ Route::post('/projects/{project}/archive', ArchiveProjectController::class)
     ->middleware(AuthorizeResourceAccess::class.':'.ProjectResource::class);
 ```
 
-A route group takes the same parameter, which is the form to use when several routes share one resource:
+A route group takes the same parameter. Use it when several routes share one resource:
 
 ```php routes/web.php
 use App\Resources\ProjectResource;
@@ -189,26 +206,24 @@ Route::middleware(['auth', AuthorizeResourceAccess::class.':'.ProjectResource::c
 
 The gate checks `viewAny` only. Your handler still asks the ability it needs, such as `update` on the record, with `Gate::authorize()` or `ProjectResource::authorizeWrite('update', $record)`. Register a route with a literal segment before `ProjectResource::routes()`, or the resource's `/{record}` routes match it first.
 
-The older spelling, `->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class)`, still works, and a route group cannot carry it because a group has no `defaults()`. Give a route the parameter or the default, not two different resources: a route that names both and disagrees throws a `LogicException` when it is requested. A parameter that is not a `Resource` class throws an `InvalidArgumentException` naming the route, and so does a route that has the gate and names no resource. The parameter survives `route:cache`.
+The older spelling, `->middleware(AuthorizeResourceAccess::class)->defaults('resource', ProjectResource::class)`, still works. A route group cannot carry it, because a group has no `defaults()`. Give a route the parameter or the default, not two different resources. A route that names both and disagrees throws a `LogicException` when it is requested. A parameter that is not a `Resource` class throws an `InvalidArgumentException` naming the route, and so does a route that has the gate and names no resource. The parameter survives `route:cache`.
 
 ## Knowing what the policy check does not cover
 
-These stay yours to authorize, because Oriel cannot see what they do:
+Oriel cannot see what these do, so authorizing them stays yours:
 
 - inline editable table columns
 - a row action that posts to your own controller
 - reordering rows
-- a form that saves without navigating with `saveUsing()`, which must declare `authorizeSaveUsing()` or `saveWithoutAuthorization()` or it refuses to serialize
+- a form that saves without navigating with `saveUsing()`, which must declare `authorizeSaveUsing()` or `saveWithoutAuthorization()`, or it refuses to serialize
 
-Inside a page or handler, authorize as you would anywhere in Laravel: `$this->authorize()`, a policy check in a form request, or `can` middleware on the route.
-
-Global search leaves out a resource whose policy refuses `viewAny`. Override `canGloballySearch()` on the resource to refuse more.
+Inside a page or handler, authorize as you would anywhere in Laravel: `$this->authorize()`, a policy check in a form request, or `can` middleware on the route. Global search leaves out a resource whose policy refuses `viewAny`. To refuse more, override `canGloballySearch()` on the resource.
 
 ## Scoping a resource to a tenant
 
 Oriel has no tenancy feature of its own, and a tenant switcher is part of your layout. Tenancy is three ordinary Laravel pieces: a middleware that resolves the current tenant, a global scope on the model that filters by it, and a tenant column set on create.
 
-Scope the model, which is the part that keeps one tenant's rows away from another:
+Scope the model. This keeps one tenant's rows away from another:
 
 ```php app/Models/Project.php
 namespace App\Models;
@@ -227,9 +242,9 @@ class Project extends Model
 }
 ```
 
-Because the scope lives on the model, every Oriel surface inherits it: the list table, its bulk selection, record lookups, a relation manager's parent query and global search results are all ordinary model queries.
+Because the scope lives on the model, every Oriel surface inherits it. The list table, its bulk selection, record lookups, a relation manager's parent query and global search results are all ordinary model queries.
 
-The middleware sets the tenant on the request before the resource's routes run. Read it from a route parameter, the subdomain or the session.
+The middleware sets the tenant on the request before the resource's routes run. Read it from a route parameter, the subdomain or the session:
 
 ```php routes/web.php
 use App\Http\Middleware\ResolveTenant;
@@ -245,9 +260,9 @@ A row from another tenant is outside the resource's scope, so the edit, update a
 
 ## Scoping through the table query
 
-When only one resource needs the filter, put it on the list table's query instead. Record lookups and global search read the table's query, so one declaration scopes the list, the edit, view and delete routes and the search.
+If only one resource needs the filter, put it on the list table's query instead. Record lookups and global search read the table's query, so one declaration scopes the list, the edit, view and delete routes and the search.
 
-Set the tenant column when a record is created, with `mutateFormDataBeforeCreate()`.
+Set the tenant column when a record is created, with `mutateFormDataBeforeCreate()`:
 
 ```php app/Resources/ProjectResource.php
 namespace App\Resources;
@@ -292,6 +307,8 @@ A relation manager reads its rows through the parent's relationship, not the res
 ### Record lookup
 
 - `resolveRecord(int|string $key): Model` Resolves the `{record}` route parameter or fails with 404.
-- `recordRouteBindingQuery(): Builder` The query a lookup runs against. Defaults to the list table's query.
+- `protected static recordRouteBindingQuery(): Builder` The query a lookup runs against. Defaults to the list table's query.
+- `authorizeWrite(string $ability, ?Model $record = null): void` What every write handler calls. A nested resource asks the parent's `update` first.
+- `canGloballySearch(): bool` Whether the resource takes part in global search. Override to refuse more.
 
 The remaining properties and methods are in [the resource reference](/resources/overview#reference).

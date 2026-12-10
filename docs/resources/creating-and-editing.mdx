@@ -1,9 +1,9 @@
 ---
 title: "Creating and editing records"
-description: "Build the create and edit pages of a resource: one form for both, filling it from the record, validating with form requests, lifecycle hooks, redirects, notifications, header actions and relation managers."
+description: "Build a resource's create and edit pages from one form: fill it from the record, validate, run lifecycle hooks, redirect after saving and add header actions."
 ---
 
-A resource serves its Create and Edit pages from one `form()` method. You declare the form and the two form requests that validate it, and Oriel provides the routes, the pages, the filled edit form, and the redirect and notification that follow a save.
+A resource serves its Create and Edit pages from one `form()` method. You declare the form and the two form requests that validate it. Oriel provides the routes, the pages, the filled edit form, and the redirect and notification that follow a save.
 
 ```php app/Resources/ProjectResource.php
 namespace App\Resources;
@@ -60,13 +60,13 @@ class ProjectResource extends Resource
   <img className="hidden dark:block" src="/images/resources/creating-and-editing/create-form-dark.png" alt="Create page showing the Overview section with the Name and Status fields" />
 </Frame>
 
-The `$model` is required, and `form()` receives a form that is already configured for the page it renders on. There is no generator command. The routes, the list page and the other resource properties are on [the resources overview](/resources/overview).
+The `$model` is required, and `form()` receives a form that is already configured for the page it renders on. [The resources overview](/resources/overview) covers the routes, the list page and the other resource properties.
 
-By default the Create page's submit button reads "Create" and the Edit page's reads "Save changes". Call `submitLabel()` inside `form()` to change it. Because one `form()` serves both pages, the label applies to both.
+By default, the Create page's submit button reads "Create" and the Edit page's reads "Save changes". To change the label, call `submitLabel()` inside `form()`. Because one `form()` serves both pages, the label applies to both.
 
 ## Showing fields on one page
 
-The Create page renders the form for the `create` operation, and the Edit page renders it for `edit` together with the record being edited. Use `visibleOn()` and `hiddenOn()` to show a field on one of them.
+The Create page renders the form for the `create` operation, and the Edit page renders it for `edit` together with the record being edited. You may show a field on one of them using `visibleOn()` and `hiddenOn()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -82,7 +82,7 @@ Closures on a field can also take `$operation` and `$record`. `$record` is `null
 
 The Edit page fills the form from the record's `attributesToArray()`, so your model casts apply. Each value fills the field with the matching name. A scalar fills a text input, select, radio or boolean field. A list fills a tags input or checkbox list, and an associative array fills a key value field.
 
-A `null` value is skipped, a key that matches no field is ignored, and a value whose shape does not fit its field is ignored. Records carry ids, timestamps and columns the form never shows, so none of these is an error.
+Oriel skips a `null` value, ignores a key that matches no field and ignores a value whose shape does not fit its field. Records carry ids, timestamps and columns the form never shows, so none of these is an error.
 
 Give date columns an explicit format cast, so the value arrives in the shape a date field expects:
 
@@ -103,7 +103,7 @@ class Project extends Model
 }
 ```
 
-To reshape the state before it fills the form, override `mutateFormDataBeforeFill()` on the resource.
+To reshape the state before it fills the form, override `mutateFormDataBeforeFill()` on the resource:
 
 ```php
 namespace App\Resources;
@@ -126,7 +126,7 @@ class ProjectResource extends Resource
   <img className="hidden dark:block" src="/images/resources/creating-and-editing/edit-form-dark.png" alt="Edit page showing the Overview section filled from the record" />
 </Frame>
 
-You can also call `fill()` on any form you build by hand, before or after `schema()`. It replaces an existing default, including a closure default.
+You may also call `fill()` on any form you build by hand, before or after `schema()`. It replaces an existing default, including a closure default:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -141,7 +141,7 @@ Form::make('/projects')
 
 ## Validating with form requests
 
-Validation stays in ordinary Laravel form requests, as on any other [form](/forms/validation). Name them with `$storeRequest` for the Create page and `$updateRequest` for the Edit page. Oriel resolves the class through the container, so its `authorize()` and `rules()` run exactly as they do with controller injection.
+Validation stays in ordinary Laravel form requests, as on any other [form](/forms/validation). Name them with `$storeRequest` for the Create page and `$updateRequest` for the Edit page. Oriel resolves the class through the container, so its `authorize()` and `rules()` run as they do with controller injection.
 
 A failed request takes Laravel's standard redirect back with the error bag, and each error lands under its field by name. `routes()` throws at registration if a mutation route would ship without its request class, so a missing class fails at boot rather than at the first submit. An index only resource needs neither class.
 
@@ -163,13 +163,13 @@ class StoreProjectRequest extends SchemaFormRequest
 }
 ```
 
-The store and update handlers share the page's operation and record with the request before they resolve it. A field hidden with `hiddenOn(Operation::Edit)` is therefore left out of the update rules, and `Rule::unique(...)->ignore($record)` sees the record being saved.
+The store and update handlers share the page's operation and record with the request before they resolve it. A field hidden with `hiddenOn(Operation::Edit)` is left out of the update rules, and `Rule::unique(...)->ignore($record)` sees the record being saved.
 
 A `live()` field validates on blur through Precognition against the same store or update request. Nothing is written.
 
 ## Lifecycle hooks
 
-The create and update handlers run Filament v5's page hooks. A hook is a method you declare on your page class, called by name when it exists. The mutators and handlers are page methods too, and by default they call the static methods of the same name on the resource, so you override either.
+The create and update handlers run page hooks. A hook is a method you declare on your page class, and Oriel calls it by name when it exists. The mutators and handlers are page methods too. By default they call the static methods of the same name on the resource, so you may override either.
 
 On the Create page the order is:
 
@@ -183,7 +183,11 @@ On the Create page the order is:
 8. `afterCreate()`.
 9. `getCreatedNotification()` is sent, unless it returns null, and Oriel redirects to `getRedirectUrl()`.
 
-On the Edit page the order is `beforeValidate()`, the validation, `afterValidate()`, `beforeSave()`, the relationship saves judged against the record, `mutateFormDataBeforeSave(array $data): array`, `handleRecordUpdate(Model $record, array $data): Model`, `afterSave()`, then `getSavedNotification()`. Drawing the Edit page runs `beforeFill()`, `mutateFormDataBeforeFill(array $data): array` and `afterFill()`; the Create page runs `beforeFill()` and `afterFill()` around its defaults. As in Filament, these run once, when the reader visits the page, and never on a reactive re-evaluation or a modal's request; a `halt()` in one of them stops the rest of the fill and the page still draws. Change only a notification's title with `getCreatedNotificationTitle()` or `getSavedNotificationTitle()`; a blank title sends none.
+On the Edit page, the order is `beforeValidate()`, the validation, `afterValidate()`, `beforeSave()`, the relationship saves judged against the record, `mutateFormDataBeforeSave(array $data): array`, `handleRecordUpdate(Model $record, array $data): Model`, `afterSave()`, then `getSavedNotification()`.
+
+Drawing the Edit page runs `beforeFill()`, `mutateFormDataBeforeFill(array $data): array` and `afterFill()`. The Create page runs `beforeFill()` and `afterFill()` around its defaults. These run once, when the reader visits the page, and never on a reactive re-evaluation or a modal's request. A `halt()` in one of them stops the rest of the fill, and the page still draws.
+
+To change only a notification's title, override `getCreatedNotificationTitle()` or `getSavedNotificationTitle()`. A blank title sends none. You may stop the save from a hook like this:
 
 ```php
 namespace App\Resources\ProjectResource\Pages;
@@ -204,13 +208,15 @@ class CreateProject extends CreateRecord
 }
 ```
 
-`halt()` stops the rest: no later hook, no notification and no redirect. The reader goes back to the form with what they typed. What ran before it is committed, unless you call `halt(true)`, which rolls it back.
+`halt()` stops the rest, so no later hook, notification or redirect runs. The reader goes back to the form with what they typed. What ran before it is committed, unless you call `halt(true)`, which rolls it back.
 
-Steps 1 to 8 run in one database transaction, so a relationship write that fails after the hooks ran leaves the record unsaved. Work the rollback cannot undo, such as moving a file or queueing a job, belongs in `DB::afterCommit()`. A validation failure never reaches `afterValidate()`, and a repeater row claiming another record's item is refused at step 2. Step 2 judges a create against no record, as the page was drawn, so a `handleRecordCreation()` that upserts or returns an existing record cannot claim that record's rows: a page that upserts must edit the record instead, or override the create page's `store()`.
+Steps 1 to 8 run in one database transaction, so a relationship write that fails after the hooks ran leaves the record unsaved. Work the rollback cannot undo, such as moving a file or queueing a job, belongs in `DB::afterCommit()`. A validation failure never reaches `afterValidate()`, and step 2 refuses a repeater row that claims another record's item.
+
+Step 2 judges a create against no record, as the page was drawn. A `handleRecordCreation()` that upserts or returns an existing record therefore cannot claim that record's rows. A page that upserts must edit the record instead, or override the create page's `store()`.
 
 ### Mutating the data
 
-Use the `mutateFormDataBefore*()` hooks to add or change values the form does not carry.
+You may add or change values the form does not carry using the `mutateFormDataBefore*()` hooks:
 
 ```php
 namespace App\Resources;
@@ -235,11 +241,11 @@ class ProjectResource extends Resource
 }
 ```
 
-A section or other layout container bound with `relationship()` holds another record's fields. Its state is not in `$data`. It saves through the relationship after the record is created on the Create page, and on the Edit page after `beforeSave()` and before `mutateFormDataBeforeSave()` and the update, as in Filament.
+A section or other layout container bound with `relationship()` holds another record's fields, so its state is not in `$data`. It saves through the relationship after the record is created on the Create page. On the Edit page, it saves after `beforeSave()` and before `mutateFormDataBeforeSave()` and the update.
 
 ### Running code after a save
 
-Declare `afterCreate()` or `afterSave()` on the page, where the saved record is `$this->record` on the Create page (v5's public property, set once `handleRecordCreation()` returns) and `$this->getRecord()` on the Edit page, or override `handleRecordCreation()` or `handleRecordUpdate()`, call the parent method to persist the record, then act on the record it returns.
+Declare `afterCreate()` or `afterSave()` on the page. The saved record is `$this->record` on the Create page, which Oriel sets once `handleRecordCreation()` returns, and `$this->getRecord()` on the Edit page. Alternatively, override `handleRecordCreation()` or `handleRecordUpdate()`, call the parent method to persist the record, and act on the record it returns:
 
 ```php
 namespace App\Resources;
@@ -261,13 +267,13 @@ class ProjectResource extends Resource
 }
 ```
 
-By default creation calls `::create($data)` and an update calls `$record->update($data)`. Override the method without calling the parent to persist the record yourself.
+By default, creation calls `::create($data)` and an update calls `$record->update($data)`. To persist the record yourself, override the method without calling the parent.
 
 ### Resolving the record
 
-`resolveRecord(int|string $key): Model` turns the `{record}` route parameter into a model, and a missing record is a 404. By default it looks the record up through your list table's own `query()` and `modifyQueryUsing()` scopes. A row the list does not show is therefore a 404 on the edit, update and delete routes too.
+`resolveRecord(int|string $key): Model` turns the `{record}` route parameter into a model, and a missing record is a 404. By default, it looks the record up through your list table's own `query()` and `modifyQueryUsing()` scopes. A row the list does not show is a 404 on the edit, update and delete routes too.
 
-A table fed by `records()` has no query, so the resource binds through the model. A table query with a `limit()` or `offset()` is refused. Override `recordRouteBindingQuery()` there to say which records may be reached, or `resolveRecord()` to look records up by another key column.
+A table fed by `records()` has no query, so the resource binds through the model. Oriel refuses a table query with a `limit()` or `offset()`. Override `recordRouteBindingQuery()` there to say which records may be reached, or `resolveRecord()` to look records up by another key column.
 
 To let an edit page open soft deleted records, return their scope from `recordRouteBindingWithoutScopes()`:
 
@@ -288,7 +294,7 @@ class ProjectResource extends Resource
 
 ## Customizing the page classes
 
-`getPages()` names the class that serves each page. The shipped `CreateRecord` and `EditRecord` (under `Oriel\Oriel\Resources\Pages`) work for any resource. Subclass one and point `getPages()` at it when you need a different redirect, heading, header actions or content. Keep the other entries by spreading the parent's.
+`getPages()` names the class that serves each page. The shipped `CreateRecord` and `EditRecord`, under `Oriel\Oriel\Resources\Pages`, work for any resource. If you need a different redirect, heading, header actions or content, subclass one and point `getPages()` at it. Keep the other entries by spreading the parent's:
 
 ```php app/Resources/ProjectResource.php
 namespace App\Resources;
@@ -310,9 +316,9 @@ class ProjectResource extends Resource
 }
 ```
 
-A page takes its heading from the record title: "Create project" on the Create page, and "Edit" followed by the record's title on the Edit page. Set `$recordTitleAttribute` on the resource to name the attribute that holds the title. Without it the Edit page reads "Edit project", using the model label.
+A page takes its heading from the record title: "Create project" on the Create page, and "Edit" followed by the record's title on the Edit page. Set `$recordTitleAttribute` on the resource to name the attribute that holds the title. Without it, the Edit page reads "Edit project", using the model label.
 
-Override `$heading` or `getHeading()` to change the page's `h1`, and `$subheading` or `getSubheading()` to add text under it. Override `$title` to change the page title, which sets the browser title and, unless you also set `$heading`, the `h1`. Setting `$heading` alone leaves the browser title alone.
+Override `$heading` or `getHeading()` to change the page's `h1`, and `$subheading` or `getSubheading()` to add text under it. Override `$title` to change the page title, which sets the browser title and, unless you also set `$heading`, the `h1`. Setting `$heading` alone leaves the browser title alone:
 
 ```php app/Resources/Pages/EditProject.php
 namespace App\Resources\Pages;
@@ -329,9 +335,9 @@ For more control, override `content()`. It returns the page's components in orde
 
 ## Redirecting after saving
 
-The Create page asks the model's policy for `create` and the Edit page for `update` on the record before they draw, through the same `authorizeMutation()` hook their saves ask, so a reader the policy refuses never sees the form. A nested resource's save also asks the parent's `update`, which the pages do not. See [authorization](/resources/authorization-and-tenancy).
+The Create page asks the model's policy for `create`, and the Edit page asks for `update` on the record, before they draw. They use the same `authorizeMutation()` hook their saves ask, so a reader the policy refuses never sees the form. A nested resource's save also asks the parent's `update`, which the pages do not. See [authorization](/resources/authorization-and-tenancy).
 
-As in Filament, a successful create redirects to the new record's view page when the resource has one and the policy allows `view`, else to its edit page when the policy allows `update`, else to the index. A successful update stays on the edit page while the policy still allows `update` on the saved record, else redirects to its view page when it allows `view`, else to the index. A redirect never points at a page the reader may not open. Override `getRedirectUrl()` on a page subclass to send the reader elsewhere.
+A successful create redirects to the new record's view page when the resource has one and the policy allows `view`. Otherwise it redirects to the edit page when the policy allows `update`, and otherwise to the index. A successful update stays on the edit page while the policy still allows `update` on the saved record. Otherwise it redirects to the view page when the policy allows `view`, and otherwise to the index. A redirect never points at a page the reader may not open. To send the reader elsewhere, override `getRedirectUrl()` on a page subclass:
 
 ```php app/Resources/Pages/CreateProject.php
 namespace App\Resources\Pages;
@@ -350,7 +356,7 @@ class CreateProject extends CreateRecord
 
 The Edit page's method has the same signature and receives the saved record. Deleting a record always redirects to the index.
 
-The Create page draws three buttons under the form, as Filament does: Create, Create & create another and Cancel. Create & create another saves the record and returns to an empty create form, with the same notification. Turn it off with `$canCreateAnother` or by calling `disableCreateAnother()` on the page class, or override `canCreateAnother()` to decide per reader. The Edit page draws Save changes and Cancel. Cancel returns to the list.
+The Create page draws three buttons under the form: Create, Create & create another and Cancel. Create & create another saves the record and returns to an empty create form, with the same notification. Turn it off with `$canCreateAnother` or by calling `disableCreateAnother()` on the page class. To decide per reader, override `canCreateAnother()`. The Edit page draws Save changes and Cancel. Cancel returns to the list:
 
 ```php app/Resources/Pages/CreateProject.php
 namespace App\Resources\Pages;
@@ -367,19 +373,19 @@ A form of your own draws the same controls with `createAnotherLabel()` and `canc
 
 ## Changing the notifications
 
-A successful save flashes a success [notification](/notifications/overview) titled "Created" after a create, "Saved" after an update and "Deleted" after a delete. To change the wording, publish Oriel's translations and edit the `created`, `saved` and `deleted` keys in the `resources` group.
+A successful save flashes a success [notification](/notifications/overview) titled "Created" after a create, "Saved" after an update and "Deleted" after a delete. To change the wording for every resource, publish Oriel's translations and edit the `created`, `saved` and `deleted` keys in the `resources` group:
 
 ```bash
 php artisan vendor:publish --tag=oriel-translations
 ```
 
-To send an extra notification, create it inside `handleRecordCreation()` or `handleRecordUpdate()`. The title of the built-in one is not configurable per resource.
+To change the title for one resource, override `getCreatedNotificationTitle()` or `getSavedNotificationTitle()` on its page. To send an extra notification, create it inside `handleRecordCreation()` or `handleRecordUpdate()`.
 
 ## Adding header actions
 
 The header row of the Edit page holds the heading, with room for [actions](/actions/overview) beside it. It has none by default. Return them from `getHeaderActions()` on your page subclass.
 
-Header actions receive the page's record, so a closure on an action can type-hint `$record`. To delete the record from the header, give a `DeleteAction` the resource's destroy route. `routeUrl('destroy', ['record' => $record])` builds the path.
+Header actions receive the page's record, so a closure on an action can type-hint `$record`. To delete the record from the header, give a `DeleteAction` the resource's destroy route. `routeUrl('destroy', ['record' => $record])` builds the path:
 
 ```php app/Resources/Pages/EditProject.php
 namespace App\Resources\Pages;
@@ -400,17 +406,17 @@ class EditProject extends EditRecord
 }
 ```
 
-The destroy route deletes the record, flashes "Deleted" and redirects to the index, unless the action that sends the request sets its own: `successNotificationTitle()` (or `successNotification()`, with `successNotification(null)` sending nothing) and `successRedirectUrl()` on the drawn `DeleteAction`, `RestoreAction` or `ForceDeleteAction` replace them, and their closures receive `$record`. A restore stays on the page it came from unless `successRedirectUrl()` names another. The preset's own title is not an override, so an action that sets nothing answers as before. A hidden or disabled action never gets this far: its write is refused first. Leave the route out of the resource with `routes(except: ['destroy'])`. Authorization for the delete is covered on [authorization and tenancy](/resources/authorization-and-tenancy).
+The destroy route deletes the record, flashes "Deleted" and redirects to the index, unless the action that sends the request sets its own. On the drawn `DeleteAction`, `RestoreAction` or `ForceDeleteAction`, `successNotificationTitle()` and `successRedirectUrl()` replace them. So does `successNotification()`, and `successNotification(null)` sends nothing. Their closures receive `$record`. A restore stays on the page it came from unless `successRedirectUrl()` names another. The preset's own title is not an override, so an action that sets nothing answers as before.
+
+Oriel refuses the write of a hidden or disabled action first. To leave the route out of the resource, use `routes(except: ['destroy'])`. [Authorization and tenancy](/resources/authorization-and-tenancy) covers authorization for the delete.
 
 `DeleteAction` hides itself when the page's record is trashed. `RestoreAction` and `ForceDeleteAction` show only then, so a header can offer all three and draw the ones that fit the record.
 
-A bare `ViewAction::make()` in the Edit page's header links to the record's view page, and a bare `EditAction::make()` in the view page's header to its edit page, as in Filament. Each is asked the `view` or `update` ability of the page's record, so a reader the policy refuses sees no link. An action with a `url()` of its own keeps it. The same holds for one inside an `ActionGroup` of the header.
-
-An action that is hidden takes no space, and a header row with no visible actions draws only the heading.
+A bare `ViewAction::make()` in the Edit page's header links to the record's view page. A bare `EditAction::make()` in the view page's header links to its edit page. Each is asked the `view` or `update` ability of the page's record, so a reader the policy refuses sees no link. An action with a `url()` of its own keeps it. The same holds for one inside an `ActionGroup` of the header. A hidden action takes no space, and a header row with no visible actions draws only the heading.
 
 ## Placing relation managers
 
-A relation manager is an ordinary table you place yourself. Put a `Region` where the table belongs and declare the table in `regions()`, so that paging or filtering it reloads only that region instead of rebuilding the form. Pages and regions have their own page later. See [relation managers](/resources/relation-managers) for declaring the manager and registering its routes.
+A relation manager is an ordinary table you place yourself. Put a `Region` where the table belongs and declare the table in `regions()`, so that paging or filtering it reloads only that region instead of rebuilding the form. [Relation managers](/resources/relation-managers) covers declaring the manager and registering its routes, and [regions](/pages/regions) covers regions:
 
 ```php app/Resources/Pages/EditProject.php
 namespace App\Resources\Pages;
@@ -480,14 +486,23 @@ Everything here is overridden on your resource or page subclass. The rest of the
 - `getSubheading(): ?string` Text under the heading.
 - `getRecord(): Model` The record the Edit page acts on.
 - `getRecordTitle(): string` The record's title, or the model label.
-- `getHeaderActions(): array` Actions beside the heading.
-- `getHeaderWidgets(): array` Components in the band after the header.
+- `protected getHeaderActions(): array` Actions beside the heading.
+- `protected getHeaderWidgets(): array` Components in the band after the header.
 - `getHeaderWidgetsColumns(): int|array` Columns of the header band. Default 2.
-- `getFooterWidgets(): array` Components in the band after the form.
+- `protected getFooterWidgets(): array` Components in the band after the form.
 - `getFooterWidgetsColumns(): int|array` Columns of the footer band. Default 2.
-- `getRedirectUrl(string $resource, Model $record): string` Where Create or Edit redirects after a save.
-- `content(): array` The page's components.
-- `regions(): array` Region names mapped to the closure that builds each.
+- `protected getRedirectUrl(string $resource, Model $record): string` Where Create or Edit redirects after a save.
+- `protected content(): array` The page's components.
+- `protected regions(): array` Region names mapped to the closure that builds each.
+- `protected getCreatedNotification(): ?Notification` The Create page's notification. Return `null` to send none.
+- `protected getCreatedNotificationTitle(): ?string` The Create page's notification title.
+- `protected getSavedNotification(): ?Notification` The Edit page's notification. Return `null` to send none.
+- `protected getSavedNotificationTitle(): ?string` The Edit page's notification title.
+- `protected halt(bool $shouldRollbackDatabaseTransaction = false): never` Stops a hook's save.
+- `protected static bool $canCreateAnother` Whether the Create page offers Create & create another. Defaults to `true`.
+- `canCreateAnother(): bool` Decides it per reader.
+- `static disableCreateAnother(): void` Turns Create & create another off.
+- `public ?Model $record` The saved record on the Create page, set once `handleRecordCreation()` returns.
 
 ### Form
 

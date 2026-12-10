@@ -1,9 +1,10 @@
 ---
 title: "Listing records"
-description: "Customize a resource's list page: its table, tabs above it, the Create action and other header actions, the heading, widgets above and below the table, and a list page class of your own."
+description: "Customize a resource's list page: set the table, add status tabs, change the header actions and heading, add widgets, and write your own list page class."
+keywords: ["list page", "tabs", "status tabs", "header actions", "index page"]
 ---
 
-The list page is a resource's index screen. It draws a heading, a `New {label}` button and the table you declare in `table()`, and it links each row to the record's own page.
+The list page is a resource's index screen. It draws a heading, a `New {label}` button and the table you declare in `table()`. It links each row to the record's own page. You customize it by subclassing `ListRecords`, to add tabs, header actions or widgets.
 
 ```php app/Resources/ProjectResource.php
 namespace App\Resources;
@@ -46,17 +47,17 @@ class ProjectResource extends Resource
   <img className="hidden dark:block" src="/images/resources/listing/header-dark.png" alt="List page heading Projects with a New project button" />
 </Frame>
 
-The heading is the plural model label, here `Projects`. The `New project` button appears only when the resource declares a create page and the policy allows `create`, and it links to that page. An index-only resource, which edits in modals, draws no button.
+The heading is the plural model label, here `Projects`. The `New project` button appears only when the resource declares a create page and the policy allows `create`. It links to that page. An index-only resource, which edits in modals, draws no button.
 
 ## Building the table
 
-The page serves your `table()` as it is, so everything on the tables pages applies: [columns](/tables/columns/overview), [search](/tables/search), [filters](/tables/filters/overview), [sorting and pagination](/tables/sorting-and-pagination), [row actions](/tables/actions/row) and [bulk actions](/tables/actions/bulk). The table's own heading, description and header actions live in its header region, described under [Tables](/tables/overview#setting-a-heading-and-description). They are separate from the page's heading and header actions below.
+The page serves your `table()` as it is, so everything on the tables pages applies: [columns](/tables/columns/overview), [search](/tables/search), [filters](/tables/filters/overview), [sorting and pagination](/tables/sorting-and-pagination), [row actions](/tables/actions/row) and [bulk actions](/tables/actions/bulk). The table's own heading, description and header actions live in its header region, described under [tables](/tables/overview#setting-a-heading-and-description). They are separate from the page's heading and header actions below.
 
-The table's id is the resource's slug, and its sort, search and page live in the page's query string. A table that names no data source reads the model's own `query()`, so `query(Project::query())` above may be left out.
+The table's id is the resource's slug, and its sort, search and page live in the page's query string. A table that names no data source reads the model's own `query()`, so you may leave out `query(Project::query())` above.
 
 ## Adding tabs
 
-Return tabs from `getTabs()` on your list page to draw a strip of them above the table. Each key is the tab's value in the URL, a `null` key is the tab that narrows nothing, and the first key is the default. `query()` narrows the table while its tab is active, and `badge()` draws a count beside the label.
+You may draw a strip of [tabs](/schemas/tabs) above the table by returning them from `getTabs()` on your list page. Each key is the tab's value in the URL, a `null` key is the tab that narrows nothing, and the first key is the default. `query()` narrows the table while its tab is active, and `badge()` draws a count beside the label. This is a different feature from the layout [`Tabs` component](/schemas/tabs) that you place in a page's content:
 
 ```php app/Resources/Pages/ListOrders.php
 namespace App\Resources\Pages;
@@ -85,11 +86,13 @@ class ListOrders extends ListRecords
 }
 ```
 
-The active tab lives in the URL as `?tab=new`, beside the table's search, filters, sort and page, and changing tab returns to the first page. The tab narrows everything the table does, not only the rows: the summaries, select all matching, a bulk action's selection, an export and a row action's record all stay inside it. An edit or view link still opens a record outside the active tab.
+The active tab lives in the URL as `?tab=new`, beside the table's search, filters, sort and page, and changing tab returns to the first page. The tab narrows everything the table does, not only the rows. The summaries, select all matching, a bulk action's selection, an export and a row action's record all stay inside it. An edit or view link still opens a record outside the active tab.
 
-A label defaults from the key, so `'new'` reads `New`. Override `getDefaultActiveTab()` to open on another tab. `icon()`, `iconPosition()` and `badgeIcon()` dress a tab as they dress a layout tab.
+A label defaults from the key, so `'new'` reads `New`. To open on another tab, override `getDefaultActiveTab()`. `icon()`, `iconPosition()` and `badgeIcon()` dress a tab as they dress a layout tab.
 
-A badge closure receives `$query`, the table's query with the resource's own scopes and that tab's `query()` applied, and without the reader's search or filters, so the count above respects them. A `badgeColor()` closure also receives `$badge`, the badge's value, as in Filament. A hidden tab draws no link and its badge is never counted, though its key in the URL still narrows the table, as in Filament. A badge is counted on every page load. `lazyLoadedBadge()` instead counts it once the page has drawn, through a request the list page answers and authorizes as the list itself (a reader the `viewAny` policy refuses gets a 403), so a slow count never holds the page. `deferBadge()` is the same method under Filament's older name.
+A badge closure receives `$query`, the table's query with the resource's own scopes and that tab's `query()` applied, and without the reader's search or filters. A `badgeColor()` closure also receives `$badge`, the badge's value. A hidden tab draws no link and its badge is never counted, though its key in the URL still narrows the table.
+
+Oriel counts a badge on every page load. If you would like the count to run after the page has drawn, call `lazyLoadedBadge()`. The count goes through a request that the list page answers and authorizes as the list itself, so a reader the `viewAny` policy refuses gets a 403. A slow count never holds the page. `deferBadge()` is the same method under an older name.
 
 `excludeQueryWhenResolvingRecord()` lets a row action find a record outside its tab. Never use it on a tab that restricts records for authorization.
 
@@ -97,7 +100,7 @@ A table on any [page](/pages/overview) takes tabs the same way through `Table::t
 
 ## Linking rows to records
 
-When you never call `recordUrl()`, each row links to the record's view page when the policy allows `view` on it, else to its edit page when the policy allows `update`, else to nothing. A resource with neither page draws plain rows. Call `recordUrl()` yourself to point rows elsewhere, or pass `null` to remove the link.
+If you never call `recordUrl()`, each row links to the record's view page when the policy allows `view` on it. Otherwise it links to the edit page when the policy allows `update`, and otherwise to nothing. A resource with neither page draws plain rows. Call `recordUrl()` yourself to point rows elsewhere, or pass `null` to remove the link:
 
 ```php
 use App\Models\Project;
@@ -114,11 +117,13 @@ Table::make('projects')
 
 The default applies to a table fed by `query()`. A table fed by `records()` sets its own `recordUrl()`.
 
-A Delete row action is not added for you. Add `ProjectResource::deleteAction()` to the table's row actions: a [prebuilt](/actions/prebuilt) `DeleteAction` already pointed at the destroy route, with `restoreAction()` and `forceDeleteAction()` beside it for a model that uses `SoftDeletes` (they throw a `LogicException` on any other, since their routes are not bound). Each hides on a row whose ability the [policy](/resources/authorization-and-tenancy#hiding-buttons-the-viewer-may-not-use) refuses. `rowRouteUrl('destroy')` builds the same `/projects/{key}` path for an action of your own. The destroy, restore and force delete routes also honour what is drawn: when the list table's row actions or the edit or view page's header actions send to the route, a write is refused with a 403 for a record on which every such action is hidden or disabled.
+Oriel does not add a Delete row action for you. Add `ProjectResource::deleteAction()` to the table's row actions. It is a [prebuilt](/actions/prebuilt) `DeleteAction` already pointed at the destroy route. For a model that uses `SoftDeletes`, `restoreAction()` and `forceDeleteAction()` work beside it. They throw a `LogicException` on any other model, because their routes are not bound. Each hides on a row whose ability the [policy](/resources/authorization-and-tenancy#hiding-buttons-the-viewer-may-not-use) refuses. `rowRouteUrl('destroy')` builds the same `/projects/{key}` path for an action of your own.
+
+The destroy, restore and force delete routes also honor what is drawn. When the list table's row actions or the edit or view page's header actions send to the route, a write is refused with a 403 for a record on which every such action is hidden or disabled.
 
 ## Setting the header actions
 
-`getHeaderActions()` returns the actions drawn beside the page heading, and it stacks them beneath the heading on a narrow screen. On the list page it returns the `New {label}` create action. Override it to add actions, or to replace or remove that one.
+`getHeaderActions()` returns the actions drawn beside the page heading, and stacks them beneath the heading on a narrow screen. On the list page it returns the `New {label}` create action. You may add actions, or replace or remove that one, by overriding it:
 
 ```php app/Resources/Pages/ListProjects.php
 namespace App\Resources\Pages;
@@ -140,11 +145,11 @@ class ListProjects extends ListRecords
 }
 ```
 
-Return an empty array to remove every header action. A hidden action takes no space. [Actions](/actions/overview) covers what an action can do, and the page needs an entry in `getPages()` before it serves the resource, as shown on [Resources](/resources/overview#choosing-the-pages).
+Return an empty array to remove every header action. A hidden action takes no space. [Actions](/actions/overview) covers what an action can do. The page needs an entry in `getPages()` before it serves the resource, as [resources](/resources/overview#choosing-the-pages) shows.
 
 If you restate a `New {label}` action in the table's toolbar, the button appears twice. Leave the create action to the page.
 
-An `ExportAction` or an `ImportAction` in the header works as it does in the table's header: the list table answers its routes, so an export writes the rows as the reader has searched, filtered and sorted them, and an import posts to the route the resource registers. This is where Filament puts them.
+An `ExportAction` or an `ImportAction` in the header works as it does in the table's header. The list table answers its routes, so an export writes the rows as the reader has searched, filtered and sorted them, and an import posts to the route the resource registers:
 
 ```php app/Resources/Pages/ListProjects.php
 namespace App\Resources\Pages;
@@ -170,7 +175,7 @@ class ListProjects extends ListRecords
 
 ## A simple resource
 
-A resource with no create, edit or view page manages its records from the list alone, as Filament v5's simple resources do. Register `ManageRecords` as its `index` page and put a `CreateAction` in its header: the list page gives `CreateAction` the resource's model and draws the resource's `form()` in its modal, an `EditAction` with no edit page draws `form()` too, and a `ViewAction` with no view page draws `infolist()`. Each runs on the page's call route and asks the resource's policy (`create`, `update`, `view`), hidden for a reader it refuses. `ManageRecords` draws no resource breadcrumbs, only its own `$breadcrumb`.
+A resource with no create, edit or view page manages its records from the list alone. Register `ManageRecords` as its `index` page and put a `CreateAction` in its header. The list page gives `CreateAction` the resource's model and draws the resource's `form()` in its modal. An `EditAction` with no edit page draws `form()` too, and a `ViewAction` with no view page draws `infolist()`. Each runs on the page's call route and asks the resource's policy (`create`, `update` or `view`). It is hidden for a reader the policy refuses. `ManageRecords` draws no resource breadcrumbs, only its own `$breadcrumb`:
 
 ```php app/Resources/Pages/ManageBrands.php
 namespace App\Resources\Pages;
@@ -187,11 +192,11 @@ class ManageBrands extends ManageRecords
 }
 ```
 
-On a list whose resource declares a create page, `CreateAction::make()` links to that page instead, as Filament's does.
+On a list whose resource declares a create page, `CreateAction::make()` links to that page instead.
 
 ## Setting the heading
 
-The page draws one `h1`. It reads the plural model label, so `ProjectResource` shows `Projects`. Set `$heading` to change the text, and `$subheading` to add a line of supporting text beneath it.
+The page draws one `h1`. It reads the plural model label, so `ProjectResource` shows `Projects`. To change the text, set `$heading`. To add a line of supporting text beneath it, set `$subheading`:
 
 ```php app/Resources/Pages/ListProjects.php
 namespace App\Resources\Pages;
@@ -206,15 +211,15 @@ class ListProjects extends ListRecords
 }
 ```
 
-Override `getHeading()` or `getSubheading()` instead when the text depends on the request.
+If the text depends on the request, override `getHeading()` or `getSubheading()` instead.
 
-`$heading` changes the `h1` only. The browser title comes from `$title`, a static property that also becomes the heading when `$heading` is not set. A nested resource's pages name the parent record beneath the heading by default, as covered on [Nested resources](/resources/nested). Oriel draws no breadcrumbs.
+`$heading` changes the `h1` only. The browser title comes from `$title`, a static property that also becomes the heading when `$heading` is not set. A nested resource's pages name the parent record beneath the heading by default, as [nested resources](/resources/nested) covers.
 
 ## Showing widgets around the table
 
-Two bands can sit on the page: one between the header and the table, and one after the table. `getHeaderWidgets()` fills the first, in a grid, and `getHeaderWidgetsColumns()` sets the grid's column count. Both default to nothing and two columns. A band with nothing visible in it is not drawn.
+Two bands can sit on the page: one between the header and the table, and one after the table. `getHeaderWidgets()` fills the first, in a grid, and `getHeaderWidgetsColumns()` sets the grid's column count. Both default to nothing and two columns. Oriel does not draw a band with nothing visible in it.
 
-The widgets are ordinary components, so a `Stat` composes there. A `Stat` takes a label and a value, and the value may be a closure.
+The widgets are ordinary components, so a [`Stat`](/widgets/stats) works there. A `Stat` takes a label and a value, and the value may be a closure:
 
 ```php app/Resources/Pages/ListProjects.php
 namespace App\Resources\Pages;
@@ -249,7 +254,7 @@ class ListProjects extends ListRecords
   <img className="hidden dark:block" src="/images/resources/listing/header-widgets-dark.png" alt="Three stats above the projects table: Projects in view, Active in view and Budget in view" />
 </Frame>
 
-`getFooterWidgets()` and `getFooterWidgetsColumns()` work the same way for the band beneath the table.
+`getFooterWidgets()` and `getFooterWidgetsColumns()` work the same way for the band beneath the table:
 
 ```php app/Resources/Pages/ListProjects.php
 namespace App\Resources\Pages;
@@ -286,13 +291,13 @@ class ListProjects extends ListRecords
 
 ### Counting the rows in view
 
-A widget that reports on the list reads the page's `getFilteredTableQuery()`, as the first example does (v5's name). It returns the page's own table query with the reader's search, filters and tab applied, and without the sort or the pagination, a fresh clone on each call. The table is built once per request and shared with the page's content, so any number of stats cost one build. The widgets are built with the page, so the numbers follow the reader's search and filters. It returns `null` for a table fed by `records()`. Outside a list page, `Table::filteredQuery($request)` answers the same for a table you build yourself.
+A widget that reports on the list reads the page's `getFilteredTableQuery()`, as the first example does. It returns the page's own table query with the reader's search, filters and tab applied, and without the sort or the pagination. Each call returns a fresh clone. The page builds the table once per request and shares it with the page's content, so any number of stats cost one build. The widgets are built with the page, so the numbers follow the reader's search and filters. It returns `null` for a table fed by `records()`. Outside a list page, `Table::filteredQuery($request)` answers the same for a table you build yourself.
 
-`getFilteredTableQuery()` and `filteredQuery()` throw a `LogicException` in two cases. The first is a table that declares `checkIfRecordIsSelectableUsing()`, because a PHP predicate cannot ride a query. The second is a table whose `maxSelectableRecords()` is smaller than the matching set. Count over your own `query()` instead in either case.
+`getFilteredTableQuery()` and `filteredQuery()` throw a `LogicException` in two cases. The first is a table that declares `checkIfRecordIsSelectableUsing()`, because a PHP predicate cannot ride a query. The second is a table whose `maxSelectableRecords()` is smaller than the matching set. In either case, count over your own `query()` instead.
 
 ## Customizing the list page class
 
-Override `content()` to reshape the whole page. It returns the page's components in order. `parent::content()` returns the header row, the header widgets when there are any, the table and the footer widgets, so you can add to that list and keep what the base page draws.
+You may reshape the whole page by overriding `content()`. It returns the page's components in order. `parent::content()` returns the header row, the header widgets when there are any, the table and the footer widgets, so you can add to that list and keep what the base page draws:
 
 ```php app/Resources/Pages/ListUsers.php
 namespace App\Resources\Pages;
@@ -346,14 +351,16 @@ The list page extends `Oriel\Oriel\Resources\Pages\ListRecords`. [Resources](/re
 
 ### Page methods
 
-- `content(): array` The components the page draws, in order. Protected.
+- `protected content(): array` The components the page draws, in order.
 - `getTitle(): string` The page title.
 - `getHeading(): string` The text of the `h1`.
 - `getSubheading(): ?string` The line beneath the heading.
-- `getHeaderActions(): array` The actions beside the heading. Protected. Defaults to the create action.
-- `getHeaderWidgets(): array` The components between the header and the table. Protected.
+- `protected getHeaderActions(): array` The actions beside the heading. Defaults to the create action.
+- `protected getHeaderWidgets(): array` The components between the header and the table.
 - `getHeaderWidgetsColumns(): int|array` The header widget grid's columns. Defaults to `2`.
-- `getFooterWidgets(): array` The components after the table. Protected.
+- `protected getFooterWidgets(): array` The components after the table.
 - `getFooterWidgetsColumns(): int|array` The footer widget grid's columns. Defaults to `2`.
 - `getTabs(): array` The tabs above the table, keyed by their URL value. Defaults to none.
 - `getDefaultActiveTab(): string|int|null` The tab with no `tab` in the URL. Defaults to the first key.
+- `getFilteredTableQuery(): ?Builder` The table's query with search, filters and tab applied, for widgets. `null` for a `records()` table.
+- `export(Request $request, string $action)`, `import(Request $request, string $action)`, `importUpload(Request $request, string $action)`, `importExample(Request $request, string $action)` The routes the header `ExportAction` and `ImportAction` post to. Oriel calls them.

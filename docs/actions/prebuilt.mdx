@@ -304,7 +304,7 @@ Only records that exist, match the current filters and are selectable reach `sel
 
 A table lists live rows only, until you say otherwise. Add `TrashedFilter::make()` to `filters()`, and the reader can switch between three states: **Without deleted records** (the default), **With deleted records** and **Only deleted records**. The default is a real query, so adding the filter to an existing table never leaks deleted rows. The filter requires a model that uses `SoftDeletes` and refuses one that does not. [Filters](/tables/filters/overview) covers the options every filter accepts.
 
-A deleted record returns a 404 when a route resolves it, which blocks Restore and Force delete. A resource opts in with its `recordRouteBindingWithoutScopes()` hook, which returns `SoftDeletingScope::class`. [Resources](/resources/authorization-and-tenancy) covers it.
+A deleted record returns a 404 when a route resolves it, which blocks Restore and Force delete. A resource opts in with its `recordRouteBindingWithoutScopes()` hook, which returns `SoftDeletingScope::class`. [Resources](/resources/overview#understanding-which-records-a-route-can-reach) covers it.
 
 ## Authorization
 

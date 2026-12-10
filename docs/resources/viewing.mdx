@@ -1,9 +1,9 @@
 ---
 title: "Viewing records"
-description: "Show a record read only on the resource view page: its infolist, header actions, stats, and the page class you can customize."
+description: "Build a resource view page that shows a record read only with an infolist, header actions, stats and read only relation tables, and customize the page class."
 ---
 
-The view page shows one record without a form. You declare what it shows in the resource's `infolist()` method, and Oriel draws it under the record's title with an Edit action beside the heading.
+The view page shows one record without a form. You declare what it shows in the resource's `infolist()` method. Oriel draws it under the record's title, with an Edit action beside the heading.
 
 ```php
 use Oriel\Oriel\Schema\Components\Infolist;
@@ -41,13 +41,13 @@ public static function infolist(Infolist $infolist): Infolist
   <img className="hidden dark:block" src="/images/resources/viewing/infolist-dark.png" alt="View page showing the Overview section with name, status badge, due date and description entries" />
 </Frame>
 
-The view page lives at the bare `/{record}` path and its route is named `{slug}.view`. Entries read the record by name, and dot paths such as `owner.name` follow relationships. The entry types and layout are covered on the infolists pages.
+The view page lives at the bare `/{record}` path, and its route is named `{slug}.view`. Entries read the record by name, and dot paths such as `owner.name` follow relationships. The [infolists](/infolists/overview) pages cover the entry types and layout.
 
 `infolist()` is optional. A resource that never overrides it draws an empty container on the view page instead of failing, which keeps an index only resource valid.
 
 ## Linking to the view page from the list
 
-When a resource registers both a view page and an edit page, list rows link to the view page, or to the edit page for a record the policy refuses `view` on and allows `update`. If it registers only one, rows link to that one when the policy allows it. The view page asks the model's policy for `view` on the record, and answers 403 when it refuses. Set `recordUrl()` on the table to send rows somewhere else. An explicit `recordUrl()` always wins.
+When a resource registers both a view page and an edit page, list rows link to the view page. A row links to the edit page instead when the policy refuses `view` on the record and allows `update`. If the resource registers only one page, rows link to that one when the policy allows it. The view page asks the model's policy for `view` on the record and answers 403 when it refuses. You may send rows somewhere else using the table's `recordUrl()` method, which always wins:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -65,7 +65,7 @@ Table::make('projects')
 
 ## Adding header actions
 
-The view page's header row holds the heading with the actions beside it. Its default action is Edit, drawn only when the resource registers an edit page and the policy allows `update` on the record. Override `getHeaderActions()` on a page subclass to change them, and spread `parent::getHeaderActions()` to keep Edit.
+The view page's header row holds the heading with the actions beside it. Its default action is Edit, drawn only when the resource registers an edit page and the policy allows `update` on the record. You may change the actions by overriding `getHeaderActions()` on a page subclass. Spread `parent::getHeaderActions()` to keep Edit:
 
 ```php app/Resources/Pages/ViewProject.php
 namespace App\Resources\Pages;
@@ -92,11 +92,11 @@ class ViewProject extends ViewRecord
   <img className="hidden dark:block" src="/images/resources/viewing/header-actions-dark.png" alt="View page header with the project heading and the Work items and Edit buttons" />
 </Frame>
 
-Header actions receive the page's record, and a `visible()` or `hidden()` closure naming `$record` is asked of it. An action that is hidden takes no space, and a header with no visible actions draws only the heading. See [actions](/actions/overview) for what an action can do.
+Header actions receive the page's record, and a `visible()` or `hidden()` closure that names `$record` is asked of it. A hidden action takes no space, and a header with no visible actions draws only the heading. [Actions](/actions/overview) covers what an action can do.
 
 ## Showing stats on the page
 
-Override `getHeaderWidgets()` to draw components in a band between the header and the infolist, and `getFooterWidgets()` for a band after it. Both default to none. The widgets sit in a grid of two columns, which `getHeaderWidgetsColumns()` and `getFooterWidgetsColumns()` change. A band with nothing visible in it is not drawn.
+You may draw components in a band between the header and the infolist by overriding `getHeaderWidgets()`. Override `getFooterWidgets()` for a band after the infolist. Both default to none. The widgets sit in a grid of two columns, which `getHeaderWidgetsColumns()` and `getFooterWidgetsColumns()` change. Oriel does not draw a band with nothing visible in it:
 
 ```php app/Resources/Pages/ViewProject.php
 namespace App\Resources\Pages;
@@ -129,11 +129,11 @@ class ViewProject extends ViewRecord
   <img className="hidden dark:block" src="/images/resources/viewing/stats-dark.png" alt="View page header widgets showing three stats: Tasks, Open tasks and Collaborators" />
 </Frame>
 
-`getRecord()` returns the record the page shows, which is how a widget reads it. Any component can sit in a band, so a chart or a table works as well as a stat. Widgets are described on their own page later.
+`getRecord()` returns the record the page shows, which is how a widget reads it. Any component can sit in a band, so a chart or a table works as well as a stat. See [stats](/widgets/stats).
 
 ## Showing relation managers read only
 
-Inside `content()`, `relationTable()` returns a relation manager's table for the page's record, drawn read only: it takes away reordering and adds no write actions of its own. The manager's write routes stay reachable from its edit page. See [relation managers](/resources/relation-managers) for declaring one.
+Inside `content()`, `relationTable()` returns a [relation manager's](/resources/relation-managers) table for the page's record, drawn read only. It takes away reordering and adds no write actions of its own. The manager's write routes stay reachable from its edit page:
 
 ```php app/Resources/Pages/ViewProject.php
 namespace App\Resources\Pages;
@@ -160,7 +160,7 @@ class ViewProject extends ViewRecord
 
 ## Customizing the page class
 
-`getPages()` names the class that serves the view page. Subclass `ViewRecord` (under `Oriel\Oriel\Resources\Pages`) and point `getPages()` at it. Spread the parent's pages to keep the others.
+`getPages()` names the class that serves the view page. Subclass `ViewRecord`, under `Oriel\Oriel\Resources\Pages`, and point `getPages()` at it. Spread the parent's pages to keep the others:
 
 ```php app/Resources/ProjectResource.php
 namespace App\Resources;
@@ -180,9 +180,9 @@ class ProjectResource extends Resource
 }
 ```
 
-The title reads "View" followed by the record's title. Set `$recordTitleAttribute` on the resource to name the attribute that holds it. Without it the page reads "View project", using the model label.
+The title reads "View" followed by the record's title. Set `$recordTitleAttribute` on the resource to name the attribute that holds the title. Without it, the page reads "View project", using the model label.
 
-Override `$heading` or `getHeading()` to change the `h1`, and `$subheading` or `getSubheading()` to add text under it. Setting `$heading` alone leaves the browser title unchanged. Override `content()` to rearrange the page. It returns the header row first, then the header widget band if there is one, then the infolist, then the footer band. The same hooks apply on [the create and edit pages](/resources/creating-and-editing). Omit `view` from `getPages()` and the resource has no view page.
+Override `$heading` or `getHeading()` to change the `h1`, and `$subheading` or `getSubheading()` to add text under it. Setting `$heading` alone leaves the browser title unchanged. Override `content()` to rearrange the page. It returns the header row first, then the header widget band if there is one, then the infolist, then the footer band. The same hooks apply on [the create and edit pages](/resources/creating-and-editing). Omit `view` from `getPages()`, and the resource has no view page.
 
 ## Reference
 
@@ -204,13 +204,13 @@ The rest of the `Resource` reference is on [the resources overview](/resources/o
 - `getSubheading(): ?string` Text under the heading.
 - `getRecord(): Model` The record the page shows.
 - `getRecordTitle(): string` The record's title, or the model label.
-- `getHeaderActions(): array` Actions beside the heading. Edit by default.
-- `getHeaderWidgets(): array` Components in the band after the header.
+- `protected getHeaderActions(): array` Actions beside the heading. Edit by default.
+- `protected getHeaderWidgets(): array` Components in the band after the header.
 - `getHeaderWidgetsColumns(): int|array` Columns of the header band. Default 2.
-- `getFooterWidgets(): array` Components in the band after the infolist.
+- `protected getFooterWidgets(): array` Components in the band after the infolist.
 - `getFooterWidgetsColumns(): int|array` Columns of the footer band. Default 2.
 - `protected relationTable(string $manager): Table` A relation manager's table for the record, drawn read only.
-- `content(): array` The page's components.
+- `protected content(): array` The page's components.
 
 ### Table
 

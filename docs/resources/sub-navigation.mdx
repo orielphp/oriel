@@ -1,13 +1,13 @@
 ---
 title: "Sub navigation and related records pages"
-description: "Link a record's view, edit and related records pages to each other with v5's record sub navigation, and give a relationship a page of its own with ManageRelatedRecords."
+description: "Link a record's view, edit and related records pages with record sub navigation, and give a relationship its own page with ManageRelatedRecords."
 ---
 
-A record can have several pages: view, edit, and a page for each relationship you want to manage on its own. Record sub navigation draws them as links on each of those pages, as Filament v5 does.
+A record can have several pages: view, edit, and a page for each relationship you want to manage on its own. Record sub navigation draws them as links on each of those pages. You reach for `ManageRelatedRecords` when a relationship deserves a page under the record instead of a table below it.
 
 ## Record sub navigation
 
-Return the pages from `getRecordSubNavigation()` on the resource, through the page's `generateNavigationItems()`, and pick where they draw with `$subNavigationPosition`: `Start` (the default, a column before the content), `End` (a column after it) or `Top` (a row of tabs above it).
+You may link a record's pages using the `getRecordSubNavigation()` method on the resource. Return the pages through the page's `generateNavigationItems()`. Pick where they draw with `$subNavigationPosition`: `Start` (the default, a column before the content), `End` (a column after it) or `Top` (a row of tabs above it):
 
 ```php
 use Oriel\Oriel\Page;
@@ -29,11 +29,11 @@ class PostResource extends Resource
 }
 ```
 
-Each page is listed with its navigation label and icon: "View" with an eye and "Edit" with a pen by default, and a related records page with its relationship's title. The page the reader is on is marked as the current one. A page the reader may not open is left out: the view page asks the `view` policy, the edit page `update` and a related records page the related model's `viewAny`. A page with `$shouldRegisterNavigation = false` is left out too.
+Each page is listed with its navigation label and icon. The defaults are "View" with an eye and "Edit" with a pen, and a related records page uses its relationship's title. The page the reader is on is marked as the current one. Oriel leaves out a page the reader may not open. The view page asks the `view` policy, the edit page asks `update`, and a related records page asks the related model's `viewAny`. A page with `$shouldRegisterNavigation = false` is left out too.
 
 ## A page for a relationship
 
-`ManageRelatedRecords` gives a relationship a page under the record, `/posts/{record}/comments`, titled "Manage {record title} Comments". It draws a relation manager's table, so the manager's form, infolist and actions work as they do below a record, posting to the manager's routes, which are scoped to the record. A write lands back on the page.
+`ManageRelatedRecords` gives a relationship a page under the record, `/posts/{record}/comments`, titled "Manage {record title} Comments". It draws a [relation manager's](/resources/relation-managers) table, so the manager's form, infolist and actions work as they do below a record. They post to the manager's routes, which are scoped to the record, and a write lands back on the page:
 
 ```php
 use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;
@@ -46,7 +46,7 @@ class ManagePostComments extends ManageRelatedRecords
 }
 ```
 
-Declare it in the resource's `getPages()` under a name of your own, and register the manager's routes beside the resource's.
+Declare the page in the resource's `getPages()` under a name of your own:
 
 ```php
 public static function getPages(): array
@@ -54,6 +54,8 @@ public static function getPages(): array
     return [...parent::getPages(), 'comments' => ManagePostComments::class];
 }
 ```
+
+Then register the manager's routes beside the resource's:
 
 ```php
 use App\Resources\PostResource;
@@ -68,7 +70,14 @@ Route::middleware('web')->group(function () {
 
 The page asks the related model's `viewAny` policy and answers 403 when it refuses. Its breadcrumbs are the resource, the record and the relationship's title. `PostResource::getUrl('comments', ['record' => $post])` links to it.
 
-The page can also be written as v5's own: declare `$relationship`, `table()`, `form()` and `infolist()` on the page and name no manager. Its table is the record's relation, so a row action finds only the record's children (another record's child is a 404). Its actions run on the page's call route: `CreateAction` saves through the relation, `CreateAction` and `EditAction` draw `form()` when they declare no schema of their own, `ViewAction` draws `infolist()`, and `DeleteAction` and `DeleteBulkAction` delete. No manager routes are registered; a searchable relationship select in `form()` searches on the page's own options route.
+Alternatively, declare `$relationship`, `table()`, `form()` and `infolist()` on the page and name no manager. Its table is the record's relation, so a row action finds only the record's children. Another record's child is a 404. Its actions run on the page's call route:
+
+- `CreateAction` saves through the relation.
+- `CreateAction` and `EditAction` draw `form()` when they declare no schema of their own.
+- `ViewAction` draws `infolist()`.
+- `DeleteAction` and `DeleteBulkAction` delete.
+
+This form registers no manager routes. A searchable relationship select in `form()` searches on the page's own options route:
 
 ```php
 use Oriel\Oriel\Resources\Pages\ManageRelatedRecords;
@@ -113,4 +122,15 @@ class ManagePostComments extends ManageRelatedRecords
 }
 ```
 
-In both forms a write asks the record's `update` policy first, then the related model's own ability (`create`, `update`, `delete`, `deleteAny` and the rest), and an action the reader may not use is hidden, row by row, and answers 403. `$relationshipTitle` names the relationship where its words do not.
+In both forms, a write asks the record's `update` policy first, then the related model's own ability, such as `create`, `update`, `delete` or `deleteAny`. An action the reader may not use is hidden, row by row, and answers 403. Set `$relationshipTitle` to name the relationship when the relationship's own words do not fit.
+
+## Method reference
+
+- `Resource::getRecordSubNavigation(Page $page): array` The pages linked from a record page. Static.
+- `Resource::$subNavigationPosition` (protected) A `SubNavigationPosition` of `Start`, `End` or `Top`. Defaults to `Start`.
+- `generateNavigationItems(array $components): array` Builds the links for the page classes you pass. Called on the page.
+- `ManageRelatedRecords::$relationManager` The relation manager the page draws.
+- `ManageRelatedRecords::$relationship` The relationship name, when the page declares its own table.
+- `ManageRelatedRecords::$relationshipTitle` The title that names the relationship.
+- `ManageRelatedRecords::$navigationIcon` The page's sub navigation icon. Defaults to `layers`.
+- `table(Table $table): Table`, `form(Form $form): Form`, `infolist(Infolist $infolist): Infolist` Override on the page to declare its own table, form and infolist.
