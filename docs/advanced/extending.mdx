@@ -193,7 +193,7 @@ A node's children arrive in your component's default slot, and each named slot a
 
 A prop arrives exactly as you set it, including a `null`, a `false` or an empty string you set on purpose. Oriel calls a `Closure` prop when the page serializes, and its return value is what travels. When you set no props at all, the node has no `props` key.
 
-The values that cross the wire intact are the ones JSON has an answer for. These are scalars, `null`, arrays of those, a backed enum, a `JsonSerializable`, a `stdClass`, and a `Closure` returning any of them. Anything else throws an `InvalidArgumentException` when you set it, naming the prop and the path inside it. A `DateTimeImmutable` would otherwise reach your component as an object of `date`, `timezone_type` and `timezone`. Format it yourself and pass the string you meant.
+The values that cross the wire intact are the ones JSON has an answer for. These are scalars, `null`, arrays of those, a backed enum, a `JsonSerializable`, a `stdClass`, and a `Closure` returning any of them. Anything else throws an `InvalidArgumentException` naming the prop and the path inside it. A value you set throws when you set it. A `Closure` is checked when the page serializes, against what it returns. A `DateTimeImmutable` would otherwise reach your component as an object of `date`, `timezone_type` and `timezone`. Format it yourself and pass the string you meant.
 
 A prop is data, not markup. Your component receives it as a value and Vue renders it as text. A string containing tags appears as those characters, as the callout above shows. To put markup on a page, use a component that sanitizes it, such as `TextEntry::html()`.
 

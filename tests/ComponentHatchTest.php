@@ -67,6 +67,11 @@ final class HatchRatingField extends CustomField
     {
         return 'acme:rating';
     }
+
+    public function extra(mixed $extra): static
+    {
+        return $this->prop('extra', $extra);
+    }
 }
 
 final class HatchMissingTypeCard extends CustomComponent
@@ -121,6 +126,21 @@ it('delivers an application prop verbatim, keeping a null and a false the app se
 it('resolves a Closure prop at serialization, as every other component does', function () {
     expect(Custom::make('acme:stat-card')->prop('value', fn (): string => '$1,240')->toNode()['props'])
         ->toBe(['value' => '$1,240']);
+});
+
+it('refuses a Closure prop that resolves to a value that cannot cross the wire, naming the prop', function () {
+    $node = Custom::make('acme:stat-card')->prop('when', fn (): DateTimeImmutable => new DateTimeImmutable('2026-01-01'));
+
+    expect(fn () => $node->toNode())
+        ->toThrow(InvalidArgumentException::class, 'The prop "when" carries a value at "when" that cannot cross the wire: an instance of DateTimeImmutable');
+});
+
+it('refuses the same on a field, and still serializes a Closure resolving to an allowed value', function () {
+    $field = fn (Closure $closure) => HatchRatingField::make('score')->extra($closure);
+
+    expect(fn () => $field(fn (): array => ['at' => new DateTimeImmutable('2026-01-01')])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'The prop "extra" carries a value at "extra.at"')
+        ->and($field(fn (): array => ['tone' => HatchTone::Up])->toNode()['props']['extra'])->toBe(['tone' => HatchTone::Up]);
 });
 
 it('refuses a type that would replace a core component', function () {

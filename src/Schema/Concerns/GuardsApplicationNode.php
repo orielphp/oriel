@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Concerns;
 
+use Closure;
 use InvalidArgumentException;
 
 /**
@@ -49,5 +50,26 @@ trait GuardsApplicationNode
         self::guardPropValue($name, $value, $name);
 
         return parent::prop($name, $value);
+    }
+
+    /**
+     * A Closure prop resolves here, after prop() could see it, so its answer meets the same guard:
+     * the error names the prop instead of failing at the envelope.
+     *
+     * @return array<string, mixed>
+     */
+    #[\Override]
+    protected function resolveProps(): array
+    {
+        $props = parent::resolveProps();
+        $declared = $this->resolvableProps();
+
+        foreach ($props as $name => $value) {
+            if (($declared[$name] ?? null) instanceof Closure) {
+                self::guardPropValue($name, $value, $name);
+            }
+        }
+
+        return $props;
     }
 }
