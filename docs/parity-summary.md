@@ -62,7 +62,7 @@ _31 rows: 23 full, 2 partial, 0 missing, 0 rejected, 5 settled, 1 oriel-only._
 
 **Whole.** The common path is near drop in. An action's closure runs on the page's own call route with v5's lifecycle hooks, notifications and redirect (ADR-0170), or posts to the application's route; prefill is inline or a GET; trigger icons, icon buttons, tooltips and sizes on actions and group triggers, a button group drawn inline as v5's segmented run, slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** The modal icon has no default: v5's confirmation triangle and the delete, restore, detach and dissociate presets' glyphs are not applied. ViewAction has no fallback to the form drawn disabled when no infolist is declared (ADR-0160).
+**Gap.** ViewAction has no fallback to the form drawn disabled when no infolist is declared.
 
 **Refused.** Nothing outright. Five rows are `settled`: nested action parent data (a nested action reads, validates and fills its parent modal and takes its record as v5 hands it; a round trip needing a row beyond the nearest outer one answers nothing, and one defect is filed), trigger chrome, the modal chrome tail, `Actions::make()` (a `Flex` whose children default to `grow(false)`, with `fullWidth()`, and the hide-when-empty and label members left out), and Import/Export (the export picker's select-all links are server closures).
 
@@ -102,7 +102,7 @@ _34 rows: 19 full, 3 partial, 0 missing, 5 rejected, 4 settled, 3 oriel-only._
 
 **Whole.** The Page primitive with v5's `canAccess()` asked on every endpoint, Resources building List/Create/View/Edit from one class with v5's header and widget hooks (opt in on any Page), RelationManagers with pivot data, the associate family and create, edit and delete factories over `form()`, Oriel's own actions left out where the route's policy would refuse, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, application-owned node and field types, and breadcrumbs in v5's shape with its `$breadcrumb` rename. Widget lazy loading and chart chrome is `settled`. Record sub navigation in v5's three positions and the related records page (ADR-0167). v5's simple page for a login form and the account and info widgets (ADR-0171).
 
-**Gap.** Three `partial` rows: dashboard filters, on `HasFiltersAction` and its `FilterAction` slide over; RelationManagers, on a parked tail (a replicate route, a manager tab component, `$relatedResource`, `RelationManager::getTabs()` and the attach form's table picker), with HasManyThrough refused; and nested resources, on the child's index URL from a parent's relation page and `$relatedResource`. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell, `OrielShell`, draws with its badges and their tooltips, with the builder, parent items, clusters and top navigation refused and right to left not supported by the shell.
+**Gap.** Three `partial` rows: dashboard filters, on `HasFiltersAction` and its `FilterAction` slide over; RelationManagers, on a parked tail (a replicate route, a manager tab component, `$relatedResource`, `RelationManager::getTabs()` and the attach form's table picker); and nested resources, on the child's index URL from a parent's relation page and `$relatedResource`. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell, `OrielShell`, draws with its badges and their tooltips, with the builder, parent items, clusters and top navigation refused and right to left not supported by the shell.
 
 **Refused.** The largest refusal cluster, five rows: the Panel builder, multi tenancy, framework owned authorization, the Blade page escape hatch, and a CSP nonce for scripts Oriel never renders. Each rests on the Panel decision or on the application owning its own wiring.
 
@@ -114,7 +114,7 @@ _12 rows: 10 full, 0 partial, 0 missing, 1 rejected, 1 settled, 0 oriel-only._
 
 **Gap.** None on the rows.
 
-**Refused.** `$livewire` component injection, and the before/after lifecycle hooks. One row is `settled`: `mountUsing()`, which ships as a nested action's check before its modal opens, its fill use being `prefill()`.
+**Refused.** `$livewire` component injection. One row is `settled`: `mountUsing()`, which ships as a nested action's check before its modal opens, its fill use being `prefill()`.
 
 ## Where the work is
 
