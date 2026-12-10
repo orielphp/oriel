@@ -27,7 +27,7 @@ Table::make('chapters')
 
 Two calls turn it on, and they say different things. `reorderable()` names the column that holds the sequence. `reorderUsing()` names the route that your application owns and the HTTP verb to call it with (`post` by default).
 
-`reorderable()` takes the column, then a condition, then the direction the sequence runs. The direction is `'asc'` by default, or `'desc'` when the largest value should sort first. If you leave the condition alone, name the direction, as in `reorderable('position', direction: 'desc')`. The column name may hold only letters, digits and underscores. `reorderable()` throws an `InvalidArgumentException` for anything else, or for a direction other than `asc` or `desc`. A string in the second position also throws an `InvalidArgumentException`, which names the call to write instead.
+`reorderable()` takes the column, then a condition, then the direction the sequence runs. The direction is `'asc'` by default, or `'desc'` when the largest value should sort first. If you leave the condition alone, name the direction, as in `reorderable('position', direction: 'desc')`. The column name may hold only letters, digits and underscores, and may not start with a digit. `reorderable()` throws an `InvalidArgumentException` for anything else, or for a direction other than `asc` or `desc`. A string in the second position also throws an `InvalidArgumentException`, which names the call to write instead.
 
 Both calls are required. A table that declares one without the other throws an `InvalidArgumentException` when it serializes. Half a declaration is either a handle that can never save or an endpoint with nowhere to write.
 

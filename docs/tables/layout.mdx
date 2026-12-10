@@ -215,7 +215,7 @@ If the table sets `recordUrl()`, the link does not wrap the whole block. It goes
 
 ## Limitations
 
-Each of these throws an `InvalidArgumentException` and is never dropped silently. Most throw as you declare the columns. `striped()`, `groups()` and `stackedOnMobile()` throw when the table serializes.
+Each of these throws an `InvalidArgumentException` and is never dropped silently. Most throw when you call `columns()`. `striped()`, `groups()`, `stackedOnMobile()` and `reorderableColumns()` throw when the table serializes.
 
 - A summarizer, a footer, `toggleable()` or `fixed()` on any column, or `reorderableColumns()` on the table.
 - `striped()` and `groups()` on the table, and a column group beside layout columns.

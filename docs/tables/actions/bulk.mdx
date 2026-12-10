@@ -36,7 +36,7 @@ Table::make('users')
 
 A `BulkAction` is an ordinary action with the same [modal](/actions/modals) options. Its `action()` names the route that the selected keys post to. The browser replaces the `:count` token in `modalDescription()` with the number of selected rows, so the reader confirms against the real count.
 
-A bulk action posts its keys in the request body, so it never navigates. Calling `url()` on it, or leaving a `{key}` placeholder in its `action()`, throws an `InvalidArgumentException` as you build it. You cannot combine a confirmation and a form modal on one bulk action, because the form is the confirmation.
+A bulk action posts its keys in the request body, so it never navigates. Calling `url()` on it throws an `InvalidArgumentException` when the table serializes. Leaving a `{key}` placeholder in its `action()` throws when you pass it to `toolbarActions()`. You cannot combine a confirmation and a form modal on one bulk action, because the form is the confirmation.
 
 ## Registering toolbar actions
 

@@ -57,7 +57,7 @@ Table::make('products')
     ])
 ```
 
-`{key}` is the only placeholder a row action may use. A url or action with any other placeholder throws an `InvalidArgumentException` as you build the table, so a typo fails early. A row action also cannot carry `keyBindings()`, because every row would bind the same key. Bind it on a header or toolbar action instead.
+`{key}` is the only placeholder a row action may use. A url or action with any other placeholder throws an `InvalidArgumentException` when you call `recordActions()`, so a typo fails early. A closure that returns such a url is checked when the page serializes. A row action also cannot carry `keyBindings()`, because every row would bind the same key. Bind it on a header or toolbar action instead.
 
 An action may open a confirmation or a form first. [Modals](/actions/modals) covers the dialog, its wording and its form, and [Actions](/actions/overview) covers the notification an action raises.
 
@@ -390,7 +390,7 @@ Selection and toolbar actions are on [the bulk actions page](/tables/actions/bul
 
 ## Opening a row action from the address
 
-A list page opens a row action's modal for one record when its address names them. `/departments?tableAction=view&tableActionRecord=7` opens the `view` action for record 7. Closing the modal takes the two parameters out of the address without reloading the page.
+A list page opens a row action's modal for one record when its address names them. `/departments?tableAction=view&tableActionRecord=7` opens the `view` action for record 7. A table that sets a `queryStringIdentifier()` ignores these parameters. Closing the modal takes the two parameters out of the address without reloading the page.
 
 Nothing opens in three cases:
 

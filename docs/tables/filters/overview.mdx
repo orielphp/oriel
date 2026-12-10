@@ -109,7 +109,7 @@ SelectFilter::make('activity')
 
 The closure receives the builder as `$query` and the choice as `$data`, with `$state` as an alias. A single select hands over `['value' => 'recent']`, and a `multiple()` select hands over `['values' => ['recent', 'dormant']]`. The closure runs only while the filter has a value. That value is always one of the declared options, so a forged query string never reaches it. The options themselves, a relationship's included, stay as declared. A closure that returns anything other than a builder or nothing throws an `InvalidArgumentException` that names the filter.
 
-A `query()` select cannot work against a `records()` array or feed a `records()` closure, because they have no builder for it to shape. The table throws.
+A select with `query()` cannot feed a `records()` closure, because the closure never builds the builder the filter would shape. The table throws a `LogicException` when it serializes. A `records()` array draws no filters, so it never reaches the filter.
 
 ## Filtering by true, false or either
 

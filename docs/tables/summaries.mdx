@@ -186,7 +186,7 @@ If the first visible column carries a summarizer, its footer cell holds both the
 
 ## Understanding what a summary costs
 
-A summarized table runs two extra aggregate queries per render, one for the page row and one for the total. The count is the same however many summarizers you declare, because every built in summarizer folds into one select. A `using()` summarizer cannot fold, so each one adds a query per row. A grouped table adds one more query in total, whatever the number of groups. A table with no summarizer runs none of these.
+A summarized table runs two extra aggregate queries per render, one for the page row and one for the total. The count is the same however many summarizers you declare, because every built in summarizer folds into one select. A `using()` summarizer cannot fold, so each one adds a query per summary row. A grouped table adds one more query in total, whatever the number of groups. A table with no summarizer runs none of these.
 
 ## Understanding what a summary does not reflect
 

@@ -108,7 +108,7 @@ A table fed by a `records()` array throws an `InvalidArgumentException` when it 
 
 ## Placing a deferred table
 
-The page addresses a deferred table by its id, the string passed to `Table::make()`. Two deferred nodes on one page that share a key throw a `LogicException` when the page serializes, even when a condition would hide one of them.
+The page addresses a deferred table by its id, the string passed to `Table::make()`. Two deferred nodes that share a key in one scope throw a `LogicException` when the page serializes. A scope is the page's content or one region. A node whose condition resolves to `false` does not count.
 
 A deferred table may sit in a form, in a section's footer or in a region that is not deferred. A table in a region must set `queryStringIdentifier()` to the region's name. A deferred table in a region polls only after its rows have arrived, and its timer starts then, with nothing to configure. [Page regions](/pages/regions) covers regions.
 
