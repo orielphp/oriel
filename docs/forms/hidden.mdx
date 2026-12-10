@@ -1,6 +1,6 @@
 ---
 title: "Hidden"
-description: "Hidden field that carries a value through the form with no visible control, such as a parent record id or a signed token. Covers its default value and the options it refuses."
+description: "Hidden input field that carries a parent id or signed token through a form with no visible control: set its default value and see which options it refuses."
 keywords: ["hidden input", "token", "parent id", "invisible field"]
 ---
 
@@ -38,7 +38,7 @@ Hidden::make('token')
 ```
 
 <Warning>
-The options that dress a field's frame throw an `InvalidArgumentException` on a hidden field, because nothing draws them: `label()`, `hiddenLabel()`, `inlineLabel()`, `helperText()`, the `hint*()` methods, the content slots such as `aboveContent()` and `belowErrorMessage()`, and `extraFieldWrapperAttributes()`. If the value needs any of them, use a visible field.
+Options that dress a field's frame throw an `InvalidArgumentException` on a hidden field, because nothing draws them. They are: `label()`, `hiddenLabel()`, `inlineLabel()`, `helperText()`, the `hint*()` methods, the content slots such as `aboveContent()` and `belowErrorMessage()`, and `extraFieldWrapperAttributes()`. If the value needs any of them, use a visible field.
 </Warning>
 
 ## Method reference

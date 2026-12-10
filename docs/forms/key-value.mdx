@@ -1,6 +1,6 @@
 ---
 title: "Key value"
-description: "Field for custom named pairs such as metadata, edited as rows and submitted as a map of strings. Covers column labels, reorderable rows and locks on adding, deleting and editing."
+description: "Key value field for custom pairs such as metadata, submitted as a map of strings: set column labels, reorder rows, and lock adding, deleting and editing."
 keywords: ["metadata", "key value pairs", "dictionary", "map", "attributes"]
 ---
 
@@ -82,7 +82,7 @@ KeyValue::make('metadata')
 
 ## Preventing duplicate keys
 
-A key can appear only once. When the user types a key that is already in an earlier row, the field marks that key input as invalid, shows a message beneath the row and leaves the duplicate out of the submitted map. Nothing needs configuring.
+A key can appear only once. A key typed that already sits in an earlier row is a duplicate. The field marks that key input as invalid and shows a message beneath the row. It leaves the duplicate out of the submitted map. Nothing needs configuring.
 
 ## Locking the rows
 

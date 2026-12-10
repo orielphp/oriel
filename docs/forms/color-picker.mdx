@@ -1,6 +1,6 @@
 ---
 title: "Color picker"
-description: "Field for choosing one color, drawn as a text input beside a swatch and stored as a hex, hsl, rgb or rgba string. Covers the color format and affixes."
+description: "Color picker field for one color: a text input beside a swatch, stored as a hex, hsl, rgb or rgba string. Set the color format and add a prefix or suffix."
 keywords: ["colour", "hex color", "swatch", "color input"]
 ---
 
@@ -9,8 +9,8 @@ The color picker collects a single color, such as a brand accent. It draws a tex
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 
-ColorPicker::make('brand_colour')
-    ->label('Your brand colour')
+ColorPicker::make('brand_color')
+    ->label('Your brand color')
     ->default('#2563eb')
 ```
 
