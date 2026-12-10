@@ -27,7 +27,7 @@ An action's `action()` closure runs on a route that Oriel registers for the page
 
 ## Where Oriel is stricter
 
-A resource asks the model's policy before it opens a page or writes a record. See [authorization](/resources/authorization-and-tenancy). Global search asks the `viewAny` policy of each resource.
+Every route a resource registers sits behind the model's `viewAny` policy ability. That includes the list and the other pages, a select's options route and its create-option route, and the export and import routes. After that gate, each write route asks its own ability, such as `create`, `update` or `delete`, and the create-option route asks the related model's `create` ability when the select has a relationship. See [authorization](/resources/authorization-and-tenancy). Global search asks the `viewAny` policy of each resource.
 
 A table escapes the `%` and `_` that a reader types into a search or a query builder text filter, so they match themselves. A table accepts only a page size that it offers, and it clamps the page number.
 

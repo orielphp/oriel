@@ -19,7 +19,7 @@ The PHP package `oriel/oriel` needs:
 - PHP 8.5 or newer.
 - Laravel 12.74 or newer, or Laravel 13.43 or newer.
 - Inertia for Laravel 3.1 or newer (`inertiajs/inertia-laravel`).
-- Node to build the renderer. Neither package declares a minimum Node version, and the renderer's CI runs Node 22.
+- Node 20.19 or newer, or Node 22.12 or newer, to build the renderer. The renderer builds with Vite 8, which sets that range.
 
 The renderer package `@orielphp/vue3` needs `vue` 3.5 or newer, `@inertiajs/vue3` 3.7 or newer, `shadcn-vue`, and `tw-animate-css`. The first two are required, and the last two are declared as optional peer dependencies in `package.json`. [Getting started](/introduction/getting-started) installs both packages.
 
