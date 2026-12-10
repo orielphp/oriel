@@ -14,13 +14,13 @@ After the opening comes one H2 per capability. A reference page ends with "Metho
 
 ## Headings
 
-H2 for a capability or a group of related methods, H3 for a variant. H4 only for catalogue entries (one per validation rule or constraint). Name the task in the reader's words, as a gerund: "Adding helper text", "Limiting the length". Use a bare noun for a stable concept with no verb in it: "Authorization", "Lifecycle hooks". Sentence case always. Other pages and tests link to heading anchors, so never rename a heading without fixing its links.
+H2 for a capability or a group of related methods, H3 for a variant. H4 only for catalog entries (one per validation rule or constraint). Name the task in the reader's words, as a gerund: "Adding helper text", "Limiting the length". Use a bare noun for a stable concept with no verb in it: "Authorization", "Lifecycle hooks". Sentence case always. Other pages and tests link to heading anchors, so never rename a heading without fixing its links.
 
 ## Voice
 
-Write to "you", in the present tense and the active voice. Prefer short sentences: 20 words or fewer, 25 at most. A paragraph has at most four sentences. One instruction or one idea per sentence. State behaviour as fact. Give the consequence. Say what a thing is not when two things are easy to confuse.
+Write to "you", in the present tense and the active voice. Prefer short sentences: 20 words or fewer, 25 at most. A paragraph has at most four sentences. One instruction or one idea per sentence. State behavior as fact. Give the consequence. Say what a thing is not when two things are easy to confuse.
 
-Name a method with its parentheses in backticks and put it in a frame: "using the `helperText()` method". Name a class, key or value in backticks too. Call each thing by one name on every page.
+Name a method with its parentheses in backticks and put it in a frame: "using the `helperText()` method". Name a class, key or value in backticks too. Call each thing by one name on every page. Use American spelling (color, behavior, customize, labeled, center, gray), as Laravel's docs and Oriel's method names do. Keep the spelling of an exact quote of text the code prints.
 
 ### Frames
 
@@ -35,14 +35,14 @@ Every option section opens with one of these. Use the first two most.
 | Condition the code cannot see | Sometimes you may need to ... | Sometimes you may need to read another field's value. Declare `$get` in a closure. |
 | Show the case | For example, ... | For example, to hide the field on edit, pass a closure to `hidden()`: |
 | Alternative | Alternatively, ... | Alternatively, set the label with `label()`. |
-| Limitation | `x()` does not ... Do y instead. | Input masks are not supported. Normalise the value in your form request instead. |
+| Limitation | `x()` does not ... Do y instead. | Input masks are not supported. Normalize the value in your form request instead. |
 
 A sentence that introduces a code block ends in a colon and is followed directly by the block. Introduce the block with the action it shows, not with "the following code" or "as you can see". After the block, one sentence may say what happened.
 
 ### Avoid
 
 - Filler and hedges: simply, just, easily, of course, typically, note that, keep in mind, in order to, it is important to.
-- Future tense for behaviour ("the field will show"). Write "the field shows".
+- Future tense for behavior ("the field will show"). Write "the field shows".
 - "We", "let's", "as you can see", "in this example". Say what the code does.
 - "In addition" and "furthermore". Write "You may also" or start a new sentence.
 - Idioms, semicolons, dashes as punctuation, and "not just X, but Y".
@@ -65,7 +65,7 @@ Link inline, with a root relative path and no extension: `[validation](/forms/va
 
 ## Accuracy
 
-Check every statement about behaviour, every default, every signature and every allowed value against the class in `src/` or the renderer in `../oriel-vue3` before you write it. Correct a wrong sentence or cut it. Do not pad a doubt with caveats.
+Check every statement about behavior, every default, every signature and every allowed value against the class in `src/` or the renderer in `../oriel-vue3` before you write it. Correct a wrong sentence or cut it. Do not pad a doubt with caveats.
 
 ## Options and reference
 
@@ -87,7 +87,7 @@ Chain one method per line, four spaces under `make()`. Show the featured method 
 
 ## Screenshots
 
-A screenshot shows what the code directly above it renders. Use one per visual variant and none for behaviour with nothing to see (hooks, redirects, rules, configuration). Every image comes from the playground through `npm run docs:screenshots`, as `docs/images/<page path>/<section>.png` and `<section>-dark.png`. Nothing is hand edited. Every frame carries both images.
+A screenshot shows what the code directly above it renders. Use one per visual variant and none for behavior with nothing to see (hooks, redirects, rules, configuration). Every image comes from the playground through `npm run docs:screenshots`, as `docs/images/<page path>/<section>.png` and `<section>-dark.png`. Nothing is hand edited. Every frame carries both images.
 
 ```mdx
 <Frame>

@@ -145,7 +145,7 @@
                         ]
                     },
                     {
-                        "group": "Behaviour",
+                        "group": "Behavior",
                         "pages": [
                             "forms/validation",
                             "forms/relationships",
