@@ -153,7 +153,7 @@ ToggleButtons::make('published')
 ```
 
 <Warning>
-The values are the integers `1` and `0`. A composing request derives the `boolean` rule for them instead of `in`, and a hand written request should use `boolean` too. `boolean()` together with `multiple()` throws when the field is serialized.
+The values are the integers `1` and `0`. A composing request derives the `boolean` rule for them instead of `in`, and a hand written request should use `boolean` too. With `disableOptionWhen()` too, the request also derives `in` with only the options left enabled, so a disabled value fails. `boolean()` together with `multiple()` throws when the field is serialized.
 </Warning>
 
 ## Validating the choice
