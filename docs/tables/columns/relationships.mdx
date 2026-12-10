@@ -89,7 +89,7 @@ The JSON column is qualified with the model's table, so a join that brings anoth
 `jsonPath()` also throws on a path that starts with a relationship, which needs no declaration. A relationship followed by a JSON attribute, such as `author.meta.title`, is one relationship hop and then a JSON read. It needs no declaration either.
 
 <Warning>
-A column over a path cannot carry a summarizer, because aggregating a value extracted from JSON gives different answers on different databases.
+A column over a path cannot carry a summarizer, because aggregating a value extracted from JSON gives different answers on different databases. The table throws an `InvalidArgumentException` when it serializes, and the message names the column.
 </Warning>
 
 ## Counting related rows
