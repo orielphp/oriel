@@ -68,6 +68,7 @@ use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Entries\Entry;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
+use Oriel\Oriel\Schema\Enums\TableRegion;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
@@ -3282,7 +3283,15 @@ abstract class Page implements HasMiddleware
             }
 
             foreach (TablesRenderHook::cases() as $hook) {
-                $table->hookRegion($hook, OrielView::nodes($hook, $this, ['table' => $table]));
+                $table->hookRegion($hook->region(), OrielView::nodes($hook, $this, ['table' => $table]));
+            }
+
+            // A manager's table draws its two points inside the table's own regions: the table is
+            // the manager's whole drawing, and a sibling of it would sit outside the manager's box.
+            if (($manager = $table->getRelationManager()) !== null) {
+                $managerBag = ['table' => $table, 'relationManager' => $manager];
+                $table->hookRegion(TableRegion::AboveContent, OrielView::nodes(PanelsRenderHook::ResourceRelationManagerBefore, $this, $managerBag));
+                $table->hookRegion(TableRegion::BelowContent, OrielView::nodes(PanelsRenderHook::ResourceRelationManagerAfter, $this, $managerBag));
             }
         }
 

@@ -588,6 +588,7 @@ abstract class RelationManager
         $relation = static::getRelationship($parent);
 
         $table = Table::make(static::getSlug())
+            ->drawnForRelationManager(static::class)
             ->queryStringIdentifier(static::getQueryStringIdentifier())
             ->query(
                 match (true) {

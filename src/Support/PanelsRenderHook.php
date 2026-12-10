@@ -27,6 +27,8 @@ enum PanelsRenderHook: string
     case PageFooterWidgetsAfter = 'page.footer-widgets.after';
     case PageFooterWidgetsStart = 'page.footer-widgets.start';
     case PageFooterWidgetsEnd = 'page.footer-widgets.end';
+    case ResourceRelationManagerBefore = 'resource.relation-manager.before';
+    case ResourceRelationManagerAfter = 'resource.relation-manager.after';
     case ResourcePagesListRecordsTableBefore = 'resource.pages.list-records.table.before';
     case ResourcePagesListRecordsTableAfter = 'resource.pages.list-records.table.after';
     case ResourcePagesManageRelatedRecordsTableBefore = 'resource.pages.manage-related-records.table.before';

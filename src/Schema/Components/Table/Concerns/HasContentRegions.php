@@ -8,7 +8,6 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Enums\TableRegion;
-use Oriel\Oriel\Support\TablesRenderHook;
 
 /**
  * Five places inside the table node that draw the host's own nodes, where v5 injects markup
@@ -19,6 +18,9 @@ use Oriel\Oriel\Support\TablesRenderHook;
 trait HasContentRegions
 {
     private bool $renderHooked = false;
+
+    /** @var class-string|null */
+    private ?string $relationManager = null;
 
     /** @param  array<Component>  $components */
     public function toolbarStart(array $components): static
@@ -72,11 +74,35 @@ trait HasContentRegions
      *
      * @param  array<Component>  $components
      */
-    public function hookRegion(TablesRenderHook $hook, array $components): void
+    public function hookRegion(TableRegion $region, array $components): void
     {
         if ($components !== []) {
-            $this->region($hook->region(), [...$this->slotContents($hook->region()->value), ...$components]);
+            $this->region($region, [...$this->slotContents($region->value), ...$components]);
         }
+    }
+
+    /**
+     * Names the relation manager this table is the table of, which a manager's own getTable() does.
+     *
+     * @internal
+     *
+     * @param  class-string  $manager
+     */
+    public function drawnForRelationManager(string $manager): static
+    {
+        $this->relationManager = $manager;
+
+        return $this;
+    }
+
+    /**
+     * @internal
+     *
+     * @return class-string|null
+     */
+    public function getRelationManager(): ?string
+    {
+        return $this->relationManager;
     }
 
     /**

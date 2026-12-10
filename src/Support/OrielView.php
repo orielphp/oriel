@@ -58,15 +58,17 @@ final class OrielView
      *
      * @internal
      *
-     * @param  array<string, mixed>  $named  What a closure may ask for beside the page: `table`, `record`.
+     * @param  array<string, mixed>  $named  What a closure may ask for beside the page: `table`, `record`, `relationManager`.
      * @return list<Component>
      */
     public static function nodes(PanelsRenderHook|TablesRenderHook $name, Page $page, array $named = []): array
     {
         $nodes = [];
+        $manager = $named['relationManager'] ?? null;
+        $manager = is_string($manager) && class_exists($manager) ? $manager : null;
 
         foreach (self::current()->hooks[$name->value] ?? [] as [$hook, $scopes]) {
-            if ($scopes !== [] && ! self::scoped($page, $scopes)) {
+            if ($scopes !== [] && ! self::scoped($page, $scopes, $manager)) {
                 continue;
             }
 
@@ -105,25 +107,28 @@ final class OrielView
                 $typed !== null => $typed,
                 $parameter->isDefaultValueAvailable() => $parameter->getDefaultValue(),
                 $type === null || $type->allowsNull() => null,
-                default => throw new InvalidArgumentException(sprintf('A render hook asks for $%s, which it is not given. A hook receives $page, $table on a table hook, and $record on a record page.', $parameter->getName())),
+                default => throw new InvalidArgumentException(sprintf('A render hook asks for $%s, which it is not given. A hook receives $page, $table on a table hook, $relationManager on a manager hook and $record on a record page.', $parameter->getName())),
             };
         }
 
         return $hook(...$arguments);
     }
 
-    /** Whether any table hook is registered, so a page with none walks no table. @internal */
+    /** Whether any table or relation manager hook is registered, so a page with none walks no table. @internal */
     public static function hasTableHooks(): bool
     {
-        return array_any(array_keys(self::current()->hooks), static fn (string $name): bool => str_starts_with($name, 'table.'));
+        return array_any(array_keys(self::current()->hooks), static fn (string $name): bool => str_starts_with($name, 'table.') || str_starts_with($name, 'resource.relation-manager.'));
     }
 
-    /** @param  list<class-string>  $scopes */
-    private static function scoped(Page $page, array $scopes): bool
+    /**
+     * @param  list<class-string>  $scopes
+     * @param  class-string|null  $manager
+     */
+    private static function scoped(Page $page, array $scopes, ?string $manager = null): bool
     {
         $resource = $page->renderHookResource();
 
-        return array_any($scopes, static fn (string $scope): bool => $page instanceof $scope || ($resource !== null && is_a($resource, $scope, true)));
+        return array_any($scopes, static fn (string $scope): bool => $page instanceof $scope || ($resource !== null && is_a($resource, $scope, true)) || ($manager !== null && is_a($manager, $scope, true)));
     }
 
     private static function current(): self
