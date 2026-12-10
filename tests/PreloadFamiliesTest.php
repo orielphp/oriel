@@ -100,12 +100,6 @@ function pfPreloads(string $html): array
     return array_map(fn (string $href): string => basename($href), $found[1]);
 }
 
-/** What the renderer reads at start: the families the first tree carries, space separated, or null. */
-function pfFamilies(string $html): ?string
-{
-    return preg_match('/<meta name="oriel-families" content="([^"]*)">/', $html, $found) ? $found[1] : null;
-}
-
 afterEach(function (): void {
     foreach (glob(sys_get_temp_dir().'/oriel-pf-*') ?: [] as $dir) {
         exec('rm -rf '.escapeshellarg($dir));
@@ -116,33 +110,25 @@ it('tells the browser to fetch the table family and what it imports beside the e
     pfBoot(pfManifest());
 
     // The entry's own imports are the root view's; the family adds its chunk and what only it reaches.
-    $html = $this->get('/pf-table')->assertOk()->getContent();
-
-    expect(pfPreloads($html))->toBe(['app.js', 'vendor.js', 'table.js', 'shared.js'])->and(pfFamilies($html))->toBe('table');
+    expect(pfPreloads($this->get('/pf-table')->assertOk()->getContent()))->toBe(['app.js', 'vendor.js', 'table.js', 'shared.js']);
 });
 
 it('tells the browser to fetch the form family', function (): void {
     pfBoot(pfManifest());
 
-    $html = $this->get('/pf-form')->getContent();
-
-    expect(pfPreloads($html))->toBe(['app.js', 'vendor.js', 'form.js', 'shared.js'])->and(pfFamilies($html))->toBe('form');
+    expect(pfPreloads($this->get('/pf-form')->getContent()))->toBe(['app.js', 'vendor.js', 'form.js', 'shared.js']);
 });
 
 it('names both families once and the chunk they share once', function (): void {
     pfBoot(pfManifest());
 
-    $html = $this->get('/pf-both')->getContent();
-
-    expect(pfPreloads($html))->toBe(['app.js', 'vendor.js', 'table.js', 'shared.js', 'form.js'])->and(pfFamilies($html))->toBe('table form');
+    expect(pfPreloads($this->get('/pf-both')->getContent()))->toBe(['app.js', 'vendor.js', 'table.js', 'shared.js', 'form.js']);
 });
 
 it('emits nothing for a tree with neither family', function (): void {
     pfBoot(pfManifest());
 
-    $html = $this->get('/pf-neither')->getContent();
-
-    expect(pfPreloads($html))->toBe(['app.js', 'vendor.js'])->and(pfFamilies($html))->toBeNull();
+    expect(pfPreloads($this->get('/pf-neither')->getContent()))->toBe(['app.js', 'vendor.js']);
 });
 
 it('emits nothing on an Inertia visit', function (): void {
@@ -157,9 +143,7 @@ it('emits nothing while the dev server runs', function (): void {
     $root = pfBoot(pfManifest());
     file_put_contents($root.'/public/hot', 'http://localhost:5173');
 
-    $html = $this->get('/pf-table')->assertOk()->getContent();
-
-    expect(pfPreloads($html))->toBe([])->and(pfFamilies($html))->toBeNull();
+    expect(pfPreloads($this->get('/pf-table')->assertOk()->getContent()))->toBe([]);
 });
 
 it('emits nothing and does not throw without a manifest', function (): void {

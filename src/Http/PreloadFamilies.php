@@ -87,9 +87,6 @@ final class PreloadFamilies
         $tags = $modules === [] ? '' : self::tags($vite, array_values($modules));
 
         if ($tags !== '') {
-            // The renderer reads the names when it starts and begins the import then, before the
-            // application has booted, so the content is ready for the page's first render.
-            $tags = '<meta name="oriel-families" content="'.implode(' ', array_keys($modules)).'">'."\n".$tags;
             // `setContent` would replace the original view, which the test helpers read.
             $original = $response->original;
             $response->setContent(substr_replace($html, $tags, $head, 0));
