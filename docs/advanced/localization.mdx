@@ -1,15 +1,16 @@
 ---
 title: "Localization"
-description: "Translate the text Oriel draws itself, such as search boxes, pagination and confirm dialogs, with Laravel's translation files and the request locale."
+description: "Translate the text Oriel draws itself, such as search boxes, pagination and confirm dialogs: publish the language files, translate keys, handle regional locales and set the locale."
+keywords: ["translate", "i18n", "language", "lang files", "locale", "multilingual"]
 ---
 
-Most of the text a table or form shows is yours: column labels, field labels, action labels. You pass it in, so you can wrap it in `__()` like any other string. The rest is chrome that Oriel draws itself, such as the Search box, the Rows per page control and the buttons of a confirm dialog. Oriel resolves that chrome through Laravel's translator, so a page rendered under another locale is localized end to end.
+Most of the text a table or form shows is yours, such as column labels, field labels and action labels. You pass it in, so you may wrap it in `__()` like any other string. The rest is chrome that Oriel draws itself, such as the Search box, the Rows per page control and the buttons of a confirm dialog. Oriel resolves that chrome through Laravel's translator, so a page rendered under another locale is localized end to end.
 
 English defaults ship with the package. An application that does nothing renders in English, and you translate only the strings you want to change.
 
 ## Publishing the translations
 
-Publish the package's language files into your application, then copy or edit them for your locale.
+Publish the package's language files into your application, then copy or edit them for your locale:
 
 ```bash
 php artisan vendor:publish --tag=oriel-translations
@@ -19,7 +20,7 @@ The files land in `lang/vendor/oriel/en`, one file per group such as `tables.php
 
 ## Translating a string
 
-A published group is an ordinary Laravel translation file. Create a directory named for your locale, `lang/vendor/oriel/de` for German, and add a file with the same name as the group. Translate the keys you want and leave the rest out.
+A published group is an ordinary Laravel translation file. Create a directory named for your locale, such as `lang/vendor/oriel/de` for German, and add a file with the same name as the group. Translate the keys you want and leave the rest out:
 
 ```php lang/vendor/oriel/de/tables.php
 return [
@@ -31,7 +32,7 @@ return [
 
 Every key you leave out keeps its English default, so a partial translation is fine. Each string resolves on its own.
 
-A translation keeps the placeholders of the original, such as `:label`, `:first`, `:last`, `:total`, `:count` and `:position`. Move them wherever your language's word order needs them, but do not remove them. The renderer fills them in.
+A translation keeps the placeholders of the original, such as `:label`, `:first`, `:last`, `:total`, `:count` and `:position`. Move them wherever your language's word order needs them, but do not remove them. The renderer fills them in:
 
 ```php lang/vendor/oriel/de/tables.php
 return [
@@ -43,11 +44,11 @@ return [
 
 ## Locales with a region
 
-A locale with a region, such as `en_GB` or `pt-BR`, reads Oriel's files for its language (`en`, `pt`) when it has none of its own, even when your fallback locale carries a region too. Laravel does not fall back from a region to its language, so without this an application running under `en_GB` would find no Oriel strings at all. The fallback works per group and applies to Oriel's strings only. A group you publish under the full locale, such as `lang/vendor/oriel/en_GB/tables.php`, is read instead of the language's file, so it must carry every key the group needs.
+A locale with a region, such as `en_GB` or `pt-BR`, reads Oriel's files for its language (`en`, `pt`) when it has none of its own, even when your fallback locale carries a region too. Laravel does not fall back from a region to its language, so without this an application running under `en_GB` would find no Oriel strings at all. The fallback works per group and applies to Oriel's strings only. Oriel reads a group you publish under the full locale, such as `lang/vendor/oriel/en_GB/tables.php`, instead of the language's file, so it must carry every key the group needs.
 
 ## Finding the keys
 
-A key is the group's file name and the key inside it, under the `oriel` namespace: `oriel::tables.per_page` is the `per_page` key in `tables.php`. The published English files are the list of every key and its default. Each group covers one area.
+A key is the group's file name and the key inside it, under the `oriel` namespace. `oriel::tables.per_page` is the `per_page` key in `tables.php`. The published English files list every key and its default. Each group covers one area:
 
 | Group | Covers |
 | --- | --- |
@@ -66,11 +67,11 @@ A key is the group's file name and the key inside it, under the `oriel` namespac
 
 Pagination follows the same rule. The previous, next, more pages and summary strings live in `tables`. The first page and last page controls appear when a table calls `extremePaginationLinks()`, and use `pagination_first` and `pagination_last`.
 
-Text you set yourself is not in these files. A search placeholder, a trigger label or a heading you pass to a builder is yours to translate with `__()`.
+Text you set yourself is not in these files. Translate a search placeholder, a trigger label or a heading you pass to a builder with `__()`.
 
 ## Choosing the locale
 
-Oriel reads the locale of the request when the page serializes. Set it the way you do anywhere in Laravel, with `App::setLocale()` in middleware or a route.
+Oriel reads the locale of the request when the page serializes. Set it as you do anywhere in Laravel, with `App::setLocale()` in middleware or a route:
 
 ```php
 use Closure;

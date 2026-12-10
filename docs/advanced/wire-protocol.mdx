@@ -1,13 +1,14 @@
 ---
 title: "The wire protocol"
-description: "The JSON contract between Oriel's PHP builders and a renderer: the envelope, the node shape, canonical form, how versions change, every reserved name, and the changelog."
+description: "The JSON contract between Oriel's PHP builders and a renderer: the envelope, the node shape, canonical form, versioning, every reserved name and the changelog."
+keywords: ["json", "envelope", "node", "protocol version", "custom renderer", "reserved names", "schema"]
 ---
 
-The wire protocol is the contract between the server that builds a schema and the renderer that draws it. It is small on purpose: an envelope, a node shape and a short list of names Oriel keeps for itself. You need it when you write a custom component, a renderer for another framework, or a package that adds node types.
+The wire protocol is the contract between the server that builds a schema and the renderer that draws it. It is small on purpose. It has an envelope, a node shape and a short list of names Oriel keeps for itself. You need it when you write a [custom component](/advanced/extending), a renderer for another framework, or a package that adds node types.
 
 ## The envelope
 
-Every page sends one envelope. It has exactly two keys: `protocol`, the integer protocol version, and `schema`, the root node of the tree.
+Every page sends one envelope. It has exactly two keys. `protocol` is the integer protocol version, and `schema` is the root node of the tree:
 
 ```json
 {
@@ -36,30 +37,37 @@ Every page sends one envelope. It has exactly two keys: `protocol`, the integer 
 
 ## The node shape
 
-Every node has a `type`: a kebab case string such as `stack` or `text-input` that names the component. A node may also carry four optional keys.
+Every node has a `type`, a kebab case string such as `stack` or `text-input` that names the component. A type of your own adds one vendor prefix and a colon, as in `acme:stat-card`. A node may also carry four optional keys:
 
 - `props` holds the component's data, such as a heading's `content`.
 - `children` holds the node's default content, an array of nodes.
-- `slots` holds named regions, a map from a name such as `header` to an array of nodes. Default content always travels in `children`, never in a slot named `default`.
-- `key` gives the renderer a stable identity for a node in a list.
+- `slots` holds named regions, a map from a kebab case name such as `header` to an array of nodes. Default content always travels in `children`, never in a slot named `default`.
+- `key` gives the renderer a stable identity for a node in a list. It is a non empty string.
 
-The wire is written in canonical form: empty `props`, empty `children` and props left at their default value are omitted. That is why the badge above has no `props`. `protocol/oriel-protocol.schema.json` describes the envelope and the node shape.
+The wire is written in canonical form. Oriel omits empty `props`, empty `children`, empty `slots` and props left at their default value. That is why the badge above has no `props`. `protocol/oriel-protocol.schema.json` describes the envelope and the node shape.
 
-The renderer resolves a `type` by exact match against its registry, with no fallback. An unknown type draws a placeholder naming it in development and a short notice in production, and its children are not rendered.
+The renderer resolves a `type` by exact match against its registry, with no fallback. An unknown type draws a placeholder naming it in development and a short notice in production, and the renderer draws none of its children.
 
 ## Versions
 
-The protocol is versioned, not frozen. A breaking change may happen at any stage, on two conditions: the integer bumps, and the changelog below gains an entry with a migration note for an older server or renderer. A renderer rejects a version it does not support.
+The protocol is versioned, not frozen. A breaking change may happen at any stage, on two conditions. The integer bumps, and the changelog below gains an entry with a migration note for an older server or renderer. A renderer rejects a version it does not support.
 
-A change that removes or renames a key, changes what a prop means or changes a default is breaking. A new component, a new optional prop, a new node type, a new request member or a new reserved name is additive: it does not bump the integer, and it still gets a changelog entry.
+A change that removes or renames a key, changes what a prop means or changes a default is breaking. A new component, a new optional prop, a new node type, a new request member or a new reserved name is additive. It does not bump the integer, and it still gets a changelog entry.
 
-A renderer ignores what it does not recognise, and for a few names that silence changes behaviour. A renderer that does not read `withheld` draws a deferred node empty, one that does not read `_hiddenActions` shows a row action the server meant to hide, one that does not read `_actionUrls` draws a row action that resolves its url per row with no url at all, and one that does not read `_actionProps` draws a row action that resolves its label per row with no label. Release the server and the renderer together.
+A renderer ignores what it does not recognize, and for a few names that silence changes behavior:
+
+- A renderer that does not read `withheld` draws a deferred node empty.
+- One that does not read `_hiddenActions` shows a row action the server meant to hide.
+- One that does not read `_actionUrls` draws a row action that resolves its url per row with no url at all.
+- One that does not read `_actionProps` draws a row action that resolves its label per row with no label.
+
+Release the server and the renderer together.
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there: a form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 53 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key`, an extra page prop named `regions`, or a custom node whose prop means something else under one of these names would collide with the framework. The list holds 53 names.
 
-Two of these collisions are refused when you build: a field name that starts with `_oriel_` throws at `make()`, since the request keys below would read its value, and so does a column key that is one of the nine table row names (`_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`), since the cell would overwrite the row's own value.
+Two of these collisions throw when you build. A field name that starts with `_oriel_` throws at `make()`, because the request keys below would read its value. So does a column key that is one of the nine table row names, because the cell would overwrite the row's own value. They are `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`.
 
 | Name | Where it travels | Meaning |
 | --- | --- | --- |
@@ -117,13 +125,13 @@ Two of these collisions are refused when you build: a field name that starts wit
 | `__key` | repeater item state | The item's record key. |
 | `data` | builder item state | A block's own fields, beside its `type`. |
 
-The seal `_oriel_arguments` and `arguments` carry is two URL safe base64 segments joined by a dot: the arguments as JSON, then a MAC bound to the action's route. It is tamper evident, not secret, and a renderer passes it back unread.
+The seal that `_oriel_arguments` and `arguments` carry is two URL safe base64 segments joined by a dot. The first is the arguments as JSON, and the second is a MAC bound to the action's route. It is tamper evident, not secret, and a renderer passes it back unread.
 
-Some names only look reserved. The session flash keys `oriel::notifications`, `oriel::effects`, `oriel::created-options` and `oriel::updated-options` never cross the wire. `_token` and `_method` belong to Laravel. `$bigint` and `preserveBigIntegers` belong to Inertia's `preserve_big_integers` option; with it on, do not put an object with a `$bigint` key in a page prop, because the client revives it as a `BigInt`.
+Some names only look reserved. The session flash keys `oriel::notifications`, `oriel::effects`, `oriel::created-options` and `oriel::updated-options` never cross the wire. `_token` and `_method` belong to Laravel. `$bigint` and `preserveBigIntegers` belong to Inertia's `preserve_big_integers` option. With it on, do not put an object with a `$bigint` key in a page prop, because the client revives it as a `BigInt`.
 
 ## Requests to another origin
 
-The renderer sends a request to a URL on another origin (an options URL, an upload URL, a state update URL) without cookies and without the XSRF token, and it bypasses Inertia's client and any handler registered on it. It never carries a credential to a host the page did not authenticate against. To make an authenticated call to another origin, proxy it through your own. Inertia visits and Precognition validations to a form `action` on another origin still go through Inertia's client.
+The renderer sends a request to a URL on another origin, such as an options URL, an upload URL or a state update URL, without cookies and without the XSRF token. It bypasses Inertia's client and any handler registered on it. It never carries a credential to a host the page did not authenticate against. To make an authenticated call to another origin, proxy it through your own. Inertia visits and Precognition validations to a form `action` on another origin still go through Inertia's client.
 
 ## Changelog
 
@@ -137,7 +145,7 @@ Migration: none. An older renderer draws neither control, and the create page's 
 
 ### The modal icon (protocol 1, additive)
 
-An action's `modal` object may carry `icon`, a registered icon name drawn in the modal's header, and `iconColor`, its colour; without `iconColor` the renderer takes the action's `color`, else `primary`. No reserved name is added.
+An action's `modal` object may carry `icon`, a registered icon name drawn in the modal's header, and `iconColor`, its color. Without `iconColor`, the renderer takes the action's `color`, else `primary`. No reserved name is added.
 
 Migration: none. An older renderer draws the modal without the icon.
 
@@ -189,6 +197,6 @@ Migration: send a `fused-group` node only to a renderer that registers it. An ol
 
 ### Big integers under `preserve_big_integers` (protocol 1, additive)
 
-The renderer supports Inertia's `preserve_big_integers` option. With it on, an integer beyond 2^53 reaches the renderer as a `BigInt`, and the renderer keeps it whole when it compares, draws and sends it back, so a large record key is never rounded to a neighbouring number. With it off, nothing on the wire changes and such integers round in the browser, as Inertia's own parsing does.
+The renderer supports Inertia's `preserve_big_integers` option. With it on, an integer beyond 2^53 reaches the renderer as a `BigInt`, and the renderer keeps it whole when it compares, draws and sends it back, so a large record key is never rounded to a neighboring number. With it off, nothing on the wire changes and such integers round in the browser, as Inertia's own parsing does.
 
 Migration: turn the option on only with this renderer or a later one, and with an Inertia client that revives the marker (`@inertiajs/core` 3.8.0 or newer). An older renderer fails to mount a form holding a `BigInt`, drops large keys from a relationship repeater and rounds keys loaded from the options route.

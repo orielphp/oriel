@@ -358,7 +358,7 @@ it('imports a project and refuses a bad budget', function () {
 
 Each column reads the header of its own name unless you pass a map, `test(['name' => 'Project name'])`. The `options` you pass reach every hook as `$options`. The test saves the row, so it needs the model's table.
 
-`assertImported()` and `assertSkipped()` tell a saved row from one `resolveRecord()` skipped. `assertHasRowFailure()` catches a `RowImportFailedException`, with or without its message. `assertHasErrors()`, `assertOnlyHasErrors()` and `assertHasNoErrors()` read the row's validation by key, by rule or by message. A rule object is named by its class, so an `enum()` failure is `assertHasErrors(['status' => Illuminate\Validation\Rules\Enum::class])`. `errors()`, `failedRules()` and `getRecord()` return what the row left.
+`assertImported()` and `assertSkipped()` tell a saved row from one `resolveRecord()` skipped. `assertHasRowFailure()` catches a `RowImportFailedException`, with or without its message, and `assertHasNoRowFailure()` asserts there was none. `assertHasErrors()`, `assertOnlyHasErrors()` and `assertHasNoErrors()` read the row's validation by key, by rule or by message. A rule object is named by its class, so an `enum()` failure is `assertHasErrors(['status' => Illuminate\Validation\Rules\Enum::class])`. `errors()`, `failedRules()` and `getRecord()` return what the row left.
 
 To assert that an import was queued, fake the bus. The action dispatches through Laravel's bus, so `Bus::fake()` and `Bus::assertBatched()` see its `ImportCsv` jobs.
 

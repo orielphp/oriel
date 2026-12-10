@@ -1,9 +1,10 @@
 ---
 title: "Testing"
-description: "Test what your pages and schemas declare: assert which components, table records and text a component, an envelope, a page or a response draws, and which state they carry."
+description: "Test the schemas and pages you write: assert that components exist, which state they carry, which table records and text a page or response draws, with Pest or PHPUnit."
+keywords: ["Pest", "PHPUnit", "assert", "test a form", "test a table", "fake data", "test helpers"]
 ---
 
-Oriel serializes a schema to a node, a plain array, so a test can ask the node whether a component exists and what state it carries, without walking children and slots by position. The assertions live on `SchemaAssertions`. Their first argument is the schema: a serialized node, or the component, envelope or page that serializes to one.
+Oriel serializes a schema to a node, a plain array, so a test can ask the node whether a component exists and what state it carries, without walking children and slots by position. The assertions live on `SchemaAssertions` and run on PHPUnit's `Assert`, so they work in Pest and PHPUnit tests alike. Their first argument is the schema, which is a serialized node, or the component, envelope or page that serializes to one:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -22,7 +23,7 @@ SchemaAssertions::assertSchemaStateSet($node, ['email' => 'a@example.test']);
 
 ## Asserting on a page
 
-Pass the page itself. The assertions build its envelope and read the root node under `schema`, so a page test needs no serializing step. A component and an envelope are accepted the same way.
+You may pass the page itself. The assertions build its envelope and read the root node under `schema`, so a page test needs no serializing step. A component and an envelope work the same way:
 
 ```php tests/Feature/ContactPageTest.php
 namespace Tests\Feature;
@@ -35,11 +36,11 @@ it('offers an email field', function () {
 });
 ```
 
-A node is still accepted, which is what `toNode()` returns and what `toArray()['schema']` holds on an envelope. Serialize once and pass the node when a test makes several assertions about the same schema.
+A node also works. It is what `toNode()` returns and what `toArray()['schema']` holds on an envelope. Serialize once and pass the node when a test makes several assertions about the same schema.
 
 ## Asserting on a response
 
-Pass the `TestResponse` of an Oriel page and every helper on this page reads the schema and the regions out of the response's Inertia page props. A full page load and an Inertia visit both work, so the test is the HTTP test you already write.
+You may pass the `TestResponse` of an Oriel page. Every helper on this page then reads the schema and the regions out of the response's Inertia page props. A full page load and an Inertia visit both work, so the test is the HTTP test you already write:
 
 ```php tests/Feature/OrdersPageTest.php
 namespace Tests\Feature;
@@ -54,11 +55,11 @@ it('lists the orders', function () {
 });
 ```
 
-A response that is not an Oriel page fails with a message saying so. So does a partial reload that asks for neither the `envelope` nor a region, since it carries no schema.
+A response that is not an Oriel page fails with a message saying so. So does a partial reload that asks for neither the `envelope` nor a region, because it carries no schema.
 
 ### Regions
 
-A page that draws content in [regions](/pages/regions) sends it under `props.regions`, not in the envelope. Every helper on this page reads those regions too: each one is read in the place its `Region::make()` placeholder holds in the page, so document order and the text assertions follow what the reader sees.
+A page that draws content in [regions](/pages/regions) sends it under `props.regions`, not in the envelope. Every helper on this page reads those regions too. Each region is read in the place its `Region::make()` placeholder holds in the page, so document order and the text assertions follow what the reader sees:
 
 ```php tests/Feature/DashboardPageTest.php
 namespace Tests\Feature;
@@ -90,7 +91,7 @@ The helpers see what the response carries and nothing more:
 - A [deferred region](/advanced/deferred-regions) is absent from the first response, so its content is not seen until a partial reload that names it. A placeholder whose region is not in the response stays empty.
 - A partial reload that carries only regions has no envelope, so only the regions it names are seen. Anything outside them, such as a heading in the envelope, is not.
 
-To assert on one region, address it by name and pass the node it returns. The region placeholder holds its content, so the assertion reads that region alone.
+To assert on one region, address it by name and pass the node it returns. The region placeholder holds its content, so the assertion reads that region alone:
 
 ```php tests/Feature/DashboardRegionTest.php
 namespace Tests\Feature;
@@ -107,7 +108,7 @@ it('keeps the summary out of the tasks region', function () {
 
 ## Finding a component
 
-A field is addressed by its name. A component with no name, such as a section, a grid or a text, is addressed by the `key()` you gave it, so give a component a key if a test needs to find it.
+A field is addressed by its name. A component with no name, such as a section, a grid or a text, is addressed by the `key()` you gave it. Give a component a key if a test needs to find it:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -130,9 +131,9 @@ SchemaAssertions::assertSchemaComponentExists($node, 'email');
 SchemaAssertions::assertSchemaComponentDoesNotExist($node, 'phone');
 ```
 
-The search covers children and every named slot, so a repeater template, a modal body and a section footer are found too. A field inside a repeater is addressed by its path, such as `shifts.0.starts_at` for an item or `shifts.*.starts_at` for the template. A failed assertion lists every name it could find.
+The search covers children and every named slot, so it finds a repeater template, a modal body and a section footer too. A field inside a repeater is addressed by its path, such as `shifts.0.starts_at` for an item or `shifts.*.starts_at` for the template. A failed assertion lists every name it could find.
 
-To check more than existence, pass a closure as the third argument. It receives the serialized component and returns whether it is the one you meant.
+To check more than existence, pass a closure as the third argument. It receives the serialized component and returns whether it is the one you meant:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -154,7 +155,7 @@ SchemaAssertions::assertSchemaComponentExists(
 
 ## Checking state
 
-`assertSchemaStateSet()` takes a map of name to expected state and compares each with the default the field serializes. `assertSchemaComponentStateNotSet()` asserts the opposite for one component. The comparison is loose, so `3` and `'3'` match.
+`assertSchemaStateSet()` takes a map of name to expected state and compares each with the default the field serializes. `assertSchemaComponentStateNotSet()` asserts the opposite for one component. The comparison is loose, so `3` and `'3'` match:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -171,7 +172,7 @@ SchemaAssertions::assertSchemaStateSet($node, ['email' => 'a@example.test']);
 SchemaAssertions::assertSchemaComponentStateNotSet($node, 'email', 'other@example.test');
 ```
 
-`assertSchemaComponentStateSet()` asserts one component's state. To derive the expectation from the state itself, pass a closure to `assertSchemaStateSet()`. It receives every serialized default keyed by name, so a field with no default is absent, and returns the map to assert.
+`assertSchemaComponentStateSet()` asserts one component's state. To derive the expectation from the state itself, pass a closure to `assertSchemaStateSet()`. It receives every serialized default keyed by name, so a field with no default is absent, and returns the map to assert:
 
 ```php
 use Illuminate\Support\Str;
@@ -192,7 +193,7 @@ SchemaAssertions::assertSchemaStateSet($form, fn (array $state): array => ['slug
 
 The table helpers take the schema first, then the table's id when the schema draws more than one. With one table the id is optional. With several and none named, the assertion fails and lists the table ids.
 
-A record is a model or its row key. A model is read through its key, so a table that sets `recordKey()` to something else is addressed by that row key instead.
+A record is a model or its row key. Oriel reads a model through its key, so a table that sets `recordKey()` to something else is addressed by that row key instead:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -225,7 +226,7 @@ The assertions read what the node carries, so they describe the page the request
 - A column hidden at serialization is not on the node, so `assertTableColumnDoesNotExist()` passes for it.
 - A column's state is the cell as drawn, so what its formatting produced. A decorated cell reads as its value, and an array is compared as JSON.
 
-`assertTableColumnExists()` and `assertTableColumnDoesNotExist()` take a closure that receives the serialized column. With a closure, `assertTableColumnDoesNotExist()` allows the column to exist as long as the closure returns `false` for it.
+`assertTableColumnExists()` and `assertTableColumnDoesNotExist()` take a closure that receives the serialized column. With a closure, `assertTableColumnDoesNotExist()` allows the column to exist as long as the closure returns `false` for it:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -245,7 +246,7 @@ SchemaAssertions::assertTableColumnExists(
 
 ## Asserting on text
 
-`assertSchemaSeeText()`, `assertSchemaDontSeeText()` and `assertSchemaSeeTextInOrder()` check the text a reader would read in the drawn tree. They take one string or a list. The match is a case sensitive substring of the drawn text, so `Open orders` matches inside `Open orders today`. `assertSchemaSeeTextInOrder()` looks for each text after the end of the previous one.
+`assertSchemaSeeText()`, `assertSchemaDontSeeText()` and `assertSchemaSeeTextInOrder()` check the text a reader would read in the drawn tree. They take one string or a list. The match is a case sensitive substring of the drawn text, so `Open orders` matches inside `Open orders today`. `assertSchemaSeeTextInOrder()` looks for each text after the end of the previous one:
 
 ```php
 use Oriel\Oriel\Schema\Components\Callout;
@@ -267,7 +268,7 @@ SchemaAssertions::assertSchemaSeeTextInOrder($page, ['Orders overview', 'Delay e
 
 The text set comes from the props the renderer prints, never from a key, a url, a class name or an icon name. `schemaText()` returns it piece by piece in document order, which is what a failed assertion prints.
 
-What counts:
+These count:
 
 - The `content`, `heading`, `description`, `helperText` and `hint` of any component, which covers texts, headings, sections, callouts, empty states, charts and fields.
 - A label that is drawn: a field's, an entry's, a stat's, an action's, a tab's and a step's.
@@ -276,7 +277,7 @@ What counts:
 - A sub navigation's item labels, a wizard's `submitLabel` and `cancelLabel`, and a form's submit label.
 - A table's tab and group titles, its column labels, the cells of its text columns (or the column's placeholder where a cell is empty), its header, record and toolbar action labels, and its empty state heading, description and actions while it has no row.
 
-What does not count:
+These do not count:
 
 - A component that is not visible, because it is not on the node.
 - A field's value or placeholder, a select's options, a tooltip, an image's alt text, and the cells of an icon, color, image, select, input, toggle or checkbox column.
@@ -287,17 +288,17 @@ What does not count:
 
 The content of a collapsed section and of an inactive tab counts, because the renderer draws it and the reader can open it.
 
-An application's own component is opaque to these assertions. Oriel cannot know which props of a [`Custom`](/advanced/extending) node are text, so only the props that carry text on every component (`label`, `heading`, `content`, `description`, `helperText` and `hint`) are read, and the cell of a custom column is never read. Assert on that state through the node itself, with `schemaComponent()`.
+An application's own component is opaque to these assertions. Oriel cannot know which props of a [`Custom`](/advanced/extending) node are text, so it reads only the props that carry text on every component: `label`, `heading`, `content`, `description`, `helperText` and `hint`. It never reads the cell of a custom column. Assert on that state through the node itself, with `schemaComponent()`.
 
 ## Asserting hidden components
 
-A component that is not visible is left out of the serialized node, so there is no separate visible or hidden assertion. Use `assertSchemaComponentDoesNotExist()` to prove a component was not sent.
+Oriel leaves a component that is not visible out of the serialized node, so there is no separate visible or hidden assertion. Use `assertSchemaComponentDoesNotExist()` to prove a component was not sent.
 
-A [`Hidden`](/forms/hidden) field is different. It is on the node, carries its value, and is found normally.
+A [`Hidden`](/forms/hidden) field is different. It is on the node, carries its value, and the search finds it normally.
 
 ## Listing components
 
-Two helpers return components for your own assertions. `schemaComponentNames()` lists every addressable name in the node, and `schemaComponentsOfType()` returns every component of one type, in document order.
+Two helpers return components for your own assertions. `schemaComponentNames()` lists every addressable name in the node, and `schemaComponentsOfType()` returns every component of one type, in document order:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -317,11 +318,11 @@ $inputs = SchemaAssertions::schemaComponentsOfType($node, 'text-input');
 
 ## Testing imports and exports
 
-An importer and an exporter have their own test helpers. See [imports](/advanced/imports) and [exports](/advanced/exports).
+An importer and an exporter have their own test helpers. See [importing](/advanced/imports#testing-an-importer) and [exporting](/advanced/exports#testing-an-exporter).
 
 ## Generating fake content
 
-Factories and tests can build realistic rich and markdown content with Faker. See [generating fake content](/forms/rich-editor#generating-fake-content-in-tests) for the rich editor and [generating fake content](/forms/markdown-editor#generating-fake-content-in-tests) for the markdown editor.
+Factories and tests can build realistic rich and markdown content with Faker. See the rich editor's [generating fake content](/forms/rich-editor#generating-fake-content-in-tests) and the markdown editor's [generating fake content](/forms/markdown-editor#generating-fake-content-in-tests).
 
 ## Method reference
 
