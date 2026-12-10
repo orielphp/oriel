@@ -6,8 +6,128 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 
 ## On the documentation site
 
+### Introduction
+
 - [Overview](introduction/overview.mdx)
+- [Installation](introduction/installation.mdx)
 - [Getting started](introduction/getting-started.mdx)
+- [Coming from Filament](introduction/coming-from-filament.mdx)
+- [Release notes](introduction/release-notes.mdx)
+- [How do I](introduction/how-to.mdx)
+
+### Resources
+
+- [Resources](resources/overview.mdx)
+- [Listing records](resources/listing.mdx)
+- [Creating and editing records](resources/creating-and-editing.mdx)
+- [Viewing records](resources/viewing.mdx)
+- [Authorization and tenancy](resources/authorization-and-tenancy.mdx)
+- [Nested resources](resources/nested.mdx)
+- [Sub navigation and related records pages](resources/sub-navigation.mdx)
+
+**Relation managers**
+
+- [Relation managers](resources/relation-managers.mdx)
+- [Attaching and associating](resources/relation-managers/attaching.mdx)
+
+### Tables
+
+- [Tables](tables/overview.mdx)
+- [Sorting and pagination](tables/sorting-and-pagination.mdx)
+
+**Columns**
+
+- [Columns](tables/columns/overview.mdx)
+- [Text column](tables/columns/text.mdx)
+- [Icon column](tables/columns/icon.mdx)
+- [Image column](tables/columns/image.mdx)
+- [Color column](tables/columns/color.mdx)
+- [Custom column](tables/columns/custom.mdx)
+- [Relationships and aggregates](tables/columns/relationships.mdx)
+- [Editable columns](tables/columns/editable.mdx)
+- [Column groups](tables/columns/groups.mdx)
+- [Column manager](tables/columns/manager.mdx)
+- [Search](tables/search.mdx)
+
+**Filters**
+
+- [Filters](tables/filters/overview.mdx)
+- [Filter layout](tables/filters/layout.mdx)
+- [Query builder](tables/filters/query-builder.mdx)
+
+**Actions**
+
+- [Row actions](tables/actions/row.mdx)
+- [Bulk actions](tables/actions/bulk.mdx)
+- [Summaries](tables/summaries.mdx)
+- [Grouping rows](tables/grouping.mdx)
+- [Table layout](tables/layout.mdx)
+- [Table regions](tables/regions.mdx)
+- [Responsive tables](tables/responsive.mdx)
+- [Reordering records](tables/reordering.mdx)
+- [Soft deletes](tables/soft-deletes.mdx)
+- [Custom data](tables/custom-data.mdx)
+- [Deferred loading](tables/deferred-loading.mdx)
+
+### Forms
+
+- [Forms](forms/overview.mdx)
+
+**Fields**
+
+- [Text input](forms/text-input.mdx)
+- [Textarea](forms/textarea.mdx)
+- [Hidden](forms/hidden.mdx)
+- [Date and time pickers](forms/date-time-pickers.mdx)
+- [Color picker](forms/color-picker.mdx)
+- [Slider](forms/slider.mdx)
+- [Currency](forms/currency.mdx)
+- [Phone](forms/phone.mdx)
+
+**Choice fields**
+
+- [Select](forms/select.mdx)
+- [Checkbox](forms/checkbox.mdx)
+- [Checkbox list](forms/checkbox-list.mdx)
+- [Radio](forms/radio.mdx)
+- [Toggle](forms/toggle.mdx)
+- [Toggle buttons](forms/toggle-buttons.mdx)
+- [Country](forms/country.mdx)
+
+**Rich content**
+
+- [Rich editor](forms/rich-editor.mdx)
+- [Markdown editor](forms/markdown-editor.mdx)
+- [File upload](forms/file-upload.mdx)
+
+**Compound fields**
+
+- [Repeater](forms/repeater.mdx)
+- [Builder](forms/builder.mdx)
+- [Key value](forms/key-value.mdx)
+- [Tags input](forms/tags-input.mdx)
+- [Morph-to select](forms/morph-to-select.mdx)
+- [Modal table select](forms/modal-table-select.mdx)
+
+**Behavior**
+
+- [Validation](forms/validation.mdx)
+- [Saving to relationships](forms/relationships.mdx)
+- [Saving without navigating](forms/saving-without-navigating.mdx)
+
+### Actions
+
+- [Actions](actions/overview.mdx)
+- [Modals](actions/modals.mdx)
+- [Action groups](actions/groups.mdx)
+- [Multi-step and nested actions](actions/multi-step-and-nested.mdx)
+- [Effects](actions/effects.mdx)
+- [Action closures](actions/closures.mdx)
+- [Lifecycle hooks](actions/lifecycle-hooks.mdx)
+- [Prebuilt actions](actions/prebuilt.mdx)
+
+### Schemas
+
 - [Schemas](schemas/overview.mdx)
 - [Section](schemas/section.mdx)
 - [Grid](schemas/grid.mdx)
@@ -21,100 +141,58 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 - [Callout](schemas/callout.mdx)
 - [Empty state](schemas/empty-state.mdx)
 - [Icon, image and list](schemas/icon-image-list.mdx)
-- [Forms](forms/overview.mdx)
-- [Text input](forms/text-input.mdx)
-- [Textarea](forms/textarea.mdx)
-- [Select](forms/select.mdx)
-- [Checkbox](forms/checkbox.mdx)
-- [Toggle](forms/toggle.mdx)
-- [Checkbox list](forms/checkbox-list.mdx)
-- [Radio](forms/radio.mdx)
-- [Toggle buttons](forms/toggle-buttons.mdx)
-- [Tags input](forms/tags-input.mdx)
-- [Key value](forms/key-value.mdx)
-- [Date and time pickers](forms/date-time-pickers.mdx)
-- [Color picker](forms/color-picker.mdx)
-- [Hidden](forms/hidden.mdx)
-- [File upload](forms/file-upload.mdx)
-- [Rich editor](forms/rich-editor.mdx)
-- [Markdown editor](forms/markdown-editor.mdx)
-- [Slider](forms/slider.mdx)
-- [Country](forms/country.mdx)
-- [Currency](forms/currency.mdx)
-- [Phone](forms/phone.mdx)
-- [Morph-to select](forms/morph-to-select.mdx)
-- [Repeater](forms/repeater.mdx)
-- [Builder](forms/builder.mdx)
-- [Modal table select](forms/modal-table-select.mdx)
-- [Saving to relationships](forms/relationships.mdx)
-- [Saving without navigating](forms/saving-without-navigating.mdx)
-- [Validation](forms/validation.mdx)
-- [Tables](tables/overview.mdx)
-- [Sorting and pagination](tables/sorting-and-pagination.mdx)
-- [Columns](tables/columns/overview.mdx)
-- [Text column](tables/columns/text.mdx)
-- [Icon column](tables/columns/icon.mdx)
-- [Image column](tables/columns/image.mdx)
-- [Color column](tables/columns/color.mdx)
-- [Custom column](tables/columns/custom.mdx)
-- [Relationships and aggregates](tables/columns/relationships.mdx)
-- [Editable columns](tables/columns/editable.mdx)
-- [Column groups](tables/columns/groups.mdx)
-- [Search](tables/search.mdx)
-- [Filters](tables/filters/overview.mdx)
-- [Filter layout](tables/filters/layout.mdx)
-- [Query builder](tables/filters/query-builder.mdx)
-- [Row actions](tables/actions/row.mdx)
-- [Bulk actions](tables/actions/bulk.mdx)
-- [Column manager](tables/columns/manager.mdx)
-- [Summaries](tables/summaries.mdx)
-- [Grouping rows](tables/grouping.mdx)
-- [Table layout](tables/layout.mdx)
-- [Responsive tables](tables/responsive.mdx)
-- [Reordering records](tables/reordering.mdx)
-- [Soft deletes](tables/soft-deletes.mdx)
-- [Custom data](tables/custom-data.mdx)
-- [Deferred loading](tables/deferred-loading.mdx)
+
+### Infolists
+
 - [Infolists](infolists/overview.mdx)
 - [Text entry](infolists/text-entry.mdx)
 - [Other entries](infolists/entries.mdx)
 - [Repeatable entry](infolists/repeatable-entry.mdx)
-- [Actions](actions/overview.mdx)
-- [Modals](actions/modals.mdx)
-- [Action groups](actions/groups.mdx)
-- [Multi-step and nested actions](actions/multi-step-and-nested.mdx)
-- [Effects](actions/effects.mdx)
-- [Prebuilt actions](actions/prebuilt.mdx)
+
+### Notifications
+
 - [Notifications](notifications/overview.mdx)
 - [Database notifications](notifications/database.mdx)
-- [Resources](resources/overview.mdx)
-- [Listing records](resources/listing.mdx)
-- [Creating and editing records](resources/creating-and-editing.mdx)
-- [Viewing records](resources/viewing.mdx)
-- [Authorization and tenancy](resources/authorization-and-tenancy.mdx)
-- [Nested resources](resources/nested.mdx)
-- [Relation managers](resources/relation-managers.mdx)
-- [Attaching and associating](resources/relation-managers/attaching.mdx)
-- [Pages](pages/overview.mdx)
-- [Regions](pages/regions.mdx)
-- [Navigation and breadcrumbs](pages/navigation.mdx)
-- [Application shell](pages/shell.mdx)
+
+### Widgets
+
 - [Stats](widgets/stats.mdx)
 - [Charts](widgets/charts.mdx)
 - [Dashboards](widgets/dashboards.mdx)
+
+### Pages
+
+- [Pages](pages/overview.mdx)
+- [Page regions](pages/regions.mdx)
+- [Navigation and breadcrumbs](pages/navigation.mdx)
+- [Application shell](pages/shell.mdx)
+
+### Customizing
+
+- [Theming](advanced/theming.mdx)
+- [Localization](advanced/localization.mdx)
+- [Extra attributes](advanced/extra-attributes.mdx)
+- [Extending](advanced/extending.mdx)
+- [Configuration](advanced/configuration.mdx)
+
+### Data
+
+- [Exporting records](advanced/exports.mdx)
+- [Importing records](advanced/imports.mdx)
+- [Saved views](advanced/saved-views.mdx)
+- [Global search](advanced/global-search.mdx)
+
+### Concepts
+
 - [Closures](advanced/closures.mdx)
 - [Reactivity](advanced/reactivity.mdx)
+- [Enums](advanced/enums.mdx)
 - [Deferred regions](advanced/deferred-regions.mdx)
-- [Saved views](advanced/saved-views.mdx)
-- [Importing records](advanced/imports.mdx)
-- [Exporting records](advanced/exports.mdx)
-- [Global search](advanced/global-search.mdx)
-- [Theming](advanced/theming.mdx)
-- [Extending](advanced/extending.mdx)
-- [Extra attributes](advanced/extra-attributes.mdx)
-- [Configuration](advanced/configuration.mdx)
-- [Localization](advanced/localization.mdx)
+
+### Testing and operations
+
 - [Testing](advanced/testing.mdx)
+- [Deploying](advanced/deploying.mdx)
 - [The wire protocol](advanced/wire-protocol.mdx)
 
 ## About these docs
