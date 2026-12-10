@@ -93,7 +93,7 @@ Action::make('Archive')
 
 ## Coloring the button
 
-You may set the button color using the `color()` method. It takes `primary`, `gray`, `danger`, `success`, `warning` or `info`. By default, an action is `primary`:
+You may set the button color using the `color()` method. It takes `primary`, `gray`, `danger`, `success`, `warning`, `info` or [a color you define](/advanced/theming#defining-your-own-color). By default, an action is `primary`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -468,7 +468,7 @@ The [notifications page](/notifications/overview) covers the title, body, status
 
 - `label(string|Closure $label)` Sets the button text.
 - `hiddenLabel(bool|Closure $condition = true)` Always throws on an action. Use `iconButton()`.
-- `color(string|Closure $color)` Sets the color: `primary`, `gray`, `danger`, `success`, `warning` or `info`.
+- `color(string|Closure $color)` Sets the color: `primary`, `gray`, `danger`, `success`, `warning`, `info` or a color you define.
 - `outlined(bool|Closure $condition = true)` Draws an outline instead of a solid fill. Refused on a link.
 - `button()` Draws a solid button, the default.
 - `link()` Draws a text link.

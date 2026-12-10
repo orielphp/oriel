@@ -43,7 +43,7 @@ The status names are `danger`, `info`, `success` and `warning`. `status()` throw
 
 ## Overriding the color and icon
 
-You may set the surface color using the `color()` method. It wins over the color a status implies, and takes `primary`, `danger`, `success`, `warning`, `info` or `gray`. Any other value draws the default surface. `icon()` replaces the status icon, and `iconColor()` and `iconSize()` style it as they do on a [section](/schemas/section). The icon takes the callout's color unless you set `iconColor()`:
+You may set the surface color using the `color()` method. It wins over the color a status implies, and takes `primary`, `danger`, `success`, `warning`, `info` or `gray`, or [a color you define](/advanced/theming#defining-your-own-color). Any other value draws the default surface. `icon()` replaces the status icon, and `iconColor()` and `iconSize()` style it as they do on a [section](/schemas/section). The icon takes the callout's color unless you set `iconColor()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Callout;

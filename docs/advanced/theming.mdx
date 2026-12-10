@@ -40,7 +40,7 @@ The values may be any CSS color, such as `oklch()` or `hsl()`. Pick a foreground
 
 ## Choosing a color
 
-Every component that takes a color uses one vocabulary: `primary`, `gray`, `danger`, `success`, `warning` and `info`. `primary`, `gray` and `danger` map to the tokens your application already defines, which are `--primary`, `--secondary` with `--muted-foreground`, and `--destructive`. Oriel adds `success`, `warning` and `info`, because shadcn has no equivalent. To let readers pick an arbitrary color, see the [color picker](/forms/color-picker). To draw a stored color as a swatch, see the [color column](/tables/columns/color).
+Every component that takes a color starts from one vocabulary: `primary`, `gray`, `danger`, `success`, `warning` and `info`. You may add names of your own, as the next section shows. `primary`, `gray` and `danger` map to the tokens your application already defines, which are `--primary`, `--secondary` with `--muted-foreground`, and `--destructive`. Oriel adds `success`, `warning` and `info`, because shadcn has no equivalent. To let readers pick an arbitrary color, see the [color picker](/forms/color-picker). To draw a stored color as a swatch, see the [color column](/tables/columns/color).
 
 You may set a color on any component that takes one:
 
@@ -59,7 +59,68 @@ Badge::make('Info')->color('info');
   <img className="hidden dark:block" src="/images/advanced/theming/palette-dark.png" alt="Badges in the gray, danger, success, warning and info colors" />
 </Frame>
 
-The color name travels to the browser as you write it, and PHP does not validate it. A name the renderer does not know falls back to the default color and logs a warning in development. A misspelled color renders as the default and nothing fails.
+The color name travels to the browser as you write it, and PHP does not validate it. A name that is neither one of the six nor a color you define falls back to the default color and logs a warning in development. A misspelled color renders as the default and nothing fails.
+
+## Defining your own color
+
+You may use any color name you define in your stylesheet. Declare two custom properties on `:root`, `--color-<name>` for the surface and `--color-<name>-foreground` for the text on that surface. Then pass the name to `color()` on any component that takes one:
+
+```css resources/css/app.css
+:root {
+    --color-brand: oklch(0.45 0.2 300);
+    --color-brand-foreground: oklch(0.985 0 0);
+}
+
+.dark {
+    --color-brand: oklch(0.75 0.15 300);
+    --color-brand-foreground: oklch(0.2 0.05 300);
+}
+```
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Badge;
+
+Badge::make('Brand badge')->color('brand');
+Action::make('Brand action')->color('brand');
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/theming/custom-color.png" alt="A badge and a button in a color defined in the stylesheet" />
+  <img className="hidden dark:block" src="/images/advanced/theming/custom-color-dark.png" alt="A badge and a button in a color defined in the stylesheet" />
+</Frame>
+
+Nothing is registered in PHP or in JavaScript, and nothing new travels to the browser. The name goes over the wire as you write it. The renderer reads the two tokens at the element, so the `.dark` values apply in dark mode without any further step.
+
+A solid surface (a badge, a button, a tag chip, a toggle track) uses the surface and foreground tokens. A tinted surface (a callout, a modal icon) draws the surface token at low opacity. Text and icons use the text token, which the next section describes and which falls back to the surface token.
+
+### Choosing a text color
+
+A surface color may not read well as text on the page background. The built-in `warning` solves this with a darker `--warning-text`. You may do the same by declaring `--color-<name>-text`. Text and icons use it, and fall back to `--color-<name>` when you do not declare it:
+
+```css resources/css/app.css
+:root {
+    --color-ember: oklch(0.7 0.18 50);
+    --color-ember-foreground: oklch(0.2 0.05 50);
+    --color-ember-text: oklch(0.45 0.14 45);
+}
+```
+
+### Naming a color
+
+A name is lower case letters and digits, joined by single dashes, and it starts with a letter: `brand`, `brand-2` or `ember`. The renderer treats any other name, such as `Brand`, `brand_2` or `-brand`, as unknown, because the name becomes part of a CSS property name.
+
+### When a token is missing
+
+The renderer checks for `--color-<name>` on the document root the first time it meets the name. If the property is missing, the name is unknown: the component draws the default color and the browser console logs a warning in development, as for a misspelled name. If only `--color-<name>-foreground` is missing, the surface keeps its color and takes the foreground of `primary`.
+
+Declare the tokens on `:root`, or with `@theme static` in Tailwind. A property declared on a narrower element is not seen, and a plain `@theme` block drops a variable that no utility uses.
+
+### Shipping colors from a package
+
+A package ships its colors as CSS. Document the stylesheet to import, and have it declare the same tokens. An application overrides a package color by declaring the same properties after the import. The names are global, so prefix a package color with the package's name, such as `acme-teal`.
+
+Two places do not take a color you define. A navigation badge accepts only the six names, and `getNavigationBadgeColor()` throws on any other. A notification `status()` stays one of `danger`, `info`, `success` and `warning`.
 
 ## Overriding the added colors
 

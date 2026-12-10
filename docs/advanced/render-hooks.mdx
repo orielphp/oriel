@@ -1,0 +1,144 @@
+---
+title: "Render hooks"
+description: "Place nodes on pages and tables you do not own from a service provider, such as a package adding a banner or an export button. A hook returns nodes, never markup."
+keywords: ["render hook", "registerRenderHook", "plugin", "package", "inject content", "PanelsRenderHook", "TablesRenderHook"]
+---
+
+A render hook places nodes at a named point of a page or a table that you do not own. You reach for one when you write a package that adds a notice, a button or a widget to the pages of the application that installs it. A hook is a closure that returns nodes, and the page draws them where the hook names. A hook never returns markup.
+
+```php app/Providers/AppServiceProvider.php
+use Illuminate\Support\ServiceProvider;
+use Oriel\Oriel\Schema\Components\Callout;
+use Oriel\Oriel\Support\OrielView;
+use Oriel\Oriel\Support\PanelsRenderHook;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        OrielView::registerRenderHook(
+            PanelsRenderHook::PageStart,
+            fn (): Callout => Callout::make('Maintenance starts at 22:00.'),
+        );
+    }
+}
+```
+
+## Registering from a package
+
+Register hooks in the `boot()` method of your service provider, after the application has registered everything. A registration made there applies to every request. One made while a request runs ends with that request, so register in `boot()` and not in a controller.
+
+You may limit a hook to some pages using the `$scopes` argument. It takes a page class, a resource class or a list of them. A hook scoped to a resource class applies to every page of that resource:
+
+```php app/Providers/AppServiceProvider.php
+use App\Oriel\Pages\Billing;
+use App\Oriel\Resources\InvoiceResource;
+use Illuminate\Support\ServiceProvider;
+use Oriel\Oriel\Schema\Components\Callout;
+use Oriel\Oriel\Support\OrielView;
+use Oriel\Oriel\Support\PanelsRenderHook;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        OrielView::registerRenderHook(
+            PanelsRenderHook::PageStart,
+            fn (): Callout => Callout::make('Invoices close on the last day of the month.'),
+            scopes: [InvoiceResource::class, Billing::class],
+        );
+    }
+}
+```
+
+Several hooks on one point draw in the order you registered them. A hook that is hidden, such as a node with `hidden()`, draws nothing.
+
+## Returning nodes
+
+A closure returns one node, a list of nodes, or `null` for none. Any other value throws when the page resolves the hook, a string included. The wire carries no markup that the host wrote, so build the output with [components](/schemas/overview) such as `Text`, `Callout` or `Action`.
+
+A closure may declare the values below. Declare the name, or the class where it is a class:
+
+- `$page` is the page that draws the hook.
+- `$record` is the page's record, on a page that has one.
+- `$table` is the table, on a table hook.
+
+Nodes in a hook follow the same rules as nodes you write on the page. A [bulk action](/actions/bulk) in a table region throws, as it does in your own region. An action with an `action()` closure that a hook returns is routed and called like one you wrote, with the same authorization and the same `404` when it is hidden.
+
+## Page hooks
+
+A page hook draws on the page it names, around its own content. The header and widget hooks draw only on a page whose `content()` returns `withHeader()`, which every resource page does.
+
+| Hook | Draws |
+| --- | --- |
+| `PanelsRenderHook::PageStart` | First on the page, above the header |
+| `PanelsRenderHook::PageEnd` | Last on the page, below the footer widgets |
+| `PanelsRenderHook::SimplePageStart` | First in the card of a simple page, instead of `PageStart` |
+| `PanelsRenderHook::SimplePageEnd` | Last in the card of a simple page, instead of `PageEnd` |
+| `PanelsRenderHook::PageHeaderHeadingBefore` | Above the heading |
+| `PanelsRenderHook::PageHeaderHeadingAfter` | Below the heading, above the subheading |
+| `PanelsRenderHook::PageHeaderActionsBefore` | Before the header actions, in the same row |
+| `PanelsRenderHook::PageHeaderActionsAfter` | After the header actions, in the same row |
+| `PanelsRenderHook::PageHeaderWidgetsBefore` | Above the header widget band |
+| `PanelsRenderHook::PageHeaderWidgetsStart` | First cells of the header widget band |
+| `PanelsRenderHook::PageHeaderWidgetsEnd` | Last cells of the header widget band |
+| `PanelsRenderHook::PageHeaderWidgetsAfter` | Below the header widget band |
+| `PanelsRenderHook::PageFooterWidgetsBefore` | Above the footer widget band |
+| `PanelsRenderHook::PageFooterWidgetsStart` | First cells of the footer widget band |
+| `PanelsRenderHook::PageFooterWidgetsEnd` | Last cells of the footer widget band |
+| `PanelsRenderHook::PageFooterWidgetsAfter` | Below the footer widget band |
+| `PanelsRenderHook::ResourcePagesListRecordsTableBefore` | Above the table of a resource's list page |
+| `PanelsRenderHook::ResourcePagesListRecordsTableAfter` | Below the table of a resource's list page |
+| `PanelsRenderHook::ResourcePagesManageRelatedRecordsTableBefore` | Above the table of a related records page |
+| `PanelsRenderHook::ResourcePagesManageRelatedRecordsTableAfter` | Below the table of a related records page |
+
+The two widget hooks inside a band draw even when the page declares no widgets, so a package may add the first widget to a page. The actions hooks hand an action the page's record, as the page does for its own header actions.
+
+## Table hooks
+
+A table hook fills one of the table's [regions](/tables/regions) on every table the page draws, including a table in a widget or in a [page region](/pages/regions). A hook's nodes follow the nodes you set on that region.
+
+| Hook | Draws |
+| --- | --- |
+| `TablesRenderHook::ContentBefore` | The region above the records |
+| `TablesRenderHook::ContentAfter` | The region below the records |
+| `TablesRenderHook::ToolbarStart` | The start of the toolbar |
+| `TablesRenderHook::ToolbarEnd` | The end of the toolbar |
+
+A table has no class of its own, so a table hook's scope is the page that draws the table or that page's resource. The closure receives the table, so it may place nodes on one table and skip another:
+
+```php app/Providers/AppServiceProvider.php
+use Illuminate\Support\ServiceProvider;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Support\OrielView;
+use Oriel\Oriel\Support\TablesRenderHook;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        OrielView::registerRenderHook(
+            TablesRenderHook::ToolbarEnd,
+            fn (Table $table): ?Action => $table->getQueryStringIdentifier() === 'orders'
+                ? Action::make('Sync')->key('sync')->action(fn () => null)
+                : null,
+        );
+    }
+}
+```
+
+A hooked node survives a table's sort, search and page change, and a reload of the [region](/pages/regions) the table sits in, as the nodes you write do.
+
+## Testing with hooks
+
+Call `OrielView::flushRenderHooks()` after a test that registers a hook, so the next test starts without it. The registry holds boot-time registrations apart from a request's own, so a hook registered during one request never reaches the next under Octane.
+
+## What a hook cannot do
+
+Oriel draws the shell, the sidebar, the top bar, the user menu and the global search in the renderer, and a hook has no place in them. Nothing adds a script, a style or a tag to the document head, because that is markup. Nor can a hook replace a table's header cells or its filter indicators. A hook only adds nodes.
+
+## Method reference
+
+- `OrielView::registerRenderHook(PanelsRenderHook|TablesRenderHook $name, Closure $hook, string|array|null $scopes = null)` Registers a hook on a point, optionally limited to page or resource classes.
+- `OrielView::flushRenderHooks()` Clears the registrations of the current lifecycle.

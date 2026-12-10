@@ -124,7 +124,7 @@ For a list of structured items, use a [repeatable entry](/infolists/repeatable-e
 
 ## Showing a badge
 
-You may draw the value as a pill using the `badge()` method, and tint it using `color()`. The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. A closure receives the value and the record, so each record can have its own color. A value cast to [an enum](/advanced/enums) draws its case's label, color and icon unless you set your own:
+You may draw the value as a pill using the `badge()` method, and tint it using `color()`. The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`, or [a color you define](/advanced/theming#defining-your-own-color). A closure receives the value and the record, so each record can have its own color. A value cast to [an enum](/advanced/enums) draws its case's label, color and icon unless you set your own:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;

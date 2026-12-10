@@ -111,7 +111,7 @@ Items with no `$navigationGroup` come first, in one list with no heading. The gr
 
 ## Adding a badge
 
-You may draw a badge on the item by returning a string from `getNavigationBadge()`. Return a color from `getNavigationBadgeColor()` to tint it. The color is one of `danger`, `gray`, `info`, `primary`, `success` and `warning`, and any other throws. With no color, or `gray`, the badge is neutral. A blank string, empty or whitespace, sends no badge, as `null` does. The string `"0"` is sent:
+You may draw a badge on the item by returning a string from `getNavigationBadge()`. Return a color from `getNavigationBadgeColor()` to tint it. The color is one of `danger`, `gray`, `info`, `primary`, `success` and `warning`, and any other throws. A color you define is not accepted here. With no color, or `gray`, the badge is neutral. A blank string, empty or whitespace, sends no badge, as `null` does. The string `"0"` is sent:
 
 ```php app/Resources/OrderResource.php
 use App\Models\Order;
@@ -236,7 +236,7 @@ On `Resource` and `Page`:
 - `protected static ?int $navigationSort` Lower first. `getNavigationSort(): ?int` returns it.
 - `protected static bool $shouldRegisterNavigation` `true` by default. `shouldRegisterNavigation(): bool` returns it.
 - `getNavigationBadge(): ?string` The badge's text. `null` by default, and `null` or a blank string sends none.
-- `getNavigationBadgeColor(): ?string` One of the six named colors, or `null` for a neutral badge.
+- `getNavigationBadgeColor(): ?string` One of `danger`, `gray`, `info`, `primary`, `success` and `warning`, or `null` for a neutral badge.
 - `protected static ?string $navigationBadgeTooltip` The badge's tooltip, plain text. `getNavigationBadgeTooltip(): ?string` returns it, and `null` or a blank string sends none.
 
 On `Page`:

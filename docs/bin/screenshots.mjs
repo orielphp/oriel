@@ -2194,6 +2194,11 @@ const shots = [
         target: (page) => ['Gray', 'Danger', 'Success', 'Warning', 'Info'].map((label) => section('Oriel link check')(page).locator('[data-slot="badge"]').filter({ hasText: new RegExp(`^${label}$`) })),
     },
     {
+        file: 'advanced/theming/custom-color',
+        path: '/oriel-custom-color',
+        target: (page) => [page.locator('[data-slot="badge"]').filter({ hasText: /^Brand badge$/ }), page.locator('[data-slot="button"]').filter({ hasText: /^Brand action$/ })],
+    },
+    {
         file: 'advanced/theming/form',
         path: '/oriel-form',
         width: 560,

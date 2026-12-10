@@ -42,7 +42,7 @@ IconColumn::make('is_verified')
     ->falseColor('warning')
 ```
 
-Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. The color `primary` draws your theme's primary color. An unset color keeps the surrounding text color.
+Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`, or [a color you define](/advanced/theming#defining-your-own-color). The color `primary` draws your theme's primary color. An unset color keeps the surrounding text color.
 
 `color()` also works in boolean mode. A color that resolves wins over `trueColor()` and `falseColor()`, so `IconColumn::make('is_verified')->color('info')` draws both icons in `info`. A closure that returns `null` falls back to the boolean color.
 

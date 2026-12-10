@@ -79,7 +79,7 @@ Text::make()
 
 ### Coloring the text
 
-You may color the text using the `color()` method, with one of `primary`, `gray`, `danger`, `success`, `warning` or `info`. By default, the text keeps the color of its surroundings, so a label inside a colored badge stays readable. `primary` draws your theme's primary color, and `gray` gives muted text:
+You may color the text using the `color()` method, with one of `primary`, `gray`, `danger`, `success`, `warning` or `info`, or [a color you define](/advanced/theming#defining-your-own-color). By default, the text keeps the color of its surroundings, so a label inside a colored badge stays readable. `primary` draws your theme's primary color, and `gray` gives muted text:
 
 ```php
 use Oriel\Oriel\Schema\Components\Text;
@@ -177,7 +177,7 @@ The text you pass to `make()` becomes the label. A badge has no icon option. For
 
 ### Coloring the badge
 
-You may color the badge using the `color()` method, with one of `primary`, `gray`, `danger`, `success`, `warning` or `info`. By default, the color is `primary`. A badge fills its surface with the color and picks a matching text color, so `success` renders as a green pill. Text only tints its characters:
+You may color the badge using the `color()` method, with one of `primary`, `gray`, `danger`, `success`, `warning` or `info`, or [a color you define](/advanced/theming#defining-your-own-color). By default, the color is `primary`. A badge fills its surface with the color and picks a matching text color, so `success` renders as a green pill. Text only tints its characters:
 
 ```php
 use Oriel\Oriel\Schema\Components\Badge;
@@ -211,7 +211,7 @@ Section::make('Oriel link check')
 
 - `make(?string $content = null)` Create a text, optionally with its content.
 - `content(string|Closure $content)` The text to display.
-- `color(string|Closure $color)` `primary`, `gray`, `danger`, `success`, `warning` or `info`. Otherwise inherited. Colors the badge under `badge()`.
+- `color(string|Closure $color)` `primary`, `gray`, `danger`, `success`, `warning`, `info` or a color you define. Otherwise inherited. Colors the badge under `badge()`.
 - `weight(FontWeight|string $weight)` Font weight.
 - `size(TextSize|string $size)` `xs`, `sm`, `md` or `lg`.
 - `fontFamily(FontFamily|string $family)` `sans`, `serif` or `mono`.
@@ -226,7 +226,7 @@ Section::make('Oriel link check')
 ### Badge
 
 - `make(?string $label = null)` Create a badge, optionally with its label.
-- `color(string|Closure $color)` `primary`, `gray`, `danger`, `success`, `warning` or `info`.
+- `color(string|Closure $color)` `primary`, `gray`, `danger`, `success`, `warning`, `info` or a color you define.
 - `schema(array $components)` Replace the label with your own children, such as a text with an icon.
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).
