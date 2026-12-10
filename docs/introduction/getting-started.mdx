@@ -9,14 +9,14 @@ Oriel builds a Laravel app's interface from PHP classes. This page installs the 
 ## Requirements
 
 - PHP 8.5 or newer
-- Laravel 12.74 or newer, or Laravel 13.43 or newer
-- Inertia 3.7 or newer with the Vue 3 adapter
+- Laravel 12.74 or newer in the 12 line, or 13.43 or newer in the 13 line
+- `inertiajs/inertia-laravel` 3.1 or newer and `@inertiajs/vue3` 3.7 or newer
 - Vue 3.5 or newer
 - Tailwind CSS 4 with the shadcn token set
 - Node 20.19 or newer, or 22.12 or newer, to build your assets (the renderer builds with Vite 8)
 
 <Note>
-If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/inertia.php` and use `@inertiajs/vue3` 3.8.0 or newer, which keeps those keys whole. Without the option, the browser rounds those keys to a neighbouring number.
+If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/inertia.php` and use `@inertiajs/vue3` 3.8.0 or newer. Oriel's support for those keys was tested with that version. Without the option, the browser rounds those keys to a neighbouring number.
 </Note>
 
 ## Installing the packages
@@ -77,7 +77,9 @@ Add one line to your main stylesheet, after Tailwind:
 @import '@orielphp/vue3/oriel.css';
 ```
 
-The import registers the class names, variants and colors the components use. Your app must define the shadcn base tokens and its own `dark` variant. A [markdown editor](/forms/markdown-editor) field also needs EasyMDE's stylesheet.
+The import registers the class names, variants and colors the components use.
+
+Your app must define the shadcn base tokens and its own `dark` variant. A [markdown editor](/forms/markdown-editor) field also needs EasyMDE's stylesheet.
 </Step>
 <Step title="Mount the toaster and the modal host">
 Notifications and modals render into two components. Mount both once, in a layout that persists across visits:
@@ -193,7 +195,7 @@ If the renderer does not know a node's type, it logs the type to the browser con
 
 ## Loading components on demand
 
-The renderer loads the table and the form as two separate chunks, each as soon as a page carries one. The form chunk holds every field except the rich editor, the date, date time, time and color pickers and the rule builder, which load as chunks of their own. Charts, the markdown editor, the slider and the image editor load their libraries when one is drawn.
+The renderer loads the table and the form as two separate chunks, each as soon as a page carries one. The form chunk holds every field except six. The rich editor, the date, date time, time and color pickers and the rule builder load as chunks of their own. Charts, the markdown editor, the slider and the image editor load their libraries when one is drawn.
 
 You need no configuration. Your bundler splits the renderer where it loads a chunk, and a page that needs a chunk draws once the chunk arrives. After three seconds the page draws placeholders the size of the missing content. A chunk that fails to load shows a short notice, and the next page requests it again.
 
@@ -201,9 +203,7 @@ Once a page has drawn and the browser is idle, the renderer requests the table a
 
 When the first response carries a table or a form, Oriel also adds `modulepreload` links for that chunk and its imports to the page head. They download beside your entry script. A [page](/pages/overview) built on the `Page` class does this without a change to your root view. Oriel adds nothing on an Inertia visit, under the Vite dev server, or without a build manifest.
 
-If you define your own chunk groups, limit them to the initial chunks (Rolldown's `$initial` tag), so a group does not pull the on demand chunks into the first download.
-
-Server side rendering is not supported.
+If you define your own chunk groups, limit them to the initial chunks with Rolldown's `$initial` tag. Then a group does not pull the on demand chunks into the first download.
 
 ## Next steps
 

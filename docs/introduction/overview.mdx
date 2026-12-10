@@ -8,7 +8,7 @@ Oriel is a server driven interface framework for Laravel. You describe a page in
 
 ## When to use Oriel
 
-Oriel fits a Laravel app built on Inertia and Vue that has many data heavy screens, such as admin panels, back offices, settings pages and record lists with filters and bulk actions. You write those screens as PHP classes and keep Vue for the parts that need hand written components. Oriel pages and ordinary Inertia pages live side by side, so you can adopt Oriel one route at a time.
+Oriel fits a Laravel app built on Inertia and Vue that has many data heavy screens. Examples are admin panels, back offices, settings pages and record lists with filters and bulk actions. You write those screens as PHP classes and keep Vue for the parts that need hand written components. Oriel pages and ordinary Inertia pages live side by side, so you can adopt Oriel one route at a time.
 
 If you know Filament, the PHP API feels familiar. Components are built with `make()` and configured with fluent methods of the same names.
 
@@ -19,7 +19,7 @@ A page goes from your PHP to the browser in four steps:
 1. You compose components in PHP, such as a section that holds a form or a table with columns and filters.
 2. A page class returns them from `content()`. Oriel wraps them in an envelope and returns it as an Inertia prop.
 3. One Vue component on the client receives the envelope and draws each node as a real component.
-4. When the user submits a form, sorts a table or runs an action, the request goes to your Laravel routes. The response carries the next envelope.
+4. When the user submits a form, sorts a table or runs an action, the request goes to your Laravel routes. An Inertia response from a page can carry the next envelope.
 
 ```php app/Pages/UsersPage.php
 namespace App\Pages;
@@ -44,7 +44,7 @@ class UsersPage extends Page
 }
 ```
 
-The envelope is plain JSON, described in [the wire protocol](/advanced/wire-protocol). Any renderer that speaks the protocol can draw an Oriel page. `@orielphp/vue3` is the renderer Oriel ships.
+The envelope is plain JSON, described in [the wire protocol](/advanced/wire-protocol). `@orielphp/vue3` is the renderer Oriel ships.
 
 ## The packages
 

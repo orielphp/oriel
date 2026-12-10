@@ -150,7 +150,7 @@ Like `columnOrder()`, a bare `columnStart()` value applies from `lg` upward.
 
 ## Staying within the limits
 
-Column counts and spans run from 1 to 12. Orders and starts run from 1 to 12 or -1 to -12, plus their keywords. Only the six breakpoint keys above exist. A value outside these limits throws an `InvalidArgumentException`.
+Column counts and spans run from 1 to 12. Orders and starts run from 1 to 12 or -1 to -12, plus their keywords. Only the six breakpoint keys above exist. A value outside these limits throws an `InvalidArgumentException` when you call the method, or when a closure resolves while the schema serializes.
 
 ## Deferring the loading of content
 

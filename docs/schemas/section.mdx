@@ -115,7 +115,7 @@ A section left in the state you declared stores nothing, so a later change to `c
 
 ## Adding a footer and an aside
 
-You may place components below the content using the `footer()` method, and beside it using `aside()`. Both take an array of components. Below the `md` breakpoint, the aside stacks under the content. It sits in the content region, so it needs content and collapses with it. Oriel omits a region when its array is empty:
+You may place components below the content using the `footer()` method, and beside it using `aside()`. Both take an array of components, and Oriel omits a region when its array is empty. Below the `md` breakpoint, the aside stacks under the content. It sits in the content region, so it needs content and collapses with it:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -175,7 +175,7 @@ The icon is decorative. A screen reader announces the heading and skips the icon
 
 ## Adding header actions
 
-You may place components at the end of the header row, beside the heading, using the `headerActions()` method. `afterHeader()` writes the same region, so if you call both, the last call wins. When the header is too narrow to hold the region beside the title and description, such as on a phone or in a modal, the region wraps below them at its own width:
+You may place components at the end of the header row, beside the heading, using the `headerActions()` method. `afterHeader()` writes the same region, so if you call both, the last call wins. If the header is too narrow to hold the region beside the title and description, the region wraps below them at its own width. This happens on a phone or in a modal:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -190,7 +190,9 @@ Section::make('API access')
     ])
 ```
 
-Sometimes you may need a header action to change the form around it. Give `action()` a closure that declares `$set` or `$get`. The click sends the form's reactive round trip. The closure runs against what the reader has entered, and Oriel writes every value it sets into the form. The reader's other entries stay as they are. The form must be reactive, which a form in a [page](/pages/overview) is. Such an action has no route of its own, so it cannot also open a modal form or visit a url:
+Sometimes you may need a header action to change the form around it. Give `action()` a closure that declares `$set` or `$get`. The click sends the form's reactive round trip.
+
+The closure runs against what the reader has entered, and Oriel writes every value it sets into the form. The reader's other entries stay as they are. The form must be reactive, which a form in a [page](/pages/overview) is. Such an action has no route of its own. Oriel throws when it serializes one that also opens a modal form or visits a url:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -299,7 +301,9 @@ A field's own `disabled(false)` does not lift the section's setting. A grid, fie
 
 ## Deferring the loading of content
 
-You may load the section's children only when its placeholder scrolls into view using the `deferLoading()` method. The heading, description, header actions, footer and aside render at once, and only the content waits. A collapsible section waits until it is expanded and in view. If the request fails, leaving and re-entering the viewport tries again. Some placements refuse deferral, and [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them:
+You may load the section's children only when its placeholder scrolls into view using the `deferLoading()` method. The heading, description, header actions, footer and aside render at once, and only the content waits. A collapsible section waits until it is expanded and in view.
+
+If the request fails, leaving and re-entering the viewport tries again. Some placements refuse deferral, and [deferring without a region](/advanced/deferred-regions#deferring-without-a-region) lists them:
 
 ```php
 use Oriel\Oriel\Schema\Components\Section;

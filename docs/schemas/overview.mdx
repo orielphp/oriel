@@ -56,7 +56,7 @@ Most options accept a closure as well as a value. Oriel runs the closure when it
 
 ## Nesting components
 
-Layout components hold other components. You may pass the children to `schema()`, or to `make()` where the component takes them there, as [flex](/schemas/flex) and [fused groups](/schemas/fused-group) do. Containers nest freely. For example, a [section](/schemas/section) can hold a [grid](/schemas/grid), which holds fields:
+Layout components hold other components. You may pass the children to `schema()`, or to `make()` where the component takes them there, as [flex](/schemas/flex) and [fused groups](/schemas/fused-group) do. For example, a [section](/schemas/section) can hold a [grid](/schemas/grid), which holds fields:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -126,7 +126,7 @@ Section::make('Account')
     ])
 ```
 
-An unknown operation throws an `InvalidArgumentException` that names the three valid ones. Oriel decides the operation when it serializes the schema, so one form definition can serve both a create page and an edit page.
+An unknown operation throws an `InvalidArgumentException` when you call the method, and the message names the three valid ones. Oriel decides the operation when it serializes the schema, so one form definition can serve both a create page and an edit page.
 
 A resource's create page renders its form for `create` and its edit page for `edit`. If you build a form yourself, call `operation()` on it:
 
@@ -146,7 +146,7 @@ Without an operation, `$operation` is `null`. Then `visibleOn()` hides the compo
 
 ## Placing components in a grid
 
-Inside a [grid](/schemas/grid), a component chooses its own width and position. `columnSpan()` sets how many columns it covers. `columnSpanFull()` covers every column at every breakpoint. `columnStart()` sets the column it starts on. `columnOrder()` changes where it appears without moving it in your code:
+Inside a [grid](/schemas/grid), a component chooses its own width and position. `columnSpan()` sets how many columns it covers. `columnSpanFull()` covers every column at every breakpoint. `columnStart()` sets the column it starts on, and `columnOrder()` changes where it appears without moving it in your code:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
