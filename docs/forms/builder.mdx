@@ -74,7 +74,7 @@ Builder::make('content')
     ])
 ```
 
-The name you pass to `Block::make()` is the type stored with each block. It must be unique within one builder and cannot contain a dot. The builder refuses a duplicate name, a name with a dot, and an empty list of blocks. It also refuses two blocks that declare a field with the same name but different labels, because a validation message is keyed by the field's path, which cannot tell the two blocks apart. Give those fields distinct names or the same label.
+The name you pass to `Block::make()` is the type stored with each block. It must be unique within one builder and cannot contain a dot. The builder refuses a duplicate name, a name with a dot, and an empty list of blocks. It also refuses two blocks that declare a field with the same name but different labels. A validation message is keyed by the field's path, which cannot tell the two blocks apart. Give those fields distinct names or the same label.
 
 ## Labeling blocks and choosing icons
 
@@ -192,7 +192,7 @@ Builder::make('sections')
 
 `addBetweenAction()` takes a condition. A closure that expects an `$action` to modify throws, because the renderer draws the pickers itself.
 
-A builder holding three blocks draws two between pickers. Nothing is drawn after the last block, because the add control already sits there. Each picker offers the same types, limits, columns and width as the main one, and is named for its position, such as "Add a block after block 2".
+A builder holding three blocks draws two between pickers. Nothing is drawn after the last block, because the add control already sits there. Each picker offers the same types, limits, columns and width as the main one. It is named for its position, such as "Add a block after block 2".
 
 ## Limiting the number of blocks
 
@@ -212,7 +212,7 @@ Builder::make('sections')
     ->maxItems(6)
 ```
 
-In the browser these limits are controls. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) turns the builder's `minItems()` and `maxItems()` into `min:` and `max:` rules, and refuses more blocks of a type than the block's own `maxItems()` allows. A hand written request needs those rules itself.
+In the browser these limits are controls. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) turns the builder's `minItems()` and `maxItems()` into `min:` and `max:` rules. It also refuses more blocks of a type than the block's own `maxItems()` allows. A hand written request needs those rules itself.
 
 ## Reordering blocks
 
@@ -235,7 +235,7 @@ Turning the grip off with no buttons leaves no way to reorder, so the builder th
 
 ## Duplicating blocks
 
-You may add a button to each block's header that inserts a copy of the block and its values using the `cloneable()` method. It disables when the builder is at its `maxItems()` or the block's type is at its own, and it is hidden when you turn off adding.
+You may add a button to each block's header that inserts a copy of the block and its values using the `cloneable()` method. It disables when the builder is at its `maxItems()` or the block's type is at its own. It is hidden when you turn off adding.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -302,7 +302,7 @@ Builder::make('sections')
     ->deletable(false)
 ```
 
-Options that style the picker have nothing to change once adding is off, so `addActionLabel()`, `addActionAlignment()`, `addBetweenAction()`, `searchable()`, `blockPickerColumns()`, `blockPickerWidth()` and `cloneable()` beside a plain `addable(false)` throw. Beside a closure they follow its result instead.
+Options that style the picker have nothing to change once adding is off. `addActionLabel()`, `addActionAlignment()`, `addBetweenAction()`, `searchable()`, `blockPickerColumns()`, `blockPickerWidth()` and `cloneable()` therefore throw beside a plain `addable(false)`. Beside a closure they follow its result instead.
 
 ## Customizing block headers
 
@@ -334,7 +334,7 @@ Builder::make('page')
   <img className="hidden dark:block" src="/images/forms/builder/block-icons-dark.png" alt="Builder labeled Page with a heading block and a paragraph block, each header showing the block's icon, its label, and up and down buttons" />
 </Frame>
 
-`blockHeaders(false)` removes the header entirely, and every control in it with it. The builder throws if you combine it with `reorderable()`, `reorderableWithButtons()`, `collapsible()`, `cloneable()`, `blockIcons()` or item actions, since each of those is drawn in the header and nowhere else. A header left with nothing in it, such as when you turn off every control and `blockLabels()`, is not drawn:
+`blockHeaders(false)` removes the header entirely, and every control in it with it. The builder throws if you combine it with `reorderable()`, `reorderableWithButtons()`, `collapsible()`, `cloneable()`, `blockIcons()` or item actions. Each of those is drawn in the header and nowhere else. A header left with nothing in it, such as when you turn off every control and `blockLabels()`, is not drawn:
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -372,11 +372,11 @@ Cast the column as an array on your model (`'content' => 'array'`) to store it. 
 
 ### Keeping blocks of an unknown type
 
-Stored content outlives schema changes. The builder does not drop a stored block whose type your `blocks()` no longer declares. It renders as a read-only placeholder naming the type and goes back unchanged on the next submit, where a composing request refuses its `type` until the reader removes it. The development console also warns about it.
+Stored content outlives schema changes. The builder does not drop a stored block whose type your `blocks()` no longer declares. It renders as a read-only placeholder naming the type. It goes back unchanged on the next submit, where a composing request refuses its `type` until the reader removes it. The development console also warns about it.
 
 ## Validating blocks
 
-A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives block rules for you: each block's fields are validated against the rules its own type declares, and each block's `type` must be one you declared. A failure is keyed by the block's position, such as `content.1.data.body`, and stays on its block when the reader reorders, duplicates or removes blocks. [Validating repeater items](/forms/validation#validating-repeater-items) describes the same routing for rows.
+A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives block rules for you. Each block's fields are validated against the rules its own type declares, and each block's `type` must be one you declared. A failure is keyed by the block's position, such as `content.1.data.body`, and stays on its block when the reader reorders, duplicates or removes blocks. [Validating repeater items](/forms/validation#validating-repeater-items) describes the same routing for rows.
 
 In a hand written request, write one rule for the type and use `Rule::forEach` for the per-type rules. The keys the closure returns are relative to the block, so `data.text` and not `content.1.data.text`:
 
@@ -404,7 +404,7 @@ class ProjectContentRequest extends FormRequest
 }
 ```
 
-Each block is validated by the rules of its own type, so a heading missing its `text` and a paragraph missing its `body` each report only their own field.
+Each block is validated by the rules of its own type. A heading missing its `text` and a paragraph missing its `body` each report only their own field.
 
 <Warning>
 Do not condition a rule on the block type with `$validator->sometimes('content.*.data.text', ...)`. Laravel hands the condition the item one level up, `content.0.data`, where the `type` is not found. The rule never runs and nothing reports an error. Use `Rule::forEach`.
@@ -412,7 +412,7 @@ Do not condition a rule on the block type with `$validator->sometimes('content.*
 
 ## Adding actions to each block
 
-You may draw your own actions in every block's header using the `extraItemActions()` method. An action whose `action()` closure does not ask for `$set` runs on the page's call route, as on a [repeater](/forms/repeater#running-a-closure-from-an-item), where `$component->getItemState($arguments['item'])` returns the block's `data` validated. An action posting to a route of its own (`action('/url')`) is answered there. Its click posts the builder's blocks and the position it came from to that route. The handler reads the block through `MountedItem`, naming the same field the page draws, where the raw and validated state hold the block's `type` beside its `data`, judged by the rules of that block's own type.
+You may draw your own actions in every block's header using the `extraItemActions()` method. An action whose `action()` closure does not ask for `$set` runs on the page's call route, as on a [repeater](/forms/repeater#running-a-closure-from-an-item). There `$component->getItemState($arguments['item'])` returns the block's `data` validated. An action posting to a route of its own (`action('/url')`) is answered there. Its click posts the builder's blocks and the position it came from to that route. The handler reads the block through `MountedItem`, naming the same field the page draws. The raw and validated state hold the block's `type` beside its `data`, judged by the rules of that block's own type.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;

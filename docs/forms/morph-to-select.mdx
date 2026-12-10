@@ -216,7 +216,7 @@ Form::make('/tasks/1')
 
 A type that declares `options()` carries its records with the page. A type that declares `titleAttribute()` reads them from its model instead, and the two kinds can mix in one picker. You cannot give a type both.
 
-When the picker is `searchable()`, a model type is searched on the server as the user types, so a kind with thousands of records adds nothing to the page. The search matches the columns in `searchColumns()`, or the title attribute when you name none, and treats `%` and `_` as ordinary characters. It returns at most `optionsLimit()` records, 50 unless you say otherwise.
+When the picker is `searchable()`, a model type is searched on the server as the user types. A kind with thousands of records adds nothing to the page. The search matches the columns in `searchColumns()`, or the title attribute when you name none, and treats `%` and `_` as ordinary characters. It returns at most `optionsLimit()` records, 50 unless you say otherwise.
 
 The options route that serves the search exists on resources and relation managers. On a form in a page, a searchable picker with a model type throws. Give it types that use `options()`, or leave it unsearchable. A model type on an unsearchable picker carries its first `optionsLimit()` records with the page.
 
@@ -335,7 +335,7 @@ The example locks the kind once a record exists. The record select keeps searchi
 
 ### Changing the record select for one kind
 
-A type can change the record select for itself using its own `modifyKeySelectUsing()`. It receives the select as `$select` and runs after the picker's own callback. It runs against the kind the form currently holds, each time the field is serialized or validated, so choosing another kind swaps one kind's changes for the other's. It works on a copy and can read `$get`, `$record` and the other closure utilities. Rules such as `required()` bind that kind alone.
+A type can change the record select for itself using its own `modifyKeySelectUsing()`. It receives the select as `$select` and runs after the picker's own callback. It runs against the kind the form currently holds, each time the field is serialized or validated. Choosing another kind swaps one kind's changes for the other's. It works on a copy and can read `$get`, `$record` and the other closure utilities. Rules such as `required()` bind that kind alone.
 
 ```php
 use App\Models\Team;

@@ -4,7 +4,7 @@ description: "Field that opens a searchable, filterable table in a slide-over so
 keywords: ["table picker", "record picker", "select from table", "slide-over picker", "relationship picker"]
 ---
 
-The modal table select stores a related record the user picks from a table in a slide-over, instead of from a dropdown. Reach for it when a relationship has more records than a list can usefully show, and finding the right one takes a search, a filter or a sort. For a short list, use a [select](/forms/select).
+The modal table select stores a related record the user picks from a table in a slide-over, instead of from a dropdown. Reach for it when a relationship has more records than a list can usefully show. It suits cases where finding the right one takes a search, a filter or a sort. For a short list, use a [select](/forms/select).
 
 ```php
 use App\Models\Task;
@@ -86,7 +86,7 @@ ModalTableSelect::make('project_id')
     ->tableConfiguration(ProjectsPickerTable::class)
 ```
 
-The relationship's query replaces the query set inside `configure()`. A picker also drops the table's header, toolbar, row and empty state actions, its record URL and its saved views, because a row in a picker is picked rather than opened or acted on.
+The relationship's query replaces the query set inside `configure()`. A picker also drops the table's header, toolbar, row and empty state actions, its record URL and its saved views. A row in a picker is picked rather than opened or acted on.
 
 Without `relationship()`, the configured table's own query is what the field offers and validates against, so `configure()` must set one with `query()`. The record's label then comes from `getOptionLabelFromRecordUsing()`, and `getSelectedRecordUsing()` loads the chosen record from its value, with `$state` injected.
 
@@ -115,7 +115,7 @@ ModalTableSelect::make('collaborators')
 
 `maxItems()` caps the table's selection as well as the value, and `minItems()` sets the fewest records the value may hold. The table offers its select page checkbox and a selection count. It does not offer to select every matching record, because a field holds a list of records rather than a query. The trigger stays a "Select" link while the field holds records.
 
-You may leave the records the form's record already holds out of the table using `ignoreRelatedRecords()`, so the table offers only what to add while what is held stays picked. It works only on a `BelongsToMany` relationship. Without `relationship()`, `getOptionLabelsUsing()` receives the values as `$values` and returns a map of value to label.
+You may leave the records the form's record already holds out of the table using `ignoreRelatedRecords()`. The table then offers only what to add, while what is held stays picked. It works only on a `BelongsToMany` relationship. Without `relationship()`, `getOptionLabelsUsing()` receives the values as `$values` and returns a map of value to label.
 
 `minItems()`, `maxItems()` and `getOptionLabelsUsing()` throw on a picker that holds one record, and so does `multiple()` on a relationship that holds one.
 
@@ -152,7 +152,7 @@ To list the labels of a `multiple()` picker as text instead, pass `badge(false)`
 
 ## Customizing the slide-over
 
-The `selectAction()` method hands you the action that opens the slide-over. You may change its label, modal heading, description, submit and cancel labels, width, dismissal settings, and sticky header and footer. By default, the slide-over is titled with the field's label and its submit button reads "Select". Calling `slideOver(false)` on the action opens a centred modal instead.
+The `selectAction()` method hands you the action that opens the slide-over. You may change its label, modal heading, description, submit and cancel labels, width, dismissal settings, and sticky header and footer. By default, the slide-over is titled with the field's label and its submit button reads "Select". Calling `slideOver(false)` on the action opens a centered modal instead.
 
 ```php
 use App\Tables\ProjectsPickerTable;
@@ -196,7 +196,7 @@ What the field writes depends on the relationship it names.
 | `BelongsTo` named otherwise | Associated after the record is saved. |
 | `HasOne` or `MorphOne` | Re-parented after the save: the current child is released and the picked record claimed. A `MorphOne` also gets its type written. |
 | `BelongsToMany` under `multiple()` | Synced, with `pivotData()` written on every row it keeps or adds. |
-| `HasMany` or `MorphMany` under `multiple()` | Re-parented: every current child is released, then the picked records claimed, so the foreign key must be nullable. |
+| `HasMany` or `MorphMany` under `multiple()` | Re-parented. Every current child is released, then the picked records are claimed, so the foreign key must be nullable. |
 | `HasOneThrough`, `BelongsToThrough`, `HasManyThrough` | Shown and filled, never written. |
 
 A picker that is hidden, disabled or `dehydrated(false)` keeps what the record already has.
@@ -212,7 +212,7 @@ $form->saveRelationships($task, $validated);
 
 ## Limitations
 
-The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it must be a `BelongsTo` named for its foreign key. It throws in an action's modal, a repeater item, a builder block, a select's option form or a deferred container or region. The table loads on the page's own requests, and those redraw neither a modal nor a row.
+The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it names a field of the related record. It throws in an action's modal, a repeater item, a builder block, a select's option form or a deferred container or region. The table loads on the page's own requests, and those redraw neither a modal nor a row.
 
 A relationship picker's name must not contain a dot. Use the relation's foreign key, or the relation's own name. The field refuses a `MorphTo` relationship and a nested relationship name such as `category.parent`. Oriel has no separate table select component, so `tableSelect()` throws. The table settings are this field's own.
 

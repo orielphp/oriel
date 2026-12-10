@@ -4,7 +4,7 @@ description: "Commit a form's state to a JSON endpoint without a page visit, fro
 keywords: ["ajax", "autosave", "inline save", "save without reload", "json endpoint", "partial save", "toggle save"]
 ---
 
-A form normally commits by submitting. The browser posts, the server answers with a redirect, and a new page arrives. Some forms cannot work that way. A settings toggle should save the moment it is flipped, a long form should let the reader save one section and carry on, and an apply button should post a value and get an answer back into the page. The `saveUsing()` method gives a form a second way to commit, with no page visit and no new render.
+A form normally commits by submitting. The browser posts, the server answers with a redirect, and a new page arrives. Some forms cannot work that way. A settings toggle should save the moment it is flipped. A long form should let the reader save one section and carry on. An apply button should post a value and get an answer back into the page. The `saveUsing()` method gives a form a second way to commit, with no page visit and no new render.
 
 ```php
 use App\Models\User;
@@ -112,7 +112,7 @@ Section::make()
   <img className="hidden dark:block" src="/images/forms/saving-without-navigating/section-button-dark.png" alt="Section headed Access with a Visibility select, a Seat limit input and a Save access button in its footer" />
 </Frame>
 
-The action may sit anywhere the form draws it: beside its fields, in a section footer, in a table inside the form, or in a repeatable entry's items. An action with no form around it, or one drawn in a modal (which renders outside the form around its opener), throws when the page is built, because it would save nothing.
+The action may sit anywhere the form draws it. That includes beside its fields, in a section footer, in a table inside the form and in a repeatable entry's items. An action with no form around it throws when the page is built, because it would save nothing. So does one drawn in a modal, which renders outside the form around its opener.
 
 ## Writing values back from the response
 
@@ -162,14 +162,14 @@ class WorkspaceSettingSaveController
 | --- | --- | --- |
 | Accepted | 200 | `{state?, oriel?}`, an empty object when there is neither |
 | Rejected by validation | 422 | `{message, errors, oriel}`: Laravel's error bag and a danger toast titled "Could not save" |
-| Refused | 403, or its own | `{message, oriel}`: a danger toast titled "Not saved" carrying the exception message. A refusal that carries its own status (`Response::denyWithStatus(409)`) answers that status with the same body. One that asks for 404 (`Response::denyAsNotFound()`) answers as a record that is not there does (the model's own message when `$record` is a model), with no toast. |
+| Refused | 403, or its own | `{message, oriel}`: a danger toast titled "Not saved" carrying the exception message. A refusal that carries its own status (`Response::denyWithStatus(409)`) answers that status with the same body. One that asks for 404 (`Response::denyAsNotFound()`) answers as a record that is not there does, with no toast. When `$record` is a model, the answer carries the model's own message. |
 | Crashed | 500 | Whatever Laravel answers, which no client shows |
 
-A form request type-hinted on the route answers its own `422` before the method runs, in Laravel's shape without a toast, and the renderer shows the messages beside the fields. A `ValidationException` thrown from your write closure is answered with the toast as well. An `AuthorizationException` comes from the form's own check, from a key naming no field, or from your closure.
+A form request type-hinted on the route answers its own `422` before the method runs, in Laravel's shape without a toast. The renderer shows the messages beside the fields. A `ValidationException` thrown from your write closure is answered with the toast as well. An `AuthorizationException` comes from the form's own check, from a key naming no field, or from your closure.
 
 Three details matter here.
 
-**Build the same form you rendered.** The save reads which fields are writable, and who may write them, off that schema. Build the form in one place and call it from both the page and the controller, so the declaration that drew the button is the declaration that guards the write.
+**Build the same form you rendered.** The save reads which fields are writable, and who may write them, off that schema. Build the form in one place and call it from both the page and the controller. The declaration that drew the button is then the declaration that guards the write.
 
 **Send the notification in the response body.** Nothing navigated, so a flashed notification would surface later on an unrelated page. `$with` carries it inline.
 
@@ -214,7 +214,7 @@ A key naming no field at all refuses the whole write with a `403`. An honest cli
 
 A key naming a declared field that is disabled or hidden is dropped, not refused. The value never reaches the array `validateSave()` returns. A disabled field that calls `dehydrated()` is written like any other.
 
-`validateSave()` does not run validation rules. Your form request does that, as it does for every Oriel form, and `validateSave()` returns the values it validated: a field your request has no rule for is not written. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) gives every field a rule, and numeric fields arrive as numbers.
+`validateSave()` does not run validation rules. Your form request does that, as it does for every Oriel form. `validateSave()` returns the values it validated, so a field your request has no rule for is not written. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) gives every field a rule, and numeric fields arrive as numbers.
 
 ## Handling failed saves
 
@@ -223,11 +223,11 @@ The renderer tells the reader about the failures they can do something about, an
 | Response | What happens |
 | --- | --- |
 | `200` | The `state` answer is written into the named fields, and your notification shows. |
-| `403` | The change is put back and the reader is told they are not allowed, unless the answer carries your own notification, which then shows alone. |
+| `403` | The change is put back and the reader is told they are not allowed. Your own notification in the answer shows alone instead. |
 | `422` | The messages land beside the fields, and the reader's input is kept so they can fix it. |
 | `401`, `419` | The change is put back and the reader is told to reload. |
-| `429` | The change is put back and the reader is told to wait, unless the answer carries your own notification, which then shows alone. |
-| Any other `4xx` | The change is put back and the reader sees the generic failure, unless the answer carries your own notification, which then shows alone. |
+| `429` | The change is put back and the reader is told to wait. Your own notification in the answer shows alone instead. |
+| Any other `4xx` | The change is put back and the reader sees the generic failure. Your own notification in the answer shows alone instead. |
 | `5xx`, no network | The change is put back, silently. |
 
 Only fields the reader has not touched since the request left are put back, so a keystroke that raced the response survives it.

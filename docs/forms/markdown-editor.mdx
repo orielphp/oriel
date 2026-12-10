@@ -40,7 +40,7 @@ Import its stylesheet before Oriel's, so the editor picks up your theme tokens:
 @import '@orielphp/vue3/oriel.css';
 ```
 
-The renderer loads the library only when it draws a markdown field, so an application with no markdown field never fetches it.
+The renderer imports the package, so your build fails to resolve it when it is missing. The browser downloads the library only when a markdown field is drawn.
 
 ## Setting a placeholder and a height
 
@@ -148,7 +148,7 @@ MarkdownEditor::make('description')
     ->fileAttachmentsMaxSize(2048)
 ```
 
-By default, the accepted types are `image/png`, `image/jpeg`, `image/gif` and `image/webp`, and the size limit is 12288 kilobytes. An empty types list means any type is accepted. The types narrow the file picker. Both limits refuse a file in the browser once it is chosen, and `validateFileAttachment()` checks them again on the server, which is where they are enforced.
+By default, the accepted types are `image/png`, `image/jpeg`, `image/gif` and `image/webp`, and the size limit is 12288 kilobytes. An empty types list means any type is accepted. The types narrow the file picker. Both limits refuse a file in the browser once it is chosen. `validateFileAttachment()` checks them again on the server, which is where they are enforced.
 
 Your endpoint hands the request to the field. `validateFileAttachment()` checks the file against the declared types and size. `saveUploadedFileAttachment()` stores it on the disk and in the directory you declared using `fileAttachmentsDisk()` and `fileAttachmentsDirectory()`, then returns the JSON the editor expects. The file is named after its content. Without a declared disk, the default disk applies, and Laravel's private `local` disk becomes `public`.
 
@@ -169,7 +169,7 @@ public function attach(Request $request)
 
 Attachments are always stored publicly, because the URL is written into the text.
 
-The editor inserts `![name](url)` at the cursor. It uses image syntax for every file, so keep the accepted types to images. A file uploads the moment it is chosen, not when the form submits, because the URL lives inside the stored text and must keep working wherever that text is displayed. Abandoned drafts leave their files behind, so sweeping unreferenced attachments is your application's job.
+The editor inserts `![name](url)` at the cursor. It uses image syntax for every file, so keep the accepted types to images. A file uploads the moment it is chosen, not when the form submits. The URL lives inside the stored text and must keep working wherever that text is displayed. Abandoned drafts leave their files behind, so sweeping unreferenced attachments is your application's job.
 
 Declaring an endpoint turns attachments on. `fileAttachments(false)` turns them off even when an endpoint is declared.
 

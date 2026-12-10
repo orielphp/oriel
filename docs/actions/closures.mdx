@@ -1,11 +1,11 @@
 ---
-title: "Running an action's code"
-sidebarTitle: "Action code"
-description: "Run PHP inside an action with a closure passed to action(): the record, form data, authorization, rate limit, notifications and redirect, with no route of your own."
+title: "Action closures"
+sidebarTitle: "Action closures"
+description: "Action closures run PHP inside an action when it is clicked. Pass a closure to action() to receive the record, form data, authorization, rate limit, notifications and redirect, with no route of your own."
 keywords: ["action closure", "action callback", "handler", "authorize action", "rate limit", "$record", "$records", "$data"]
 ---
 
-An action's code can be a closure passed to `action()`. Oriel runs it on a route it registers for the page, so you write no route of your own. To post to a route you own instead, see [actions](/actions/overview#running-a-server-operation).
+An action closure is a closure passed to `action()`. Oriel runs it on a route it registers for the page, so you write no route of your own. To post to a route you own instead, see [actions](/actions/overview#running-a-server-operation).
 
 ```php
 use Illuminate\Database\Eloquent\Model;

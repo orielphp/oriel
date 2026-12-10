@@ -123,7 +123,7 @@ Schedule::command('oriel:prune-uploads')->hourly();
 
 ## Validating the token
 
-Two places validate, and they check different things. The endpoint validates the file. Your form request validates the token using `SignedUpload`, which checks that your server issued it, that it has not expired and that it belongs to this field. An empty value passes, so `required` decides whether the upload is optional.
+Two places validate, and they check different things. The endpoint validates the file. Your form request validates the token using `SignedUpload`. That rule checks that your server issued the token, that it has not expired and that it belongs to this field. An empty value passes, so `required` decides whether the upload is optional.
 
 A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives `SignedUpload`, and on a multiple field `array`, `min:` and `max:` from `minFiles()` and `maxFiles()`. A hand written request declares them as below. Do not put `file` or `mimes` on the field's key in the form request. The submitted value is a string, so those rules fail on every submit. [Validation](/forms/validation#validating-uploads) lists the rules.
 
@@ -174,7 +174,7 @@ class ProjectResource extends Resource
 
 ### Storing on S3 or another disk
 
-The `$disk` argument of `Upload::claim()` names any disk in `config/filesystems.php`, such as `s3`. The temporary store stays on the disk set in `config/oriel.php`. To show the stored file when you edit the record, call `disk()` on the field with the same disk name, as [showing a stored file](#showing-a-stored-file) describes.
+The `$disk` argument of `Upload::claim()` names any disk in `config/filesystems.php`, such as `s3`. The temporary store stays on the disk set in `config/oriel.php`. To show the stored file when you edit the record, call `disk()` on the field with the same disk name. [Showing a stored file](#showing-a-stored-file) describes it.
 
 ### Passing the record to a claim
 
@@ -190,13 +190,13 @@ These tokens name no record, and a claim accepts them for any record or none:
 These tokens name a record, so claim them with that record:
 
 - A file upload inside a relationship container or a relationship repeater's item names the related record, not the parent.
-- A file upload in the modal of an action that has a record, filled by `fillForm()` or by `EditAction`'s default, names the record the action runs on.
+- A file upload in the modal of an action that has a record names the record the action runs on. That covers a modal filled by `fillForm()` or by `EditAction`'s default.
 
 A field inside a builder block is not a record. `Upload::isRetained($token, $field)` tells a retained token from a pending one when your handler must treat them apart. A retained token is a file the record already holds, and claiming it moves no bytes.
 
 ### Deleting replaced files
 
-Removing a file from the field never deletes anything on the server. The prune command removes an unclaimed upload, and a file your record still points at stays until you delete it. Delete the old file in the same handler that stores the new path, inside `DB::afterCommit()`. A resource page saves in a transaction, so a save that fails after the hook ran rolls the path back while a file deleted at once stays deleted.
+Removing a file from the field never deletes anything on the server. The prune command removes an unclaimed upload, and a file your record still points at stays until you delete it. Delete the old file in the same handler that stores the new path, inside `DB::afterCommit()`. A resource page saves in a transaction. A save that fails after the hook ran rolls the path back, while a file deleted at once stays deleted.
 
 The claim has the same edge. A file the hook moved stays moved when the save fails, and the reader's next submit finds its token spent. Where that matters, verify the token in the hook using `Upload::verify($token, $field)` and keep it out of the data. Claim it inside `DB::afterCommit()` and write the returned path onto the saved record there.
 
@@ -257,7 +257,7 @@ The type limits narrow the file picker, and all of them refuse a file in the bro
 
 ## Previewing, opening and downloading files
 
-By default, an image shows a thumbnail while it uploads and when it is loaded from a record. `previewable(false)` turns the thumbnail off. `openable()` and `downloadable()` add a link to each file that has a URL: a stored file shown through `disk()` or `files()`, or an image picked on the page. SVG, HTML and other XML files, and files of unknown type, never get the open link, because a public disk would serve them from your origin.
+By default, an image shows a thumbnail while it uploads and when it is loaded from a record. `previewable(false)` turns the thumbnail off. `openable()` and `downloadable()` add a link to each file that has a URL. That means a stored file shown through `disk()` or `files()`, or an image picked on the page. SVG, HTML and other XML files never get the open link, and neither do files of unknown type. A public disk would serve them from your origin.
 
 The reader can remove settled files. `deletable(false)` hides the remove control, and a file still uploading can always be cancelled. By default, the reader can paste an image from the clipboard while focus is in the field, and `pasteable(false)` turns that off. `placeholder()` replaces the main line of the drop zone.
 
@@ -298,7 +298,7 @@ FileUpload::make('photos')
 
 ## Uploading an avatar
 
-The `avatar()` method sets up a profile picture. It accepts images, crops them to a square, resizes them to 500 by 500 pixels without enlarging a smaller image and draws the field as a circle. Combine it with `imageEditor()` to let the reader adjust the crop, and `circleCropper()` to save the edit masked to a circle as a PNG.
+The `avatar()` method sets up a profile picture. It accepts images and crops them to a square. It resizes them to 500 by 500 pixels without enlarging a smaller image, and draws the field as a circle. Combine it with `imageEditor()` to let the reader adjust the crop, and `circleCropper()` to save the edit masked to a circle as a PNG.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
