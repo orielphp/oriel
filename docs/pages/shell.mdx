@@ -67,11 +67,9 @@ The item whose path matches the current URL, or is the longest prefix of it at a
 
 ## Keeping the sidebar's state
 
-When a reader collapses or expands the sidebar, the shell stores the choice in a cookie named `sidebar_state` for seven days, at the root path. Without `default-open`, the shell reads that cookie in the browser when your app loads, which is right for an app rendered in the browser.
+When a reader collapses or expands the sidebar, the shell stores the choice in a cookie named `sidebar_state` for seven days, at the root path. Without `default-open`, the shell reads that cookie in the browser when your app loads, which is all a client rendered app needs.
 
-With server side rendering the server cannot read `document.cookie`, so a collapsed sidebar would flash open until the page hydrates. Read the cookie on the server instead, as the `sidebarOpen` line above does, and pass it to `default-open`. The cookie is written by the browser and is not encrypted, so exclude it from Laravel's cookie encryption in `bootstrap/app.php` with `$middleware->encryptCookies(except: ['sidebar_state'])`.
-
-With server side rendering the server also cannot tell a phone from a desktop, so it renders the desktop layout and a phone switches to its own layout once the page hydrates.
+To read the choice on the server instead, as the `sidebarOpen` line above does, pass it to `default-open`. The cookie is written by the browser and is not encrypted, so exclude it from Laravel's cookie encryption in `bootstrap/app.php` with `$middleware->encryptCookies(except: ['sidebar_state'])`.
 
 To control the state yourself, bind `v-model:open`.
 

@@ -190,6 +190,10 @@ The renderer does not put every component in its first download. The table loads
 
 You need no configuration for this, because your bundler splits the renderer where it loads a chunk. A page that needs a chunk draws once it has arrived, so the shell shows first and the content follows without a placeholder swap. After three seconds the content draws with placeholders the size of what is coming, and a chunk that cannot load shows a short notice in its place and is requested again by the next page. The form is one chunk however many fields a page has.
 
+When the first response carries a table or a form, Oriel tells the browser to fetch that family's chunk, and the chunks it imports, as `modulepreload` links in the page head, so they download beside your entry script instead of after it has run. Pages built on Oriel's `Page` class get this with no change to your root view. Nothing is added to an Inertia visit, under the Vite dev server, without a build manifest, or when your build has no chunk for the renderer's families. Content that arrives later, such as a deferred region or a modal, relies on the idle request above.
+
+The renderer is client rendered. Server side rendering is not supported.
+
 If you define your own chunk groups, limit them to the initial chunks (Rolldown's `$initial` tag) so a group does not pull the on demand chunks into the first download.
 
 ## Next steps

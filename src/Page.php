@@ -34,6 +34,7 @@ use Oriel\Oriel\Actions\ActionStatus;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Http\Precognition;
+use Oriel\Oriel\Http\PreloadFamilies;
 use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Navigation\Concerns\HasNavigation;
 use Oriel\Oriel\Navigation\OrielNavigation;
@@ -362,7 +363,7 @@ abstract class Page implements HasMiddleware
     #[\Override]
     public static function middleware(): array
     {
-        return [SkipUnchangedSessionWrite::class, static function (Request $request, Closure $next): SymfonyResponse {
+        return [SkipUnchangedSessionWrite::class, PreloadFamilies::class, static function (Request $request, Closure $next): SymfonyResponse {
             abort_unless(static::canAccess(), 403);
 
             return $next($request);

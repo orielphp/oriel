@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Http;
+
+use Closure;
+use Illuminate\Contracts\View\View;
+use Illuminate\Foundation\Vite;
+use Illuminate\Foundation\ViteManifestNotFoundException;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Inertia\Support\Header;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+
+/**
+ * Tells the browser which renderer family chunk a page's first tree needs (ADR-0175 amendment,
+ * 2026-12-11). The renderer loads the table and the form family on demand, and without this it
+ * requests a chunk only after the application's entry script has run. The first HTML response
+ * already holds the tree, so the chunk and the chunks it statically imports are announced as
+ * `modulepreload` links in the head, beside the entry's own. Nothing is added on an Inertia visit,
+ * under the Vite dev server, without a manifest, or for a family the manifest has no module for.
+ *
+ * The chunks come from the application's Vite manifest through Laravel's own tag builder, so the
+ * URL is the one the dynamic import resolves to (same asset path, no query), and the nonce,
+ * integrity and crossorigin settings are the application's.
+ */
+final class PreloadFamilies
+{
+    /** Node types of the table family (`src/families/table.ts` in the renderer); `PreloadFamiliesTest` derives them from the component classes. */
+    public const array TABLE = ['table'];
+
+    /** Node types of the form family (`src/families/form.ts`), the six fields with chunks of their own excluded. */
+    public const array FORM = [
+        'form', 'text-input', 'textarea', 'markdown-editor', 'select', 'checkbox', 'toggle', 'currency', 'phone', 'hidden', 'radio',
+        'toggle-buttons', 'checkbox-list', 'file-upload', 'tags-input', 'slider', 'key-value', 'repeater', 'repeater-item', 'builder',
+        'builder-item', 'wizard', 'fused-group',
+    ];
+
+    /** Each family's module in the renderer's published `dist`, which a manifest key ends with whether the renderer is linked or installed. */
+    private const array MODULES = [
+        'table' => '/dist/families/table.js',
+        'form' => '/dist/families/form.js',
+    ];
+
+    public function handle(Request $request, Closure $next): SymfonyResponse
+    {
+        $response = $next($request);
+        $vite = app(Vite::class);
+
+        if ($request->headers->has(Header::INERTIA) || ! $response instanceof Response || $vite->isRunningHot()) {
+            return $response;
+        }
+
+        $view = $response->getOriginalContent();
+        $props = $view instanceof View ? ($view->getData()['page']['props'] ?? null) : null;
+        $html = $response->getContent();
+        $head = is_string($html) ? stripos($html, '</head>') : false;
+
+        if (! is_array($props) || $head === false) {
+            return $response;
+        }
+
+        $trees = [$props['envelope'] ?? null, $props['regions'] ?? null];
+        $modules = array_filter(
+            self::MODULES,
+            static fn (string $module, string $family): bool => array_any($trees, static fn (mixed $tree): bool => self::carries($tree, $family === 'table' ? self::TABLE : self::FORM)),
+            ARRAY_FILTER_USE_BOTH,
+        );
+        $tags = $modules === [] ? '' : self::tags($vite, array_values($modules));
+
+        if ($tags !== '') {
+            // `setContent` would replace the original view, which the test helpers read.
+            $original = $response->original;
+            $response->setContent(substr_replace($html, $tags, $head, 0));
+            $response->original = $original;
+        }
+
+        return $response;
+    }
+
+    /** @param list<string> $types */
+    private static function carries(mixed $node, array $types): bool
+    {
+        return is_array($node) && (in_array($node['type'] ?? null, $types, true) || array_any($node, static fn (mixed $child): bool => self::carries($child, $types)));
+    }
+
+    /**
+     * The preload tags of the modules' chunks and their static imports, less what the page already
+     * announces. Run in Laravel's Vite so its manifest reader and tag builder are the ones the
+     * entry's own tags came from.
+     *
+     * @param  list<string>  $modules
+     */
+    private static function tags(Vite $vite, array $modules): string
+    {
+        return Closure::bind(function (array $modules): string {
+            try {
+                // A malformed manifest reads as null, and an entry that is not an array is skipped.
+                $manifest = array_filter((array) $this->manifest($this->buildDirectory), is_array(...));
+            } catch (ViteManifestNotFoundException) {
+                return '';
+            }
+
+            $tags = '';
+
+            foreach ($modules as $module) {
+                $key = array_find_key($manifest, static fn (array $chunk, string|int $name): bool => str_ends_with((string) $name, $module));
+
+                foreach ($key === null ? [] : [$key, ...$this->resolveImports($manifest, $manifest[$key])] as $name) {
+                    $file = $manifest[$name]['file'] ?? null;
+
+                    if (! is_string($file)) {
+                        continue;
+                    }
+
+                    $url = $this->assetPath("{$this->buildDirectory}/{$file}");
+
+                    if (! isset($this->preloadedAssets[$url])) {
+                        $tags .= $this->makePreloadTagForChunk($name, $url, $manifest[$name], $manifest)."\n";
+                    }
+                }
+            }
+
+            return $tags;
+        }, $vite, Vite::class)($modules);
+    }
+}
