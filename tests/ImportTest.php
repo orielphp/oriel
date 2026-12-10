@@ -779,6 +779,25 @@ it('reads a file in another encoding, delimited by semicolons, as v5 does', func
     expect(ImpMember::query()->sole()->name)->toBe('Café');
 });
 
+it('reads each supported encoding back to the text it was written from', function (array $names, string $encoding): void {
+    $this->actingAs($this->uploader);
+    $rows = implode('', array_map(static fn (string $name, int $i): string => "{$name},u{$i}@example.com\n", $names, array_keys($names)));
+    $token = impUpload($this, mb_convert_encoding("Name,Email address\n{$rows}", $encoding, 'UTF-8'));
+
+    $this->post('/imp/import/import', ['file' => $token])->assertRedirect();
+
+    expect(ImpMember::query()->orderBy('id')->pluck('name')->all())->toBe($names);
+})->with([
+    'utf-8' => [['Café', '山田', 'Müller', 'Zürich', 'Größe'], 'UTF-8'],
+    'windows-1252 smart quotes' => [['“Müller”', '‘café’', 'résumé – €5', 'señor…', 'São Paulo', 'Zürich'], 'Windows-1252'],
+    'windows-1252 quote then accent' => [['“Élan”', '“Über”', 'Müller', 'Zürich'], 'Windows-1252'],
+    'windows-1252 latin text' => [['Müller', 'Zürich', 'café', 'résumé', 'señor', 'São Paulo', 'Größe', 'Straße'], 'Windows-1252'],
+    'iso-8859-1 latin text' => [['Müller', 'Zürich', 'café', 'résumé', 'señor', 'São Paulo', 'Größe', 'Straße'], 'ISO-8859-1'],
+    'iso-8859-1 nordic' => [['Åkesson', 'Ærø', 'Östersund', 'Bjørn', 'Müller'], 'ISO-8859-1'],
+    'shift jis' => [['山田太郎', '東京', 'ありがとう', 'カタカナ', '大阪'], 'SJIS-win'],
+    'euc-kr' => [['김철수', '서울', '안녕하세요', '대한민국'], 'EUC-KR'],
+]);
+
 it('leaves a soft-deleted record untouched: resolution runs through the model\'s own scopes', function (): void {
     $this->actingAs($this->uploader);
     $trashed = ImpMember::create(['name' => 'Old Ada', 'email' => 'ada@example.com']);

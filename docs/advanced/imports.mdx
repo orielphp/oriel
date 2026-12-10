@@ -211,7 +211,7 @@ Put `ImportAction` in a table's header actions, as the opening example shows, or
 
 Once the reader uploads a file, the dialog shows a select per column listing the file's headers. Each select starts on a guess. The guess is the header matching the column's label, its name or one of its `guess()` values. Case is ignored, and spaces, dashes and underscores count alike. A column marked `requiredMapping()` must be mapped.
 
-Oriel refuses a file whose headers repeat, or whose content is not text. It reads the file as UTF-8, or converts it from the first of a set of common encodings that its opening lines are valid in. The set includes Shift JIS, EUC-KR, ISO-8859-1 and Windows-1252. A hidden or disabled import action answers none of its routes.
+Oriel refuses a file whose headers repeat, or whose content is not text. It reads the file as UTF-8, or converts it from the first of Shift JIS, EUC-KR, Windows-1252 and ISO-8859-1 that its opening lines are valid in. Other encodings, such as GB18030, EUC-JP and Windows-1251, are not detected, because their bytes also read as valid Latin text and would garble it. Save such a file as UTF-8 before importing. A hidden or disabled import action answers none of its routes.
 
 A dialog drawn outside a page has no mapper. Its submit maps each column by the same guess, and refuses a file that has no header for a required column.
 

@@ -60,8 +60,14 @@ class ImportAction extends Action
     /** v5's accepted types, the upload's pre-flight filter; the endpoint's own rules decide. */
     private const array ACCEPTED_TYPES = ['text/csv', 'text/x-csv', 'application/csv', 'application/x-csv', 'text/comma-separated-values', 'text/x-comma-separated-values', 'text/plain', 'application/vnd.ms-excel'];
 
-    /** Checked before its superset, as in v5. */
-    private const array ENCODINGS = ['UTF-8', 'SJIS-win', 'EUC-KR', 'ISO-8859-1', 'GB18030', 'Windows-1251', 'Windows-1252', 'EUC-JP'];
+    /**
+     * The first one the opening lines are valid in. Windows-1252 precedes its superset ISO-8859-1,
+     * which accepts any bytes, so smart quotes read right and Latin-1 text still does. Nothing may
+     * follow Windows-1252 but ISO-8859-1: the multibyte GB18030, EUC-JP and the single-byte
+     * Windows-1251 also accept Latin text (a German "ö" then "ß" is a valid pair), so they would
+     * misread it.
+     */
+    private const array ENCODINGS = ['UTF-8', 'SJIS-win', 'EUC-KR', 'Windows-1252', 'ISO-8859-1'];
 
     /** @var class-string<Importer>|null */
     private ?string $importerClass = null;
